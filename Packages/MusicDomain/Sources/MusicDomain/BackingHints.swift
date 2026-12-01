@@ -1,0 +1,230 @@
+import Foundation
+
+// MARK: - 56 · Offline composer
+
+/// Writes a `BackingPlan` on the device, without a network: the same plan Claude writes, from
+/// rules. Used when there is no connection or no key, and to suggest a first backing.
+public enum RulesBackingComposer {
+    /// The genre a style text points to, by name or by common words in English and Russian.
+    public static func genre(for style: String) -> BeatPreset.Genre? {
+        let text = style.lowercased()
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        let words: [(BeatPreset.Genre, [String])] = [
+            (.acoustic, ["handpan", "хэндпан", "ханг", "hang", "acoustic", "акуст", "ambient", "эмбиент", "cajon", "кахон", "frame", "ballad", "баллад", "guitar", "гитар"]),
+            (.lofi, ["lofi", "lo-fi", "лофи", "лоу-фай", "chill", "чил"]),
+            (.house, ["house", "хаус"]), (.techno, ["techno", "техно"]), (.jazz, ["jazz", "джаз", "bossa", "босса"]),
+            (.funk, ["funk", "фанк", "disco", "диско"]), (.rnb, ["r&b", "rnb", "соул", "soul"]), (.pop, ["pop", "поп"]),
+            (.rock, ["rock", "рок"]), (.trap, ["trap", "трэп", "треп"]), (.reggaeton, ["reggaeton", "реггетон"]),
+            (.afro, ["afro", "афро"]), (.synthwave, ["synthwave", "синтвейв", "80"]), (.dnb, ["drum and bass", "dnb", "драм"]),
+            (.world, ["world", "этно", "ethnic"]), (.boomBap, ["boom bap", "бум бэп", "hip-hop", "хип-хоп", "hip hop"]),
+        ]
+        for (genre, keys) in words where keys.contains(where: { text.contains($0) }) { return genre }
+        return BeatPreset.Genre.allCases.first { text.contains($0.title.lowercased()) || text.contains($0.rawValue.lowercased()) }
+    }
+
+    /// Texture and bass that suit a genre.
+    public static func defaults(for genre: BeatPreset.Genre) -> (texture: ChordTexture, bass: BassStyle) {
+        switch genre {
+        case .acoustic: (.handpan, .ostinato)
+        case .lofi, .trap, .drill, .phonk: (.pad, .held)
+        case .pop, .rock: (genre == .rock ? .strum : .pulse, .eighths)
+        case .house, .techno, .garage, .electro: (.offbeat, .octaves)
+        case .jazz: (.broken, .walking)
+        case .funk, .reggaeton, .afro, .jersey: (.offbeat, .syncopated)
+        case .rnb, .boomBap, .westCoast: (.broken, .syncopated)
+        case .synthwave, .chiptune, .world: (.arpeggio, genre == .world ? .ostinato : .eighths)
+        case .dnb, .bass: (.pad, .rootFifth)
+        }
+    }
+
+    public enum Role { case intro, verse, chorus, bridge, outro }
+    public static func role(of name: String) -> Role {
+        let text = name.lowercased()
+        if text.contains("intro") || text.contains("вступ") { return .intro }
+        if text.contains("chorus") || text.contains("hook") || text.contains("drop") || text.contains("припев") { return .chorus }
+        if text.contains("bridge") || text.contains("бридж") || text.contains("break") { return .bridge }
+        if text.contains("outro") || text.contains("конц") || text.contains("финал") { return .outro }
+        return .verse
+    }
+
+    /// Scale degrees (indices into the key's seven chords) for a part's role.
+    public static func degrees(_ role: Role, minor: Bool) -> [Int] {
+        switch (role, minor) {
+        case (.verse, false): [0, 4, 5, 3]      // I V vi IV
+        case (.chorus, false): [3, 4, 0, 5]     // IV V I vi
+        case (.bridge, false): [5, 3, 0, 4]     // vi IV I V
+        case (.intro, false): [0, 3]
+        case (.outro, false): [3, 0]
+        case (.verse, true): [0, 5, 2, 6]       // i VI III VII
+        case (.chorus, true): [5, 6, 0, 0]      // VI VII i i
+        case (.bridge, true): [3, 5, 2, 6]      // iv VI III VII
+        case (.intro, true): [0, 6]
+        case (.outro, true): [5, 0]
+        }
+    }
+
+    public static func energy(_ role: Role) -> SectionEnergy {
+        switch role { case .intro, .bridge, .outro: .calm; case .verse: .normal; case .chorus: .dense }
+    }
+
+    /// The ready beat of a genre closest to the tempo; `variation` walks through the others.
+    public static func rhythm(for genre: BeatPreset.Genre, bpm: Double, variation: Int = 0) -> BeatPreset? {
+        let presets = BeatPreset.presets(genre).sorted { fit($0.bpm, bpm) < fit($1.bpm, bpm) }
+        guard !presets.isEmpty else { return nil }
+        return presets[((variation % presets.count) + presets.count) % presets.count]
+    }
+
+    /// Distance between a beat's tempo and the song's, counting half and double time as a fit.
+    public static func fit(_ beat: Int, _ bpm: Double) -> Double {
+        [bpm, bpm * 2, bpm / 2].map { abs(Double(beat) - $0) }.min() ?? .infinity
+    }
+
+    public static func plan(_ brief: BackingBrief, project: Project) -> BackingPlan {
+        let genre = genre(for: brief.style + " " + brief.mood) ?? .pop
+        let (texture, bass) = defaults(for: genre)
+        let diatonic = SongFormBrief.diatonic(keyRoot: project.keyRoot, minor: project.minor)
+        var layout: [(name: String, bars: Int)] = project.sections.map { ($0.name, $0.length / barTicks) }
+        if brief.form == .free { layout = [("Intro", 4), ("Verse", 8), ("Chorus", 8), ("Verse", 8), ("Chorus", 8), ("Outro", 4)] }
+        if brief.form == .append { layout = [(project.sections.contains { role(of: $0.name) == .chorus } ? "Bridge" : "Chorus", 8)] }
+        let parts = layout.enumerated().map { index, part -> BackingPlan.Part in
+            let partRole = role(of: part.name)
+            let calm = partRole == .intro || partRole == .outro
+            let chords = degrees(partRole, minor: project.minor).map { BackingPlan.ChordStep(symbol: ClaudeBacking.symbol(diatonic[$0]), beats: calm ? 8 : 4) }
+            let beat = rhythm(for: genre, bpm: project.bpm, variation: brief.variation + (partRole == .chorus ? 1 : 0))
+            return BackingPlan.Part(name: part.name, bars: part.bars, chords: chords, rhythm: beat?.id ?? "none", bass: (calm ? BassStyle.held : bass).rawValue,
+                                    texture: (calm && texture != .handpan ? ChordTexture.pad : texture).rawValue, energy: energy(partRole).rawValue)
+        }
+        return BackingPlan(title: project.name, tempo: Int(project.bpm.rounded()),
+                           key: .init(root: ClaudeBacking.roots[project.keyRoot], mode: project.minor ? "minor" : "major"), sections: parts,
+                           explanation: String(format: NSLocalizedString("Offline plan in the %@ style: calm edges, a denser chorus.", comment: "Offline composer"), NSLocalizedString(genre.title, comment: "Genre")))
+    }
+}
+
+// MARK: - 56 · Contextual hints
+
+/// One situational suggestion under the tracks: a short text and up to two actions.
+public struct HintChip: Equatable, Sendable, Identifiable {
+    public enum Action: Equatable, Sendable {
+        case repeatBars(sectionID: UUID, source: Int, toBars: Int)
+        case placeRhythm(sectionID: UUID, presetID: String)
+        case openBacking(sectionID: UUID, page: BackingPage)
+        case writeChords(sectionID: UUID, slots: [BackingEditor.ChordSlot])
+        case setBacking(sectionID: UUID, backing: SectionBacking)
+        case makeNextPart(BackingEditor.NextPart)
+        case addOutro
+        case export(midi: Bool)
+        case compose
+        case dismiss
+    }
+    public enum BackingPage: String, Sendable { case song, rhythm, bass, texture, chords }
+    public struct Option: Equatable, Sendable { public var title: String; public var action: Action }
+
+    /// Stable per trigger and part, so "Not now" and "Don't suggest this" can be remembered.
+    public var id: String
+    /// The trigger kind alone ("repeat-bar", "next-part"…), for "Don't suggest this".
+    public var kind: String
+    public var symbol: String
+    public var text: String
+    public var options: [Option]
+}
+
+public enum HintEngine {
+    /// The most useful suggestion for the part being worked on, or nil.
+    /// `dismissed` holds chip ids and kinds the musician swiped away or turned off.
+    public static func next(_ project: Project, sectionID: UUID?, dismissed: Set<String> = [], exported: Bool = false) -> HintChip? {
+        candidates(project, sectionID: sectionID, exported: exported).first { !dismissed.contains($0.id) && !dismissed.contains($0.kind) }
+    }
+
+    static func t(_ key: String, _ args: CVarArg...) -> String { String(format: NSLocalizedString(key, comment: "Hint"), arguments: args) }
+
+    public static func candidates(_ project: Project, sectionID: UUID?, exported: Bool = false) -> [HintChip] {
+        var chips: [HintChip] = []
+        let hasMusic = project.patterns.contains { !$0.chords.isEmpty || !$0.drums.isEmpty || !($0.notes ?? []).isEmpty }
+        if !hasMusic {
+            chips.append(HintChip(id: "compose", kind: "compose", symbol: "sparkles", text: t("Describe your song: Claude builds the backing"),
+                                  options: [.init(title: t("Compose"), action: .compose), .init(title: t("Templates"), action: .openBacking(sectionID: project.sections[0].id, page: .rhythm))]))
+            return chips
+        }
+        guard let section = project.sections.first(where: { $0.id == sectionID }) ?? project.sections.first else { return chips }
+        let id = section.id, name = section.name, bars = section.length / barTicks
+        // T1 · repeat bar 1
+        if bars == 1, !BackingEditor.firstBarOnlyTracks(project, sectionID: id).isEmpty {
+            chips.append(HintChip(id: "repeat-bar-\(id)", kind: "repeat-bar", symbol: "repeat", text: t("Repeat bar 1"),
+                                  options: [.init(title: t("4 bars"), action: .repeatBars(sectionID: id, source: 1, toBars: 4)), .init(title: t("8 bars"), action: .repeatBars(sectionID: id, source: 1, toBars: 8))]))
+        } else if let lead = BackingEditor.leadingBars(project, sectionID: id) {
+            if lead == 1 {
+                chips.append(HintChip(id: "repeat-bar-\(id)", kind: "repeat-bar", symbol: "repeat", text: t("Repeat bar 1"),
+                                      options: [.init(title: t("4 bars"), action: .repeatBars(sectionID: id, source: 1, toBars: max(4, min(bars, 4)))),
+                                                .init(title: bars > 4 ? t("All %d bars", bars) : t("8 bars"), action: .repeatBars(sectionID: id, source: 1, toBars: max(bars, 8)))]))
+            } else {
+                chips.append(HintChip(id: "fill-part-\(id)", kind: "fill-part", symbol: "repeat", text: t("Fill %@ with bars 1–%d", name, lead),
+                                      options: [.init(title: t("Fill"), action: .repeatBars(sectionID: id, source: lead, toBars: bars))]))
+            }
+        }
+        let chords = BackingEditor.chordSlots(project, sectionID: id)
+        let drums = !Arrangement.materialize(project, track: project.tracks[1], section: section).drums.isEmpty
+        // T3 · chords without a beat
+        if !chords.isEmpty, !drums, project.tracks[1].locked != true {
+            let usedGenre = project.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
+            let preset = usedGenre.flatMap { RulesBackingComposer.rhythm(for: $0, bpm: project.bpm) }
+                ?? BeatPreset.library.min { RulesBackingComposer.fit($0.bpm, project.bpm) < RulesBackingComposer.fit($1.bpm, project.bpm) }
+            if let preset {
+                chips.append(HintChip(id: "add-rhythm-\(id)", kind: "add-rhythm", symbol: "metronome", text: t("Add a beat: %@ fits %d BPM", NSLocalizedString(preset.title, comment: "Beat"), Int(project.bpm.rounded())),
+                                      options: [.init(title: t("Use"), action: .placeRhythm(sectionID: id, presetID: preset.id)), .init(title: t("More…"), action: .openBacking(sectionID: id, page: .rhythm))]))
+            }
+        }
+        // T4 · a beat without chords
+        if chords.isEmpty, drums, project.tracks[0].locked != true {
+            let diatonic = SongFormBrief.diatonic(keyRoot: project.keyRoot, minor: project.minor)
+            let slots = RulesBackingComposer.degrees(RulesBackingComposer.role(of: name), minor: project.minor).map { BackingEditor.ChordSlot(diatonic[$0], beats: 4) }
+            chips.append(HintChip(id: "add-chords-\(id)", kind: "add-chords", symbol: "pianokeys", text: t("Add chords %@, 1 bar each", slots.map(\.chord.symbol).joined(separator: " ")),
+                                  options: [.init(title: t("Use"), action: .writeChords(sectionID: id, slots: slots)), .init(title: t("Pick…"), action: .openBacking(sectionID: id, page: .chords))]))
+        }
+        // T5 · make the backing move
+        if !chords.isEmpty, drums, section.backing?.bass == nil, section.backing?.texture == nil {
+            let genre = section.backing?.rhythm.flatMap(BeatPreset.preset)?.genre ?? .pop
+            let pick = RulesBackingComposer.defaults(for: genre)
+            var backing = section.backing ?? SectionBacking(); backing.bass = pick.bass; backing.texture = pick.texture
+            chips.append(HintChip(id: "move-\(id)", kind: "move", symbol: "waveform.path", text: t("Make it move: %@ + %@", NSLocalizedString(pick.bass.title, comment: "Bass style"), NSLocalizedString(pick.texture.title, comment: "Texture")),
+                                  options: [.init(title: t("Use"), action: .setBacking(sectionID: id, backing: backing)), .init(title: t("Bass…"), action: .openBacking(sectionID: id, page: .bass))]))
+        }
+        // T6 · what comes next
+        if bars >= 4, let next = BackingEditor.nextPart(project, after: id) {
+            let up = next.energy == .dense ? "↑" : next.energy == .calm ? "↓" : "→"
+            chips.append(HintChip(id: "next-part-\(id)", kind: "next-part", symbol: "arrow.right.circle", text: t("%@ is ready. Next?", name),
+                                  options: [.init(title: NSLocalizedString(next.name, comment: "Section name") + " " + up, action: .makeNextPart(next)), .init(title: t("Stay"), action: .dismiss)]))
+        }
+        // T7 · a chorus as busy as the verse
+        if RulesBackingComposer.role(of: name) == .chorus, (section.backing?.resolvedEnergy ?? .normal) != .dense,
+           let verse = project.sections.first(where: { RulesBackingComposer.role(of: $0.name) == .verse }),
+           (verse.backing?.resolvedEnergy ?? .normal) == (section.backing?.resolvedEnergy ?? .normal) {
+            var backing = section.backing ?? SectionBacking(); backing.energy = .dense
+            chips.append(HintChip(id: "denser-\(id)", kind: "denser", symbol: "chart.bar.fill", text: t("Make %@ denser than the verse?", name),
+                                  options: [.init(title: t("Denser"), action: .setBacking(sectionID: id, backing: backing))]))
+        }
+        // T8 · an ending
+        if project.sections.count >= 3, !project.sections.contains(where: { RulesBackingComposer.role(of: $0.name) == .outro }),
+           project.length + 4 * barTicks <= 64 * barTicks, project.sections.count < maximumSections {
+            chips.append(HintChip(id: "outro", kind: "outro", symbol: "flag.checkered", text: t("Finish with a calm 4-bar outro"),
+                                  options: [.init(title: t("Add outro"), action: .addOutro)]))
+        }
+        // T9 · export
+        if !exported, project.sections.count >= 3, project.length >= 16 * barTicks {
+            chips.append(HintChip(id: "export", kind: "export", symbol: "square.and.arrow.up", text: t("The song is shaped. Export?"),
+                                  options: [.init(title: "MIDI", action: .export(midi: true)), .init(title: "WAV", action: .export(midi: false))]))
+        }
+        return chips
+    }
+
+    /// Appends a calm four-bar outro that rests on the key's home chord.
+    public static func addOutro(_ name: String, in project: inout Project) throws {
+        try SectionEditing.append(name: name, bars: 4, to: &project)
+        let id = project.sections[project.sections.count - 1].id
+        let home = SongFormBrief.diatonic(keyRoot: project.keyRoot, minor: project.minor)
+        try BackingEditor.writeChords([.init(home[project.minor ? 5 : 3], beats: 8), .init(home[0], beats: 8)], sectionID: id, fill: false, in: &project)
+        if let last = project.sections.dropLast().last?.backing?.rhythm, let preset = BeatPreset.preset(last) {
+            try BackingEditor.placeRhythm(preset, at: .init(sectionID: id), in: &project)
+        }
+        try BackingEditor.update([id], in: &project) { $0.texture = .pad; $0.bass = .held; $0.energy = .calm }
+    }
+}

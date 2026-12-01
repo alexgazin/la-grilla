@@ -263,6 +263,8 @@ public struct Pattern: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID = UUID(); public var length: Int; public var chords: [ChordEvent] = []; public var drums: [DrumEvent] = []; public var notes:[NoteEvent]?
     /// Recorded drum takes laid over this pattern, oldest first. Nil in older files.
     public var drumTakes: [DrumTake]?
+    /// 56: the template this pattern was made from (a `BeatPreset` id), shown on its clips. Nil = written by hand.
+    public var template: String?
     public init(length: Int, chords: [ChordEvent] = [], drums: [DrumEvent] = [], notes:[NoteEvent]=[]) { self.length = length; self.chords = chords; self.drums = drums; self.notes=notes }
 }
 /// One recording pass (record → stop) over a drum pattern. Its hits carry its id, so

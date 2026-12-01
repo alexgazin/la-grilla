@@ -63,6 +63,7 @@ public enum BackingEditor {
         let loop = min(draft.length, length)
         var pattern = Pattern(length: loop)
         pattern.drums = draft.drumEvents().filter { $0.tick < loop }.map { var copy = $0; copy.id = UUID(); return copy }
+        pattern.template = preset.id
         BeatMachine.place(pattern, on: 1, section: Section(name: "", start: start, length: length), in: &project)
         if span.bars == nil || span.bars?.count == (project.sections.first { $0.id == span.sectionID }?.length ?? 0) / barTicks {
             try update([span.sectionID], in: &project) { $0.rhythm = preset.id }
@@ -133,32 +134,60 @@ public enum BackingEditor {
 
     // MARK: Repeat the first bar
 
-    /// Tracks whose first bar of the section has something while the rest of the section is empty.
-    public static func firstBarOnlyTracks(_ project: Project, sectionID: UUID) -> [Int] {
+    /// Tracks whose first `bars` bars of the section have something while the rest is empty.
+    public static func firstBarOnlyTracks(_ project: Project, sectionID: UUID, bars: Int = 1) -> [Int] {
         guard let section = project.sections.first(where: { $0.id == sectionID }), section.length >= barTicks else { return [] }
+        let edge = bars * barTicks
         return project.tracks.indices.filter { index in
             let track = project.tracks[index]
             guard track.role != .bass, track.locked != true else { return false }
             let content = Arrangement.materialize(project, track: track, section: section)
             let first = content.chords.contains { $0.tick < barTicks } || content.drums.contains { $0.tick < barTicks } || (content.notes ?? []).contains { $0.tick < barTicks }
-            let later = content.chords.contains { $0.tick >= barTicks } || content.drums.contains { $0.tick >= barTicks } || (content.notes ?? []).contains { $0.tick >= barTicks }
-            return first && (!later || section.length == barTicks)
+            let later = content.chords.contains { $0.tick >= edge } || content.drums.contains { $0.tick >= edge } || (content.notes ?? []).contains { $0.tick >= edge }
+            return first && (!later || section.length <= edge)
         }
+    }
+
+    /// How many leading bars (1, 2 or 4) hold all of a part's music while the part is longer;
+    /// nil when the part is already filled or empty.
+    public static func leadingBars(_ project: Project, sectionID: UUID) -> Int? {
+        guard let section = project.sections.first(where: { $0.id == sectionID }) else { return nil }
+        let bars = section.length / barTicks
+        for count in [1, 2, 4] where count < bars {
+            let tracks = firstBarOnlyTracks(project, sectionID: sectionID, bars: count)
+            if !tracks.isEmpty && project.tracks.indices.allSatisfy({ index in
+                tracks.contains(index) || project.tracks[index].role == .bass || isEmpty(project, track: index, section: section)
+            }) { return count }
+        }
+        return nil
+    }
+
+    static func isEmpty(_ project: Project, track: Int, section: Section) -> Bool {
+        let content = Arrangement.materialize(project, track: project.tracks[track], section: section)
+        return content.chords.isEmpty && content.drums.isEmpty && (content.notes ?? []).isEmpty
     }
 
     /// Repeats the first bar of the section to `bars` bars on every track that has only that
     /// bar, growing the section when it is shorter. Returns the number of tracks filled.
     @discardableResult
     public static func repeatFirstBar(sectionID: UUID, toBars bars: Int, in project: inout Project) throws -> Int {
-        guard (2...64).contains(bars) else { throw MusicError.invalidProject }
-        let tracks = firstBarOnlyTracks(project, sectionID: sectionID)
+        try repeatBars(sectionID: sectionID, source: 1, toBars: bars, in: &project)
+    }
+
+    /// Repeats the first `source` bars of the section to `bars` bars (growing the section when
+    /// shorter) on every track that has music only there. Returns the number of tracks filled.
+    @discardableResult
+    public static func repeatBars(sectionID: UUID, source: Int, toBars bars: Int, in project: inout Project) throws -> Int {
+        guard (1...16).contains(source), (source + 1...64).contains(bars) else { throw MusicError.invalidProject }
+        let tracks = firstBarOnlyTracks(project, sectionID: sectionID, bars: source)
         guard !tracks.isEmpty, let before = project.sections.first(where: { $0.id == sectionID }) else { throw BackingError.noFirstBar }
+        let loop = source * barTicks
         var firstBars: [Int: Pattern] = [:]
         for index in tracks {
-            var bar = Arrangement.materialize(project, track: project.tracks[index], section: Section(name: "", start: before.start, length: barTicks))
-            bar.length = barTicks
-            bar.chords = bar.chords.map { var copy = $0; copy.duration = min(copy.duration, barTicks - copy.tick); return copy }
-            bar.notes = bar.notes?.map { var copy = $0; copy.duration = min(copy.duration, barTicks - copy.tick); return copy }
+            var bar = Arrangement.materialize(project, track: project.tracks[index], section: Section(name: "", start: before.start, length: min(loop, before.length)))
+            bar.length = loop
+            bar.chords = bar.chords.map { var copy = $0; copy.duration = min(copy.duration, loop - copy.tick); return copy }
+            bar.notes = bar.notes?.map { var copy = $0; copy.duration = min(copy.duration, loop - copy.tick); return copy }
             firstBars[index] = bar
         }
         if before.length < bars * barTicks {
@@ -174,6 +203,22 @@ public enum BackingEditor {
         project.removeUnusedPatterns()
         try project.validate()
         return tracks.count
+    }
+
+    // MARK: Split a part
+
+    /// Splits a part at a bar inside it; both halves keep the music, colour and backing.
+    @discardableResult
+    public static func split(sectionID: UUID, atBar bar: Int, secondName: String, in project: inout Project) throws -> UUID {
+        guard let index = project.sections.firstIndex(where: { $0.id == sectionID }) else { throw MusicError.invalidProject }
+        let section = project.sections[index]
+        guard bar > 0, bar < section.length / barTicks, project.sections.count < maximumSections else { throw MusicError.limit }
+        var second = Section(name: String(secondName.prefix(120)), start: section.start + bar * barTicks, length: section.length - bar * barTicks)
+        second.color = section.color; second.backing = section.backing; second.transpose = section.transpose; second.filterSweep = section.filterSweep
+        project.sections[index].length = bar * barTicks
+        project.sections.insert(second, at: index + 1)
+        try project.validate()
+        return second.id
     }
 
     // MARK: Next part

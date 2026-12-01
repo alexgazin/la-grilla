@@ -8,6 +8,8 @@ import Foundation
 public struct BeatPreset: Identifiable, Equatable, Sendable {
     public enum Genre: String, CaseIterable, Sendable, Identifiable {
         case trap, drill, boomBap, westCoast, lofi, phonk, rnb, pop, house, techno, garage, dnb, bass, reggaeton, afro, jersey, funk, rock, synthwave, electro, chiptune, jazz, world
+        /// 56 · Hand drums, cajon, brushes and shakers that sit under a handpan or guitar.
+        case acoustic
         public var id: String { rawValue }
         /// English name; the app localizes it.
         public var title: String {
@@ -35,6 +37,7 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
             case .chiptune: "8-bit"
             case .jazz: "Jazz & Bossa"
             case .world: "World"
+            case .acoustic: "Acoustic & handpan"
             }
         }
         /// SF Symbol drawn on the genre's artwork.
@@ -63,6 +66,7 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
             case .chiptune: "gamecontroller.fill"
             case .jazz: "music.quarternote.3"
             case .world: "globe.americas.fill"
+            case .acoustic: "hand.tap.fill"
             }
         }
         /// Two hues (0…1) for the artwork gradient.
@@ -91,6 +95,7 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
             case .chiptune: (0.33, 0.20)
             case .jazz: (0.10, 0.60)
             case .world: (0.07, 0.42)
+            case .acoustic: (0.09, 0.30)
             }
         }
     }
@@ -368,6 +373,31 @@ extension BeatPreset {
             (0, "X.....X...X.....|X..x..X...X....."), (1, "...x..x.....x...|...x..x.....x.x."),
             (15, ".x.......x......|.x.......x......"), (14, "x.xxx.xxx.xxx.xx|x.xxx.xxx.xxx.xx")],
             bassLine: "0:0:3 6:1:3 10:0:3 13:-2:3 16:0:3 22:1:3 26:3:3 29:1:3"),
+        // 56 · Acoustic and handpan: soft hand drums that leave room for the melody. No 808:
+        // the bass comes from the bass templates and follows the chords.
+        BeatPreset("acoustic-handpan-pulse", "Handpan Pulse", .acoustic, bpm: 90, kit: .world, bass: nil, minor: false, [
+            (0, "X.....x...X.....|X.....x...X..x.."), (15, "....x.......x...|....x.......x..x"),
+            (14, "x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x."), (5, "..o.....o.....o.|..o.....o.....o.")]),
+        BeatPreset("acoustic-frame-dumtak", "Frame Drum Dum-Tak", .acoustic, bpm: 96, kit: .world, bass: nil, minor: false, [
+            (0, "X.......X.......|X.......X......."), (5, "....x.x.....x...|....x.x.....x.x."),
+            (14, "o.o.o.o.o.o.o.o.|o.o.o.o.o.o.o.o.")]),
+        BeatPreset("acoustic-cajon-pop", "Cajon Pop", .acoustic, bpm: 100, kit: .world, bass: nil, minor: false, [
+            (0, "X.....x...x.....|X.....x...x..x.."), (1, "....X.......X...|....X.......X..."),
+            (14, "xoxoxoxoxoxoxoxo|xoxoxoxoxoxoxoxo")]),
+        BeatPreset("acoustic-twelve-eight", "12/8 Feel", .acoustic, bpm: 70, swing: 0.66, kit: .brushes, bass: nil, minor: false, [
+            (0, "X.........x.....|X.........x....."), (1, "........X.......|........X......."),
+            (2, "x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x.")]),
+        BeatPreset("acoustic-one-drop", "One Drop", .acoustic, bpm: 76, swing: 0.58, kit: .world, bass: nil, minor: false, [
+            (0, "........X.......|........X......."), (5, "........x.......|........x......."),
+            (2, "x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x.")]),
+        BeatPreset("acoustic-ballad-brushes", "Ballad Brushes", .acoustic, bpm: 72, kit: .brushes, bass: nil, minor: false, [
+            (0, "o.......o.o.....|o.......o......."), (1, "....x.......x...|....x.......x..."),
+            (10, "x...x.x.x...x.x.|x...x.x.x...x.x.")]),
+        BeatPreset("acoustic-downtempo", "Downtempo Half-time", .acoustic, bpm: 85, kit: .world, bass: nil, minor: false, [
+            (0, "X......x..x.....|X......x........"), (1, "........X.......|........X......."),
+            (2, "x.o.x.o.x.o.x.o.|x.o.x.o.x.o.x.o.")]),
+        BeatPreset("acoustic-shaker-only", "Shaker Only", .acoustic, bpm: 90, kit: .world, bass: nil, minor: false, [
+            (14, "XoxoXoxoXoxoXoxo|XoxoXoxoXoxoXoxo"), (11, "....o.......o...|....o.......o...")]),
     ]
 }
 

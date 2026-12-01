@@ -231,3 +231,172 @@ struct BackingEditingTests {
 }
 
 private struct NoteKey: Hashable { let tick: Int; let pitch: Int }
+
+struct ClaudeBackingTests {
+    private func answer(_ plan: [String: Any], stop: String = "end_turn") throws -> Data {
+        let text = String(data: try JSONSerialization.data(withJSONObject: plan), encoding: .utf8)!
+        return try JSONSerialization.data(withJSONObject: [
+            "model": "claude-opus-5-5", "stop_reason": stop,
+            "content": [["type": "thinking", "thinking": ""], ["type": "text", "text": text]],
+            "usage": ["input_tokens": 3000, "output_tokens": 1500, "cache_read_input_tokens": 0],
+        ])
+    }
+    private func part(_ name: String, bars: Int, chords: [(String, Int)], rhythm: String = "acoustic-handpan-pulse", bass: String = "ostinato", texture: String = "handpan", energy: String = "normal") -> [String: Any] {
+        ["name": name, "bars": bars, "chords": chords.map { ["symbol": $0.0, "beats": $0.1] }, "rhythm": rhythm, "bass": bass, "texture": texture, "energy": energy]
+    }
+
+    @Test func theRequestAsksForJSONInTheSchemaWithFallbacksAndNoLyrics() throws {
+        var project = Project.demo()
+        project.sections[0].lyrics = "secret words"
+        let brief = BackingBrief(style: "handpan", mood: "спокойно", form: .keep, lockedSections: BackingBrief.lockingWrittenChords(project))
+        let body = try JSONSerialization.jsonObject(with: try ClaudeBacking.requestBody(brief, project: project, model: .best)) as! [String: Any]
+        #expect(body["model"] as? String == "claude-opus-5-5")
+        #expect(body["fallbacks"] as? String == "default")
+        let format = (body["output_config"] as? [String: Any])?["format"] as? [String: Any]
+        #expect(format?["type"] as? String == "json_schema")
+        let user = ((body["messages"] as? [[String: Any]])?.first?["content"] as? String) ?? ""
+        #expect(user.contains("keep chords exactly: C 4, Am 4, F 4, G 4"))
+        #expect(!user.contains("secret") && !user.contains("First light"), "Lyrics and the project name stay on the device")
+        let system = body["system"] as? String ?? ""
+        #expect(system.contains("acoustic-frame-dumtak") && system.contains("handpan —"))
+        let schema = format?["schema"] as? [String: Any]
+        let sections = ((schema?["properties"] as? [String: Any])?["sections"] as? [String: Any])?["items"] as? [String: Any]
+        #expect((sections?["additionalProperties"] as? Bool) == false)
+    }
+
+    @Test func lockedChordsSurviveAnAnswerThatChangesThem() throws {
+        var project = Project.demo()
+        try SectionEditing.append(name: "Chorus", bars: 4, to: &project)
+        let brief = BackingBrief(style: "handpan", form: .keep, lockedSections: BackingBrief.lockingWrittenChords(project))
+        #expect(brief.lockedSections == [project.sections[0].id])
+        let data = try answer(["title": "x", "tempo": 300, "key": ["root": "D", "mode": "minor"], "explanation": "Спокойный фон.",
+                               "sections": [part("Verse", bars: 4, chords: [("Bm", 16)]), part("Hook", bars: 12, chords: [("Bb", 8), ("Xyz", 4), ("F", 4)], energy: "dense"), part("Extra", bars: 4, chords: [])]])
+        let (plan, usage) = try ClaudeBacking.plan(from: data)
+        #expect(usage.outputTokens == 1500 && abs(usage.dollars - (3000 * 4 + 1500 * 20) / 1_000_000) < 1e-9)
+        let result = try ClaudeBacking.candidate(plan, brief: brief, project: project)
+        let verse = BackingEditor.chordSlots(result.project, sectionID: project.sections[0].id)
+        #expect(verse.map(\.chord.root) == [0, 9, 5, 7], "The verse keeps C Am F G")
+        #expect(result.project.sections.map(\.name) == ["Verse", "Chorus"] && result.project.sections[1].length == 4 * barTicks, "Parts and bars kept")
+        let chorus = BackingEditor.chordSlots(result.project, sectionID: project.sections[1].id)
+        #expect(chorus.map(\.chord.root) == [10, 10, 5].prefix(chorus.count).map { $0 } || chorus.first?.chord.root == 10)
+        #expect(result.repairs.contains { $0.contains("Xyz") }, "The unknown chord is reported")
+        #expect(result.project.bpm == project.bpm && result.project.keyRoot == 0, "Key and tempo kept")
+        #expect(result.project.sections[1].backing?.energy == .dense && result.project.sections[0].backing?.texture == .handpan)
+        #expect(result.changes.count == 2 && result.changes[0].keptChords && !result.changes[1].keptChords)
+        #expect(result.project.tracks.map(\.id) == project.tracks.map(\.id), "Tracks and their sounds stay")
+    }
+
+    @Test func aFreeFormBuildsNewPartsWithinTheLimits() throws {
+        let project = Project.demo()
+        let brief = BackingBrief(style: "lofi", keepKeyAndTempo: false, form: .free)
+        let parts = (0..<10).map { part("Part \($0)", bars: 20, chords: [("Am7", 4), ("D9", 4)], rhythm: "lofi-dusty", bass: "nope", texture: "pad", energy: "calm") }
+        let data = try answer(["title": "x", "tempo": 72, "key": ["root": "A", "mode": "minor"], "explanation": "Chill.", "sections": parts])
+        let result = try ClaudeBacking.candidate(try ClaudeBacking.plan(from: data).plan, brief: brief, project: project)
+        #expect(result.project.sections.count == 4, "Four parts of 16 bars fill the 64-bar limit")
+        #expect(result.project.length == 64 * barTicks)
+        #expect(result.project.bpm == 72 && result.project.keyRoot == 9 && result.project.minor)
+        #expect(result.project.sections.allSatisfy { $0.backing?.bass == .held }, "An unknown bass falls back to held")
+        #expect(result.repairs.contains { $0.contains("16") })
+        try result.project.validate()
+    }
+
+    @Test func appendAddsPartsAfterTheSongAndLeavesItAlone() throws {
+        let project = Project.demo()
+        let data = try answer(["title": "x", "tempo": 120, "key": ["root": "C", "mode": "major"], "explanation": "Chorus.",
+                               "sections": [part("Chorus", bars: 8, chords: [("F", 4), ("G", 4), ("C", 4), ("Am", 4)], rhythm: "none", energy: "dense")]])
+        let result = try ClaudeBacking.candidate(try ClaudeBacking.plan(from: data).plan, brief: BackingBrief(form: .append), project: project)
+        #expect(result.project.sections.map(\.name) == ["Verse", "Chorus"])
+        #expect(Compiler.notes(result.project, range: 0..<project.length) == Compiler.notes(project), "The verse sounds the same")
+        #expect(BackingEditor.chordSlots(result.project, sectionID: result.project.sections[1].id).count == 8)
+    }
+
+    @Test func refusalsTruncationAndBrokenJSONAreErrors() throws {
+        #expect(throws: ClaudeComposerError.refused) { try ClaudeBacking.plan(from: try answer([:], stop: "refusal")) }
+        #expect(throws: ClaudeComposerError.truncated) { try ClaudeBacking.plan(from: try answer([:], stop: "max_tokens")) }
+        #expect(throws: ClaudeComposerError.self) { try ClaudeBacking.plan(from: try answer(["title": "only"])) }
+        #expect(ClaudeComposerResponse.errorMessage(Data(#"{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#.utf8)) == "Overloaded")
+    }
+}
+
+struct OfflineComposerAndHintTests {
+    @Test func styleWordsInEnglishOrRussianPickAGenre() {
+        #expect(RulesBackingComposer.genre(for: "спокойный фон под хэндпан") == .acoustic)
+        #expect(RulesBackingComposer.genre(for: "Lo-fi beat") == .lofi)
+        #expect(RulesBackingComposer.genre(for: "джаз") == .jazz)
+        #expect(RulesBackingComposer.genre(for: "") == nil)
+        #expect(RulesBackingComposer.fit(140, 70) == 0, "Double time fits")
+    }
+
+    @Test func theOfflinePlanUsesTheSameTemplatesAndApplies() throws {
+        let project = Project.demo()
+        let plan = RulesBackingComposer.plan(BackingBrief(style: "handpan", form: .free), project: project)
+        #expect(plan.sections.map(\.name) == ["Intro", "Verse", "Chorus", "Verse", "Chorus", "Outro"])
+        #expect(plan.sections.allSatisfy { BeatPreset.preset($0.rhythm)?.genre == .acoustic })
+        #expect(plan.sections[2].energy == "dense" && plan.sections[0].energy == "calm")
+        let result = try ClaudeBacking.candidate(plan, brief: BackingBrief(style: "handpan", form: .free), project: project)
+        #expect(result.repairs.isEmpty, "\(result.repairs)")
+        #expect(result.project.length == 40 * barTicks)
+        #expect(result.project.sections[1].backing?.texture == .handpan && result.project.sections[1].backing?.bass == .ostinato)
+    }
+
+    @Test func anEmptySongSuggestsComposing() {
+        let chip = HintEngine.next(Project(name: "New"), sectionID: nil)
+        #expect(chip?.kind == "compose")
+    }
+
+    @Test func barOneOnlySuggestsRepeatingAndThenNextSteps() throws {
+        var project = Project(name: "Idea", bars: 1)
+        project.patterns[0].chords = [ChordEvent(tick: 0, chord: Chord(root: 9, quality: .minor))]
+        project.patterns[1].drums = [DrumEvent(tick: 0, pad: 0), DrumEvent(tick: 1920, pad: 1)]
+        let id = project.sections[0].id
+        let chip = try #require(HintEngine.next(project, sectionID: id))
+        #expect(chip.kind == "repeat-bar" && chip.options.count == 2)
+        guard case .repeatBars(_, 1, 8) = chip.options[1].action else { Issue.record("8 bars"); return }
+        try BackingEditor.repeatBars(sectionID: id, source: 1, toBars: 8, in: &project)
+        let after = HintEngine.candidates(project, sectionID: id).map(\.kind)
+        #expect(!after.contains("repeat-bar"))
+        #expect(after.contains("move") && after.contains("next-part"))
+        #expect(HintEngine.next(project, sectionID: id, dismissed: ["move"])?.kind == "next-part", "A dismissed kind is skipped")
+    }
+
+    @Test func chordsWithoutBeatAndBeatWithoutChords() throws {
+        var project = Project.demo()
+        project.patterns[1].drums = []
+        #expect(HintEngine.candidates(project, sectionID: project.sections[0].id).contains { $0.kind == "add-rhythm" })
+        project = Project.demo()
+        project.patterns[0].chords = []
+        let chip = HintEngine.candidates(project, sectionID: project.sections[0].id).first { $0.kind == "add-chords" }
+        #expect(chip?.text.contains("C G Am F") == true, "\(chip?.text ?? "")")
+    }
+
+    @Test func outroAndExportOnceTheSongHasAShape() throws {
+        var project = Project(name: "Song", bars: 8)
+        project.patterns[0].chords = [ChordEvent(tick: 0, duration: 8 * barTicks, chord: Chord(root: 0))]
+        try SectionEditing.append(name: "Chorus", bars: 8, to: &project)
+        try SectionEditing.append(name: "Verse 2", bars: 8, to: &project)
+        let kinds = HintEngine.candidates(project, sectionID: project.sections[0].id).map(\.kind)
+        #expect(kinds.contains("outro") && kinds.contains("export"))
+        #expect(!HintEngine.candidates(project, sectionID: project.sections[0].id, exported: true).map(\.kind).contains("export"))
+        try HintEngine.addOutro("Outro", in: &project)
+        #expect(project.sections.last?.name == "Outro" && project.sections.last?.backing?.energy == .calm)
+        #expect(!HintEngine.candidates(project, sectionID: project.sections[0].id).map(\.kind).contains("outro"))
+    }
+
+    @Test func splitKeepsTheBackingOnBothHalves() throws {
+        var project = Project(name: "Song", bars: 8)
+        let id = project.sections[0].id
+        try BackingEditor.update([id], in: &project) { $0.texture = .strum; $0.energy = .dense }
+        let second = try BackingEditor.split(sectionID: id, atBar: 4, secondName: "Verse 2", in: &project)
+        #expect(project.sections.map { $0.length / barTicks } == [4, 4])
+        #expect(project.sections[1].id == second && project.sections[1].backing == project.sections[0].backing)
+        try SectionEditing.duplicate(id, name: "Copy", in: &project)
+        #expect(project.sections[1].backing?.texture == .strum, "Duplicating keeps the backing")
+    }
+
+    @Test func acousticBeatsArePlainHandDrumsWithoutAn808() {
+        let acoustic = BeatPreset.presets(.acoustic)
+        #expect(acoustic.count == 8)
+        #expect(acoustic.allSatisfy { $0.bass == nil && BeatDraft($0).hitCount > 0 })
+        #expect(acoustic.filter { RulesBackingComposer.fit($0.bpm, 90) <= 12 }.count >= 5)
+    }
+}

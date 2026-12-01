@@ -1,0 +1,305 @@
+import Foundation
+
+/// 56 · What the musician asks the AI composer for. Claude answers with a `BackingPlan`
+/// built from the same templates the tables offer, so everything it makes can be changed
+/// by hand afterwards.
+public struct BackingBrief: Equatable, Sendable {
+    /// How the plan treats the song's parts.
+    public enum Form: String, CaseIterable, Sendable {
+        /// The same parts and bars; the plan fills them.
+        case keep
+        /// The song's parts stay as they are; the plan adds parts after them.
+        case append
+        /// The plan decides the form (up to 8 parts); the music is rewritten.
+        case free
+    }
+    /// Genre or style in any words ("lo-fi", "handpan ambient", "реггетон").
+    public var style: String
+    /// Mood, story or extra wishes, in any language.
+    public var mood: String
+    /// Keep the song's key and tempo (otherwise Claude may choose them).
+    public var keepKeyAndTempo: Bool
+    public var form: Form
+    /// Parts whose chords stay exactly as written (by default, every part that has chords).
+    public var lockedSections: Set<UUID>
+    /// Asks for a different answer to the same request ("Try again").
+    public var variation: Int
+    public init(style: String = "", mood: String = "", keepKeyAndTempo: Bool = true, form: Form = .keep, lockedSections: Set<UUID> = [], variation: Int = 0) {
+        self.style = style; self.mood = mood; self.keepKeyAndTempo = keepKeyAndTempo; self.form = form; self.lockedSections = lockedSections; self.variation = variation
+    }
+    /// Locks every part that already has chords.
+    public static func lockingWrittenChords(_ project: Project) -> Set<UUID> {
+        Set(project.sections.filter { !BackingEditor.chordSlots(project, sectionID: $0.id).isEmpty }.map(\.id))
+    }
+}
+
+/// Claude's answer: a compact plan the app's engines play.
+public struct BackingPlan: Codable, Equatable, Sendable {
+    public struct Key: Codable, Equatable, Sendable { public var root: String; public var mode: String }
+    public struct ChordStep: Codable, Equatable, Sendable { public var symbol: String; public var beats: Int }
+    public struct Part: Codable, Equatable, Sendable {
+        public var name: String
+        public var bars: Int
+        public var chords: [ChordStep]
+        public var rhythm: String
+        public var bass: String
+        public var texture: String
+        public var energy: String
+    }
+    public var title: String
+    public var tempo: Int
+    public var key: Key
+    public var sections: [Part]
+    public var explanation: String
+}
+
+public enum ClaudeBacking {
+    static let roots = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+    public static let maxParts = 8, maxBars = 64
+
+    /// The JSON schema of `BackingPlan` for structured outputs.
+    public static var schema: [String: Any] {
+        func object(_ properties: [String: Any]) -> [String: Any] {
+            ["type": "object", "properties": properties, "required": Array(properties.keys).sorted(), "additionalProperties": false]
+        }
+        let chord = object(["symbol": ["type": "string", "description": "Chord symbol such as Am, F#m7, Bbmaj7, Dsus4, G7, C/E"],
+                            "beats": ["type": "integer", "description": "Length in beats; 4 beats = 1 bar"]])
+        let part = object([
+            "name": ["type": "string"],
+            "bars": ["type": "integer"],
+            "chords": ["type": "array", "items": chord],
+            "rhythm": ["type": "string", "enum": BeatPreset.library.map(\.id) + ["none"]],
+            "bass": ["type": "string", "enum": BassStyle.allCases.map(\.rawValue)],
+            "texture": ["type": "string", "enum": ChordTexture.allCases.map(\.rawValue)],
+            "energy": ["type": "string", "enum": SectionEnergy.allCases.map(\.rawValue)],
+        ])
+        return object([
+            "title": ["type": "string"],
+            "tempo": ["type": "integer"],
+            "key": object(["root": ["type": "string", "enum": roots], "mode": ["type": "string", "enum": ["major", "minor"]]]),
+            "sections": ["type": "array", "items": part],
+            "explanation": ["type": "string", "description": "One or two sentences in the musician's language"],
+        ])
+    }
+
+    /// The stable instructions: how the app plays a plan and which templates exist.
+    public static var system: String {
+        let rhythms = BeatPreset.library.map { "\($0.id) — \($0.genre.title), \($0.title), \($0.bpm) BPM" }.joined(separator: "\n")
+        let textures = ChordTexture.allCases.map { "\($0.rawValue) — \($0.summary)" }.joined(separator: "\n")
+        let basses = BassStyle.allCases.map { "\($0.rawValue) — \($0.summary)" }.joined(separator: "\n")
+        return """
+        You arrange song backings for La Grilla, an iPhone sketching app. You do not write audio or single \
+        notes: you write a compact plan, and the app's own engines play it. The musician can then change every \
+        choice by hand, so pick from the lists below exactly.
+
+        How the app plays a plan:
+        - The meter is 4/4. A part is a whole number of bars (1–16). The song has at most \(maxParts) parts and \(maxBars) bars.
+        - Chords: each chord lasts a number of beats (4 beats = 1 bar). The beats of a part should add up to bars × 4; \
+        a shorter list repeats to fill the part.
+        - rhythm: the id of a ready drum beat (the song keeps its own tempo), or none for no drums.
+        - texture: how the chord instrument plays the chords.
+        - bass: how the bass follows the chords; it always takes its notes from the chord that sounds.
+        - energy: calm thins out drums, bass and texture; dense fills them in; normal plays them as they are.
+
+        Rules:
+        - Respect the key, tempo, parts and chords the musician asks you to keep: copy kept chords exactly.
+        - Write chord symbols with a root A–G, optional # or b, then a quality such as m, 7, m7, maj7, sus2, sus4, dim, \
+        aug, add9, 6, m6, 9, with an optional /bass note. Stay mostly in the key; borrowed chords are fine when they serve the mood.
+        - Give the song a shape: intros and outros calm, choruses denser than verses, a bridge contrasts.
+        - Choose one rhythm family for the song; parts may switch beats within the style.
+        - Prefer textures and basses that suit the style (handpan or ambient: handpan, pad, arpeggio, ostinato; \
+        funk: syncopated, offbeat; house: pulse or offbeat with octaves; ballads: broken or held with held or rootFifth).
+        - explanation: one or two short sentences, in the language the musician wrote in, on the main idea.
+
+        Drum beats (rhythm ids):
+        \(rhythms)
+
+        Textures:
+        \(textures)
+
+        Bass styles:
+        \(basses)
+        """
+    }
+
+    /// The musician's request with the current song, as the user turn. Lyrics, audio and the
+    /// project's name are never sent.
+    public static func userMessage(_ brief: BackingBrief, project: Project) -> String {
+        var lines: [String] = []
+        let key = roots[project.keyRoot] + (project.minor ? " minor" : " major")
+        lines.append("Style: " + (brief.style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "your choice" : String(brief.style.prefix(120))))
+        if !brief.mood.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines.append("Wishes: " + String(brief.mood.prefix(300))) }
+        lines.append(brief.keepKeyAndTempo ? "Keep the key \(key) and the tempo \(Int(project.bpm.rounded())) BPM." : "Current key \(key), tempo \(Int(project.bpm.rounded())) BPM; you may change them.")
+        switch brief.form {
+        case .keep: lines.append("Keep these parts in this order with these bars (answer with exactly \(project.sections.count) parts):")
+        case .append: lines.append("These parts stay as they are. Answer with only NEW parts to add after them (1–\(max(1, min(maxParts, maximumSections - project.sections.count))) parts, at most \(max(1, maxBars - project.length / barTicks)) bars in total):")
+        case .free: lines.append("Current parts (plan a new form of up to \(maxParts) parts; the music will be rewritten):")
+        }
+        for section in project.sections {
+            let slots = BackingEditor.chordSlots(project, sectionID: section.id)
+            let chords = slots.map { "\(symbol($0.chord)) \($0.beats)" }.joined(separator: ", ")
+            var line = "- \(section.name): \(section.length / barTicks) bars"
+            if !slots.isEmpty { line += brief.lockedSections.contains(section.id) && brief.form == .keep ? "; keep chords exactly: \(chords)" : "; chords now: \(chords)" }
+            lines.append(line)
+        }
+        if brief.variation > 0 { lines.append("Give a different answer from before (variation \(brief.variation)).") }
+        return lines.joined(separator: "\n")
+    }
+
+    /// A chord as an ASCII symbol Claude reads reliably.
+    static func symbol(_ chord: Chord) -> String {
+        chord.symbol.replacingOccurrences(of: "♯", with: "#").replacingOccurrences(of: "♭", with: "b")
+    }
+
+    /// The request body for `ClaudeTransport`.
+    public static func requestBody(_ brief: BackingBrief, project: Project, model: ClaudeModelChoice) throws -> Data {
+        try ClaudeComposerRequest.body(model: model, system: system, user: userMessage(brief, project: project), schema: schema)
+    }
+
+    /// Reads Claude's answer. Throws when it is not a usable plan.
+    public static func plan(from response: Data) throws -> (plan: BackingPlan, usage: ClaudeUsage) {
+        let (json, usage) = try ClaudeComposerResponse.parse(response)
+        do { return (try JSONDecoder().decode(BackingPlan.self, from: json), usage) }
+        catch { throw ClaudeComposerError.invalidAnswer(NSLocalizedString("unexpected answer format", comment: "AI composer")) }
+    }
+
+    // MARK: Applying
+
+    /// What changed, for the preview list.
+    public struct Change: Equatable, Sendable {
+        public var sectionID: UUID
+        public var part: String
+        public var chords: String
+        public var rhythm: String
+        public var bass: BassStyle
+        public var texture: ChordTexture
+        public var energy: SectionEnergy
+        public var keptChords: Bool
+    }
+
+    public struct Result: Sendable {
+        public var project: Project
+        public var changes: [Change]
+        /// Every correction made to the answer, for the preview (English; the app localizes).
+        public var repairs: [String]
+    }
+
+    /// The song with the plan applied. Chords the musician keeps are never replaced, whatever
+    /// the answer says; unknown names fall back to safe choices, and each fix is listed.
+    public static func candidate(_ plan: BackingPlan, brief: BackingBrief, project: Project) throws -> Result {
+        try project.validate()
+        var result = project
+        var repairs: [String] = []
+        if !brief.keepKeyAndTempo {
+            let tempo = min(220, max(50, plan.tempo))
+            if tempo != plan.tempo { repairs.append(String(format: NSLocalizedString("Tempo %d BPM was moved into 50–220.", comment: "AI repair"), plan.tempo)) }
+            result.bpm = Double(tempo)
+            if let root = roots.firstIndex(of: plan.key.root) { result.keyRoot = root; result.minor = plan.key.mode == "minor" }
+        }
+        var parts = Array(plan.sections.prefix(maxParts))
+        if plan.sections.count > maxParts { repairs.append(String(format: NSLocalizedString("Only the first %d parts were used.", comment: "AI repair"), maxParts)) }
+        guard !parts.isEmpty else { throw ClaudeComposerError.invalidAnswer(NSLocalizedString("no parts", comment: "AI composer")) }
+        var targets: [Int] = []
+        switch brief.form {
+        case .keep:
+            if parts.count != result.sections.count { repairs.append(NSLocalizedString("The answer had a different number of parts; your parts were kept.", comment: "AI repair")) }
+            parts = result.sections.indices.map { index in
+                var part = index < parts.count ? parts[index] : parts[index % parts.count]
+                part.name = result.sections[index].name; part.bars = result.sections[index].length / barTicks
+                return part
+            }
+            targets = Array(result.sections.indices)
+        case .append, .free:
+            var total = brief.form == .append ? result.length / barTicks : 0
+            let room = brief.form == .append ? maximumSections - result.sections.count : maxParts
+            parts = Array(parts.prefix(max(0, room))).compactMap { part in
+                var part = part
+                let bars = min(16, max(1, part.bars))
+                if bars != part.bars { repairs.append(String(format: NSLocalizedString("%@ was given %d bars.", comment: "AI repair"), part.name, bars)) }
+                part.bars = bars
+                guard total + bars <= maxBars else { return nil }
+                total += bars
+                return part
+            }
+            guard !parts.isEmpty else { throw BackingEditor.BackingError.tooLong }
+            if brief.form == .free {
+                try rebuildForm(parts, in: &result)
+                targets = Array(result.sections.indices)
+            } else {
+                let first = result.sections.count
+                for part in parts {
+                    let name = part.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    try SectionEditing.append(name: String((name.isEmpty ? "Part" : name).prefix(60)), bars: part.bars, to: &result)
+                }
+                targets = Array(first..<result.sections.count)
+            }
+        }
+        var changes: [Change] = []
+        for (part, index) in zip(parts, targets) where index < result.sections.count {
+            let section = result.sections[index]
+            let existing = BackingEditor.chordSlots(result, sectionID: section.id)
+            let keep = brief.form == .keep && brief.lockedSections.contains(section.id) && !existing.isEmpty
+            if !keep {
+                var slots: [BackingEditor.ChordSlot] = []
+                for step in part.chords.prefix(64) {
+                    let beats = min(64, max(1, step.beats))
+                    if let chord = try? Chord.parse(step.symbol) { slots.append(.init(chord, beats: beats)) }
+                    else if let previous = slots.last { slots.append(.init(previous.chord, beats: beats)); repairs.append(String(format: NSLocalizedString("%@: the chord %@ was not understood and holds the previous chord.", comment: "AI repair"), section.name, step.symbol)) }
+                    else { repairs.append(String(format: NSLocalizedString("%@: the chord %@ was not understood.", comment: "AI repair"), section.name, step.symbol)) }
+                }
+                if slots.isEmpty {
+                    slots = [.init(SongFormBrief.diatonic(keyRoot: result.keyRoot, minor: result.minor)[0], beats: 4)]
+                    repairs.append(String(format: NSLocalizedString("%@ had no chords and plays the key's home chord.", comment: "AI repair"), section.name))
+                }
+                let beats = BackingEditor.beats(slots), wanted = section.length / barTicks * 4
+                // A shorter loop repeating is the plan's own shorthand; only a cut is a repair.
+                if beats > wanted || wanted % max(1, beats) != 0 { repairs.append(String(format: NSLocalizedString("%@: the chords were cut at the end of the part.", comment: "AI repair"), section.name)) }
+                try BackingEditor.writeChords(slots, sectionID: section.id, fill: true, in: &result)
+            }
+            var rhythmTitle = ""
+            if let preset = BeatPreset.library.first(where: { $0.id == part.rhythm }) {
+                if result.tracks[1].locked != true { try BackingEditor.placeRhythm(preset, at: .init(sectionID: section.id), in: &result); rhythmTitle = preset.title }
+            } else if part.rhythm != "none" {
+                repairs.append(String(format: NSLocalizedString("%@: unknown beat, the drums stay as they are.", comment: "AI repair"), section.name))
+            }
+            let bass = BassStyle(rawValue: part.bass) ?? .held
+            let texture = ChordTexture(rawValue: part.texture) ?? .sustain
+            let energy = SectionEnergy(rawValue: part.energy) ?? .normal
+            try BackingEditor.update([section.id], in: &result) {
+                $0.bass = bass; $0.texture = texture == .sustain ? nil : texture; $0.energy = energy == .normal ? nil : energy
+            }
+            let written = BackingEditor.chordSlots(result, sectionID: section.id)
+            changes.append(Change(sectionID: section.id, part: section.name, chords: written.prefix(8).map { $0.chord.symbol }.joined(separator: " "),
+                                  rhythm: rhythmTitle, bass: bass, texture: texture, energy: energy, keptChords: keep))
+        }
+        result.removeUnusedPatterns()
+        try result.validate()
+        return Result(project: result, changes: changes, repairs: repairs)
+    }
+
+    /// Replaces the parts with the plan's form; tracks and sounds stay, music is rewritten.
+    static func rebuildForm(_ parts: [BackingPlan.Part], in project: inout Project) throws {
+        var fresh = Project(name: project.name, bars: parts[0].bars)
+        fresh.id = project.id; fresh.revision = project.revision; fresh.bpm = project.bpm; fresh.keyRoot = project.keyRoot; fresh.minor = project.minor
+        fresh.tracks = project.tracks.enumerated().map { index, track in
+            var kept = track
+            if index < 2 { kept.clips = fresh.tracks[index].clips }
+            else if track.role == .bass { kept.clips = [] }
+            else {
+                let pattern = Pattern(length: fresh.sections[0].length)
+                fresh.patterns.append(pattern)
+                kept.clips = [Clip(patternID: pattern.id, start: 0, length: pattern.length)]
+            }
+            return kept
+        }
+        fresh.sections[0].name = String(parts[0].name.prefix(60))
+        for part in parts.dropFirst() {
+            let name = part.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            try SectionEditing.append(name: String((name.isEmpty ? "Part" : name).prefix(60)), bars: part.bars, to: &fresh)
+        }
+        var kept = project
+        kept.sections = fresh.sections; kept.patterns = fresh.patterns; kept.tracks = fresh.tracks
+        kept.markers = nil
+        project = kept
+    }
+}
