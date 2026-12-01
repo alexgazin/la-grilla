@@ -2960,3 +2960,12 @@
 "Anthropic's privacy policy" = "Политика конфиденциальности Anthropic";
 "Claude API key (sk-ant-…)" = "Ключ Claude API (sk-ant-…)";
 "%@ · ≈ $%.3f" = "%@ · ≈ $%.3f";
+"Backing from templates" = "Подложка из шаблонов";
+"Pick a beat for the bars you need, then a bass and a chord texture: held, pulse, strum, arpeggio, handpan ripple. Change a chord and the backing follows." = "Выберите бит на нужные такты, затем бас и фактуру аккордов: длинные, пульс, бой, арпеджио, рябь хэндпана. Поменяйте аккорд — подложка подстроится.";
+"Calmer or denser" = "Спокойнее или плотнее";
+"Every part has a calmer and a denser version: tap the bars on the part above the grid." = "У каждой части есть версия спокойнее и плотнее — нажмите на столбики над сеткой.";
+"Chords by bars, mute and solo" = "Аккорды по тактам, mute и solo";
+"Chords of ½, 1, 2 or 4 bars in a tap, parts drawn above the bars, M and S on every track, pick bars to repeat or split." = "Аккорды на ½, 1, 2 или 4 такта в одно касание, части над тактами, M и S на каждой дорожке, выбор тактов для повтора и разделения.";
+"Describe the song; Claude plans the backing from the same templates and keeps your key and chords. One Undo brings it back." = "Опишите песню — Claude спланирует подложку из тех же шаблонов и сохранит вашу тональность и аккорды. Одна отмена всё вернёт.";
+"Hints that save time" = "Подсказки, которые экономят время";
+"Repeat bar 1 to 4 or 8 bars, make the chorus when the verse is ready: one tap, or swipe the hint away." = "Повторить такт 1 на 4 или 8 тактов, сделать припев, когда куплет готов — одно касание или смахните подсказку.";

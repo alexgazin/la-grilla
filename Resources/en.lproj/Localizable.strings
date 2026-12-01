@@ -2958,3 +2958,12 @@
 "Anthropic's privacy policy" = "Anthropic's privacy policy";
 "Claude API key (sk-ant-…)" = "Claude API key (sk-ant-…)";
 "%@ · ≈ $%.3f" = "%@ · ≈ $%.3f";
+"Backing from templates" = "Backing from templates";
+"Pick a beat for the bars you need, then a bass and a chord texture: held, pulse, strum, arpeggio, handpan ripple. Change a chord and the backing follows." = "Pick a beat for the bars you need, then a bass and a chord texture: held, pulse, strum, arpeggio, handpan ripple. Change a chord and the backing follows.";
+"Calmer or denser" = "Calmer or denser";
+"Every part has a calmer and a denser version: tap the bars on the part above the grid." = "Every part has a calmer and a denser version: tap the bars on the part above the grid.";
+"Chords by bars, mute and solo" = "Chords by bars, mute and solo";
+"Chords of ½, 1, 2 or 4 bars in a tap, parts drawn above the bars, M and S on every track, pick bars to repeat or split." = "Chords of ½, 1, 2 or 4 bars in a tap, parts drawn above the bars, M and S on every track, pick bars to repeat or split.";
+"Describe the song; Claude plans the backing from the same templates and keeps your key and chords. One Undo brings it back." = "Describe the song; Claude plans the backing from the same templates and keeps your key and chords. One Undo brings it back.";
+"Hints that save time" = "Hints that save time";
+"Repeat bar 1 to 4 or 8 bars, make the chorus when the verse is ready: one tap, or swipe the hint away." = "Repeat bar 1 to 4 or 8 bars, make the chorus when the verse is ready: one tap, or swipe the hint away.";

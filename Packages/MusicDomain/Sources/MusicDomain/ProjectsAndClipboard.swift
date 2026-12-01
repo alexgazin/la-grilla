@@ -162,10 +162,11 @@ public enum StorageUsage {
 public enum WhatsNew {
     public struct Item: Equatable, Sendable { public let symbol: String; public let title: String; public let detail: String; public let command: CommandID? }
     public static let items: [Item] = [
-        .init(symbol: "waveform.path.ecg", title: "Arpeggiator to MIDI", detail: "Break chords or held notes into an arpeggio — up, down, random, triplets, 1–3 octaves — and edit it as notes.", command: .arpeggiator),
-        .init(symbol: "pianokeys", title: "Eighties FM and analog sounds", detail: "FM electric piano, slap bass, bells and brass; analog mono bass, lead and a chorus pad. All made on this iPhone.", command: nil),
-        .init(symbol: "square.grid.4x3.fill", title: "Classic drum machines", detail: "808, 909, 707 and 606 style kits with their own beats in the beat machine.", command: .beatMachine),
-        .init(symbol: "waveform.path", title: "As played or on the grid", detail: "Record hits and phrases with their natural feel or pulled to a grid, and change each take afterwards.", command: nil),
+        .init(symbol: "square.stack.3d.up", title: "Backing from templates", detail: "Pick a beat for the bars you need, then a bass and a chord texture: held, pulse, strum, arpeggio, handpan ripple. Change a chord and the backing follows.", command: .backing),
+        .init(symbol: "chart.bar.fill", title: "Calmer or denser", detail: "Every part has a calmer and a denser version: tap the bars on the part above the grid.", command: nil),
+        .init(symbol: "rectangle.split.3x1", title: "Chords by bars, mute and solo", detail: "Chords of ½, 1, 2 or 4 bars in a tap, parts drawn above the bars, M and S on every track, pick bars to repeat or split.", command: nil),
+        .init(symbol: "sparkles", title: "Compose with AI", detail: "Describe the song; Claude plans the backing from the same templates and keeps your key and chords. One Undo brings it back.", command: .aiComposer),
+        .init(symbol: "lightbulb", title: "Hints that save time", detail: "Repeat bar 1 to 4 or 8 bars, make the chorus when the verse is ready: one tap, or swipe the hint away.", command: nil),
     ]
     /// Shown when the build changed since it was last shown (never on a fresh install's first launch).
     public static func shouldShow(lastShownBuild: String?, currentBuild: String) -> Bool {
