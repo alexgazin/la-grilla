@@ -321,6 +321,7 @@ struct ClaudeSettingsSection: View {
                 }
             }.accessibilityIdentifier("ai.model")
             Toggle("Use this model for every AI task", isOn: $everyTask).tint(.mint).accessibilityIdentifier("ai.every-task")
+            NavigationLink { StyleMemoryView() } label: { Label("Your style", systemImage: "person.crop.circle.badge.checkmark") }.accessibilityIdentifier("ai.style-memory")
             if settings.route == .direct {
                 Stepper(value: $dailyCap, in: 0...20, step: 1) {
                     Text(dailyCap == 0 ? NSLocalizedString("No daily spending cap", comment: "AI settings") : String(format: NSLocalizedString("Daily cap: $%.0f", comment: "AI settings"), dailyCap))

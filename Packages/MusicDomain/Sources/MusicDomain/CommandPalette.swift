@@ -5,7 +5,7 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     case play, record, undo, redo, loop
     case tempo, key, transpose, addSection, duplicateSection, addMelody, deleteLastTake
     case grid, jam, mixer, notes, voice, assistant, harmony, palettes, sections, bass, perform
-    case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator, backing, aiComposer
+    case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scale, restyle, transitions
 }
 
 /// What a command needs from the query.
@@ -146,6 +146,12 @@ public enum CommandCatalog {
               synonyms: ["backing", "accompaniment", "templates", "rhythm table", "bass line", "chord texture", "подложка", "аккомпанемент", "шаблоны", "ритм", "бас", "фактура"]),
         .init(id: .aiComposer, title: "Compose with AI", symbol: "sparkles", parameter: nil,
               synonyms: ["compose with ai", "ai composer", "claude", "generate backing", "write a song", "сочинить с ии", "ии композитор", "клод", "сгенерировать подложку", "сочини песню"]),
+        .init(id: .scale, title: "Scale or handpan", symbol: "circle.hexagongrid", parameter: nil,
+              synonyms: ["scale", "handpan", "kurd", "pygmy", "celtic", "hijaz", "pentatonic", "mode", "строй", "хэндпан", "ханг", "курд", "лад", "пентатоника", "гамма"]),
+        .init(id: .restyle, title: "Restyle", symbol: "paintpalette", parameter: nil,
+              synonyms: ["restyle", "change style", "another style", "make it reggae", "make it lofi", "сменить стиль", "другой стиль", "в стиле", "переделать в", "рестайл"]),
+        .init(id: .transitions, title: "Add transitions", symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", parameter: nil,
+              synonyms: ["transitions", "fills", "fill", "riser", "break", "переходы", "сбивки", "сбивка", "подъём", "брейк"]),
         .init(id: .course, title: "Harmony course", symbol: "graduationcap", parameter: nil,
               synonyms: ["course", "lessons", "learn harmony", "theory", "assignment", "teacher", "курс", "уроки", "теория", "гармония", "задание", "учитель", "научиться"]),
         .init(id: .tuner, title: "Tuner", symbol: "tuningfork", parameter: nil,

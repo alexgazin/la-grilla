@@ -147,7 +147,7 @@ struct HintRail: View {
             Text("Done").font(.system(.footnote, weight: .semibold)).foregroundStyle(Color.studioText)
             Spacer(minLength: 0)
             Button { session.undo(); done = nil } label: {
-                Label("Undo", systemImage: "arrow.uturn.backward").font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 34)
+                Label("Undo", systemImage: "arrow.uturn.backward").font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 44)
                     .foregroundStyle(Color.mint).background(Capsule().fill(Color.mint.opacity(0.12)))
             }.buttonStyle(.plain).accessibilityIdentifier("hint.undo")
         }
@@ -187,7 +187,7 @@ struct HintRail: View {
                 .font(.system(.caption, weight: .semibold))
                 .lineLimit(1)
                 .padding(.horizontal, 10)
-                .frame(minHeight: 34)
+                .frame(minHeight: 44)
                 .foregroundStyle(ink)
                 .background(Capsule().fill(fill))
         }
@@ -197,7 +197,7 @@ struct HintRail: View {
 
     private func dismissButton(_ chip: HintChip) -> some View {
         Button { putAway(chip) } label: {
-            Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Color.muted).frame(width: 30, height: 34)
+            Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Color.muted).frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Not now")

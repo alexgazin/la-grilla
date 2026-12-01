@@ -111,7 +111,7 @@ struct GridView: View {
     }
     /// 56 · Wider track headers hold M and S; landscape shows full names.
     private var gutter:CGFloat{viewport.width>viewport.height ? 96:72}
-    private let formBandHeight:CGFloat=26
+    private let formBandHeight:CGFloat=34
     @Environment(\.studioDensity) private var density
     /// U15: VoiceOver users get the song as a table above the grid.
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
@@ -606,6 +606,10 @@ struct GridView: View {
                 Button{session.presentEditor(.assistant)}label:{Label("Assistant",systemImage:"text.bubble").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("assistant.open")
                 Menu{
                     Button("New track from a description", systemImage:"music.note.list") { session.openTrackBuilder() }
+                    // 57: the same chords in another style; transitions between every part; the song's scale.
+                    Button("Restyle", systemImage:"paintpalette") { session.presentEditor(.restyle) }.accessibilityIdentifier("tools.restyle")
+                    Button("Add transitions", systemImage:"diamond.fill") { session.run(.transitions) }.accessibilityIdentifier("tools.transitions")
+                    Button("Scale or handpan", systemImage:"circle.hexagongrid") { session.presentEditor(.scalePicker) }.accessibilityIdentifier("tools.scale")
                     if !showsRootBassLane {
                         Button("+ Add root bass", systemImage:"waveform") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
                     }
@@ -671,7 +675,7 @@ struct GridView: View {
             Text(verbatim:title).font(.system(.caption2,design:.rounded,weight:.bold)).frame(width:24,height:22)
                 .foregroundStyle(on ? Color.ink:Color.muted)
                 .background(on ? color:Color.raised,in:RoundedRectangle(cornerRadius:5,style:.continuous))
-                .frame(minWidth:28,minHeight:32).contentShape(Rectangle())
+                .frame(minWidth:30,minHeight:44).contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(session.recording || session.armed)
             .accessibilityLabel(label).accessibilityValue(LocalizedStringKey(on ? "On":"Off")).accessibilityIdentifier(id)
     }
@@ -718,9 +722,9 @@ struct GridView: View {
                 Text(String(format:NSLocalizedString("Bar %d",comment:"Bar selection"),bar)).font(.system(.caption,design:.monospaced,weight:.semibold)).foregroundStyle(Color.mint).accessibilityIdentifier("grid.quick.bar")
                 ForEach(Array(BackingEditor.quickBeats.enumerated()),id:\.offset){index,beats in quickLengthButton(beats,index:index)}
                 Spacer(minLength:0)
-                Button{openFullEditor(cursor)}label:{Image(systemName:"slider.horizontal.3").frame(width:36,height:36)}.buttonStyle(.plain).foregroundStyle(Color.muted)
+                Button{openFullEditor(cursor)}label:{Image(systemName:"slider.horizontal.3").frame(width:44,height:44)}.buttonStyle(.plain).foregroundStyle(Color.muted)
                     .accessibilityLabel("More chords").accessibilityIdentifier("grid.quick.more")
-                Button{withAnimation(Luz.Motion.snap){quickChord=nil}}label:{Text("Done").font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:36)}
+                Button{withAnimation(Luz.Motion.snap){quickChord=nil}}label:{Text("Done").font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44)}
                     .buttonStyle(.plain).foregroundStyle(Color.mint).accessibilityIdentifier("grid.quick.done")
             }
             ScrollView(.horizontal,showsIndicators:false){
@@ -732,8 +736,9 @@ struct GridView: View {
         let on=quickBeats==beats
         let title=beats==2 ? "½":beats==4 ? "1":beats==8 ? "2":"4"
         return Button{quickBeats=beats}label:{
-            Text(verbatim:title).font(.system(.caption,design:.rounded,weight:.bold)).frame(width:30,height:30)
+            Text(verbatim:title).font(.system(.caption,design:.rounded,weight:.bold)).frame(width:32,height:32)
                 .foregroundStyle(on ? Color.ink:Color.studioText).background(Circle().fill(on ? Color.mint:Color.raised))
+                .frame(width:44,height:44).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(LocalizedStringKey(beats==2 ? "½ bar":beats==4 ? "1 bar":beats==8 ? "2 bars":"4 bars")).accessibilityIdentifier("grid.quick.length.\(index)")
     }
     private func quickChordButton(_ chord:Chord,index:Int,cursor:QuickChordCursor)->some View {
@@ -790,9 +795,10 @@ struct GridView: View {
                         Text(verbatim:"· "+NSLocalizedString(texture.title,comment:"Texture")).font(.system(.caption2)).lineLimit(1).foregroundStyle(Color.muted)
                     }
                     Spacer(minLength:0)
-                    Button{cycleEnergy(section)}label:{EnergyGlyph(energy:energy).scaleEffect(0.8)}
+                    Button{cycleEnergy(section)}label:{EnergyGlyph(energy:energy,compact:true).scaleEffect(0.8)}
                         .buttonStyle(.plain).disabled(editingLocked)
                         .accessibilityLabel(LocalizedStringKey(energy.title)).accessibilityIdentifier("grid.energy.\(index)")
+                    if index+1<session.displayProject.sections.count{transitionMenu(section,index:index)}
                 }.padding(.leading,6).frame(width:max(20,width-2),height:formBandHeight-4)
                     .background(SongFormStyle.color(for:section).opacity(session.section.id==section.id ? 0.4:0.2),in:RoundedRectangle(cornerRadius:6,style:.continuous))
                     .contentShape(Rectangle())
@@ -805,6 +811,36 @@ struct GridView: View {
                     .accessibilityElement(children:.contain).accessibilityIdentifier("grid.form.\(index)")
             }
         }.frame(height:formBandHeight)
+    }
+    /// 57 · The transition at the end of a part: a glyph, and a menu to pick or remove it.
+    private func transitionMenu(_ section:MusicDomain.Section,index:Int)->some View {
+        Menu{
+            ForEach(["fill-crash","riser","toms","stop","sweep-down","sweep-up"],id:\.self){name in
+                Button(LocalizedStringKey(transitionTitle(name))){setTransition(SongActionResolver.transition(name),on:section)}
+            }
+            if section.transition != nil{Divider();Button("No transition",role:.destructive){setTransition(nil,on:section)}}
+        }label:{
+            Image(systemName:transitionSymbol(section.transition)).font(.system(.caption,weight:.bold))
+                .foregroundStyle(section.transition==nil ? Color.muted:Color.mint)
+                .frame(width:30,height:formBandHeight-6).contentShape(Rectangle())
+        }.disabled(editingLocked).accessibilityLabel(Text(section.transition.map{NSLocalizedString($0.summary,comment:"Transition")} ?? NSLocalizedString("Add a transition",comment:"Transition")))
+            .accessibilityIdentifier("grid.transition.\(index)")
+    }
+    private func transitionTitle(_ name:String)->String {
+        switch name{case "fill-crash":"Fill and crash";case "riser":"Riser";case "toms":"Tom fill";case "stop":"Stop";case "sweep-down":"Sweep down";default:"Sweep up"}
+    }
+    private func transitionSymbol(_ transition:SectionTransition?)->String {
+        guard let transition else{return "diamond"}
+        if transition.stop != nil{return "pause.fill"}
+        if transition.fill == .riser{return "arrow.up.right"}
+        if transition.sweep == .down{return "arrow.down.right"}
+        if transition.sweep == .up{return "arrow.up.right.circle"}
+        return "diamond.fill"
+    }
+    private func setTransition(_ transition:SectionTransition?,on section:MusicDomain.Section){
+        Luz.Haptics.selection()
+        let id=section.id
+        session.edit{song in if let i=song.sections.firstIndex(where:{$0.id==id}){song.sections[i].transition=transition}}
     }
     private func cycleEnergy(_ section:MusicDomain.Section){
         let next:SectionEnergy=switch section.backing?.resolvedEnergy ?? .normal{case .calm:.normal;case .normal:.dense;case .dense:.calm}
@@ -865,7 +901,7 @@ struct GridView: View {
                     selectionButton("Rhythm",symbol:"metronome",id:"grid.selection.rhythm"){if let part=selectionPart(selected){session.openBacking(part.section.id,page:.rhythm,bars:part.bars)}}
                     Menu{
                         ForEach([2,4,8],id:\.self){times in Button("×"+String(times)){repeatSelection(selected,times:times)}}
-                    }label:{Label("Repeat",systemImage:"repeat").font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:36).background(Color.raised,in:Capsule())}
+                    }label:{Label("Repeat",systemImage:"repeat").font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44).background(Color.raised,in:Capsule())}
                         .accessibilityIdentifier("grid.selection.repeat")
                     if let part=selectionPart(selected),part.bars.lowerBound>0 {
                         selectionButton("Split part",symbol:"scissors",id:"grid.selection.split"){splitPart(part.section,atBar:part.bars.lowerBound)}
@@ -873,12 +909,12 @@ struct GridView: View {
                     selectionButton("Export",symbol:"square.and.arrow.up",id:"grid.selection.export"){session.exportBarsPreset=selected;session.exportTake=nil;session.presentEditor(.export)}
                 }
             }
-            Button{barSelection=nil}label:{Image(systemName:"xmark").font(.caption.weight(.bold)).frame(width:32,height:36)}
+            Button{barSelection=nil}label:{Image(systemName:"xmark").font(.caption.weight(.bold)).frame(width:44,height:44)}
                 .buttonStyle(.plain).foregroundStyle(Color.muted).accessibilityLabel("Clear selection").accessibilityIdentifier("grid.selection.clear")
         }.padding(.leading,10).padding(.vertical,4).background(Color.raised.opacity(0.6),in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous))
     }
     private func selectionButton(_ title:LocalizedStringKey,symbol:String,id:String,action:@escaping()->Void)->some View {
-        Button(action:action){Label(title,systemImage:symbol).font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:36).background(Color.raised,in:Capsule())}
+        Button(action:action){Label(title,systemImage:symbol).font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44).background(Color.raised,in:Capsule())}
             .buttonStyle(.plain).foregroundStyle(Color.studioText).accessibilityIdentifier(id)
     }
     private func repeatSelection(_ selected:ClosedRange<Int>,times:Int){

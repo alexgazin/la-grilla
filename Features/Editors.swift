@@ -212,6 +212,8 @@ struct SettingsView: View {
         Section("Project key"){
             Picker("Root",selection:Binding(get:{session.project.keyRoot},set:{v in session.edit{$0.keyRoot=v}})){ForEach(0..<12,id:\.self){i in Text(MusicalNotation.pitchClassName(i,keyRoot:session.project.keyRoot,minor:session.project.minor,spelling:PitchSpelling(rawValue:spellingValue) ?? .automatic)).tag(i).accessibilityIdentifier("settings.key-option.\(i)")}}.pickerStyle(.navigationLink).accessibilityIdentifier("settings.key-root")
             Toggle("Minor",isOn:Binding(get:{session.project.minor},set:{v in session.edit{$0.minor=v}})).accessibilityIdentifier("settings.key-minor")
+            // 57: a scale or handpan tuning the whole app follows.
+            Button{session.sheet = .scalePicker}label:{LabeledContent("Scale or handpan",value:session.project.scale == nil ? NSLocalizedString("None",comment:"Scale"):session.project.scaleName)}.accessibilityIdentifier("settings.scale")
             Text("Changing the key updates suggestions. Existing notes stay as written.").font(.caption).foregroundStyle(.secondary)
             NavigationLink{TransposeEditor(session:session)}label:{Label("Transpose arrangement",systemImage:"arrow.up.arrow.down")}.accessibilityIdentifier("settings.transpose")
                 .disabled(session.recording || session.armed || session.performance.contextActive)

@@ -69,7 +69,7 @@ struct BackingSheet: View {
                             RoundedRectangle(cornerRadius: 1).fill(SongFormStyle.color(for: section)).frame(width: 3, height: 14).accessibilityHidden(true)
                             Text(verbatim: section.name).font(.system(.caption, weight: .semibold)).lineLimit(1)
                             Text(verbatim: "\(section.length / barTicks)").font(.system(.caption2, design: .monospaced)).foregroundStyle(Color.muted)
-                        }.padding(.horizontal, 10).frame(minHeight: 40)
+                        }.padding(.horizontal, 10).frame(minHeight: 44)
                             .background(selected ? Color.lifted : Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
                             .overlay { RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous).strokeBorder(selected ? SongFormStyle.color(for: section) : Color.clear, lineWidth: 1.5) }
                     }.buttonStyle(.plain).accessibilityIdentifier("backing.part.\(index)").accessibilityAddTraits(selected ? .isSelected : [])
@@ -82,11 +82,11 @@ struct BackingSheet: View {
     @ViewBuilder private var nextPartButton: some View {
         if partIndex + 1 < session.project.sections.count {
             Button { session.select(session.project.sections[partIndex + 1]) } label: {
-                Label("Next part", systemImage: "arrow.right").font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 40)
+                Label("Next part", systemImage: "arrow.right").font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 44)
             }.buttonStyle(StudioQuietButtonStyle()).foregroundStyle(Color.mint).accessibilityIdentifier("backing.next")
         } else if let next = BackingEditor.nextPart(session.project, after: part.id) {
             Button { session.perform(.makeNextPart(next)) } label: {
-                Label(String(format: NSLocalizedString("Make %@", comment: "Backing"), NSLocalizedString(next.name, comment: "Section name")), systemImage: "plus").font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 40)
+                Label(String(format: NSLocalizedString("Make %@", comment: "Backing"), NSLocalizedString(next.name, comment: "Section name")), systemImage: "plus").font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 44)
             }.buttonStyle(StudioQuietButtonStyle()).foregroundStyle(Color.mint).accessibilityIdentifier("backing.next")
         }
     }
@@ -296,7 +296,7 @@ struct BackingSheet: View {
 
     private func filterChip(_ title: LocalizedStringKey, on: Bool, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 34)
+            Text(title).font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 44)
                 .foregroundStyle(on ? Color.ink : Color.studioText)
                 .background(on ? Color.mint : Color.raised, in: Capsule())
         }.buttonStyle(.plain).accessibilityIdentifier(id).accessibilityAddTraits(on ? .isSelected : [])
@@ -405,7 +405,7 @@ private struct PartCard: View {
         Button(action: action) {
             Label { Text(verbatim: title).lineLimit(1).minimumScaleFactor(0.85) } icon: { Image(systemName: symbol).foregroundStyle(color) }
                 .font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.studioText)
-                .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 34)
+                .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 44)
                 .background(color.opacity(0.12), in: Capsule())
         }.buttonStyle(.plain).accessibilityIdentifier(id)
     }
@@ -414,13 +414,15 @@ private struct PartCard: View {
 /// Calm, as written or dense, drawn as one to three bars.
 struct EnergyGlyph: View {
     let energy: SectionEnergy
+    /// Inside the Grid's parts band the glyph is drawn smaller (the band is the touch area).
+    var compact = false
     var body: some View {
         let level = energy == .calm ? 1 : energy == .normal ? 2 : 3
         HStack(alignment: .bottom, spacing: 2) {
             ForEach(1...3, id: \.self) { bar in
                 RoundedRectangle(cornerRadius: 1).fill(bar <= level ? Color.mint : Color.outline.opacity(0.6)).frame(width: 4, height: CGFloat(4 + bar * 4))
             }
-        }.frame(minWidth: 30, minHeight: 30).contentShape(Rectangle())
+        }.frame(minWidth: compact ? 30 : 44, minHeight: compact ? 26 : 44).contentShape(Rectangle())
     }
 }
 
@@ -536,7 +538,7 @@ struct ChordLengthChips: View {
             ForEach([(barTicks / 2, "½ bar"), (barTicks, "1 bar"), (2 * barTicks, "2 bars"), (4 * barTicks, "4 bars")], id: \.0) { ticks, title in
                 let on = duration == ticks
                 Button { duration = min(ticks, limit) } label: {
-                    Text(LocalizedStringKey(title)).font(.system(.caption, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 36)
+                    Text(LocalizedStringKey(title)).font(.system(.caption, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(on ? Color.ink : Color.studioText)
                         .background(on ? Color.mint : Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
                 }.buttonStyle(.plain).disabled(ticks > limit && ticks != barTicks / 2).opacity(ticks > limit ? 0.4 : 1)

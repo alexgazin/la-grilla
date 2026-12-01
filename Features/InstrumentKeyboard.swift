@@ -45,6 +45,8 @@ private struct InstrumentKeyboard: View {
     @State private var surfaceID = UUID()
     /// I13: only the notes of the project key, as equal keys.
     @AppStorage("keyboard.scaleOnly") private var scaleOnly = false
+    /// 57: play the song's handpan map instead of keys (when the song has a handpan layout).
+    @AppStorage("keyboard.handpan") private var handpanSurface = true
     /// F9: dots on the notes of the chord under the playhead (or at the edit position when stopped).
     @AppStorage("keyboard.chordTones") private var chordTones = true
     /// F9: set by ChordTonesTracker only when the chord's notes change, not on every clock tick.
@@ -116,7 +118,7 @@ private struct InstrumentKeyboard: View {
                             Text(error).font(.caption).foregroundStyle(Color.record).padding(.horizontal)
                         }
                         if chordStrip {
-                            ChordStrip(keyRoot: session.project.keyRoot, minor: session.project.minor, color: Color.track(track)) { pitch, down in key(pitch, down: down, track: track) }
+                            ChordStrip(keyRoot: session.project.keyRoot, minor: session.project.minor, color: Color.track(track), chords: session.project.scale == nil ? nil : ScaleChords.strip(session.project)) { pitch, down in key(pitch, down: down, track: track) }
                                 .padding(.horizontal, 10)
                         }
                         keybedRow(track, width: geometry.size.width)
@@ -209,8 +211,14 @@ private struct InstrumentKeyboard: View {
                 session.audio.pitchBend(identity: MIDIController.trackIdentity(track.id), semitones: semitones, modulation: modulation)
             }
         }
+        if handpanSurface, let notes = session.project.instrumentPitches {
+            HandpanMapView(notes: notes, keyRoot: session.project.keyRoot, minor: session.project.minor,
+                           highlight: chordTones ? chordHighlight : nil) { pitch, down in key(pitch, down: down, track: track) }
+                .frame(maxWidth: .infinity, maxHeight: 340)
+        } else {
         InstrumentKeybed(root: root, octaves: KeyboardLayout.octaves(requested: octaveSetting, width: available, size: size),
                          keyRoot: session.project.keyRoot, minor: session.project.minor, scaleOnly: scaleOnly,
+                         scaleClasses: session.project.scale == nil ? nil : session.project.pitchClasses,
                          gridColumns: columns,
                          color: Color.track(track),
                          chordTones: chordTones ? chordHighlight : nil,
@@ -218,6 +226,7 @@ private struct InstrumentKeyboard: View {
                          expression: { pitch, bend, pressure in session.midi.keyExpression(pitch, bend: bend, pressure: pressure) },
                          play: { pitch, down in key(pitch, down: down, track: track) })
             .id(surfaceID)
+        }
         }.padding(.horizontal, 10).padding(.bottom, 10)
             .background { ChordTonesTracker(session: session, enabled: chordTones, highlight: $chordHighlight) }
 
@@ -229,6 +238,10 @@ private struct InstrumentKeyboard: View {
             // it only draws, so held keys are not reset.
             Toggle("Chord tones", isOn: $chordTones)
                 .accessibilityIdentifier("keyboard.chord-tones")
+            if session.project.instrumentPitches != nil {
+                Toggle("Handpan map", isOn: Binding(get: { handpanSurface }, set: { resetKeys(); handpanSurface = $0 }))
+                    .accessibilityIdentifier("keyboard.handpan")
+            }
             Toggle("Isomorphic grid", isOn: Binding(get: { isomorphic }, set: { resetKeys(); isomorphic = $0 }))
             Picker("Octaves", selection: Binding(get: { octaveSetting }, set: { resetKeys(); octaveSetting = $0 })) {
                 Text("Automatic").tag(0); Text(verbatim: "1").tag(1); Text(verbatim: "2").tag(2); Text(verbatim: "3").tag(3)
@@ -615,6 +628,8 @@ private struct InstrumentKeybed: UIViewRepresentable {
     let keyRoot: Int
     let minor: Bool
     var scaleOnly = false
+    /// 57: the song's scale (nil = major/natural minor from keyRoot and minor).
+    var scaleClasses: Set<Int>? = nil
     /// I18: 0 = piano keys; otherwise an isomorphic grid with this many columns.
     var gridColumns = 0
     /// Luz: held keys light up in the track's colour.
@@ -633,6 +648,7 @@ private struct InstrumentKeybed: UIViewRepresentable {
         view.mpe = mpe
         view.expression = expression
         view.accent = UIColor(color)
+        view.scaleClasses = scaleClasses
         if gridColumns > 0 { view.configureGrid(base: root, columns: gridColumns, keyRoot: keyRoot, minor: minor) }
         else { view.configure(root: root, octaves: octaves, keyRoot: keyRoot, minor: minor, scaleOnly: scaleOnly) }
         view.showChordTones(chordTones)
@@ -642,6 +658,14 @@ private struct InstrumentKeybed: UIViewRepresentable {
 }
 
 private final class KeybedView: UIView, MusicalTouchSurface {
+    /// 57: the song's scale; nil keeps major/natural minor.
+    var scaleClasses: Set<Int>? = nil {
+        didSet { if scaleClasses != oldValue { configuration = [] } }
+    }
+    private func inScale(_ pitch: Int) -> Bool {
+        if let scaleClasses { return scaleClasses.contains((pitch % 12 + 12) % 12) }
+        return IsomorphicLayout.inScale(pitch, root: gridKeyRoot, minor: gridMinor)
+    }
     var play: ((Int, Bool) -> Void)?
     var accent = UIColor(Color.mint)
     /// I54 MPE: a touch keeps the key it started on; sideways movement bends that note
@@ -715,7 +739,9 @@ private final class KeybedView: UIView, MusicalTouchSurface {
         blackKeys = []
         gridKeys = []; gridRows = 0; gridColumns = 0
         flat = scaleOnly
-        let pitches = scaleOnly ? ScaleKeyboard.pitches(root: keyRoot, minor: minor, low: root, high: root + octaves * 12) : Array(root...(root + octaves * 12))
+        let pitches: [Int]
+        if scaleOnly, let classes = scaleClasses { pitches = (root...(root + octaves * 12)).filter { classes.contains($0 % 12) } }
+        else { pitches = scaleOnly ? ScaleKeyboard.pitches(root: keyRoot, minor: minor, low: root, high: root + octaves * 12) : Array(root...(root + octaves * 12)) }
         for pitch in pitches {
             let black = !scaleOnly && blackClasses.contains(pitch % 12)
             let key = UIButton(type: .custom)
@@ -766,7 +792,7 @@ private final class KeybedView: UIView, MusicalTouchSurface {
 
     private func style(_ key: UIButton, held: Bool) {
         if gridRows > 0 {
-            let inScale = IsomorphicLayout.inScale(key.tag, root: gridKeyRoot, minor: gridMinor)
+            let inScale = inScale(key.tag)
             key.backgroundColor = UIColor(held ? Color.mint : (inScale ? .keyboardIvory : .keyboardGraphite))
             key.setTitleColor(UIColor(held ? Color.ink : (inScale ? .keyboardGraphite : .keyboardIvory)), for: .normal)
             let root = (key.tag % 12 + 12) % 12 == gridKeyRoot
@@ -822,7 +848,7 @@ private final class KeybedView: UIView, MusicalTouchSurface {
         let root = highlight.isRoot(key.tag)
         let black = gridRows == 0 && !flat && blackClasses.contains(key.tag % 12)
         // Keys keep their physical polarity, so each mark takes the token's variant drawn for that surface.
-        let onIvory = gridRows > 0 ? IsomorphicLayout.inScale(key.tag, root: gridKeyRoot, minor: gridMinor) : !black
+        let onIvory = gridRows > 0 ? inScale(key.tag) : !black
         mark.frame = key.bounds
         if gridRows > 0 {
             mark.path = UIBezierPath(roundedRect: key.bounds.insetBy(dx: 4, dy: 4), cornerRadius: 5).cgPath
@@ -932,13 +958,15 @@ private struct ChordStrip: View {
     let keyRoot: Int
     let minor: Bool
     var color: Color = .mint
+    /// 57: the song's scale chords (a handpan or pentatonic scale may have fewer than seven).
+    var chords: [Chord]? = nil
     let play: (Int, Bool) -> Void
     @State private var previous: [Int] = []
     @State private var held: [Int: [Int]] = [:]
     private let numerals = ["I", "II", "III", "IV", "V", "VI", "VII"]
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(0..<7, id: \.self) { degree in
+            ForEach(0..<(chords?.count ?? 7), id: \.self) { degree in
                 Text(verbatim: label(degree))
                     .font(StudioTypography.pad).frame(maxWidth: .infinity, minHeight: 48)
                     .foregroundStyle(held[degree] != nil ? Color.ink : Color.studioText)
@@ -955,6 +983,7 @@ private struct ChordStrip: View {
         .onDisappear { for degree in Array(held.keys) { release(degree) } }
     }
     private func label(_ degree: Int) -> String {
+        if let chords, chords.indices.contains(degree) { return MusicalNotation.chordSymbol(chords[degree], keyRoot: keyRoot, minor: minor) }
         let scale = NoteTools.scale(root: keyRoot, minor: minor)
         let third = (scale[(degree + 2) % 7] - scale[degree] + 12) % 12
         let numeral = numerals[degree]
@@ -962,7 +991,7 @@ private struct ChordStrip: View {
     }
     private func press(_ degree: Int) {
         guard held[degree] == nil else { return }
-        let chord = ScaleKeyboard.chord(degree: degree, root: keyRoot, minor: minor, previous: previous)
+        let chord = chords.flatMap { $0.indices.contains(degree) ? $0[degree].notes : nil } ?? ScaleKeyboard.chord(degree: degree, root: keyRoot, minor: minor, previous: previous)
         held[degree] = chord
         previous = chord
         for pitch in chord { play(pitch, true) }

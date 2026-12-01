@@ -18,6 +18,8 @@ struct StudioView: View {
     private var displayedKeyName:String{
         let project=session.displayProject
         let root=MusicalNotation.pitchClassName(project.keyRoot,keyRoot:project.keyRoot,minor:project.minor,spelling:PitchSpelling(rawValue:spellingValue) ?? .automatic)
+        // 57: a song in a scale or handpan tuning shows it ("D Kurd").
+        if let scale=project.scale,let kind=ScaleCatalog.kind(scale.kind){return root+" "+NSLocalizedString(kind.name,comment:"Scale")}
         return root+" "+NSLocalizedString(project.minor ? "minor":"major",comment:"Key mode")
     }
     @Environment(\.verticalSizeClass) private var verticalSize
@@ -121,6 +123,8 @@ struct StudioView: View {
         case .arpeggiator: ArpeggiatorView(session:session)
         case .backing: BackingSheet(session:session)
         case .aiComposer: ClaudeComposerView(session:session)
+        case .scalePicker: ScalePickerView(session:session)
+        case .restyle: RestyleView(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
         }}.frame(maxHeight:.infinity);if [.bass,.palettes,.lyrics,.harmony].contains(sheet){SheetMiniTransport(session:session)}}
