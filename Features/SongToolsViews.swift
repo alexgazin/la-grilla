@@ -5,7 +5,6 @@ import MusicDomain
 struct ArrangementDoctorView: View {
     @Bindable var session: Session
     var body: some View {
-        let findings = ArrangementDoctor.check(session.project)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -17,41 +16,16 @@ struct ArrangementDoctorView: View {
                         Spacer(minLength: 4)
                         Button("Grooves") { session.sheet = .grooves }.font(.callout.weight(.semibold)).frame(minHeight: 44)
                     }.padding(12).background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous)).accessibilityIdentifier("doctor.style")
-                    if findings.isEmpty {
-                        Label("Nothing stands out. Nice.", systemImage: "checkmark.seal").font(.callout).foregroundStyle(Color.mint).padding(.vertical, 20)
-                            .accessibilityIdentifier("doctor.clean")
-                    }
-                    ForEach(Array(findings.enumerated()), id: \.offset) { index, finding in
-                        Button { go(to: finding.bar) } label: {
-                            HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: symbol(finding.kind)).foregroundStyle(Color.drums).frame(width: 24).accessibilityHidden(true)
-                                Text(String(format: NSLocalizedString(finding.message, comment: "Song check"), finding.bar)).font(.callout).multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.muted).accessibilityHidden(true)
-                            }
-                            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-                            .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
-                        }
-                        .buttonStyle(StudioQuietButtonStyle())
-                        .accessibilityIdentifier("doctor.finding.\(index)")
-                    }
+                    // 57: energy per part, findings with fixes, Apply selected, Claude's second opinion.
+                    DoctorPanel(session: session)
                 }.padding(18)
             }
             .background(Color.ink)
             .navigationTitle("Check the song").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil } } }
-        }.tint(.mint)
-    }
-    private func symbol(_ kind: ArrangementDoctor.Finding.Kind) -> String {
-        switch kind {
-        case .clashWithChord: "waveform.path.ecg"; case .longWithoutChange: "repeat"; case .emptySection: "speaker.slash"
-        case .tooDense: "square.stack.3d.up.fill"; case .melodyOutOfRange: "arrow.up.and.down"
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.endHarmonyPreview(); session.sheet = nil }.accessibilityIdentifier("doctor.done") } }
         }
-    }
-    private func go(to bar: Int) {
-        let tick = (bar - 1) * barTicks
-        if let section = session.project.sections.first(where: { $0.start <= tick && tick < $0.start + $0.length }) { session.select(section) }
-        session.sheet = nil; session.tab = 0
+        .tint(.mint)
+        .modifier(SheetMessageAlert(session: session))
     }
 }
 
