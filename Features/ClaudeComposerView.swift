@@ -6,7 +6,8 @@ import MusicDomain
 /// as one Undo. Offline, the rules-based composer writes the same kind of plan.
 struct ClaudeComposerView: View {
     @Bindable var session: Session
-    @AppStorage("ai.claude.consent.v1") private var consented = false
+    /// Music data allowed (consent v2; build 56's v1 carries over).
+    @State private var consented = AIConsent.granted().contains(.music)
     @State private var settings = ClaudeSettings.load()
     @State private var style = ""
     @State private var genres: [BeatPreset.Genre] = []
@@ -86,7 +87,7 @@ struct ClaudeComposerView: View {
                 }.font(.footnote).foregroundStyle(Color.studioText)
                 Link("Anthropic's privacy policy", destination: URL(string: "https://www.anthropic.com/legal/privacy")!).font(.footnote.weight(.semibold))
                 Text("Templates and the offline composer work without this.").font(.caption).foregroundStyle(Color.muted)
-                Button { consented = true } label: { Text("Allow and continue").frame(maxWidth: .infinity, minHeight: 44) }
+                Button { AIConsent.grant(.music); consented = true } label: { Text("Allow and continue").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.consent.allow")
                 Button { offlineOnly = true } label: { Text("Not now: use the offline composer").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("ai.consent.later")
@@ -242,13 +243,11 @@ struct ClaudeComposerView: View {
         task?.cancel()
         task = Task { @MainActor in
             do {
-                let data: Data
-                if Self.fixture { data = try Self.fixtureResponse(brief, project: snapshot) }
-                else { data = try await ClaudeTransport.send(try ClaudeBacking.requestBody(brief, project: snapshot, model: settings.model), settings: settings) }
+                let input = BackingTask.Input(brief: brief, project: snapshot, language: ClaudeRunner.language)
+                let outcome = try await ClaudeRunner.run(BackingTask.self, input: input, settings: settings)
                 try Task.checkCancellation()
-                let (plan, usage) = try ClaudeBacking.plan(from: data)
-                let result = try ClaudeBacking.candidate(plan, brief: brief, project: snapshot)
-                phase = .ready(result, explanation: plan.explanation, usage: usage, baseRevision: snapshot.revision)
+                StyleMemoryStore.shared.observe(words: brief.style + " " + brief.mood)
+                phase = .ready(outcome.result.output, explanation: outcome.result.explanation, usage: outcome.usage, baseRevision: snapshot.revision)
                 Luz.Haptics.success()
             } catch is CancellationError {
             } catch { phase = .failed(error.localizedDescription) }
@@ -284,17 +283,6 @@ struct ClaudeComposerView: View {
 
     private func close() { task?.cancel(); session.endHarmonyPreview(); session.sheet = nil }
 
-    /// A Messages API response wrapping the offline plan, for UI tests.
-    static func fixtureResponse(_ brief: BackingBrief, project: Project) throws -> Data {
-        var plan = RulesBackingComposer.plan(brief, project: project)
-        plan.explanation = "Fixture: a calm handpan backing with a denser chorus."
-        let text = String(data: try JSONEncoder().encode(plan), encoding: .utf8) ?? "{}"
-        return try JSONSerialization.data(withJSONObject: [
-            "model": ClaudeModelChoice.best.rawValue, "stop_reason": "end_turn",
-            "content": [["type": "thinking", "thinking": ""], ["type": "text", "text": text]],
-            "usage": ["input_tokens": 4200, "output_tokens": 1800],
-        ])
-    }
 }
 
 /// 56 · Settings for the AI composer: how it reaches Claude, the model, and consent.
@@ -302,7 +290,9 @@ struct ClaudeSettingsSection: View {
     @State private var settings = ClaudeSettings.load()
     @State private var keyText = ""
     @State private var savedKey = ClaudeKeychain.load()
-    @AppStorage("ai.claude.consent.v1") private var consented = false
+    @State private var consented = AIConsent.granted()
+    @AppStorage(ClaudeRunner.everyTaskKey) private var everyTask = false
+    @AppStorage(ClaudeRunner.dailyCapKey) private var dailyCap = 2.0
 
     var body: some View {
         Section {
@@ -330,10 +320,22 @@ struct ClaudeSettingsSection: View {
                     Text(String(format: NSLocalizedString("%@ · ≈ $%.3f", comment: "AI model price"), NSLocalizedString(model.title, comment: "AI model"), (4500 * price.input + 2500 * price.output) / 1_000_000)).tag(model)
                 }
             }.accessibilityIdentifier("ai.model")
-            if consented { Button("Withdraw consent to send requests") { consented = false }.accessibilityIdentifier("ai.consent.withdraw") }
+            Toggle("Use this model for every AI task", isOn: $everyTask).tint(.mint).accessibilityIdentifier("ai.every-task")
+            if settings.route == .direct {
+                Stepper(value: $dailyCap, in: 0...20, step: 1) {
+                    Text(dailyCap == 0 ? NSLocalizedString("No daily spending cap", comment: "AI settings") : String(format: NSLocalizedString("Daily cap: $%.0f", comment: "AI settings"), dailyCap))
+                }.accessibilityIdentifier("ai.daily-cap")
+            }
+            LabeledContent("Today", value: spend(ClaudeLedger.today()))
+            LabeledContent("This month", value: spend(ClaudeLedger.month()))
+            if !consented.isEmpty { Button("Withdraw consent to send requests") { AIConsent.withdraw(); consented = [] }.accessibilityIdentifier("ai.consent.withdraw") }
         } header: { Text("AI composer (Claude)") } footer: {
             Text("Prices are per generation, about 4,500 tokens in and 2,500 out. Templates and the offline composer are free.")
         }
         .onChange(of: settings) { _, value in value.save() }
+    }
+
+    private func spend(_ day: ClaudeLedger.Day) -> String {
+        String(format: NSLocalizedString("%d requests · $%.2f", comment: "AI settings"), day.requests, day.dollars)
     }
 }
