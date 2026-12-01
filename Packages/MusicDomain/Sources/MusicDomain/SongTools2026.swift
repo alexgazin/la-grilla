@@ -3,13 +3,18 @@ import Foundation
 /// I49 · A lead sheet in MusicXML 4.0 (partwise): the melody with chord symbols above
 /// and lyrics below, one part, 4/4, the song's key and tempo. Without a melody the
 /// chords are written as slash rests so the sheet still carries the harmony.
+/// 57: notes and chords are spelled in the key (flats in flat keys), every chord quality has a
+/// kind (others as "other" with their symbol), parts end with a double bar and transitions are
+/// written as words above the bar where they start. A part moved to another key sounds and is
+/// written there.
 public enum MusicXMLExporter {
     private static let divisions = ppq   // one quarter = ppq ticks
-    private static let steps = ["C", "C", "D", "D", "E", "F", "F", "G", "G", "A", "A", "B"]
-    private static let alters = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0]
     private static let kinds: [Quality: String] = [.major: "major", .minor: "minor", .seventh: "dominant", .maj7: "major-seventh", .m7: "minor-seventh",
                                                    .dim: "diminished", .aug: "augmented", .sus2: "suspended-second", .sus4: "suspended-fourth", .m7b5: "half-diminished",
-                                                   .sixth: "major-sixth", .m6: "minor-sixth", .ninth: "dominant-ninth", .maj9: "major-ninth", .m9: "minor-ninth"]
+                                                   .sixth: "major-sixth", .m6: "minor-sixth", .ninth: "dominant-ninth", .maj9: "major-ninth", .m9: "minor-ninth",
+                                                   .diminished7: "diminished-seventh", .augmented7: "augmented-seventh", .minorMajor7: "major-minor",
+                                                   .eleventh: "dominant-11th", .m11: "minor-11th", .major11: "major-11th",
+                                                   .thirteenth: "dominant-13th", .major13: "major-13th", .minor13: "minor-13th"]
     private static let majorFifths = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5]
     private static let minorFifths = [-3, 4, -1, -6, 1, -4, 3, -2, 5, 0, -5, 2]
 
@@ -28,18 +33,57 @@ public enum MusicXMLExporter {
         }
     }
 
-    private static func pitch(_ midi: Int) -> String {
-        let pc = midi % 12
-        let alter = alters[pc] != 0 ? "<alter>1</alter>" : ""
-        return "<pitch><step>\(steps[pc])</step>\(alter)<octave>\(midi / 12 - 1)</octave></pitch>"
+    /// A written name ("B♭", "F♯4", "C-1") as its letter, alteration and what follows.
+    static func written(_ name: String) -> (step: String, alter: Int, rest: Substring) {
+        var rest = Substring(name).dropFirst()
+        var alter = 0
+        while let character = rest.first, ["♯", "#", "♭", "b"].contains(character) {
+            alter += character == "♯" || character == "#" ? 1 : -1
+            rest = rest.dropFirst()
+        }
+        return (String(name.prefix(1)), alter, rest)
     }
 
-    private static func chordSymbol(_ chord: Chord) -> String {
-        let pc = chord.root % 12
-        let alter = alters[pc] != 0 ? "<root-alter>1</root-alter>" : ""
-        let kind = kinds[chord.quality] ?? "major"
-        let bass = chord.slashBass.map { b in "<bass><bass-step>\(steps[b % 12])</bass-step>\(alters[b % 12] != 0 ? "<bass-alter>1</bass-alter>" : "")</bass>" } ?? ""
-        return "<harmony><root><root-step>\(steps[pc])</root-step>\(alter)</root><kind text=\"\(escape(chord.quality.rawValue))\">\(kind)</kind>\(bass)</harmony>"
+    private static func alterTag(_ name: String, _ alter: Int) -> String { alter == 0 ? "" : "<\(name)>\(alter)</\(name)>" }
+
+    private static func pitch(_ midi: Int, keyRoot: Int, minor: Bool) -> String {
+        let name = written(MusicalNotation.noteName(midi, keyRoot: keyRoot, minor: minor))
+        let octave = Int(name.rest) ?? (midi / 12 - 1)
+        return "<pitch><step>\(name.step)</step>\(alterTag("alter", name.alter))<octave>\(octave)</octave></pitch>"
+    }
+
+    /// The MusicXML kind of a chord and the text shown for it.
+    static func kind(_ chord: Chord) -> (kind: String, text: String) {
+        if let custom = chord.customIntervals { return ("other", "{" + custom.map(String.init).joined(separator: ",") + "}") }
+        return (kinds[chord.quality] ?? "other", chord.quality.rawValue)
+    }
+
+    private static func chordSymbol(_ chord: Chord, keyRoot: Int, minor: Bool) -> String {
+        let root = written(MusicalNotation.rootName(chord, keyRoot: keyRoot, minor: minor))
+        let (kind, text) = kind(chord)
+        let bass = chord.slashBass.map { pitch -> String in
+            let name = written(ChordWriting.name(chord.slashBassSpelling, for: pitch) ?? MusicalNotation.pitchClassName(pitch, keyRoot: keyRoot, minor: minor))
+            return "<bass><bass-step>\(name.step)</bass-step>\(alterTag("bass-alter", name.alter))</bass>"
+        } ?? ""
+        return "<harmony><root><root-step>\(root.step)</root-step>\(alterTag("root-alter", root.alter))</root><kind text=\"\(escape(text))\">\(kind)</kind>\(bass)</harmony>"
+    }
+
+    private static func words(_ text: String) -> String {
+        "<direction placement=\"above\"><direction-type><words>\(escape(text))</words></direction-type></direction>"
+    }
+
+    /// Transition words by the bar (0-based) where each transition starts.
+    static func transitionWords(_ project: Project) -> [Int: String] {
+        var result: [Int: String] = [:]
+        for (index, section) in project.sections.enumerated() {
+            guard let transition = section.transition, !transition.isEmpty else { continue }
+            let start = max(section.start, section.start + section.length - transition.window * (barTicks / 4))
+            let text = transition.summary.components(separatedBy: " · ").map { NSLocalizedString($0, comment: "Transition") }.joined(separator: " · ")
+            let bar = start / barTicks
+            let entry = index + 1 < project.sections.count ? "→ " + text : text
+            result[bar] = result[bar].map { $0 + " / " + entry } ?? entry
+        }
+        return result
     }
 
     public static func data(_ project: Project) -> Data {
@@ -72,17 +116,23 @@ public enum MusicXMLExporter {
         <identification><encoding><software>La Grilla</software></encoding></identification>
         <part-list><score-part id="P1"><part-name>\(escape(melodyTrack?.displayName ?? "Lead sheet"))</part-name></score-part></part-list><part id="P1">
         """
+        let transitions = transitionWords(project)
+        let partEnds = Set(project.sections.map { $0.start + $0.length })
         let bars = length / barTicks
         for bar in 0..<bars {
             let start = bar * barTicks, end = start + barTicks
+            let section = project.sections.first { $0.start <= start && start < $0.start + $0.length }
+            let shift = section?.transpose ?? 0
+            let key = ((project.keyRoot + shift) % 12 + 12) % 12
             xml += "<measure number=\"\(bar + 1)\">"
             if bar == 0 {
                 xml += "<attributes><divisions>\(divisions)</divisions><key><fifths>\(fifths)</fifths><mode>\(project.minor ? "minor" : "major")</mode></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>"
                 xml += "<direction placement=\"above\"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>\(Int(project.bpm.rounded()))</per-minute></metronome></direction-type><sound tempo=\"\(Int(project.bpm.rounded()))\"/></direction>"
             }
-            if let section = project.sections.first(where: { $0.start == start }) {
+            if let section, section.start == start {
                 xml += "<direction placement=\"above\"><direction-type><rehearsal>\(escape(section.name))</rehearsal></direction-type></direction>"
             }
+            if let text = transitions[bar] { xml += words(text) }
             // Events in this bar: chord changes and notes, written in time order with rests between.
             let chordStarts = spans.filter { $0.tick >= start && $0.tick < end }
             var cursor = start
@@ -91,7 +141,7 @@ public enum MusicXMLExporter {
                 while chordIndex < chordStarts.count && chordStarts[chordIndex].tick <= tick {
                     let event = chordStarts[chordIndex]
                     if event.tick > cursor { xml += rest(event.tick - cursor); cursor = event.tick }
-                    xml += chordSymbol(event.chord); chordIndex += 1
+                    xml += chordSymbol(BandSheet.transposed(event.chord, by: shift), keyRoot: key, minor: project.minor); chordIndex += 1
                 }
             }
             for note in line where note.tick >= start && note.tick < end {
@@ -102,11 +152,14 @@ public enum MusicXMLExporter {
                     let hyphen = syllable.hasSuffix("-")
                     return "<lyric><syllabic>\(hyphen ? "begin" : "single")</syllabic><text>\(escape(hyphen ? String(syllable.dropLast()) : syllable))</text></lyric>"
                 } ?? ""
-                xml += "<note>\(pitch(note.pitch))<duration>\(duration)</duration><type>\(noteType(duration))</type>\(lyric)</note>"
+                xml += "<note>\(pitch(min(127, max(0, note.pitch + shift)), keyRoot: key, minor: project.minor))<duration>\(duration)</duration><type>\(noteType(duration))</type>\(lyric)</note>"
                 cursor = note.tick + duration
             }
             writeChords(upTo: end)
             if cursor < end { xml += rest(end - cursor) }
+            // A double bar closes each part; the song ends with a final bar.
+            if end == length { xml += "<barline location=\"right\"><bar-style>light-heavy</bar-style></barline>" }
+            else if partEnds.contains(end) { xml += "<barline location=\"right\"><bar-style>light-light</bar-style></barline>" }
             xml += "</measure>"
         }
         xml += "</part></score-partwise>\n"
