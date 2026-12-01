@@ -162,11 +162,16 @@ public enum StorageUsage {
 public enum WhatsNew {
     public struct Item: Equatable, Sendable { public let symbol: String; public let title: String; public let detail: String; public let command: CommandID? }
     public static let items: [Item] = [
-        .init(symbol: "square.stack.3d.up", title: "Backing from templates", detail: "Pick a beat for the bars you need, then a bass and a chord texture: held, pulse, strum, arpeggio, handpan ripple. Change a chord and the backing follows.", command: .backing),
-        .init(symbol: "chart.bar.fill", title: "Calmer or denser", detail: "Every part has a calmer and a denser version: tap the bars on the part above the grid.", command: nil),
-        .init(symbol: "rectangle.split.3x1", title: "Chords by bars, mute and solo", detail: "Chords of ½, 1, 2 or 4 bars in a tap, parts drawn above the bars, M and S on every track, pick bars to repeat or split.", command: nil),
-        .init(symbol: "sparkles", title: "Compose with AI", detail: "Describe the song; Claude plans the backing from the same templates and keeps your key and chords. One Undo brings it back.", command: .aiComposer),
-        .init(symbol: "lightbulb", title: "Hints that save time", detail: "Repeat bar 1 to 4 or 8 bars, make the chorus when the verse is ready: one tap, or swipe the hint away.", command: nil),
+        .init(symbol: "circle.hexagongrid", title: "Handpan scales", detail: "Kurd, Celtic, Pygmy, Hijaz and more: chords, hints and the AI stay in the scale, and the keyboard and Jam play the handpan map.", command: .scale),
+        .init(symbol: "music.quarternote.3", title: "Write in the scale", detail: "A melody, ostinato or riff on the bars you pick: three versions at once on this iPhone, finer with Claude.", command: .melodyWriter),
+        .init(symbol: "waveform.and.mic", title: "Backing under my phrase", detail: "Play or hum a phrase, and chords and a beat follow it.", command: .phraseBacking),
+        .init(symbol: "text.bubble", title: "Change bars with words", detail: "Pick bars on the Grid and say \"darker\", \"more tension\" or \"drums quieter\". You hear it before you keep it, and one Undo brings it back.", command: nil),
+        .init(symbol: "square.stack.3d.up", title: "New versions and continue", detail: "Three new takes on a part's chords, backing or melody, and the next parts of the song from your own motifs.", command: .partVariants),
+        .init(symbol: "paintpalette", title: "Restyle and transitions", detail: "The same chords as lo-fi, reggae or acoustic in one tap; fills, risers and stops between the parts.", command: .restyle),
+        .init(symbol: "text.quote", title: "Lyrics, rhymes and form", detail: "Rhymes that fit the syllables, and a whole song form from your lyrics.", command: .lyricsForm),
+        .init(symbol: "text.book.closed", title: "Explain, doctor, mix in words", detail: "Why your song works, what to fix in the arrangement, and \"vocals louder, drums back\" as a mix.", command: .explainSong),
+        .init(symbol: "metronome", title: "Rhythm trainer and teacher", detail: "Rhythm exercises on the handpan map with timing in milliseconds, and a harmony teacher that checks your chords.", command: .rhythmTrainer),
+        .init(symbol: "doc.richtext", title: "Band sheet and chords from a photo", detail: "Chords, lyrics and notes for the band as PDF or MusicXML; Claude reads a chord sheet from a photo.", command: .bandSheet),
     ]
     /// Shown when the build changed since it was last shown (never on a fresh install's first launch).
     public static func shouldShow(lastShownBuild: String?, currentBuild: String) -> Bool {
