@@ -12,6 +12,8 @@ struct ExplainSongView: View {
     @State private var cost = ""
     @State private var repairs: [String] = []
     @State private var fromClaude = false
+    /// Suggestions already applied (so one can't be applied twice).
+    @State private var applied: Set<String> = []
     @State private var request = AIRequest()
 
     var body: some View {
@@ -96,8 +98,9 @@ struct ExplainSongView: View {
                     WordsTools.listen(suggestion.candidate, bar: barOf(suggestion.action), session: session)
                 }
                 Spacer()
-                Button { apply(suggestion) } label: { Label("Apply", systemImage: "checkmark").font(.footnote.weight(.semibold)).frame(minHeight: 44) }
-                    .accessibilityIdentifier("explain.apply.\(suggestion.id)")
+                Button { apply(suggestion) } label: {
+                    Label(applied.contains(suggestion.id) ? "Applied" : "Apply", systemImage: "checkmark").font(.footnote.weight(.semibold)).frame(minHeight: 44)
+                }.disabled(applied.contains(suggestion.id)).accessibilityIdentifier("explain.apply.\(suggestion.id)")
             }
         }.padding(12).modifier(StudioSurface()).accessibilityIdentifier("explain.try.\(suggestion.id)")
     }
@@ -143,7 +146,7 @@ struct ExplainSongView: View {
         session.endHarmonyPreview()
         let skipped = session.applyActions([suggestion.action], toast: suggestion.row)
         if !skipped.isEmpty { session.message = skipped.joined(separator: "\n") }
-        if !fromClaude { explainHere() }
+        if fromClaude { applied.insert(suggestion.id) } else { explainHere() }
     }
 
     private func close() { request.cancel(); session.endHarmonyPreview(); session.sheet = nil }

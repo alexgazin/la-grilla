@@ -169,6 +169,8 @@ struct RestyleView: View {
     @Bindable var session: Session
     @State private var request = AIRequest()
     @State private var genre: BeatPreset.Genre?
+    /// Read once when the sheet opens (the Keychain is not read on every render).
+    @State private var connected = false
 
     var body: some View {
         NavigationStack {
@@ -178,7 +180,7 @@ struct RestyleView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
                         ForEach(BeatPreset.Genre.allCases.reversed()) { item in genreButton(item) }
                     }
-                    if genre != nil, ClaudeTransport.isConfigured(ClaudeSettings.load()) || ClaudeRunner.fixture {
+                    if genre != nil, connected {
                         Button { improve() } label: { Label("A finer version with Claude", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44) }
                             .buttonStyle(StudioQuietButtonStyle()).disabled(request.isWorking).accessibilityIdentifier("restyle.claude")
                     }
@@ -193,6 +195,7 @@ struct RestyleView: View {
         }
         .aiConsent(request)
         .modifier(SheetMessageAlert(session: session))
+        .onAppear { connected = ClaudeTransport.isConfigured(ClaudeSettings.load()) || ClaudeRunner.fixture }
         .onDisappear { session.endHarmonyPreview() }
     }
 

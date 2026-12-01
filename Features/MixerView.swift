@@ -73,7 +73,7 @@ struct MixerView: View {
             }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("mixer.palettes")
                 .disabled(session.performance.contextActive)
             // 57: "vocals louder, drums further back" → a previewed mix change, one Undo.
-            Button { session.endHarmonyPreview(); session.sheet = .mixWords } label: {
+            Button { session.endHarmonyPreview(); session.presentEditor(.mixWords) } label: {
                 Label("Mix in words", systemImage: "text.bubble").labelStyle(.iconOnly).font(.system(size: 17, weight: .medium))
                     .frame(width: 44, height: 44)
                     .background(Color.raised.opacity(0.55), in: RoundedRectangle(cornerRadius: StudioMetrics.controlRadius, style: .continuous))

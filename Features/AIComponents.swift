@@ -72,7 +72,7 @@ struct AIPreviewModel {
         if let last { start(last) }
     }
     func cancel() { task?.cancel(); phase = .idle }
-    func reset() { task?.cancel(); preview = nil; phase = .idle; selected = 0 }
+    func reset() { task?.cancel(); preview = nil; phase = .idle; selected = 0; variation = 0 }
     func show(_ model: AIPreviewModel) { preview = model; selected = 0; phase = .ready }
 }
 

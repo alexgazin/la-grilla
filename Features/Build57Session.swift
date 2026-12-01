@@ -27,7 +27,11 @@ extension Session {
         guard !actions.isEmpty else { return [] }
         var skipped: [String] = []
         if actions.allSatisfy(\.isMix) {
-            mixerImmediate { song in skipped = SongActionResolver.apply(actions, to: &song) }
+            // Nothing changes (e.g. the limiter is already on): no Undo step, no toast.
+            var trial = project
+            skipped = SongActionResolver.apply(actions, to: &trial)
+            guard trial != project else { return skipped }
+            mixerImmediate { song in song = trial }
         } else {
             let before = project.revision
             edit { song in skipped = SongActionResolver.apply(actions, to: &song) }
