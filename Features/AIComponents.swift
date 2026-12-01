@@ -57,10 +57,12 @@ struct AIPreviewModel {
                 preview = model; selected = 0; phase = .ready
                 Luz.Haptics.success()
             } catch is CancellationError {
-            } catch let error as ClaudeTaskError {
-                if let scope = error.missingScope { consentNeeded = scope; phase = .idle } else { phase = .failed(error.localizedDescription) }
             } catch {
-                phase = .failed(error.localizedDescription)
+                // A cancelled request can still end with its own error (URLSession throws
+                // URLError.cancelled, not CancellationError); it must not replace the request
+                // that took its place, or bring back an error after Cancel.
+                guard !Task.isCancelled else { return }
+                if let scope = (error as? ClaudeTaskError)?.missingScope { consentNeeded = scope; phase = .idle } else { phase = .failed(error.localizedDescription) }
             }
         }
     }

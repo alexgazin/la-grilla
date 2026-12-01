@@ -24,7 +24,7 @@ struct LyricsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Words for “\(session.section.name)”. One line per phrase; type hyphens to split syllables your way (лю-бовь).")
+                    Text(verbatim: String(format: NSLocalizedString("Words for “%@”. One line per phrase; type hyphens to split syllables your way (лю-бовь).", comment: "Lyrics"), session.section.name))
                         .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                     TextEditor(text: $text).font(.body).frame(minHeight: 180).scrollContentBackground(.hidden)
                         .padding(8).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
@@ -34,7 +34,7 @@ struct LyricsView: View {
                     wordTools
                     if let melody {
                         let balance = syllableCount - melody.notes.count
-                        Text(balance == 0 ? "Every note has a syllable." : balance > 0 ? "\(balance) syllables more than notes." : "\(-balance) notes without words.")
+                        Text(verbatim: balanceText(balance))
                             .font(.callout).foregroundStyle(balance == 0 ? Color.mint : Color.drums).accessibilityIdentifier("lyrics.balance")
                         Button { apply(layOnNotes: true) } label: { Text("Save and place under the notes").frame(maxWidth: .infinity, minHeight: 48) }
                             .buttonStyle(StudioActionStyle()).disabled(melody.notes.isEmpty || session.recording || session.armed)
@@ -62,6 +62,12 @@ struct LyricsView: View {
             LyricsFormView(session: session, initialText: allLyrics, close: { showForm = false })
                 .presentationBackground(Color.panel)
         }
+    }
+
+    private func balanceText(_ balance: Int) -> String {
+        if balance == 0 { return NSLocalizedString("Every note has a syllable.", comment: "Lyrics") }
+        return balance > 0 ? String(format: NSLocalizedString("%lld syllables more than notes.", comment: "Lyrics"), balance)
+            : String(format: NSLocalizedString("%lld notes without words.", comment: "Lyrics"), -balance)
     }
 
     /// Syllables this part holds: its melody's notes, or about six per bar.

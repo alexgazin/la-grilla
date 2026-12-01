@@ -91,7 +91,7 @@ struct ChordImportView: View {
                     if let error { Text(LocalizedStringKey(error)).font(.callout).foregroundStyle(Color.record) }
                     if !bars.isEmpty {
                         if mode == .song {
-                            Text("\(bars.count) bars of chords · they replace the chords of “\(session.section.name)”").font(.caption).foregroundStyle(Color.muted)
+                            Text(verbatim: String(format: NSLocalizedString("%lld bars of chords · they replace the chords of “%@”", comment: "Chord import"), bars.count, session.section.name)).font(.caption).foregroundStyle(Color.muted)
                             barChips(bars).accessibilityIdentifier("chords.preview")
                         } else {
                             textPreview
@@ -176,7 +176,8 @@ struct ChordImportView: View {
                 HStack { if analysing { ProgressView() }; Label("Choose a song", systemImage: "music.note") }.frame(maxWidth: .infinity, minHeight: 48)
             }.buttonStyle(StudioActionStyle(color: .mint, prominent: recognised.isEmpty)).disabled(analysing).accessibilityIdentifier("chords.song")
             if let tempo {
-                Toggle(isOn: $useTempo) { Text("Use the song’s tempo: \(Int(tempo.rounded())) BPM") }.accessibilityIdentifier("chords.tempo")
+                Toggle(isOn: $useTempo) { Text(verbatim: String(format: NSLocalizedString("Use the song’s tempo: %lld BPM", comment: "Chord import"), Int(tempo.rounded()))) }
+                    .frame(minHeight: 44).accessibilityIdentifier("chords.tempo")
                 HStack {
                     Button("Half") { self.tempo = max(40, tempo / 2) }.frame(minHeight: 44)
                     Button("Double") { self.tempo = min(240, tempo * 2) }.frame(minHeight: 44)

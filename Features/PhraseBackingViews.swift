@@ -134,7 +134,7 @@ struct PhraseBackingView: View {
 
     private func rerun() {
         guard request.preview != nil || request.phase != .idle else { return }
-        if phrase.isEmpty { request.reset() } else { run(claude: false) }
+        if phrase.isEmpty { session.endHarmonyPreview(); request.reset() } else { run(claude: false) }
     }
 
     private func run(claude: Bool) {

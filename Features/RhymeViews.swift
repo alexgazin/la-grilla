@@ -93,6 +93,8 @@ struct RhymeHelperView: View {
         .modifier(SheetMessageAlert(session: session))
         .aiConsent(request)
         .onAppear { if line == nil { pickDefault() } }
+        // Swiping the sheet down skips Done.
+        .onDisappear { request.cancel() }
     }
 
     private var stanzaPicker: some View {
@@ -137,7 +139,7 @@ struct RhymeHelperView: View {
         VStack(alignment: .leading, spacing: 6) {
             SmallHeading(text: "Rhyme with")
             TextField("a word", text: $word).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(10).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
+                .padding(10).frame(minHeight: 44).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
                 .onChange(of: word) { _, _ in result = nil }
                 .accessibilityIdentifier("rhyme.word")
         }

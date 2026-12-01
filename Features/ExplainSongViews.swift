@@ -32,7 +32,9 @@ struct ExplainSongView: View {
         .modifier(SheetMessageAlert(session: session))
         .aiConsent(request)
         .onAppear { if plan == nil { explainHere() } }
-        .onChange(of: level) { _, _ in if !fromClaude { explainHere() } }
+        // The level always applies: Claude's answer was for the other level, so the explanation
+        // on this iPhone takes its place (asking Claude again uses the new level).
+        .onChange(of: level) { _, _ in request.cancel(); session.endHarmonyPreview(); explainHere() }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }
 

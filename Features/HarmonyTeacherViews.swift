@@ -59,8 +59,10 @@ struct TeacherPanel: View {
         }
         .background(Color.ink)
         .aiConsent(request)
-        .onDisappear { session.endHarmonyPreview() }
-        .onChange(of: level) { _, _ in lessonID = nil; request.reset(); report = nil }
+        .onDisappear { request.cancel(); session.endHarmonyPreview() }
+        .onChange(of: level) { _, _ in session.endHarmonyPreview(); listening = nil; lessonID = nil; request.reset(); report = nil }
+        // The report was for the other exercise.
+        .onChange(of: useAssignment) { _, _ in session.endHarmonyPreview(); listening = nil; request.reset(); report = nil }
     }
 
     private var isFailed: Bool { if case .failed = request.phase { return true }; return false }
@@ -92,7 +94,7 @@ struct TeacherPanel: View {
         HStack(spacing: 8) {
             ForEach(teacherLevel.lessons) { item in
                 let on = item.id == lesson?.id
-                Button { lessonID = item.id; request.reset(); report = nil } label: {
+                Button { session.endHarmonyPreview(); listening = nil; lessonID = item.id; request.reset(); report = nil } label: {
                     Text(LocalizedStringKey(item.title)).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
                         .padding(.horizontal, 10).frame(maxWidth: .infinity, minHeight: 44)
                         .foregroundStyle(on ? Color.ink : Color.studioText)
