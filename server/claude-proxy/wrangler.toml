@@ -1,0 +1,19 @@
+name = "la-grilla-ai"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+# Models the app may ask for. The app's setting picks one of these.
+ALLOWED_MODELS = "claude-opus-5-5,claude-sonnet-5-5,claude-haiku-5-5"
+# Generations per access code per day (needs the USAGE namespace below).
+DAILY_LIMIT = "50"
+
+# Secrets, set once with `npx wrangler secret put NAME` (never commit them):
+#   ANTHROPIC_API_KEY  the Claude API key
+#   ACCESS_CODES       comma-separated codes for testers, e.g. "andrey-7Q2K,alex-91XZ"
+
+# Optional daily counters. Create with `npx wrangler kv namespace create USAGE`
+# and paste the id here; without it only the access codes protect the key.
+# [[kv_namespaces]]
+# binding = "USAGE"
+# id = "<namespace id>"
