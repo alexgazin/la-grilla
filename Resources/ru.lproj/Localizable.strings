@@ -2958,5 +2958,5 @@
 "½ bar" = "½ такта";
 "2 bars" = "2 такта";
 "Anthropic's privacy policy" = "Политика конфиденциальности Anthropic";
-"Claude API key (sk-ant-api03-…)" = "Ключ Claude API (sk-ant-api03-…)";
+"Claude API key (sk-ant-…)" = "Ключ Claude API (sk-ant-…)";
 "%@ · ≈ $%.3f" = "%@ · ≈ $%.3f";

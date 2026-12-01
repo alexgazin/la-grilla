@@ -35,7 +35,8 @@ public enum ClaudeComposerRequest {
         let body: [String: Any] = [
             "model": model.rawValue,
             "max_tokens": maxTokens,
-            "system": system,
+            // The long, stable instructions are cached: repeat requests read them at a tenth of the price.
+            "system": [["type": "text", "text": system, "cache_control": ["type": "ephemeral"]]],
             "messages": [["role": "user", "content": user]],
             "output_config": ["effort": model.effort, "format": ["type": "json_schema", "schema": schema]],
             "fallbacks": "default",

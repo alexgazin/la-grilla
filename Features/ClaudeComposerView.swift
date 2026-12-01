@@ -26,9 +26,12 @@ struct ClaudeComposerView: View {
         case ready(ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, baseRevision: Int)
     }
 
+    /// A melody or a recording the musician made: then the AI never rewrites the form.
     private var hasOwnMusic: Bool {
-        session.project.tracks.contains { $0.role == .melody && !$0.clips.isEmpty && session.project.patterns.contains { pattern in $0.clips.contains { $0.patternID == pattern.id } && !(pattern.notes ?? []).isEmpty } }
-            || !(session.project.audioTracks ?? []).isEmpty
+        let project = session.project
+        if !(project.audioTracks ?? []).isEmpty { return true }
+        let melodyPatterns = Set(project.tracks.filter { $0.role == .melody }.flatMap(\.clips).map(\.patternID))
+        return project.patterns.contains { melodyPatterns.contains($0.id) && !($0.notes ?? []).isEmpty }
     }
     private var brief: BackingBrief {
         let styleText = (genres.map { $0.title } + [style]).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: ", ")
@@ -300,7 +303,7 @@ struct ClaudeSettingsSection: View {
                     LabeledContent("Claude key", value: "••••" + String(savedKey.suffix(4)))
                     Button("Delete the key", role: .destructive) { ClaudeKeychain.delete(); self.savedKey = nil }.accessibilityIdentifier("ai.key.delete")
                 } else {
-                    SecureField("Claude API key (sk-ant-api03-…)", text: $keyText).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("ai.key")
+                    SecureField("Claude API key (sk-ant-…)", text: $keyText).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("ai.key")
                     Button("Save in the Keychain") { if ClaudeKeychain.save(keyText) { savedKey = ClaudeKeychain.load(); keyText = "" } }
                         .disabled(keyText.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("ai.key.save")
                 }

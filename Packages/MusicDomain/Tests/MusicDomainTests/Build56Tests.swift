@@ -257,7 +257,9 @@ struct ClaudeBackingTests {
         let user = ((body["messages"] as? [[String: Any]])?.first?["content"] as? String) ?? ""
         #expect(user.contains("keep chords exactly: C 4, Am 4, F 4, G 4"))
         #expect(!user.contains("secret") && !user.contains("First light"), "Lyrics and the project name stay on the device")
-        let system = body["system"] as? String ?? ""
+        let systemBlock = (body["system"] as? [[String: Any]])?.first
+        let system = systemBlock?["text"] as? String ?? ""
+        #expect((systemBlock?["cache_control"] as? [String: Any])?["type"] as? String == "ephemeral", "The instructions are cached")
         #expect(system.contains("acoustic-frame-dumtak") && system.contains("handpan —"))
         let schema = format?["schema"] as? [String: Any]
         let sections = ((schema?["properties"] as? [String: Any])?["sections"] as? [String: Any])?["items"] as? [String: Any]
