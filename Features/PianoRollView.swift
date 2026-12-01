@@ -54,11 +54,56 @@ struct PianoRollView: View {
             .prefix(2048).map{NoteEvent(tick:$0.tick,duration:$0.duration,pitch:$0.pitch,velocity:$0.velocity)}
     }
     /// I29: chord tones under the pattern, when the clip plays its pattern once from the start.
+    /// F9: the same spans tint the chord's rows (root strongest) behind the notes.
     private func computeChordTones(for pattern:Pattern)->[ChordSpan]{
         guard let clip,clip.offset==0,clip.length==pattern.length else{return []}
-        let harmony=Arrangement.harmony(session.project,section:MusicDomain.Section(name:"Notes",start:clip.start,length:clip.length))
-        return harmony.map{ChordSpan(range:$0.tick..<($0.tick+$0.duration),tones:Set($0.chord.notes.map{$0%12}))}
+        let spans=ChordTones.spans(in:clip.start..<(clip.start+clip.length),of:chordTimeline)
+        return spans.map{(span:ChordTones.Span)->ChordSpan in
+            let classes=ChordTones.pitchClasses(span.chord)
+            return ChordSpan(range:span.range,root:classes.root,tones:classes.tones)
+        }
     }
+    /// F9: the harmony track on the song timeline, memoised per project revision.
+    private var chordTimeline:[ChordTones.Span]{
+        overlays.timeline(projectID:session.project.id,revision:session.project.revision){ChordTones.timeline(session.project)}
+    }
+    @State private var firstVisibleBar=0
+    /// F9: the song tick "Now" reads: the playhead while playing, else the selected note,
+    /// else the first bar in view of the roll.
+    private var nowTick:Int{
+        if session.audio.playing,session.audio.tick.isFinite{return max(0,Int(session.audio.tick))}
+        guard let clip else{return session.section.start}
+        return songTick(note?.tick ?? firstVisibleBar*barTicks,in:clip)
+    }
+    private func songTick(_ patternTick:Int,in clip:Clip)->Int{
+        let length=pattern?.length ?? clip.length
+        guard length>0,clip.length>0 else{return clip.start}
+        let local=((patternTick-clip.offset)%length+length)%length
+        return clip.start+min(local,clip.length-1)
+    }
+    /// F9: "Dm (D F A)" for the chord at `nowTick`; nil where no chord sounds.
+    private var nowSummary:String?{
+        guard let span=ChordTones.span(at:nowTick,in:chordTimeline) else{return nil}
+        let key=RollOverlayCache.NowKey(chord:span.chord,keyRoot:session.project.keyRoot,minor:session.project.minor,spelling:spellingValue)
+        return overlays.summary(key:key){ChordTones.summary(span.chord,keyRoot:key.keyRoot,minor:key.minor,spelling:spelling)}
+    }
+    @ViewBuilder private var chordNowLabel:some View{
+        if let summary=nowSummary{
+            Text(String(format:NSLocalizedString("Now: %@",comment:"Piano roll: the chord at the playhead and its notes"),summary))
+                .font(.caption2.weight(.semibold)).foregroundStyle(Color.harmony)
+                .lineLimit(1).truncationMode(.tail)
+                .accessibilityIdentifier("notes.chord-now")
+        }
+    }
+    /// The visible pitch range and, under it, the chord sounding now (F9).
+    private var rollHeaderCenter:some View{
+        VStack(spacing:1){
+            Text("\(noteName(lowPitch)) – \(noteName(lowPitch+23))").font(.caption.monospaced()).foregroundStyle(Color.muted)
+            chordNowLabel
+        }
+    }
+    /// F9: scale tones of the song key, faintly tinted across the whole roll.
+    private var keyScale:Set<Int>{ChordTones.scale(keyRoot:session.project.keyRoot,minor:session.project.minor)}
     var body:some View {
         NavigationStack {
             VStack(spacing:12){
@@ -148,11 +193,13 @@ struct PianoRollView: View {
     }
     func roll(_ p:Pattern)->some View {
         VStack(spacing:0){
-            HStack{Button{lowPitch=max(0,lowPitch-12)}label:{Label("Octave",systemImage:"minus").frame(minHeight:44)}.disabled(lowPitch==0);Spacer();Text("\(noteName(lowPitch)) – \(noteName(lowPitch+23))").font(.caption.monospaced()).foregroundStyle(Color.muted);Spacer();Button{lowPitch=min(104,lowPitch+12)}label:{Image(systemName:"plus").frame(width:44,height:44)}.disabled(lowPitch==104)}.padding(.horizontal,16)
+            HStack{Button{lowPitch=max(0,lowPitch-12)}label:{Label("Octave",systemImage:"minus").frame(minHeight:44)}.disabled(lowPitch==0);Spacer(minLength:4);rollHeaderCenter;Spacer(minLength:4);Button{lowPitch=min(104,lowPitch+12)}label:{Image(systemName:"plus").frame(width:44,height:44)}.disabled(lowPitch==104)}.padding(.horizontal,16)
             PianoRollViewport(bars: CGFloat(p.length)/CGFloat(barTicks), barWidth: $barWidth,
                               editing: noteDragging, focus: focusRect, measure: Self.measureZoom ? { width, visible in
                 renderedWidth = width; rollViewport = visible
-            } : nil) {
+            } : nil, visibleBar: { bar in
+                if firstVisibleBar != bar { firstVisibleBar = bar }
+            }) {
                 HStack(spacing:0){
                     VStack(spacing:0){Color.raised.frame(height:24);ForEach((lowPitch...lowPitch+23).reversed(),id:\.self){pitch in Button{preview(pitch)}label:{
                         Text(noteName(pitch)).font(.system(size:11,weight:pitch%12==0 ? .bold:.medium,design:.monospaced))
@@ -167,7 +214,7 @@ struct PianoRollView: View {
                                 .frame(width:barWidth,alignment:.leading)
                         }}.foregroundStyle(Color.muted).frame(height:24).background(Color.raised)
                             .overlay(alignment:.bottom){Rectangle().fill(Color.outline).frame(height:0.5)}
-                        RollCanvas(chordTones:chordTones(for:p),ghost:ghostNotes(for:p),pattern:p,projectID:session.project.id,revision:session.project.revision,clipID:clip?.id,sectionID:session.section.id,selected:selected,lowPitch:lowPitch,barWidth:barWidth,snap:snap,tick:sourcePlayhead,editingChanged:{noteDragging=$0},select:{id in selected=id},insert:{tick,pitch in add(p,tick:tick,pitch:pitch)},move:{id,tick,pitch in change(p.id){NoteEditing.move(id,in:&$0,tick:tick,pitch:pitch,step:snap)}},resize:{id,duration in change(p.id){NoteEditing.resize(id,in:&$0,duration:duration,step:snap)}},hold:{pitch in if let pitch,let id=track?.id{session.previewHold(pitches:[pitch],trackID:id)}else{session.endHold()}})
+                        RollCanvas(chordTones:chordTones(for:p),ghost:ghostNotes(for:p),scale:keyScale,pattern:p,projectID:session.project.id,revision:session.project.revision,clipID:clip?.id,sectionID:session.section.id,selected:selected,lowPitch:lowPitch,barWidth:barWidth,snap:snap,tick:sourcePlayhead,editingChanged:{noteDragging=$0},select:{id in selected=id},insert:{tick,pitch in add(p,tick:tick,pitch:pitch)},move:{id,tick,pitch in change(p.id){NoteEditing.move(id,in:&$0,tick:tick,pitch:pitch,step:snap)}},resize:{id,duration in change(p.id){NoteEditing.resize(id,in:&$0,duration:duration,step:snap)}},hold:{pitch in if let pitch,let id=track?.id{session.previewHold(pitches:[pitch],trackID:id)}else{session.endHold()}})
                             .frame(width:CGFloat(p.length)/CGFloat(barTicks)*barWidth,height:576)
                     }
                 }
@@ -233,6 +280,8 @@ private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
     /// The selected note (content coordinates) is scrolled into view when the selection changes.
     var focus: (id: UUID, rect: CGRect)? = nil
     let measure: ((CGFloat, CGRect) -> Void)?
+    /// F9: the first bar (mostly) in view, reported only when it changes.
+    var visibleBar: ((Int) -> Void)? = nil
     @ViewBuilder let content: () -> Content
 
     func makeUIViewController(context: Context) -> Controller {
@@ -242,6 +291,7 @@ private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
     func updateUIViewController(_ controller: Controller, context: Context) {
         controller.update(content: content(), bars: bars, width: barWidth, editing: editing,
                           setWidth: { barWidth = $0 }, measure: measure)
+        controller.visibleBar = visibleBar
         controller.reveal(focus)
     }
 
@@ -254,6 +304,8 @@ private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
         private var measure: ((CGFloat, CGRect) -> Void)?
         private var lastMeasurement = CGRect.null
         private var lastContentWidth: CGFloat = 0
+        var visibleBar: ((Int) -> Void)? { didSet { if oldValue == nil { reportVisibleBar() } } }
+        private var lastVisibleBar = -1
         private var anchor: (width: CGFloat, viewX: CGFloat, contentX: CGFloat, y: CGFloat)?
 
         init(content: Content) {
@@ -299,8 +351,19 @@ private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
             if host.view.frame.size != size { host.view.frame = CGRect(origin: .zero, size: size) }
             if scroll.contentSize != size { scroll.contentSize = size }
             reportGeometry()
+            reportVisibleBar()
         }
-        func scrollViewDidScroll(_ scrollView: UIScrollView) { reportGeometry() }
+        func scrollViewDidScroll(_ scrollView: UIScrollView) { reportGeometry(); reportVisibleBar() }
+        /// The roll starts after the 48 pt key column; a bar counts once half of it is in view.
+        private func reportVisibleBar() {
+            guard let visibleBar, width > 0, bars > 0 else { return }
+            let x = max(0, scroll.contentOffset.x - 48) + width / 2
+            let bar = min(max(0, Int(bars.rounded(.up)) - 1), max(0, Int(x / width)))
+            guard bar != lastVisibleBar else { return }
+            lastVisibleBar = bar
+            // Never change SwiftUI state inside its own update pass.
+            DispatchQueue.main.async { visibleBar(bar) }
+        }
         private func reportGeometry() {
             guard let measure else { return }
             let visible = scroll.bounds, contentWidth = scroll.contentSize.width
@@ -410,14 +473,33 @@ private struct PianoCanvasInput: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) { context.coordinator.input = self }
 }
 
-struct ChordSpan:Equatable {let range:Range<Int>;let tones:Set<Int>}
+/// A chord under the pattern (pattern ticks): its root and every chord tone, as pitch classes.
+struct ChordSpan:Equatable {let range:Range<Int>;let root:Int;let tones:Set<Int>}
 
 
 /// Reference-type memo: reading or filling it never invalidates the view.
 final class RollOverlayCache {
     struct Key: Equatable { let projectID: UUID; let revision: Int; let pattern: UUID; let clip: UUID?; let track: UUID?; let ghost: Bool }
+    struct NowKey: Equatable { let chord: Chord; let keyRoot: Int; let minor: Bool; let spelling: String }
     private var ghostKey: Key?, ghostValue: [NoteEvent] = []
     private var tonesKey: Key?, tonesValue: [ChordSpan] = []
+    private var timelineProject: UUID?
+    private var timelineRevision = -1
+    private var timelineValue: [ChordTones.Span] = []
+    private var nowKey: NowKey?
+    private var nowValue = ""
+    /// F9: the song's chords, rebuilt only when the project or its revision changes.
+    func timeline(projectID: UUID, revision: Int, compute: () -> [ChordTones.Span]) -> [ChordTones.Span] {
+        if timelineProject != projectID || timelineRevision != revision {
+            timelineValue = compute(); timelineProject = projectID; timelineRevision = revision
+        }
+        return timelineValue
+    }
+    /// F9: the "Now" text is spelled again only when the chord (or the key or spelling) changes.
+    func summary(key: NowKey, compute: () -> String) -> String {
+        if nowKey != key { nowValue = compute(); nowKey = key }
+        return nowValue
+    }
     func ghost(key: Key, compute: () -> [NoteEvent]) -> [NoteEvent] {
         if ghostKey != key { ghostValue = compute(); ghostKey = key }
         return ghostValue
@@ -431,6 +513,8 @@ final class RollOverlayCache {
 private struct RollCanvas:View {
     var chordTones:[ChordSpan]=[]
     var ghost:[NoteEvent]=[]
+    /// F9: pitch classes of the song key's scale (faint row tint everywhere).
+    var scale:Set<Int>=[]
     let pattern:Pattern;let projectID:UUID;let revision:Int;let clipID:UUID?;let sectionID:UUID
     let selected:UUID?;let lowPitch:Int;let barWidth:CGFloat;let snap:Int;let tick:Double
     let editingChanged:(Bool)->Void
@@ -530,6 +614,7 @@ private struct RollCanvas:View {
                 var line=Path();line.move(to:CGPoint(x:0,y:y));line.addLine(to:CGPoint(x:size.width,y:y))
                 context.stroke(line,with:.color(pitch%12==11 ? .outline:.raised),lineWidth:0.5)
             }
+            drawChordRows(in:context,width:size.width)
             for step in 0...pattern.length/snap {
                 let position=step*snap,x=CGFloat(position)/CGFloat(barTicks)*barWidth
                 let bar=position%barTicks==0,beat=position%ppq==0
@@ -566,6 +651,28 @@ private struct RollCanvas:View {
             }
             if tick>=0 && tick<Double(pattern.length){let x=CGFloat(tick)/CGFloat(barTicks)*barWidth;var line=Path();line.move(to:CGPoint(x:x,y:0));line.addLine(to:CGPoint(x:x,y:size.height));context.stroke(line,with:.color(.mint),lineWidth:1.5)}
         }
+    }
+    /// F9: rows to sketch a melody on. Scale tones of the song key get a faint tint
+    /// everywhere; inside each chord its tones are tinted, the root strongest.
+    /// One rectangle per tinted row and chord, behind the grid lines and notes.
+    private func drawChordRows(in context:GraphicsContext,width:CGFloat){
+        for row in 0..<24 where scale.contains((lowPitch+23-row)%12) {
+            context.fill(Path(CGRect(x:0,y:CGFloat(row)*24,width:width,height:24)),with:.color(.harmony.opacity(0.06)))
+        }
+        for span in chordTones {
+            let minX=CGFloat(span.range.lowerBound)/CGFloat(barTicks)*barWidth
+            let maxX=min(width,CGFloat(span.range.upperBound)/CGFloat(barTicks)*barWidth)
+            guard maxX>minX else{continue}
+            for row in 0..<24 {
+                let opacity=chordRowOpacity((lowPitch+23-row)%12,in:span)
+                guard opacity>0 else{continue}
+                context.fill(Path(CGRect(x:minX,y:CGFloat(row)*24,width:maxX-minX,height:24)),with:.color(.harmony.opacity(opacity)))
+            }
+        }
+    }
+    private func chordRowOpacity(_ pitchClass:Int,in span:ChordSpan)->Double{
+        if pitchClass==span.root{return 0.30}
+        return span.tones.contains(pitchClass) ? 0.18:0
     }
     private func resizeGrip(_ note:NoteEvent)->some View {
         Image(systemName:"arrow.left.and.right").font(.system(.caption, weight: .bold)).foregroundStyle(Color.ink)

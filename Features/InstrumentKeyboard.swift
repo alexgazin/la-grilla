@@ -45,6 +45,10 @@ private struct InstrumentKeyboard: View {
     @State private var surfaceID = UUID()
     /// I13: only the notes of the project key, as equal keys.
     @AppStorage("keyboard.scaleOnly") private var scaleOnly = false
+    /// F9: dots on the notes of the chord under the playhead (or at the edit position when stopped).
+    @AppStorage("keyboard.chordTones") private var chordTones = true
+    /// F9: set by ChordTonesTracker only when the chord's notes change, not on every clock tick.
+    @State private var chordHighlight: ChordTones.Highlight?
     @State private var sustain = false
     @AppStorage("keyboard.chordStrip") private var chordStrip = false
     @AppStorage("keyboard.octaves") private var octaveSetting = 0       // I20: 0 automatic, 1…3
@@ -209,16 +213,22 @@ private struct InstrumentKeyboard: View {
                          keyRoot: session.project.keyRoot, minor: session.project.minor, scaleOnly: scaleOnly,
                          gridColumns: columns,
                          color: Color.track(track),
+                         chordTones: chordTones ? chordHighlight : nil,
                          mpe: mpeKeys && arpRate == 0,
                          expression: { pitch, bend, pressure in session.midi.keyExpression(pitch, bend: bend, pressure: pressure) },
                          play: { pitch, down in key(pitch, down: down, track: track) })
             .id(surfaceID)
         }.padding(.horizontal, 10).padding(.bottom, 10)
+            .background { ChordTonesTracker(session: session, enabled: chordTones, highlight: $chordHighlight) }
 
     }
 
     private var layoutMenu: some View {
         Menu {
+            // F9: with the keybed's display options (the controls row is full in portrait);
+            // it only draws, so held keys are not reset.
+            Toggle("Chord tones", isOn: $chordTones)
+                .accessibilityIdentifier("keyboard.chord-tones")
             Toggle("Isomorphic grid", isOn: Binding(get: { isomorphic }, set: { resetKeys(); isomorphic = $0 }))
             Picker("Octaves", selection: Binding(get: { octaveSetting }, set: { resetKeys(); octaveSetting = $0 })) {
                 Text("Automatic").tag(0); Text(verbatim: "1").tag(1); Text(verbatim: "2").tag(2); Text(verbatim: "3").tag(3)
@@ -504,6 +514,53 @@ private struct LastPhrase {
     var grid: Int
 }
 
+/// F9: reads the transport for the keyboard and hands it the chord's notes only when they
+/// change. This small view is the only one that re-evaluates on every clock tick; the
+/// keybed redraws once per chord.
+private struct ChordTonesTracker: View {
+    let session: Session
+    let enabled: Bool
+    @Binding var highlight: ChordTones.Highlight?
+    @State private var memo = ChordTimelineMemo()
+
+    var body: some View {
+        Color.clear
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onChange(of: current, initial: true) { _, value in
+                if highlight != value { highlight = value }
+            }
+    }
+
+    /// While playing, the chord under the playhead; when stopped, the chord where play
+    /// resumes if that is in the selected section, else at the section's start.
+    private var current: ChordTones.Highlight? {
+        guard enabled else { return nil }
+        let section = session.section
+        let audio = session.audio
+        let tick = audio.tick.isFinite ? max(0, Int(audio.tick)) : section.start
+        let inSection = section.start <= tick && tick < section.start + section.length
+        let position = audio.playing || inSection ? tick : section.start
+        let project = session.project
+        let timeline = memo.timeline(project)
+        guard let span = ChordTones.span(at: position, in: timeline) else { return nil }
+        return ChordTones.highlight(span.chord, transpose: span.transpose)
+    }
+}
+
+/// Reference-type memo: the song's chords, rebuilt only when the project or its revision changes.
+private final class ChordTimelineMemo {
+    private var projectID: UUID?
+    private var revision = -1
+    private var spans: [ChordTones.Span] = []
+    func timeline(_ project: Project) -> [ChordTones.Span] {
+        if projectID != project.id || revision != project.revision {
+            spans = ChordTones.timeline(project); projectID = project.id; revision = project.revision
+        }
+        return spans
+    }
+}
+
 /// Capture from the first key down. A whole phrase is one undoable pattern edit.
 private struct KeyboardPhrase {
     let patternID: UUID
@@ -562,6 +619,8 @@ private struct InstrumentKeybed: UIViewRepresentable {
     var gridColumns = 0
     /// Luz: held keys light up in the track's colour.
     var color: Color = .mint
+    /// F9: the chord under the playhead (nil: no dots).
+    var chordTones: ChordTones.Highlight? = nil
     /// I54: each finger keeps its note; sliding sideways bends it, the spot on the key presses it.
     var mpe = false
     var expression: ((Int, Double, Double) -> Void)? = nil
@@ -576,6 +635,7 @@ private struct InstrumentKeybed: UIViewRepresentable {
         view.accent = UIColor(color)
         if gridColumns > 0 { view.configureGrid(base: root, columns: gridColumns, keyRoot: keyRoot, minor: minor) }
         else { view.configure(root: root, octaves: octaves, keyRoot: keyRoot, minor: minor, scaleOnly: scaleOnly) }
+        view.showChordTones(chordTones)
     }
 
     static func dismantleUIView(_ view: KeybedView, coordinator: ()) { view.releaseAll() }
@@ -603,6 +663,8 @@ private final class KeybedView: UIView, MusicalTouchSurface {
         layer.cornerRadius = 12
         clipsToBounds = true
         backgroundColor = UIColor(Color.keyboardGraphite)
+        // F9: chord dots resolve mint and harmony per appearance and contrast.
+        _ = registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self], action: #selector(chordTraitsChanged))
     }
 
     required init?(coder: NSCoder) { return nil }
@@ -682,6 +744,8 @@ private final class KeybedView: UIView, MusicalTouchSurface {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        // F9: the chord marks follow the keys' new frames.
+        defer { refreshChordMarks() }
         if gridRows > 0, gridColumns > 0 {
             let width = bounds.width / CGFloat(gridColumns), height = bounds.height / CGFloat(gridRows)
             for (row, column, key) in gridKeys {
@@ -718,6 +782,70 @@ private final class KeybedView: UIView, MusicalTouchSurface {
         key.layer.borderWidth = black ? 1 : 0
         key.layer.borderColor = UIColor(Color.outline).cgColor
         depth(key, held: held)
+    }
+
+    // MARK: F9 chord tones
+
+    /// The chord under the playhead: a solid mint dot on its root and an outlined dot in the
+    /// harmony colour on its other tones; on the isomorphic grid, a ring inside each such cell.
+    private var chordHighlight: ChordTones.Highlight?
+    private static let chordMarkName = "keyboard.chordTone"
+
+    func showChordTones(_ highlight: ChordTones.Highlight?) {
+        guard highlight != chordHighlight else { return }
+        chordHighlight = highlight
+        refreshChordMarks()
+    }
+
+    @objc private func chordTraitsChanged() { refreshChordMarks() }
+
+    private func refreshChordMarks() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for case let key as UIButton in subviews { markChordTone(key) }
+        CATransaction.commit()
+    }
+
+    private func markChordTone(_ key: UIButton) {
+        let existing = key.layer.sublayers?.first { $0.name == Self.chordMarkName } as? CAShapeLayer
+        guard let highlight = chordHighlight, highlight.contains(key.tag), key.bounds.width > 0, key.bounds.height > 0 else {
+            existing?.removeFromSuperlayer()
+            key.accessibilityValue = nil
+            return
+        }
+        let mark = existing ?? CAShapeLayer()
+        if existing == nil {
+            mark.name = Self.chordMarkName
+            mark.zPosition = 2
+            key.layer.addSublayer(mark)
+        }
+        let root = highlight.isRoot(key.tag)
+        let black = gridRows == 0 && !flat && blackClasses.contains(key.tag % 12)
+        // Keys keep their physical polarity, so each mark takes the token's variant drawn for that surface.
+        let onIvory = gridRows > 0 ? IsomorphicLayout.inScale(key.tag, root: gridKeyRoot, minor: gridMinor) : !black
+        mark.frame = key.bounds
+        if gridRows > 0 {
+            mark.path = UIBezierPath(roundedRect: key.bounds.insetBy(dx: 4, dy: 4), cornerRadius: 5).cgPath
+            mark.fillColor = nil
+            mark.strokeColor = markColor(root ? .mint : .harmony, onIvory: onIvory)
+            mark.lineWidth = root ? 3 : 2
+        } else {
+            let diameter: CGFloat = black ? 9 : 11
+            let centerY = max(diameter, key.bounds.height - (black ? 34 : 48))
+            let dot = CGRect(x: key.bounds.midX - diameter / 2, y: centerY - diameter / 2, width: diameter, height: diameter)
+            mark.path = UIBezierPath(ovalIn: root ? dot : dot.insetBy(dx: 1, dy: 1)).cgPath
+            mark.fillColor = root ? markColor(.mint, onIvory: onIvory) : nil
+            mark.strokeColor = root ? nil : markColor(.harmony, onIvory: onIvory)
+            mark.lineWidth = root ? 0 : 2
+        }
+        key.accessibilityValue = root
+            ? NSLocalizedString("Chord root", comment: "Keyboard key: the root of the chord under the playhead")
+            : NSLocalizedString("Chord tone", comment: "Keyboard key: a note of the chord under the playhead")
+    }
+
+    private func markColor(_ color: Color, onIvory: Bool) -> CGColor {
+        let traits = traitCollection.modifyingTraits { $0.userInterfaceStyle = onIvory ? .light : .dark }
+        return UIColor(color).resolvedColor(with: traits).cgColor
     }
 
     /// Luz depth press: a held key sinks a little and glows in the track colour.

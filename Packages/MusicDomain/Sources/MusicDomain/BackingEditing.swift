@@ -129,6 +129,52 @@ public enum BackingEditor {
         try project.validate()
     }
 
+    /// Writes one chord at a beat of a section for `beats` beats, replacing what it overlaps.
+    /// Returns the beat after it (where the next chord goes).
+    @discardableResult
+    public static func setChord(_ chord: Chord, atBeat beat: Int, beats: Int, sectionID: UUID, in project: inout Project) throws -> Int {
+        guard project.tracks[0].locked != true else { throw BackingError.harmonyLocked }
+        guard let section = project.sections.first(where: { $0.id == sectionID }) else { throw MusicError.invalidProject }
+        let start = beat * beatTicks
+        guard beats > 0, start >= 0, start < section.length else { throw MusicError.invalidProject }
+        let end = min(section.length, start + beats * beatTicks)
+        var events: [ChordEvent] = []
+        for event in Arrangement.harmony(project, section: section) {
+            let eventEnd = event.tick + event.duration
+            if eventEnd <= start || event.tick >= end { events.append(event); continue }
+            if event.tick < start { var left = event; left.duration = start - event.tick; events.append(left) }
+            if eventEnd > end { var right = event; right.tick = end; right.duration = eventEnd - end; events.append(right) }
+        }
+        events.append(ChordEvent(tick: start, duration: end - start, chord: chord))
+        try Arrangement.replaceHarmony(events.sorted { $0.tick < $1.tick }, in: section, project: &project)
+        try project.validate()
+        return end / beatTicks
+    }
+
+    /// Removes the chord that sounds at a beat of a section; the bars stay silent.
+    public static func removeChord(atBeat beat: Int, sectionID: UUID, in project: inout Project) throws {
+        guard project.tracks[0].locked != true else { throw BackingError.harmonyLocked }
+        guard let section = project.sections.first(where: { $0.id == sectionID }) else { throw MusicError.invalidProject }
+        let tick = beat * beatTicks
+        let events = Arrangement.harmony(project, section: section).filter { !($0.tick <= tick && tick < $0.tick + $0.duration) }
+        try Arrangement.replaceHarmony(events, in: section, project: &project)
+        try project.validate()
+    }
+
+    /// Chords of a section with the beat each starts on, including silent gaps as nil chords.
+    public static func chordTimeline(_ project: Project, sectionID: UUID) -> [(beat: Int, beats: Int, chord: Chord?)] {
+        guard let section = project.sections.first(where: { $0.id == sectionID }) else { return [] }
+        var result: [(beat: Int, beats: Int, chord: Chord?)] = []
+        var cursor = 0
+        for event in Arrangement.harmony(project, section: section) {
+            if event.tick > cursor { result.append((cursor / beatTicks, (event.tick - cursor) / beatTicks, nil)) }
+            result.append((event.tick / beatTicks, max(1, event.duration / beatTicks), event.chord))
+            cursor = max(cursor, event.tick + event.duration)
+        }
+        if cursor < section.length { result.append((cursor / beatTicks, (section.length - cursor) / beatTicks, nil)) }
+        return result.filter { $0.beats > 0 }
+    }
+
     /// Total beats of the slots against the section's beats.
     public static func beats(_ slots: [ChordSlot]) -> Int { slots.reduce(0) { $0 + $1.beats } }
 
@@ -203,6 +249,29 @@ public enum BackingEditor {
         project.removeUnusedPatterns()
         try project.validate()
         return tracks.count
+    }
+
+    /// Repeats the selected bars `times` times in a row on every track that has music there
+    /// (what follows is replaced, up to the song's end). Returns the bars written.
+    @discardableResult
+    public static func repeatRange(startBar: Int, bars: Int, times: Int, in project: inout Project) throws -> Int {
+        let songBars = project.length / barTicks
+        guard bars > 0, times > 1, startBar >= 0, startBar + bars <= songBars else { throw MusicError.invalidProject }
+        let source = Section(name: "", start: startBar * barTicks, length: bars * barTicks)
+        let total = min(songBars - startBar, bars * times)
+        guard total > bars else { throw BackingError.tooLong }
+        var filled = 0
+        for index in project.tracks.indices where project.tracks[index].role != .bass && project.tracks[index].locked != true {
+            var pattern = Arrangement.materialize(project, track: project.tracks[index], section: source)
+            guard !pattern.chords.isEmpty || !pattern.drums.isEmpty || !(pattern.notes ?? []).isEmpty else { continue }
+            pattern.id = UUID()
+            BeatMachine.place(pattern, on: index, section: Section(name: "", start: source.start, length: total * barTicks), in: &project)
+            filled += 1
+        }
+        guard filled > 0 else { throw BackingError.noFirstBar }
+        project.removeUnusedPatterns()
+        try project.validate()
+        return total
     }
 
     // MARK: Split a part

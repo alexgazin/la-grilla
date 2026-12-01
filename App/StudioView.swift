@@ -119,11 +119,16 @@ struct StudioView: View {
         case .audioTracks: AudioTracksView(session:session)
         case .plugins: PluginsView(session:session)
         case .arpeggiator: ArpeggiatorView(session:session)
+        case .backing: BackingSheet(session:session)
+        case .aiComposer: ClaudeComposerView(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
         }}.frame(maxHeight:.infinity);if [.bass,.palettes,.lyrics,.harmony].contains(sheet){SheetMiniTransport(session:session)}}
         .modifier(SheetZoom(sheet:sheet,namespace:sheetZoom)).modifier(StudioQATypeSize()).scrollContentBackground(.hidden).tint(.mint).presentationDragIndicator(.visible).presentationBackground(Color.panel).presentationCornerRadius(Luz.Radius.sheet)}
         .sheet(isPresented:Binding(get:{session.shareURL != nil},set:{if !$0 {session.shareURL=nil}}),onDismiss:{session.finishSharing()}){if let url=session.shareURL{ShareView(url:url)}}
+        // 56 · A quick export has no sheet to close, so its file goes to the share sheet here.
+        .onChange(of:session.exportedURL){_,url in if session.quickExporting,let url{session.quickExporting=false;session.exportedURL=nil;session.shareURL=url}}
+        .onChange(of:session.exportError){_,error in if session.quickExporting,let error{session.quickExporting=false;session.message=error;session.exportError=nil}}
         .alert("La Grilla",isPresented:Binding(get:{session.message != nil},set:{if !$0{session.message=nil}})){
             // U46: a message with a fix offers it as a button.
             if let action=MessageAction.suggested(for:session.message ?? ""){Button(action.title){action.perform(in:session)}.accessibilityIdentifier("message.action")}
@@ -236,6 +241,14 @@ struct StudioView: View {
             .keyboardShortcut("k",modifiers:.command).accessibilityIdentifier("commands.open")
         IconButton(symbol:"square.and.arrow.up",label:"Export"){session.finishTake();session.exportTake=nil;session.sheet = .export}
             .background(Color.raised,in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous)).luzZoomSource(Session.Sheet.export,in:sheetZoom).accessibilityIdentifier("export.open")
+            // 56 · Touch and hold Export: the common files go straight to the share sheet.
+            .contextMenu{
+                Button("Song as MIDI",systemImage:"pianokeys"){session.finishTake();session.quickExport(.midi)}
+                Button("Song as WAV",systemImage:"waveform"){session.finishTake();session.quickExport(.wav)}
+                Button("This part as WAV",systemImage:"rectangle.split.3x1"){session.finishTake();session.quickExport(.wav,range:session.section.start..<session.section.start+session.section.length)}
+                Button("For Ableton and other DAWs",systemImage:"square.stack.3d.up"){session.finishTake();session.quickExport(.dawproject)}
+                Button("More…",systemImage:"ellipsis"){session.finishTake();session.exportTake=nil;session.sheet = .export}
+            }
     }
     /// U14 · In one-hand mode the projects, Undo/Redo, search and export buttons sit above the transport.
     private var oneHandBar:some View{

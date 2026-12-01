@@ -1,0 +1,325 @@
+import SwiftUI
+import MusicDomain
+
+/// 56 · Compose a backing with Claude: the musician keeps the key and the chords they wrote;
+/// Claude chooses from the same templates the tables offer; the plan is previewed and applied
+/// as one Undo. Offline, the rules-based composer writes the same kind of plan.
+struct ClaudeComposerView: View {
+    @Bindable var session: Session
+    @AppStorage("ai.claude.consent.v1") private var consented = false
+    @State private var settings = ClaudeSettings.load()
+    @State private var style = ""
+    @State private var genres: [BeatPreset.Genre] = []
+    @State private var mood = ""
+    @State private var keepKeyAndTempo = true
+    @State private var form: BackingBrief.Form = .keep
+    @State private var locked: Set<UUID> = []
+    @State private var variation = 0
+    @State private var phase: Phase = .idle
+    @State private var task: Task<Void, Never>?
+    @State private var showSetup = false
+
+    enum Phase {
+        case idle
+        case working
+        case failed(String)
+        case ready(ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, baseRevision: Int)
+    }
+
+    private var hasOwnMusic: Bool {
+        session.project.tracks.contains { $0.role == .melody && !$0.clips.isEmpty && session.project.patterns.contains { pattern in $0.clips.contains { $0.patternID == pattern.id } && !(pattern.notes ?? []).isEmpty } }
+            || !(session.project.audioTracks ?? []).isEmpty
+    }
+    private var brief: BackingBrief {
+        let styleText = (genres.map { $0.title } + [style]).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: ", ")
+        return BackingBrief(style: styleText, mood: mood, keepKeyAndTempo: keepKeyAndTempo, form: form, lockedSections: locked, variation: variation)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if !consented { consent } else { content }
+            }
+            .navigationTitle("Compose with AI").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { close() }.accessibilityIdentifier("ai.close") }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showSetup = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("AI settings").accessibilityIdentifier("ai.settings")
+                }
+            }
+            .sheet(isPresented: $showSetup, onDismiss: { settings = ClaudeSettings.load() }) {
+                NavigationStack { Form { ClaudeSettingsSection() }.navigationTitle("AI composer (Claude)").navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSetup = false } } } }
+                    .presentationDetents([.medium, .large])
+            }
+        }
+        .onAppear {
+            locked = BackingBrief.lockingWrittenChords(session.project)
+            keepKeyAndTempo = session.project.patterns.contains { !$0.chords.isEmpty }
+            if hasOwnMusic, form == .free { form = .keep }
+        }
+        .onDisappear { task?.cancel(); session.endHarmonyPreview() }
+    }
+
+    // MARK: Consent (App Store 5.1.2(i))
+
+    private var consent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(Color.mint)
+                Text("Before Claude writes a backing").font(.title3.weight(.semibold))
+                Text("La Grilla sends your request to Claude, an AI by Anthropic, to plan the backing.").font(.subheadline)
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Sent: your text, key, tempo, part names and bars, chords and styles.", systemImage: "arrow.up.circle")
+                    Label("Never sent: audio, lyrics, your name, contacts or other projects.", systemImage: "lock.circle")
+                    Label("Through the La Grilla server, requests are counted per access code; nothing is stored.", systemImage: "server.rack")
+                }.font(.footnote).foregroundStyle(Color.studioText)
+                Link("Anthropic's privacy policy", destination: URL(string: "https://www.anthropic.com/legal/privacy")!).font(.footnote.weight(.semibold))
+                Text("Templates and the offline composer work without this.").font(.caption).foregroundStyle(Color.muted)
+                Button { consented = true } label: { Text("Allow and continue").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.consent.allow")
+                Button { close() } label: { Text("Not now").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("ai.consent.later")
+            }.padding(20)
+        }
+    }
+
+    // MARK: Form, progress and preview
+
+    @ViewBuilder private var content: some View {
+        switch phase {
+        case .ready(let result, let explanation, let usage, let base): preview(result, explanation: explanation, usage: usage, base: base)
+        default: request
+        }
+    }
+
+    private var request: some View {
+        Form {
+            if !ClaudeTransport.isConfigured(settings) && !Self.fixture {
+                Section {
+                    Button { showSetup = true } label: { Label("Connect Claude: add your key or the server", systemImage: "key") }.accessibilityIdentifier("ai.setup")
+                    Text("Without a connection, the offline composer writes the plan on this iPhone.").font(.caption).foregroundStyle(Color.muted)
+                }
+            }
+            Section("Style") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(BeatPreset.Genre.allCases.reversed()) { genre in
+                            let on = genres.contains(genre)
+                            Button { toggle(genre) } label: {
+                                Text(LocalizedStringKey(genre.title)).font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 34)
+                                    .foregroundStyle(on ? Color.ink : Color.studioText).background(on ? Color.mint : Color.raised, in: Capsule())
+                            }.buttonStyle(.plain).accessibilityIdentifier("ai.genre.\(genre.rawValue)")
+                        }
+                    }
+                }
+                TextField("Or in your words: handpan ambient, slow reggae…", text: $style).accessibilityIdentifier("ai.style")
+                TextField("Mood and wishes (any language)", text: $mood, axis: .vertical).lineLimit(2...4)
+                    .onChange(of: mood) { _, text in if text.count > 300 { mood = String(text.prefix(300)) } }
+                    .accessibilityIdentifier("ai.mood")
+            }
+            Section {
+                Toggle(String(format: NSLocalizedString("Keep %@ at %d BPM", comment: "AI composer"), session.project.keyName, Int(session.project.bpm.rounded())), isOn: $keepKeyAndTempo).tint(.mint).accessibilityIdentifier("ai.keep-key")
+                Picker("Parts", selection: $form) {
+                    Text("My parts").tag(BackingBrief.Form.keep)
+                    Text("Add parts after mine").tag(BackingBrief.Form.append)
+                    if !hasOwnMusic { Text("Claude decides the form").tag(BackingBrief.Form.free) }
+                }.accessibilityIdentifier("ai.form")
+            } footer: {
+                Text(LocalizedStringKey(form == .free ? "Claude plans new parts; the chords and beat are rewritten. One Undo brings everything back." : "Your melody, lyrics and recordings are never changed."))
+            }
+            if form == .keep {
+                Section("Chords to keep") {
+                    ForEach(Array(session.project.sections.enumerated()), id: \.element.id) { index, section in
+                        let slots = BackingEditor.chordSlots(session.project, sectionID: section.id)
+                        Toggle(isOn: Binding(get: { locked.contains(section.id) }, set: { on in if on { locked.insert(section.id) } else { locked.remove(section.id) } })) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: section.name).font(.subheadline.weight(.semibold))
+                                Text(verbatim: slots.isEmpty ? NSLocalizedString("No chords yet: Claude writes them", comment: "AI composer") : slots.prefix(8).map(\.chord.symbol).joined(separator: " "))
+                                    .font(.caption).foregroundStyle(Color.muted)
+                            }
+                        }.tint(.mint).disabled(slots.isEmpty).accessibilityIdentifier("ai.lock.\(index)")
+                    }
+                }
+            }
+            Section {
+                if case .failed(let message) = phase {
+                    Text(verbatim: message).font(.footnote).foregroundStyle(Color.record).accessibilityIdentifier("ai.error")
+                    Button { composeOffline() } label: { Label("Use the offline composer", systemImage: "iphone") }.accessibilityIdentifier("ai.offline")
+                }
+                if case .working = phase {
+                    HStack(spacing: 10) { ProgressView(); Text("Claude is writing the plan…").font(.subheadline) }.accessibilityIdentifier("ai.working")
+                    Button("Cancel", role: .cancel) { task?.cancel(); phase = .idle }
+                } else {
+                    Button { compose() } label: {
+                        Label(ClaudeTransport.isConfigured(settings) || Self.fixture ? "Compose" : "Compose offline", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44)
+                    }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.compose")
+                }
+            } footer: {
+                Text(verbatim: estimate)
+            }
+        }
+    }
+
+    private var estimate: String {
+        guard ClaudeTransport.isConfigured(settings) else { return NSLocalizedString("Offline: free, rules-based.", comment: "AI composer") }
+        let price = settings.model.pricePerMillion
+        let dollars = (4500 * price.input + 2500 * price.output) / 1_000_000
+        return String(format: NSLocalizedString("%@ · about $%.3f per generation", comment: "AI composer"), NSLocalizedString(settings.model.title, comment: "AI model"), dollars)
+    }
+
+    private func preview(_ result: ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, base: Int) -> some View {
+        List {
+            Section {
+                Text(verbatim: explanation).font(.subheadline).accessibilityIdentifier("ai.explanation")
+                if let usage {
+                    Text(String(format: NSLocalizedString("Cost: about $%.3f (%d in, %d out tokens)", comment: "AI composer"), usage.dollars, usage.inputTokens + usage.cacheReadTokens, usage.outputTokens))
+                        .font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
+                } else {
+                    Text("Offline plan: free.").font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
+                }
+            }
+            Section("Parts") {
+                ForEach(Array(result.changes.enumerated()), id: \.offset) { index, change in
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            Text(verbatim: change.part).font(.subheadline.weight(.semibold))
+                            if change.keptChords { Image(systemName: "lock.fill").font(.caption).foregroundStyle(Color.mint).accessibilityLabel("Chords kept") }
+                            Spacer()
+                            EnergyGlyph(energy: change.energy)
+                        }
+                        Text(verbatim: change.chords).font(.system(.footnote, design: .rounded, weight: .medium))
+                        Text(verbatim: [change.rhythm.isEmpty ? nil : NSLocalizedString(change.rhythm, comment: "Beat"), NSLocalizedString(change.bass.title, comment: "Bass style"), NSLocalizedString(change.texture.title, comment: "Texture")].compactMap { $0 }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(Color.muted)
+                    }.accessibilityElement(children: .combine).accessibilityIdentifier("ai.part.\(index)")
+                }
+            }
+            if !result.repairs.isEmpty {
+                Section {
+                    DisclosureGroup(String(format: NSLocalizedString("%d corrections to the answer", comment: "AI composer"), result.repairs.count)) {
+                        ForEach(result.repairs, id: \.self) { Text(verbatim: $0).font(.caption) }
+                    }.accessibilityIdentifier("ai.repairs")
+                }
+            }
+            Section {
+                Button { listen(result.project) } label: { Label(session.harmonyPreview ? "Stop" : "Listen", systemImage: session.harmonyPreview ? "stop.fill" : "play.fill") }
+                    .accessibilityIdentifier("ai.listen")
+                Button { apply(result.project, base: base) } label: { Label("Apply to the song", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.apply")
+                Button { variation += 1; session.endHarmonyPreview(); compose() } label: { Label("Try again", systemImage: "arrow.clockwise") }.accessibilityIdentifier("ai.again")
+                Button("Change the request") { session.endHarmonyPreview(); phase = .idle }
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    /// UI tests answer with a canned Claude response, so no network or key is used.
+    static var fixture: Bool { ProcessInfo.processInfo.arguments.contains("--ai-fixture") }
+
+    private func toggle(_ genre: BeatPreset.Genre) {
+        if let index = genres.firstIndex(of: genre) { genres.remove(at: index) } else { genres = Array((genres + [genre]).suffix(2)) }
+    }
+
+    private func compose() {
+        let brief = brief, snapshot = session.project, settings = settings
+        guard ClaudeTransport.isConfigured(settings) || Self.fixture else { composeOffline(); return }
+        phase = .working
+        task?.cancel()
+        task = Task { @MainActor in
+            do {
+                let data: Data
+                if Self.fixture { data = try Self.fixtureResponse(brief, project: snapshot) }
+                else { data = try await ClaudeTransport.send(try ClaudeBacking.requestBody(brief, project: snapshot, model: settings.model), settings: settings) }
+                try Task.checkCancellation()
+                let (plan, usage) = try ClaudeBacking.plan(from: data)
+                let result = try ClaudeBacking.candidate(plan, brief: brief, project: snapshot)
+                phase = .ready(result, explanation: plan.explanation, usage: usage, baseRevision: snapshot.revision)
+                Luz.Haptics.success()
+            } catch is CancellationError {
+            } catch { phase = .failed(error.localizedDescription) }
+        }
+    }
+
+    private func composeOffline() {
+        let brief = brief, snapshot = session.project
+        do {
+            let plan = RulesBackingComposer.plan(brief, project: snapshot)
+            let result = try ClaudeBacking.candidate(plan, brief: brief, project: snapshot)
+            phase = .ready(result, explanation: plan.explanation, usage: nil, baseRevision: snapshot.revision)
+        } catch { phase = .failed(error.localizedDescription) }
+    }
+
+    private func listen(_ candidate: Project) {
+        if session.harmonyPreview { session.endHarmonyPreview(); return }
+        guard let first = candidate.sections.first else { return }
+        session.previewAssistant(candidate, wholeSong: true, sectionID: first.id)
+    }
+
+    private func apply(_ candidate: Project, base: Int) {
+        session.endHarmonyPreview()
+        guard session.project.revision == base else {
+            phase = .failed(NSLocalizedString("The song changed while Claude was writing. Compose again.", comment: "AI composer")); return
+        }
+        session.edit { $0 = candidate }
+        guard session.message == nil else { return }
+        if let first = session.project.sections.first { session.select(first) }
+        session.showToast(NSLocalizedString("Backing applied: one Undo brings the song back", comment: "AI composer"))
+        session.sheet = nil
+    }
+
+    private func close() { task?.cancel(); session.endHarmonyPreview(); session.sheet = nil }
+
+    /// A Messages API response wrapping the offline plan, for UI tests.
+    static func fixtureResponse(_ brief: BackingBrief, project: Project) throws -> Data {
+        var plan = RulesBackingComposer.plan(brief, project: project)
+        plan.explanation = "Fixture: a calm handpan backing with a denser chorus."
+        let text = String(data: try JSONEncoder().encode(plan), encoding: .utf8) ?? "{}"
+        return try JSONSerialization.data(withJSONObject: [
+            "model": ClaudeModelChoice.best.rawValue, "stop_reason": "end_turn",
+            "content": [["type": "thinking", "thinking": ""], ["type": "text", "text": text]],
+            "usage": ["input_tokens": 4200, "output_tokens": 1800],
+        ])
+    }
+}
+
+/// 56 · Settings for the AI composer: how it reaches Claude, the model, and consent.
+struct ClaudeSettingsSection: View {
+    @State private var settings = ClaudeSettings.load()
+    @State private var keyText = ""
+    @State private var savedKey = ClaudeKeychain.load()
+    @AppStorage("ai.claude.consent.v1") private var consented = false
+
+    var body: some View {
+        Section {
+            Picker("Connection", selection: $settings.route) {
+                ForEach(ClaudeRoute.allCases) { route in Text(LocalizedStringKey(route.title)).tag(route) }
+            }.pickerStyle(.segmented).accessibilityIdentifier("ai.route")
+            if settings.route == .direct {
+                if let savedKey {
+                    LabeledContent("Claude key", value: "••••" + String(savedKey.suffix(4)))
+                    Button("Delete the key", role: .destructive) { ClaudeKeychain.delete(); self.savedKey = nil }.accessibilityIdentifier("ai.key.delete")
+                } else {
+                    SecureField("Claude API key (sk-ant-api03-…)", text: $keyText).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("ai.key")
+                    Button("Save in the Keychain") { if ClaudeKeychain.save(keyText) { savedKey = ClaudeKeychain.load(); keyText = "" } }
+                        .disabled(keyText.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("ai.key.save")
+                }
+                Text("Kept only in this iPhone's Keychain: never in projects, exports or backups of the song.").font(.caption).foregroundStyle(.secondary)
+            } else {
+                TextField("Server address (https://…)", text: $settings.serverURL).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).accessibilityIdentifier("ai.server")
+                TextField("Access code", text: $settings.accessCode).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("ai.code")
+                Text("The server holds the Claude key and counts requests per code.").font(.caption).foregroundStyle(.secondary)
+            }
+            Picker("Model", selection: $settings.model) {
+                ForEach(ClaudeModelChoice.allCases) { model in
+                    let price = model.pricePerMillion
+                    Text(String(format: NSLocalizedString("%@ · ≈ $%.3f", comment: "AI model price"), NSLocalizedString(model.title, comment: "AI model"), (4500 * price.input + 2500 * price.output) / 1_000_000)).tag(model)
+                }
+            }.accessibilityIdentifier("ai.model")
+            if consented { Button("Withdraw consent to send requests") { consented = false }.accessibilityIdentifier("ai.consent.withdraw") }
+        } header: { Text("AI composer (Claude)") } footer: {
+            Text("Prices are per generation, about 4,500 tokens in and 2,500 out. Templates and the offline composer are free.")
+        }
+        .onChange(of: settings) { _, value in value.save() }
+    }
+}

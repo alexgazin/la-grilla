@@ -5,7 +5,7 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     case play, record, undo, redo, loop
     case tempo, key, transpose, addSection, duplicateSection, addMelody, deleteLastTake
     case grid, jam, mixer, notes, voice, assistant, harmony, palettes, sections, bass, perform
-    case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator
+    case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator, backing, aiComposer
 }
 
 /// What a command needs from the query.
@@ -142,6 +142,10 @@ public enum CommandCatalog {
               synonyms: ["plugins", "auv3", "audio unit", "effect plugin", "instrument plugin", "bounce", "плагины", "плагин", "эффект", "инструмент", "аудиоюнит"]),
         .init(id: .arpeggiator, title: "Arpeggiator", symbol: "waveform.path.ecg", parameter: nil,
               synonyms: ["arpeggiator", "arpeggio", "arp", "arpeggiate", "broken chords", "арпеджиатор", "арпеджио", "арпеджировать", "разложить аккорды", "арп"]),
+        .init(id: .backing, title: "Backing", symbol: "square.stack.3d.up", parameter: nil,
+              synonyms: ["backing", "accompaniment", "templates", "rhythm table", "bass line", "chord texture", "подложка", "аккомпанемент", "шаблоны", "ритм", "бас", "фактура"]),
+        .init(id: .aiComposer, title: "Compose with AI", symbol: "sparkles", parameter: nil,
+              synonyms: ["compose with ai", "ai composer", "claude", "generate backing", "write a song", "сочинить с ии", "ии композитор", "клод", "сгенерировать подложку", "сочини песню"]),
         .init(id: .course, title: "Harmony course", symbol: "graduationcap", parameter: nil,
               synonyms: ["course", "lessons", "learn harmony", "theory", "assignment", "teacher", "курс", "уроки", "теория", "гармония", "задание", "учитель", "научиться"]),
         .init(id: .tuner, title: "Tuner", symbol: "tuningfork", parameter: nil,

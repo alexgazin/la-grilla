@@ -94,7 +94,7 @@ import Observation
     private let runtimeTraceStart=ProcessInfo.processInfo.systemUptime
     let personalKits: PersonalKitStore
     let store: ProjectStore
-    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator; var id: String { rawValue }}
+    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer; var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
         guard arguments.contains("--uitesting"),let index=arguments.firstIndex(of:"--project-store-id"),arguments.indices.contains(index+1)else{return nil}
@@ -625,6 +625,8 @@ import Observation
         case .audioTracks: presentEditor(.audioTracks)
         case .plugins: presentEditor(.plugins)
         case .arpeggiator: openArpeggiator()
+        case .backing: openBacking()
+        case .aiComposer: presentEditor(.aiComposer)
         }
     }
     /// U8 · Bring back a deleted track, take or clip in one Undo step.
@@ -1013,6 +1015,16 @@ import Observation
     func presentEditor(_ sheet:Sheet){if performance.contextActive{Task{await leavePerformance();self.sheet=sheet}}else{finishTake();self.sheet=sheet}}
     /// 55 · The track the arpeggiator opens on (nil = the first harmony or melody track).
     var arpeggiatorTrackID:UUID?
+    /// 56 · The part, page and bars the backing sheet opens on.
+    var backingSectionID:UUID?
+    var backingPage:HintChip.BackingPage = .song
+    var backingBars:Range<Int>?
+    /// 56 · A quick export (no sheet) hands its file to the share sheet when done.
+    var quickExporting=false
+    /// 56 · Hints stop offering export once the song left the app this session.
+    var exportedThisSession=false
+    /// 56 · Bars the export sheet opens with (from a bar selection on the Grid).
+    var exportBarsPreset:ClosedRange<Int>?
     func openArpeggiator(_ id:UUID?=nil){
         arpeggiatorTrackID=id ?? project.tracks.first{$0.role == .harmony || $0.role == .melody}?.id
         presentEditor(.arpeggiator)

@@ -400,3 +400,40 @@ struct OfflineComposerAndHintTests {
         #expect(acoustic.filter { RulesBackingComposer.fit($0.bpm, 90) <= 12 }.count >= 5)
     }
 }
+
+struct ChordEntryTests {
+    @Test func dmForTwoBarsThenBbAndFFillAFourBarPart() throws {
+        var project = Project(name: "Entry", bars: 4)
+        let id = project.sections[0].id
+        var beat = try BackingEditor.setChord(Chord(root: 2, quality: .minor), atBeat: 0, beats: 8, sectionID: id, in: &project)
+        #expect(beat == 8)
+        for root in [10, 5] { beat = try BackingEditor.setChord(Chord(root: root), atBeat: beat, beats: 4, sectionID: id, in: &project) }
+        #expect(beat == 16, "The part is full")
+        let timeline = BackingEditor.chordTimeline(project, sectionID: id)
+        #expect(timeline.map(\.beats) == [8, 4, 4] && timeline.compactMap(\.chord).map(\.root) == [2, 10, 5])
+        #expect(throws: MusicError.self) { try BackingEditor.setChord(Chord(root: 0), atBeat: 16, beats: 4, sectionID: id, in: &project) }
+        // Overwriting bar 2 with G splits the held Dm.
+        try BackingEditor.setChord(Chord(root: 7), atBeat: 4, beats: 4, sectionID: id, in: &project)
+        #expect(BackingEditor.chordTimeline(project, sectionID: id).compactMap(\.chord).map(\.root) == [2, 7, 10, 5])
+        try BackingEditor.removeChord(atBeat: 4, sectionID: id, in: &project)
+        let gap = BackingEditor.chordTimeline(project, sectionID: id)
+        #expect(gap.count == 4 && gap[1].chord == nil && gap[1].beats == 4, "A removed chord leaves a silent bar")
+        // A long chord at the end is cut at the part's end.
+        #expect(try BackingEditor.setChord(Chord(root: 0), atBeat: 12, beats: 16, sectionID: id, in: &project) == 16)
+    }
+}
+
+struct BarRangeTests {
+    @Test func selectedBarsRepeatAcrossPartsUpToTheSongEnd() throws {
+        var project = Project(name: "Song", bars: 4)
+        try SectionEditing.append(name: "Chorus", bars: 4, to: &project)
+        project.patterns[0].chords = [ChordEvent(tick: barTicks, duration: barTicks, chord: Chord(root: 5))]
+        project.patterns[1].drums = [DrumEvent(tick: barTicks, pad: 0), DrumEvent(tick: barTicks + 1920, pad: 1)]
+        #expect(try BackingEditor.repeatRange(startBar: 1, bars: 1, times: 4, in: &project) == 4)
+        let notes = Compiler.notes(project)
+        #expect(Set(notes.filter { $0.pad == 0 }.map { $0.tick / barTicks }) == [1, 2, 3, 4], "Bars 2–5, across into the chorus")
+        #expect(Set(notes.filter { $0.track == 0 }.map { $0.tick / barTicks }) == [1, 2, 3, 4])
+        #expect(try BackingEditor.repeatRange(startBar: 4, bars: 1, times: 8, in: &project) == 4, "Stops at the song end")
+        #expect(throws: BackingEditor.BackingError.self) { try BackingEditor.repeatRange(startBar: 0, bars: 1, times: 2, in: &project) }
+    }
+}

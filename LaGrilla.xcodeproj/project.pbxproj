@@ -224,6 +224,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "4A708033B1541629362180BA";
 		};
+		"F3880E07FC316569C34DEEB6" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Features/BackingViews.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"3385A1FBB193767BDBBD6791" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "F3880E07FC316569C34DEEB6";
+		};
 		"578834356DE999C467A0F9D9" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -253,6 +263,26 @@
 		"8EA5A91D7AF2054E1C12625F" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "58F2E9F52F3D659D8FE3F207";
+		};
+		"64A8AB947E3CE66E54B83FD3" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Features/Build56Session.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"F02AE99D45C4FC4B55BE0A29" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "64A8AB947E3CE66E54B83FD3";
+		};
+		"C1313F7B6A06EAA7A339DF45" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Features/ClaudeComposerView.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"D9DA4EAA16257BCF8979EB80" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "C1313F7B6A06EAA7A339DF45";
 		};
 		"2F71ADD7947A7BA803463FE6" = {
 			"isa" = "PBXFileReference";
@@ -835,9 +865,12 @@
 				"E313F38A63DE261EE7C9141C",
 				"B44EF10B137124C1F8159E31",
 				"4A708033B1541629362180BA",
+				"F3880E07FC316569C34DEEB6",
 				"578834356DE999C467A0F9D9",
 				"661D768CA61961FB17A99CA7",
 				"58F2E9F52F3D659D8FE3F207",
+				"64A8AB947E3CE66E54B83FD3",
+				"C1313F7B6A06EAA7A339DF45",
 				"2F71ADD7947A7BA803463FE6",
 				"E470478ACB8CB41DA36CC3D2",
 				"2D45AB65661DDF9468BB8AB1",
@@ -1795,9 +1828,12 @@
 				"107BE4FF9CD20D8A61788BBC",
 				"F127F8342B016DD6F672A910",
 				"8CD128A8752509BF9BCC1713",
+				"3385A1FBB193767BDBBD6791",
 				"87D475A381AA6C4A27AD9CC4",
 				"5B1729E061002A2807FC914A",
 				"8EA5A91D7AF2054E1C12625F",
+				"F02AE99D45C4FC4B55BE0A29",
+				"D9DA4EAA16257BCF8979EB80",
 				"90FABBE3DDD5B133C41345A0",
 				"653434774F4B2199BD9000CD",
 				"D1D2B4000A7458CDA5735717",

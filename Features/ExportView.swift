@@ -52,7 +52,7 @@ struct ExportView:View {
             .navigationTitle("Export").navigationBarTitleDisplayMode(.inline)
             .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){session.cancelExport();session.sheet=nil}}}
         }.presentationDetents([.large])
-        .onAppear{if take != nil{tail=0};if let preset=session.exportClip{clip=preset;session.exportClip=nil};if let preset=session.exportPreset,let selected=Session.ExportFormat(rawValue:preset){format=selected;session.exportPreset=nil}else if !Luz.uiTesting,take==nil,let last=Session.ExportFormat(rawValue:lastFormat){format=last};lastBar=session.project.length/barTicks;tracks=Set(project.tracks.map(\.id))}
+        .onAppear{if take != nil{tail=0};if let preset=session.exportClip{clip=preset;session.exportClip=nil};if let preset=session.exportPreset,let selected=Session.ExportFormat(rawValue:preset){format=selected;session.exportPreset=nil}else if !Luz.uiTesting,take==nil,let last=Session.ExportFormat(rawValue:lastFormat){format=last};lastBar=session.project.length/barTicks;tracks=Set(project.tracks.map(\.id));if let bars=session.exportBarsPreset{scope=2;firstBar=bars.lowerBound+1;lastBar=min(session.project.length/barTicks,bars.upperBound+1);session.exportBarsPreset=nil}}
         .onDisappear{if session.exportInProgress{session.cancelExport()}}
     }
     /// 54: how long the clip is, what it shows and whether it carries the credit.
