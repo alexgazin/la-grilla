@@ -28,7 +28,7 @@ public enum Compiler {
                             let local = cycle + chord.tick; let start = max(0, local); let end = min(clip.length, local + chord.duration)
                             guard end > start else { continue }
                             if shaped {
-                                result += BackingRender.chordNotes(chord.chord, start: clip.start + start, end: clip.start + end, velocity: chord.velocity ?? 88, sections: project.sections, track: index)
+                                result += BackingRender.chordNotes(chord.chord, start: clip.start + start, end: clip.start + end, velocity: chord.velocity ?? 88, sections: project.sections, track: index, instrument: project.instrumentPitches)
                                 if let bass = bassIndex {
                                     let next = ordered.count > 1 ? ordered[(position + 1) % ordered.count].chord : nil
                                     result += BackingRender.bassNotes(chord.chord, next: next, start: clip.start + start, end: clip.start + end, project: project, track: bass)

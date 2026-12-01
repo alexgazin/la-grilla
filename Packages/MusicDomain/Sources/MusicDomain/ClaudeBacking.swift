@@ -24,8 +24,10 @@ public struct BackingBrief: Equatable, Sendable {
     public var lockedSections: Set<UUID>
     /// Asks for a different answer to the same request ("Try again").
     public var variation: Int
-    public init(style: String = "", mood: String = "", keepKeyAndTempo: Bool = true, form: Form = .keep, lockedSections: Set<UUID> = [], variation: Int = 0) {
-        self.style = style; self.mood = mood; self.keepKeyAndTempo = keepKeyAndTempo; self.form = form; self.lockedSections = lockedSections; self.variation = variation
+    /// The musician's usual choices (style memory), when they allowed sending it.
+    public var styleSummary: String?
+    public init(style: String = "", mood: String = "", keepKeyAndTempo: Bool = true, form: Form = .keep, lockedSections: Set<UUID> = [], variation: Int = 0, styleSummary: String? = nil) {
+        self.style = style; self.mood = mood; self.keepKeyAndTempo = keepKeyAndTempo; self.form = form; self.lockedSections = lockedSections; self.variation = variation; self.styleSummary = styleSummary
     }
     /// Locks every part that already has chords.
     public static func lockingWrittenChords(_ project: Project) -> Set<UUID> {
@@ -103,6 +105,11 @@ public enum ClaudeBacking {
         lines.append("Style: " + (brief.style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "your choice" : String(brief.style.prefix(120))))
         if !brief.mood.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines.append("Wishes: " + String(brief.mood.prefix(300))) }
         lines.append(brief.keepKeyAndTempo ? "Keep the key \(key) and the tempo \(Int(project.bpm.rounded())) BPM." : "Current key \(key), tempo \(Int(project.bpm.rounded())) BPM; you may change them.")
+        if let scale = project.scale, let kind = ScaleCatalog.kind(scale.kind) {
+            let notes = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
+            lines.append("Scale: \(roots[project.keyRoot]) \(kind.name) (\(scale.kind)); use only chords made of these notes: \(notes)\(project.instrumentPitches != nil ? " (a handpan: every note must be playable)" : "").")
+        }
+        if let usual = brief.styleSummary { lines.append("Musician usually: " + usual) }
         switch brief.form {
         case .keep: lines.append("Keep these parts in this order with these bars (answer with exactly \(project.sections.count) parts):")
         case .append: lines.append("These parts stay as they are. Answer with only NEW parts to add after them (1–\(max(1, min(maxParts, maximumSections - project.sections.count))) parts, at most \(max(1, maxBars - project.length / barTicks)) bars in total):")
@@ -218,7 +225,11 @@ public enum ClaudeBacking {
                 var slots: [BackingEditor.ChordSlot] = []
                 for step in part.chords.prefix(64) {
                     let beats = min(64, max(1, step.beats))
-                    if let chord = try? Chord.parse(step.symbol) { slots.append(.init(chord, beats: beats)) }
+                    if let parsed = try? Chord.parse(step.symbol) {
+                        let chord = ScaleChords.nearest(parsed, in: result)
+                        if chord != parsed { repairs.append(String(format: NSLocalizedString("%@: %@ is outside the scale and became %@.", comment: "AI repair"), section.name, step.symbol, chord.symbol)) }
+                        slots.append(.init(chord, beats: beats))
+                    }
                     else if let previous = slots.last { slots.append(.init(previous.chord, beats: beats)); repairs.append(String(format: NSLocalizedString("%@: the chord %@ was not understood and holds the previous chord.", comment: "AI repair"), section.name, step.symbol)) }
                     else { repairs.append(String(format: NSLocalizedString("%@: the chord %@ was not understood.", comment: "AI repair"), section.name, step.symbol)) }
                 }

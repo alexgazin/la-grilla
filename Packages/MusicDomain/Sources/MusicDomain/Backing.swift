@@ -182,13 +182,21 @@ public enum BackingRender {
         }
     }
 
+    /// The handpan's notes that belong to the chord (ding and tone field), low to high.
+    static func instrumentTones(_ pitches: [Int], instrument: [Int]?) -> [Int]? {
+        guard let instrument else { return nil }
+        let classes = Set(pitches.map { (($0 % 12) + 12) % 12 })
+        let tones = instrument.filter { classes.contains((($0 % 12) + 12) % 12) }.sorted()
+        return tones.count >= 2 ? Array(tones.prefix(6)) : nil
+    }
+
     static func velocity(_ base: Int, accent: Int, energy: SectionEnergy, texture: ChordTexture) -> Int {
         let shift = (energy == .calm ? -10 : energy == .dense ? 4 : 0) + (texture == .pad ? -12 : 0)
         return min(127, max(1, base + accent + shift))
     }
 
     /// Notes for one chord sounding over [start, end) (absolute ticks).
-    public static func chordNotes(_ chord: Chord, start: Int, end: Int, velocity base: Int, sections: [Section], track: Int) -> [CompiledNote] {
+    public static func chordNotes(_ chord: Chord, start: Int, end: Int, velocity base: Int, sections: [Section], track: Int, instrument: [Int]? = nil) -> [CompiledNote] {
         let pitches = chord.notes
         guard end > start, !pitches.isEmpty else { return [] }
         var result: [CompiledNote] = []
@@ -202,7 +210,8 @@ public enum BackingRender {
                 continue
             }
             let hits = figure(texture, energy)
-            let tones = field(pitches, texture: texture)
+            // 57: on a handpan song the ripple plays the instrument's own notes of the chord.
+            let tones = texture == .handpan ? (instrumentTones(pitches, instrument: instrument) ?? field(pitches, texture: texture)) : field(pitches, texture: texture)
             var played = false
             var bar = run.start / barTicks * barTicks
             while bar < run.end {

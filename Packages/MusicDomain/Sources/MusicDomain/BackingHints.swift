@@ -80,16 +80,15 @@ public enum RulesBackingComposer {
     }
 
     public static func plan(_ brief: BackingBrief, project: Project) -> BackingPlan {
-        let genre = genre(for: brief.style + " " + brief.mood) ?? .pop
+        let genre = genre(for: brief.style + " " + brief.mood) ?? (project.scale?.layout != nil ? .acoustic : .pop)
         let (texture, bass) = defaults(for: genre)
-        let diatonic = SongFormBrief.diatonic(keyRoot: project.keyRoot, minor: project.minor)
         var layout: [(name: String, bars: Int)] = project.sections.map { ($0.name, $0.length / barTicks) }
         if brief.form == .free { layout = [("Intro", 4), ("Verse", 8), ("Chorus", 8), ("Verse", 8), ("Chorus", 8), ("Outro", 4)] }
         if brief.form == .append { layout = [(project.sections.contains { role(of: $0.name) == .chorus } ? "Bridge" : "Chorus", 8)] }
         let parts = layout.enumerated().map { index, part -> BackingPlan.Part in
             let partRole = role(of: part.name)
             let calm = partRole == .intro || partRole == .outro
-            let chords = degrees(partRole, minor: project.minor).map { BackingPlan.ChordStep(symbol: ClaudeBacking.symbol(diatonic[$0]), beats: calm ? 8 : 4) }
+            let chords = degrees(partRole, minor: project.minor).map { BackingPlan.ChordStep(symbol: ClaudeBacking.symbol(ScaleChords.degree($0, in: project)), beats: calm ? 8 : 4) }
             let beat = rhythm(for: genre, bpm: project.bpm, variation: brief.variation + (partRole == .chorus ? 1 : 0))
             return BackingPlan.Part(name: part.name, bars: part.bars, chords: chords, rhythm: beat?.id ?? "none", bass: (calm ? BassStyle.held : bass).rawValue,
                                     texture: (calm && texture != .handpan ? ChordTexture.pad : texture).rawValue, energy: energy(partRole).rawValue)
@@ -175,8 +174,7 @@ public enum HintEngine {
         }
         // T4 · a beat without chords
         if chords.isEmpty, drums, project.tracks[0].locked != true {
-            let diatonic = SongFormBrief.diatonic(keyRoot: project.keyRoot, minor: project.minor)
-            let slots = RulesBackingComposer.degrees(RulesBackingComposer.role(of: name), minor: project.minor).map { BackingEditor.ChordSlot(diatonic[$0], beats: 4) }
+            let slots = RulesBackingComposer.degrees(RulesBackingComposer.role(of: name), minor: project.minor).map { BackingEditor.ChordSlot(ScaleChords.degree($0, in: project), beats: 4) }
             chips.append(HintChip(id: "add-chords-\(id)", kind: "add-chords", symbol: "pianokeys", text: t("Add chords %@, 1 bar each", slots.map(\.chord.symbol).joined(separator: " ")),
                                   options: [.init(title: t("Use"), action: .writeChords(sectionID: id, slots: slots)), .init(title: t("Pick…"), action: .openBacking(sectionID: id, page: .chords))]))
         }
@@ -225,8 +223,7 @@ public enum HintEngine {
     public static func addOutro(_ name: String, in project: inout Project) throws {
         try SectionEditing.append(name: name, bars: 4, to: &project)
         let id = project.sections[project.sections.count - 1].id
-        let home = SongFormBrief.diatonic(keyRoot: project.keyRoot, minor: project.minor)
-        try BackingEditor.writeChords([.init(home[project.minor ? 5 : 3], beats: 8), .init(home[0], beats: 8)], sectionID: id, fill: false, in: &project)
+        try BackingEditor.writeChords([.init(ScaleChords.degree(project.minor ? 5 : 3, in: project), beats: 8), .init(ScaleChords.degree(0, in: project), beats: 8)], sectionID: id, fill: false, in: &project)
         if let last = project.sections.dropLast().last?.backing?.rhythm, let preset = BeatPreset.preset(last) {
             try BackingEditor.placeRhythm(preset, at: .init(sectionID: id), in: &project)
         }

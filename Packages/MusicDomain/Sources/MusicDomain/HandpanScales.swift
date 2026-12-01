@@ -143,14 +143,24 @@ public enum ScaleChords {
     }
 
     /// The chord that replaces an out-of-scale chord: same root (another quality) or the nearest root.
+    /// Without a chosen scale every chord is allowed (borrowed chords are welcome).
     public static func nearest(_ chord: Chord, in project: Project) -> Chord {
-        guard !ScaleFit.contains(chord, in: project) else { return chord }
+        guard project.scale != nil, !ScaleFit.contains(chord, in: project) else { return chord }
         let palette = palette(project)
         if let same = palette.first(where: { $0.root == chord.root }) { return same }
         return palette.min { distance($0.root, chord.root) < distance($1.root, chord.root) } ?? chord
     }
 
     static func distance(_ a: Int, _ b: Int) -> Int { min((a - b + 12) % 12, (b - a + 12) % 12) }
+
+    /// The chord for a degree of the major/minor key (0 = I … 6 = VII), taken from the song's
+    /// scale: the same as the diatonic chord without a scale, else the closest scale chord.
+    public static func degree(_ index: Int, in project: Project) -> Chord {
+        let diatonic = SongFormBrief.diatonic(keyRoot: project.keyRoot, minor: project.minor)
+        let wanted = diatonic[((index % 7) + 7) % 7]
+        guard project.scale != nil else { return wanted }
+        return nearest(wanted, in: project)
+    }
 }
 
 public enum ScaleEditing {

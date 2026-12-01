@@ -388,6 +388,7 @@ public enum BackingEditor {
         let distinct = Set(slots.map { "\($0.chord.root)-\($0.chord.quality.rawValue)" })
         guard distinct.count > 1 else {
             let diatonic = SongFormBrief.diatonic(keyRoot: keyRoot, minor: minor)
+            // (callers with a scale pass chords already fitted by ScaleChords)
             let degrees = minor ? [5, 2, 6, 4] : [3, 4, 0, 5]   // VI III VII v · IV V I vi
             return degrees.map { ChordSlot(diatonic[$0], beats: slots.first?.beats ?? 4) }
         }
@@ -410,7 +411,7 @@ public enum BackingEditor {
             created = project.sections[index + 1]
         }
         if project.tracks[0].locked != true {
-            let diatonic = SongFormBrief.diatonic(keyRoot: project.keyRoot, minor: project.minor)
+            let diatonic = (0..<7).map { ScaleChords.degree($0, in: project) }
             // Four chords across the part (a bar each in short parts, longer in long ones).
             let beats = max(4, (created.length / barTicks * 4) / 4)
             let chords: [ChordSlot]

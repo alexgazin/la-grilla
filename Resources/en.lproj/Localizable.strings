@@ -3040,3 +3040,4 @@
 "Chord moves" = "Chord moves";
 "Transitions" = "Transitions";
 "Words you use" = "Words you use";
+"%@: %@ is outside the scale and became %@." = "%@: %@ is outside the scale and became %@.";
