@@ -37,6 +37,7 @@ struct BandSheetView: View {
         }
         .modifier(SheetMessageAlert(session: session))
         .aiConsent(request)
+        .onDisappear { request.cancel() }
     }
 
     private var options: some View {

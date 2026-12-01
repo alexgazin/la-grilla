@@ -20,6 +20,8 @@ struct PublishTextView: View {
     @State private var repairs: [String] = []
     @State private var language = ClaudeRunner.language
     @State private var request = AIRequest()
+    /// Shown under the copy buttons for a moment (the studio's toast sits behind this sheet).
+    @State private var copied = false
 
     private var hasLyrics: Bool { session.project.sections.contains { !($0.lyrics ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } }
     private var chosenTitle: String? { titles.indices.contains(title) ? titles[title] : nil }
@@ -108,6 +110,10 @@ struct PublishTextView: View {
                         .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("publish.send")
                 }
             }
+            if copied {
+                Label("Copied", systemImage: "checkmark.circle").font(.caption.weight(.semibold)).foregroundStyle(Color.mint)
+                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("publish.copied")
+            }
         }
     }
 
@@ -119,7 +125,7 @@ struct PublishTextView: View {
 
     private var saveSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Toggle("Use as song title", isOn: $rename).tint(.mint).disabled(chosenTitle == nil).accessibilityIdentifier("publish.rename")
+            Toggle("Use as song title", isOn: $rename).tint(.mint).frame(minHeight: 44).disabled(chosenTitle == nil).accessibilityIdentifier("publish.rename")
             Button { save() } label: { Label("Save with the song", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44) }
                 .buttonStyle(StudioActionStyle()).accessibilityIdentifier("publish.save")
         }
@@ -127,7 +133,7 @@ struct PublishTextView: View {
 
     private var claudeSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if hasLyrics { Toggle("Use the lyrics", isOn: $useLyrics).tint(.mint).accessibilityIdentifier("publish.lyrics") }
+            if hasLyrics { Toggle("Use the lyrics", isOn: $useLyrics).tint(.mint).frame(minHeight: 44).accessibilityIdentifier("publish.lyrics") }
             Button { askClaude() } label: { Label("Ideas from Claude", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44) }
                 .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("publish.claude")
             Text(LocalizedStringKey(useLyrics && hasLyrics ? "Claude gets the song's style and its lyrics." : "Claude gets the song's style, never its lyrics.")).font(.caption).foregroundStyle(Color.muted)
@@ -176,7 +182,11 @@ struct PublishTextView: View {
         guard !text.isEmpty else { return }
         UIPasteboard.general.string = text
         Luz.Haptics.success()
-        session.showToast(NSLocalizedString("Copied", comment: "Share words"))
+        copied = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            copied = false
+        }
     }
 
     private func save() {

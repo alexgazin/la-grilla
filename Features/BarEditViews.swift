@@ -43,7 +43,7 @@ struct BarEditView: View {
         .modifier(SheetMessageAlert(session: session))
         .aiConsent(request)
         .onAppear { selectPart() }
-        .onDisappear { session.endHarmonyPreview() }
+        .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }
 
     private var scopeLine: some View {
@@ -66,7 +66,15 @@ struct BarEditView: View {
             TextField("darker, sparser drums, fill at the end…", text: $text, axis: .vertical)
                 .lineLimit(1...3).focused($focused).submitLabel(.go).onSubmit { make() }
                 .padding(12).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
-                .onChange(of: text) { _, value in if value.count > 300 { text = String(value.prefix(300)) } }
+                .onChange(of: text) { _, value in
+                    if value.count > 300 { text = String(value.prefix(300)) }
+                    // New words: the preview (and "Try again") belong to the old ones.
+                    if request.phase != .idle || request.preview != nil {
+                        if session.harmonyPreview { session.endHarmonyPreview() }
+                        request.reset()
+                    }
+                    choices = nil; note = nil
+                }
                 .accessibilityIdentifier("edit.field")
         }
     }

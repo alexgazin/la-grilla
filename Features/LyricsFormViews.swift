@@ -22,10 +22,10 @@ struct LyricsFormView: View {
                     Text("Paste the lyrics, with an empty line between verses.").font(.caption).foregroundStyle(Color.muted)
                     TextEditor(text: $text).font(.body).frame(minHeight: 160).scrollContentBackground(.hidden)
                         .padding(8).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
-                        .onChange(of: text) { _, value in if value.count > 8000 { text = String(value.prefix(8000)) }; request.reset() }
+                        .onChange(of: text) { _, value in if value.count > 8000 { text = String(value.prefix(8000)) }; discard() }
                         .accessibilityIdentifier("lyricsform.text")
                     StudioSegments(title: "Parts", selection: $mode, options: [(LyricsForm.Mode.attach, "Attach to my parts"), (LyricsForm.Mode.replace, "Replace form")], identifier: "lyricsform.mode")
-                        .onChange(of: mode) { _, _ in request.reset() }
+                        .onChange(of: mode) { _, _ in discard() }
                     Text(LocalizedStringKey(mode == .attach ? "Your parts and music stay; each part gets its words, and parts without chords get suggested ones." : "The parts are rebuilt from the lyrics: chords and the beat are rewritten. One Undo brings everything back."))
                         .font(.caption).foregroundStyle(Color.muted)
                     if request.phase == .idle { buttons }
@@ -40,10 +40,16 @@ struct LyricsFormView: View {
         .modifier(SheetMessageAlert(session: session))
         .aiConsent(request)
         .onAppear { load() }
-        .onDisappear { session.endHarmonyPreview() }
+        .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }
 
     private var hasLyrics: Bool { !LyricsForm.lines(text).isEmpty }
+
+    /// The words or the mode changed: the preview, and its audition, belong to the old ones.
+    private func discard() {
+        if request.preview != nil, session.harmonyPreview { session.endHarmonyPreview() }
+        request.reset()
+    }
 
     private var buttons: some View {
         VStack(spacing: 8) {
