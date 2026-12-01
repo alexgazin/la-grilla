@@ -119,34 +119,79 @@ struct HintRail: View {
     }
 
     private func chipView(_ chip: HintChip) -> some View {
+        chipContent(chip)
+            .padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 6)
+            .background(chipShape.fill(Color.raised))
+            .overlay(chipShape.strokeBorder(Color.mint.opacity(0.35), lineWidth: 0.75))
+            .offset(x: drag)
+            .opacity(fade)
+            .gesture(swipe(chip))
+            .contextMenu { chipMenu(chip) }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("hint.chip")
+            .accessibilityValue(Text(verbatim: chip.kind))
+    }
+
+    private var chipShape: RoundedRectangle { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous) }
+    private var fade: Double { 1 - min(0.7, Double(abs(drag)) / 240) }
+
+    private func chipContent(_ chip: HintChip) -> some View {
         HStack(spacing: 10) {
             Image(systemName: chip.symbol).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Color.mint).accessibilityHidden(true)
-            Text(verbatim: chip.text).font(.system(.footnote, weight: .medium)).foregroundStyle(Color.studioText).lineLimit(2).minimumScaleFactor(0.9)
-                .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("hint.text")
-            ForEach(Array(chip.options.enumerated()), id: \.offset) { index, option in
-                Button { act(option.action, chip: chip) } label: {
-                    Text(verbatim: option.title).font(.system(.caption, weight: .semibold)).lineLimit(1)
-                        .padding(.horizontal, 10).frame(minHeight: 34)
-                        .foregroundStyle(index == 0 ? Color.ink : Color.mint)
-                        .background(index == 0 ? Color.mint : Color.mint.opacity(0.12), in: Capsule())
-                }.buttonStyle(.plain).accessibilityIdentifier("hint.option.\(index)")
+            chipText(chip)
+            ForEach(Array(chip.options.enumerated()), id: \.offset) { index, option in optionButton(option, index: index, chip: chip) }
+            dismissButton(chip)
+        }
+    }
+
+    private func chipText(_ chip: HintChip) -> some View {
+        Text(verbatim: chip.text)
+            .font(.system(.footnote, weight: .medium))
+            .foregroundStyle(Color.studioText)
+            .lineLimit(2)
+            .minimumScaleFactor(0.9)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("hint.text")
+    }
+
+    private func optionButton(_ option: HintChip.Option, index: Int, chip: HintChip) -> some View {
+        let primary = index == 0
+        let ink: Color = primary ? Color.ink : Color.mint
+        let fill: Color = primary ? Color.mint : Color.mint.opacity(0.12)
+        return Button { act(option.action, chip: chip) } label: {
+            Text(verbatim: option.title)
+                .font(.system(.caption, weight: .semibold))
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .frame(minHeight: 34)
+                .foregroundStyle(ink)
+                .background(Capsule().fill(fill))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("hint.option.\(index)")
+    }
+
+    private func dismissButton(_ chip: HintChip) -> some View {
+        Button { putAway(chip) } label: {
+            Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Color.muted).frame(width: 30, height: 34)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Not now")
+        .accessibilityIdentifier("hint.dismiss")
+    }
+
+    private func swipe(_ chip: HintChip) -> some Gesture {
+        DragGesture(minimumDistance: 18)
+            .onChanged { value in drag = value.translation.width }
+            .onEnded { value in
+                if abs(value.translation.width) > 90 { putAway(chip) }
+                withAnimation(Luz.Motion.snap) { drag = 0 }
             }
-            Button { putAway(chip) } label: { Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Color.muted).frame(width: 30, height: 34) }
-                .buttonStyle(.plain).accessibilityLabel("Not now").accessibilityIdentifier("hint.dismiss")
-        }
-        .padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 6)
-        .background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(Color.mint.opacity(0.35), lineWidth: 0.75) }
-        .offset(x: drag).opacity(1 - min(0.7, abs(drag) / 240))
-        .gesture(DragGesture(minimumDistance: 18).onChanged { drag = $0.translation.width }.onEnded { value in
-            if abs(value.translation.width) > 90 { putAway(chip) }
-            withAnimation(Luz.Motion.snap) { drag = 0 }
-        })
-        .contextMenu {
-            Button("Don't suggest this", systemImage: "hand.raised") { remember(chip.kind) }
-            Button("Turn off hints", systemImage: "lightbulb.slash") { hintsOff = true }
-        }
-        .accessibilityElement(children: .contain).accessibilityIdentifier("hint.chip").accessibilityValue(Text(verbatim: chip.kind))
+    }
+
+    @ViewBuilder private func chipMenu(_ chip: HintChip) -> some View {
+        Button("Don't suggest this", systemImage: "hand.raised") { remember(chip.kind) }
+        Button("Turn off hints", systemImage: "lightbulb.slash") { hintsOff = true }
     }
 
     private func act(_ action: HintChip.Action, chip: HintChip) {
