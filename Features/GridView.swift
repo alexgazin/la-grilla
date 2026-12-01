@@ -99,6 +99,10 @@ struct GridView: View {
     @State private var barSelection:ClosedRange<Int>?
     /// 56 · One compilation per musical change for all lanes.
     @State private var compiled=GridCompiledNotes()
+    /// 57 · Quick chord entry: the part and beat the next chord goes to.
+    @State private var quickChord:QuickChordCursor?
+    @AppStorage("chord.lastLength") private var quickBeats=4
+    private struct QuickChordCursor:Equatable{var sectionID:UUID;var beat:Int}
     private struct ClipResizeDraft {let payload:ArrangementDragPayload;let originalLength:Int;var length:Int;let start:Int}
     private struct TimelineGeometry:Equatable {
         var offset:CGFloat=0
@@ -182,7 +186,8 @@ struct GridView: View {
                 // 56 · Selected bars get their actions here; otherwise one hint. Neither covers a lane.
                 if let barSelection{selectionActions(barSelection).padding(.horizontal,12).padding(.top,6)}
                 else{HintRail(session:session).padding(.horizontal,12).padding(.top,6)}
-                tools.padding(.horizontal,12).padding(.vertical,7)
+                if let cursor=quickChord{chordEntryBar(cursor).padding(.horizontal,12).padding(.vertical,7)}
+                else{tools.padding(.horizontal,12).padding(.vertical,7)}
             }.onAppear{configureViewport(geometry.size)}.onChange(of:geometry.size){_,size in cancelTimelineGesture();configureViewport(size)}.onChange(of:session.project.id){_,_ in
                 cancelTimelineGesture();zoomed=false;timelinePosition.scrollTo(edge:.leading);configureViewport(geometry.size)
             }.onChange(of:session.displayProject.length){_,_ in cancelTimelineGesture();configureViewport(geometry.size)}.onChange(of:clipMode){_,mode in cancelTimelineGesture();if !mode{selecting=false;picked=[]}}
@@ -670,6 +675,96 @@ struct GridView: View {
         }.buttonStyle(.plain).disabled(session.recording || session.armed)
             .accessibilityLabel(label).accessibilityValue(LocalizedStringKey(on ? "On":"Off")).accessibilityIdentifier(id)
     }
+    /// 57 · The beat template each drum clip came from, written at its start.
+    private var templateLabels:some View {
+        ForEach(session.displayProject.tracks[1].clips){clip in
+            if let id=session.displayProject.patterns.first(where:{$0.id==clip.patternID})?.template,let preset=BeatPreset.preset(id) {
+                laneLabel(NSLocalizedString(preset.title,comment:"Beat"),color:Color.drums,at:clip.start,width:clip.length)
+            }
+        }
+    }
+    /// 57 · The bass style of each part, written at the part's start.
+    private var bassLabels:some View {
+        ForEach(session.displayProject.sections){section in
+            if let style=section.backing?.bass {
+                laneLabel(NSLocalizedString(style.title,comment:"Bass style"),color:Color.bass,at:section.start,width:section.length)
+            }
+        }
+    }
+    private func laneLabel(_ text:String,color:Color,at tick:Int,width ticks:Int)->some View {
+        Text(verbatim:text).font(.system(.caption2,weight:.semibold)).lineLimit(1).foregroundStyle(color)
+            .padding(.horizontal,5).padding(.vertical,1)
+            .background(Color.panel.opacity(0.85),in:RoundedRectangle(cornerRadius:4,style:.continuous))
+            .frame(maxWidth:max(24,CGFloat(ticks)/CGFloat(barTicks)*barWidth-8),alignment:.leading)
+            .offset(x:CGFloat(tick)/CGFloat(barTicks)*barWidth+4,y:2)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    @ViewBuilder private var quickCursorOverlay:some View {
+        if let cursor=quickChord,let part=session.displayProject.sections.first(where:{$0.id==cursor.sectionID}) {
+            let tick=part.start+cursor.beat*(barTicks/4)
+            let width=CGFloat(min(quickBeats*(barTicks/4),part.start+part.length-tick))/CGFloat(barTicks)*barWidth
+            RoundedRectangle(cornerRadius:6,style:.continuous).strokeBorder(Color.mint,lineWidth:2)
+                .frame(width:max(8,width),height:harmonyHeight-8)
+                .offset(x:CGFloat(tick)/CGFloat(barTicks)*barWidth,y:formBandHeight+28+4)
+                .allowsHitTesting(false)
+        }
+    }
+    /// 57 · Quick chord entry under the lanes: a length, then the key's chords; the cursor moves on.
+    private func chordEntryBar(_ cursor:QuickChordCursor)->some View {
+        let diatonic=SongFormBrief.diatonic(keyRoot:session.project.keyRoot,minor:session.project.minor)
+        let bar=(session.project.sections.first{$0.id==cursor.sectionID}.map{$0.start/barTicks} ?? 0)+cursor.beat/4+1
+        return VStack(spacing:6){
+            HStack(spacing:6){
+                Text(String(format:NSLocalizedString("Bar %d",comment:"Bar selection"),bar)).font(.system(.caption,design:.monospaced,weight:.semibold)).foregroundStyle(Color.mint).accessibilityIdentifier("grid.quick.bar")
+                ForEach(Array(BackingEditor.quickBeats.enumerated()),id:\.offset){index,beats in quickLengthButton(beats,index:index)}
+                Spacer(minLength:0)
+                Button{openFullEditor(cursor)}label:{Image(systemName:"slider.horizontal.3").frame(width:36,height:36)}.buttonStyle(.plain).foregroundStyle(Color.muted)
+                    .accessibilityLabel("More chords").accessibilityIdentifier("grid.quick.more")
+                Button{withAnimation(Luz.Motion.snap){quickChord=nil}}label:{Text("Done").font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:36)}
+                    .buttonStyle(.plain).foregroundStyle(Color.mint).accessibilityIdentifier("grid.quick.done")
+            }
+            ScrollView(.horizontal,showsIndicators:false){
+                HStack(spacing:6){ForEach(Array(diatonic.enumerated()),id:\.offset){index,chord in quickChordButton(chord,index:index,cursor:cursor)}}
+            }
+        }.padding(8).modifier(StudioSurface())
+    }
+    private func quickLengthButton(_ beats:Int,index:Int)->some View {
+        let on=quickBeats==beats
+        let title=beats==2 ? "½":beats==4 ? "1":beats==8 ? "2":"4"
+        return Button{quickBeats=beats}label:{
+            Text(verbatim:title).font(.system(.caption,design:.rounded,weight:.bold)).frame(width:30,height:30)
+                .foregroundStyle(on ? Color.ink:Color.studioText).background(Circle().fill(on ? Color.mint:Color.raised))
+        }.buttonStyle(.plain).accessibilityLabel(LocalizedStringKey(beats==2 ? "½ bar":beats==4 ? "1 bar":beats==8 ? "2 bars":"4 bars")).accessibilityIdentifier("grid.quick.length.\(index)")
+    }
+    private func quickChordButton(_ chord:Chord,index:Int,cursor:QuickChordCursor)->some View {
+        Button{writeQuick(chord,at:cursor)}label:{
+            VStack(spacing:1){
+                Text(verbatim:MusicalNotation.chordSymbol(chord,keyRoot:session.project.keyRoot,minor:session.project.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic)).font(.system(.subheadline,weight:.semibold))
+                Text(verbatim:["I","II","III","IV","V","VI","VII"][index]).font(.system(.caption2,design:.serif)).foregroundStyle(Color.muted)
+            }.frame(minWidth:52,minHeight:44).foregroundStyle(Color.studioText).background(RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous).fill(Color.raised))
+        }.buttonStyle(.plain).accessibilityIdentifier("grid.quick.chord.\(index)")
+    }
+    private func writeQuick(_ chord:Chord,at cursor:QuickChordCursor){
+        let beats=quickBeats,before=session.project.revision
+        var next=cursor.beat
+        session.edit{song in next=try BackingEditor.setChord(chord,atBeat:cursor.beat,beats:beats,sectionID:cursor.sectionID,in:&song)}
+        guard session.project.revision != before else{return}
+        session.previewHold(chord:chord)
+        Task{@MainActor in try? await Task.sleep(for:.milliseconds(350));session.endHold()}
+        guard let index=session.project.sections.firstIndex(where:{$0.id==cursor.sectionID})else{quickChord=nil;return}
+        let part=session.project.sections[index]
+        if next*(barTicks/4)<part.length{quickChord=QuickChordCursor(sectionID:part.id,beat:next)}
+        else if index+1<session.project.sections.count{quickChord=QuickChordCursor(sectionID:session.project.sections[index+1].id,beat:0)}
+        else{withAnimation(Luz.Motion.snap){quickChord=nil};session.showToast(NSLocalizedString("The song's chords are written",comment:"Quick chords"))}
+    }
+    private func openFullEditor(_ cursor:QuickChordCursor){
+        guard let part=session.project.sections.first(where:{$0.id==cursor.sectionID}),let track=session.project.tracks.first(where:{$0.role == .harmony}) else{return}
+        let tick=part.start+cursor.beat*(barTicks/4)
+        guard let clip=track.clips.first(where:{$0.start<=tick && tick<$0.start+$0.length}),let pattern=session.project.patterns.first(where:{$0.id==clip.patternID})else{return}
+        let local=(tick-clip.start+clip.offset)%pattern.length
+        quickChord=nil
+        selection=ChordSelection(id:UUID(),patternID:pattern.id,tick:local,chord:Chord(root:session.project.keyRoot,quality:session.project.minor ? .minor:.major),duration:min(quickBeats*(barTicks/4),pattern.length-local),timelineTick:tick)
+    }
     /// 56 · Muted lanes fade; while something is soloed, the others fade too.
     private func laneOpacity(role:TrackRole)->Double {
         guard let track=session.displayProject.tracks.first(where:{$0.role == role})else{return 1}
@@ -691,6 +786,9 @@ struct GridView: View {
                 let energy=section.backing?.resolvedEnergy ?? .normal
                 HStack(spacing:4){
                     Text(verbatim:section.name).font(.system(.caption2,weight:.semibold)).lineLimit(1).foregroundStyle(Color.studioText)
+                    if let texture=section.backing?.texture,width>150 {
+                        Text(verbatim:"· "+NSLocalizedString(texture.title,comment:"Texture")).font(.system(.caption2)).lineLimit(1).foregroundStyle(Color.muted)
+                    }
                     Spacer(minLength:0)
                     Button{cycleEnergy(section)}label:{EnergyGlyph(energy:energy).scaleEffect(0.8)}
                         .buttonStyle(.plain).disabled(editingLocked)
@@ -793,7 +891,7 @@ struct GridView: View {
         if session.message==nil{barSelection=nil}
     }
     @ViewBuilder var timeline: some View {
-        if clipMode{clipTimeline}else{VStack(spacing:0) { formBand; ruler; harmonyLane.opacity(laneOpacity(role:.harmony)); drumLane.opacity(laneOpacity(role:.drums)); if showsRootBassLane { bassLane.opacity(laneOpacity(role:.bass)) };ForEach(session.displayProject.tracks.filter{$0.role == .melody}){t in melodyLane(t).opacity(laneOpacity(id:t.id))};ForEach(session.displayProject.audioTracks ?? []){t in audioLane(t).opacity(t.mute ? 0.35:1)} }.overlay(alignment:.topLeading){selectionOverlay}}
+        if clipMode{clipTimeline}else{VStack(spacing:0) { formBand; ruler; harmonyLane.opacity(laneOpacity(role:.harmony)); drumLane.opacity(laneOpacity(role:.drums)); if showsRootBassLane { bassLane.opacity(laneOpacity(role:.bass)) };ForEach(session.displayProject.tracks.filter{$0.role == .melody}){t in melodyLane(t).opacity(laneOpacity(id:t.id))};ForEach(session.displayProject.audioTracks ?? []){t in audioLane(t).opacity(t.mute ? 0.35:1)} }.overlay(alignment:.topLeading){selectionOverlay}.overlay(alignment:.topLeading){quickCursorOverlay}}
     }
     var ruler: some View {
         HStack(spacing:0) {
@@ -830,6 +928,12 @@ struct GridView: View {
         let event=slice.event,tick=slice.sourceTick
         return Button {
             if chordHoldEnded { return }
+            // 57 · An empty bar opens quick entry: lengths and the key's chords in one row.
+            if event==nil,let part=session.project.sections.first(where:{$0.start<=slice.timelineTick && slice.timelineTick<$0.start+$0.length}) {
+                Luz.Haptics.selection()
+                withAnimation(Luz.Motion.snap){quickChord=QuickChordCursor(sectionID:part.id,beat:(slice.timelineTick-part.start)/(barTicks/4))}
+                return
+            }
             selection=ChordSelection(id:event?.id ?? UUID(),patternID:pattern.id,
                 tick:tick,
                 chord:event?.chord ?? Chord(root:session.displayProject.keyRoot,quality:session.displayProject.minor ? .minor:.major),
@@ -871,6 +975,7 @@ struct GridView: View {
                     context.fill(Path(roundedRect:CGRect(x:x+2,y:y,width:max(3,barWidth/32),height:5),cornerRadius:1),with:.color(.drums.opacity(note.pad==2 ? 0.4:0.9)))
                 }
             }.accessibilityLabel("Drum pattern. Edit in Jam.")
+            templateLabels
         }.frame(height:drumHeight).onTapGesture{session.tab=1}
     }
     var bassLane: some View {
@@ -888,6 +993,7 @@ struct GridView: View {
             } else {
                 Button("+ Add root bass"){session.presentEditor(.bass)}.font(.system(.caption)).foregroundStyle(Color.bass).padding(20)
             }
+            bassLabels
         }.frame(height:bassHeight).onTapGesture{session.presentEditor(.bass)}
     }
     func melodyLane(_ track:Track)->some View {
