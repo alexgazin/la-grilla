@@ -1,0 +1,181 @@
+import Foundation
+
+/// 57 · One change the AI (or a rule) proposes, in a flat shape any task can return. Parts and
+/// bars count from 1; unused fields are 0 or "". The resolver checks every action against the
+/// song as it is when the musician applies it.
+public struct SongAction: Codable, Equatable, Hashable, Sendable {
+    public var kind: String
+    public var part: Int
+    public var fromBar: Int
+    public var toBar: Int
+    public var value: String
+    public var amount: Double
+
+    public init(kind: String, part: Int = 0, fromBar: Int = 0, toBar: Int = 0, value: String = "", amount: Double = 0) {
+        self.kind = kind; self.part = part; self.fromBar = fromBar; self.toBar = toBar; self.value = value; self.amount = amount
+    }
+
+    public static let kinds = ["setEnergy", "setTexture", "setBass", "setRhythm", "setChords", "addTransition", "removeTransition", "repeatBars",
+                               "addOutro", "setTempo", "setScale", "trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter"]
+    public static let mixKinds: Set<String> = ["trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter"]
+
+    public static var schema: JSONValue {
+        Schema.object([
+            "kind": Schema.oneOf(kinds),
+            "part": Schema.int("Part number from 1, or 0"),
+            "fromBar": Schema.int("Song bar from 1, or 0"),
+            "toBar": Schema.int("Song bar from 1, or 0"),
+            "value": Schema.string("See SONG ACTIONS"),
+            "amount": Schema.number("See SONG ACTIONS, or 0"),
+        ])
+    }
+
+    public var isMix: Bool { Self.mixKinds.contains(kind) }
+
+    /// A short line for previews (English; the app localizes the verbs).
+    public func describe(in project: Project) -> String {
+        let partName = project.sections.indices.contains(part - 1) ? project.sections[part - 1].name : ""
+        switch kind {
+        case "setEnergy": return String(format: NSLocalizedString("%@: %@", comment: "Action"), partName, NSLocalizedString((SectionEnergy(rawValue: value) ?? .normal).title, comment: "Energy"))
+        case "setTexture": return String(format: NSLocalizedString("%@: texture %@", comment: "Action"), partName, NSLocalizedString((ChordTexture(rawValue: value) ?? .sustain).title, comment: "Texture"))
+        case "setBass": return String(format: NSLocalizedString("%@: bass %@", comment: "Action"), partName, NSLocalizedString((BassStyle(rawValue: value) ?? .held).title, comment: "Bass style"))
+        case "setRhythm": return String(format: NSLocalizedString("%@: beat %@", comment: "Action"), partName, NSLocalizedString(BeatPreset.preset(value)?.title ?? value, comment: "Beat"))
+        case "setChords": return String(format: NSLocalizedString("%@: chords %@", comment: "Action"), partName, value)
+        case "addTransition": return String(format: NSLocalizedString("End of %@: %@", comment: "Action"), partName, NSLocalizedString(SongActionResolver.transition(value)?.summary ?? value, comment: "Transition"))
+        case "removeTransition": return String(format: NSLocalizedString("End of %@: straight on", comment: "Action"), partName)
+        case "repeatBars": return String(format: NSLocalizedString("Repeat bars %d–%d ×%d", comment: "Action"), fromBar, toBar, Int(amount))
+        case "addOutro": return NSLocalizedString("Add a calm outro", comment: "Action")
+        case "setTempo": return String(format: NSLocalizedString("Tempo %d BPM", comment: "Action"), Int(amount))
+        case "setScale": return String(format: NSLocalizedString("Scale: %@", comment: "Action"), NSLocalizedString(ScaleCatalog.kind(value)?.name ?? value, comment: "Scale"))
+        case "trackGain": return String(format: NSLocalizedString("%@ %+.1f dB", comment: "Action"), NSLocalizedString(value.capitalized, comment: "Track role"), amount)
+        case "trackPan": return String(format: NSLocalizedString("%@ pan %+.1f", comment: "Action"), NSLocalizedString(value.capitalized, comment: "Track role"), amount)
+        case "masterTweak": return NSLocalizedString((MasterTweak(rawValue: value) ?? .louder).title, comment: "Master tweak")
+        case "setSpace": return String(format: NSLocalizedString("Space: %@", comment: "Action"), value)
+        case "setLimiter": return value == "off" ? NSLocalizedString("Limiter off", comment: "Action") : NSLocalizedString("Limiter on", comment: "Action")
+        default: return kind
+        }
+    }
+}
+
+public enum SongActionResolver {
+    /// Named transitions the AI may ask for.
+    public static func transition(_ value: String) -> SectionTransition? {
+        switch value {
+        case "fill-crash": SectionTransition(fill: .snare, beats: 2, crash: true)
+        case "riser": SectionTransition(fill: .riser, beats: 4, crash: true)
+        case "stop": SectionTransition(beats: 2, stop: .band)
+        case "sweep-down": SectionTransition(beats: 4, sweep: .down)
+        case "sweep-up": SectionTransition(beats: 4, sweep: .up)
+        case "toms": SectionTransition(fill: .toms, beats: 1, crash: true)
+        default: nil
+        }
+    }
+
+    /// Applies actions in order; an action that doesn't fit the song is skipped and reported.
+    @discardableResult
+    public static func apply(_ actions: [SongAction], to project: inout Project) -> [String] {
+        var repairs: [String] = []
+        for action in actions {
+            do { try apply(action, to: &project) }
+            catch { repairs.append(String(format: NSLocalizedString("Skipped: %@", comment: "AI repair"), action.describe(in: project))) }
+        }
+        return repairs
+    }
+
+    static func section(_ action: SongAction, in project: Project) throws -> Section {
+        guard project.sections.indices.contains(action.part - 1) else { throw MusicError.invalidProject }
+        return project.sections[action.part - 1]
+    }
+
+    static func track(_ value: String, in project: Project) -> Int? {
+        switch value.lowercased() {
+        case "chords", "harmony": return project.tracks.firstIndex { $0.role == .harmony }
+        case "drums": return project.tracks.firstIndex { $0.role == .drums }
+        case "bass": return project.tracks.firstIndex { $0.role == .bass } ?? BeatMachine.bassTrack(in: project)
+        case "melody": return project.tracks.firstIndex { $0.role == .melody }
+        default:
+            if value.lowercased().hasPrefix("melody "), let number = Int(value.dropFirst(7)) {
+                let melodies = project.tracks.indices.filter { project.tracks[$0].role == .melody }
+                return melodies.indices.contains(number - 1) ? melodies[number - 1] : nil
+            }
+            return nil
+        }
+    }
+
+    public static func apply(_ action: SongAction, to project: inout Project) throws {
+        switch action.kind {
+        case "setEnergy":
+            let id = try section(action, in: project).id
+            guard let energy = SectionEnergy(rawValue: action.value) else { throw MusicError.invalidProject }
+            try BackingEditor.update([id], in: &project) { $0.energy = energy == .normal ? nil : energy }
+        case "setTexture":
+            let id = try section(action, in: project).id
+            guard let texture = ChordTexture(rawValue: action.value) else { throw MusicError.invalidProject }
+            try BackingEditor.update([id], in: &project) { $0.texture = texture == .sustain ? nil : texture }
+        case "setBass":
+            let id = try section(action, in: project).id
+            guard let bass = BassStyle(rawValue: action.value) else { throw MusicError.invalidProject }
+            try BackingEditor.update([id], in: &project) { $0.bass = bass }
+        case "setRhythm":
+            let id = try section(action, in: project).id
+            guard let preset = BeatPreset.preset(action.value) else { throw MusicError.invalidProject }
+            guard !BackingEditor.hasHandMadeDrums(project, sectionID: id) else { throw MusicError.invalidProject }
+            try BackingEditor.placeRhythm(preset, at: .init(sectionID: id), in: &project)
+        case "setChords":
+            let target = try section(action, in: project)
+            let slots = action.value.split(separator: ",").compactMap { item -> BackingEditor.ChordSlot? in
+                let parts = item.split(separator: " ").map(String.init).filter { !$0.isEmpty }
+                guard let symbol = parts.first, let chord = try? Chord.parse(symbol) else { return nil }
+                let beats = parts.count > 1 ? Int(parts[1]) ?? 4 : 4
+                return BackingEditor.ChordSlot(ScaleChords.nearest(chord, in: project), beats: min(64, max(1, beats)))
+            }
+            guard !slots.isEmpty else { throw BackingEditor.BackingError.noChords }
+            try BackingEditor.writeChords(slots, sectionID: target.id, fill: true, in: &project)
+        case "addTransition":
+            let target = try section(action, in: project)
+            guard let transition = transition(action.value), let index = project.sections.firstIndex(where: { $0.id == target.id }) else { throw MusicError.invalidProject }
+            project.sections[index].transition = transition
+        case "removeTransition":
+            let target = try section(action, in: project)
+            if let index = project.sections.firstIndex(where: { $0.id == target.id }) { project.sections[index].transition = nil }
+        case "repeatBars":
+            guard action.fromBar >= 1, action.toBar >= action.fromBar else { throw MusicError.invalidProject }
+            try BackingEditor.repeatRange(startBar: action.fromBar - 1, bars: action.toBar - action.fromBar + 1, times: max(2, Int(action.amount)), in: &project)
+        case "addOutro":
+            try HintEngine.addOutro(NSLocalizedString("Outro", comment: "Section name"), in: &project)
+        case "setTempo":
+            guard (50...220).contains(action.amount) else { throw MusicError.invalidProject }
+            project.bpm = action.amount.rounded()
+        case "setScale":
+            guard let kind = ScaleCatalog.kind(action.value) else { throw MusicError.invalidProject }
+            try ScaleEditing.setScale(kind, in: &project)
+        case "trackGain":
+            guard let index = track(action.value, in: project) else { throw MusicError.invalidProject }
+            project.tracks[index].gain = min(6, max(-60, project.tracks[index].gain + min(6, max(-6, action.amount))))
+        case "trackPan":
+            guard let index = track(action.value, in: project) else { throw MusicError.invalidProject }
+            project.tracks[index].pan = min(1, max(-1, action.amount))
+        case "masterTweak":
+            guard let tweak = MasterTweak(rawValue: action.value) else { throw MusicError.invalidProject }
+            tweak.apply(to: &project)
+        case "setSpace":
+            var fx = project.masterFX ?? MasterFX()
+            switch action.value {
+            case "none": fx.space = nil
+            case "room": fx.space = .room
+            case "hall": fx.space = .hall
+            case "plate": fx.space = .plate
+            case "spring": fx.space = .spring
+            default: throw MusicError.invalidProject
+            }
+            project.masterFX = fx
+        case "setLimiter":
+            var fx = project.masterFX ?? MasterFX()
+            fx.limiter = action.value != "off"
+            project.masterFX = fx
+        default:
+            throw MusicError.invalidProject
+        }
+        try project.validate()
+    }
+}

@@ -13,10 +13,10 @@ public struct MusicCompilationCache:Sendable {
         let mutedPads:[Int]?
     }
     private struct SectionInput:Equatable,Sendable {
-        let start:Int,length:Int,transpose:Int?,backing:SectionBacking?
-        init(_ section:Section){start=section.start;length=section.length;transpose=section.transpose;backing=section.backing}
+        let start:Int,length:Int,transpose:Int?,backing:SectionBacking?,transition:SectionTransition?
+        init(_ section:Section){start=section.start;length=section.length;transpose=section.transpose;backing=section.backing;transition=section.transition}
         func matches(_ section:Section)->Bool {
-            start==section.start && length==section.length && transpose==section.transpose && backing==section.backing
+            start==section.start && length==section.length && transpose==section.transpose && backing==section.backing && transition==section.transition
         }
     }
     private struct Inputs:Equatable,Sendable {

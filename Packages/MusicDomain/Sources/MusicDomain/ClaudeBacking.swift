@@ -57,69 +57,42 @@ public enum ClaudeBacking {
     static let roots = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
     public static let maxParts = 8, maxBars = 64
 
-    /// The JSON schema of `BackingPlan` for structured outputs.
-    public static var schema: [String: Any] {
-        func object(_ properties: [String: Any]) -> [String: Any] {
-            ["type": "object", "properties": properties, "required": Array(properties.keys).sorted(), "additionalProperties": false]
-        }
-        let chord = object(["symbol": ["type": "string", "description": "Chord symbol such as Am, F#m7, Bbmaj7, Dsus4, G7, C/E"],
-                            "beats": ["type": "integer", "description": "Length in beats; 4 beats = 1 bar"]])
-        let part = object([
-            "name": ["type": "string"],
-            "bars": ["type": "integer"],
-            "chords": ["type": "array", "items": chord],
-            "rhythm": ["type": "string", "enum": BeatPreset.library.map(\.id) + ["none"]],
-            "bass": ["type": "string", "enum": BassStyle.allCases.map(\.rawValue)],
-            "texture": ["type": "string", "enum": ChordTexture.allCases.map(\.rawValue)],
-            "energy": ["type": "string", "enum": SectionEnergy.allCases.map(\.rawValue)],
+    /// The backing task's own instructions (the catalogs are in `ClaudePrimer`).
+    public static let instructions = """
+    TASK: ARRANGE A BACKING
+    Write a plan for the song's backing: parts (name, bars), chords with beats, and for each part a rhythm id, a bass \
+    style, a texture and an energy, from the lists in the primer.
+    - Chords: the beats of a part should add up to bars × 4; a shorter list repeats to fill the part.
+    - rhythm: a ready drum beat id, or none for no drums. The song keeps its own tempo.
+    - Respect the key, tempo, parts and chords the musician keeps: copy kept chords exactly.
+    - Stay mostly in the key or scale; borrowed chords are fine when they serve the mood.
+    - Give the song a shape: intros and outros calm, choruses denser than verses, a bridge contrasts.
+    - Choose one rhythm family for the song; parts may switch beats within the style.
+    - Prefer textures and basses that suit the style (handpan or ambient: handpan, pad, arpeggio, ostinato; funk: \
+    syncopated, offbeat; house: pulse or offbeat with octaves; ballads: broken or held with held or rootFifth).
+    - explanation: one or two short sentences on the main idea.
+    """
+
+    /// Primer and instructions together (what the system prompt holds).
+    public static var system: String { ClaudePrimer.text + "\n\n" + instructions }
+
+    /// The plan's schema as a Sendable value.
+    public static var planSchema: JSONValue {
+        let chord = Schema.object(["symbol": Schema.string("Chord symbol such as Am, F#m7, Bbmaj7, Dsus4, G7, C/E"),
+                                   "beats": Schema.int("Length in beats; 4 beats = 1 bar")])
+        let part = Schema.object([
+            "name": Schema.string(), "bars": Schema.int(), "chords": Schema.array(chord),
+            "rhythm": Schema.oneOf(BeatPreset.library.map(\.id) + ["none"]),
+            "bass": Schema.oneOf(BassStyle.allCases.map(\.rawValue)),
+            "texture": Schema.oneOf(ChordTexture.allCases.map(\.rawValue)),
+            "energy": Schema.oneOf(SectionEnergy.allCases.map(\.rawValue)),
         ])
-        return object([
-            "title": ["type": "string"],
-            "tempo": ["type": "integer"],
-            "key": object(["root": ["type": "string", "enum": roots], "mode": ["type": "string", "enum": ["major", "minor"]]]),
-            "sections": ["type": "array", "items": part],
-            "explanation": ["type": "string", "description": "One or two sentences in the musician's language"],
+        return Schema.object([
+            "title": Schema.string(), "tempo": Schema.int(),
+            "key": Schema.object(["root": Schema.oneOf(roots), "mode": Schema.oneOf(["major", "minor"])]),
+            "sections": Schema.array(part),
+            "explanation": Schema.string("One or two sentences in the musician's language"),
         ])
-    }
-
-    /// The stable instructions: how the app plays a plan and which templates exist.
-    public static var system: String {
-        let rhythms = BeatPreset.library.map { "\($0.id) — \($0.genre.title), \($0.title), \($0.bpm) BPM" }.joined(separator: "\n")
-        let textures = ChordTexture.allCases.map { "\($0.rawValue) — \($0.summary)" }.joined(separator: "\n")
-        let basses = BassStyle.allCases.map { "\($0.rawValue) — \($0.summary)" }.joined(separator: "\n")
-        return """
-        You arrange song backings for La Grilla, an iPhone sketching app. You do not write audio or single \
-        notes: you write a compact plan, and the app's own engines play it. The musician can then change every \
-        choice by hand, so pick from the lists below exactly.
-
-        How the app plays a plan:
-        - The meter is 4/4. A part is a whole number of bars (1–16). The song has at most \(maxParts) parts and \(maxBars) bars.
-        - Chords: each chord lasts a number of beats (4 beats = 1 bar). The beats of a part should add up to bars × 4; \
-        a shorter list repeats to fill the part.
-        - rhythm: the id of a ready drum beat (the song keeps its own tempo), or none for no drums.
-        - texture: how the chord instrument plays the chords.
-        - bass: how the bass follows the chords; it always takes its notes from the chord that sounds.
-        - energy: calm thins out drums, bass and texture; dense fills them in; normal plays them as they are.
-
-        Rules:
-        - Respect the key, tempo, parts and chords the musician asks you to keep: copy kept chords exactly.
-        - Write chord symbols with a root A–G, optional # or b, then a quality such as m, 7, m7, maj7, sus2, sus4, dim, \
-        aug, add9, 6, m6, 9, with an optional /bass note. Stay mostly in the key; borrowed chords are fine when they serve the mood.
-        - Give the song a shape: intros and outros calm, choruses denser than verses, a bridge contrasts.
-        - Choose one rhythm family for the song; parts may switch beats within the style.
-        - Prefer textures and basses that suit the style (handpan or ambient: handpan, pad, arpeggio, ostinato; \
-        funk: syncopated, offbeat; house: pulse or offbeat with octaves; ballads: broken or held with held or rootFifth).
-        - explanation: one or two short sentences, in the language the musician wrote in, on the main idea.
-
-        Drum beats (rhythm ids):
-        \(rhythms)
-
-        Textures:
-        \(textures)
-
-        Bass styles:
-        \(basses)
-        """
     }
 
     /// The musician's request with the current song, as the user turn. Lyrics, audio and the
@@ -152,8 +125,8 @@ public enum ClaudeBacking {
     }
 
     /// The request body for `ClaudeTransport`.
-    public static func requestBody(_ brief: BackingBrief, project: Project, model: ClaudeModelChoice) throws -> Data {
-        try ClaudeComposerRequest.body(model: model, system: system, user: userMessage(brief, project: project), schema: schema)
+    public static func requestBody(_ brief: BackingBrief, project: Project, model: ClaudeModelChoice, language: String = "en") throws -> Data {
+        try ClaudePipeline.body(BackingTask.self, input: BackingTask.Input(brief: brief, project: project, language: language), model: model)
     }
 
     /// Reads Claude's answer. Throws when it is not a usable plan.

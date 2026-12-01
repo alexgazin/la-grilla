@@ -61,6 +61,8 @@ public enum Compiler {
             }
         }
         if shaped { result = BackingRender.shapeDrums(result, project: project) }
+        // 57: fills, stops and crashes at the ends of parts.
+        if project.sections.contains(where: { $0.transition != nil }) { result = TransitionRender.apply(result, project: project) }
         // I22: a section in another key moves its pitched notes (drums keep their pads).
         let shifted = project.sections.contains { ($0.transpose ?? 0) != 0 }
         if shifted {

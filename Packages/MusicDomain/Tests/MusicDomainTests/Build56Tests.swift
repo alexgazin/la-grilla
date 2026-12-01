@@ -254,13 +254,14 @@ struct ClaudeBackingTests {
         #expect(body["fallbacks"] as? String == "default")
         let format = (body["output_config"] as? [String: Any])?["format"] as? [String: Any]
         #expect(format?["type"] as? String == "json_schema")
-        let user = ((body["messages"] as? [[String: Any]])?.first?["content"] as? String) ?? ""
+        let user = (((body["messages"] as? [[String: Any]])?.first?["content"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
         #expect(user.contains("keep chords exactly: C 4, Am 4, F 4, G 4"))
         #expect(!user.contains("secret") && !user.contains("First light"), "Lyrics and the project name stay on the device")
-        let systemBlock = (body["system"] as? [[String: Any]])?.first
-        let system = systemBlock?["text"] as? String ?? ""
-        #expect((systemBlock?["cache_control"] as? [String: Any])?["type"] as? String == "ephemeral", "The instructions are cached")
-        #expect(system.contains("acoustic-frame-dumtak") && system.contains("handpan —"))
+        let blocks = body["system"] as? [[String: Any]] ?? []
+        #expect(blocks.count == 2 && blocks.allSatisfy { ($0["cache_control"] as? [String: Any])?["type"] as? String == "ephemeral" }, "Primer and task instructions are cached")
+        let system = blocks.compactMap { $0["text"] as? String }.joined(separator: "\n")
+        #expect(blocks.first?["text"] as? String == ClaudePrimer.text, "The primer is the same for every task")
+        #expect(system.contains("acoustic-frame-dumtak") && system.contains("handpan: ") && system.contains("TASK: ARRANGE A BACKING"))
         let schema = format?["schema"] as? [String: Any]
         let sections = ((schema?["properties"] as? [String: Any])?["sections"] as? [String: Any])?["items"] as? [String: Any]
         #expect((sections?["additionalProperties"] as? Bool) == false)
