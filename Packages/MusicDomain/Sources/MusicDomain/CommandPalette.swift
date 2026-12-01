@@ -5,7 +5,7 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     case play, record, undo, redo, loop
     case tempo, key, transpose, addSection, duplicateSection, addMelody, deleteLastTake
     case grid, jam, mixer, notes, voice, assistant, harmony, palettes, sections, bass, perform
-    case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scale, restyle, transitions, melodyWriter, phraseBacking, partVariants, rhythmTrainer, teacher, bandSheet
+    case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scale, restyle, transitions, melodyWriter, phraseBacking, partVariants, rhythmTrainer, teacher, bandSheet, explainSong, mixWords, publishText, lyricsForm
 }
 
 /// What a command needs from the query.
@@ -164,6 +164,14 @@ public enum CommandCatalog {
               synonyms: ["harmony teacher", "check my chords", "why does it work", "explain harmony", "учитель гармонии", "проверить аккорды", "почему это работает", "объяснить гармонию"]),
         .init(id: .bandSheet, title: "Band sheet", symbol: "doc.richtext", parameter: nil,
               synonyms: ["band sheet", "chord chart", "lead sheet", "pdf", "musicxml", "sheet music", "лист для группы", "аккорды pdf", "лидшит", "партитура", "распечатать аккорды"]),
+        .init(id: .explainSong, title: "Explain my song", symbol: "text.book.closed", parameter: nil,
+              synonyms: ["explain my song", "why does it sound", "analyse", "analyze", "what key", "объясни песню", "почему так звучит", "разбор песни", "анализ песни", "объяснить"]),
+        .init(id: .mixWords, title: "Mix in words", symbol: "slider.horizontal.below.square.filled.and.square", parameter: nil,
+              synonyms: ["mix in words", "vocals louder", "drums quieter", "mix it", "сведение словами", "свести", "вокал громче", "барабаны тише", "сведи"]),
+        .init(id: .publishText, title: "Title and hashtags", symbol: "number", parameter: nil,
+              synonyms: ["title", "description", "hashtags", "caption", "name the song", "название", "описание", "хэштеги", "подпись", "придумай название"]),
+        .init(id: .lyricsForm, title: "Song form from lyrics", symbol: "text.append", parameter: nil,
+              synonyms: ["form from lyrics", "lyrics to song", "verse chorus from lyrics", "форма из текста", "песня из текста", "куплеты из текста", "по тексту"]),
         .init(id: .course, title: "Harmony course", symbol: "graduationcap", parameter: nil,
               synonyms: ["course", "lessons", "learn harmony", "theory", "assignment", "teacher", "курс", "уроки", "теория", "гармония", "задание", "учитель", "научиться"]),
         .init(id: .tuner, title: "Tuner", symbol: "tuningfork", parameter: nil,

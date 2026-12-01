@@ -103,6 +103,9 @@ struct PublishTextView: View {
                 if let share {
                     Button { share(shareText) } label: { Label("Share…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44) }
                         .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("publish.send")
+                } else {
+                    ShareLink(item: shareText) { Label("Share…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("publish.send")
                 }
             }
         }

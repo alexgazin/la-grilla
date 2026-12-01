@@ -621,7 +621,13 @@ struct GridView: View {
                         Button("New versions of this part", systemImage:"square.stack.3d.up") { session.presentEditor(.partVariants) }.accessibilityIdentifier("tools.variants")
                         Button("Continue the idea", systemImage:"arrow.right.to.line") { session.presentEditor(.continueIdea) }.accessibilityIdentifier("tools.continue")
                         Button("Chords from a song or photo", systemImage:"camera.viewfinder") { session.presentEditor(.chordImport) }.accessibilityIdentifier("tools.chord-photo")
+                        Button("Song form from lyrics", systemImage:"text.append") { session.presentEditor(.lyricsForm) }.accessibilityIdentifier("tools.lyrics-form")
                     }.accessibilityIdentifier("tools.create")
+                    Menu("Understand", systemImage:"text.book.closed") {
+                        Button("Explain my song", systemImage:"text.book.closed") { session.presentEditor(.explainSong) }.accessibilityIdentifier("tools.explain")
+                        Button("Arrangement doctor", systemImage:"stethoscope") { session.presentEditor(.doctor) }.accessibilityIdentifier("tools.doctor")
+                        Button("Mix in words", systemImage:"text.bubble") { session.presentEditor(.mixWords) }.accessibilityIdentifier("tools.mix-words")
+                    }.accessibilityIdentifier("tools.understand")
                     Menu("Learn", systemImage:"graduationcap") {
                         Button("Rhythm trainer", systemImage:"metronome") { session.presentEditor(.rhythmTrainer) }.accessibilityIdentifier("tools.trainer")
                         Button("Harmony teacher", systemImage:"person.fill.questionmark") { session.presentEditor(.teacher) }.accessibilityIdentifier("tools.teacher")
@@ -924,6 +930,7 @@ struct GridView: View {
                         selectionButton("Split part",symbol:"scissors",id:"grid.selection.split"){splitPart(part.section,atBar:part.bars.lowerBound)}
                     }
                     // 57: write a melody on these bars, new versions of the part, continue after the last bar.
+                    selectionButton("Change…",symbol:"text.bubble",id:"grid.selection.words"){session.barEditBars=selected;session.presentEditor(.barEdit)}
                     selectionButton("Melody",symbol:"music.quarternote.3",id:"grid.selection.melody"){session.openGenerator(.melodyWriter,bars:selected)}
                     selectionButton("Variants",symbol:"square.stack.3d.up",id:"grid.selection.variants"){if let part=selectionPart(selected){session.select(part.section);session.presentEditor(.partVariants)}}
                     if selected.upperBound+1>=session.project.sections.map({($0.start+$0.length)/barTicks}).max() ?? 0 {

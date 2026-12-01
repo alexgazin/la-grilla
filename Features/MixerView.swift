@@ -72,6 +72,13 @@ struct MixerView: View {
                     .background(Color.raised.opacity(0.55), in: RoundedRectangle(cornerRadius: StudioMetrics.controlRadius, style: .continuous))
             }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("mixer.palettes")
                 .disabled(session.performance.contextActive)
+            // 57: "vocals louder, drums further back" → a previewed mix change, one Undo.
+            Button { session.endHarmonyPreview(); session.sheet = .mixWords } label: {
+                Label("Mix in words", systemImage: "text.bubble").labelStyle(.iconOnly).font(.system(size: 17, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .background(Color.raised.opacity(0.55), in: RoundedRectangle(cornerRadius: StudioMetrics.controlRadius, style: .continuous))
+            }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("mixer.say")
+                .disabled(session.performance.contextActive)
             // I37: write level and pan moves into automation while playing.
             if advanced {
             Button { session.automationRecording.toggle(); Luz.Haptics.selection() } label: {

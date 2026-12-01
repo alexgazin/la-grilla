@@ -40,6 +40,7 @@ struct ExportView:View {
                 }
                 if format == .wav || format == .stems || format == .aac || format == .video || format == .dawproject {audioSettings}
                 if format == .stems {VStack(alignment:.leading,spacing:10){SmallHeading(text:"TRACKS");ForEach(project.tracks){t in Toggle(t.displayName,isOn:Binding(get:{tracks.contains(t.id)},set:{on in if on{tracks.insert(t.id)}else{tracks.remove(t.id)}})).tint(.mint)}}.disabled(session.exportInProgress)}
+                if take==nil {Button{session.sheet = .publishText}label:{Label("Title, description and hashtags",systemImage:"text.quote").font(.system(.subheadline,weight:.semibold)).frame(maxWidth:.infinity,minHeight:44,alignment:.leading)}.buttonStyle(.plain).foregroundStyle(Color.mint).disabled(session.exportInProgress).accessibilityIdentifier("export.publish")}
                 if take==nil {Button{session.sheet = .bandSheet}label:{Label("Band sheet: chords, lyrics and notes as PDF or MusicXML",systemImage:"doc.richtext").font(.system(.subheadline,weight:.semibold)).frame(maxWidth:.infinity,minHeight:44,alignment:.leading)}.buttonStyle(.plain).foregroundStyle(Color.mint).disabled(session.exportInProgress).accessibilityIdentifier("export.bandsheet")}
                 if let error=session.exportError {Text(LocalizedStringKey(error)).font(.system(.caption)).foregroundStyle(Color.record).accessibilityIdentifier("export.error")}
                 if format == .stems && tracks.isEmpty {Text("Select at least one track.").font(.caption).foregroundStyle(Color.muted)}

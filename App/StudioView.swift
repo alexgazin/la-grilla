@@ -132,6 +132,11 @@ struct StudioView: View {
         case .rhythmTrainer: RhythmTrainerView(session:session)
         case .teacher: TeacherView(session:session)
         case .bandSheet: BandSheetView(session:session)
+        case .barEdit: if let bars=session.barEditBars{BarEditView(session:session,bars:bars)}
+        case .lyricsForm: LyricsFormView(session:session)
+        case .explainSong: ExplainSongView(session:session)
+        case .mixWords: MixWordsView(session:session)
+        case .publishText: PublishTextView(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
         }}.frame(maxHeight:.infinity);if [.bass,.palettes,.lyrics,.harmony].contains(sheet){SheetMiniTransport(session:session)}}
