@@ -5,7 +5,7 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     case play, record, undo, redo, loop
     case tempo, key, transpose, addSection, duplicateSection, addMelody, deleteLastTake
     case grid, jam, mixer, notes, voice, assistant, harmony, palettes, sections, bass, perform
-    case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scale, restyle, transitions
+    case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scale, restyle, transitions, melodyWriter, phraseBacking, partVariants, rhythmTrainer, teacher, bandSheet
 }
 
 /// What a command needs from the query.
@@ -152,6 +152,18 @@ public enum CommandCatalog {
               synonyms: ["restyle", "change style", "another style", "make it reggae", "make it lofi", "сменить стиль", "другой стиль", "в стиле", "переделать в", "рестайл"]),
         .init(id: .transitions, title: "Add transitions", symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", parameter: nil,
               synonyms: ["transitions", "fills", "fill", "riser", "break", "переходы", "сбивки", "сбивка", "подъём", "брейк"]),
+        .init(id: .melodyWriter, title: "Write in the scale", symbol: "music.quarternote.3", parameter: nil,
+              synonyms: ["write a melody", "compose a melody", "ostinato", "riff", "hook", "bass line in the scale", "написать мелодию", "сочинить мелодию", "остинато", "рифф", "хук", "в ладу"]),
+        .init(id: .phraseBacking, title: "Backing under my phrase", symbol: "waveform.and.mic", parameter: nil,
+              synonyms: ["backing for my phrase", "accompany my melody", "chords for my melody", "harmonize", "подложка под фразу", "аккомпанемент под мелодию", "аккорды под мелодию", "гармонизовать", "под мою фразу"]),
+        .init(id: .partVariants, title: "New versions of this part", symbol: "square.stack.3d.up.badge.automatic", parameter: nil,
+              synonyms: ["variants", "regenerate", "another version", "try again part", "a b c", "варианты", "перегенерировать", "другой вариант", "ещё вариант", "переделать часть"]),
+        .init(id: .rhythmTrainer, title: "Rhythm trainer", symbol: "metronome", parameter: nil,
+              synonyms: ["rhythm trainer", "practice rhythm", "timing practice", "groove practice", "тренер ритма", "тренировать ритм", "чувство ритма", "тренировка тайминга"]),
+        .init(id: .teacher, title: "Harmony teacher", symbol: "person.fill.questionmark", parameter: nil,
+              synonyms: ["harmony teacher", "check my chords", "why does it work", "explain harmony", "учитель гармонии", "проверить аккорды", "почему это работает", "объяснить гармонию"]),
+        .init(id: .bandSheet, title: "Band sheet", symbol: "doc.richtext", parameter: nil,
+              synonyms: ["band sheet", "chord chart", "lead sheet", "pdf", "musicxml", "sheet music", "лист для группы", "аккорды pdf", "лидшит", "партитура", "распечатать аккорды"]),
         .init(id: .course, title: "Harmony course", symbol: "graduationcap", parameter: nil,
               synonyms: ["course", "lessons", "learn harmony", "theory", "assignment", "teacher", "курс", "уроки", "теория", "гармония", "задание", "учитель", "научиться"]),
         .init(id: .tuner, title: "Tuner", symbol: "tuningfork", parameter: nil,

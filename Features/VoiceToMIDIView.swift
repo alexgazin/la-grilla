@@ -119,6 +119,7 @@ struct VoiceToMIDIView:View {
                 Button("Retry save"){Task{await session.save();if session.saveError==nil{dismiss()}else{error=session.saveError}}}.frame(minHeight:48)
             }else{
                 Button{apply()}label:{HStack{if applying{ProgressView()};Text("Apply melody")}}.buttonStyle(StudioActionStyle()).disabled(notes.isEmpty || stale || applying || capture.isCapturing || capture.state == .analyzing).accessibilityIdentifier("voice.apply")
+                Button{apply(thenBacking:true)}label:{Label("Apply and add a backing",systemImage:"waveform.and.mic").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).disabled(notes.isEmpty || stale || applying || capture.isCapturing || capture.state == .analyzing).accessibilityIdentifier("voice.phrase-backing")
                 Text("One Undo restores the previous music. Source audio is kept in the project and portable exports.").font(.caption).foregroundStyle(Color.muted)
             }
         }
@@ -230,9 +231,11 @@ struct VoiceToMIDIView:View {
             if let section=candidate.sections.first(where:{$0.id==context?.sectionID}){session.previewHarmony(candidate,section:section)}
         }catch{self.error=error.localizedDescription}
     }
-    func apply(){
+    /// `thenBacking` (57): after the melody lands, open "Backing under my phrase" on its track.
+    func apply(thenBacking:Bool=false){
         guard !draftLocked else{return}
         guard let result=capture.result,let context else{return};capture.stopOriginal();session.endHarmonyPreview()
-        do{let p=try placement();applying=true;Task{do{let saved=try await session.applyVoice(p,data:result.data,record:result.record,projectID:context.projectID,revision:context.revision);applied=true;applying=false;if saved{dismiss()}else{error=session.saveError}}catch{applying=false;self.error=error.localizedDescription}}}catch{self.error=error.localizedDescription}
+        do{let p=try placement();applying=true;Task{do{let saved=try await session.applyVoice(p,data:result.data,record:result.record,projectID:context.projectID,revision:context.revision);applied=true;applying=false
+            if saved{if thenBacking{session.noteTrackID=p.trackID;session.generatorBars=nil;session.sheet = .phraseBacking}else{dismiss()}}else{error=session.saveError}}catch{applying=false;self.error=error.localizedDescription}}}catch{self.error=error.localizedDescription}
     }
 }

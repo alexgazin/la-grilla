@@ -598,6 +598,7 @@ struct GridView: View {
                 }
                 Button("Harmony lab"){session.presentEditor(.harmony)};Button("Piano roll"){session.openNotes()};Button("Assistant"){session.presentEditor(.assistant)};Button("Voice to MIDI"){session.presentEditor(.voice)};Button("Perform"){session.sheet = .perform};Button("MIDI devices"){session.presentEditor(.midiDevices)}
                 Button("Harmony course"){session.presentEditor(.course)}
+                Button("Write in the scale"){session.openGenerator(.melodyWriter)};Button("Rhythm trainer"){session.presentEditor(.rhythmTrainer)};Button("Harmony teacher"){session.presentEditor(.teacher)};Button("Band sheet"){session.presentEditor(.bandSheet)}
                 Divider()
                 Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
             }.font(.headline).frame(maxWidth:.infinity,minHeight:44).modifier(StudioSurface())
@@ -613,6 +614,19 @@ struct GridView: View {
                     Button("Restyle", systemImage:"paintpalette") { session.presentEditor(.restyle) }.accessibilityIdentifier("tools.restyle")
                     Button("Add transitions", systemImage:"diamond.fill") { session.run(.transitions) }.accessibilityIdentifier("tools.transitions")
                     Button("Scale or handpan", systemImage:"circle.hexagongrid") { session.presentEditor(.scalePicker) }.accessibilityIdentifier("tools.scale")
+                    // 57: generators (on this iPhone, finer with Claude) and learning.
+                    Menu("Create", systemImage:"sparkles") {
+                        Button("Write in the scale", systemImage:"music.quarternote.3") { session.openGenerator(.melodyWriter) }.accessibilityIdentifier("tools.melody")
+                        Button("Backing under my phrase", systemImage:"waveform.and.mic") { session.openGenerator(.phraseBacking) }.accessibilityIdentifier("tools.phrase")
+                        Button("New versions of this part", systemImage:"square.stack.3d.up") { session.presentEditor(.partVariants) }.accessibilityIdentifier("tools.variants")
+                        Button("Continue the idea", systemImage:"arrow.right.to.line") { session.presentEditor(.continueIdea) }.accessibilityIdentifier("tools.continue")
+                        Button("Chords from a song or photo", systemImage:"camera.viewfinder") { session.presentEditor(.chordImport) }.accessibilityIdentifier("tools.chord-photo")
+                    }.accessibilityIdentifier("tools.create")
+                    Menu("Learn", systemImage:"graduationcap") {
+                        Button("Rhythm trainer", systemImage:"metronome") { session.presentEditor(.rhythmTrainer) }.accessibilityIdentifier("tools.trainer")
+                        Button("Harmony teacher", systemImage:"person.fill.questionmark") { session.presentEditor(.teacher) }.accessibilityIdentifier("tools.teacher")
+                    }.accessibilityIdentifier("tools.learn")
+                    Button("Band sheet", systemImage:"doc.richtext") { session.presentEditor(.bandSheet) }.accessibilityIdentifier("tools.bandsheet")
                     if !showsRootBassLane {
                         Button("+ Add root bass", systemImage:"waveform") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
                     }
@@ -908,6 +922,12 @@ struct GridView: View {
                         .accessibilityIdentifier("grid.selection.repeat")
                     if let part=selectionPart(selected),part.bars.lowerBound>0 {
                         selectionButton("Split part",symbol:"scissors",id:"grid.selection.split"){splitPart(part.section,atBar:part.bars.lowerBound)}
+                    }
+                    // 57: write a melody on these bars, new versions of the part, continue after the last bar.
+                    selectionButton("Melody",symbol:"music.quarternote.3",id:"grid.selection.melody"){session.openGenerator(.melodyWriter,bars:selected)}
+                    selectionButton("Variants",symbol:"square.stack.3d.up",id:"grid.selection.variants"){if let part=selectionPart(selected){session.select(part.section);session.presentEditor(.partVariants)}}
+                    if selected.upperBound+1>=session.project.sections.map({($0.start+$0.length)/barTicks}).max() ?? 0 {
+                        selectionButton("Continue",symbol:"arrow.right.to.line",id:"grid.selection.continue"){session.presentEditor(.continueIdea)}
                     }
                     selectionButton("Export",symbol:"square.and.arrow.up",id:"grid.selection.export"){session.exportBarsPreset=selected;session.exportTake=nil;session.presentEditor(.export)}
                 }

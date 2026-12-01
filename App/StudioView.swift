@@ -125,6 +125,13 @@ struct StudioView: View {
         case .aiComposer: ClaudeComposerView(session:session)
         case .scalePicker: ScalePickerView(session:session)
         case .restyle: RestyleView(session:session)
+        case .melodyWriter: MelodyWriterView(session:session,selectedBars:session.generatorBars)
+        case .phraseBacking: PhraseBackingView(session:session,selectedBars:session.generatorBars)
+        case .partVariants: PartVariantsView(session:session)
+        case .continueIdea: ContinueIdeaView(session:session)
+        case .rhythmTrainer: RhythmTrainerView(session:session)
+        case .teacher: TeacherView(session:session)
+        case .bandSheet: BandSheetView(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
         }}.frame(maxHeight:.infinity);if [.bass,.palettes,.lyrics,.harmony].contains(sheet){SheetMiniTransport(session:session)}}

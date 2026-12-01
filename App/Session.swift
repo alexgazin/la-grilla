@@ -94,7 +94,7 @@ import Observation
     private let runtimeTraceStart=ProcessInfo.processInfo.systemUptime
     let personalKits: PersonalKitStore
     let store: ProjectStore
-    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle; var id: String { rawValue }}
+    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet; var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
         guard arguments.contains("--uitesting"),let index=arguments.firstIndex(of:"--project-store-id"),arguments.indices.contains(index+1)else{return nil}
@@ -615,10 +615,13 @@ import Observation
         case .markers: presentEditor(.markers)
         case .dynamics: presentEditor(.dynamics)
         case .practicePlayer: presentEditor(.practicePlayer)
-        case .continueIdea:
-            let current=section
-            edit{try ContinueIdea.extend(current.id,name:NSLocalizedString("Continuation",comment:"Section name"),seed:UInt64(project.revision) &+ 1,in:&$0)}
-            if let index=project.sections.firstIndex(where:{$0.id==current.id}),index+1<project.sections.count{select(project.sections[index+1])}
+        case .continueIdea: presentEditor(.continueIdea)
+        case .melodyWriter: openGenerator(.melodyWriter)
+        case .phraseBacking: openGenerator(.phraseBacking)
+        case .partVariants: presentEditor(.partVariants)
+        case .rhythmTrainer: presentEditor(.rhythmTrainer)
+        case .teacher: presentEditor(.teacher)
+        case .bandSheet: presentEditor(.bandSheet)
         case .doctor: presentEditor(.doctor)
         case .earTraining: presentEditor(.earTraining)
         case .course: presentEditor(.course)
@@ -1025,6 +1028,10 @@ import Observation
     var backingSectionID:UUID?
     var backingPage:HintChip.BackingPage = .song
     var backingBars:Range<Int>?
+    /// 57 · The Grid's selected song bars (0-based) the melody writer and phrase backing open on.
+    var generatorBars:ClosedRange<Int>?
+    /// 57 · Opens a generator on the selected bars (nil = the selected part).
+    func openGenerator(_ sheet:Sheet,bars:ClosedRange<Int>?=nil){generatorBars=bars;presentEditor(sheet)}
     /// 56 · A quick export (no sheet) hands its file to the share sheet when done.
     var quickExporting=false
     /// 56 · Hints stop offering export once the song left the app this session.

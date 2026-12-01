@@ -134,6 +134,17 @@ struct BackingSheet: View {
                     Image(systemName: "chevron.right").foregroundStyle(Color.muted)
                 }.padding(12).modifier(StudioSurface())
             }.buttonStyle(.plain).accessibilityIdentifier("backing.compose")
+            Button { session.openGenerator(.phraseBacking) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "waveform.and.mic").font(.title3).foregroundStyle(Color.mint)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Backing under my phrase").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Color.studioText)
+                        Text("Play or hum a phrase; chords and a beat follow it.").font(.caption).foregroundStyle(Color.muted)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(Color.muted)
+                }.padding(12).modifier(StudioSurface())
+            }.buttonStyle(.plain).accessibilityIdentifier("backing.phrase")
             ForEach(Array(session.project.sections.enumerated()), id: \.element.id) { index, section in
                 PartCard(session: session, section: section, index: index, open: { page in session.select(section); self.page = page })
             }

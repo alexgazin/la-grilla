@@ -773,6 +773,8 @@ private struct NoteToolsMenu: View {
     let selected: UUID?
     var body: some View {
         Menu {
+            // 57: a melody, ostinato or riff in the song's scale (A/B/C on this iPhone, finer with Claude).
+            Button("Write in the scale…", systemImage: "music.quarternote.3") { session.openGenerator(.melodyWriter) }.accessibilityIdentifier("melody.open")
             Button("Melody ideas…", systemImage: "wand.and.stars") { session.toolPatternID = patternID; session.sheet = .melodyIdeas }
             // I7: simpler, busier or swung versions of this part.
             Button("Variations of this part…", systemImage: "dial.medium") { session.toolPatternID = patternID; session.sheet = .variations }
