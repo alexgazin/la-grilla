@@ -5,7 +5,12 @@ ROOT=pathlib.Path(__file__).resolve().parents[2]
 p=argparse.ArgumentParser();p.add_argument('--app',type=pathlib.Path);a=p.parse_args()
 source=plistlib.loads((ROOT/'App/Info.plist').read_bytes())
 manifest=plistlib.loads((ROOT/'Resources/PrivacyInfo.xcprivacy').read_bytes())
-assert manifest['NSPrivacyTracking'] is False and not manifest['NSPrivacyTrackingDomains'] and not manifest['NSPrivacyCollectedDataTypes']
+assert manifest['NSPrivacyTracking'] is False and not manifest['NSPrivacyTrackingDomains']
+# 57: optional AI features send notes, lyrics or a chord-sheet photo to Claude only after per-kind consent;
+# never linked to the person, never used for tracking, only to answer the request.
+collected={x['NSPrivacyCollectedDataType']:x for x in manifest['NSPrivacyCollectedDataTypes']}
+assert set(collected)=={'NSPrivacyCollectedDataTypeOtherUserContent','NSPrivacyCollectedDataTypePhotosorVideos'},collected
+assert all(x['NSPrivacyCollectedDataTypeLinked'] is False and x['NSPrivacyCollectedDataTypeTracking'] is False and x['NSPrivacyCollectedDataTypePurposes']==['NSPrivacyCollectedDataTypePurposeAppFunctionality'] for x in collected.values())
 reasons={x['NSPrivacyAccessedAPIType']:x['NSPrivacyAccessedAPITypeReasons'] for x in manifest['NSPrivacyAccessedAPITypes']}
 assert reasons=={'NSPrivacyAccessedAPICategoryUserDefaults':['CA92.1'],'NSPrivacyAccessedAPICategorySystemBootTime':['35F9.1']}
 assert source['ITSAppUsesNonExemptEncryption'] is False
@@ -29,4 +34,4 @@ if a.app:
  assert plistlib.loads((a.app/'PrivacyInfo.xcprivacy').read_bytes())==manifest
  assert (a.app/info['CFBundleExecutable']).is_file() and (a.app/'Assets.car').is_file()
  assert (a.app/'en.lproj/Localizable.strings').is_file() and (a.app/'ru.lproj/Localizable.strings').is_file()
-print(f'Release audit passed: {version} ({build}), EN/RU store limits, encryption declaration and two required-reason API categories'+(', archived binary/resources verified' if a.app else ''))
+print(f'Release audit passed: {version} ({build}), EN/RU store limits, encryption declaration, two required-reason API categories and the optional AI data types'+(', archived binary/resources verified' if a.app else ''))

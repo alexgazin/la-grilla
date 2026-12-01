@@ -210,7 +210,7 @@ struct AIConsentSheet: View {
                 Text("Send this to Claude?").font(.title3.weight(.semibold))
                 Text("This feature sends the following to Claude, an AI by Anthropic:").font(.subheadline)
                 ForEach(scope.titles, id: \.self) { title in Label(LocalizedStringKey(title), systemImage: "arrow.up.circle").font(.footnote) }
-                Text("Never sent: audio, your name, contacts or other projects. You can withdraw this in AI settings.").font(.caption).foregroundStyle(Color.muted)
+                Text("Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in AI settings.").font(.caption).foregroundStyle(Color.muted)
                 Spacer()
                 Button { AIConsent.grant(scope); allow() } label: { Text("Allow and continue").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.scope.allow")
