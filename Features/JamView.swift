@@ -6,6 +6,9 @@ struct JamView: View {
     @Environment(\.dynamicTypeSize) private var dynamicType
     @Environment(\.scenePhase) private var scenePhase
     @State private var steps = false
+    /// 57: the handpan map instead of the pads (only when the song has a handpan scale).
+    @State private var scaleMap = false
+    private var hasScaleMap: Bool { session.project.instrumentPitches != nil }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showGuide=false
     @State private var selectedPad = 0
@@ -54,8 +57,8 @@ struct JamView: View {
             }.padding(.top,tight ? 8:0)
             recordingControls
             if session.recording || session.armed{recordingStatus}
-            if steps {stepEditor.disabled(session.performance.contextActive)}else if dynamicType.isAccessibilitySize{accessiblePads}else{padGrid(height:(compact ? 264:312)-(compact && (session.recording || session.armed) ? 24:0)).disabled(session.performance.replaying).allowsHitTesting(!session.performance.replaying)}
-            if !steps{HStack{Text("Touch to play · grid shapes the recording").font(.caption2).foregroundStyle(Color.muted);Spacer(minLength:4);RouteBadge(session:session)}.frame(maxWidth:.infinity,alignment:.leading)}
+            if steps {stepEditor.disabled(session.performance.contextActive)}else if scaleMap && hasScaleMap{JamScaleSurface(session:session,height:compact ? 264:312)}else if dynamicType.isAccessibilitySize{accessiblePads}else{padGrid(height:(compact ? 264:312)-(compact && (session.recording || session.armed) ? 24:0)).disabled(session.performance.replaying).allowsHitTesting(!session.performance.replaying)}
+            if !steps && !(scaleMap && hasScaleMap){HStack{Text("Touch to play · grid shapes the recording").font(.caption2).foregroundStyle(Color.muted);Spacer(minLength:4);RouteBadge(session:session)}.frame(maxWidth:.infinity,alignment:.leading)}
             recordingGuide
             BeatMachineEntry{session.presentEditor(.beatMachine)}.disabled(session.performance.contextActive || session.recording || session.armed)
             CoachTipBanner(tips:steps ? [.stepHold,.stepSize]:[.beatMachine])
@@ -107,7 +110,15 @@ struct JamView: View {
         Menu{Toggle("Count-in",isOn:$session.countIn);Toggle("Overdub",isOn:$session.overdub);Toggle("Velocity from touch",isOn:$session.padVelocityFromTouch);Toggle("Haptics on hits",isOn:$padHaptics);Picker("Note repeat",selection:$session.noteRepeat){Text("Off").tag(NoteRepeat.Rate?.none);Text(verbatim:"1/8").tag(Optional(NoteRepeat.Rate.eighth));Text(verbatim:"1/16").tag(Optional(NoteRepeat.Rate.sixteenth));Text(verbatim:"1/32").tag(Optional(NoteRepeat.Rate.thirtySecond));Text(verbatim:"1/8T").tag(Optional(NoteRepeat.Rate.eighthTriplet));Text(verbatim:"1/16T").tag(Optional(NoteRepeat.Rate.sixteenthTriplet))};Picker("Lesson",selection:$lessonID){Text("No lesson").tag("");if let task=session.project.assignment{Text(verbatim:"★ "+task.title).tag("assignment")};ForEach(DrumLesson.library){lesson in Text(LocalizedStringKey(lesson.title)).tag(lesson.id)}};Button("Keep the last 4 bars I played"){_ = session.keepRecentHits(bars:4)}.disabled(session.recording || session.armed)}label:{Image(systemName:"slider.horizontal.3").foregroundStyle(Color.muted).frame(width:44,height:44).background(Color.raised.opacity(0.45),in:RoundedRectangle(cornerRadius:StudioMetrics.controlRadius,style:.continuous))}.accessibilityLabel("Drum recording options").disabled(session.performance.contextActive)
     }
     // Luz: the shared segments (sliding puck, tick) instead of a hand-made switch.
-    private var editorMode:some View {StudioSegments(title:"Editor",selection:$steps,options:[(false,"Pads"),(true,"Steps")]).frame(width:dynamicType.isAccessibilitySize ? 220:146)}
+    @ViewBuilder private var editorMode:some View {
+        if hasScaleMap{
+            StudioSegments(title:"Editor",selection:surface,options:[(0,"Pads"),(1,"Steps"),(2,"Scale")],identifier:"jam.surface").frame(width:dynamicType.isAccessibilitySize ? 300:210)
+        }else{
+            StudioSegments(title:"Editor",selection:$steps,options:[(false,"Pads"),(true,"Steps")]).frame(width:dynamicType.isAccessibilitySize ? 220:146)
+        }
+    }
+    /// 57: Pads · Steps · Scale as one choice.
+    private var surface:Binding<Int>{Binding(get:{steps ? 1:(scaleMap ? 2:0)},set:{value in steps = value == 1;scaleMap = value == 2})}
     private var recordingStatus:some View{HStack(spacing:9){Image(systemName:session.armed ? "record.circle":"record.circle.fill").font(.caption);Text(LocalizedStringKey(session.armed ? "Count-in · get ready":"Recording drums · tap Record to finish")).font(.caption.weight(.medium));Spacer(minLength:0);if session.recording{Button{session.undoPass()}label:{Label("Undo pass",systemImage:"arrow.uturn.backward").font(.caption.weight(.semibold)).frame(minHeight:44)}.disabled(!session.canUndoPass).accessibilityIdentifier("jam.undo-pass")}}.foregroundStyle(Color.record).padding(10).background(Color.record.opacity(0.08),in:RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous))}
     private var recordingGuide:some View {VStack(alignment:.leading,spacing:0){
         Button{withAnimation(Luz.Motion.morph){showGuide.toggle()}}label:{HStack(spacing:10){Image(systemName:session.overdub ? "square.stack.3d.up":"arrow.triangle.2.circlepath").font(.system(size:16,weight:.medium)).foregroundStyle(Color.drums).frame(width:28);SmallHeading(text:"RECORD MODE");Spacer(minLength:4);Text(LocalizedStringKey(session.overdub ? "Overdub":"Replace")).font(.caption.weight(.semibold)).foregroundStyle(Color.studioText);Image(systemName:showGuide ? "chevron.up":"chevron.down").font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.muted)}.frame(minHeight:52)}.buttonStyle(StudioQuietButtonStyle()).accessibilityLabel("Recording guide").accessibilityValue(LocalizedStringKey(showGuide ? "Expanded":"Collapsed")).accessibilityIdentifier("jam.recording-guide")
@@ -126,7 +137,7 @@ struct JamView: View {
             HStack(spacing:10){Text("Pocket kit").font(.headline);soundControl;InstrumentKeyboardButton(session: session, compact: true);Spacer(minLength:0);DrumLayersMenu(session:session,pattern:drumPattern);editorMode;compactOptions}
         }
         if focusedClip != nil{clipFocus}
-        if steps{ScrollView{stepEditor.disabled(session.performance.contextActive)}}else if dynamicType.isAccessibilitySize{accessiblePads}else{padGrid(height:200).disabled(session.performance.replaying)}
+        if steps{ScrollView{stepEditor.disabled(session.performance.contextActive)}}else if scaleMap && hasScaleMap{JamScaleSurface(session:session,height:200)}else if dynamicType.isAccessibilitySize{accessiblePads}else{padGrid(height:200).disabled(session.performance.replaying)}
     }.padding(.horizontal,12).padding(.bottom,8).modifier(ScrollableForLargeType())}
     private var compactOptions:some View{
         Menu{

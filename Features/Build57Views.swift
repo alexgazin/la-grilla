@@ -91,6 +91,10 @@ struct ScalePickerView: View {
         NavigationStack {
             List {
                 SwiftUI.Section {
+                    ArtPlate(asset: "scale-handpan", height: 120)
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                }
+                SwiftUI.Section {
                     Picker("Root", selection: $root) {
                         ForEach(0..<12, id: \.self) { value in Text(verbatim: Chord.roots[value]).tag(value) }
                     }.accessibilityIdentifier("scale.root")
@@ -297,5 +301,18 @@ extension AIConsent {
     /// Withdraws one kind of data only.
     static func withdrawScope(_ scope: ClaudeDataScope, _ defaults: UserDefaults = .standard) {
         defaults.set(granted(defaults).subtracting(scope).rawValue, forKey: key)
+    }
+}
+
+/// 57 · A generated illustration on a graphite plate; decorative, hidden from VoiceOver.
+struct ArtPlate: View {
+    let asset: String
+    var height: CGFloat = 140
+    var body: some View {
+        Image(asset).resizable().aspectRatio(contentMode: .fill)
+            .frame(maxWidth: .infinity).frame(height: height).clipped()
+            .background(Color(red: 0.055, green: 0.059, blue: 0.071))
+            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .accessibilityHidden(true)
     }
 }

@@ -530,7 +530,7 @@ private struct LastPhrase {
 /// F9: reads the transport for the keyboard and hands it the chord's notes only when they
 /// change. This small view is the only one that re-evaluates on every clock tick; the
 /// keybed redraws once per chord.
-private struct ChordTonesTracker: View {
+struct ChordTonesTracker: View {
     let session: Session
     let enabled: Bool
     @Binding var highlight: ChordTones.Highlight?

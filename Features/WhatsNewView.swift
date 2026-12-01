@@ -8,6 +8,7 @@ struct WhatsNewView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
+                    ArtPlate(asset: "whatsnew-57", height: 180)
                     Text("New in La Grilla").font(StudioTypography.display)
                     ForEach(Array(WhatsNew.items.enumerated()), id: \.offset) { index, item in
                         HStack(alignment: .top, spacing: 12) {
