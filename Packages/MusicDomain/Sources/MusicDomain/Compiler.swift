@@ -15,16 +15,28 @@ public enum Compiler {
     public static func notes(_ project: Project, range: Range<Int>? = nil) -> [CompiledNote] {
         let range = range ?? 0..<project.length
         var result: [CompiledNote] = []
+        // 56: sections with a texture, bass style or calm/dense version render through BackingRender.
+        let shaped = project.sections.contains { !($0.backing?.isClassic ?? true) }
+        let bassIndex = project.tracks.firstIndex(where: {$0.role == .bass})
         for (index, track) in project.tracks.enumerated() where track.role != .bass {
             for clip in track.clips where clip.muted != true {
                 guard let pattern = project.patterns.first(where: {$0.id == clip.patternID}), pattern.length > 0 else { continue }
                 for cycle in stride(from: -clip.offset, to: clip.length, by: pattern.length) {
                     if track.role == .harmony {
-                        for chord in pattern.chords {
+                        let ordered = shaped ? pattern.chords.sorted { $0.tick < $1.tick } : pattern.chords
+                        for (position, chord) in ordered.enumerated() {
                             let local = cycle + chord.tick; let start = max(0, local); let end = min(clip.length, local + chord.duration)
                             guard end > start else { continue }
+                            if shaped {
+                                result += BackingRender.chordNotes(chord.chord, start: clip.start + start, end: clip.start + end, velocity: chord.velocity ?? 88, sections: project.sections, track: index)
+                                if let bass = bassIndex {
+                                    let next = ordered.count > 1 ? ordered[(position + 1) % ordered.count].chord : nil
+                                    result += BackingRender.bassNotes(chord.chord, next: next, start: clip.start + start, end: clip.start + end, project: project, track: bass)
+                                }
+                                continue
+                            }
                             for pitch in chord.chord.notes { result.append(CompiledNote(tick: clip.start + start, duration: end - start, pitch: pitch, velocity: chord.velocity ?? 88, track: index)) }
-                            if let bass = project.tracks.firstIndex(where: {$0.role == .bass}) {
+                            if let bass = bassIndex {
                                 result.append(CompiledNote(tick: clip.start + start, duration: max(1, Int(Double(end-start) * project.bassGate)), pitch: bassPitch(for:chord.chord,register:project.bassOctave), velocity: 94, track: bass,instrument:2))
                             }
                         }
@@ -48,6 +60,7 @@ public enum Compiler {
                 }
             }
         }
+        if shaped { result = BackingRender.shapeDrums(result, project: project) }
         // I22: a section in another key moves its pitched notes (drums keep their pads).
         let shifted = project.sections.contains { ($0.transpose ?? 0) != 0 }
         if shifted {

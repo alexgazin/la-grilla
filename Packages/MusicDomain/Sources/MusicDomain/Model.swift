@@ -327,6 +327,8 @@ public struct Section: Codable, Equatable, Identifiable, Sendable {
     public var lyrics: String?
     /// I22: semitones this section is moved from the song's key (−6…+6); drums stay. Nil = the song's key.
     public var transpose: Int?
+    /// 56: chord texture, bass style and calm/dense version of this part. Nil = classic playback.
+    public var backing: SectionBacking?
     public init(name: String, start: Int = 0, length: Int) { self.name = name; self.start = start; self.length = length }
 }
 public struct Project: Codable, Equatable, Identifiable, Sendable {

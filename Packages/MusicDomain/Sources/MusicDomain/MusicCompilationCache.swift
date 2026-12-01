@@ -10,6 +10,13 @@ public struct MusicCompilationCache:Sendable {
         let role:TrackRole
         let clips:[Clip]
     }
+    private struct SectionInput:Equatable,Sendable {
+        let start:Int,length:Int,transpose:Int?,backing:SectionBacking?
+        init(_ section:Section){start=section.start;length=section.length;transpose=section.transpose;backing=section.backing}
+        func matches(_ section:Section)->Bool {
+            start==section.start && length==section.length && transpose==section.transpose && backing==section.backing
+        }
+    }
     private struct Inputs:Equatable,Sendable {
         let patterns:[Pattern]
         let tracks:[TrackInput]
@@ -17,20 +24,24 @@ public struct MusicCompilationCache:Sendable {
         let range:Range<Int>
         let bassOctave:Int
         let bassGate:Double
+        /// Section bounds, transpose and 56 backing choices change compiled notes too
+        /// (names, colours and lyrics do not).
+        let sections:[SectionInput]
 
         init(_ project:Project,range:Range<Int>){
             patterns=project.patterns
             tracks=project.tracks.map{TrackInput(role:$0.role,clips:$0.clips)}
             length=project.length;self.range=range
-            bassOctave=project.bassOctave;bassGate=project.bassGate
+            bassOctave=project.bassOctave;bassGate=project.bassGate;sections=project.sections.map(SectionInput.init)
         }
         func matches(_ project:Project,range:Range<Int>)->Bool {
             guard self.range==range,length==project.length,
-                  bassOctave==project.bassOctave,bassGate==project.bassGate,
+                  bassOctave==project.bassOctave,bassGate==project.bassGate,sections.count==project.sections.count,
                   patterns==project.patterns,tracks.count==project.tracks.count else{return false}
             // Do not build a temporary [TrackInput] on every fader move. Exact
             // array equality keeps COW's fast path while detecting in-place
             // musical edits even when project UUID/revision did not change.
+            for index in sections.indices where !sections[index].matches(project.sections[index]) { return false }
             for index in tracks.indices {
                 guard tracks[index].role==project.tracks[index].role,
                       tracks[index].clips==project.tracks[index].clips else{return false}
