@@ -71,3 +71,32 @@ Eight requests: six musician-style cases on Opus 5.5 and two of them on Haiku 5.
 | Haiku 5.5 (fast) | ≈ $0.001 | ≈ $0.0005 | ≈ $0.10 |
 
 At "$5 per 100 generations", either model leaves margin after Apple's 15%. Haiku leaves almost all of it.
+
+## Live check of every build 57 task (owner's key, 1 Dec 2026)
+One request per task on the demo song "Two choruses" (A minor, 92 BPM, intro–verse–chorus–verse–chorus, a "Bass" and a "Flute" melody track, Russian lyrics), language Russian, default models: heavy tasks on Opus 5.5 (effort low/medium), light ones on Haiku 5.5. All requests ran at once, so each wrote its cache (no cache reads); a repeat of the same task reads the primer and task block from the cache and costs about a quarter.
+
+| Task | Model | Time | Cost (first) | What came back |
+|---|---|---|---|---|
+| Backing (handpan ambient, keep form) | Opus | 7.6 s | $0.042 | handpan ripple, ostinato in verses, arpeggio in choruses; the song's own drums kept |
+| Melody in the scale (bars 3–6) | Opus | 7.2 s | $0.035 | chord tones on strong beats, two-bar phrases, peak in bar 5 |
+| Ostinato | Opus | 8.1 s | $0.038 | repeating figure following each chord |
+| Backing under a phrase | Opus | 4.0 s | $0.031 | Am under E5, F leading to E |
+| Part variants: chords / backing / melody | Opus | 6.0 / 4.0 / 13.0 s | $0.037 / $0.032 / $0.053 | three different choruses; boom-bap, lo-fi and acoustic grooves; three melodies |
+| Continue the idea | Opus | 6.3 s | $0.044 | third verse and last chorus, motifs reused, sequence up in the chorus |
+| Change bars with words ("darker, more tension at the end") | Opus | 4.1 s | $0.027 | minor chords, E7 at the end, pulse, eighth bass, riser |
+| Song form from lyrics | Opus | 8.2 s | $0.044 | 5 parts, last chorus repeats lines 7–8 |
+| Rhymes for "лета" | Haiku | 6 s | $0.0009 | планета, комета, поэта… (after raising the limit, see below) |
+| Explain my song | Opus | 17.8 s | $0.054 | plain-words walk through the key, cadences and why the chorus lifts |
+| Arrangement doctor | Opus | 19.0 s | $0.062 | "all parts sit at one level": contrast, transitions and an ending |
+| Mix in words ("bass deeper, drums softer, flute left") | Haiku | 5.1 s | $0.0009 | melody 1 (Bass) +2 dB, drums −2 dB, melody 2 (Flute) to the left |
+| Title, description, hashtags (with / without lyrics) | Haiku | 3.0 s | $0.0006 | |
+| Harmony teacher | Opus | 8.3 s | $0.036 | verdict agrees with the rules check, praise for F–G–Am |
+| Band sheet notes | Haiku | 7.8 s | $0.0011 | 17 role notes |
+| Chords from a photo | Opus | 4.5 s | $0.029 | 2 parts, 8 bars read correctly from a printed chord sheet |
+
+**Fixed after the check**
+- **Rhymes ran out of tokens.** Haiku at medium effort spent all 1,000 tokens thinking. Limits were raised: rhymes and mix in words 4,000, publishing 3,000, band notes 5,000, teacher 3,000.
+- **"The flute" moved the wrong track.** Requests named tracks only by role, so Claude panned "melody", the Bass line. Now:
+  - requests carry the musician's track names (`melody 2 (Flute)`);
+  - melody numbers count only melody tracks;
+  - actions find a track by id or by name, and a melody track named "Bass" stands in for the bass.

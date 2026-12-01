@@ -633,7 +633,7 @@ public enum ContinueTask: ClaudeTask {
         if let track = IdeaContinuation.melodyTrack(project, preferred: input.melodyTrackID) {
             let bars = IdeaContinuation.barsWithNotes(project, track: track)
             if input.keepMotifs, !bars.isEmpty {
-                lines.append("Melody bars with notes (\(SongDigest.trackLabel(project.tracks[track], index: track))): \(IdeaContinuation.runs(bars)). Name up to three motifs from them and reuse them in the new parts.")
+                lines.append("Melody bars with notes (\(SongDigest.trackTitle(project, index: track))): \(IdeaContinuation.runs(bars)). Name up to three motifs from them and reuse them in the new parts.")
                 if let first = bars.first, let part = project.sections.firstIndex(where: { $0.start <= first * barTicks && first * barTicks < $0.start + $0.length }) { focus.insert(part) }
             } else {
                 lines.append("Do not reuse motifs: write new melody lines (source new) or rests; motifs [].")

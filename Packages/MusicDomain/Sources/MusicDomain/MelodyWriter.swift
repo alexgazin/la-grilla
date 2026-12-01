@@ -521,7 +521,7 @@ public enum MelodyTask: ClaudeTask {
         var lines = [ClaudePipeline.header(task: input.kind == .ostinato ? "write an ostinato" : "write a melody", language: input.language, variation: input.variation)]
         lines.append("Write \(input.kind == .ostinato ? "an ostinato" : "a melody") for \(MelodyWriting.span(input.bars)) (\(input.bars.count) bars). Character: \(input.character.rawValue).")
         if let id = input.trackID, let index = project.tracks.firstIndex(where: { $0.id == id }), project.tracks[index].role == .melody {
-            lines.append("It replaces what \(SongDigest.trackLabel(project.tracks[index], index: index)) plays in these bars.")
+            lines.append("It replaces what \(SongDigest.trackTitle(project, index: index)) plays in these bars.")
         } else {
             lines.append("It goes on a new melody track.")
         }

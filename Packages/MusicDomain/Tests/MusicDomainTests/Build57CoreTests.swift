@@ -209,3 +209,29 @@ struct StyleMemoryTests {
         #expect(memory.top(.bass).isEmpty, "Old choices fade away")
     }
 }
+
+/// 57 · Live check: the request names tracks by id and by the musician's name, and actions
+/// find the track either way (a "Bass" melody track and a "Flute" one, no bass role).
+struct TrackNamesInRequestsTests {
+    @Test func namedTracksReachTheRightTrack() throws {
+        let p = try SongEditDemo.project(name: "Names")
+        let digest = SongDigest.text(p, focus: .song, detail: [.mix])
+        #expect(digest.contains("melody 2 (Flute)"), "\(digest)")
+        #expect(digest.contains("melody 1 (Bass)"))
+        let flute = try #require(p.tracks.firstIndex { $0.name == "Flute" })
+        let bass = try #require(p.tracks.firstIndex { $0.name == "Bass" })
+        #expect(SongActionResolver.track("melody 2", in: p) == flute)
+        #expect(SongActionResolver.track("melody 2 (Flute)", in: p) == flute)
+        #expect(SongActionResolver.track("Flute", in: p) == flute)
+        #expect(SongActionResolver.track("bass", in: p) == bass, "A melody track named Bass stands in for the bass")
+    }
+
+    @Test func melodyNumbersCountOnlyMelodyTracks() throws {
+        var p = Project(name: "Order", bars: 4)
+        p.tracks.insert(Track(role: .bass), at: 2)
+        try p.addMelody()
+        let melody = try #require(p.tracks.lastIndex { $0.role == .melody })
+        #expect(SongDigest.trackLabel(p, index: melody) == "melody \(p.tracks.filter { $0.role == .melody }.count)")
+        #expect(SongActionResolver.track(SongDigest.trackLabel(p, index: melody), in: p) == melody)
+    }
+}

@@ -187,7 +187,7 @@ public enum BandNotesTask: ClaudeTask {
     /// Notes by 0-based part, then role.
     public typealias Output = [Int: [BandRole: String]]
 
-    public static let profile = ClaudeTaskProfile(id: "band-notes", tier: .light, maxTokens: 3000, scopes: [.music])
+    public static let profile = ClaudeTaskProfile(id: "band-notes", tier: .light, maxTokens: 5000, scopes: [.music])
 
     public static let instructions = """
     TASK: ROLE NOTES FOR A BAND SHEET

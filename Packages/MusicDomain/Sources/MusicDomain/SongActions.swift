@@ -88,17 +88,25 @@ public enum SongActionResolver {
     }
 
     static func track(_ value: String, in project: Project) -> Int? {
-        switch value.lowercased() {
+        let word = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        // "melody 2 (Flute)" → the id before the bracket; the name in it also matches.
+        let id = word.split(separator: "(").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? word
+        let named = { (name: String) in project.tracks.firstIndex { ($0.name ?? "").lowercased() == name } }
+        switch id {
         case "chords", "harmony": return project.tracks.firstIndex { $0.role == .harmony }
         case "drums": return project.tracks.firstIndex { $0.role == .drums }
-        case "bass": return project.tracks.firstIndex { $0.role == .bass } ?? BeatMachine.bassTrack(in: project)
+        case "bass":
+            return project.tracks.firstIndex { $0.role == .bass } ?? BeatMachine.bassTrack(in: project)
+                ?? project.tracks.firstIndex { track in track.role == .melody && ["bass", "бас"].contains { (track.name ?? "").lowercased().contains($0) } }
         case "melody": return project.tracks.firstIndex { $0.role == .melody }
         default:
-            if value.lowercased().hasPrefix("melody "), let number = Int(value.dropFirst(7)) {
+            if id.hasPrefix("melody "), let number = Int(id.dropFirst(7)) {
                 let melodies = project.tracks.indices.filter { project.tracks[$0].role == .melody }
                 return melodies.indices.contains(number - 1) ? melodies[number - 1] : nil
             }
-            return nil
+            if let inner = word.split(separator: "(").dropFirst().first.map({ $0.replacingOccurrences(of: ")", with: "").trimmingCharacters(in: .whitespaces) }),
+               let index = named(inner) { return index }
+            return named(id)
         }
     }
 

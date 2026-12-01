@@ -218,7 +218,7 @@ public enum RhymeTask: ClaudeTask {
     public typealias Plan = RhymePlan
     public typealias Output = RhymeResult
 
-    public static let profile = ClaudeTaskProfile(id: "rhymes", tier: .light, maxTokens: 1000, scopes: [.lyrics], usesPrimer: false)
+    public static let profile = ClaudeTaskProfile(id: "rhymes", tier: .light, maxTokens: 4000, scopes: [.lyrics], usesPrimer: false)
 
     public static let instructions = """
     TASK: RHYMES FOR A SONGWRITER

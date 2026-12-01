@@ -56,13 +56,13 @@ public enum SongDigest {
             for (index, track) in project.tracks.enumerated() where track.role == .melody {
                 let bars = melodyBars(project, track: index, focus: focus)
                 guard !bars.isEmpty else { continue }
-                lines.append("Melody track \"\(trackLabel(track, index: index))\":")
+                lines.append("Melody track \"\(trackTitle(project, index: index))\":")
                 lines += bars.map { "   bar \($0.bar): \($0.line)" }
             }
         }
         if detail.contains(.mix) {
             let tracks = project.tracks.enumerated().map { index, track in
-                "\(trackLabel(track, index: index)) \(Int(track.gain.rounded())) dB pan \(String(format: "%.1f", track.pan))\(track.mute ? " muted" : "")\(track.solo ? " solo" : "")"
+                "\(trackTitle(project, index: index)) \(Int(track.gain.rounded())) dB pan \(String(format: "%.1f", track.pan))\(track.mute ? " muted" : "")\(track.solo ? " solo" : "")"
             }
             lines.append("Mix: master \(Int(project.master.rounded())) dB; " + tracks.joined(separator: "; "))
         }
@@ -80,13 +80,26 @@ public enum SongDigest {
     }
 
     /// A track's role name for requests ("chords", "drums", "bass", "melody 1"…), never a user-typed name.
-    public static func trackLabel(_ track: Track, index: Int) -> String {
-        switch track.role {
+    /// The track's id in requests and actions: chords, drums, bass, or melody N (N counts the
+    /// melody tracks from 1, whatever other tracks come first).
+    public static func trackLabel(_ project: Project, index: Int) -> String {
+        guard project.tracks.indices.contains(index) else { return "melody" }
+        switch project.tracks[index].role {
         case .harmony: return "chords"
         case .drums: return "drums"
         case .bass: return "bass"
-        case .melody: return "melody \(index - 1)"
+        case .melody: return "melody \(project.tracks[..<index].filter { $0.role == .melody }.count + 1)"
         }
+    }
+
+    /// The id plus what the musician named the track ("melody 2 (Flute)"), so words like
+    /// "the flute" reach the right track. Track names are instrument names, never the project's.
+    public static func trackTitle(_ project: Project, index: Int) -> String {
+        let label = trackLabel(project, index: index)
+        guard project.tracks.indices.contains(index),
+              let name = project.tracks[index].name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty,
+              name.lowercased() != label else { return label }
+        return "\(label) (\(String(name.prefix(24))))"
     }
 
     static func melodyBars(_ project: Project, track: Int, focus: Focus) -> [(bar: Int, line: String)] {

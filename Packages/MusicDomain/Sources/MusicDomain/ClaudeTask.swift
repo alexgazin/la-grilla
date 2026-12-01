@@ -179,8 +179,8 @@ public enum ClaudePrimer {
         {kind, part, fromBar, toBar, value, amount}: setEnergy (value calm|normal|dense), setTexture (value texture id), \
         setBass (value bass id), setRhythm (value rhythm id), setChords (value "Dm 8, Bb 4"), addTransition (value \
         fill-crash|riser|stop|sweep-down|sweep-up|toms), removeTransition, repeatBars (fromBar..toBar, amount = times), \
-        addOutro, setTempo (amount BPM), setScale (value scale id), trackGain (value chords|drums|bass|melody, amount dB \
-        −6…6), trackPan (value track, amount −1…1), masterTweak (value louder|quieter|brighter|warmer|moreSpace|drier), \
+        addOutro, setTempo (amount BPM), setScale (value scale id), trackGain (value chords|drums|bass|melody N, \
+        the track id as the request names it, amount dB −6…6), trackPan (value the same track id, amount −1…1), masterTweak (value louder|quieter|brighter|warmer|moreSpace|drier), \
         setSpace (value room|hall|plate|spring|none), setLimiter (value on|off). Unused fields: part 0, bars 0, value "", amount 0.
 
         RHYTHMS (drum beats, the song keeps its tempo): \(rhythms)

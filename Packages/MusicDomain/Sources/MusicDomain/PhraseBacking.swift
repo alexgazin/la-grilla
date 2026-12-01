@@ -496,7 +496,7 @@ public enum PhraseBackingTask: ClaudeTask {
         guard !notes.isEmpty else { throw GeneratorError.noMelody }
         let key = PhraseKeyFinder.key(for: notes, project: project)
         var lines = [ClaudePipeline.header(task: "a backing under a phrase", language: input.language, variation: input.variation)]
-        lines.append("The phrase: \(SongDigest.trackLabel(project.tracks[track], index: track)), \(MelodyWriting.span(input.bars)). Write chords for each of these bars\(input.halfBars ? ", a chord every half bar where it helps" : "").")
+        lines.append("The phrase: \(SongDigest.trackTitle(project, index: track)), \(MelodyWriting.span(input.bars)). Write chords for each of these bars\(input.halfBars ? ", a chord every half bar where it helps" : "").")
         lines.append("The phrase sounds in \(ClaudeBacking.roots[key.root]) \(key.minor ? "minor" : "major")\(project.scale != nil ? " (the song's scale)" : "").")
         lines.append(SongDigest.text(project, focus: .bars(input.bars), detail: [.harmony, .backing, .notes]))
         if let style = input.styleMemory, !style.isEmpty { lines.append("Musician usually: " + String(style.prefix(500))) }

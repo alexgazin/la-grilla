@@ -163,7 +163,7 @@ public enum PublishTask: ClaudeTask {
     public typealias Plan = PublishPlan
     public typealias Output = PublishWords.Result
 
-    public static let profile = ClaudeTaskProfile(id: "publish", tier: .light, maxTokens: 1000, scopes: [.music])
+    public static let profile = ClaudeTaskProfile(id: "publish", tier: .light, maxTokens: 3000, scopes: [.music])
     public static var instructions: String { PublishWords.instructions }
     public static var schema: JSONValue { PublishWords.schema }
     public static func content(_ input: Input) throws -> [ClaudeContent] {
@@ -185,7 +185,7 @@ public enum PublishLyricsTask: ClaudeTask {
     public typealias Plan = PublishPlan
     public typealias Output = PublishWords.Result
 
-    public static let profile = ClaudeTaskProfile(id: "publish-lyrics", tier: .light, maxTokens: 1000, scopes: [.music, .lyrics])
+    public static let profile = ClaudeTaskProfile(id: "publish-lyrics", tier: .light, maxTokens: 3000, scopes: [.music, .lyrics])
     public static var instructions: String { PublishWords.instructions }
     public static var schema: JSONValue { PublishWords.schema }
     public static func content(_ input: Input) throws -> [ClaudeContent] {

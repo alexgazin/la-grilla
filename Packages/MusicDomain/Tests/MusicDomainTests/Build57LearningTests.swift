@@ -200,7 +200,7 @@ struct Build57HarmonyTeacherTests {
         #expect(text.contains("Answer language: Russian") && text.contains("Rules check: almost") && text.contains("bar 3 Am (vi)"))
         #expect(text.contains("Musician usually: Calm handpan") && !text.contains("Secret title"))
         let body = try JSONSerialization.jsonObject(with: ClaudePipeline.body(TeacherTask.self, input: input, model: .best)) as? [String: Any]
-        #expect(body?["max_tokens"] as? Int == 2000)
+        #expect(body?["max_tokens"] as? Int == 3000)
         let assignment = HarmonyAssignment(lesson: degrees, keyRoot: 0, teacher: "Ms K")
         #expect(TeacherTask.Input(project: project, assignment: assignment, language: "en").level == 0)
     }

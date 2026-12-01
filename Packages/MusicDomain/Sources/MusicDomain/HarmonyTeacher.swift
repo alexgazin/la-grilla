@@ -187,7 +187,7 @@ public enum TeacherTask: ClaudeTask {
     public typealias Plan = TeacherPlan
     public typealias Output = TeacherReport
 
-    public static let profile = ClaudeTaskProfile(id: "teacher", tier: .heavy, maxTokens: 2000, scopes: [.music])
+    public static let profile = ClaudeTaskProfile(id: "teacher", tier: .heavy, maxTokens: 3000, scopes: [.music])
     public static let maxNotes = 6, maxHints = 3
     /// Actions a teacher may suggest: harmony and arrangement, never the mix, tempo or scale.
     public static let hintKinds: Set<String> = ["setChords", "setTexture", "setBass", "setEnergy", "addTransition"]

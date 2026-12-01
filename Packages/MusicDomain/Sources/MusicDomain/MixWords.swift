@@ -170,14 +170,14 @@ public enum MixWordsTask: ClaudeTask {
     public typealias Plan = MixWordsPlan
     public typealias Output = MixWordsResult
 
-    public static let profile = ClaudeTaskProfile(id: "mix-words", tier: .light, maxTokens: 1500, scopes: [.music])
+    public static let profile = ClaudeTaskProfile(id: "mix-words", tier: .light, maxTokens: 4000, scopes: [.music])
 
     public static let instructions = """
     TASK: MIX CHANGES FROM WORDS
     Turn the musician's words about the mix into song actions of mix kinds only: trackGain (a change in dB, −6…6), \
     trackPan (the new pan, −1 left … 1 right), masterTweak, setSpace, setLimiter.
     - Small steps: 1.5–3 dB for "a bit" or a plain "louder", up to 6 dB for "much".
-    - Tracks are named chords, drums, bass or melody.
+    - Tracks are named chords, drums, bass or melody N, exactly as in the Mix line; a name in brackets is what the musician calls that track ("the flute" → the track named Flute). Answer with the id before the bracket.
     - explanation: one short sentence.
     """
 
