@@ -31,7 +31,12 @@ public enum SongEditParser {
         return .unknown
     }
 
-    public static func plan(_ text: String, project: Project, selectedSectionID: UUID? = nil) -> SongEditPlan {
+    /// `bars` (57): song bars the edit is limited to (the Grid's bar selection, 0-based, upper
+    /// bound exclusive). A request without its own place applies to these bars; first/last bars
+    /// count inside them; operations are clipped to them and one that falls outside is a problem.
+    public static func plan(_ text: String, project: Project, selectedSectionID: UUID? = nil, bars scope: Range<Int>? = nil) -> SongEditPlan {
+        let total = project.length / barTicks
+        let scope = scope.map { max(0, $0.lowerBound)..<min(total, $0.upperBound) }.flatMap { $0.isEmpty ? nil : $0 }
         var plan = SongEditPlan(projectID: project.id, baseRevision: project.revision, text: text,
                                 protectedTracks: [], protectedPads: [], operations: [], problems: [], choices: [])
         let original = Array(text)
@@ -68,7 +73,9 @@ public enum SongEditParser {
                 if edit.meaningful { plan.problems.append(.init(fragment: fragment(clause), reason: .unsupported)) }
                 continue
             }
-            switch resolveOperations(kind: kind, edit: edit, project: project, protected: plan.protectedTracks, protectedPads: plan.protectedPads) {
+            var resolution = resolveOperations(kind: kind, edit: edit, project: project, protected: plan.protectedTracks, protectedPads: plan.protectedPads, scope: scope)
+            if let scope { resolution = clip(resolution, to: scope) }
+            switch resolution {
             case .operations(let ops):
                 let audible = ops.filter { sounds($0, in: project) }
                 if audible.isEmpty { plan.problems.append(.init(fragment: fragment(clause), reason: .silent)) }
@@ -92,7 +99,7 @@ public enum SongEditParser {
             }
             for other in plan.operations[(index + 1)...] where other.target.trackID == op.target.trackID && other.bars.overlaps(op.bars) {
                 let pair = Set([op.kind, other.kind])
-                if pair == [.denser, .sparser] || pair == [.fadeIn, .fadeOut] || (pair.contains(.remove) && pair.count == 2 && !pair.contains(.fill) && padsOverlap(op, other)) {
+                if pair == [.denser, .sparser] || pair == [.fadeIn, .fadeOut] || pair == [.darker, .brighter] || (pair.contains(.remove) && pair.count == 2 && !pair.contains(.fill) && padsOverlap(op, other)) {
                     plan.problems.append(.init(fragment: describe(op, project: project) + " / " + describe(other, project: project), reason: .contradiction))
                 }
             }
@@ -105,7 +112,9 @@ public enum SongEditParser {
 
     /// Whether the operation's part plays in its bars (fill and arpeggio create new material).
     static func sounds(_ op: SongEditOperation, in project: Project) -> Bool {
-        if [.fill, .arpeggiate, .hook, .stopBreak, .bassFromKick, .duplicateSection].contains(op.kind) { return true }
+        if [.fill, .arpeggiate, .hook, .stopBreak, .bassFromKick, .duplicateSection, .tension].contains(op.kind) { return true }
+        // Darker or brighter changes something only where a chord can take the mood.
+        if op.kind == .darker || op.kind == .brighter { return !MoodHarmony.changes(op.kind == .darker ? .darker : .brighter, bars: op.bars, project: project).isEmpty }
         guard let index = project.tracks.firstIndex(where: { $0.id == op.target.trackID }) else { return false }
         let range = op.bars.lowerBound * barTicks..<op.bars.upperBound * barTicks
         let pads = op.target.pads.map(Set.init)
@@ -123,7 +132,38 @@ public enum SongEditParser {
     static func changesDerivedBass(_ op: SongEditOperation, project: Project) -> Bool {
         guard project.tracks.contains(where: { $0.role == .bass }),
               project.tracks.first(where: { $0.id == op.target.trackID })?.role == .harmony else { return op.kind == .arpeggiate && op.replacesChords && project.tracks.contains { $0.role == .bass } }
-        return [.remove, .denser, .sparser, .delay, .stopBreak, .reharmonize].contains(op.kind)
+        return [.remove, .denser, .sparser, .delay, .stopBreak, .reharmonize, .darker, .brighter, .tension].contains(op.kind)
+    }
+
+    /// 57 · Keeps a resolution inside the selected bars: ranges are cut to them; a fill, stop or
+    /// tension must sit on a selected bar; copying a part is not a bar edit.
+    static func clip(_ resolution: Resolution, to scope: Range<Int>) -> Resolution {
+        func clipped(_ op: SongEditOperation) -> SongEditOperation? {
+            switch op.kind {
+            case .duplicateSection: return nil
+            case .fill, .stopBreak, .tension:
+                return op.bars.lowerBound >= scope.lowerBound && op.bars.upperBound <= scope.upperBound ? op : nil
+            default:
+                let lower = max(op.bars.lowerBound, scope.lowerBound), upper = min(op.bars.upperBound, scope.upperBound)
+                guard lower < upper else { return nil }
+                var copy = op; copy.bars = lower..<upper
+                return copy
+            }
+        }
+        switch resolution {
+        case .problem: return resolution
+        case .operations(let ops):
+            let kept = ops.compactMap(clipped)
+            return kept.isEmpty ? .problem(ops.contains { $0.kind == .duplicateSection } ? .unsupported : .missing) : .operations(kept)
+        case .choices(let choices):
+            let kept = choices.compactMap { choice -> SongEditChoice? in
+                let ops = choice.operations.compactMap(clipped)
+                guard ops.count == choice.operations.count, !ops.isEmpty else { return nil }
+                return SongEditChoice(label: choice.label, sectionID: choice.sectionID, operations: ops)
+            }
+            if kept.isEmpty { return .problem(choices.contains { $0.operations.contains { $0.kind == .duplicateSection } } ? .unsupported : .missing) }
+            return kept.count == 1 ? .operations(kept[0].operations) : .choices(kept)
+        }
     }
 
     // MARK: Tokens
@@ -201,7 +241,8 @@ public enum SongEditParser {
     static func bearsAction(_ words: [String]) -> Bool {
         words.enumerated().contains { i, w in
             any(w, Lexicon.keep + Lexicon.remove + Lexicon.add + Lexicon.make + Lexicon.fill + Lexicon.arpeggio + Lexicon.delay
-                + Lexicon.denser + Lexicon.sparser + Lexicon.fadeIn + Lexicon.fadeOut + ["fade", "введи", "вводи", "выведи", "затух"])
+                + Lexicon.denser + Lexicon.sparser + Lexicon.fadeIn + Lexicon.fadeOut + ["fade", "введи", "вводи", "выведи", "затух"]
+                + Lexicon.darker + Lexicon.brighter + Lexicon.tension)
                 || (w == "не" && i + 1 < words.count && any(words[i + 1], ["трога", "меня", "измен"] + Lexicon.remove + Lexicon.keep))
                 || w == "без" || w == "without"
         }
@@ -315,6 +356,10 @@ public enum SongEditParser {
         else if phrase(Lexicon.fadeInPhrases) || fadeInWord || words.contains(where: { any($0, Lexicon.fadeIn) }) { edit.kind = .fadeIn }
         else if fadeWord != nil { edit.kind = .fadeOut }
         else if phrase(["бас по бочке", "бас за бочкой", "бас под бочку", "bass from the kick", "bass follow the kick", "bass follows the kick", "bass to the kick", "bass with the kick"]) { edit.kind = .bassFromKick; edit.targets = [.bass] }
+        // 57 · Mood words: the chords get darker, brighter or build tension (MoodHarmony).
+        else if words.contains(where: { any($0, Lexicon.tension) }) || phrase(["build up", "build-up", "build tension"]) { edit.kind = .tension }
+        else if words.contains(where: { any($0, Lexicon.darker) }) { edit.kind = .darker }
+        else if words.contains(where: { any($0, Lexicon.brighter) }) { edit.kind = .brighter }
         else if words.contains(where: { any($0, ["очелове", "humaniz", "humanis", "живее", "loosen"]) }) { edit.kind = .humanize }
         else if words.contains(where: { any($0, ["свинг", "swing", "шаффл", "shuffle"]) }) {
             edit.kind = .swing
@@ -565,8 +610,10 @@ public enum SongEditParser {
         return String(format: NSLocalizedString(key, comment: "Song edit choice"), section.name, barNumber)
     }
 
-    static func resolveOperations(kind: SongEditOperation.Kind, edit: Edit, project: Project, protected: [UUID], protectedPads: [SongEditTarget] = []) -> Resolution {
+    static func resolveOperations(kind: SongEditOperation.Kind, edit: Edit, project: Project, protected: [UUID], protectedPads: [SongEditTarget] = [], scope: Range<Int>? = nil) -> Resolution {
         let totalBars = project.length / barTicks
+        // Edits that sit on the last bar before a boundary.
+        let boundary = kind == .fill || kind == .stopBreak || kind == .tension
         var targets: [SongEditTarget]
         if kind == .stopBreak {
             // Named parts, or everything that is not kept; a derived bass follows its chords.
@@ -577,6 +624,11 @@ public enum SongEditParser {
         } else if kind == .fill {
             guard let drums = project.tracks.first(where: { $0.role == .drums }) else { return .problem(.missing) }
             targets = [SongEditTarget(trackID: drums.id)]
+        } else if kind.isMood {
+            // Mood words change the chords; naming another part ("darker drums") is not a mood edit.
+            guard let harmony = project.tracks.first(where: { $0.role == .harmony }) else { return .problem(.missing) }
+            if edit.targets.contains(where: { $0 != .harmony && $0 != .keys && $0 != .all }) { return .problem(.unsupported) }
+            targets = [SongEditTarget(trackID: harmony.id)]
         } else if kind == .duplicateSection {
             targets = []
         } else if kind == .bassFromKick {
@@ -657,7 +709,7 @@ public enum SongEditParser {
         }
         let song = 0..<totalBars
         if kind == .hook && edit.variants {
-            let base = resolveOperations(kind: kind, edit: Edit(copying: edit, variants: false), project: project, protected: protected, protectedPads: protectedPads)
+            let base = resolveOperations(kind: kind, edit: Edit(copying: edit, variants: false), project: project, protected: protected, protectedPads: protectedPads, scope: scope)
             guard case .operations(let ops) = base, let first = ops.first else { return base }
             // I49: three takes of the hook with different seeds, auditioned as choices.
             return .choices((0..<3).map { v in
@@ -667,8 +719,10 @@ public enum SongEditParser {
         }
         guard let candidates = sections(matching: edit, project: project) else {
             // No section named.
-            if kind == .fill || kind == .stopBreak {
+            if boundary {
                 if let r = edit.barRange { return r.upperBound <= totalBars ? .operations(make((r.upperBound - 1)..<r.upperBound, section: nil)) : .problem(.missing) }
+                // 57: with selected bars, at the end of the selection.
+                if let scope { return .operations(make((scope.upperBound - 1)..<scope.upperBound, section: nil)) }
                 if edit.lastBars != nil { return .operations(make((totalBars - 1)..<totalBars, section: nil)) }
                 let boundaries = project.sections.filter { $0.start > 0 }
                 guard !boundaries.isEmpty else { return .problem(.noBarBefore) }
@@ -677,13 +731,15 @@ public enum SongEditParser {
                     SongEditChoice(label: label(s, project: project, place: .before), sectionID: s.id, operations: make((s.start / barTicks - 1)..<(s.start / barTicks), section: s.id))
                 })
             }
-            guard let range = bars(in: song) else { return .problem(.missing) }
+            // 57: first/last bars count inside the selection; "bars 5–8" are song bars.
+            let span = edit.barRange == nil ? (scope ?? song) : song
+            guard let range = bars(in: span) else { return .problem(.missing) }
             return .operations(make(range, section: nil))
         }
         guard !candidates.isEmpty else { return .problem(.missing) }
         func resolveSection(_ s: Section) -> Resolution {
             let span = (s.start / barTicks)..<((s.start + s.length) / barTicks)
-            if kind == .fill || kind == .stopBreak {
+            if boundary {
                 switch edit.place {
                 case .before:
                     guard s.start > 0 else { return .problem(.noBarBefore) }
@@ -717,7 +773,7 @@ public enum SongEditParser {
         var choices: [SongEditChoice] = []
         for s in candidates.prefix(6) {
             if case .operations(let ops) = resolveSection(s) {
-                choices.append(SongEditChoice(label: label(s, project: project, place: (kind == .fill || kind == .stopBreak) ? (edit.place == .before ? .before : .after) : edit.place), sectionID: s.id, operations: ops))
+                choices.append(SongEditChoice(label: label(s, project: project, place: boundary ? (edit.place == .before ? .before : .after) : edit.place), sectionID: s.id, operations: ops))
             }
         }
         guard !choices.isEmpty else { return .problem(.missing) }
@@ -742,6 +798,10 @@ enum Lexicon {
     static let delay = ["запазд", "опазд", "отстава", "позже", "сдвин", "late", "later", "delay", "shift", "drag"]
     static let denser = ["плотн", "гуще", "чаще", "насыщ", "активн", "удвой", "busier", "busy", "denser", "dense", "double", "fuller"]
     static let sparser = ["реже", "редк", "проще", "разреж", "пореже", "упрост", "sparser", "sparse", "simpler", "simplify", "thinner", "thin", "fewer", "halve"]
+    // 57 · Mood words for the chords of the chosen bars.
+    static let darker = ["darker", "dark", "gloom", "moodier", "sadder", "мрачн", "темн", "грустн", "минорн", "печальн"]
+    static let brighter = ["brighter", "bright", "happier", "sunnier", "uplifting", "светле", "радостн", "веселе", "мажорн", "солнечн"]
+    static let tension = ["tension", "tense", "suspense", "напряж", "нагнет", "саспенс"]
     static let kick = ["бочк", "бочек", "бочь", "кик", "kick", "kicks"]
     static let snare = ["малы", "малог", "малом", "малому", "снейр", "снэр", "снер", "рабоч", "snare", "snares"]
     static let clap = ["хлоп", "клэп", "клеп", "clap", "claps"]

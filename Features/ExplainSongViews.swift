@@ -1,0 +1,148 @@
+import SwiftUI
+import MusicDomain
+
+/// 57 · Explain my song: a summary, each part, the moments worth hearing and what to try. The
+/// rules on this iPhone explain it at once; Claude adds detail on request. Moments select their
+/// part; each suggestion can be heard and applied (one Undo).
+struct ExplainSongView: View {
+    @Bindable var session: Session
+    @State private var level: ExplainLevel = .musician
+    @State private var plan: ExplainPlan?
+    /// Where the plan came from: the cost line ("On this iPhone · free" or Claude's).
+    @State private var cost = ""
+    @State private var repairs: [String] = []
+    @State private var fromClaude = false
+    @State private var request = AIRequest()
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    StudioSegments(title: "Level", selection: $level, options: [(ExplainLevel.simple, "Simple"), (ExplainLevel.musician, "Musician")], identifier: "explain.level")
+                    if let explanation { content(explanation) }
+                    WordsStatusCard(request: request, offline: { request.cancel(); explainHere() })
+                    if request.phase != .working { claudeButton }
+                }.padding(18)
+            }
+            .background(Color.ink)
+            .navigationTitle("Explain my song").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("explain.done") } }
+        }
+        .tint(.mint)
+        .modifier(SheetMessageAlert(session: session))
+        .aiConsent(request)
+        .onAppear { if plan == nil { explainHere() } }
+        .onChange(of: level) { _, _ in if !fromClaude { explainHere() } }
+        .onDisappear { request.cancel(); session.endHarmonyPreview() }
+    }
+
+    /// The plan checked against the song as it is now (suggestions are rebuilt after every edit).
+    private var explanation: SongExplanation? {
+        guard let plan else { return nil }
+        return (try? SongExplainer.explanation(plan, project: session.project))?.0
+    }
+
+    @ViewBuilder private func content(_ explanation: SongExplanation) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SmallHeading(text: "In one line")
+            Text(verbatim: explanation.summary).font(.subheadline).accessibilityIdentifier("explain.summary")
+        }
+        if !explanation.parts.isEmpty {
+            SmallHeading(text: "Parts")
+            ForEach(explanation.parts) { part in partCard(part) }
+        }
+        if !explanation.moments.isEmpty {
+            SmallHeading(text: "Moments")
+            ForEach(Array(explanation.moments.enumerated()), id: \.offset) { index, moment in momentRow(moment, index: index) }
+        }
+        if !explanation.suggestions.isEmpty {
+            SmallHeading(text: "What to try")
+            ForEach(explanation.suggestions) { suggestion in suggestionRow(suggestion) }
+        }
+        WordsRepairs(repairs: repairs)
+        WordsCostLine(text: cost)
+    }
+
+    private func partCard(_ part: SongExplanation.Part) -> some View {
+        Button { if session.project.sections.indices.contains(part.id) { session.select(session.project.sections[part.id]) } } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: part.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.studioText)
+                Text(verbatim: part.text).font(.footnote).foregroundStyle(Color.studioText).multilineTextAlignment(.leading)
+            }
+            .padding(12).frame(maxWidth: .infinity, alignment: .leading).modifier(StudioSurface())
+        }
+        .buttonStyle(StudioQuietButtonStyle(radius: Luz.Radius.card)).accessibilityIdentifier("explain.part.\(part.id)")
+    }
+
+    private func momentRow(_ moment: SongExplanation.Moment, index: Int) -> some View {
+        Button { if session.project.sections.indices.contains(moment.part) { session.select(session.project.sections[moment.part]) } } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(verbatim: String(format: "%02d", moment.bar)).font(.caption.monospacedDigit().weight(.bold)).foregroundStyle(Color.mint)
+                Text(verbatim: moment.text).font(.footnote).foregroundStyle(Color.studioText).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }.frame(minHeight: 44)
+        }
+        .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("explain.item.\(index)")
+    }
+
+    private func suggestionRow(_ suggestion: SongExplanation.Suggestion) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: suggestion.text).font(.footnote)
+            Text(verbatim: suggestion.row).font(.caption).foregroundStyle(Color.muted)
+            HStack(spacing: 8) {
+                WordsListenButton(session: session, identifier: "explain.listen.\(suggestion.id)") {
+                    WordsTools.listen(suggestion.candidate, bar: barOf(suggestion.action), session: session)
+                }
+                Spacer()
+                Button { apply(suggestion) } label: { Label("Apply", systemImage: "checkmark").font(.footnote.weight(.semibold)).frame(minHeight: 44) }
+                    .accessibilityIdentifier("explain.apply.\(suggestion.id)")
+            }
+        }.padding(12).modifier(StudioSurface()).accessibilityIdentifier("explain.try.\(suggestion.id)")
+    }
+
+    private var claudeButton: some View {
+        Button { askClaude() } label: { Label(fromClaude ? "Ask Claude again" : "More detail (Claude)", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44) }
+            .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("explain.claude")
+    }
+
+    // MARK: Actions
+
+    private func barOf(_ action: SongAction) -> Int? {
+        if action.part > 0, session.project.sections.indices.contains(action.part - 1) { return session.project.sections[action.part - 1].start / barTicks }
+        return action.fromBar > 0 ? action.fromBar - 1 : nil
+    }
+
+    private func explainHere() {
+        plan = SongExplainer.offline(session.project, level: level)
+        cost = AIPreviewModel.cost(.offline, usage: nil); repairs = []; fromClaude = false
+    }
+
+    private func askClaude() {
+        let snapshot = session.project, chosen = level
+        let style = StyleMemoryStore.shared.summaryForRequests, language = ClaudeRunner.language
+        let ask = request
+        ask.variation += fromClaude ? 1 : 0
+        request.start {
+            let input = ExplainTask.Input(project: snapshot, level: chosen, language: language, style: style, variation: ask.variation)
+            let outcome = try await ClaudeRunner.run(ExplainTask.self, input: input, settings: ClaudeSettings.load())
+            // Keep the plan; it is checked again against the song as it is when shown.
+            plan = ExplainPlan(summary: outcome.result.output.summary,
+                               parts: outcome.result.output.parts.map { ExplainPlan.Part(part: $0.id + 1, text: $0.text) },
+                               moments: outcome.result.output.moments.map { ExplainPlan.Moment(bar: $0.bar, text: $0.text) },
+                               suggestions: outcome.result.output.suggestions.map { ExplainPlan.Suggestion(text: $0.text, action: $0.action) })
+            repairs = outcome.result.repairs
+            cost = AIPreviewModel.cost(outcome.source, usage: outcome.usage)
+            fromClaude = true
+            return AIPreviewModel(title: "", explanation: "", costLine: cost, repairs: repairs, variants: [], baseRevision: snapshot.revision)
+        }
+    }
+
+    private func apply(_ suggestion: SongExplanation.Suggestion) {
+        session.endHarmonyPreview()
+        let skipped = session.applyActions([suggestion.action], toast: suggestion.row)
+        if !skipped.isEmpty { session.message = skipped.joined(separator: "\n") }
+        if !fromClaude { explainHere() }
+    }
+
+    private func close() { request.cancel(); session.endHarmonyPreview(); session.sheet = nil }
+}

@@ -136,6 +136,9 @@ struct SongEditReview: View {
         case .delay: "clock.arrow.circlepath"
         case .fadeIn: "speaker.wave.1"
         case .fadeOut: "speaker.slash"
+        case .darker: "moon"
+        case .brighter: "sun.max"
+        case .tension: "arrow.up.forward"
         }
     }
 
