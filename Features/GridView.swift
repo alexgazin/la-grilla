@@ -117,10 +117,12 @@ struct GridView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     /// U39: compact lanes are a little lower, large ones a little taller.
     private var laneScale:CGFloat{min(1.35,max(0.78,(viewport.height-155)/324))*(1+(CGFloat(density.spacing)-1)/2)}
-    private var harmonyHeight:CGFloat{132*laneScale}
-    private var drumHeight:CGFloat{100*laneScale}
-    private var bassHeight:CGFloat{92*laneScale}
-    private var melodyHeight:CGFloat{64*(1+(CGFloat(density.spacing)-1)/2)}
+    /// 57 · Landscape keeps chords, drums and bass in view without scrolling.
+    private var landscape:Bool{viewport.width>viewport.height}
+    private var harmonyHeight:CGFloat{landscape ? 84:132*laneScale}
+    private var drumHeight:CGFloat{landscape ? 64:100*laneScale}
+    private var bassHeight:CGFloat{landscape ? 52:92*laneScale}
+    private var melodyHeight:CGFloat{landscape ? 44:64*(1+(CGFloat(density.spacing)-1)/2)}
     private var showsRootBassLane: Bool {
         let tracks = session.displayProject.tracks
         return tracks.contains { $0.role == .bass } || !tracks.contains { $0.role == .melody }
@@ -146,7 +148,8 @@ struct GridView: View {
                 ScrollView(.vertical,showsIndicators:false){
                     VStack(alignment:.leading,spacing:0){
                         arrangementHeader
-                        sectionChips
+                        // 57 · In landscape the parts band above the bars selects parts, saving this row.
+                        if !landscape{sectionChips}
                         // 54: a lesson's exercise or a teacher's assignment, ticked as chords are written.
                         if session.project.harmonyAssignment != nil{AssignmentCheckCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
                         if !hasMusicalEvents{emptyProjectGuide.padding(.horizontal,16).padding(.bottom,14)}
@@ -1007,7 +1010,7 @@ struct GridView: View {
             Canvas { context,_ in
                 for note in compiled.notes(session.displayProject) where note.pad>=0 {
                     let x=CGFloat(note.tick)/CGFloat(barTicks)*barWidth
-                    let y=CGFloat(note.pad%4)*18+16
+                    let y=CGFloat(note.pad%4)*max(10,(drumHeight-28)/4)+16
                     context.fill(Path(roundedRect:CGRect(x:x+2,y:y,width:max(3,barWidth/32),height:5),cornerRadius:1),with:.color(.drums.opacity(note.pad==2 ? 0.4:0.9)))
                 }
             }.accessibilityLabel("Drum pattern. Edit in Jam.")
@@ -1022,8 +1025,9 @@ struct GridView: View {
                     for note in compiled.notes(session.displayProject) where note.track==index {
                         let x=CGFloat(note.tick)/CGFloat(barTicks)*barWidth
                         let width=CGFloat(note.duration)/CGFloat(barTicks)*barWidth
-                        context.fill(Path(roundedRect:CGRect(x:x+4,y:28,width:max(3,width-8),height:24),cornerRadius:4),with:.color(.bass.opacity(0.18)))
-                        context.fill(Path(roundedRect:CGRect(x:x+12,y:38,width:max(3,width-24),height:3),cornerRadius:1),with:.color(.bass.opacity(0.7)))
+                        let top=min(28,bassHeight*0.3)
+                        context.fill(Path(roundedRect:CGRect(x:x+4,y:top,width:max(3,width-8),height:min(24,bassHeight-top-4)),cornerRadius:4),with:.color(.bass.opacity(0.18)))
+                        context.fill(Path(roundedRect:CGRect(x:x+12,y:top+10,width:max(3,width-24),height:3),cornerRadius:1),with:.color(.bass.opacity(0.7)))
                     }
                 }
             } else {
