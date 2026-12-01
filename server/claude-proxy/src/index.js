@@ -1,8 +1,8 @@
 // La Grilla AI proxy: the app sends a Messages request; this Worker checks the
-// access code, the daily limit and the request shape, adds the API key and calls
-// Claude. The key never leaves the server.
+// access code, the daily limits (requests and photos) and the request shape, adds the
+// API key and calls Claude. The key never leaves the server.
 import Anthropic from "@anthropic-ai/sdk";
-import { checkRequest } from "./policy.js";
+import { checkRequest, countUsage, limits } from "./policy.js";
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -16,16 +16,6 @@ function reply(status, body) {
 
 function fail(status, type, message) {
   return reply(status, { type: "error", error: { type, message } });
-}
-
-async function countToday(env, code) {
-  if (!env.USAGE) return { allowed: true };
-  const limit = Number(env.DAILY_LIMIT || "50");
-  const key = `${code}:${new Date().toISOString().slice(0, 10)}`;
-  const used = Number((await env.USAGE.get(key)) || "0");
-  if (used >= limit) return { allowed: false, used, limit };
-  await env.USAGE.put(key, String(used + 1), { expirationTtl: 60 * 60 * 48 });
-  return { allowed: true, used: used + 1, limit };
 }
 
 export default {
@@ -46,8 +36,12 @@ export default {
     const checked = checkRequest(body, allowed);
     if (checked.error) return fail(400, "invalid_request_error", checked.error);
 
-    const quota = await countToday(env, code);
-    if (!quota.allowed) return fail(429, "rate_limit_error", `Daily limit of ${quota.limit} generations reached`);
+    const day = new Date().toISOString().slice(0, 10);
+    const quota = await countUsage(env.USAGE, code, day, { ...limits(env), images: checked.images });
+    if (!quota.allowed) {
+      const what = quota.kind === "images" ? "photos" : "generations";
+      return fail(429, "rate_limit_error", `Daily limit of ${quota.limit} ${what} reached`);
+    }
 
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
     try {

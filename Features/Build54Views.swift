@@ -107,6 +107,15 @@ struct HarmonyCourseView: View {
     var body: some View {
         NavigationStack {
             List {
+                // 57 · The teacher checks the open song against a level's exercise and explains.
+                Section {
+                    NavigationLink {
+                        TeacherPanel(session: session).navigationTitle("Harmony teacher").navigationBarTitleDisplayMode(.inline)
+                    } label: {
+                        Label("Check my song with the teacher", systemImage: "graduationcap").frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("course.teacher")
+                }
                 Section {
                     ForEach(Array(HarmonyCourse.lessons.enumerated()), id: \.element.id) { index, lesson in
                         NavigationLink(value: lesson.id) {
