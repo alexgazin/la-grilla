@@ -189,7 +189,9 @@ public enum BackingEditor {
             guard track.role != .bass, track.locked != true else { return false }
             let content = Arrangement.materialize(project, track: track, section: section)
             let first = content.chords.contains { $0.tick < barTicks } || content.drums.contains { $0.tick < barTicks } || (content.notes ?? []).contains { $0.tick < barTicks }
-            let later = content.chords.contains { $0.tick >= edge } || content.drums.contains { $0.tick >= edge } || (content.notes ?? []).contains { $0.tick >= edge }
+            // A chord or note that sounds past the edge (a held 4-bar chord) is later content too.
+            let later = content.chords.contains { $0.tick + $0.duration > edge } || content.drums.contains { $0.tick >= edge }
+                || (content.notes ?? []).contains { $0.tick + $0.duration > edge + barTicks / 8 }
             return first && (!later || section.length <= edge)
         }
     }
@@ -206,6 +208,26 @@ public enum BackingEditor {
             }) { return count }
         }
         return nil
+    }
+
+    /// A pattern repeated end to end to `length` ticks, as independent events.
+    static func unrolled(_ pattern: Pattern, to length: Int) -> Pattern {
+        var result = Pattern(length: length)
+        result.template = pattern.template
+        var offset = 0
+        while offset < length {
+            for event in pattern.chords where offset + event.tick < length {
+                var copy = event; copy.id = UUID(); copy.tick += offset; copy.duration = min(copy.duration, length - copy.tick); result.chords.append(copy)
+            }
+            for event in pattern.drums where offset + event.tick < length {
+                var copy = event; copy.id = UUID(); copy.tick += offset; result.drums.append(copy)
+            }
+            for event in pattern.notes ?? [] where offset + event.tick < length {
+                var copy = event; copy.id = UUID(); copy.tick += offset; copy.duration = min(copy.duration, length - copy.tick); result.notes?.append(copy)
+            }
+            offset += max(1, pattern.length)
+        }
+        return result
     }
 
     static func isEmpty(_ project: Project, track: Int, section: Section) -> Bool {
@@ -243,8 +265,8 @@ public enum BackingEditor {
         guard let section = project.sections.first(where: { $0.id == sectionID }) else { throw MusicError.invalidProject }
         let span = Section(name: "", start: section.start, length: min(section.length, bars * barTicks))
         for (index, bar) in firstBars {
-            var pattern = bar; pattern.id = UUID()
-            BeatMachine.place(pattern, on: index, section: span, in: &project)
+            // Written out bar by bar, so a later edit of one bar changes only that bar.
+            BeatMachine.place(unrolled(bar, to: span.length), on: index, section: span, in: &project)
         }
         project.removeUnusedPatterns()
         try project.validate()
@@ -261,17 +283,30 @@ public enum BackingEditor {
         let total = min(songBars - startBar, bars * times)
         guard total > bars else { throw BackingError.tooLong }
         var filled = 0
+        let target = Section(name: "", start: source.start + source.length, length: (total - bars) * barTicks)
         for index in project.tracks.indices where project.tracks[index].role != .bass && project.tracks[index].locked != true {
-            var pattern = Arrangement.materialize(project, track: project.tracks[index], section: source)
+            let pattern = Arrangement.materialize(project, track: project.tracks[index], section: source)
             guard !pattern.chords.isEmpty || !pattern.drums.isEmpty || !(pattern.notes ?? []).isEmpty else { continue }
-            pattern.id = UUID()
-            BeatMachine.place(pattern, on: index, section: Section(name: "", start: source.start, length: total * barTicks), in: &project)
+            // A melody you already wrote further on is never overwritten.
+            if project.tracks[index].role == .melody, !(Arrangement.materialize(project, track: project.tracks[index], section: target).notes ?? []).isEmpty { continue }
+            BeatMachine.place(unrolled(pattern, to: total * barTicks), on: index, section: Section(name: "", start: source.start, length: total * barTicks), in: &project)
             filled += 1
         }
         guard filled > 0 else { throw BackingError.noFirstBar }
         project.removeUnusedPatterns()
         try project.validate()
         return total
+    }
+
+    /// True when the part's drums include hits you played or programmed (not only templates).
+    public static func hasHandMadeDrums(_ project: Project, sectionID: UUID) -> Bool {
+        guard let section = project.sections.first(where: { $0.id == sectionID }) else { return false }
+        let end = section.start + section.length
+        return project.tracks[1].clips.contains { clip in
+            guard clip.start < end, clip.start + clip.length > section.start, clip.muted != true,
+                  let pattern = project.patterns.first(where: { $0.id == clip.patternID }) else { return false }
+            return !pattern.drums.isEmpty && pattern.template == nil
+        }
     }
 
     // MARK: Split a part
@@ -293,11 +328,32 @@ public enum BackingEditor {
     // MARK: Next part
 
     public struct NextPart: Equatable, Sendable {
+        /// How the new part relates to the finished one.
+        public enum Variant: String, Equatable, Sendable {
+            /// The source's chords from its lift chord, denser.
+            case lift
+            /// New chords for the key (a chorus that is not the verse again), denser.
+            case newChords
+            /// A contrasting bridge: half as long, calmer, a soft pad.
+            case bridge
+        }
         /// The finished part the suggestion follows.
         public var sourceID: UUID
         /// English name of the part to make ("Chorus", "Verse 2", "Bridge"…).
         public var name: String
         public var energy: SectionEnergy
+        public var variant: Variant = .lift
+        public init(sourceID: UUID, name: String, energy: SectionEnergy, variant: Variant = .lift) {
+            self.sourceID = sourceID; self.name = name; self.energy = energy; self.variant = variant
+        }
+        /// The same suggestion as another variant (name and energy follow it).
+        public func with(_ variant: Variant) -> NextPart {
+            switch variant {
+            case .lift: NextPart(sourceID: sourceID, name: name, energy: energy, variant: .lift)
+            case .newChords: NextPart(sourceID: sourceID, name: name == "Bridge" || name == "Outro" ? "Chorus" : name, energy: .dense, variant: .newChords)
+            case .bridge: NextPart(sourceID: sourceID, name: "Bridge", energy: .calm, variant: .bridge)
+            }
+        }
     }
 
     /// A part counts as finished when chords cover all its bars and the drums play.
@@ -317,7 +373,8 @@ public enum BackingEditor {
         let name = project.sections[index].name.lowercased()
         let names = Set(project.sections.map { $0.name.lowercased() })
         if name.contains("chorus") || name.contains("припев") {
-            return NextPart(sourceID: sectionID, name: names.contains("bridge") ? "Outro" : "Bridge", energy: .calm)
+            let hasBridge = names.contains { $0.contains("bridge") || $0.contains("бридж") }
+            return NextPart(sourceID: sectionID, name: hasBridge ? "Outro" : "Bridge", energy: .calm)
         }
         if name.contains("bridge") || name.contains("бридж") { return NextPart(sourceID: sectionID, name: "Chorus", energy: .dense) }
         if name.contains("intro") || name.contains("вступ") { return NextPart(sourceID: sectionID, name: "Verse", energy: .normal) }
@@ -347,13 +404,34 @@ public enum BackingEditor {
         let source = project.sections[index]
         let slots = chordSlots(project, sectionID: source.id)
         try SectionEditing.duplicate(source.id, name: localizedName, in: &project)
-        let created = project.sections[index + 1]
-        if !slots.isEmpty, project.tracks[0].locked != true {
-            try writeChords(liftedChords(slots, keyRoot: project.keyRoot, minor: project.minor), sectionID: created.id, fill: true, in: &project)
+        var created = project.sections[index + 1]
+        if next.variant == .bridge, source.length >= 4 * barTicks {
+            project = try Arrangement.resized(project, sectionID: created.id, bars: max(2, source.length / barTicks / 2))
+            created = project.sections[index + 1]
+        }
+        if project.tracks[0].locked != true {
+            let diatonic = SongFormBrief.diatonic(keyRoot: project.keyRoot, minor: project.minor)
+            // Four chords across the part (a bar each in short parts, longer in long ones).
+            let beats = max(4, (created.length / barTicks * 4) / 4)
+            let chords: [ChordSlot]
+            switch next.variant {
+            case .lift: chords = slots.isEmpty ? [] : liftedChords(slots, keyRoot: project.keyRoot, minor: project.minor)
+            case .newChords:
+                // IV V vi I (or VI VII i i), started elsewhere when the verse already opens there.
+                var degrees = project.minor ? [5, 6, 0, 0] : [3, 4, 5, 0]
+                if let first = slots.first?.chord.root, diatonic[degrees[0]].root == first { degrees = project.minor ? [3, 6, 0, 0] : [5, 3, 4, 0] }
+                chords = degrees.map { ChordSlot(diatonic[$0], beats: beats) }
+            case .bridge:
+                let degrees = project.minor ? [3, 5, 2, 6] : [5, 3, 0, 4]
+                chords = degrees.map { ChordSlot(diatonic[$0], beats: beats) }
+            }
+            if !chords.isEmpty { try writeChords(chords, sectionID: created.id, fill: true, in: &project) }
         }
         project.sections[index + 1].color = source.color
         var backing = source.backing ?? SectionBacking()
         backing.energy = next.energy == .normal ? nil : next.energy
+        if next.variant == .bridge { backing.texture = .pad; backing.bass = .held }
+        else if next.energy == .dense, (backing.texture ?? .sustain) == .sustain || backing.texture == .pad { backing.texture = .pulse }
         project.sections[index + 1].backing = backing.stored
         try project.validate()
         return created.id

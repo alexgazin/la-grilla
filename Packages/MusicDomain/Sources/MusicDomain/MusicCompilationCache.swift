@@ -9,6 +9,8 @@ public struct MusicCompilationCache:Sendable {
     private struct TrackInput:Equatable,Sendable {
         let role:TrackRole
         let clips:[Clip]
+        /// Muted pads drop out of the compiled drums.
+        let mutedPads:[Int]?
     }
     private struct SectionInput:Equatable,Sendable {
         let start:Int,length:Int,transpose:Int?,backing:SectionBacking?
@@ -30,7 +32,7 @@ public struct MusicCompilationCache:Sendable {
 
         init(_ project:Project,range:Range<Int>){
             patterns=project.patterns
-            tracks=project.tracks.map{TrackInput(role:$0.role,clips:$0.clips)}
+            tracks=project.tracks.map{TrackInput(role:$0.role,clips:$0.clips,mutedPads:$0.mutedPads)}
             length=project.length;self.range=range
             bassOctave=project.bassOctave;bassGate=project.bassGate;sections=project.sections.map(SectionInput.init)
         }
@@ -44,7 +46,8 @@ public struct MusicCompilationCache:Sendable {
             for index in sections.indices where !sections[index].matches(project.sections[index]) { return false }
             for index in tracks.indices {
                 guard tracks[index].role==project.tracks[index].role,
-                      tracks[index].clips==project.tracks[index].clips else{return false}
+                      tracks[index].clips==project.tracks[index].clips,
+                      tracks[index].mutedPads==project.tracks[index].mutedPads else{return false}
             }
             return true
         }

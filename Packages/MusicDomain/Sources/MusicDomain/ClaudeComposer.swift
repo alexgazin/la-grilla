@@ -24,6 +24,12 @@ public enum ClaudeModelChoice: String, CaseIterable, Codable, Identifiable, Send
         }
     }
     public var effort: String { self == .fast ? "medium" : "low" }
+    /// US dollars per million cached input tokens read back.
+    public var cacheReadPerMillion: Double {
+        switch self { case .best: 0.20; case .balanced: 0.10; case .fast: 0.01 }
+    }
+    /// Server-side refusal fallbacks exist for Opus and Sonnet, not Haiku.
+    public var supportsFallbacks: Bool { self != .fast }
 }
 
 /// One Messages API request asking for JSON that matches a schema.
@@ -32,29 +38,34 @@ public enum ClaudeComposerRequest {
     public static let fallbackBeta = "server-side-fallback-2026-07-01"
 
     public static func body(model: ClaudeModelChoice, system: String, user: String, schema: [String: Any], maxTokens: Int = 12000) throws -> Data {
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": model.rawValue,
             "max_tokens": maxTokens,
             // The long, stable instructions are cached: repeat requests read them at a tenth of the price.
             "system": [["type": "text", "text": system, "cache_control": ["type": "ephemeral"]]],
             "messages": [["role": "user", "content": user]],
             "output_config": ["effort": model.effort, "format": ["type": "json_schema", "schema": schema]],
-            "fallbacks": "default",
         ]
+        if model.supportsFallbacks { body["fallbacks"] = "default" }
         return try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
     }
 }
 
 public struct ClaudeUsage: Equatable, Sendable {
+    /// Input tokens read normally (not from or into the cache).
     public var inputTokens: Int
     public var outputTokens: Int
     public var cacheReadTokens: Int
+    /// Input tokens written to the cache (billed at 1.25×).
+    public var cacheWriteTokens: Int = 0
     public var model: String
 
     /// Approximate cost in US dollars for this generation.
     public var dollars: Double {
-        let price = (ClaudeModelChoice(rawValue: model) ?? .best).pricePerMillion
-        return (Double(inputTokens) * price.input + Double(cacheReadTokens) * price.input * 0.1 + Double(outputTokens) * price.output) / 1_000_000
+        let choice = ClaudeModelChoice(rawValue: model) ?? .best
+        let price = choice.pricePerMillion
+        return (Double(inputTokens) * price.input + Double(cacheWriteTokens) * price.input * 1.25
+                + Double(cacheReadTokens) * choice.cacheReadPerMillion + Double(outputTokens) * price.output) / 1_000_000
     }
 }
 
@@ -81,9 +92,10 @@ public enum ClaudeComposerResponse {
         guard let text = blocks.last(where: { $0["type"] as? String == "text" })?["text"] as? String,
               let json = text.data(using: .utf8), !text.isEmpty else { throw ClaudeComposerError.noAnswer }
         let usage = object["usage"] as? [String: Any] ?? [:]
-        return (json, ClaudeUsage(inputTokens: (usage["input_tokens"] as? Int ?? 0) + (usage["cache_creation_input_tokens"] as? Int ?? 0),
+        return (json, ClaudeUsage(inputTokens: usage["input_tokens"] as? Int ?? 0,
                                   outputTokens: usage["output_tokens"] as? Int ?? 0,
                                   cacheReadTokens: usage["cache_read_input_tokens"] as? Int ?? 0,
+                                  cacheWriteTokens: usage["cache_creation_input_tokens"] as? Int ?? 0,
                                   model: object["model"] as? String ?? ClaudeModelChoice.best.rawValue))
     }
 

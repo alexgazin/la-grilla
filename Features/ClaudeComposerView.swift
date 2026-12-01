@@ -18,6 +18,10 @@ struct ClaudeComposerView: View {
     @State private var phase: Phase = .idle
     @State private var task: Task<Void, Never>?
     @State private var showSetup = false
+    /// "Not now" on the consent screen: the offline composer only, nothing leaves the iPhone.
+    @State private var offlineOnly = false
+    /// Read from the Keychain once, then after the settings sheet closes.
+    @State private var connected = false
 
     enum Phase {
         case idle
@@ -30,6 +34,7 @@ struct ClaudeComposerView: View {
     private var hasOwnMusic: Bool {
         let project = session.project
         if !(project.audioTracks ?? []).isEmpty { return true }
+        if project.sections.contains(where: { !($0.lyrics ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { return true }
         let melodyPatterns = Set(project.tracks.filter { $0.role == .melody }.flatMap(\.clips).map(\.patternID))
         return project.patterns.contains { melodyPatterns.contains($0.id) && !($0.notes ?? []).isEmpty }
     }
@@ -41,7 +46,7 @@ struct ClaudeComposerView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if !consented { consent } else { content }
+                if !consented && !offlineOnly { consent } else { content }
             }
             .navigationTitle("Compose with AI").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -50,13 +55,15 @@ struct ClaudeComposerView: View {
                     Button { showSetup = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("AI settings").accessibilityIdentifier("ai.settings")
                 }
             }
-            .sheet(isPresented: $showSetup, onDismiss: { settings = ClaudeSettings.load() }) {
+            .sheet(isPresented: $showSetup, onDismiss: { settings = ClaudeSettings.load(); refreshConnection() }) {
                 NavigationStack { Form { ClaudeSettingsSection() }.navigationTitle("AI composer (Claude)").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSetup = false } } } }
                     .presentationDetents([.medium, .large])
             }
         }
+        .modifier(SheetMessageAlert(session: session))
         .onAppear {
+            refreshConnection()
             locked = BackingBrief.lockingWrittenChords(session.project)
             keepKeyAndTempo = session.project.patterns.contains { !$0.chords.isEmpty }
             if hasOwnMusic, form == .free { form = .keep }
@@ -81,7 +88,7 @@ struct ClaudeComposerView: View {
                 Text("Templates and the offline composer work without this.").font(.caption).foregroundStyle(Color.muted)
                 Button { consented = true } label: { Text("Allow and continue").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.consent.allow")
-                Button { close() } label: { Text("Not now").frame(maxWidth: .infinity, minHeight: 44) }
+                Button { offlineOnly = true } label: { Text("Not now: use the offline composer").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("ai.consent.later")
             }.padding(20)
         }
@@ -98,7 +105,7 @@ struct ClaudeComposerView: View {
 
     private var request: some View {
         Form {
-            if !ClaudeTransport.isConfigured(settings) && !Self.fixture {
+            if !canUseClaude && !offlineOnly {
                 Section {
                     Button { showSetup = true } label: { Label("Connect Claude: add your key or the server", systemImage: "key") }.accessibilityIdentifier("ai.setup")
                     Text("Without a connection, the offline composer writes the plan on this iPhone.").font(.caption).foregroundStyle(Color.muted)
@@ -155,7 +162,7 @@ struct ClaudeComposerView: View {
                     Button("Cancel", role: .cancel) { task?.cancel(); phase = .idle }
                 } else {
                     Button { compose() } label: {
-                        Label(ClaudeTransport.isConfigured(settings) || Self.fixture ? "Compose" : "Compose offline", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44)
+                        Label(canUseClaude ? "Compose" : "Compose offline", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44)
                     }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.compose")
                 }
             } footer: {
@@ -165,7 +172,7 @@ struct ClaudeComposerView: View {
     }
 
     private var estimate: String {
-        guard ClaudeTransport.isConfigured(settings) else { return NSLocalizedString("Offline: free, rules-based.", comment: "AI composer") }
+        guard canUseClaude else { return NSLocalizedString("Offline: free, rules-based.", comment: "AI composer") }
         let price = settings.model.pricePerMillion
         let dollars = (4500 * price.input + 2500 * price.output) / 1_000_000
         return String(format: NSLocalizedString("%@ · about $%.3f per generation", comment: "AI composer"), NSLocalizedString(settings.model.title, comment: "AI model"), dollars)
@@ -176,7 +183,7 @@ struct ClaudeComposerView: View {
             Section {
                 Text(verbatim: explanation).font(.subheadline).accessibilityIdentifier("ai.explanation")
                 if let usage {
-                    Text(String(format: NSLocalizedString("Cost: about $%.3f (%d in, %d out tokens)", comment: "AI composer"), usage.dollars, usage.inputTokens + usage.cacheReadTokens, usage.outputTokens))
+                    Text(String(format: NSLocalizedString("Cost: about $%.3f (%d in, %d out tokens)", comment: "AI composer"), usage.dollars, usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens, usage.outputTokens))
                         .font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
                 } else {
                     Text("Offline plan: free.").font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
@@ -220,13 +227,17 @@ struct ClaudeComposerView: View {
     /// UI tests answer with a canned Claude response, so no network or key is used.
     static var fixture: Bool { ProcessInfo.processInfo.arguments.contains("--ai-fixture") }
 
+    /// Claude is reachable and allowed (consent given, key or server set, or the test fixture).
+    private var canUseClaude: Bool { !offlineOnly && consented && (connected || Self.fixture) }
+    private func refreshConnection() { connected = ClaudeTransport.isConfigured(ClaudeSettings.load()) }
+
     private func toggle(_ genre: BeatPreset.Genre) {
         if let index = genres.firstIndex(of: genre) { genres.remove(at: index) } else { genres = Array((genres + [genre]).suffix(2)) }
     }
 
     private func compose() {
         let brief = brief, snapshot = session.project, settings = settings
-        guard ClaudeTransport.isConfigured(settings) || Self.fixture else { composeOffline(); return }
+        guard canUseClaude else { composeOffline(); return }
         phase = .working
         task?.cancel()
         task = Task { @MainActor in

@@ -45,13 +45,15 @@ struct BackingSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("backing.done") }
             }
         }
+        .modifier(SheetMessageAlert(session: session))
         .presentationDetents([.medium, .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         .onAppear {
             page = session.backingPage
             if session.backingBars != nil { rhythmScope = 1 }
-            if page == .chords { cursor = firstEmptyBeat }
+            placeCursor()
         }
+        .onChange(of: page) { _, value in if value == .chords { placeCursor() } }
         .onChange(of: session.section.id) { _, _ in cursor = firstEmptyBeat; session.backingBars = nil; if rhythmScope == 1 { rhythmScope = 0 } }
     }
 
@@ -141,6 +143,11 @@ struct BackingSheet: View {
 
     // MARK: Chords by bars
 
+    /// The chords cursor starts at the picked bars, else at the first silent beat.
+    private func placeCursor() {
+        if let bars = session.backingBars { cursor = min(partBeats - 1, bars.lowerBound * 4) } else { cursor = firstEmptyBeat }
+    }
+
     private var firstEmptyBeat: Int {
         BackingEditor.chordTimeline(session.project, sectionID: session.section.id).first { $0.chord == nil }?.beat ?? 0
     }
@@ -223,11 +230,12 @@ struct BackingSheet: View {
     }
 
     private func write(_ chord: Chord) {
-        guard cursor < partBeats else { session.message = NSLocalizedString("This part is full. Pick a slot to replace it, or go to the next part.", comment: "Backing"); return }
-        let id = part.id, at = cursor, beats = chordBeats
+        // A full part says so under the chords; pick a slot to replace.
+        guard cursor < partBeats else { Luz.Haptics.warning(); return }
+        let id = part.id, at = cursor, beats = chordBeats, before = session.project.revision
         var next = at
         session.edit { song in next = try BackingEditor.setChord(chord, atBeat: at, beats: beats, sectionID: id, in: &song) }
-        guard session.message == nil else { return }
+        guard session.project.revision != before else { return }
         session.previewHold(chord: chord)
         Task { @MainActor in try? await Task.sleep(for: .milliseconds(350)); session.endHold() }
         if autoAdvance { cursor = next }
@@ -251,7 +259,8 @@ struct BackingSheet: View {
         let bpm = session.project.bpm
         return BeatPreset.library
             .filter { genre == nil || $0.genre == genre }
-            .filter { !fitsTempo || RulesBackingComposer.fit($0.bpm, bpm) <= 12 }
+            // A chosen style shows all its beats (closest tempo first); "Fits" narrows the full list.
+            .filter { genre != nil || !fitsTempo || RulesBackingComposer.fit($0.bpm, bpm) <= 12 }
             .sorted { RulesBackingComposer.fit($0.bpm, bpm) < RulesBackingComposer.fit($1.bpm, bpm) }
     }
 
@@ -302,12 +311,8 @@ struct BackingSheet: View {
         default: spans = [.init(sectionID: part.id)]
         }
         Luz.Haptics.selection()
-        if spans.count == 1, let span = spans.first {
-            busy = useKit
-            Task { @MainActor in await session.applyRhythm(preset, span: span, useKit: useKit); busy = false }
-        } else {
-            session.edit { song in for span in spans { try BackingEditor.placeRhythm(preset, at: span, in: &song) } }
-        }
+        busy = useKit
+        Task { @MainActor in await session.applyRhythm(preset, spans: spans, useKit: useKit); busy = false }
     }
 
     // MARK: Bass and texture
@@ -335,17 +340,17 @@ struct BackingSheet: View {
     private var scopeIDs: [UUID] { partScope == 1 ? session.project.sections.map(\.id) : [part.id] }
 
     private func setBass(_ style: BassStyle) {
-        let ids = scopeIDs
+        let ids = scopeIDs, before = session.project.revision
         Luz.Haptics.selection()
         session.edit { song in try BackingEditor.update(ids, in: &song) { $0.bass = style } }
-        if session.message == nil { session.startListening(part.id) }
+        if session.project.revision != before { session.startListening(part.id) }
     }
 
     private func setTexture(_ texture: ChordTexture) {
-        let ids = scopeIDs
+        let ids = scopeIDs, before = session.project.revision
         Luz.Haptics.selection()
         session.edit { song in try BackingEditor.update(ids, in: &song) { $0.texture = texture == .sustain ? nil : texture } }
-        if session.message == nil { session.startListening(part.id) }
+        if session.project.revision != before { session.startListening(part.id) }
     }
 }
 

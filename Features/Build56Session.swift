@@ -17,19 +17,19 @@ extension Session {
         switch action {
         case .repeatBars(let id, let source, let bars):
             edit { try BackingEditor.repeatBars(sectionID: id, source: source, toBars: bars, in: &$0) }
-            if message == nil { showToast(String(format: NSLocalizedString("Repeated to %d bars", comment: "Hint result"), bars)) }
         case .placeRhythm(let id, let presetID):
             guard let preset = BeatPreset.preset(presetID) else { return }
+            let before = project.revision
             edit { try BackingEditor.placeRhythm(preset, at: .init(sectionID: id), in: &$0) }
-            if message == nil { showToast(NSLocalizedString("Beat added", comment: "Hint result")); startListening(id) }
+            if project.revision != before { startListening(id) }
         case .openBacking(let id, let page):
             openBacking(id, page: page)
         case .writeChords(let id, let slots):
             edit { try BackingEditor.writeChords(slots, sectionID: id, fill: true, in: &$0) }
-            if message == nil { showToast(NSLocalizedString("Chords added", comment: "Hint result")) }
         case .setBacking(let id, let backing):
+            let before = project.revision
             edit { song in try BackingEditor.update([id], in: &song) { $0 = backing } }
-            if message == nil { startListening(id) }
+            if project.revision != before { startListening(id) }
         case .makeNextPart(let next):
             var created: UUID?
             edit { created = try BackingEditor.makeNextPart(next, localizedName: NSLocalizedString(next.name, comment: "Section name"), in: &$0) }
@@ -39,8 +39,9 @@ extension Session {
                 showToast(String(format: NSLocalizedString("%@ added", comment: "Hint result"), part.name))
             }
         case .addOutro:
+            let before = project.revision
             edit { try HintEngine.addOutro(NSLocalizedString("Outro", comment: "Section name"), in: &$0) }
-            if message == nil, let last = project.sections.last { select(last) }
+            if project.revision != before, let last = project.sections.last { select(last) }
         case .export(let midi):
             quickExport(midi ? .midi : .wav)
         case .compose:
@@ -66,24 +67,26 @@ extension Session {
         showToast(NSLocalizedString("Exporting…", comment: "Quick export"))
     }
 
-    /// Puts a ready beat on a part or some of its bars. With `useKit`, the beat's own drum sounds
-    /// replace the song's kit (the drum track has one kit for the whole song).
-    func applyRhythm(_ preset: BeatPreset, span: BackingEditor.BarSpan, useKit: Bool) async {
+    /// Puts a ready beat on parts or some of their bars. With `useKit`, the beat's own drum
+    /// sounds replace the song's kit (the drum track has one kit for the whole song).
+    func applyRhythm(_ preset: BeatPreset, spans: [BackingEditor.BarSpan], useKit: Bool) async {
+        guard let first = spans.first else { return }
         guard useKit else {
-            edit { try BackingEditor.placeRhythm(preset, at: span, in: &$0) }
-            if message == nil { startListening(span.sectionID) }
+            let before = project.revision
+            edit { song in for span in spans { try BackingEditor.placeRhythm(preset, at: span, in: &song) } }
+            if project.revision != before { startListening(first.sectionID) }
             return
         }
         let id = project.id, revision = project.revision
         do {
             let kit = try await Task.detached(priority: .userInitiated) { try PaletteEngine.kit(preset.kit) }.value
             var candidate = project
-            try BackingEditor.placeRhythm(preset, at: span, in: &candidate)
+            for span in spans { try BackingEditor.placeRhythm(preset, at: span, in: &candidate) }
             candidate.tracks[1].padSamples = Dictionary(uniqueKeysWithValues: kit.map { ($0.pad, $0.asset) })
             candidate.tracks[1].padEdits = nil
             candidate.tracks[1].mutedPads = nil
             try await applyPalette(candidate, kit: kit, projectID: id, revision: revision)
-            startListening(span.sectionID)
+            startListening(first.sectionID)
         } catch { message = error.localizedDescription }
     }
 }
@@ -98,19 +101,25 @@ struct HintRail: View {
     @State private var notNow: Set<String> = []
     @State private var drag: CGFloat = 0
     @State private var settledRevision = -1
+    /// After an accepted hint: "Done · Undo" for four seconds.
+    @State private var done: Int?
+    /// UI tests see hints only when they ask for them, so older tests keep their layout.
+    private static let shown = !ProcessInfo.processInfo.arguments.contains("--uitesting") || ProcessInfo.processInfo.arguments.contains("--hints")
 
     private var dismissed: Set<String> { Set(dismissedStore.split(separator: "|").map(String.init)).union(notNow) }
     private var blocked: Bool { session.recording || session.armed || session.performance.contextActive || session.sheet != nil }
     private var chip: HintChip? {
-        guard !hintsOff, !blocked, settledRevision == session.project.revision else { return nil }
+        guard Self.shown, !hintsOff, !blocked, settledRevision == session.project.revision else { return nil }
         return HintEngine.next(session.project, sectionID: session.section.id, dismissed: dismissed, exported: session.exportedThisSession)
     }
 
     var body: some View {
         Group {
-            if let chip { chipView(chip).transition(.move(edge: .bottom).combined(with: .opacity)) }
+            if done != nil { doneView.transition(.opacity) }
+            else if let chip { chipView(chip).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
         .animation(Luz.Motion.snap, value: chip?.id)
+        .animation(Luz.Motion.snap, value: done)
         // Wait for the edit to settle so a chip never flickers during a gesture.
         .task(id: session.project.revision) {
             try? await Task.sleep(for: .milliseconds(800))
@@ -130,6 +139,21 @@ struct HintRail: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("hint.chip")
             .accessibilityValue(Text(verbatim: chip.kind))
+    }
+
+    private var doneView: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.mint).accessibilityHidden(true)
+            Text("Done").font(.system(.footnote, weight: .semibold)).foregroundStyle(Color.studioText)
+            Spacer(minLength: 0)
+            Button { session.undo(); done = nil } label: {
+                Label("Undo", systemImage: "arrow.uturn.backward").font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 34)
+                    .foregroundStyle(Color.mint).background(Capsule().fill(Color.mint.opacity(0.12)))
+            }.buttonStyle(.plain).accessibilityIdentifier("hint.undo")
+        }
+        .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 6)
+        .background(chipShape.fill(Color.raised))
+        .accessibilityElement(children: .contain).accessibilityIdentifier("hint.done")
     }
 
     private var chipShape: RoundedRectangle { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous) }
@@ -197,11 +221,32 @@ struct HintRail: View {
     private func act(_ action: HintChip.Action, chip: HintChip) {
         Luz.Haptics.selection()
         if case .dismiss = action { putAway(chip); return }
+        let before = session.project.revision
         session.perform(action)
+        guard session.project.revision != before else { return }
+        let mark = session.project.revision
+        done = mark
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            if done == mark { done = nil }
+        }
     }
     private func putAway(_ chip: HintChip) { withAnimation(Luz.Motion.snap) { _ = notNow.insert(chip.id) } }
     private func remember(_ kind: String) {
         var set = Set(dismissedStore.split(separator: "|").map(String.init)); set.insert(kind)
         dismissedStore = set.sorted().joined(separator: "|")
+    }
+}
+
+/// 56 · Messages raised while a sheet is up are shown in the sheet (the studio's own alert
+/// cannot appear over a sheet).
+struct SheetMessageAlert: ViewModifier {
+    @Bindable var session: Session
+    func body(content: Content) -> some View {
+        content.alert("La Grilla", isPresented: Binding(get: { session.message != nil }, set: { if !$0 { session.message = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(LocalizedStringKey(session.message ?? ""))
+        }
     }
 }

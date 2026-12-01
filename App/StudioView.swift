@@ -166,7 +166,16 @@ struct StudioView: View {
         }.contextMenu{historyMenu}
         IconButton(symbol:"magnifyingglass",label:"Search actions"){session.sheet = .commands}.keyboardShortcut("k",modifiers:.command).accessibilityIdentifier("commands.open")
         IconButton(symbol:"square.and.arrow.up",label:"Export"){session.finishTake();session.exportTake=nil;session.sheet = .export}.luzZoomSource(Session.Sheet.export,in:sheetZoom).accessibilityIdentifier("export.open")
+            .contextMenu{quickExportMenu}
     }.padding(.horizontal,8).frame(minHeight:58).background(Color.panel)}
+    /// 56 · Touch and hold Export: the common files go straight to the share sheet.
+    @ViewBuilder private var quickExportMenu:some View {
+        Button("Song as MIDI",systemImage:"pianokeys"){session.finishTake();session.quickExport(.midi)}
+        Button("Song as WAV",systemImage:"waveform"){session.finishTake();session.quickExport(.wav)}
+        Button("This part as WAV",systemImage:"rectangle.split.3x1"){session.finishTake();session.quickExport(.wav,range:session.section.start..<session.section.start+session.section.length)}
+        Button("For Ableton and other DAWs",systemImage:"square.stack.3d.up"){session.finishTake();session.quickExport(.dawproject)}
+        Button("More…",systemImage:"ellipsis"){session.finishTake();session.exportTake=nil;session.sheet = .export}
+    }
     private var compactSidebar:some View {VStack(spacing:4){
         Button{session.togglePlay()}label:{Image(systemName:session.audio.playing ? "stop.fill":"play.fill").font(.title2.weight(.semibold)).contentTransition(.symbolEffect(.replace))}.buttonStyle(TransportKeyStyle(isOn:session.audio.playing,diameter:52)).accessibilityLabel(session.audio.playing ? "Stop":"Play")
         HStack(spacing:0){IconButton(symbol:"backward.end.fill",label:"Return to start"){session.rewind()};IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record){session.record()}.disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)}
@@ -242,13 +251,7 @@ struct StudioView: View {
         IconButton(symbol:"square.and.arrow.up",label:"Export"){session.finishTake();session.exportTake=nil;session.sheet = .export}
             .background(Color.raised,in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous)).luzZoomSource(Session.Sheet.export,in:sheetZoom).accessibilityIdentifier("export.open")
             // 56 · Touch and hold Export: the common files go straight to the share sheet.
-            .contextMenu{
-                Button("Song as MIDI",systemImage:"pianokeys"){session.finishTake();session.quickExport(.midi)}
-                Button("Song as WAV",systemImage:"waveform"){session.finishTake();session.quickExport(.wav)}
-                Button("This part as WAV",systemImage:"rectangle.split.3x1"){session.finishTake();session.quickExport(.wav,range:session.section.start..<session.section.start+session.section.length)}
-                Button("For Ableton and other DAWs",systemImage:"square.stack.3d.up"){session.finishTake();session.quickExport(.dawproject)}
-                Button("More…",systemImage:"ellipsis"){session.finishTake();session.exportTake=nil;session.sheet = .export}
-            }
+            .contextMenu{quickExportMenu}
     }
     /// U14 · In one-hand mode the projects, Undo/Redo, search and export buttons sit above the transport.
     private var oneHandBar:some View{

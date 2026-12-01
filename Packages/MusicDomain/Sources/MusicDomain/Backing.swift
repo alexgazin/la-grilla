@@ -118,8 +118,11 @@ public enum BackingRender {
     static func section(at tick: Int, in sections: [Section]) -> Section? {
         sections.first { $0.start <= tick && tick < $0.start + $0.length }
     }
+    /// The choices that change the sound at a tick (the rhythm label does not, so a held chord
+    /// is not struck again where only the label differs).
     static func backing(at tick: Int, in sections: [Section]) -> SectionBacking {
-        section(at: tick, in: sections)?.backing ?? SectionBacking()
+        guard let backing = section(at: tick, in: sections)?.backing else { return SectionBacking() }
+        return SectionBacking(texture: backing.texture, bass: backing.bass, energy: backing.energy)
     }
 
     /// Splits [start, end) at bar lines and groups bars whose `key` is equal.

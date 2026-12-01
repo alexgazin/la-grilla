@@ -439,3 +439,24 @@ struct BarRangeTests {
         #expect(throws: BackingEditor.BackingError.self) { try BackingEditor.repeatRange(startBar: 0, bars: 1, times: 2, in: &project) }
     }
 }
+
+struct NextPartVariantTests {
+    @Test func chorusWithNewChordsAndAHalfLengthBridge() throws {
+        var project = Project(name: "Song", bars: 8)
+        project.patterns[0].chords = [ChordEvent(tick: 0, duration: 4 * barTicks, chord: Chord(root: 0)), ChordEvent(tick: 4 * barTicks, duration: 4 * barTicks, chord: Chord(root: 7))]
+        project.patterns[1].drums = [DrumEvent(tick: 0, pad: 0)]
+        let verse = project.sections[0].id
+        let next = try #require(BackingEditor.nextPart(project, after: verse))
+        let chip = try #require(HintEngine.candidates(project, sectionID: verse).first { $0.kind == "next-part" })
+        #expect(chip.options.count == 4, "Chorus ↑, New chords, Bridge ↓, Stay")
+        var withChorus = project
+        let chorus = try BackingEditor.makeNextPart(next.with(.newChords), localizedName: "Chorus", in: &withChorus)
+        #expect(BackingEditor.chordSlots(withChorus, sectionID: chorus).prefix(4).map(\.chord.root) == [5, 7, 9, 0], "IV V vi I")
+        #expect(withChorus.sections[1].backing?.energy == .dense && withChorus.sections[1].backing?.texture == .pulse)
+        var withBridge = project
+        let bridge = try BackingEditor.makeNextPart(next.with(.bridge), localizedName: "Bridge", in: &withBridge)
+        #expect(withBridge.sections[1].length == 4 * barTicks, "Half as long")
+        #expect(withBridge.sections[1].backing == SectionBacking(texture: .pad, bass: .held, energy: .calm))
+        #expect(BackingEditor.chordSlots(withBridge, sectionID: bridge).first?.chord.root == 9, "Starts on vi")
+    }
+}

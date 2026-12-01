@@ -211,11 +211,13 @@ struct GridPlayhead: View {
     let audio: AudioController
     let barWidth: CGFloat
     let height: CGFloat
+    /// 56 · Extra space above the ruler (the parts band in the chords view).
+    var top: CGFloat = 0
     var body: some View {
         let x = CGFloat(audio.tick) / CGFloat(barTicks) * barWidth
         ZStack(alignment: .topLeading) {
-            Rectangle().fill(Color.mint).frame(width: 2, height: height).offset(x: x, y: 28)
-            Image(systemName: "triangle.fill").font(StudioTypography.index).rotationEffect(.degrees(180)).foregroundStyle(Color.mint).offset(x: x - 4, y: 18)
+            Rectangle().fill(Color.mint).frame(width: 2, height: height).offset(x: x, y: 28 + top)
+            Image(systemName: "triangle.fill").font(StudioTypography.index).rotationEffect(.degrees(180)).foregroundStyle(Color.mint).offset(x: x - 4, y: 18 + top)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

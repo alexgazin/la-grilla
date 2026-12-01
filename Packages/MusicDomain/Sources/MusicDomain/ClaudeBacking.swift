@@ -238,7 +238,9 @@ public enum ClaudeBacking {
         for (part, index) in zip(parts, targets) where index < result.sections.count {
             let section = result.sections[index]
             let existing = BackingEditor.chordSlots(result, sectionID: section.id)
-            let keep = brief.form == .keep && brief.lockedSections.contains(section.id) && !existing.isEmpty
+            let locked = result.tracks[0].locked == true
+            let keep = (brief.form == .keep && brief.lockedSections.contains(section.id) && !existing.isEmpty) || locked
+            if locked && index == targets.first { repairs.append(NSLocalizedString("The chords track is locked, so the chords stay as they are.", comment: "AI repair")) }
             if !keep {
                 var slots: [BackingEditor.ChordSlot] = []
                 for step in part.chords.prefix(64) {
@@ -258,7 +260,10 @@ public enum ClaudeBacking {
             }
             var rhythmTitle = ""
             if let preset = BeatPreset.library.first(where: { $0.id == part.rhythm }) {
-                if result.tracks[1].locked != true { try BackingEditor.placeRhythm(preset, at: .init(sectionID: section.id), in: &result); rhythmTitle = preset.title }
+                // Drums you played or programmed stay; only empty parts and template beats change.
+                if BackingEditor.hasHandMadeDrums(result, sectionID: section.id) {
+                    repairs.append(String(format: NSLocalizedString("%@: your own drums were kept.", comment: "AI repair"), section.name))
+                } else if result.tracks[1].locked != true { try BackingEditor.placeRhythm(preset, at: .init(sectionID: section.id), in: &result); rhythmTitle = preset.title }
             } else if part.rhythm != "none" {
                 repairs.append(String(format: NSLocalizedString("%@: unknown beat, the drums stay as they are.", comment: "AI repair"), section.name))
             }

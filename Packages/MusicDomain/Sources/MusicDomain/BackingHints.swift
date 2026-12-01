@@ -15,7 +15,7 @@ public enum RulesBackingComposer {
             (.house, ["house", "хаус"]), (.techno, ["techno", "техно"]), (.jazz, ["jazz", "джаз", "bossa", "босса"]),
             (.funk, ["funk", "фанк", "disco", "диско"]), (.rnb, ["r&b", "rnb", "соул", "soul"]), (.pop, ["pop", "поп"]),
             (.rock, ["rock", "рок"]), (.trap, ["trap", "трэп", "треп"]), (.reggaeton, ["reggaeton", "реггетон"]),
-            (.afro, ["afro", "афро"]), (.synthwave, ["synthwave", "синтвейв", "80"]), (.dnb, ["drum and bass", "dnb", "драм"]),
+            (.afro, ["afro", "афро"]), (.synthwave, ["synthwave", "синтвейв", "80s", "80-х", "восьмидесят"]), (.dnb, ["drum and bass", "dnb", "драм"]),
             (.world, ["world", "этно", "ethnic"]), (.boomBap, ["boom bap", "бум бэп", "hip-hop", "хип-хоп", "hip hop"]),
         ]
         for (genre, keys) in words where keys.contains(where: { text.contains($0) }) { return genre }
@@ -155,7 +155,7 @@ public enum HintEngine {
             if lead == 1 {
                 chips.append(HintChip(id: "repeat-bar-\(id)", kind: "repeat-bar", symbol: "repeat", text: t("Repeat bar 1"),
                                       options: [.init(title: t("4 bars"), action: .repeatBars(sectionID: id, source: 1, toBars: max(4, min(bars, 4)))),
-                                                .init(title: bars > 4 ? t("All %d bars", bars) : t("8 bars"), action: .repeatBars(sectionID: id, source: 1, toBars: max(bars, 8)))]))
+                                                .init(title: bars > 4 ? t("All %d bars", bars) : t("8 bars"), action: .repeatBars(sectionID: id, source: 1, toBars: bars > 4 ? bars : 8))]))
             } else {
                 chips.append(HintChip(id: "fill-part-\(id)", kind: "fill-part", symbol: "repeat", text: t("Fill %@ with bars 1–%d", name, lead),
                                       options: [.init(title: t("Fill"), action: .repeatBars(sectionID: id, source: lead, toBars: bars))]))
@@ -191,8 +191,13 @@ public enum HintEngine {
         // T6 · what comes next
         if bars >= 4, let next = BackingEditor.nextPart(project, after: id) {
             let up = next.energy == .dense ? "↑" : next.energy == .calm ? "↓" : "→"
-            chips.append(HintChip(id: "next-part-\(id)", kind: "next-part", symbol: "arrow.right.circle", text: t("%@ is ready. Next?", name),
-                                  options: [.init(title: NSLocalizedString(next.name, comment: "Section name") + " " + up, action: .makeNextPart(next)), .init(title: t("Stay"), action: .dismiss)]))
+            var options: [HintChip.Option] = [.init(title: NSLocalizedString(next.name, comment: "Section name") + " " + up, action: .makeNextPart(next))]
+            if next.name == "Chorus" {
+                options.append(.init(title: t("New chords"), action: .makeNextPart(next.with(.newChords))))
+                options.append(.init(title: NSLocalizedString("Bridge", comment: "Section name") + " ↓", action: .makeNextPart(next.with(.bridge))))
+            }
+            options.append(.init(title: t("Stay"), action: .dismiss))
+            chips.append(HintChip(id: "next-part-\(id)", kind: "next-part", symbol: "arrow.right.circle", text: t("%@ is ready. Next?", name), options: options))
         }
         // T7 · a chorus as busy as the verse
         if RulesBackingComposer.role(of: name) == .chorus, (section.backing?.resolvedEnergy ?? .normal) != .dense,
