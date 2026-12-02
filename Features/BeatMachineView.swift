@@ -72,8 +72,7 @@ struct BeatMachineView: View {
     private var preset: BeatPreset? { BeatPreset.preset(draft.presetID) }
 
     private var display: some View {
-        let hues = (preset?.genre ?? genre).hues
-        return VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(LocalizedStringKey(preset?.title ?? "Your beat")).font(.title2.weight(.bold)).foregroundStyle(.white)
@@ -110,13 +109,7 @@ struct BeatMachineView: View {
         }
         .padding(16)
         .background {
-            RoundedRectangle(cornerRadius: Luz.Radius.card + 4, style: .continuous)
-                .fill(LinearGradient(colors: [Color(hue: hues.0, saturation: 0.75, brightness: 0.55), Color(hue: hues.1, saturation: 0.8, brightness: 0.3)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: (preset?.genre ?? genre).symbol).font(.system(size: 92, weight: .bold)).foregroundStyle(.white.opacity(0.08))
-                        .offset(x: 10, y: -8).accessibilityHidden(true)
-                }
+            GenreBackdrop(genre: preset?.genre ?? genre)
                 .clipShape(RoundedRectangle(cornerRadius: Luz.Radius.card + 4, style: .continuous))
         }
         .animation(reduceMotion ? nil : Luz.Motion.morph, value: draft.presetID)
@@ -602,41 +595,52 @@ struct BeatMachineView: View {
 
 // MARK: - Graphics
 
-/// Genre artwork: a gradient tile with the genre's symbol and soft rings.
+/// Genre artwork: the genre's cover (`genre-<id>` in the asset catalog), else a flat tile.
 private struct GenreArt: View {
     let genre: BeatPreset.Genre
     let selected: Bool
+
+    /// The cover's asset name, or nil while the catalog has none for this genre.
+    static func asset(_ genre: BeatPreset.Genre) -> String? {
+        let name = "genre-" + genre.rawValue
+        return UIImage(named: name) == nil ? nil : name
+    }
+
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         VStack(spacing: 6) {
-            ZStack {
-                // A cover from the asset catalog when the app has one, else the drawn tile.
-                if let cover = UIImage(named: "genre-" + genre.rawValue) {
-                    Image(uiImage: cover).resizable().scaledToFill()
-                        .frame(width: 76, height: 76)
-                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                } else {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(LinearGradient(colors: [Color(hue: genre.hues.0, saturation: 0.7, brightness: 0.85), Color(hue: genre.hues.1, saturation: 0.85, brightness: 0.4)],
-                                         startPoint: .topLeading, endPoint: .bottomTrailing))
-                Canvas { context, size in
-                    for ring in 1...3 {
-                        let radius = size.width * 0.22 * Double(ring)
-                        let rect = CGRect(x: size.width * 0.78 - radius, y: size.height * 0.82 - radius, width: radius * 2, height: radius * 2)
-                        context.stroke(Path(ellipseIn: rect), with: .color(.white.opacity(0.13)), lineWidth: 1.5)
-                    }
-                }
-                Image(systemName: genre.symbol).font(.system(size: 28, weight: .bold)).foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
-                }
-            }
-            .frame(width: 76, height: 76)
-            .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(selected ? Color.mint : .clear, lineWidth: 3) }
-            .scaleEffect(selected ? 1.04 : 1)
-            .shadow(color: selected ? Color(hue: genre.hues.0, saturation: 0.8, brightness: 0.9).opacity(0.5) : .clear, radius: 10)
+            cover
+                .frame(width: 76, height: 76)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(selected ? Color.mint : .clear, lineWidth: 3) }
+                .scaleEffect(selected ? 1.04 : 1)
             Text(LocalizedStringKey(genre.title)).font(.caption.weight(.semibold)).foregroundStyle(selected ? Color.studioText : Color.muted)
                 .lineLimit(1).frame(width: 84)
         }
         .animation(Luz.Motion.snap, value: selected)
+    }
+
+    @ViewBuilder private var cover: some View {
+        if let name = Self.asset(genre) {
+            Image(name).resizable().scaledToFill().accessibilityHidden(true)
+        } else {
+            Color.raised
+        }
+    }
+}
+
+/// The beat machine's header behind its white type: the genre's cover dimmed on graphite, or the
+/// graphite alone while the catalog has no cover.
+private struct GenreBackdrop: View {
+    let genre: BeatPreset.Genre
+
+    var body: some View {
+        ArtPlate.graphite
+            .overlay {
+                if let name = GenreArt.asset(genre) { Image(name).resizable().scaledToFill().opacity(0.45) }
+            }
+            .clipped()
+            .accessibilityHidden(true)
     }
 }
 
@@ -827,45 +831,39 @@ private struct BeatLights: View {
     }
 }
 
-/// Artwork for an instrument: the photo for recorded and modelled ones, a drawn tile for synths.
+/// Artwork for an instrument: the photo for recorded and modelled ones, the family's art for
+/// synths (bass, lead, keys, pad), else a flat tile. Decorative: rows name the instrument.
 struct InstrumentArtwork: View {
     let instrument: FactoryInstrument
+
+    private var asset: String { instrument.synth.map { synth in Self.asset(synth.family) } ?? instrument.artwork }
+
     var body: some View {
-        if let synth = instrument.synth {
-            let hue = Self.hue(synth.family), symbol = Self.symbol(synth.family)
-            ZStack {
-                LinearGradient(colors: [Color(hue: hue, saturation: 0.65, brightness: 0.75), Color(hue: hue + 0.08, saturation: 0.8, brightness: 0.3)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                Image(systemName: symbol).font(.system(size: 22, weight: .bold)).foregroundStyle(.white.opacity(0.9))
-            }
-            .accessibilityHidden(true)
-        } else {
-            Image(instrument.artwork).resizable().scaledToFill()
+        Group {
+            if UIImage(named: asset) != nil { Image(asset).resizable().scaledToFill() } else { Color.raised }
         }
+        .accessibilityHidden(true)
     }
-    private static func hue(_ family: FactorySynth.Family) -> Double {
-        switch family { case .bass: 0.47; case .lead: 0.83; case .keys: 0.12; case .pad: 0.62 }
-    }
-    private static func symbol(_ family: FactorySynth.Family) -> String {
-        switch family { case .bass: "waveform.path"; case .lead: "bolt.horizontal.fill"; case .keys: "pianokeys"; case .pad: "cloud.fill" }
+
+    /// Every on-device synth belongs to one of four families (`FactorySynth.family`).
+    static func asset(_ family: FactorySynth.Family) -> String {
+        switch family {
+        case .bass: "instrument-synth-bass"
+        case .lead: "instrument-synth-lead"
+        case .keys: "instrument-synth-keys"
+        case .pad: "instrument-synth-pad"
+        }
     }
 }
 
-/// The Jam screen's way into the beat machine: a lit strip with the count of ready beats.
+/// The Jam screen's way into the beat machine: a graphite strip with the machine's art and the
+/// count of ready beats.
 struct BeatMachineEntry: View {
     let open: () -> Void
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                HStack(spacing: 3) {
-                    ForEach(0..<4, id: \.self) { column in
-                        VStack(spacing: 3) {
-                            ForEach(0..<3, id: \.self) { row in
-                                RoundedRectangle(cornerRadius: 2).fill(Color.white.opacity((column + row) % 3 == 0 ? 0.95 : 0.35)).frame(width: 7, height: 7)
-                            }
-                        }
-                    }
-                }
+                machineArt
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Beat machine").font(.headline).foregroundStyle(.white)
                     Text(String(format: NSLocalizedString("%lld ready beats · %lld kits · 808", comment: "Beat machine entry"), BeatPreset.library.count, FactoryDrumKit.allCases.count))
@@ -875,11 +873,19 @@ struct BeatMachineEntry: View {
                 Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).foregroundStyle(.white.opacity(0.8))
             }
             .padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 56)
-            .background(LinearGradient(colors: [Color(hue: 0.98, saturation: 0.7, brightness: 0.6), Color(hue: 0.75, saturation: 0.75, brightness: 0.45)],
-                                       startPoint: .leading, endPoint: .trailing),
-                        in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
+            .background(ArtPlate.graphite, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
         }
         .buttonStyle(StudioQuietButtonStyle(radius: Luz.Radius.card))
         .accessibilityIdentifier("jam.beat-machine")
+    }
+
+    /// `genre-machine` from the asset catalog, else a flat tile; decorative.
+    private var machineArt: some View {
+        Group {
+            if UIImage(named: "genre-machine") != nil { Image("genre-machine").resizable().scaledToFill() } else { Color.white.opacity(0.12) }
+        }
+        .frame(width: 40, height: 40)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityHidden(true)
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import MusicDomain
 
 // MARK: - 1 · Handpan map
@@ -510,6 +511,9 @@ struct StyleMemoryView: View {
                 }
             }
             if profile.songs == 0 {
+                if ArtPlate.exists("memory-style") {
+                    ArtPlate(asset: "memory-style", height: 120).listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                }
                 Text("Nothing yet. Apply a backing or a few edits and your usual choices show up here.").font(.footnote).foregroundStyle(Color.muted)
             } else {
                 Button("Forget everything", role: .destructive) { StyleMemoryStore.shared.clear(); profile = StyleMemoryStore.shared.profile }
@@ -529,15 +533,25 @@ extension AIConsent {
 }
 
 /// 57 · A generated illustration on a graphite plate; decorative, hidden from VoiceOver.
+/// 58: `hero` is the edge-to-edge cover of What's New: square corners, under the glass toolbar.
 struct ArtPlate: View {
     let asset: String
     var height: CGFloat = 140
+    var hero = false
+    /// The art is drawn on graphite: the plate keeps that graphite in Light too.
+    static let graphite = Color(red: 0.055, green: 0.059, blue: 0.071)
+
+    static func exists(_ asset: String) -> Bool { UIImage(named: asset) != nil }
+
     var body: some View {
+        if hero { picture.backgroundExtensionEffect().ignoresSafeArea(edges: .top) }
+        else { picture.clipShape(RoundedRectangle(cornerRadius: Luz.Radius.surface, style: .continuous)) }
+    }
+
+    private var picture: some View {
         Image(asset).resizable().aspectRatio(contentMode: .fill)
             .frame(maxWidth: .infinity).frame(height: height).clipped()
-            // The art is drawn on graphite: the plate keeps that graphite in Light too.
-            .background(Color(red: 0.055, green: 0.059, blue: 0.071))
-            .clipShape(RoundedRectangle(cornerRadius: Luz.Radius.surface, style: .continuous))
+            .background(Self.graphite)
             .accessibilityHidden(true)
     }
 }

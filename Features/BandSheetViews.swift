@@ -29,7 +29,8 @@ struct BandSheetView: View {
                 }.padding(StudioMetrics.standard)
             }
             .background(Color.ink)
-            .safeAreaInset(edge: .bottom) { exportBar }
+            // 58: the share buttons float on a bar without its own fill.
+            .safeAreaBar(edge: .bottom) { exportBar }
             .navigationTitle("Band sheet").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("bandsheet.done") }
@@ -62,19 +63,19 @@ struct BandSheetView: View {
     }
 
     private var exportBar: some View {
-        VStack(spacing: StudioMetrics.micro) {
+        // While Claude's notes wait for Apply, that is the one prominent action.
+        let pdfProminent = request.phase != .ready
+        return VStack(spacing: StudioMetrics.micro) {
             HStack(spacing: StudioMetrics.tight) {
-                // While Claude's notes wait for Apply, that is the one prominent action.
-                Button { exportPDF() } label: { Label("Share PDF", systemImage: "doc.richtext") }
-                    .buttonStyle(StudioActionStyle(prominent: request.phase != .ready)).accessibilityIdentifier("bandsheet.share.pdf")
-                Button { exportXML() } label: { Label("Share MusicXML", systemImage: "music.note.list") }
-                    .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("bandsheet.share.xml")
+                Button { exportPDF() } label: { Label("Share PDF", systemImage: "doc.richtext").glassActionLabel(prominent: pdfProminent) }
+                    .sheetGlassAction(prominent: pdfProminent).accessibilityIdentifier("bandsheet.share.pdf")
+                Button { exportXML() } label: { Label("Share MusicXML", systemImage: "music.note.list").glassActionLabel(prominent: false) }
+                    .sheetGlassAction().accessibilityIdentifier("bandsheet.share.xml")
             }
-            Text("MusicXML opens in notation apps. Sounds are not included.").font(.caption2).foregroundStyle(Color.muted)
+            Text("MusicXML opens in notation apps. Sounds are not included.").font(.caption2).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, StudioMetrics.standard).padding(.vertical, StudioMetrics.tight)
-        .background(Color.panel)
     }
 
     // MARK: Claude notes

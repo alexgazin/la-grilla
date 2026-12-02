@@ -85,7 +85,7 @@ struct RhymeHelperView: View {
                     claudeSection
                 }.padding(StudioMetrics.standard)
             }
-            .background(Color.ink)
+            // 58: the rhyme sheet opens at half height over the lyrics and shows the system glass.
             .navigationTitle("Rhymes").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { request.cancel(); close() }.accessibilityIdentifier("rhyme.done") } }
         }

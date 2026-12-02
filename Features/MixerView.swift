@@ -53,6 +53,8 @@ struct MixerView: View {
                 .padding(.bottom, 18)
                 .disabled(session.performance.replaying)
             }
+            // 58: the strips stay sharp where they meet the floating console (an instrument, never blurred).
+            .scrollEdgeEffectStyle(.hard, for: .bottom)
         }
     }
 

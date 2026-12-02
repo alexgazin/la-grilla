@@ -115,7 +115,7 @@ struct MelodyWriterView: View {
                 }
                 .padding(StudioMetrics.standard)
             }
-            .background(Color.ink)
+            // 58: a half-height sheet shows the system glass; the cards inside stay solid.
             .navigationTitle("Write in the scale").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("melody.done") }

@@ -61,7 +61,8 @@ struct ClaudeComposerView: View {
                 }
             }
             .sheet(isPresented: $showSetup, onDismiss: { settings = ClaudeSettings.load(); refreshConnection() }) {
-                ClaudeSetupSheet { showSetup = false }
+                // 58: Claude's settings open at half height; the form lets the system glass show.
+                ClaudeSetupSheet { showSetup = false }.scrollContentBackground(.hidden)
             }
         }
         .modifier(SheetMessageAlert(session: session))
