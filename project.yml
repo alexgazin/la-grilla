@@ -2,7 +2,7 @@ name: LaGrilla
 options:
   bundleIdPrefix: com.alexgazin
   deploymentTarget:
-    iOS: '18.0'
+    iOS: '26.0'
   xcodeVersion: '26.3'
 packages:
   MusicDomain:
@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: '6.0'
     CLANG_CXX_LANGUAGE_STANDARD: c++17
-    IPHONEOS_DEPLOYMENT_TARGET: '18.0'
+    IPHONEOS_DEPLOYMENT_TARGET: '26.0'
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ''
 targets:
@@ -43,7 +43,7 @@ targets:
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         TARGETED_DEVICE_FAMILY: '1'
         MARKETING_VERSION: '1.0.0'
-        CURRENT_PROJECT_VERSION: '57'
+        CURRENT_PROJECT_VERSION: '58'
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   LaGrillaUITests:
     type: bundle.ui-testing

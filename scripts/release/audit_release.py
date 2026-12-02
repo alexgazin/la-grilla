@@ -20,6 +20,12 @@ project=(ROOT/'project.yml').read_text();version=re.search(r"MARKETING_VERSION: 
 generator=(ROOT/'scripts/generate_project.py').read_text();pbx=(ROOT/'LaGrilla.xcodeproj/project.pbxproj').read_text()
 assert f"MARKETING_VERSION='{version}'" in generator and f"CURRENT_PROJECT_VERSION='{build}'" in generator
 assert f'"MARKETING_VERSION" = "{version}"' in pbx and f'"CURRENT_PROJECT_VERSION" = "{build}"' in pbx
+# 58: iOS 26 is the minimum. The spec, the generator, the generated project and the package agree.
+minimum='26.0'
+assert re.findall(r"iOS: '([^']+)'",project)==[minimum] and re.findall(r"IPHONEOS_DEPLOYMENT_TARGET: '([^']+)'",project)==[minimum],'project.yml deployment target drift'
+assert re.findall(r"'IPHONEOS_DEPLOYMENT_TARGET':'([^']+)'",generator)==[minimum],'generate_project.py deployment target drift'
+assert set(re.findall(r'"IPHONEOS_DEPLOYMENT_TARGET" = "([^"]+)"',pbx))=={minimum},'Regenerate LaGrilla.xcodeproj: deployment target drift'
+assert re.search(r'\.iOS\((?:"26\.0"|\.v26)\)',(ROOT/'Packages/MusicDomain/Package.swift').read_text()),'MusicDomain package platform drift'
 limits={'name':30,'subtitle':30,'keywords':100,'promotional_text':170,'description':4000,'release_notes':4000}
 for locale in ['en-US','ru']:
  for field,limit in limits.items():
@@ -31,7 +37,8 @@ if a.app:
  sdk=re.fullmatch(r'iphoneos(\d+)(?:\.\d+)*',info.get('DTSDKName',''))
  assert sdk and int(sdk[1])>=26 and int(info.get('DTXcode','0'))>=2600,'App Store requires an archive built with Xcode 26 / iOS 26 SDK or newer'
  assert info['CFBundleIdentifier']=='com.alexgazin.LaGrilla'
+ assert info.get('MinimumOSVersion')==minimum,'Archived MinimumOSVersion must be '+minimum
  assert plistlib.loads((a.app/'PrivacyInfo.xcprivacy').read_bytes())==manifest
  assert (a.app/info['CFBundleExecutable']).is_file() and (a.app/'Assets.car').is_file()
  assert (a.app/'en.lproj/Localizable.strings').is_file() and (a.app/'ru.lproj/Localizable.strings').is_file()
-print(f'Release audit passed: {version} ({build}), EN/RU store limits, encryption declaration, two required-reason API categories and the optional AI data types'+(', archived binary/resources verified' if a.app else ''))
+print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, two required-reason API categories and the optional AI data types'+(', archived binary/resources verified' if a.app else ''))

@@ -21,7 +21,7 @@ def synthetic_document(root):
     (root / "fixture.txt").write_bytes(payload)
     measured_at = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
     candidates = []
-    for identifier, role, ios, available in (("oldest", "minimum-ios18", "18.7.1", False), ("current", "current-model-eligible", "26.2.0", True)):
+    for identifier, role, ios, available in (("oldest", "minimum-ios26", "26.0.1", False), ("current", "current-model-eligible", "26.2.0", True)):
         candidates.append(dict(id=identifier, role=role, physicalDevice=True, model="Synthetic fixture iPhone", iOSVersion=ios,
                                modelAvailable=available, sourceSHA=SHA, version=VERSION, build=BUILD,
                                installationMethod="testflight", installedBuildID="unit-fixture-only", binarySHA256="b" * 64,
@@ -100,7 +100,7 @@ class DeviceAcceptanceTests(unittest.TestCase):
 
     def test_simulator_missing_os_role_or_different_installed_binary_rejected(self):
         baseline = copy.deepcopy(self.document)
-        for key, value in (("physicalDevice", False), ("model", "iPhone 16 Simulator"), ("iOSVersion", "26.2.0"), ("sourceSHA", "e" * 40), ("build", "16"), ("binarySHA256", "Pending"), ("installedBuildID", "Pending")):
+        for key, value in (("physicalDevice", False), ("model", "iPhone 16 Simulator"), ("iOSVersion", "27.1.0"), ("sourceSHA", "e" * 40), ("build", "16"), ("binarySHA256", "Pending"), ("installedBuildID", "Pending")):
             self.document = copy.deepcopy(baseline)
             self.document["installedCandidates"][0][key] = value
             with self.assertRaises(DeviceAcceptanceError):

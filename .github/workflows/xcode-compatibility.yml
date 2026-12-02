@@ -2,8 +2,8 @@ name: Local Xcode build compatibility
 on:
   workflow_dispatch:
     inputs:
-      legacy_xcode_16_2:
-        description: 'Also install the iOS 18.2 runtime and build the full app with Xcode 16.2'
+      minimum_runtime:
+        description: 'Also install the iOS 26.0 platform (the minimum the app supports) and confirm it is available'
         type: boolean
         required: false
         default: false
@@ -17,18 +17,15 @@ concurrency:
 jobs:
   iphone-build:
     name: Full iPhone app / Xcode ${{ matrix.xcode }}
-    # Default legs compile for iPhone without booting a Simulator. Keep the
-    # explicitly requested legacy runtime path on its original host.
-    runs-on: ${{ matrix.xcode == '16.2' && 'macos-15' || 'macos-15-intel' }}
+    # Generic iPhone builds cross-compile arm64 without booting a Simulator.
+    runs-on: macos-15-intel
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # Older hosted images allowed a compiler-only 16.2 probe without its
-        # runtime; newer images reject even the generic iOS destination. Keep
-        # that historical result separate. A requested 16.2 check now installs
-        # its actual platform runtime and retains every application resource.
-        xcode: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.legacy_xcode_16_2 && '["16.2", "16.4", "26.0.1"]' || '["16.4", "26.0.1"]') }}
+        # 58: the minimum is iOS 26, so only Xcode 26 can build the app. The legs are the oldest
+        # Xcode 26 release a developer may still use and the one release CI archives with.
+        xcode: ["26.0.1", "26.3"]
     env:
       DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
     steps:
@@ -38,24 +35,24 @@ jobs:
           xcodebuild -version
           xcrun swiftc --version
           xcrun --sdk iphoneos --show-sdk-version
-      - name: Install and verify the explicitly requested legacy platform
-        if: matrix.xcode == '16.2'
+      - name: Install and verify the minimum iOS 26.0 platform
+        if: github.event_name == 'workflow_dispatch' && inputs.minimum_runtime && matrix.xcode == '26.0.1'
         run: |
           set -o pipefail
-          xcodebuild -downloadPlatform iOS -buildVersion 18.2 | tee legacy-runtime-install.log
-          xcrun simctl list runtimes --json | tee legacy-runtimes.json
+          xcodebuild -downloadPlatform iOS -buildVersion 26.0 | tee minimum-runtime-install.log
+          xcrun simctl list runtimes --json | tee minimum-runtimes.json
           python3 - <<'PYTHON'
           import json
           from pathlib import Path
-          runtimes = json.loads(Path('legacy-runtimes.json').read_text())['runtimes']
+          runtimes = json.loads(Path('minimum-runtimes.json').read_text())['runtimes']
           available = any(
               runtime.get('isAvailable') is True
-              and runtime.get('version', '').split('.')[:2] == ['18', '2']
+              and runtime.get('version', '').split('.')[:2] == ['26', '0']
               and 'iOS' in runtime.get('name', '')
               for runtime in runtimes
           )
           if not available:
-              raise SystemExit('Requested iOS 18.2 runtime is not available; full Xcode 16.2 validation cannot proceed.')
+              raise SystemExit('Requested iOS 26.0 runtime is not available; the minimum-OS check cannot proceed.')
           PYTHON
       - name: Verify project and source configuration
         run: |
@@ -73,5 +70,5 @@ jobs:
           name: xcode-${{ matrix.xcode }}-iphone-build-log
           path: |
             compatibility-build.log
-            legacy-runtime-install.log
-            legacy-runtimes.json
+            minimum-runtime-install.log
+            minimum-runtimes.json

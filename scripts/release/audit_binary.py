@@ -3,8 +3,9 @@
 
 Build 59: the app's AI is Claude, reached over the network with the musician's consent. The
 system language-model framework (FoundationModels) must not be linked at all: no load command,
-no symbol and no chained import may name it. Deployment target, SDK and UUID are checked too.
-This is a static gate, not a replacement for launching the signed app on the minimum iOS.
+no symbol and no chained import may name it. Deployment target (iOS 26.0 since build 58), SDK and
+UUID are checked too. This is a static gate, not a replacement for launching the signed app on the
+minimum iOS.
 """
 import argparse
 import json
@@ -19,6 +20,8 @@ LC_LOAD_DYLIB = 0xC
 LC_LOAD_WEAK_DYLIB = 0x80000018
 DYLIB_COMMANDS = {LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, 0x8000001F, 0x80000023, 0x20}
 SYSTEM_MODEL_MODULE = 'FoundationModels'
+# 58: iOS 26 is the minimum (project.yml and scripts/generate_project.py).
+MINIMUM_OS = 26 << 16
 
 
 def require(condition, message):
@@ -127,7 +130,7 @@ def audit_binary(data, dsym_data=None):
     build = image.only_command(0x32, 24)
     platform, minimum, sdk, tool_count = struct.unpack_from('<IIII', data, build + 8)
     require(platform == 2, 'Expected PLATFORM_IOS, not Simulator/macOS')
-    require(minimum == (18 << 16), f'Deployment target drift: expected iOS 18.0.0, found {version(minimum)}')
+    require(minimum == MINIMUM_OS, f'Deployment target drift: expected iOS {version(MINIMUM_OS)}, found {version(minimum)}')
     require(sdk >= (26 << 16), 'App Store archive requires iOS SDK 26 or later')
     # 59: fail closed if the system language-model framework comes back.
     model_dylibs = [name for command, name in image.dylibs if SYSTEM_MODEL_MODULE in name]
@@ -146,7 +149,7 @@ def audit_binary(data, dsym_data=None):
             'systemModelFrameworkLinked': False, 'chainedImports': len(imports),
             'initializerSections': initializers,
             'hasCodeSignatureCommand': any(command == 0x1D for command, _, _ in image.commands),
-            'runtimeValidation': 'Static binary checks only; signed-device startup on iOS 18 still requires device QA.'}
+            'runtimeValidation': 'Static binary checks only; signed-device startup on iOS 26.0 still requires device QA.'}
 
 
 def main():

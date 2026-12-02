@@ -13,7 +13,7 @@
   "installedCandidates": [
     {
       "id": "minimum-device",
-      "role": "minimum-ios18",
+      "role": "minimum-ios26",
       "physicalDevice": false,
       "model": null,
       "iOSVersion": null,
@@ -117,7 +117,7 @@
       "evidenceIDs": []
     },
     {
-      "id": "minimum-ios18-runtime",
+      "id": "minimum-ios26-runtime",
       "status": "pending",
       "testedBy": null,
       "testedAtUTC": null,

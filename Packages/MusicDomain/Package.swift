@@ -2,7 +2,9 @@
 import PackageDescription
 let package = Package(
     name: "MusicDomain",
-    platforms: [.iOS(.v18), .macOS(.v13)],
+    // iOS 26 is the minimum. `.iOS(.v26)` needs tools 6.2; the string form also builds on the
+    // Linux 6.1 toolchain used for host tests.
+    platforms: [.iOS("26.0"), .macOS(.v13)],
     products: [.library(name: "MusicDomain", targets: ["MusicDomain"]), .library(name: "AudioDSP", targets: ["AudioDSP"])],
     targets: [
         .target(name: "AudioDSP", publicHeadersPath: "include"),
