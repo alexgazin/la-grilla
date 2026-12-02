@@ -277,6 +277,11 @@ import AudioDSP
     /// 44.1 kHz/16 bit with dither: songs as people make them (the demo, the starter template, the
     /// build-57 handpan song), and tracks in a minute pushed into the limiter (master and every
     /// track at +6 dB: up to 3 dB of limiting at about −9 LUFS).
+    ///
+    /// 59: the rock and acoustic tracks bring a recorded kit, so their drum track gets the kernel's
+    /// per-hit spread, seeded by the track id (`TrackFeel.identity`): with a fresh `UUID()` every run
+    /// was a different mix (rock measured −1.47 to −1.56 dBTP across runs), so the ids are pinned as
+    /// in the 58 goldens. The export's true-peak ceiling (`TruePeakCeiling`) guarantees the rest.
     @Test func studioExportsStayUnderMinusOneDBTP() async throws {
         let mix = StudioMix(room: .spacious, glue: true)
         // The handpan song's chorus (dense, with its hall: the convolution is slow in debug builds).
@@ -291,6 +296,7 @@ import AudioDSP
             var pushed = quick.project.withStudioMix(.preset(for: genre))
             pushed.master = 6
             for index in pushed.tracks.indices { pushed.tracks[index].gain = min(6, pushed.tracks[index].gain + 6) }
+            Golden58.pin(&pushed, salt: 0x59)
             let chorus = QuickTrack.sectionBars * barTicks..<(2 * QuickTrack.sectionBars * barTicks)
             songs.append(("pushed-\(genre.rawValue)", pushed, chorus, try PaletteAudition.library(SampleLibrary(), kit: quick.sounds)))
         }
@@ -312,9 +318,9 @@ import AudioDSP
 
     /// The limiter path on an overdriven synthetic song (every hit at 127 with the noise crash,
     /// tracks and master at +6 dB, about −7 LUFS): without the studio it clips as in 57; with it no
-    /// sample passes the studio ceiling. Its true peak still lands just under 0 dBTP: noise squeezed
-    /// by 12 dB keeps overshoots between samples that only an oversampled detector in the kernel's
-    /// limiter would catch (see `StudioMix.limiterCeilingDB`).
+    /// sample passes the studio ceiling. Noise squeezed by 12 dB keeps overshoots between samples
+    /// that the kernel's sample-peak limiter cannot see (they measured just under 0 dBTP in 58); 59's
+    /// export ceiling (`TruePeakCeiling`) takes them to −1 dBTP.
     @Test func anOverdrivenSongHoldsTheSampleCeiling() async throws {
         let plain = try await render(loudProject())
         #expect(LoudnessMeter.truePeakDBTP(channels: plain.channels) > 3, "57 clips it")
@@ -322,6 +328,39 @@ import AudioDSP
         let ceiling = Double(StudioMix.limiterCeilingDB) + 0.01
         #expect(LoudnessMeter.measure(channels: studio.channels, rate: 48_000).samplePeakDBFS <= ceiling)
         #expect(LoudnessMeter.truePeakDBTP(channels: studio.channels) < LoudnessMeter.truePeakDBTP(channels: plain.channels) - 3)
+        #expect(LoudnessMeter.truePeakDBTP(channels: studio.channels) <= TruePeakCeiling.ceilingDBTP, "The export ceiling holds")
+    }
+
+    /// 59 · The export's true-peak ceiling: under it the samples pass bit for bit (only delayed);
+    /// over it — a sine at a quarter of the rate whose peaks fall between samples (+3 dBTP), full-
+    /// scale noise, a hard square wave — the result measures at or under −1 dBTP at 44.1 and 48 kHz.
+    @Test func theTruePeakCeilingPassesQuietAudioAndHoldsLoudAudio() {
+        func run(_ input: [Float], rate: Int) -> (out: [Float], engaged: Bool) {
+            var stage = TruePeakCeiling(sampleRate: rate)
+            var out: [Float] = []
+            var block = input + [Float](repeating: 0, count: stage.latency), other = block
+            let ready = stage.process(left: &block, right: &other, count: block.count)
+            out = Array(block.prefix(ready))
+            #expect(ready == input.count, "Every frame comes out once")
+            return (out, stage.engaged)
+        }
+        var seed: UInt32 = 0x5EED_0059
+        func noise() -> Float { seed = seed &* 1_664_525 &+ 1_013_904_223; return Float(Int32(bitPattern: seed)) / Float(Int32.max) }
+        for rate in [44_100, 48_000] {
+            let quiet = (0..<rate / 4).map { index in Float(0.5 * sin(2 * Double.pi * 440 * Double(index) / Double(rate))) }
+            let passed = run(quiet, rate: rate)
+            #expect(passed.out == quiet && !passed.engaged, "Under the ceiling nothing changes")
+            let quarter = (0..<rate / 4).map { index in Float(sin(Double.pi / 2 * Double(index) + Double.pi / 4)) }
+            let loudNoise = (0..<rate / 4).map { _ in noise() }
+            let square = (0..<rate / 4).map { index in Float(index % 37 < 18 ? 0.99 : -0.99) }
+            for (name, signal) in [("quarter", quarter), ("noise", loudNoise), ("square", square)] {
+                #expect(LoudnessMeter.truePeakDBTP(channels: [signal]) > -0.2, "\(name) starts over the ceiling")
+                let held = run(signal, rate: rate)
+                let peak = LoudnessMeter.truePeakDBTP(channels: [held.out])
+                #expect(held.engaged && peak <= TruePeakCeiling.ceilingDBTP, "\(name) at \(rate): \(peak) dBTP")
+                #expect(peak > TruePeakCeiling.ceilingDBTP - 1.5, "\(name): turned down, not silenced (\(peak) dBTP)")
+            }
+        }
     }
 
     // MARK: A/B at equal loudness

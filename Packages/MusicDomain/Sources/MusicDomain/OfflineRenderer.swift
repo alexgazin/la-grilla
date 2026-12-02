@@ -110,15 +110,32 @@ public enum OfflineRenderer {
         let writer = try PCMWriter(url: url, sampleRate: settings.sampleRate, bits: settings.bitDepth, frames: frames)
         defer {try? writer.close()}
         var position = 0; var peak: Float = 0; var random: UInt32 = 0x4C475741
+        let dither = settings.dither && settings.bitDepth == 16
+        // 59: a studio export ends at or under −1 dBTP by construction (`TruePeakCeiling`); under the
+        // ceiling its samples pass unchanged, so those files keep their bytes. Stems and songs
+        // without the studio write exactly what the kernel renders, as before.
+        var ceiling = project.studioMix != nil && isolatedTrack == nil ? TruePeakCeiling(sampleRate: settings.sampleRate) : nil
         progress(0)
         while position < frames {
             try Task.checkCancellation()
             let count = min(4096, frames-position)
             left.withUnsafeMutableBufferPointer { l in right.withUnsafeMutableBufferPointer { r in lg_render(kernel,l.baseAddress,r.baseAddress,Int32(count)) } }
             peak = max(peak,lg_meter(kernel,Int32(masterBus)))
-            try writer.append(left: left, right: right, count: count, dither: settings.dither && settings.bitDepth == 16, random: &random)
+            let ready = ceiling?.process(left: &left, right: &right, count: count) ?? count
+            try writer.append(left: left, right: right, count: ready, dither: dither, random: &random)
             position += count
             if position % (4096*16) == 0 { progress(Double(position)/Double(frames)); await Task.yield() }
+        }
+        // The stage's look-ahead: silence after the end (as the meter assumes) pushes its last frames out.
+        if var stage = ceiling {
+            var flushed = 0
+            while flushed < stage.latency {
+                let count = min(4096, stage.latency - flushed)
+                for index in 0..<count { left[index] = 0; right[index] = 0 }
+                let ready = stage.process(left: &left, right: &right, count: count)
+                try writer.append(left: left, right: right, count: ready, dither: dither, random: &random)
+                flushed += count
+            }
         }
         try Task.checkCancellation(); try writer.close(); complete = true; progress(1)
         return RenderReceipt(url:url,sampleRate:settings.sampleRate,bitDepth:settings.bitDepth,frames:frames,peak:peak,clipped:peak>=0.98)
