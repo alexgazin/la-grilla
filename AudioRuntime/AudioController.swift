@@ -18,6 +18,9 @@ private struct AudioTrackLayout:Equatable {
     let channel:Int32
     let sample: SampleAsset?
     let pads: [Int: SampleAsset]?
+    /// 58: the studio bank the track plays, nil while it plays its v1 `sample` (no id, or the bank
+    /// is not loaded yet). A v1→v2 change, its Undo, or a bank that loads late resubmits the song.
+    let studio: String?
 }
 final class KernelHandle: @unchecked Sendable {
     let pointer: OpaquePointer
@@ -627,7 +630,7 @@ private enum AudioRender {
         return p.tracks.map{track in
             let channel:Int32
             switch track.role{case .harmony:channel=0;case .drums:channel=9;case .bass:channel=1;case .melody:channel=melody;melody+=1}
-            return AudioTrackLayout(identity:MIDIController.trackIdentity(track.id),instrument:Int32(track.role.instrument),preset:Int32(track.presetVersion),channel:channel,sample:track.instrumentSample,pads:track.padSamples)
+            return AudioTrackLayout(identity:MIDIController.trackIdentity(track.id),instrument:Int32(track.role.instrument),preset:Int32(track.presetVersion),channel:channel,sample:track.instrumentSample,pads:track.padSamples,studio:samples.playsStudioSound(track) ? track.studioSound:nil)
         }
     }
     private func layoutToken(_ layout:[AudioTrackLayout])->UInt64 {
