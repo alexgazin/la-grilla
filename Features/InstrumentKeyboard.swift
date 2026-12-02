@@ -93,39 +93,7 @@ private struct InstrumentKeyboard: View {
     var body: some View {
         NavigationStack {
             GeometryReader { geometry in
-                let compact = geometry.size.height < 450
-                if let track {
-                    VStack(alignment: .leading, spacing: compact ? 6 : 14) {
-                        ScrollViewReader { shelf in
-                            ScrollView(.horizontal) {
-                                HStack(spacing: 9) {
-                                    ForEach(FactoryInstrument.listed) { instrument in
-                                        instrumentCard(instrument, track: track, compact: compact)
-                                            .luzScrollDepth(.horizontal)
-                                            .id(instrument.id)
-                                    }
-                                }.padding(.horizontal, 14)
-                            }.scrollIndicators(.hidden).accessibilityIdentifier("keyboard.instruments")
-                                .onChange(of: track.instrumentSample, initial: true) { _, _ in
-                                    if let current = FactoryInstrument.current(on: track) {
-                                        shelf.scrollTo(current.id, anchor: .center)
-                                    }
-                                }
-                        }
-                        if !compact {
-                            instrumentPanel(track, height: min(170, max(88, geometry.size.height * 0.20)))
-                        }
-                        controlsRow(track, compact: compact)
-                        if let error {
-                            Text(error).font(.caption).foregroundStyle(Color.record).padding(.horizontal)
-                        }
-                        if chordStrip {
-                            ChordStrip(keyRoot: session.project.keyRoot, minor: session.project.minor, color: Color.track(track), chords: session.project.scale == nil ? nil : ScaleChords.strip(session.project)) { pitch, down in key(pitch, down: down, track: track) }
-                                .padding(.horizontal, 10)
-                        }
-                        keybedRow(track, width: geometry.size.width)
-                    }.padding(.top, compact ? 0 : 8)
-                }
+                if let track { keyboardContent(track, size: geometry.size) }
             }
             .background(Color.ink).navigationTitle("Keyboard").navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -153,6 +121,48 @@ private struct InstrumentKeyboard: View {
         .onAppear { _ = session.ensureAudio() }
         .onChange(of: phase) { _, phase in if phase != .active { finishPhrase(); resetKeys() } }
         .onDisappear { task?.cancel(); finishPhrase(); session.midi.releaseKeyboard(); arpHeld = []; session.audio.arp(identity: 0, pitches: [], step: 240, mode: 0, octaves: 1) }
+    }
+
+    /// The shelf, panel, controls, chord strip and keybed (split out of `body` so the type checker
+    /// stays fast).
+    @ViewBuilder private func keyboardContent(_ track: Track, size: CGSize) -> some View {
+        let compact = size.height < 450
+        VStack(alignment: .leading, spacing: compact ? 6 : 14) {
+            ScrollViewReader { shelf in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 9) {
+                        ForEach(FactoryInstrument.listed) { instrument in
+                            instrumentCard(instrument, track: track, compact: compact)
+                                .luzScrollDepth(.horizontal)
+                                .id(instrument.id)
+                        }
+                    }.padding(.horizontal, 14)
+                }.scrollIndicators(.hidden).accessibilityIdentifier("keyboard.instruments")
+                    .onChange(of: track.instrumentSample, initial: true) { _, _ in
+                        if let current = FactoryInstrument.current(on: track) {
+                            shelf.scrollTo(current.id, anchor: .center)
+                        }
+                    }
+            }
+            if !compact {
+                instrumentPanel(track, height: min(170, max(88, size.height * 0.20)))
+            }
+            controlsRow(track, compact: compact)
+            if let error {
+                Text(error).font(.caption).foregroundStyle(Color.record).padding(.horizontal)
+            }
+            if chordStrip {
+                ChordStrip(keyRoot: session.project.keyRoot, minor: session.project.minor, color: Color.track(track), chords: stripChords) { pitch, down in
+                    key(pitch, down: down, track: track)
+                }
+                    .padding(.horizontal, 10)
+            }
+            keybedRow(track, width: size.width)
+        }.padding(.top, compact ? 0 : 8)
+    }
+
+    private var stripChords: [Chord]? {
+        session.project.scale == nil ? nil : ScaleChords.strip(session.project)
     }
 
     private var stepCursorDescription: String { stepCursor.map { MusicalPosition(tick: $0).description } ?? "" }
