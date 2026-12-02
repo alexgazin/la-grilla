@@ -17,6 +17,12 @@ public enum MasterTweak: String, CaseIterable, Sendable {
     }
 
     public func apply(to project: inout Project) {
+        // 61: while mastering 2.0 is on, level and tone speak to it (the make-up gain and the character), so the
+        // words never fight the master stage; space and dryness stay the master effects' delay.
+        if var mastering = project.mastering, let changed = Self.mastered(self, &mastering) {
+            if changed { project.mastering = mastering }
+            return
+        }
         switch self {
         case .louder: project.master = min(6, project.master + 1.5)
         case .quieter: project.master = max(-60, project.master - 1.5)
@@ -31,6 +37,25 @@ public enum MasterTweak: String, CaseIterable, Sendable {
             fx.delayWet = max(0, fx.delayWet - 0.06)
             project.masterFX = fx
         }
+    }
+
+    /// The mastering form of a tweak (nil: the classic form applies); true when something changed.
+    private static func mastered(_ tweak: MasterTweak, _ mastering: inout Mastering) -> Bool? {
+        let before = mastering
+        switch tweak {
+        case .louder: mastering.gainDB = min(Mastering.gainRange.upperBound, mastering.gainDB + 1)
+        case .quieter: mastering.gainDB = max(Mastering.gainRange.lowerBound, mastering.gainDB - 1)
+        case .brighter: character(.bright, &mastering)
+        case .warmer: character(.warm, &mastering)
+        case .moreSpace, .drier: return nil
+        }
+        return mastering != before
+    }
+
+    /// The same character again is a step stronger; another character starts at half strength.
+    private static func character(_ value: Mastering.Character, _ mastering: inout Mastering) {
+        if mastering.character == value { mastering.characterAmount = min(1, mastering.characterAmount + 0.25) }
+        else { mastering.character = value; mastering.characterAmount = 0.5 }
     }
 
     private static func shelves(_ project: inout Project, low: Double, high: Double) {

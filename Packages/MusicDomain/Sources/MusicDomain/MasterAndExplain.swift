@@ -2,10 +2,18 @@ import Foundation
 
 /// I15 · Getting a mix ready for release: where it should sit in loudness and what to
 /// change on the master to get there.
+/// 61: `.podcast` (−16 LUFS, design §5.2) joins; each maps to `Mastering.Target` (`Mastering.Target(_:)`, `.classic`).
 public enum MasterTarget: String, CaseIterable, Sendable {
-    case streaming, appleMusic, club
-    public var lufs: Double { switch self { case .streaming: -14; case .appleMusic: -16; case .club: -9 } }
-    public var title: String { switch self { case .streaming: "Spotify and YouTube (−14 LUFS)"; case .appleMusic: "Apple Music (−16 LUFS)"; case .club: "Club and DJ sets (−9 LUFS)" } }
+    case streaming, appleMusic, club, podcast
+    public var lufs: Double { switch self { case .streaming: -14; case .appleMusic: -16; case .club: -9; case .podcast: -16 } }
+    public var title: String {
+        switch self {
+        case .streaming: "Spotify and YouTube (−14 LUFS)"
+        case .appleMusic: "Apple Music (−16 LUFS)"
+        case .club: "Club and DJ sets (−9 LUFS)"
+        case .podcast: "Podcast (−16 LUFS)"
+        }
+    }
 }
 
 public struct MasterSuggestion: Equatable, Sendable {
