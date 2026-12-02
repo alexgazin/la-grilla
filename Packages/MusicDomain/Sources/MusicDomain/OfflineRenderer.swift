@@ -54,6 +54,8 @@ public enum OfflineRenderer {
         if let isolatedTrack, !project.tracks.contains(where: {$0.id == isolatedTrack}), !(project.audioTracks ?? []).contains(where: {$0.id == isolatedTrack}) { throw ExportError.invalidSettings }
         guard let kernel = lg_create(Double(settings.sampleRate)) else { throw ExportError.renderUnavailable }
         defer { lg_destroy(kernel) }
+        // 59: full packs stream synchronously here, byte-identical to live playback without underruns.
+        InstrumentKernel.startStreaming(kernel, live: false)
         for (index,track) in project.tracks.enumerated(){_ = lg_preset_version(kernel,Int32(index),Int32(track.presetVersion))}
         let anySolo=project.tracks.contains(where: \.solo) || (project.audioTracks ?? []).contains(where: \.solo)
         let audible=Set(project.tracks.enumerated().filter { _,track in !track.mute && (!anySolo || track.solo) && (isolatedTrack == nil || track.id==isolatedTrack) }.map(\.offset))

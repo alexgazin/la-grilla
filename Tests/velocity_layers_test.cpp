@@ -1,7 +1,8 @@
 // 58 · LGS2 banks (lg_sample_create_v2): velocity layers switch exactly at their tops, each layer
 // finds its own nearest zone, every key plays within ±5 cents, the variant follows the per-hit seed
 // (repeatable, both variants used), bit 0 rings out, the 384-zone / 8 000 000-frame limits hold,
-// invalid tables are refused, and rendering with a v2 bank never allocates.
+// invalid tables are refused, and rendering with a v2 bank never allocates. 59: the same table as an
+// LGS3 bank renders sample for sample like LGS2, and LGS3 switches up to 16 layers at their tops.
 #include "GrillaKernel.h"
 #include <algorithm>
 #include <array>
@@ -185,6 +186,38 @@ int main(){
     assert(lg_sample_create_v2(7999,bank.zones.data(),1,bank.pcm.data(),int(bank.pcm.size()),0)==nullptr);
     assert(lg_sample_create_v2(32000,bank.zones.data(),1,bank.pcm.data(),31,0)==nullptr);
 
+    // 59 · LGS3: the same table, filled in place and sealed, renders sample for sample like LGS2
+    // (thresholds, nearest zones, the borrow, the variants); up to 16 layers switch at their tops.
+    int layers16=0;
+    {
+        std::vector<LGSampleZone3> zones;
+        for(const auto &z:bank.zones){LGSampleZone3 x{};x.pitch=z.pitch;x.velocityTop=z.velocityTop;x.variant=z.variant;x.offset=z.offset;x.frames=z.frames;x.residentFrames=z.frames;zones.push_back(x);}
+        int16_t *pcm=nullptr;
+        auto *v3=lg_sample_alloc_v3(32000,zones.data(),int(zones.size()),int(bank.pcm.size()),0,&pcm);assert(v3&&pcm);
+        std::copy(bank.pcm.begin(),bank.pcm.end(),pcm);assert(lg_sample_seal(v3)==1);
+        assert(play(v3,steps,frameOfTick(int(cases.size())*960))==play(v2,steps,frameOfTick(int(cases.size())*960)));
+        assert(play(v3,borrowed,frameOfTick(2880))==play(v2,borrowed,frameOfTick(2880)));
+        assert(play(v3,hard,frameOfTick(16*960),&identity)==first);
+        lg_sample_release(v3);
+        // 16 layers at A4 (tops 8, 16 … 120, 127), layer l at amplitude l + 1.
+        std::vector<LGSampleZone3> sixteen;
+        for(int l=0;l<16;l++){LGSampleZone3 x{};x.pitch=69;x.velocityTop=l<15?8*(l+1):127;x.offset=l*ZoneFrames;x.frames=ZoneFrames;x.residentFrames=ZoneFrames;sixteen.push_back(x);}
+        auto *deep=lg_sample_alloc_v3(32000,sixteen.data(),16,16*ZoneFrames,0,&pcm);assert(deep&&pcm);
+        for(int l=0;l<16;l++)for(int i=0;i<ZoneFrames;i++)pcm[size_t(l*ZoneFrames+i)]=int16_t(1500*(l+1)*std::sin(2*Pi*hz(69)*i/32000.0)*std::min(1.0,(ZoneFrames-i)/320.0));
+        assert(lg_sample_seal(deep)==1);
+        std::vector<LGNote> ladder;std::vector<std::pair<int,int>> expected;
+        for(int l=0;l<16;l++){const int top=l<15?8*(l+1):127;for(int v:{top,std::min(127,top+1)}){if(v==top+1&&l==15)continue;expected.push_back({v,v==top?l:l+1});ladder.push_back({int(ladder.size())*960,720,69,v,0,-1,0});}}
+        const auto played=play(deep,ladder,frameOfTick(int(ladder.size())*960));
+        for(size_t i=0;i<ladder.size();i++){
+            const double m=goertzel(played,frameOfTick(int(i)*960)+2400,9600,hz(69))*127/expected[i].first;
+            const double reference=goertzel(played,frameOfTick(0)+2400,9600,hz(69))*127/expected[0].first;
+            assert(std::abs(m/reference-double(expected[i].second+1))<0.05*(expected[i].second+1));
+            layers16++;
+        }
+        lg_sample_release(deep);
+    }
+    assert(renderAllocations==0);
+
     lg_sample_release(v2);
-    std::printf("Velocity layers: tops 60/104/127 switch exactly; each layer finds its own nearest zone; E3…D6 within %.2f cents in every layer; variants follow the seed (%d of 16 hard hits on variant 1, repeatable); bit 0 rings out; 384 zones and 8 000 000 frames pass, one more fails; bad tables refused; 0 render allocations\n",worst,ones);
+    std::printf("Velocity layers: tops 60/104/127 switch exactly; each layer finds its own nearest zone; E3…D6 within %.2f cents in every layer; variants follow the seed (%d of 16 hard hits on variant 1, repeatable); bit 0 rings out; 384 zones and 8 000 000 frames pass, one more fails; bad tables refused; LGS3 renders like LGS2 and switches 16 layers (%d steps); 0 render allocations\n",worst,ones,layers16);
 }

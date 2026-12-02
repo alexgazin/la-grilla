@@ -28,6 +28,8 @@ final class KernelHandle: @unchecked Sendable {
         guard let pointer=lg_create(rate) else {
             throw NSError(domain:"LaGrilla.Audio",code:2,userInfo:[NSLocalizedDescriptionKey:"Could not allocate the audio renderer."])
         }
+        // 59: full packs stream from disk through the reader thread (export reads synchronously).
+        InstrumentKernel.startStreaming(pointer, live: true)
         self.pointer=pointer
     }
     deinit { lg_destroy(pointer) }

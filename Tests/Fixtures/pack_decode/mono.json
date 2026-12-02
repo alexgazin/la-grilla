@@ -1,0 +1,59 @@
+{
+ "id": "fixture-mono",
+ "codec": "flac",
+ "source": {
+  "collection": "synthetic",
+  "licence": "CC0-1.0"
+ },
+ "digest": [
+  {
+   "peakDB": -1.5
+  },
+  {
+   "peakDB": -2.0
+  }
+ ],
+ "note": "caf\u00e9 \"quoted\"",
+ "rate": 48000,
+ "channels": 1,
+ "frames": 106800,
+ "pcmSha256": "9c451443fc2ca30c9db8ffddee3f5f0a846e84b78c9df5d18cf36856e465f781",
+ "zones": [
+  {
+   "pitch": 60,
+   "top": 127,
+   "variant": 0,
+   "kind": 0,
+   "frames": 9600,
+   "start": 0
+  },
+  {
+   "pitch": 64,
+   "top": 127,
+   "variant": 0,
+   "kind": 1,
+   "frames": 14400,
+   "gainDB": -3.0,
+   "start": 62400
+  },
+  {
+   "pitch": 64,
+   "top": 127,
+   "variant": 0,
+   "kind": 0,
+   "frames": 52800,
+   "tuneCents": 4.5,
+   "start": 9600
+  },
+  {
+   "pitch": 72,
+   "top": 127,
+   "variant": 0,
+   "kind": 0,
+   "frames": 30000,
+   "loopStart": 8000,
+   "loopEnd": 26000,
+   "start": 76800
+  }
+ ]
+}
