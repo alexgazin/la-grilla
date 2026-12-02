@@ -348,6 +348,230 @@
         "format": "jpeg"
       },
       "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796191263901_485580dc.png"
+    },
+    {
+      "asset": "genre-house",
+      "historyId": "F8BNt0JvIMhAqa7LWsMN",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192440175_e172b0ce.png"
+    },
+    {
+      "asset": "genre-techno",
+      "historyId": "yqDiyfUjcjXIBcDpbUo0",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192442107_3ebc525c.png"
+    },
+    {
+      "asset": "genre-garage",
+      "historyId": "icWtMe9eYlQeCIbKc51b",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192443301_812cdd17.png"
+    },
+    {
+      "asset": "genre-dnb",
+      "historyId": "rB91s8alzATMu9JEGcn8",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192451908_540d4079.png"
+    },
+    {
+      "asset": "genre-bass",
+      "historyId": "EXJ7EMyGzJEmKtQQPeEt",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192444026_cdeabb6d.png"
+    },
+    {
+      "asset": "genre-reggaeton",
+      "historyId": "whyhaiT381BNVDEthh9t",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192446210_3464773b.png"
+    },
+    {
+      "asset": "genre-afro",
+      "historyId": "17rw4w3ywWVmVhCsQbkI",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192448324_1754b824.png"
+    },
+    {
+      "asset": "genre-jersey",
+      "historyId": "Fom6FHjuG3Vssyfbm4uq",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192451766_a8419918.png"
+    },
+    {
+      "asset": "genre-funk",
+      "historyId": "SGD4PRLGrBTcibvDzVX3",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192589236_e2e9aa9c.png"
+    },
+    {
+      "asset": "genre-rock",
+      "historyId": "4jJhPm3e6H4YRCDLsD8c",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192596457_57ae3d93.png"
+    },
+    {
+      "asset": "genre-synthwave",
+      "historyId": "E7CPPbMIGiZUStNyUFxI",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192593740_a38bb103.png"
+    },
+    {
+      "asset": "genre-electro",
+      "historyId": "j0uvIUzSn8obutjIdGqL",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192594189_57563018.png"
+    },
+    {
+      "asset": "genre-chiptune",
+      "historyId": "MQxD9Xyz2nOctLVUSoHi",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192593680_776dc0fe.png"
+    },
+    {
+      "asset": "genre-jazz",
+      "historyId": "nkht0u6Vg3TFzvXd6Goo",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192598083_aa700931.png"
+    },
+    {
+      "asset": "genre-world",
+      "historyId": "U9wmz9dBhzZkZ9NnBoXI",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192597350_159f73a8.png"
+    },
+    {
+      "asset": "genre-acoustic",
+      "historyId": "hPgXZAVMdBnbODzvJNgq",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 384,
+        "height": 384,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192602055_0db6d0fb.png"
     }
   ]
 }
