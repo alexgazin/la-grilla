@@ -1,5 +1,21 @@
 # Physical release acceptance record
 
+## Build 61 on a physical iPhone · mastering 2.0, MIDI matrix, old-iPhone profiling, permissions (group M)
+
+Software under test: mastering 2.0 (Mixer › master menu › Mastering…; Export's master line), the kernel's master stage (`Master2.cpp`: 3-band glue, character, width with mono bass, the C++ true-peak ceiling, `lg_master2_meter`), the measurement (`MasteringAnalysis.swift`: two offline renders, then the stage alone per target). On Linux: `Tests/master2_test.cpp` (crossover flat within 0.023 dB; 12 target runs within 0.27 LU; true peak −1.40 dBTP by the meter, at most −1.03 dBTP by an 8× reference; letting go and "A" equal the classic master bit for bit; 0 allocations) and `Mastering2Tests`, `TruePeakParityTests` (the C++ ceiling equals the Swift export stage sample for sample). Every cell is **Pending** until an identified device session is recorded.
+
+| Check | Evidence to collect | Status |
+| --- | --- | --- |
+| Each target on three real songs (a sparse ballad, a dense beat, a song with audio tracks) | Measure, Apply, export WAV; the exported file measured by an external BS.1770-4 meter: within ±0.5 LU of −14 / −16 / −9 / −16 LUFS (or the "too loud" advice shown), true peak ≤ −1.0 dBTP | Pending |
+| Live equals export | Record the iPhone's output (wired, or the screen recording's internal audio) while the mastered song plays; null it against the export after aligning: residual ≤ −60 dB outside the first 20 ms | Pending |
+| A/B at equal loudness | "A · Before" and "B · After" switch without a click (30 ms); with "Compare at equal loudness" the louder side comes down by the shown amount (external meter on the output within 0.5 LU); "Listen in mono" sums both | Pending |
+| Apply, Undo, letting go while playing | Apply and one Undo while the song plays: no click or dropout when the stage engages or lets go (20 ms); the master fader still moves the level and the peak stays ≤ −1 dBTP after it | Pending |
+| Meters | Song loudness, loudest moment, range and width update at 30 Hz while listening, from the measurement otherwise; VoiceOver reads each meter as one element with words | Pending |
+| CPU on an iPhone 11 or SE 2 | Dense song (8 tracks, studio mix) with mastering for 10 minutes at a 256-frame buffer: 0 overloads; render callback p99 ≤ 60 % of the buffer with mastering on (see docs/release/PERFORMANCE_PLAN.md) | Pending |
+| MIDI device matrix | docs/MIDI_QA.md, build 61 matrix: USB, BLE, MPE, MIDI out, plug-in tracks, room rows filled in with evidence files | Pending |
+| Profiling plan on the iPhone 11 / SE 2 and an A15+ iPhone | Every scenario of docs/release/PERFORMANCE_PLAN.md recorded with `scripts/device/profile.sh` and its budget verdict | Pending |
+| Permissions only when needed | Fresh install: launch, the first screen, What's New and the studio show no system prompt (`Build61WelcomeUITests.testNoPermissionPrompts` on the simulator); the microphone is asked on the first Record, the local network after "Continue" on the room's explainer, notifications on the first "Minimize" of a separation, each with its explanation | Pending |
+
 ## Build 60 on a physical iPhone · latency lab, low-latency mode, Bluetooth, MIDI devices
 
 Software under test (group L): the latency lab (Settings › Timing › Latency check; the route alert's "Check latency"; Jam's route badge), its GCC-PHAT analysis (`Tests/latency_lab_test.cpp` on Linux: ±0.1 ms clean, ±0.5 ms with noise or a room, 0.0015 ms spread over 16 repeats), the per-route calibration it writes (`studio.routeLatency`), the touch → sound test, the verify step and the low-latency mode (64 frames on iPhone 13 and newer, 128 on the iPhone 11 family and SE 2, fallback when blocks run over budget). The probe and its host-time stamps come from the kernel (group K, `lg_latency_probe`); before that lands the lab can only show "The check was interrupted". Every cell is **Pending** until an identified device session is recorded.
