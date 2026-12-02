@@ -973,7 +973,10 @@ import Observation
                 commitPass();passClock+=passes*frames
             }
             // Recorded position follows what the musician heard on this route.
-            var heard=routeLatency[currentRouteKey].map{RouteLatencyCalibration.heardTick(input.tick,milliseconds:$0,bpm:project.bpm)} ?? input.tick
+            // 61 · A: while a plug-in instrument is attached the whole mix plays D frames late, so the musician heard it D later.
+            let hostedMs=audio.hostedKernel.map{handle in HostedKernel.compensationSeconds(handle.pointer,sampleRate:audio.sampleRate)*1000} ?? 0
+            let routeMs=routeLatency[currentRouteKey].map{value in value+hostedMs} ?? (hostedMs>0 ? hostedMs:nil)
+            var heard=routeMs.map{RouteLatencyCalibration.heardTick(input.tick,milliseconds:$0,bpm:project.bpm)} ?? input.tick
             // Heard just before the loop restarted: it belongs at the loop's end.
             if heard<loopRange.lowerBound,input.tick>=loopRange.lowerBound{heard+=loopRange.count}
             guard let draft=drumDraft,let local=draft.localTick(heard) ?? draft.localTick(input.tick),drumPass != nil else{continue}
