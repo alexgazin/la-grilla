@@ -25,10 +25,12 @@ typedef struct LGStemsModel LGStemsModel; typedef struct LGStemsJob LGStemsJob;
 // 343980; parameters 41,984,456; sha256 = the payload hash (64 lowercase hex digits), which names
 // the model.
 typedef struct { char architecture[32]; int32_t rate, sources, segmentFrames; int64_t parameters; char sha256[65]; } LGStemsModelInfo;
-// threads: worker threads (1…8; 2 by default, 0 = 2). attentionRows: attention query rows per
-// block (16…4096; 256 by default, 0 = 256; 128 is slower and smaller). overlap: 0…0.75 (0.25 by
-// default; a value ≤ 0 means 0.25). memoryLimitBytes: 0 = none, otherwise lg_stems_job_run fails
-// with LG_STEMS_ERROR_MEMORY instead of growing the working set past it.
+// threads: worker threads (1…8; 2 by default, 0 = 2); each adds a few MB of tiles (full model:
+// arena ≈ 151 MB with 1, 168 MB with 2, 202 MB with 4, plus ≈ 28 MB of job buffers). attentionRows:
+// attention query rows per block (16…4096; 256 by default, 0 = 256); it bounds the attention tiles, but
+// the full model's peak is set by its last decoder, so fewer threads is the way to need less memory.
+// overlap: 0…0.75 (0.25 by default; a value ≤ 0 means 0.25). memoryLimitBytes: 0 = none, otherwise the
+// arena may not grow past it and lg_stems_job_run fails with LG_STEMS_ERROR_MEMORY (the job stays usable).
 typedef struct { int32_t threads, attentionRows; float overlap; int64_t memoryLimitBytes; } LGStemsOptions;   // 2, 256, 0.25, 0
 
 // Errors returned (negative) by lg_stems_job_run and lg_stems_job_flush.

@@ -16,7 +16,7 @@ void gemmAccelerate(bool transA, bool transB, int M, int N, int K, const float *
     static std::once_flag single;
     std::call_once(single, [] {
 #if __has_include(<vecLib/thread_api.h>)
-        BLASSetThreading(BLAS_THREADING_SINGLE_THREADED);
+        (void)BLASSetThreading(BLAS_THREADING_SINGLE_THREADED);
 #endif
     });
     if (M <= 0 || N <= 0) return;
