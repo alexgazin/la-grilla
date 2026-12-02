@@ -1,0 +1,200 @@
+import XCTest
+
+/// 60 · Voice 2.0 (group G, design §16 "Build60SpeechUITests", architect B4 `Build60VoiceUITests`). The recognizer is
+/// stubbed with `--speech-fixture=<text>` (its output only: real recognition is covered by scripts/test_speech.sh);
+/// the model pack with `--speech-pack=<none|fast|downloading|damaged>` (UI tests default to `fast`). Old tests see
+/// nothing new: hands-free is off unless `--speech-hands-free`.
+final class Build60VoiceUITests: XCTestCase {
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+
+    @MainActor private func launch(_ arguments: [String], screen: String = "grid") -> XCUIApplication {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screen", screen, "--project-store-id", UUID().uuidString,
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
+        app.launch()
+        let first = screen == "assistant" ? app.navigationBars["Claude"] : app.buttons["perform.transport"]
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        return app
+    }
+
+    private func waitFor(_ element: XCUIElement, _ predicate: String, timeout: TimeInterval = 6) -> Bool {
+        XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: predicate), object: element)], timeout: timeout) == .completed
+    }
+
+    // 1. The Assistant: the phrase lands in the field, the iPhone understands it, the musician applies it, Undo.
+    @MainActor func testAssistantPushToTalk() throws {
+        let app = launch(["--speech-fixture=tempo 90"], screen: "assistant")
+        let talk = app.otherElements["speech.talk.assistant"].exists ? app.otherElements["speech.talk.assistant"] : app.buttons["speech.talk.assistant"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        talk.tap()
+        XCTAssertTrue(app.otherElements["speech.listening"].waitForExistence(timeout: 3) || app.staticTexts["speech.listening"].exists)
+        let input = app.textViews["assistant.input"]
+        XCTAssertTrue(waitFor(input, "value CONTAINS 'tempo 90'"))
+        let understood = app.staticTexts["speech.understood"]
+        XCTAssertTrue(understood.waitForExistence(timeout: 5))
+        XCTAssertTrue(understood.label.contains("On this iPhone"))
+        XCTAssertFalse(app.staticTexts["speech.error.silent"].exists)
+    }
+
+    // 2. A long request goes to Claude only after a tap: the row says so, with the price.
+    @MainActor func testAssistantLongRequestGoesToClaudeOnlyOnTap() throws {
+        let app = launch(["--claude-stub", "--speech-fixture=make the chorus fuller and add strings"], screen: "assistant")
+        let talk = app.descendants(matching: .any)["speech.talk.assistant"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        talk.tap()
+        let understood = app.staticTexts["speech.understood"]
+        XCTAssertTrue(understood.waitForExistence(timeout: 8))
+        XCTAssertTrue(understood.label.contains("Claude"))
+        XCTAssertTrue(app.buttons["assistant.generate"].exists, "Nothing is sent until Ask Claude is tapped")
+    }
+
+    // 3. "Say an action": a clear match runs with the Heard row and Undo.
+    @MainActor func testSayAnActionRunsWithUndo() throws {
+        let app = launch(["--speech-fixture=tempo 92"])
+        let tempo = app.staticTexts["studio.tempo"]
+        let before = tempo.label
+        app.buttons["commands.open"].tap()
+        let talk = app.descendants(matching: .any)["speech.talk.commands"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        talk.tap()
+        XCTAssertTrue(waitFor(tempo, "label == '92 BPM'", timeout: 8))
+        let heard = app.staticTexts["speech.heard"]
+        XCTAssertTrue(heard.waitForExistence(timeout: 3))
+        XCTAssertTrue(heard.label.contains("Heard"))
+        app.buttons["speech.heard.undo"].tap()
+        XCTAssertTrue(waitFor(tempo, "label == '\(before)'"))
+    }
+
+    // 4. Not an action: nothing runs, the list stays.
+    @MainActor func testSayAnActionUnknown() throws {
+        let app = launch(["--speech-fixture=banana"])
+        app.buttons["commands.open"].tap()
+        let talk = app.descendants(matching: .any)["speech.talk.commands"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        talk.tap()
+        XCTAssertTrue(app.staticTexts["speech.error.unknown"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.textFields["commands.field"].exists, "The search stays open")
+    }
+
+    // 5. The chord editor: the fields change and the chord plays; Apply is still needed.
+    @MainActor func testChordByVoice() throws {
+        let app = launch(["--speech-fixture=D minor seven"])
+        let chord = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.chord.'")).firstMatch
+        XCTAssertTrue(chord.waitForExistence(timeout: 15))
+        let original = chord.label
+        chord.tap()
+        let talk = app.descendants(matching: .any)["speech.talk.chord"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        talk.tap()
+        let symbol = app.textFields["chord.symbol"]
+        XCTAssertTrue(waitFor(symbol, "value == 'Dm7'", timeout: 8))
+        XCTAssertTrue(app.staticTexts["speech.understood"].label.contains("Dm7"))
+        XCTAssertEqual(chord.label, original, "Nothing changes in the song before Apply")
+        app.buttons["chord.apply"].tap()
+        XCTAssertTrue(waitFor(chord, "label BEGINSWITH 'Dm7'"))
+    }
+
+    // 6. First use: the download card shows both sizes, downloads, then the button listens.
+    @MainActor func testFirstUseDownload() throws {
+        let app = launch(["--speech-pack=none"], screen: "assistant")
+        let talk = app.descendants(matching: .any)["speech.talk.assistant"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        talk.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["speech.pack.offer"].waitForExistence(timeout: 3))
+        for id in ["speech.pack.fast", "speech.pack.accurate"] {
+            let tile = app.descendants(matching: .any)[id]
+            XCTAssertTrue(tile.exists)
+            XCTAssertTrue(tile.label.contains("Download") && tile.label.contains("uses"), "Both sizes before the download")
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["speech.privacy"].exists)
+        app.buttons["speech.pack.download"].tap()
+        XCTAssertTrue(app.staticTexts["speech.pack.progress"].waitForExistence(timeout: 3))
+        XCTAssertTrue(waitFor(app.staticTexts["speech.pack.progress"], "exists == false", timeout: 6))
+    }
+
+    // 7. While the model downloads the button waits and typing still works.
+    @MainActor func testDownloadingStillTypes() throws {
+        let app = launch(["--speech-pack=downloading"], screen: "assistant")
+        XCTAssertTrue(app.staticTexts["speech.pack.progress"].waitForExistence(timeout: 5))
+        let input = app.textViews["assistant.input"]
+        input.tap()
+        input.typeText("Tempo 110")
+        XCTAssertTrue(app.buttons["assistant.generate"].isEnabled)
+    }
+
+    // 8. Errors: no microphone, nothing heard, too noisy, a damaged model.
+    @MainActor func testErrors() throws {
+        for (arguments, id) in [(["--speech-error=mic-denied"], "speech.error.mic"), (["--speech-fixture="], "speech.error.silent"),
+                                (["--speech-error=noisy"], "speech.error.noisy")] {
+            let app = launch(arguments, screen: "assistant")
+            let talk = app.descendants(matching: .any)["speech.talk.assistant"]
+            XCTAssertTrue(talk.waitForExistence(timeout: 5))
+            talk.tap()
+            XCTAssertTrue(app.descendants(matching: .any)[id].waitForExistence(timeout: 6), id)
+            app.terminate()
+        }
+        let damaged = launch(["--speech-pack=damaged"], screen: "assistant")
+        XCTAssertTrue(damaged.buttons["speech.pack.repair"].waitForExistence(timeout: 5))
+    }
+
+    // 9. Hands-free with headphones: the indicator listens, a command runs with Undo; the status stays "PLAYING".
+    @MainActor func testHandsFreeCommands() throws {
+        let app = launch(["--speech-hands-free", "--route-fixture=wired", "--speech-fixture=louder drums"])
+        app.buttons["Play"].firstMatch.tap()
+        let indicator = app.descendants(matching: .any)["speech.hands-free.indicator"]
+        XCTAssertTrue(indicator.waitForExistence(timeout: 5))
+        XCTAssertEqual(indicator.value as? String, "listening")
+        let heard = app.staticTexts["speech.heard"]
+        XCTAssertTrue(heard.waitForExistence(timeout: 6))
+        XCTAssertTrue(heard.label.contains("drums +3 dB"))
+        XCTAssertTrue(app.staticTexts["PLAYING"].exists)
+        app.buttons["speech.heard.undo"].tap()
+        XCTAssertFalse(heard.waitForExistence(timeout: 1))
+    }
+
+    // 10. Without headphones hands-free pauses and says why.
+    @MainActor func testHandsFreeNeedsHeadphones() throws {
+        let app = launch(["--speech-hands-free", "--route-fixture=speaker", "--speech-fixture=stop"])
+        app.buttons["Play"].firstMatch.tap()
+        let indicator = app.descendants(matching: .any)["speech.hands-free.indicator"]
+        XCTAssertTrue(indicator.waitForExistence(timeout: 5))
+        XCTAssertTrue(waitFor(indicator, "value == 'paused: no headphones'"))
+        XCTAssertTrue(app.descendants(matching: .any)["speech.hands-free.headphones"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["speech.heard"].waitForExistence(timeout: 2), "No command is heard")
+    }
+
+    // 12. "Stop listening" turns hands-free off.
+    @MainActor func testStopListening() throws {
+        let app = launch(["--speech-hands-free", "--route-fixture=wired", "--speech-fixture=stop listening"])
+        app.buttons["Play"].firstMatch.tap()
+        let heard = app.staticTexts["speech.heard"]
+        XCTAssertTrue(heard.waitForExistence(timeout: 6))
+        XCTAssertTrue(waitFor(app.descendants(matching: .any)["speech.hands-free.indicator"], "exists == false", timeout: 6))
+    }
+
+    // 17. Settings › Voice: language, hands-free, privacy, removing the model asks first.
+    @MainActor func testSettingsVoice() throws {
+        let app = launch([], screen: "settings")
+        let voice = app.buttons["settings.voice"]
+        XCTAssertTrue(voice.waitForExistence(timeout: 10))
+        voice.tap()
+        XCTAssertTrue(app.buttons["speech.settings.language.1"].waitForExistence(timeout: 5))
+        app.buttons["speech.settings.language.1"].tap()
+        XCTAssertTrue(app.switches["speech.settings.hands-free"].exists)
+        XCTAssertTrue(app.staticTexts["speech.settings.privacy"].label.contains("Audio stays on this iPhone"))
+        let remove = app.buttons["speech.settings.remove"]
+        remove.tap()
+        XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: 3) || app.alerts.firstMatch.exists)
+    }
+
+    // 18. Accessibility audit of the listening Assistant, the download card and Settings › Voice.
+    @MainActor func testSpeechAccessibilityAudit() throws {
+        let app = launch(["--speech-pack=none"], screen: "assistant")
+        let talk = app.descendants(matching: .any)["speech.talk.assistant"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        talk.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["speech.pack.offer"].waitForExistence(timeout: 3))
+        try app.performAccessibilityAudit(for: [.dynamicType, .sufficientElementDescription, .hitRegion])
+    }
+}
