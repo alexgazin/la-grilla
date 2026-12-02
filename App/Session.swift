@@ -1399,7 +1399,7 @@ import Observation
     func export(format:ExportFormat,settings:WAVSettings,range:Range<Int>,tracks:Set<UUID>,performance:PerformanceTake?=nil) {
         if performance != nil && format != .midi && format != .wav && format != .aac{exportError="Choose WAV or MIDI for a performance.";return}
         finishTake();cancelExport();exportGeneration+=1;let generation=exportGeneration
-        let snapshot=performance?.source ?? project;let liveSamples=audio.samples;let takes=audio.takes;let sources=audio.takeSource;let effects=PluginEditing.activeMasterEffects(snapshot);exportInProgress=true;exportProgress=0;exportWarning=nil
+        let snapshot=performance?.source ?? project;let liveSamples=audio.samples;let sources=audio.takeSource;let effects=PluginEditing.activeMasterEffects(snapshot);exportInProgress=true;exportProgress=0;exportWarning=nil
         // 59: audio exports render every catalog instrument at the best tier installed now (never a
         // silent wait or downgrade) and record each track's tier; notes-only formats need no banks.
         let rendersAudio=format != .midi && format != .project && format != .musicxml
@@ -1428,7 +1428,7 @@ import Observation
                     if !effects.isEmpty{try await PluginHost.process(url,through:effects)}
                     // I51: title, artist and tempo/key inside the file.
                     try? WAVMetadata.write(url,title:snapshot.name,artist:UserDefaults.standard.string(forKey:"notes.author"),comment:"\(Int(snapshot.bpm.rounded())) BPM · \(snapshot.keyName)")
-                case .stems:_ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:tracks,samples:samples,takes:takes,progress:progress)
+                case .stems:_ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:tracks,samples:samples,takes:sources,progress:progress)
                 case .ringtone:
                     // I50: the first 30 seconds of the chosen range as an iPhone ringtone (AAC in .m4r).
                     let seconds=Int((30*snapshot.bpm/60*Double(ppq)).rounded(.down))
@@ -1446,11 +1446,11 @@ import Observation
                     // 54: notes and aligned audio per track, tempo, levels and markers in the open format.
                     let version=(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")+" ("+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")+")"
                     let entries=DAWProject.entries(snapshot,range:range,settings:settings,version:version)
-                    _ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:nil,samples:samples,takes:takes,extras:entries,progress:progress)
+                    _ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:nil,samples:samples,takes:sources,extras:entries,progress:progress)
                 case .daw:
                     // I14: every track as an aligned stem, plus song.mid and a README.
                     let extras=try DAWPackage.extras(snapshot,range:range,settings:settings)
-                    _ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:nil,samples:samples,takes:takes,extras:extras,progress:progress)
+                    _ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:nil,samples:samples,takes:sources,extras:extras,progress:progress)
                 case .aac:
                     let wav=folder.appendingPathComponent("mix.wav")
                     var receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:wav,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:sources,progress:progress)}

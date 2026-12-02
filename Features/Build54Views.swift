@@ -559,7 +559,7 @@ struct AudioTracksView: View {
 
     @ViewBuilder private var latencyRow: some View {
         if session.routeLatency[session.currentRouteKey] == nil {
-            Button { session.presentEditor(.settings) } label: {
+            Button { LatencyLabRoute.open(session) } label: {
                 Text(VocalCopy.format("This output's latency isn't measured; takes may land a little late. Check · %@ ›", "10 s"))
                     .font(.caption).foregroundStyle(Color.studioText).multilineTextAlignment(.leading).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }

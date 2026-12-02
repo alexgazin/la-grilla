@@ -392,6 +392,15 @@ private final class FixtureFeed: @unchecked Sendable {
     private var finish: ((RecordedTake) -> Void)?
     private var origin: AudioAssetRecord.Origin = .microphone
     private var latency = 0.0
+    @ObservationIgnored private var lowLatencyHeld = false
+
+    /// 60 · Takes hold the latency lab's low-latency mode (group L) while the microphone runs, and
+    /// release it when the take ends, fails or is cancelled.
+    private func holdLowLatency(_ on: Bool) {
+        guard on != lowLatencyHeld else { return }
+        lowLatencyHeld = on
+        if on { LowLatencyController.shared.beginRecording() } else { LowLatencyController.shared.endRecording() }
+    }
 
     /// `schedule(lead)` starts the song if needed and plans the take at least `lead` seconds ahead;
     /// `channels` 2 asks for stereo; `monitor` is the kernel to hear the input through, or nil.
@@ -408,6 +417,7 @@ private final class FixtureFeed: @unchecked Sendable {
             guard attempt == generation else { return }
             guard permission else { error = NSLocalizedString("Microphone access was denied. Turn it on in Settings › Privacy › Microphone to record.", comment: "Audio take"); return }
         }
+        holdLowLatency(true)
         do {
             if !audio.isPrepared { try audio.prepare() }
             let made = FileManager.default.temporaryDirectory.appendingPathComponent("AudioTake-" + UUID().uuidString)
@@ -478,6 +488,7 @@ private final class FixtureFeed: @unchecked Sendable {
 
     func cancel() {
         generation += 1
+        holdLowLatency(false)
         try? input?.stop(); input = nil
         sink?.cancel(); sink = nil
         timer?.invalidate(); timer = nil
@@ -487,6 +498,7 @@ private final class FixtureFeed: @unchecked Sendable {
     private func complete() {
         guard state != .finishing, let plan else { return }
         do { try input?.stop() } catch { fail(error.localizedDescription); return }
+        holdLowLatency(false)
         input = nil; timer?.invalidate(); timer = nil; state = .finishing
         guard let file = sink?.file else { fail(TakeSinkError.empty.localizedDescription); return }
         sink = nil
@@ -507,6 +519,7 @@ private final class FixtureFeed: @unchecked Sendable {
 
     private func fail(_ message: String) {
         error = message
+        holdLowLatency(false)
         try? input?.stop(); input = nil
         sink?.cancel(); sink = nil
         timer?.invalidate(); timer = nil
