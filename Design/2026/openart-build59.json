@@ -1,0 +1,123 @@
+{
+  "build": 59,
+  "purpose": "Build 59 artwork: instrument families, sound packs, voice to MIDI modes, instrument covers. No graphics drawn in code.",
+  "model": "GPT Image 2.6 Sunburst",
+  "capabilityId": "gpt-image-2-6-sunburst:text2image",
+  "quality": "high",
+  "created": "2026-12-02",
+  "style": "matte graphite #0E0F12, warm-ivory hairlines, one lime #D8F780 accent, no text",
+  "generations": [
+    {
+      "asset": "family-keys",
+      "historyId": "Hs5j1zjM5e9okDWzLhSU",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196396744_026ce0f9.png"
+    },
+    {
+      "asset": "family-guitar",
+      "historyId": "8SKUUvDfkOSPW1xitAb2",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196397781_7ebaa180.png"
+    },
+    {
+      "asset": "family-bass",
+      "historyId": "9XNYMwvtTDbCbV1bu7MZ",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196405176_52b69a22.png"
+    },
+    {
+      "asset": "family-strings",
+      "historyId": "xnXguk91GeOwSOsiUUCz",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196398035_366a12f5.png"
+    },
+    {
+      "asset": "family-brass",
+      "historyId": "J8lSLqSY5NWoNH0o1nNc",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196399583_4e4cf28b.png"
+    },
+    {
+      "asset": "family-woodwinds",
+      "historyId": "OqQ2TdF0rPPzwIHaRPja",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196402559_28332a4e.png"
+    },
+    {
+      "asset": "family-voices",
+      "historyId": "8rPmc18kFKh1xBjurdTw",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196395317_544ea051.png"
+    },
+    {
+      "asset": "family-mallets",
+      "historyId": "E1HZO2YFCgwaXHHoo9U5",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196401311_e43dabeb.png"
+    }
+  ]
+}
