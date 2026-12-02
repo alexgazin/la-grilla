@@ -105,9 +105,12 @@ final class LiveEditingTests:XCTestCase {
 
     @MainActor private func reveal(_ element:XCUIElement,in app:XCUIApplication){
         for _ in 0..<12 {
-            if element.exists && element.isHittable{return}
+            if element.exists && element.isHittable{break}
             app.scrollViews.firstMatch.swipeUp()
         }
+        // 58-LG: a sheet's rows run on to the bottom edge, where XCTest still calls A/B hittable but
+        // the tap in the home-indicator strip (y 949) never reaches it.
+        if element.exists{app.reach(element,in:app.sheetBand())}
         XCTAssertTrue(element.exists);XCTAssertTrue(element.isHittable)
     }
 

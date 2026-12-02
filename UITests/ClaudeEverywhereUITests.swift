@@ -148,10 +148,14 @@ final class ClaudeEverywhereUITests: XCTestCase {
         let settings = app.buttons["assistant.claude-settings"]
         reveal(settings, in: app)
         settings.tap()
-        XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout: 8), "Claude's settings open over the Assistant")
+        // The Assistant is titled "Claude" too (58), so its own bar stays: the settings sheet is
+        // known by its Done button.
+        let setupDone = app.buttons["claude.setup.done"]
+        XCTAssertTrue(setupDone.waitForExistence(timeout: 8), "Claude's settings open over the Assistant")
         XCTAssertTrue(any(app, "ai.route").exists && any(app, "ai.claude-intro").exists)
-        app.buttons["claude.setup.done"].tap()
-        XCTAssertTrue(eventually { !app.navigationBars["Claude"].exists })
+        setupDone.tap()
+        XCTAssertTrue(eventually { !setupDone.exists }, "Done closes Claude's settings")
+        XCTAssertTrue(app.navigationBars["Claude"].exists, "The Assistant stays open")
         XCTAssertEqual(app.textViews["assistant.input"].value as? String, "make it sadder and warmer", "The words wait")
         // Exact commands still work here.
         let input = app.textViews["assistant.input"]

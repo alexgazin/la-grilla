@@ -214,10 +214,12 @@ struct GridView: View {
         // LuzGlass.gap, not less: two glass shapes closer than the container's spacing blend into one.
         // The Grid's panels have their own GlassEffectContainer (the shell no longer wraps the workspace).
         GlassEffectContainer(spacing:LuzGlass.spacing){
-            VStack(spacing:LuzGlass.gap){
+            // The gap under the rail is the rail's own padding: the hint rail is always in the stack
+            // (so its settle task runs), and with no hint it must add no space above the tools.
+            VStack(spacing:0){
                 Group{
-                    if let barSelection{selectionActions(barSelection)}
-                    else{HintRail(session:session)}
+                    if let barSelection{selectionActions(barSelection).padding(.bottom,LuzGlass.gap)}
+                    else{HintRail(session:session,gap:LuzGlass.gap)}
                 }.glassEffectID("grid.rail",in:gridGlass)
                 Group{
                     if let cursor=quickChord{chordEntryBar(cursor)}

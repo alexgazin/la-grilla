@@ -311,6 +311,9 @@ struct BackingSheet: View {
                     Button { setSongFeel(level) } label: {
                         if level == current { Label(LocalizedStringKey(level.titleKey), systemImage: "checkmark") } else { Text(LocalizedStringKey(level.titleKey)) }
                     }
+                    // The part's Feel segments above carry the same four names, and stay in the
+                    // accessibility tree while this menu is open; the items are told apart by identifier.
+                    .accessibilityIdentifier("backing.song-feel.\(level.rawValue)")
                 }
             }
         } label: {

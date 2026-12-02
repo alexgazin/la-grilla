@@ -43,6 +43,9 @@ final class Build57AIUITests: XCTestCase {
             let above = element.exists && element.frame.maxY < page.frame.minY + 20
             if above { page.swipeDown() } else { page.swipeUp() }
         }
+        // 58-LG: a half-height sheet floats on glass and its rows run on to its bottom edge, where
+        // XCTest still calls Apply or a variant chip hittable but the tap (y ≈ 940) is lost.
+        app.reach(element, in: app.sheetBand())
     }
 
     @MainActor private func shoot(_ name: String) {

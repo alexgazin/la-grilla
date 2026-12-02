@@ -10,7 +10,11 @@ final class Build58StudioUITests: XCTestCase {
     @MainActor private func launch(_ screen: String? = "mixer", _ extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--device-output-startup", "--ai-fixture", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        // "studio-mix.seen" lives in the app's defaults, which outlast a launch: the first test (or the
+        // screenshot run) to open the sheet hid the Mixer button's dot from every later one. The
+        // argument domain gives each launch a device that has not seen the sheet yet.
+        app.launchArguments = ["--uitesting", "--device-output-startup", "--ai-fixture", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-studio-mix.seen", "NO"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
         app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
@@ -40,6 +44,8 @@ final class Build58StudioUITests: XCTestCase {
             let above = element.exists && element.frame.maxY < page.frame.minY + 20
             if above { page.swipeDown() } else { page.swipeUp() }
         }
+        // 58-LG: the half-height glass sheet runs on to its bottom edge; a tap there is lost.
+        app.reach(element, in: app.sheetBand())
     }
 
     /// The Mixer's studio button; on a short screen the master strip hides it and its menu has it.

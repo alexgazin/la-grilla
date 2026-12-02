@@ -37,6 +37,10 @@ struct JamScaleSurface: View {
         }
         .background { ChordTonesTracker(session: session, enabled: chordTones, highlight: $highlight) }
         .onDisappear { release() }
+        // A container: an identifier on the bare stack is copied onto every element inside it, so the
+        // map lost "handpan.map" and the footer's toggles lost "jam.scale.chord-tones" and
+        // "jam.scale.touch-strength" (all four read "jam.scale").
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("jam.scale")
     }
 

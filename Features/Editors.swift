@@ -192,6 +192,8 @@ struct SettingsView: View {
     @AppStorage(SoundDefaults.Key.feel) private var newFeel = SoundDefaults().feel.rawValue
     @AppStorage(SoundDefaults.Key.touchStrength) private var newTouchStrength = SoundDefaults().touchStrength
     @Bindable var session: Session
+    /// The project tempo row, where Settings opens from the header's tempo and key.
+    static let projectAnchor = "settings.project"
     private func makeAssignment(){
         let section=session.section
         guard let drums=session.project.tracks.first(where:{$0.role == .drums}) else{return}
@@ -200,7 +202,7 @@ struct SettingsView: View {
         session.edit{$0.assignment=task}
         session.showToast("Assignment saved")
     }
-    var body: some View {NavigationStack{Form{
+    var body: some View {NavigationStack{ScrollViewReader{proxy in Form{
         Section("App preferences"){
             Picker("Theme",selection:$appearance){Text("System").tag(0);Text("Light").tag(1);Text("Dark").tag(2)}.pickerStyle(.menu).accessibilityIdentifier("settings.theme")
             Picker("Interface",selection:$featureLevel){ForEach(FeatureLevel.allCases,id:\.self){level in Text(LocalizedStringKey(level.title)).tag(level.rawValue)}}
@@ -212,7 +214,7 @@ struct SettingsView: View {
         }
         // 56 · How the AI composer reaches Claude: own key or the La Grilla server, model, consent.
         ClaudeSettingsSection()
-        Section("Project tempo"){Stepper(value:Binding(get:{session.project.bpm},set:{v in session.edit{$0.bpm=v}}),in:40...240,step:1){Text("\(Int(session.project.bpm)) BPM").monospacedDigit()}.disabled(session.recording || session.armed);TapTempoRow(session:session)}
+        Section("Project tempo"){Stepper(value:Binding(get:{session.project.bpm},set:{v in session.edit{$0.bpm=v}}),in:40...240,step:1){Text("\(Int(session.project.bpm)) BPM").monospacedDigit()}.disabled(session.recording || session.armed).accessibilityIdentifier("settings.tempo").id(Self.projectAnchor);TapTempoRow(session:session)}
         Section("Project key"){
             Picker("Root",selection:Binding(get:{session.project.keyRoot},set:{v in session.edit{$0.keyRoot=v}})){ForEach(0..<12,id:\.self){i in Text(MusicalNotation.pitchClassName(i,keyRoot:session.project.keyRoot,minor:session.project.minor,spelling:PitchSpelling(rawValue:spellingValue) ?? .automatic)).tag(i).accessibilityIdentifier("settings.key-option.\(i)")}}.pickerStyle(.navigationLink).accessibilityIdentifier("settings.key-root")
             Toggle("Minor",isOn:Binding(get:{session.project.minor},set:{v in session.edit{$0.minor=v}})).accessibilityIdentifier("settings.key-minor")
@@ -310,7 +312,16 @@ struct SettingsView: View {
             Text("Projects and recordings stay on your iPhone. Portable project exports include their original voice recordings.").font(.caption).foregroundStyle(.secondary)
         }
 
-    }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}
+    }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}
+        // 58-LG QA: opened from the header's tempo and key, Settings starts at the project's tempo
+        // (two screens down, under the app preferences and Claude), not at the theme.
+        .onAppear{
+            guard session.settingsOpensAtProject else{return}
+            session.settingsOpensAtProject=false
+            // After the Form's first layout, or the lazy rows below are not there to scroll to.
+            Task{@MainActor in proxy.scrollTo(Self.projectAnchor,anchor:.top)}
+        }
+    }}
         // A presented Form owns its appearance boundary. Apply the observed
         // preference here as well as to the window so live changes update the
         // current sheet, rather than only its presenter or the next opening.

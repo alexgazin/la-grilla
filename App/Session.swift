@@ -1046,6 +1046,10 @@ import Observation
         sheet = .trackBuilder
     }
     func presentEditor(_ sheet:Sheet){if performance.contextActive{Task{await leavePerformance();self.sheet=sheet}}else{finishTake();self.sheet=sheet}}
+    /// 58-LG QA: the header's tempo and key open Settings at the project's tempo and key, below
+    /// the app preferences and Claude (Settings opened any other way starts at the top).
+    @ObservationIgnored var settingsOpensAtProject=false
+    func openProjectSettings(){settingsOpensAtProject=true;presentEditor(.settings)}
     /// 58 · The studio mix sheet (from the Mixer, Settings, the palette and What's New).
     func openStudioMix(){endHarmonyPreview();presentEditor(.studioMix)}
     /// 55 · The track the arpeggiator opens on (nil = the first harmony or melody track).
@@ -1989,7 +1993,9 @@ import Observation
             let manifest=root.appendingPathComponent(sourceID.uuidString).appendingPathExtension("grilla").appendingPathComponent("manifest.json")
             let originalBytes=try Data(contentsOf:manifest)
             guard var future=try JSONSerialization.jsonObject(with:originalBytes) as? [String:Any]else{throw MusicError.invalidProject}
-            future["schemaVersion"]=Project.currentSchemaVersion+1
+            // A version this build cannot read: newest + 1. current + 1 is 16, the audio-track schema
+            // (54), which loads fine, so the save under test was never blocked.
+            future["schemaVersion"]=Project.newestSchemaVersion+1
             let futureBytes=try JSONSerialization.data(withJSONObject:future,options:.sortedKeys)
             fixtureRestore=(manifest,originalBytes)
             try futureBytes.write(to:manifest,options:.atomic)
@@ -2010,7 +2016,7 @@ import Observation
             // active package, without ever overwriting the original package.
             let workingBytes=try Data(contentsOf:manifest)
             guard var broken=try JSONSerialization.jsonObject(with:workingBytes) as? [String:Any]else{throw MusicError.invalidProject}
-            broken["schemaVersion"]=Project.currentSchemaVersion+1
+            broken["schemaVersion"]=Project.newestSchemaVersion+1
             let brokenBytes=try JSONSerialization.data(withJSONObject:broken,options:.sortedKeys)
             fixtureRestore=(manifest,workingBytes)
             try brokenBytes.write(to:manifest,options:.atomic)

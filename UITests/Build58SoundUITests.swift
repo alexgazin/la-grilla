@@ -52,8 +52,12 @@ final class Build58SoundUITests: XCTestCase {
 
     @MainActor private func pickKurd(_ app: XCUIApplication) {
         let kurd = app.buttons["scale.kind.kurd"]
+        // Kurd heads the handpan rows: after the list was scrolled down to the handpan-sound switch
+        // below them, the (lazy) row is gone above the top, so look back up for it first.
+        for _ in 0..<6 where !kurd.waitForExistence(timeout: 1) { dragDown(app) }
         XCTAssertTrue(kurd.waitForExistence(timeout: 10))
-        reveal(kurd, in: app)
+        // Up or down: the row may sit under the navigation bar or at the bottom edge.
+        XCTAssertTrue(app.reach(kurd, in: app.sheetBand()), "Kurd can be tapped")
         kurd.tap()
     }
 
@@ -69,6 +73,22 @@ final class Build58SoundUITests: XCTestCase {
         for _ in 0..<8 where !(tile.exists && tile.isHittable) { app.swipeDown() }
         XCTAssertTrue(tile.waitForExistence(timeout: 5), "The \(family) family")
         tile.tap()
+    }
+
+    /// Scrolls the open sheet back towards its top with a slow drag that cannot fling past it.
+    @MainActor private func dragDown(_ app: XCUIApplication) {
+        let band = app.sheetBand(), origin = app.coordinate(withNormalizedOffset: .zero)
+        let height = band.upperBound - band.lowerBound
+        origin.withOffset(CGVector(dx: 12, dy: band.lowerBound + height * 0.2))
+            .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 12, dy: band.lowerBound + height * 0.8)),
+                   withVelocity: .slow, thenHoldForDuration: 0.3)
+    }
+
+    /// Flips the handpan-sound switch by its knob: a tap on the row's title does not flip a SwiftUI
+    /// toggle. The row is brought clear of the home-indicator strip first.
+    @MainActor private func flip(_ toggle: XCUIElement, in app: XCUIApplication) {
+        app.reach(toggle, in: app.sheetBand())
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
     }
 
     @MainActor private func harmonySound(_ app: XCUIApplication) -> XCUIElement {
@@ -106,7 +126,7 @@ final class Build58SoundUITests: XCTestCase {
         app.buttons["Grid"].firstMatch.tap()
         openScalePicker(app)
         reveal(toggle, in: app)
-        toggle.tap()
+        flip(toggle, in: app)
         XCTAssertTrue(eventually { toggle.value as? String == "0" })
         closeScalePicker(app)
         app.buttons["Mixer"].tap()
@@ -127,9 +147,13 @@ final class Build58SoundUITests: XCTestCase {
         XCTAssertTrue(segment.waitForExistence(timeout: 10)); segment.tap()
         let map = any(app, "handpan.map"), field = any(app, "handpan.tone.1")
         XCTAssertTrue(field.waitForExistence(timeout: 10))
-        let strength = app.buttons["jam.scale.touch-strength"]
+        // A button-style Toggle reads as a switch on iOS 26: the footer's toggles are found by identifier.
+        let strength = any(app, "jam.scale.touch-strength")
         XCTAssertTrue(strength.waitForExistence(timeout: 5), "Touch strength sits in the footer next to Chord tones")
-        XCTAssertTrue(app.buttons["jam.scale.chord-tones"].exists)
+        XCTAssertTrue(any(app, "jam.scale.chord-tones").exists)
+        XCTAssertTrue(map.exists, "The map keeps its own identifier inside the scale surface")
+        // 58-LG: the footer sits just above the floating console; keep it clear of it.
+        XCTAssertTrue(app.reach(strength, in: app.studioBand(), x: 8))
 
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(eventually { Int(map.value as? String ?? "") ?? 0 >= 100 }, "The centre plays about 112: \(String(describing: map.value))")
