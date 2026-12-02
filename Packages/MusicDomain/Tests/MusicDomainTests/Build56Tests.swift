@@ -116,6 +116,20 @@ struct BackingRenderTests {
         #expect(cache.notes(project) == Compiler.notes(project))
     }
 
+    /// 57: the handpan ripple follows the scale, so a new scale or key recompiles it.
+    @Test func compilationCacheNoticesAHandpanScaleChange() throws {
+        var project = Project.demo()
+        try BackingEditor.update([project.sections[0].id], in: &project) { $0.texture = .handpan }
+        try ScaleEditing.setScale(ScaleCatalog.kind("kurd"), root: 2, in: &project)
+        var cache = MusicCompilationCache()
+        let kurd = cache.notes(project)
+        try ScaleEditing.setScale(ScaleCatalog.kind("pygmy"), root: 2, in: &project)
+        #expect(cache.notes(project) == Compiler.notes(project), "The cache follows the new scale")
+        #expect(cache.notes(project) != kurd)
+        try ScaleEditing.setScale(ScaleCatalog.kind("pygmy"), root: 4, in: &project)
+        #expect(cache.notes(project) == Compiler.notes(project), "…and a new key")
+    }
+
     @Test func backingSurvivesSavingAndOlderFilesStillOpen() throws {
         var project = Project.demo()
         try BackingEditor.update([project.sections[0].id], in: &project) { $0.texture = .handpan; $0.bass = .ostinato; $0.energy = .dense; $0.rhythm = "lofi-dusty" }

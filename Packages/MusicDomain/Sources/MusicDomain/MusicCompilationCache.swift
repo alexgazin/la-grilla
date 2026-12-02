@@ -29,17 +29,21 @@ public struct MusicCompilationCache:Sendable {
         /// Section bounds, transpose and 56 backing choices change compiled notes too
         /// (names, colours and lyrics do not).
         let sections:[SectionInput]
+        /// 57: a handpan scale's notes (from the scale and key) shape the handpan ripple texture.
+        let instrument:[Int]?
 
         init(_ project:Project,range:Range<Int>){
             patterns=project.patterns
             tracks=project.tracks.map{TrackInput(role:$0.role,clips:$0.clips,mutedPads:$0.mutedPads)}
             length=project.length;self.range=range
             bassOctave=project.bassOctave;bassGate=project.bassGate;sections=project.sections.map(SectionInput.init)
+            instrument=project.instrumentPitches
         }
         func matches(_ project:Project,range:Range<Int>)->Bool {
             guard self.range==range,length==project.length,
                   bassOctave==project.bassOctave,bassGate==project.bassGate,sections.count==project.sections.count,
-                  patterns==project.patterns,tracks.count==project.tracks.count else{return false}
+                  patterns==project.patterns,tracks.count==project.tracks.count,
+                  instrument==project.instrumentPitches else{return false}
             // Do not build a temporary [TrackInput] on every fader move. Exact
             // array equality keeps COW's fast path while detecting in-place
             // musical edits even when project UUID/revision did not change.
