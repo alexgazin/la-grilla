@@ -124,6 +124,42 @@ struct ModelPackTests {
         #expect(VoiceEntry.allCases.filter(\.isDictation) == [.assistant, .wholeSong])
     }
 
+    /// 60-G2 (the speech gate, second round): "Maximum" (large-v3-turbo q5_0) reaches the Russian dictation target;
+    /// it is offered and used for Russian dictation on 6 GB iPhones only, never for commands while another model is
+    /// there, decodes once (no partials) and needs no "check the words" note.
+    @Test func maximumIsForRussianDictationOnSixGigabyteIPhones() {
+        let pack = SpeechModel.maximum.defaultPack
+        #expect(SpeechModel.maximum.packID == "voice-max" && ModelPacks.isModel(pack))
+        #expect(pack.model?.file == "ggml-large-v3-turbo-q5_0.bin" && pack.model?.quantization == "q5_0" && pack.downloadBytes == 574_041_195)
+        #expect(pack.model?.sha256 == "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2")
+        #expect(SpeechModel.maximum.segment == 2 && SpeechModel.maximum.titleKey == "Maximum" && !SpeechModel.maximum.decodesPartials)
+        let sixGB: UInt64 = 5_726_000_000, fourGB: UInt64 = 3_700_000_000
+        #expect(SpeechModel.offered(deviceMemory: sixGB) == [.fast, .accurate, .maximum])
+        #expect(SpeechModel.offered(deviceMemory: fourGB) == [.fast, .accurate])
+        // The download card.
+        #expect(SpeechModelChoice.recommended(for: .assistant, russian: true, deviceMemory: sixGB) == .maximum)
+        #expect(SpeechModelChoice.recommended(for: .assistant, russian: true, deviceMemory: fourGB) == .accurate)
+        #expect(SpeechModelChoice.recommended(for: .commands, russian: true, deviceMemory: sixGB) == .fast)
+        #expect(SpeechModelChoice.recommended(for: .assistant, russian: false, deviceMemory: sixGB) == .fast)
+        #expect(SpeechModelChoice.offer(for: .wholeSong, russian: true, deviceMemory: sixGB) == [.maximum, .accurate, .fast])
+        #expect(SpeechModelChoice.offer(for: .wholeSong, russian: true, deviceMemory: fourGB) == [.accurate, .fast])
+        #expect(SpeechModelChoice.offer(for: .commands, russian: true, deviceMemory: sixGB) == [.fast, .accurate])
+        // Which installed model a phrase uses.
+        let all: Set<SpeechModel> = [.fast, .accurate, .maximum]
+        #expect(SpeechModelChoice.model(for: .assistant, russian: true, chosen: .fast, installed: all, deviceMemory: sixGB) == .maximum)
+        #expect(SpeechModelChoice.model(for: .assistant, russian: true, chosen: .fast, installed: all, deviceMemory: fourGB) == .accurate,
+                "a model this iPhone cannot hold is skipped")
+        #expect(SpeechModelChoice.model(for: .handsFree, russian: true, chosen: .maximum, installed: all, deviceMemory: sixGB) == .fast)
+        #expect(SpeechModelChoice.model(for: .commands, russian: true, chosen: .maximum, installed: [.accurate, .maximum], deviceMemory: sixGB) == .accurate)
+        #expect(SpeechModelChoice.model(for: .assistant, russian: false, chosen: .fast, installed: [.fast, .maximum], deviceMemory: sixGB) == .fast)
+        #expect(SpeechModelChoice.model(for: .commands, russian: false, chosen: .maximum, installed: [.maximum], deviceMemory: sixGB) == .maximum,
+                "the only model there still answers")
+        #expect(SpeechModelChoice.model(for: .commands, russian: false, chosen: .maximum, installed: [.maximum], deviceMemory: fourGB) == nil)
+        // The note.
+        #expect(!SpeechModelChoice.needsCheckNote(.assistant, text: "сделай припев плотнее и добавь струнные", model: .maximum))
+        #expect(SpeechModelChoice.needsCheckNote(.assistant, text: "сделай припев плотнее и добавь струнные", model: .accurate))
+    }
+
     @Test func theAppBundlesNoModel() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../..").standardized
         for folder in ["Resources", "App", "Features", "AudioRuntime", "Packages/MusicDomain/Sources"] {

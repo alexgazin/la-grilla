@@ -53,6 +53,48 @@ int lg_speech_transcribe(LGSpeech *s, const float *pcm16k, int frames, const LGS
 int lg_speech_score(LGSpeech *s, const float *pcm16k, int frames, const char *const *phrases, int count, int language,
                     float *scores);
 
+/// One language's hands-free whitelist: fixed phrases as Whisper writes them ("Стоп", "Громче бас"), and the number
+/// phrase "<numberPrefix>N" ("Темп 120") for every N in the request's numberMin…numberMax (numberPrefix NULL = none).
+typedef struct {
+    const char *const *phrases;
+    int32_t count;
+    const char *numberPrefix;
+} LGSpeechWhitelist;
+
+/// language: LG_SPEECH_EN, LG_SPEECH_RU or AUTO (decoded freely in Russian or English, then ranked in the language
+/// heard). prompt: the command vocabulary, used by the free decoding and the ranking alike. acceptConfidence: a free
+/// text that is exactly a whitelisted phrase with at least this confidence is taken as it is and nothing is ranked
+/// (the hands-free threshold, 0.6; 0 = always rank). pruneMargin: a branch of phrases whose best possible score
+/// trails the best phrase found by more than this is not decoded and reports that bound instead (the most the
+/// caller adds afterwards, plus room: the app passes its spelling weight + 1; 0 = rank every phrase fully).
+typedef struct {
+    int32_t language;
+    const char *prompt;
+    LGSpeechWhitelist english, russian;
+    int32_t numberMin, numberMax;
+    float acceptConfidence, pruneMargin;
+} LGSpeechCommandRequest;
+
+/// Hands-free (A11.2, 60-G2) in one encoder pass: the phrase is decoded freely (as lg_speech_transcribe, at most 12
+/// tokens, into `utf8` and `heard`), then every whitelisted phrase of the language decoded is ranked on the same
+/// encoder output, the fixed phrases fully (unless pruneMargin stops a hopeless branch) and the numbers through their
+/// 4 likeliest first tokens. A phrase's score is
+///   (log P(" phrase." | audio) − ½ log P(" phrase." | near-silence)) / √tokens
+/// the second term takes off half of the decoder's own liking for a phrase, measured once per language and prompt on
+/// near-silence (lg_speech_command_prepare, or the first call), and the root keeps short phrases from winning by
+/// being short. Higher is better; it is not a probability.
+/// phraseScores: one per fixed phrase of the language decoded (`heard->language`), room for the longer list;
+/// numbers / numberScores: the `numberSlots` best numbers, best first (number 0 = unused slot). Nothing is ranked
+/// (phraseScores −1e9, numbers 0) when the free text is empty (nothing said, or refused as noise) or a clear
+/// whitelisted phrase (acceptConfidence). Returns the free text's byte length, or -1 on error.
+int lg_speech_command(LGSpeech *s, const float *pcm16k, int frames, const LGSpeechCommandRequest *r, char *utf8, int capacity,
+                      LGSpeechResult *heard, float *phraseScores, int32_t *numbers, float *numberScores, int32_t numberSlots);
+
+/// Measures the whitelist's near-silence term now, for the request's language (both for Auto), every number phrase
+/// included (one encoder pass and a few hundred one-token decodes, once per model load): hands-free calls it when it
+/// starts listening, so the first command does not wait for it. Returns 0, or -1 on error.
+int lg_speech_command_prepare(LGSpeech *s, const LGSpeechCommandRequest *r);
+
 /// 1 when `utf8` is a known silence hallucination ("Thank you for watching", «Продолжение следует», …).
 int lg_speech_is_hallucination(const char *utf8);
 

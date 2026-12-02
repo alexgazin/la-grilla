@@ -42,6 +42,9 @@ import UIKit
     @ObservationIgnored private var started = Date()
     @ObservationIgnored private var lastPartial = Date.distantPast
     @ObservationIgnored private var decoding = false
+    /// The model the last phrase was given (`loadModel`): "Maximum" decodes once, at the end, and needs no check note.
+    @ObservationIgnored private var loadedModel: SpeechModel?
+    @ObservationIgnored private var heardModel: SpeechModel?
     @ObservationIgnored private var fixtureTask: Task<Void, Never>?
     @ObservationIgnored private var unloadTimer: Timer?
     @ObservationIgnored private var memoryObserver: NSObjectProtocol?
@@ -177,7 +180,8 @@ import UIKit
         // 1.5 s of quiet after speech ends a tapped phrase; 30 s ends any.
         if let last = segments.last, last.closed == 1, last.quietAfter >= 1.5 { finish(); return }
         if elapsed >= entry.limitSeconds { failure = .limit; finish(); return }
-        // A partial decode every ~0.8 s while speech goes on.
+        // A partial decode every ~0.8 s while speech goes on ("Maximum" takes seconds per pass: final text only).
+        guard loadedModel?.decodesPartials ?? true else { return }
         guard !decoding, Date().timeIntervalSince(lastPartial) > 0.8, let first = segments.first else { return }
         lastPartial = Date()
         let audio = capture.audio(from: max(0, first.start - 0.15))
@@ -219,6 +223,7 @@ import UIKit
         guard !result.text.isEmpty else { failure = (loud || result.dropped) ? .noisy : .silent; return }
         detectedLanguage = result.language
         heard = (entry, result.text)
+        heardModel = loadedModel
         if entry == .assistant, let session {
             // The same route typed text takes: Claude only after Send, with its price shown first.
             switch AssistantVoice.understand(result.text, project: session.project, selectedSectionID: session.selectedSection) {
@@ -278,11 +283,16 @@ import UIKit
         SpeechModelChoice.russian(language: language, appLanguage: Bundle.main.preferredLocalizations.first ?? "en")
     }
 
-    /// Loads the model this kind of phrase uses (`SpeechModelChoice`): "Accurate" for Russian dictation when it is
-    /// installed, "Fast" for commands when it is installed, else the chosen one.
+    /// This iPhone's physical memory: "Maximum" is offered and used on 6 GB iPhones only.
+    nonisolated static var deviceMemory: UInt64 { ProcessInfo.processInfo.physicalMemory }
+
+    /// Loads the model this kind of phrase uses (`SpeechModelChoice`): "Maximum", then "Accurate", for Russian
+    /// dictation when installed, "Fast" for commands when it is installed, else the chosen one.
     func loadModel(for entry: VoiceEntry) {
-        guard let choice = SpeechModelChoice.model(for: entry, russian: russianDictation, chosen: store.model, installed: store.installedModels),
+        guard let choice = SpeechModelChoice.model(for: entry, russian: russianDictation, chosen: store.model, installed: store.installedModels,
+                                                   deviceMemory: SpeechEngine.deviceMemory),
               let url = store.modelURL(choice) else { return }
+        loadedModel = choice
         let threads = SpeechModelPolicy.threads(audioRunning: session?.audio.playing == true)
         Task.detached { [recognizer = self.recognizer] in
             let loaded = recognizer.load(url.path, threads: threads)
@@ -304,34 +314,40 @@ import UIKit
         }
     }
 
-    /// Transcribes one short utterance for hands-free (worker thread), with the command prompt.
-    /// Free decoding first; when that gives no whitelisted command, the whitelist is ranked against the audio
-    /// (`lg_speech_score`, A11.2) and the best phrase counts with its posterior as the confidence.
+    /// Transcribes one short utterance for hands-free (worker thread), with the command prompt, in one encoder pass
+    /// (`lg_speech_command`, A11.2, 60-G2): the free text; unless it is already a clear whitelisted phrase, every
+    /// whitelisted phrase ranked against the audio, and `HandsFreeGrammar.choose` adds the free text's spelling. The
+    /// chosen phrase comes back with its posterior as the confidence, which `HandsFreePolicy` holds to the threshold
+    /// (an unsure command never runs silently).
     nonisolated func transcribeCommand(_ audio: [Float], language: VoiceLanguage) -> SpeechRecognizerBox.Result {
-        var result = recognizer.transcribe(audio, language: language, prompt: HandsFreeGrammar.prompt(language), audioCtx: 0)
-        // Only when something was said: ranking always picks a phrase, so silence must never reach it.
-        guard !result.failed, !result.text.isEmpty, HandsFreeGrammar.parse(result.text) == nil else { return result }
-        let spoken = language == .auto ? result.language : language
-        // First the closest whitelisted spelling ("Икрай" → «Играй»), then the audio ranking.
-        if let near = HandsFreeGrammar.closest(result.text, language: spoken), near.similarity >= HandsFreeGrammar.closestSimilarity {
-            result.text = near.phrase
-            result.confidence = min(result.confidence, near.similarity)
+        let heard = recognizer.command(audio, language: language, prompt: HandsFreeGrammar.prompt(language))
+        var result = heard.result
+        // Only when something was said: ranking always picks a phrase, so silence never reaches it (nothing ranked).
+        guard !result.failed, !result.text.isEmpty,
+              let choice = HandsFreeGrammar.choose(heard: result.text, ranked: heard.ranked, heardConfidence: result.confidence) else {
             return result
         }
-        guard spoken != .auto, let best = recognizer.score(audio, phrases: HandsFreeGrammar.candidates(spoken, heard: result.text), language: spoken),
-              best.posterior >= 0.6 else { return result }
-        result.text = best.phrase
-        result.confidence = best.posterior
+        result.text = choice.phrase
+        result.confidence = choice.confidence
         return result
     }
 
-    func ensureModelForHandsFree() { if store.state == .ready { loadModel(for: .handsFree) } }
+    /// Loads the model for hands-free and measures the whitelist's near-silence term before the first command.
+    func ensureModelForHandsFree() {
+        guard store.state == .ready else { return }
+        loadModel(for: .handsFree)
+        let language = self.language
+        Task.detached { [recognizer = self.recognizer] in
+            // Waits for the model load (both hold the recognizer's lock).
+            recognizer.prepareCommands(language: language, prompt: HandsFreeGrammar.prompt(language))
+        }
+    }
 
     /// "Check the words: Russian dictation is still learning" under the last dictated phrase (the speech gate
     /// decision): the text is already an editable draft in its field.
     func needsCheckNote(_ entry: VoiceEntry) -> Bool {
         guard let heard, heard.entry == entry else { return false }
-        return SpeechModelChoice.needsCheckNote(entry, text: heard.text)
+        return SpeechModelChoice.needsCheckNote(entry, text: heard.text, model: heardModel)
     }
 
     // MARK: UI-test fixture (`--speech-fixture=<text>`, `--speech-error=<mic-denied|noisy>`)
@@ -381,23 +397,47 @@ final class SpeechRecognizerBox: @unchecked Sendable {
         return speech != nil
     }
 
-    /// Ranks fixed phrases against the audio (`lg_speech_score`): the best phrase and its share of the posterior.
-    func score(_ pcm16k: [Float], phrases: [String], language: VoiceLanguage) -> (phrase: String, posterior: Double)? {
+    /// Hands-free in one encoder pass (`lg_speech_command`): the free text and every whitelisted phrase's audio score
+    /// in the language decoded (the fixed whitelist and the four likeliest tempo numbers).
+    func command(_ pcm16k: [Float], language: VoiceLanguage, prompt: String) -> (result: Result, ranked: [RankedPhrase]) {
         lock.lock(); defer { lock.unlock() }
-        guard let speech, !pcm16k.isEmpty, !phrases.isEmpty, language != .auto else { return nil }
-        var scores = [Float](repeating: 0, count: phrases.count)
-        let cStrings = phrases.map { strdup($0) }
-        defer { cStrings.forEach { free($0) } }
-        let pointers: [UnsafePointer<CChar>?] = cStrings.map { $0.map { UnsafePointer($0) } }
-        let best = pcm16k.withUnsafeBufferPointer { pcm in
-            pointers.withUnsafeBufferPointer { list in
-                scores.withUnsafeMutableBufferPointer { out in
-                    lg_speech_score(speech, pcm.baseAddress, Int32(pcm.count), list.baseAddress, Int32(phrases.count), language.speechCode, out.baseAddress)
-                }
-            }
+        guard let speech, !pcm16k.isEmpty else { return (Result(text: "", confidence: 0, language: language, dropped: false, failed: speech == nil), []) }
+        let lists = CommandLists(language: language, prompt: prompt)
+        var request = lists.request
+        let slots = 4
+        var output = [CChar](repeating: 0, count: 4096)
+        var scores = [Float](repeating: -1e9, count: lists.longest)
+        var numbers = [Int32](repeating: 0, count: slots)
+        var numberScores = [Float](repeating: -1e9, count: slots)
+        var heard = LGSpeechResult()
+        // The C strings must outlive the call.
+        let length = withExtendedLifetime(lists) {
+            lg_speech_command(speech, pcm16k, Int32(pcm16k.count), &request, &output, Int32(output.count), &heard,
+                              &scores, &numbers, &numberScores, Int32(slots))
         }
-        guard best >= 0, Int(best) < phrases.count else { return nil }
-        return (phrases[Int(best)], Double(scores[Int(best)]))
+        guard length >= 0 else { return (Result(text: "", confidence: 0, language: language, dropped: false, failed: true), []) }
+        let text = String(decoding: output.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+        let spoken = VoiceLanguage.fromSpeechCode(heard.language)
+        let phrases = HandsFreeGrammar.whitelist(spoken == .ru ? .ru : .en)
+        var ranked: [RankedPhrase] = []
+        for (index, phrase) in phrases.enumerated() where index < scores.count {
+            ranked.append(RankedPhrase(phrase: phrase, score: Double(scores[index])))
+        }
+        for slot in 0..<slots where numbers[slot] != 0 {
+            ranked.append(RankedPhrase(phrase: HandsFreeGrammar.numberPrefix(spoken == .ru ? .ru : .en) + String(numbers[slot]), score: Double(numberScores[slot])))
+        }
+        let result = Result(text: text.trimmingCharacters(in: .whitespacesAndNewlines), confidence: Double(heard.confidence),
+                            language: spoken, dropped: heard.dropped != 0, failed: false)
+        return (result, ranked)
+    }
+
+    /// Measures the whitelist's near-silence term (`lg_speech_command_prepare`) so the first command does not wait.
+    func prepareCommands(language: VoiceLanguage, prompt: String) {
+        lock.lock(); defer { lock.unlock() }
+        guard let speech else { return }
+        let lists = CommandLists(language: language, prompt: prompt)
+        var request = lists.request
+        _ = withExtendedLifetime(lists) { lg_speech_command_prepare(speech, &request) }
     }
 
     func unload() {
@@ -426,6 +466,46 @@ final class SpeechRecognizerBox: @unchecked Sendable {
         let text = String(decoding: output.prefix(Int(length)).map { UInt8(bitPattern: $0) }, as: UTF8.self)
         return Result(text: text.trimmingCharacters(in: .whitespacesAndNewlines), confidence: Double(result.confidence),
                       language: VoiceLanguage.fromSpeechCode(result.language), dropped: result.dropped != 0, failed: false)
+    }
+}
+
+/// The hands-free whitelists of both languages as C strings for `LGSpeechCommandRequest`; the strings live as long
+/// as this object, so `request` is valid while it is alive.
+final class CommandLists {
+    private var copies: [UnsafeMutablePointer<CChar>?] = []
+    private let english: UnsafeMutablePointer<UnsafePointer<CChar>?>
+    private let russian: UnsafeMutablePointer<UnsafePointer<CChar>?>
+    let longest: Int
+    private(set) var request = LGSpeechCommandRequest()
+
+    init(language: VoiceLanguage, prompt: String) {
+        let englishPhrases = HandsFreeGrammar.whitelist(.en), russianPhrases = HandsFreeGrammar.whitelist(.ru)
+        longest = max(englishPhrases.count, russianPhrases.count)
+        english = .allocate(capacity: englishPhrases.count)
+        russian = .allocate(capacity: russianPhrases.count)
+        for (index, phrase) in englishPhrases.enumerated() { english[index] = copy(phrase) }
+        for (index, phrase) in russianPhrases.enumerated() { russian[index] = copy(phrase) }
+        request.language = language.speechCode
+        request.prompt = copy(prompt)
+        request.english = LGSpeechWhitelist(phrases: UnsafePointer(english), count: Int32(englishPhrases.count), numberPrefix: copy(HandsFreeGrammar.numberPrefix(.en)))
+        request.russian = LGSpeechWhitelist(phrases: UnsafePointer(russian), count: Int32(russianPhrases.count), numberPrefix: copy(HandsFreeGrammar.numberPrefix(.ru)))
+        request.numberMin = Int32(HandsFreeGrammar.tempoRange.lowerBound)
+        request.numberMax = Int32(HandsFreeGrammar.tempoRange.upperBound)
+        request.acceptConfidence = Float(HandsFreePolicy.confidence)
+        // A branch that trails by more than the spelling can add (plus room) is never chosen: not decoded.
+        request.pruneMargin = Float(HandsFreeGrammar.spellingWeight + 1)
+    }
+
+    private func copy(_ text: String) -> UnsafePointer<CChar>? {
+        let duplicate: UnsafeMutablePointer<CChar>? = strdup(text)
+        copies.append(duplicate)
+        return duplicate.map { UnsafePointer($0) }
+    }
+
+    deinit {
+        for duplicate in copies { free(duplicate) }
+        english.deallocate()
+        russian.deallocate()
     }
 }
 

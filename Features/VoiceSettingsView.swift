@@ -21,7 +21,8 @@ struct VoiceSettingsView: View {
             Section { packRow } header: { Text("Speech recognition", tableName: "Voice") }
             Section {
                 StudioSegments(title: LocalizedStringKey(voiceText("Model")), selection: $model,
-                               options: SpeechModel.allCases.map { ($0, LocalizedStringKey(voiceText($0.titleKey))) }, identifier: "speech.settings.model")
+                               options: SpeechModel.offered(deviceMemory: SpeechEngine.deviceMemory).map { ($0, LocalizedStringKey(voiceText($0.titleKey))) },
+                               identifier: "speech.settings.model")
                 Text(verbatim: String(format: voiceText("Download %@ · uses %@"), SpeechBytes.text(store.bytes(model).download), SpeechBytes.text(store.bytes(model).install)))
                     .font(.caption).foregroundStyle(Color.muted)
             } header: { Text("Model", tableName: "Voice") }
@@ -74,7 +75,7 @@ struct VoiceSettingsView: View {
                     .clipShape(RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous)).accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: String(format: voiceText(store.model == .fast ? "Fast model · %@ on iPhone" : "Accurate model · %@ on iPhone"), SpeechBytes.text(store.installBytes)))
+                Text(verbatim: String(format: voiceText(modelLineKey), SpeechBytes.text(store.installBytes)))
                     .font(.body)
                 Text(verbatim: stateText).font(.caption).foregroundStyle(Color.muted)
             }
@@ -84,6 +85,14 @@ struct VoiceSettingsView: View {
         .frame(minHeight: 56)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("speech.settings.pack")
+    }
+
+    private var modelLineKey: String {
+        switch store.model {
+        case .fast: "Fast model · %@ on iPhone"
+        case .accurate: "Accurate model · %@ on iPhone"
+        case .maximum: "Maximum model · %@ on iPhone"
+        }
     }
 
     private var stateText: String {

@@ -191,3 +191,8 @@
 "Recommended for Russian dictation" = "Лучше для русской диктовки";
 "Check the words: Russian dictation is still learning" = "Проверьте слова: русская диктовка ещё учится";
 "%@: the chords now follow your melody (chosen on this iPhone)." = "%@: аккорды подобраны под вашу мелодию на этом iPhone.";
+
+/* 60-G2: the speech gate, second round ("Maximum" for Russian dictation on 6 GB iPhones) */
+"Maximum" = "Максимальная";
+"Best Russian dictation · slower · iPhones with 6 GB" = "Лучшая русская диктовка · медленнее · iPhone с 6 ГБ";
+"Maximum model · %@ on iPhone" = "Максимальная модель · %@ на iPhone";

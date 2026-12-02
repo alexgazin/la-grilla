@@ -170,8 +170,11 @@ struct VoiceCommandTests {
     @Test func scoringCandidatesAreTheWhitelistAndMatchTheGate() throws {
         for language in [VoiceLanguage.ru, .en] {
             let candidates = HandsFreeGrammar.candidates(language)
-            #expect(candidates.count == 18)
+            #expect(candidates == HandsFreeGrammar.whitelist(language))
+            #expect(candidates.count == 21)
             #expect(candidates.allSatisfy { HandsFreeGrammar.parse($0) != nil }, "Every candidate is a command")
+            #expect(Set(candidates).count == candidates.count, "No phrase twice")
+            #expect(HandsFreeGrammar.parse(HandsFreeGrammar.numberPrefix(language) + "120") == .tempo(120))
             let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
                 .appendingPathComponent("../../../../scripts/speech/candidates-\(language.rawValue).txt").standardized
             let file = try String(contentsOf: url, encoding: .utf8).split(separator: "\n").map(String.init)
@@ -181,6 +184,32 @@ struct VoiceCommandTests {
         #expect(HandsFreeGrammar.candidates(.en, heard: "Tempo ninety").last == "Tempo 90")
         #expect(HandsFreeGrammar.parse(HandsFreeGrammar.candidates(.en, heard: "tempo 300").last ?? "") != .tempo(300))
         #expect(HandsFreeGrammar.gbnf(.ru).contains("root ::=") && HandsFreeGrammar.gbnf(.en).contains("\"Stop listening\""))
+    }
+
+    @Test func handsFreeChoiceCombinesAudioAndSpelling() {
+        // 60-G2: the audio ranking decides a clear case even when the free text is garbled…
+        let clear = [RankedPhrase(phrase: "Стоп", score: -1.0), RankedPhrase(phrase: "Играй", score: -9.0), RankedPhrase(phrase: "Верни", score: -8.0)]
+        let stop = HandsFreeGrammar.choose(heard: "Стопп.", ranked: clear)
+        #expect(stop?.phrase == "Стоп" && (stop?.confidence ?? 0) > 0.9)
+        // …the spelling tips a close one ("Lighter chords" is nearer "Louder chords" than "Play")…
+        let close = [RankedPhrase(phrase: "Play", score: -5.0), RankedPhrase(phrase: "Louder chords", score: -5.3)]
+        #expect(HandsFreeGrammar.choose(heard: "Lighter chords.", ranked: close)?.phrase == "Louder chords")
+        // …an even ranking stays unsure, so the policy asks again instead of running it…
+        let even = [RankedPhrase(phrase: "Undo", score: -6.0), RankedPhrase(phrase: "Redo", score: -6.0)]
+        let unsure = HandsFreeGrammar.choose(heard: "Do.", ranked: even)
+        #expect((unsure?.confidence ?? 1) < HandsFreePolicy.confidence)
+        let context = HandsFreeContext(headphones: true, playing: true)
+        #expect(HandsFreePolicy.decide(HeardUtterance(text: unsure?.phrase ?? "", confidence: unsure?.confidence ?? 0), context: context) != .run(.undo))
+        // …a clearly decoded other phrase ("Show history." is no "Play") stays unsure however the whitelist ranks…
+        let other = [RankedPhrase(phrase: "Play", score: -1.0), RankedPhrase(phrase: "Stop", score: -9.0)]
+        let notACommand = HandsFreeGrammar.choose(heard: "Show history.", ranked: other, heardConfidence: 0.8)
+        #expect(notACommand?.phrase == "Play" && (notACommand?.confidence ?? 1) <= 0.5)
+        #expect((HandsFreeGrammar.choose(heard: "Show history.", ranked: other, heardConfidence: 0.3)?.confidence ?? 0) > 0.9,
+                "a garbled, unsure free text leaves the audio ranking in charge")
+        // …and nothing heard, or nothing ranked, chooses nothing.
+        #expect(HandsFreeGrammar.choose(heard: "", ranked: clear) == nil)
+        #expect(HandsFreeGrammar.choose(heard: "Стоп", ranked: []) == nil)
+        #expect(HandsFreeGrammar.choose(heard: "Стоп", ranked: [RankedPhrase(phrase: "Стоп", score: -1e9)]) == nil)
     }
 
     @Test func promptsMatchTheCorpusGenerator() throws {

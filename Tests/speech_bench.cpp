@@ -102,9 +102,9 @@ int main(int argc, char **argv) {
     int threads = argc > 4 ? std::atoi(argv[4]) : 4;
     bool autoLanguage = argc > 5 && std::strcmp(argv[5], "auto") == 0;
     int limit = argc > 6 ? std::atoi(argv[6]) : 0;
-    // With the candidates dir (scripts/speech), command items are also ranked against the hands-free whitelist with
-    // lg_speech_score (candidates-<lang>.txt plus "Темп N"/"Tempo N" for the numbers the free text heard): the
-    // hands-free path when the free text is no command.
+    // With the candidates dir (scripts/speech), command items take the hands-free path: lg_speech_command decodes
+    // freely and ranks the whitelist (candidates-<lang>.txt, the app's HandsFreeGrammar.whitelist, plus "Темп N" /
+    // "Tempo N" for N in 40…240) on the same encoder pass; the choice is made in Swift (HandsFreeGrammar.choose).
     std::vector<std::string> candidates[2];
     if (argc > 7) {
         for (int i = 0; i < 2; ++i) {
@@ -113,12 +113,30 @@ int main(int argc, char **argv) {
             while (std::getline(g, phrase)) if (!phrase.empty()) candidates[i].push_back(phrase);
         }
     }
+    std::vector<const char *> pointers[2];
+    for (int i = 0; i < 2; ++i) for (const auto &p : candidates[i]) pointers[i].push_back(p.c_str());
+    // GRILLA_SPEECH_ONLY=<lang>-<kind> runs a subset ("ru-dictation"); GRILLA_SPEECH_CONDITIONS=clean,music+5 skips
+    // the other conditions (the gate holds clean and music 5 dB under the speech).
+    const char *only = std::getenv("GRILLA_SPEECH_ONLY");
+    const char *conditions = std::getenv("GRILLA_SPEECH_CONDITIONS");
 
     double start = now();
     LGSpeechConfig config{threads, 0};
     LGSpeech *speech = lg_speech_load(model.c_str(), &config);
     double loadSeconds = now() - start;
     if (!speech) { std::fprintf(stderr, "cannot load %s\n", model.c_str()); return 1; }
+    auto commandRequest = [&](int language, const char *prompt) {
+        LGSpeechCommandRequest r{};
+        r.language = language;
+        r.prompt = prompt;
+        r.russian = {pointers[0].data(), (int32_t)pointers[0].size(), "Темп "};
+        r.english = {pointers[1].data(), (int32_t)pointers[1].size(), "Tempo "};
+        r.numberMin = 40;
+        r.numberMax = 240;
+        r.acceptConfidence = 0.6f; // HandsFreePolicy.confidence, as the app sends it
+        r.pruneMargin = std::getenv("GRILLA_SPEECH_PRUNE") ? (float)std::atof(std::getenv("GRILLA_SPEECH_PRUNE")) : 4.0f; // spellingWeight + 1
+        return r;
+    };
 
     std::ifstream manifest(corpus + "/manifest.tsv");
     std::ofstream out(output);
@@ -130,53 +148,53 @@ int main(int argc, char **argv) {
         auto f = split(line, '\t');
         if (f.size() < 7) continue;
         if (limit > 0 && count >= limit) break;
+        if (only && (f[1] + "-" + f[2]) != only) continue;
+        if (conditions && ("," + std::string(conditions) + ",").find("," + f[3] + ",") == std::string::npos) continue;
         std::vector<float> pcm;
         int rate = 16000;
         if (!readWav(corpus + "/wav/" + f[4], pcm, rate) || rate != 16000) { std::fprintf(stderr, "bad wav %s\n", f[4].c_str()); continue; }
-        LGSpeechRequest request{};
-        request.language = autoLanguage ? LG_SPEECH_AUTO : (f[1] == "ru" ? LG_SPEECH_RU : LG_SPEECH_EN);
-        request.prompt = f[5].c_str();
-        // As the app: dictation with at least a 768-frame window, commands trimmed to the audio.
-        // GRILLA_SPEECH_AUDIO_CTX overrides it (-1 full 30 s window, N frames, 0 trimmed).
-        request.audioCtx = std::getenv("GRILLA_SPEECH_AUDIO_CTX") ? std::atoi(std::getenv("GRILLA_SPEECH_AUDIO_CTX")) : (f[2] == "dictation" ? 768 : 0);
+        const int language = autoLanguage ? LG_SPEECH_AUTO : (f[1] == "ru" ? LG_SPEECH_RU : LG_SPEECH_EN);
         LGSpeechResult result{};
+        std::string freeText, ranked;
         double cpuStart = cpu();
-        int length = lg_speech_transcribe(speech, pcm.data(), (int)pcm.size(), &request, text.data(), (int)text.size(), &result);
+        if (f[2] == "command" && !candidates[0].empty() && !candidates[1].empty()) {
+            LGSpeechCommandRequest request = commandRequest(language, f[5].c_str());
+            if (count == 0) lg_speech_command_prepare(speech, &request); // the app does this when hands-free starts
+            cpuStart = cpu();
+            std::vector<float> scores(std::max(candidates[0].size(), candidates[1].size()));
+            int32_t numbers[4];
+            float numberScores[4];
+            int length = lg_speech_command(speech, pcm.data(), (int)pcm.size(), &request, text.data(), (int)text.size(), &result,
+                                           scores.data(), numbers, numberScores, 4);
+            freeText = length >= 0 ? std::string(text.data()) : std::string();
+            const std::vector<std::string> &list = candidates[result.language == LG_SPEECH_RU ? 0 : 1];
+            for (size_t i = 0; i < list.size(); ++i) {
+                if (scores[i] <= -1e8f) continue;
+                ranked += std::string(ranked.empty() ? "" : ",") + "{\"phrase\":\"" + escape(list[i]) + "\",\"score\":" + std::to_string(scores[i]) + "}";
+            }
+            for (int i = 0; i < 4; ++i) {
+                if (numbers[i] == 0) continue;
+                std::string phrase = std::string(result.language == LG_SPEECH_RU ? "Темп " : "Tempo ") + std::to_string(numbers[i]);
+                ranked += std::string(ranked.empty() ? "" : ",") + "{\"phrase\":\"" + escape(phrase) + "\",\"score\":" + std::to_string(numberScores[i]) + "}";
+            }
+        } else {
+            LGSpeechRequest request{};
+            request.language = language;
+            request.prompt = f[5].c_str();
+            // As the app: dictation with at least a 768-frame window, commands trimmed to the audio.
+            // GRILLA_SPEECH_AUDIO_CTX overrides it (-1 full 30 s window, N frames, 0 trimmed).
+            request.audioCtx = std::getenv("GRILLA_SPEECH_AUDIO_CTX") ? std::atoi(std::getenv("GRILLA_SPEECH_AUDIO_CTX")) : (f[2] == "dictation" ? 768 : 0);
+            int length = lg_speech_transcribe(speech, pcm.data(), (int)pcm.size(), &request, text.data(), (int)text.size(), &result);
+            freeText = length >= 0 ? std::string(text.data()) : std::string();
+        }
         double cpuSeconds = cpu() - cpuStart;
         double seconds = pcm.size() / 16000.0;
         decodeTotal += result.seconds;
         audioTotal += seconds;
-        std::string freeText = length >= 0 ? std::string(text.data()) : std::string();
-        std::string scoredText;
-        float posterior = 0;
-        double scoreCpu = 0;
-        const std::vector<std::string> &fixed = candidates[f[1] == "ru" ? 0 : 1];
-        if (f[2] == "command" && !fixed.empty()) {
-            std::vector<std::string> phrases = fixed;
-            // Tempo numbers the free text heard (digits 40…240), as the app adds them.
-            std::string digits;
-            for (size_t i = 0; i <= freeText.size(); ++i) {
-                char c = i < freeText.size() ? freeText[i] : ' ';
-                if (c >= '0' && c <= '9') { digits += c; continue; }
-                if (!digits.empty()) {
-                    int n = std::atoi(digits.c_str());
-                    if (n >= 40 && n <= 240) phrases.push_back((f[1] == "ru" ? "Темп " : "Tempo ") + std::to_string(n));
-                    digits.clear();
-                }
-            }
-            std::vector<const char *> pointers;
-            for (const auto &p : phrases) pointers.push_back(p.c_str());
-            std::vector<float> scores(phrases.size());
-            double scoreStart = cpu();
-            int best = lg_speech_score(speech, pcm.data(), (int)pcm.size(), pointers.data(), (int)pointers.size(),
-                                       f[1] == "ru" ? LG_SPEECH_RU : LG_SPEECH_EN, scores.data());
-            scoreCpu = cpu() - scoreStart;
-            if (best >= 0) { scoredText = phrases[(size_t)best]; posterior = scores[(size_t)best]; }
-        }
         out << "{\"id\":\"" << escape(f[0]) << "\",\"lang\":\"" << f[1] << "\",\"kind\":\"" << f[2] << "\",\"condition\":\"" << f[3]
-            << "\",\"reference\":\"" << escape(f[6]) << "\",\"text\":\"" << escape(freeText)
-            << "\",\"scoredText\":\"" << escape(scoredText) << "\",\"scoredPosterior\":" << posterior << ",\"scoreCpuSeconds\":" << scoreCpu
-            << ",\"confidence\":" << result.confidence << ",\"noSpeech\":" << result.noSpeech << ",\"decodeSeconds\":" << result.seconds
+            << "\",\"reference\":\"" << escape(f[6]) << "\",\"text\":\"" << escape(freeText) << "\"";
+        if (f[2] == "command") out << ",\"ranked\":[" << ranked << "]";
+        out << ",\"confidence\":" << result.confidence << ",\"noSpeech\":" << result.noSpeech << ",\"decodeSeconds\":" << result.seconds
             << ",\"cpuSeconds\":" << cpuSeconds << ",\"load\":" << loadAverage()
             << ",\"audioSeconds\":" << seconds << ",\"language\":" << result.language << ",\"dropped\":" << result.dropped << "}\n" << std::flush;
         ++count;

@@ -272,9 +272,11 @@ final class HandsFreeWorker: @unchecked Sendable {
             guard HandsFreePolicy.isIsolated(utterance) else { continue }
             // When the word began on the wall clock: the front end has heard `lg_front_time` seconds so far.
             let onset = Date().addingTimeInterval(-(lg_front_time(front) - Double(segment.start)))
-            let length = Int((segment.end - segment.start) * 16_000) + 3_200
+            // 0.3 s of the quiet around the word on each side (an isolated command has ≥ 0.35 s): the recognizer
+            // hears the word with the pauses it was measured with (60-G2 speech gate).
+            let length = Int((segment.end - segment.start) * 16_000) + 12_800
             var audio = [Float](repeating: 0, count: length)
-            let copied = audio.withUnsafeMutableBufferPointer { lg_front_audio(front, max(0, segment.start - 0.1), segment.end + 0.1, $0.baseAddress, Int32(length)) }
+            let copied = audio.withUnsafeMutableBufferPointer { lg_front_audio(front, max(0, segment.start - 0.3), segment.end + 0.3, $0.baseAddress, Int32(length)) }
             guard copied > 0 else { continue }
             let result = engine.transcribeCommand(Array(audio.prefix(Int(copied))), language: language)
             var heard = utterance

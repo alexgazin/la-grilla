@@ -34,19 +34,43 @@ public struct ModelInfo: Codable, Equatable, Sendable {
     }
 }
 
-/// The two speech models (BUILD60 §3): base q8_0 by default ("Fast"), small q5_1 "Accurate" for Russian
-/// dictation and noisy rooms. Both download on first use; neither is in the IPA.
+/// The speech models (BUILD60 §3): base q8_0 by default ("Fast"), small q5_1 "Accurate" for long requests and noisy
+/// rooms, and (60-G2) large-v3-turbo q5_0 "Maximum" for Russian dictation on iPhones with 6 GB of memory or more. All
+/// download on first use; none is in the IPA.
 public enum SpeechModel: String, CaseIterable, Codable, Sendable {
     case fast = "voice-base"
     case accurate = "voice-small"
+    /// 60-G2 speech gate: the only candidate at the Russian dictation target (WER ≤ 22 %: 19.5–23 % on the synthetic
+    /// voices, 6.5 % on real ones); about 0.75 GB in memory and several seconds per phrase on the CPU, so it is offered
+    /// for Russian dictation on 6 GB iPhones only.
+    case maximum = "voice-max"
 
     /// The pack id on our server.
     public var packID: String { rawValue }
     /// `Voice.strings` keys of the segment titles (design §21.6).
-    public var titleKey: String { self == .fast ? "Fast" : "Accurate" }
-    public var subtitleKey: String { self == .fast ? "Commands and short phrases" : "Long requests and noisy rooms" }
-    /// Index of the segment (`speech.settings.model.0…1`).
-    public var segment: Int { self == .fast ? 0 : 1 }
+    public var titleKey: String {
+        switch self { case .fast: "Fast"; case .accurate: "Accurate"; case .maximum: "Maximum" }
+    }
+    public var subtitleKey: String {
+        switch self {
+        case .fast: "Commands and short phrases"
+        case .accurate: "Long requests and noisy rooms"
+        case .maximum: "Best Russian dictation · slower · iPhones with 6 GB"
+        }
+    }
+    /// Index of the segment (`speech.settings.model.0…2`).
+    public var segment: Int {
+        switch self { case .fast: 0; case .accurate: 1; case .maximum: 2 }
+    }
+
+    /// The least physical memory an iPhone needs for the model: "6 GB" iPhones report a little less than the label
+    /// (about 5.6–5.9 GB), 4 GB ones about 3.7 GB.
+    public var minimumDeviceMemory: UInt64 { self == .maximum ? 5_000_000_000 : 0 }
+    public func available(deviceMemory: UInt64) -> Bool { deviceMemory >= minimumDeviceMemory }
+    /// The models this iPhone is offered, in segment order.
+    public static func offered(deviceMemory: UInt64) -> [SpeechModel] { allCases.filter { model in model.available(deviceMemory: deviceMemory) } }
+    /// Whether partial text is decoded while the phrase goes on: Maximum takes seconds per pass, so it decodes once.
+    public var decodesPartials: Bool { self != .maximum }
 
     /// The pack entries we publish (`packs.json`), with the files the speech gate measured. The server's copy
     /// answers first; these keep the offer card honest before the catalog has loaded.
@@ -62,6 +86,11 @@ public enum SpeechModel: String, CaseIterable, Codable, Sendable {
                                    model: ModelInfo(engineVersion: "1.9.4", file: "ggml-small-q5_1.bin",
                                                     sha256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
                                                     bytes: 190_085_487, parameters: 244_000_000, quantization: "q5_1", memoryBytes: 400_000_000))
+        case .maximum:
+            return ModelPacks.pack(id: packID, version: 1, titles: ["en": "Speech model · Maximum", "ru": "Модель речи · Максимальная"],
+                                   model: ModelInfo(engineVersion: "1.9.4", file: "ggml-large-v3-turbo-q5_0.bin",
+                                                    sha256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+                                                    bytes: 574_041_195, parameters: 809_000_000, quantization: "q5_0", memoryBytes: 760_000_000))
         }
     }
 }
@@ -146,33 +175,54 @@ public enum ModelPacks {
     }
 }
 
-/// Which model a phrase decodes with, and which one the download card recommends (manager decision after the speech
-/// gate, BUILD60 §3). The gate missed Russian dictation (WER 47.6 % on "Fast", 28.9 % on "Accurate", target ≤ 22 %) and
-/// hands-free intent (95.2 %, target 97 %): Russian dictation recommends "Accurate", commands keep "Fast" whenever it is
-/// installed, and a Russian dictated phrase lands as an editable draft with a one-line note.
+/// Which model a phrase decodes with, and which one the download card recommends (BUILD60 §3, speech gate). Round 1
+/// missed Russian dictation (WER 47.6 % on "Fast", 28.9 % on "Accurate", target ≤ 22 %); 60-G2 measured "Maximum"
+/// (large-v3-turbo q5_0) at 19.5–23 % on the synthetic voices (6.5 % on real LibriVox voices, where "Fast" makes 36.3 %),
+/// so Russian dictation recommends "Maximum" on iPhones that can hold it and "Accurate" on the others, commands keep
+/// "Fast" whenever it is installed, and a Russian phrase decoded without "Maximum" lands as an editable draft with a
+/// one-line note.
 public enum SpeechModelChoice {
     /// Russian dictation: the recognition language is Russian, or Auto while the app runs in Russian.
     public static func russian(language: VoiceLanguage, appLanguage: String) -> Bool {
         language == .ru || (language == .auto && appLanguage.lowercased().hasPrefix("ru"))
     }
 
-    /// The model the download card lists first and selects.
-    public static func recommended(for entry: VoiceEntry?, russian: Bool) -> SpeechModel {
-        (entry?.isDictation ?? false) && russian ? .accurate : .fast
+    /// The model the download card lists first and selects. `deviceMemory`: the iPhone's physical memory (0 = unknown,
+    /// "Maximum" not offered).
+    public static func recommended(for entry: VoiceEntry?, russian: Bool, deviceMemory: UInt64 = 0) -> SpeechModel {
+        guard (entry?.isDictation ?? false) && russian else { return .fast }
+        return SpeechModel.maximum.available(deviceMemory: deviceMemory) ? .maximum : .accurate
     }
 
-    /// The installed model a phrase uses: Russian dictation takes "Accurate" when it is there, commands take "Fast"
-    /// when it is there, otherwise the chosen model, otherwise whichever is installed. Nil when none is.
-    public static func model(for entry: VoiceEntry, russian: Bool, chosen: SpeechModel, installed: Set<SpeechModel>) -> SpeechModel? {
-        if entry.isDictation, russian, installed.contains(.accurate) { return .accurate }
-        if !entry.isDictation, installed.contains(.fast) { return .fast }
-        if installed.contains(chosen) { return chosen }
-        return SpeechModel.allCases.first { installed.contains($0) }
+    /// The models the download card shows, the recommended one first: Russian dictation also shows "Maximum" where the
+    /// iPhone can hold it; everything else shows "Fast" and "Accurate".
+    public static func offer(for entry: VoiceEntry?, russian: Bool, deviceMemory: UInt64 = 0) -> [SpeechModel] {
+        switch recommended(for: entry, russian: russian, deviceMemory: deviceMemory) {
+        case .maximum: [.maximum, .accurate, .fast]
+        case .accurate: [.accurate, .fast]
+        case .fast: [.fast, .accurate]
+        }
     }
 
-    /// "Check the words: Russian dictation is still learning" under a dictated phrase that is mostly Cyrillic.
-    public static func needsCheckNote(_ entry: VoiceEntry, text: String) -> Bool {
-        guard entry.isDictation else { return false }
+    /// The installed model a phrase uses: Russian dictation takes "Maximum", then "Accurate", when they are there;
+    /// commands take "Fast" when it is there (never "Maximum" while another is installed: hands-free needs a quick
+    /// answer); otherwise the chosen model, otherwise whichever is installed. Models this iPhone cannot hold are
+    /// skipped. Nil when none is usable.
+    public static func model(for entry: VoiceEntry, russian: Bool, chosen: SpeechModel, installed: Set<SpeechModel>,
+                             deviceMemory: UInt64 = .max) -> SpeechModel? {
+        let usable = installed.filter { model in model.available(deviceMemory: deviceMemory) }
+        if entry.isDictation, russian, usable.contains(.maximum) { return .maximum }
+        if entry.isDictation, russian, usable.contains(.accurate) { return .accurate }
+        if !entry.isDictation, usable.contains(.fast) { return .fast }
+        if !entry.isDictation, chosen == .maximum, let quicker = [SpeechModel.accurate].first(where: { usable.contains($0) }) { return quicker }
+        if usable.contains(chosen) { return chosen }
+        return SpeechModel.allCases.first { usable.contains($0) }
+    }
+
+    /// "Check the words: Russian dictation is still learning" under a dictated phrase that is mostly Cyrillic, unless
+    /// "Maximum" decoded it (the model that reaches the Russian target).
+    public static func needsCheckNote(_ entry: VoiceEntry, text: String, model: SpeechModel? = nil) -> Bool {
+        guard entry.isDictation, model != .maximum else { return false }
         let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
         guard !letters.isEmpty else { return false }
         let cyrillic = letters.filter { (0x0400...0x04FF).contains($0.value) }
