@@ -115,6 +115,8 @@ final class RemainingIdeasUITests: XCTestCase {
         app.buttons["sound.banks"].tap()
         let sampler = app.buttons["sound-bank.sampler"]
         XCTAssertTrue(sampler.waitForExistence(timeout: 15))
+        // 59: "Your own sound" sits under the instrument browser's families, below the fold.
+        for _ in 0..<8 where !sampler.isHittable { app.swipeUp() }
         sampler.tap()
         XCTAssertTrue(app.navigationBars["Instrument from a sound"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["sampler.record"].exists)
