@@ -2155,6 +2155,121 @@
 			"name" = "Instruments.strings";
 			"sourceTree" = "<group>";
 		};
+		"088C18665F227A0851BB614B" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/en.lproj/Vocal.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "en";
+		};
+		"FFA3BA47D0B7BFC99295EA18" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/ru.lproj/Vocal.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "ru";
+		};
+		"A7EA7B9C4FFA47375FEC8AC2" = {
+			"isa" = "PBXVariantGroup";
+			"children" = (
+				"088C18665F227A0851BB614B",
+				"FFA3BA47D0B7BFC99295EA18",
+			);
+			"name" = "Vocal.strings";
+			"sourceTree" = "<group>";
+		};
+		"3ADA0E7F440E6459855E983A" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/en.lproj/Latency.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "en";
+		};
+		"28DFFE94D6E76FD1EADDE163" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/ru.lproj/Latency.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "ru";
+		};
+		"526EB76440CE98A735957180" = {
+			"isa" = "PBXVariantGroup";
+			"children" = (
+				"3ADA0E7F440E6459855E983A",
+				"28DFFE94D6E76FD1EADDE163",
+			);
+			"name" = "Latency.strings";
+			"sourceTree" = "<group>";
+		};
+		"C586E3587558DB0470FAB0A9" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/en.lproj/WholeSong.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "en";
+		};
+		"E4566DC1967BBE1141D967B7" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/ru.lproj/WholeSong.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "ru";
+		};
+		"62821570C80426D36A7A2A49" = {
+			"isa" = "PBXVariantGroup";
+			"children" = (
+				"C586E3587558DB0470FAB0A9",
+				"E4566DC1967BBE1141D967B7",
+			);
+			"name" = "WholeSong.strings";
+			"sourceTree" = "<group>";
+		};
+		"A366CAC4B87C786C06078024" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/en.lproj/Players.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "en";
+		};
+		"A47E07E1BE85803889137506" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/ru.lproj/Players.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "ru";
+		};
+		"8F97CF95114B7B1C624D13F4" = {
+			"isa" = "PBXVariantGroup";
+			"children" = (
+				"A366CAC4B87C786C06078024",
+				"A47E07E1BE85803889137506",
+			);
+			"name" = "Players.strings";
+			"sourceTree" = "<group>";
+		};
+		"2ACB5EE31279E85AFCD0D2F0" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/en.lproj/Loops.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "en";
+		};
+		"4168BAC64082888C55416CD1" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/ru.lproj/Loops.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "ru";
+		};
+		"AC24626404F7BBFC40C00843" = {
+			"isa" = "PBXVariantGroup";
+			"children" = (
+				"2ACB5EE31279E85AFCD0D2F0",
+				"4168BAC64082888C55416CD1",
+			);
+			"name" = "Loops.strings";
+			"sourceTree" = "<group>";
+		};
 		"8029127E551BAB08D992563E" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "folder";
@@ -2199,6 +2314,11 @@
 				"6F6C01DCC67E25B65DE9B2A3",
 				"8D936EED4E2FD5186B0FD2BE",
 				"6C43D7D64CBFF52FEA7727A3",
+				"A7EA7B9C4FFA47375FEC8AC2",
+				"526EB76440CE98A735957180",
+				"62821570C80426D36A7A2A49",
+				"8F97CF95114B7B1C624D13F4",
+				"AC24626404F7BBFC40C00843",
 				"8029127E551BAB08D992563E",
 				"9F363A8B4E7A17633DF9369E",
 				"B5FFC1907BE3E68A3CC4BF33",
@@ -2537,6 +2657,26 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "6C43D7D64CBFF52FEA7727A3";
 		};
+		"C5D114EF8DDE832E5FD171D0" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A7EA7B9C4FFA47375FEC8AC2";
+		};
+		"C4FF3B7BA0A38713B5274F78" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "526EB76440CE98A735957180";
+		};
+		"146608A71318D1D0DA67B997" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "62821570C80426D36A7A2A49";
+		};
+		"5EACCA5CCC0F822701BB0641" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8F97CF95114B7B1C624D13F4";
+		};
+		"28424BA09AD0C93296DBEFF9" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "AC24626404F7BBFC40C00843";
+		};
 		"4AF390E44ED9557FDE889EEF" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "8029127E551BAB08D992563E";
@@ -2570,6 +2710,11 @@
 				"80C276DD338F236B50A8A129",
 				"D42AC26CCAD22272CFCA7965",
 				"F92E095CE22DBD6794E45177",
+				"C5D114EF8DDE832E5FD171D0",
+				"C4FF3B7BA0A38713B5274F78",
+				"146608A71318D1D0DA67B997",
+				"5EACCA5CCC0F822701BB0641",
+				"28424BA09AD0C93296DBEFF9",
 				"4AF390E44ED9557FDE889EEF",
 				"66ADE600DFBC9FC68BB83089",
 				"275799AA3DDF777E1620E4E1",

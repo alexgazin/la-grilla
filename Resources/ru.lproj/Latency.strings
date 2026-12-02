@@ -1,0 +1,49 @@
+/* 60 · Задержка: лаборатория задержки, касание → звук, режим низкой задержки (BUILD60_DESIGN §4).
+   Таблица группы L.
+   Ключи — английский текст, как в Localizable.strings (в 60 заморожен). Числа, имена, цены и модели из примеров
+   дизайна — %@: их форматирует приложение (дизайн §14). Счётные строки — %@, пока группа не добавит формы множественного числа. */
+
+/* §4 Latency lab and low-latency mode */
+"Latency check" = "Замер задержки";
+"Speaker · %@" = "Динамик · %@";
+"Record over this route?" = "Записывать через этот выход?";
+"Calibrate" = "Откалибровать";
+"Check latency" = "Проверить задержку";
+"Latency" = "Задержка";
+"Now: iPhone speaker" = "Сейчас: динамик iPhone";
+"≈ %@ · measured Dec %@" = "≈ %@ · измерено %@ дек.";
+"%@ · typical, not measured" = "%@ · типично, не измерено";
+"Bluetooth headphones lag %@–%@: the sound comes after your touch. For recording and live playing use wired headphones or the speaker." = "Bluetooth-наушники опаздывают на %@–%@: звук приходит позже касания. Для записи и живой игры — проводные наушники или динамик.";
+"Turn Bluetooth off to measure. Until then I use a typical %@." = "Отключите Bluetooth, чтобы измерить. Пока считаю типичные %@.";
+"Recording delay" = "Замер записи";
+"Put the iPhone on a table, screen up." = "Положите iPhone на стол экраном вверх.";
+"Turn the volume above half." = "Громкость — выше середины.";
+"Five seconds of quiet: the iPhone clicks %@ times and listens to itself." = "Пять секунд тишины: iPhone щёлкнет %@ раз и послушает сам себя.";
+"Rest one earbud on the mic at the bottom of the iPhone." = "Положите один наушник на микрофон внизу iPhone.";
+"Measure" = "Измерить";
+"%@ of %@" = "%@ из %@";
+"Quiet, please…" = "Тише, пожалуйста…";
+"Cancel" = "Отмена";
+"Spread %@ over %@ clicks" = "Разброс %@ по %@ щелчкам";
+"iOS says %@: %@ apart" = "iOS говорит %@ — разница %@";
+"Saved for %@: takes now land on the grid." = "Сохранено для %@: дубли теперь ложатся в сетку.";
+"Measure again" = "Измерить ещё раз";
+"Reset" = "Сбросить";
+"Touch to sound" = "Касание → звук";
+"Tap the pad %@ times; I'll hear both your finger and the sound." = "Постучите по пэду %@ раз — я услышу и палец, и звук.";
+"Touch to sound: %@; %@ of hits under %@" = "Касание → звук: %@; %@ ударов быстрее %@";
+"Under %@ feels like a real instrument. %@–%@ is noticeable in fast parts. Over %@: turn on low-latency mode or use wired headphones." = "До %@ — как настоящий инструмент. %@–%@ — заметно в быстрых партиях. Больше %@ — включите режим низкой задержки или проводные наушники.";
+"Low-latency mode" = "Режим низкой задержки";
+"Sound answers your touch faster in Jam, Perform and while recording. The iPhone works harder, the battery drains faster and the room gets lighter." = "Звук быстрее отвечает на касание в Jam, Perform и при записи. iPhone работает больше, батарея садится быстрее, комната становится легче.";
+"Buffer %@" = "Буфер %@";
+"The iPhone couldn't keep up, so I switched back to normal." = "iPhone не успевал — вернул обычный режим.";
+"Saved" = "Сохранено";
+"Tap it in by hand" = "Настучать вручную";
+"Measured on the iPhone; no sound leaves it." = "Замер идёт на iPhone, звук никуда не уходит.";
+"The iPhone needs the microphone to hear its own clicks." = "Нужен доступ к микрофону, чтобы iPhone услышал свои щелчки.";
+"Open Settings" = "Открыть Настройки";
+"The clicks are lost in the noise. Find somewhere quieter and try again." = "Щелчки тонут в шуме. Найдите место потише и повторите.";
+"I can't hear the clicks. Turn the volume up and uncover the mic." = "Не слышу щелчков. Прибавьте громкость и уберите чехол с микрофона.";
+"The numbers jump (%@): the iPhone isn't flat or it's noisy. Try again." = "Цифры скачут (%@): iPhone лежит неровно или вокруг шумно. Повторите.";
+"Stop the song to measure." = "Остановите песню, чтобы измерить.";
+"The check was interrupted. Start again?" = "Замер прервался. Начать заново?";

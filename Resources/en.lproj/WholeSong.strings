@@ -1,0 +1,94 @@
+/* 60 · Whole song: the request, the steps, the preview, the first screen and What's New 60 (BUILD60_DESIGN §5, §9, §10).
+   Group C owns the table.
+   Keys are the English text, as in Localizable.strings (frozen in 60). The design's sample numbers, names, prices and
+   model names are %@: the app formats them (design §14). Counted strings keep %@ until their group adds plural rules. */
+
+/* §5 Whole song */
+"Whole song" = "Whole song";
+"Describe it; Claude builds it, you sing it" = "Describe it; Claude builds it, you sing it";
+"Whole song…" = "Whole song…";
+"A whole song: sad indie pop about the sea" = "A whole song: sad indie pop about the sea";
+"Close" = "Close";
+"Describe the song in words. Claude writes the form, chords, instruments, melody and a lyrics draft. You sing it." = "Describe the song in words. Claude writes the form, chords, instruments, melody and a lyrics draft. You sing it.";
+"For example: warm indie pop about summer by the sea, in English, not too fast" = "For example: warm indie pop about summer by the sea, in English, not too fast";
+"More…" = "More…";
+"Bright" = "Bright";
+"Sad" = "Sad";
+"Energetic" = "Energetic";
+"Calm" = "Calm";
+"Dreamy" = "Dreamy";
+"Bold" = "Bold";
+"Russian" = "Russian";
+"English" = "English";
+"No words" = "No words";
+"Form · chords · instruments · melody · lyrics · mix" = "Form · chords · instruments · melody · lyrics · mix";
+"Lyrics draft" = "Lyrics draft";
+"Guide melody on the “oo” choir" = "Guide melody on the “oo” choir";
+"So there's something to sing to." = "So there's something to sing to.";
+"Who writes it" = "Who writes it";
+"Claude · %@ · %@–%@ requests · about %@ a song" = "Claude · %@ · %@–%@ requests · about %@ a song";
+"Everything, lyrics included. Needs the internet." = "Everything, lyrics included. Needs the internet.";
+"On this iPhone · free" = "On this iPhone · free";
+"Form, chords, beat, bass and melody by rules. No lyrics, no internet." = "Form, chords, beat, bass and melody by rules. No lyrics, no internet.";
+"Spent today: %@ of %@" = "Spent today: %@ of %@";
+"Claude gets the description, genre, mood, language, key and tempo. No audio, no other projects." = "Claude gets the description, genre, mood, language, key and tempo. No audio, no other projects.";
+"Build the song" = "Build the song";
+"Stop" = "Stop";
+"Form and tempo" = "Form and tempo";
+"Chords" = "Chords";
+"Instruments" = "Instruments";
+"Melody" = "Melody";
+"%@: %@ notes, %@–%@" = "%@: %@ notes, %@–%@";
+"%@ verses and a chorus · %@ lines" = "%@ verses and a chorus · %@ lines";
+"Mix" = "Mix";
+"Studio: a little room · %@ LUFS" = "Studio: a little room · %@ LUFS";
+"Usually %@–%@ seconds" = "Usually %@–%@ seconds";
+"Claude · about %@ spent so far" = "Claude · about %@ spent so far";
+"Chords ready" = "Chords ready";
+"Stopped. About %@ spent." = "Stopped. About %@ spent.";
+"Sing over it" = "Sing over it";
+"Just keep it" = "Just keep it";
+"%@ · %@ BPM · %@ · %@ parts" = "%@ · %@ BPM · %@ · %@ parts";
+"Listen" = "Listen";
+"Change ›" = "Change ›";
+"A draft by Claude: change it however you like; the words are yours." = "A draft by Claude: change it however you like; the words are yours.";
+"Different lyrics · about %@" = "Different lyrics · about %@";
+"The “oo” choir sings the melody; turn it off once you've recorded your voice." = "The “oo” choir sings the melody; turn it off once you've recorded your voice.";
+"Claude · %@ · %@ requests · %@ (≈ %@ tokens)" = "Claude · %@ · %@ requests · %@ (≈ %@ tokens)";
+"Another version · about %@" = "Another version · about %@";
+"Discard" = "Discard";
+"The song opens as a new project. The current one is saved." = "The song opens as a new project. The current one is saved.";
+"Fills this empty song. One Undo brings the empty one back." = "Fills this empty song. One Undo brings the empty one back.";
+"Voice" = "Voice";
+"Connect Claude: key or server ›" = "Connect Claude: key or server ›";
+"Offline. I'll build the song on this iPhone without lyrics; Claude when you're back online." = "Offline. I'll build the song on this iPhone without lyrics; Claude when you're back online.";
+"Didn't work: Claude didn't answer" = "Didn't work: Claude didn't answer";
+"Retry step · about %@" = "Retry step · about %@";
+"Finish on this iPhone" = "Finish on this iPhone";
+"The lyrics didn't work out; the song is built without them." = "The lyrics didn't work out; the song is built without them.";
+"Claude's daily cap (%@) is used up. Raise it in Claude settings or build on this iPhone." = "Claude's daily cap (%@) is used up. Raise it in Claude settings or build on this iPhone.";
+"Empty: Claude picks the genre." = "Empty: Claude picks the genre.";
+"working" = "working";
+
+/* §9 First screen: Compose / Beat / Sing */
+"What La Grilla can do" = "What La Grilla can do";
+"Skip" = "Skip";
+"Where shall we start?" = "Where shall we start?";
+"plays in %@" = "plays in %@";
+"Compose" = "Compose";
+"Chords, melody and form on the grid" = "Chords, melody and form on the grid";
+"Beat" = "Beat";
+"Pads and ready beats by genre" = "Pads and ready beats by genre";
+"Sing" = "Sing";
+"Hum a melody or record your voice over a beat" = "Hum a melody or record your voice over a beat";
+"I'll ask for the microphone once" = "I'll ask for the microphone once";
+"Whole song with Claude" = "Whole song with Claude";
+"Describe it in words · needs Claude and the internet" = "Describe it in words · needs Claude and the internet";
+"What La Grilla can do ›" = "What La Grilla can do ›";
+"Start with an empty song" = "Start with an empty song";
+"Offline: I'll build it on this iPhone without lyrics" = "Offline: I'll build it on this iPhone without lyrics";
+
+/* §10 Settings and What's New */
+"Vocal studio: processing, in-key tuning and harmonies from your own notes" = "Vocal studio: processing, in-key tuning and harmonies from your own notes";
+"Whole song: describe it, Claude builds it, you sing it" = "Whole song: describe it, Claude builds it, you sing it";
+"Loops, session players and a latency check" = "Loops, session players and a latency check";

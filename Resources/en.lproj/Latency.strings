@@ -1,0 +1,49 @@
+/* 60 · Latency: the latency lab, touch to sound and low-latency mode (BUILD60_DESIGN §4).
+   Group L owns the table.
+   Keys are the English text, as in Localizable.strings (frozen in 60). The design's sample numbers, names, prices and
+   model names are %@: the app formats them (design §14). Counted strings keep %@ until their group adds plural rules. */
+
+/* §4 Latency lab and low-latency mode */
+"Latency check" = "Latency check";
+"Speaker · %@" = "Speaker · %@";
+"Record over this route?" = "Record over this route?";
+"Calibrate" = "Calibrate";
+"Check latency" = "Check latency";
+"Latency" = "Latency";
+"Now: iPhone speaker" = "Now: iPhone speaker";
+"≈ %@ · measured Dec %@" = "≈ %@ · measured Dec %@";
+"%@ · typical, not measured" = "%@ · typical, not measured";
+"Bluetooth headphones lag %@–%@: the sound comes after your touch. For recording and live playing use wired headphones or the speaker." = "Bluetooth headphones lag %@–%@: the sound comes after your touch. For recording and live playing use wired headphones or the speaker.";
+"Turn Bluetooth off to measure. Until then I use a typical %@." = "Turn Bluetooth off to measure. Until then I use a typical %@.";
+"Recording delay" = "Recording delay";
+"Put the iPhone on a table, screen up." = "Put the iPhone on a table, screen up.";
+"Turn the volume above half." = "Turn the volume above half.";
+"Five seconds of quiet: the iPhone clicks %@ times and listens to itself." = "Five seconds of quiet: the iPhone clicks %@ times and listens to itself.";
+"Rest one earbud on the mic at the bottom of the iPhone." = "Rest one earbud on the mic at the bottom of the iPhone.";
+"Measure" = "Measure";
+"%@ of %@" = "%@ of %@";
+"Quiet, please…" = "Quiet, please…";
+"Cancel" = "Cancel";
+"Spread %@ over %@ clicks" = "Spread %@ over %@ clicks";
+"iOS says %@: %@ apart" = "iOS says %@: %@ apart";
+"Saved for %@: takes now land on the grid." = "Saved for %@: takes now land on the grid.";
+"Measure again" = "Measure again";
+"Reset" = "Reset";
+"Touch to sound" = "Touch to sound";
+"Tap the pad %@ times; I'll hear both your finger and the sound." = "Tap the pad %@ times; I'll hear both your finger and the sound.";
+"Touch to sound: %@; %@ of hits under %@" = "Touch to sound: %@; %@ of hits under %@";
+"Under %@ feels like a real instrument. %@–%@ is noticeable in fast parts. Over %@: turn on low-latency mode or use wired headphones." = "Under %@ feels like a real instrument. %@–%@ is noticeable in fast parts. Over %@: turn on low-latency mode or use wired headphones.";
+"Low-latency mode" = "Low-latency mode";
+"Sound answers your touch faster in Jam, Perform and while recording. The iPhone works harder, the battery drains faster and the room gets lighter." = "Sound answers your touch faster in Jam, Perform and while recording. The iPhone works harder, the battery drains faster and the room gets lighter.";
+"Buffer %@" = "Buffer %@";
+"The iPhone couldn't keep up, so I switched back to normal." = "The iPhone couldn't keep up, so I switched back to normal.";
+"Saved" = "Saved";
+"Tap it in by hand" = "Tap it in by hand";
+"Measured on the iPhone; no sound leaves it." = "Measured on the iPhone; no sound leaves it.";
+"The iPhone needs the microphone to hear its own clicks." = "The iPhone needs the microphone to hear its own clicks.";
+"Open Settings" = "Open Settings";
+"The clicks are lost in the noise. Find somewhere quieter and try again." = "The clicks are lost in the noise. Find somewhere quieter and try again.";
+"I can't hear the clicks. Turn the volume up and uncover the mic." = "I can't hear the clicks. Turn the volume up and uncover the mic.";
+"The numbers jump (%@): the iPhone isn't flat or it's noisy. Try again." = "The numbers jump (%@): the iPhone isn't flat or it's noisy. Try again.";
+"Stop the song to measure." = "Stop the song to measure.";
+"The check was interrupted. Start again?" = "The check was interrupted. Start again?";
