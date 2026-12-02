@@ -231,7 +231,7 @@ struct SpeechPackOffer: View {
             }
             Text("Speech is recognised on the phone and the audio goes nowhere. Download the model once.", tableName: "Voice")
                 .font(.footnote).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
-            ForEach(order, id: \.self) { model in choice(model, id: model == .fast ? "speech.pack.fast" : "speech.pack.accurate") }
+            ForEach(order, id: \.self) { model in choice(model, id: Self.identifier(model)) }
             HStack {
                 Button { store.download(); session.speech.offerEntry = nil } label: {
                     Text(verbatim: String(format: voiceText("Download · %@"), SpeechBytes.text(store.bytes(store.model).download)))
@@ -248,14 +248,25 @@ struct SpeechPackOffer: View {
         .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("speech.pack.offer")
-        .onAppear { if recommended == .accurate, store.installedModels.isEmpty { store.model = .accurate } }
+        .onAppear { if recommended != .fast, store.installedModels.isEmpty { store.model = recommended } }
     }
 
-    /// 60 integration (the speech gate decision): Russian dictation recommends "Accurate" first; commands "Fast".
+    /// The speech gate decision (60-G2): Russian dictation recommends "Maximum" on 6 GB iPhones and "Accurate" on
+    /// the others; commands recommend "Fast".
     private var recommended: SpeechModel {
-        SpeechModelChoice.recommended(for: session.speech.offerEntry, russian: session.speech.russianDictation)
+        SpeechModelChoice.recommended(for: session.speech.offerEntry, russian: session.speech.russianDictation, deviceMemory: SpeechEngine.deviceMemory)
     }
-    private var order: [SpeechModel] { recommended == .accurate ? [.accurate, .fast] : [.fast, .accurate] }
+    private var order: [SpeechModel] {
+        SpeechModelChoice.offer(for: session.speech.offerEntry, russian: session.speech.russianDictation, deviceMemory: SpeechEngine.deviceMemory)
+    }
+
+    static func identifier(_ model: SpeechModel) -> String {
+        switch model {
+        case .fast: "speech.pack.fast"
+        case .accurate: "speech.pack.accurate"
+        case .maximum: "speech.pack.maximum"
+        }
+    }
 
     @ViewBuilder private var cover: some View {
         if ArtPlate.exists("speech-pack") {
@@ -276,7 +287,7 @@ struct SpeechPackOffer: View {
                     Text(verbatim: String(format: voiceText("Download %@ · uses %@"), SpeechBytes.text(sizes.download), SpeechBytes.text(sizes.install)))
                         .font(.caption).foregroundStyle(Color.muted)
                     Text(LocalizedStringKey(model.subtitleKey), tableName: "Voice").font(.caption).foregroundStyle(Color.muted)
-                    if model == .accurate, recommended == .accurate {
+                    if model != .fast, model == recommended {
                         Text("Recommended for Russian dictation", tableName: "Voice").font(.caption.weight(.semibold)).foregroundStyle(Color.mint)
                     }
                 }

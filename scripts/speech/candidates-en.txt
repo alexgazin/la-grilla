@@ -1,8 +1,11 @@
 Stop
+Pause
 Play
 Again
 From the top
+One more time
 Record
+Start recording
 Undo
 Redo
 Stop listening

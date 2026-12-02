@@ -18,13 +18,49 @@
 
 namespace {
 
-// The hands-free whitelist as the app ranks it (scripts/speech/candidates-<lang>.txt).
-const std::vector<std::string> kRussian = {"Стоп", "Играй", "Ещё раз", "Сначала", "Запиши", "Отмени", "Верни", "Хватит слушать",
-    "Громче барабаны", "Громче бас", "Громче аккорды", "Громче мелодия", "Громче голос",
+// The hands-free whitelist as the app ranks it (HandsFreeGrammar.whitelist = scripts/speech/candidates-<lang>.txt).
+const std::vector<std::string> kRussian = {"Стоп", "Стой", "Пауза", "Играй", "Ещё раз", "Сначала", "Заново", "Запиши", "Отмени", "Верни",
+    "Хватит слушать", "Громче барабаны", "Громче бас", "Громче аккорды", "Громче мелодия", "Громче голос",
     "Тише барабаны", "Тише бас", "Тише аккорды", "Тише мелодия", "Тише голос"};
-const std::vector<std::string> kEnglish = {"Stop", "Play", "Again", "From the top", "Record", "Undo", "Redo", "Stop listening",
-    "Louder drums", "Louder bass", "Louder chords", "Louder melody", "Louder vocals",
+const std::vector<std::string> kEnglish = {"Stop", "Pause", "Play", "Again", "From the top", "One more time", "Record", "Start recording",
+    "Undo", "Redo", "Stop listening", "Louder drums", "Louder bass", "Louder chords", "Louder melody", "Louder vocals",
     "Softer drums", "Softer bass", "Softer chords", "Softer melody", "Softer vocals"};
+
+/// What lg_speech_command ranks best by the audio alone (the fixed phrases and the number slots).
+struct Command {
+    std::string text, best;
+    std::vector<float> scores;
+    int length = -1;
+    LGSpeechResult result{};
+};
+
+Command command(LGSpeech *s, const std::vector<float> &pcm, int language, const char *prompt, float accept = 0.0f, float prune = 0.0f) {
+    static std::vector<const char *> ru, en;
+    if (ru.empty()) { for (const auto &p : kRussian) ru.push_back(p.c_str()); for (const auto &p : kEnglish) en.push_back(p.c_str()); }
+    LGSpeechCommandRequest request{};
+    request.language = language;
+    request.prompt = prompt;
+    request.russian = {ru.data(), (int32_t)ru.size(), "Темп "};
+    request.english = {en.data(), (int32_t)en.size(), "Tempo "};
+    request.numberMin = 40;
+    request.numberMax = 240;
+    request.acceptConfidence = accept;
+    request.pruneMargin = prune;
+    Command c;
+    c.scores.assign(std::max(kRussian.size(), kEnglish.size()), 0.0f);
+    int32_t numbers[4];
+    float numberScores[4];
+    std::vector<char> text(2048);
+    c.length = lg_speech_command(s, pcm.data(), (int)pcm.size(), &request, text.data(), (int)text.size(), &c.result, c.scores.data(),
+                                 numbers, numberScores, 4);
+    c.text = c.length >= 0 ? std::string(text.data()) : "<error>";
+    const auto &list = c.result.language == LG_SPEECH_RU ? kRussian : kEnglish;
+    float best = -1e9f;
+    for (size_t i = 0; i < list.size(); ++i) if (c.scores[i] > best) { best = c.scores[i]; c.best = list[i]; }
+    if (numbers[0] != 0 && numberScores[0] > best) c.best = std::string(c.result.language == LG_SPEECH_RU ? "Темп " : "Tempo ") + std::to_string(numbers[0]);
+    for (int i = 0; i < 4; ++i) c.scores.push_back(numberScores[i]);
+    return c;
+}
 
 constexpr double kPi = 3.14159265358979323846;
 int failures = 0;
@@ -107,6 +143,15 @@ int main(int argc, char **argv) {
     check(lg_speech_multilingual(speech) == 1, "the model is multilingual (Russian needs it)");
     const char *ruPrompt = "Стоп. Играй. Ещё раз. Запиши. Темп 90. Громче барабаны. Тише бас. Отмени. Верни. Хватит слушать.";
     const char *enPrompt = "Stop. Play. Again. Record. Tempo 90. Louder drums. Softer bass. Undo. Redo. Stop listening.";
+    {
+        std::vector<const char *> ru, en;
+        for (const auto &p : kRussian) ru.push_back(p.c_str());
+        for (const auto &p : kEnglish) en.push_back(p.c_str());
+        LGSpeechCommandRequest request{LG_SPEECH_AUTO, ruPrompt, {en.data(), (int32_t)en.size(), "Tempo "}, {ru.data(), (int32_t)ru.size(), "Темп "}, 40, 240, 0.6f, 4.0f};
+        check(lg_speech_command_prepare(speech, &request) == 0, "the near-silence term is measured for both languages");
+        check(lg_speech_command_prepare(nullptr, &request) == -1 && lg_speech_command(speech, nullptr, 0, &request, nullptr, 0, nullptr, nullptr, nullptr, nullptr, 0) == -1,
+              "lg_speech_command refuses missing arguments");
+    }
 
     std::string dir = argv[2];
     std::ifstream list(dir + "/fixtures.tsv");
@@ -127,20 +172,27 @@ int main(int argc, char **argv) {
         std::string b = transcribe(speech, pcm, language, lang == "ru" ? ruPrompt : enPrompt, nullptr, &second);
         std::printf("     %s → \"%s\" (confidence %.2f, %.0f ms)\n", file.c_str(), a.c_str(), first.confidence, first.seconds * 1000);
         check(a == b, "deterministic: " + file);
-        // The hands-free path: the free text when it has the command, else the whitelist ranked against the audio
-        // (scripts/speech/candidates-<lang>.txt plus the heard tempo).
-        std::string heard = a;
-        if (normalize(a).find(normalize(expected)) == std::string::npos) {
-            std::vector<std::string> candidates = lang == "ru" ? kRussian : kEnglish;
-            if (normalize(a).find("90") != std::string::npos) candidates.push_back(lang == "ru" ? "Темп 90" : "Tempo 90");
-            std::vector<const char *> pointers;
-            for (const auto &c : candidates) pointers.push_back(c.c_str());
-            std::vector<float> scores(candidates.size());
-            int best = lg_speech_score(speech, pcm.data(), (int)pcm.size(), pointers.data(), (int)pointers.size(), language, scores.data());
-            if (best >= 0 && scores[(size_t)best] >= 0.6f) heard = candidates[(size_t)best];
-            std::printf("     ranked → \"%s\" (%.2f)\n", heard.c_str(), best >= 0 ? scores[(size_t)best] : 0.0f);
-        }
-        check(normalize(heard).find(normalize(expected)) != std::string::npos, "\"" + expected + "\" heard in " + file);
+        // The hands-free path (lg_speech_command): the free text as above, and the whole whitelist plus every tempo
+        // ranked on the same encoder pass; the right phrase leads by the audio alone.
+        Command first1 = command(speech, pcm, language, lang == "ru" ? ruPrompt : enPrompt);
+        Command again = command(speech, pcm, language, lang == "ru" ? ruPrompt : enPrompt);
+        std::printf("     command → \"%s\", best by audio \"%s\" (%.0f ms)\n", first1.text.c_str(), first1.best.c_str(), first1.result.seconds * 1000);
+        check(first1.length >= 0 && first1.text == a, "lg_speech_command decodes as lg_speech_transcribe: " + file);
+        check(first1.scores == again.scores && first1.best == again.best, "lg_speech_command is deterministic: " + file);
+        check(normalize(first1.best) == normalize(expected), "\"" + expected + "\" ranked first in " + file);
+        // Stopping hopeless branches (pruneMargin 4, as the app) keeps the best phrase and its score; a stopped
+        // phrase reports a bound at least its true score.
+        Command pruned = command(speech, pcm, language, lang == "ru" ? ruPrompt : enPrompt, 0.0f, 4.0f);
+        bool bounded = pruned.best == first1.best;
+        for (size_t i = 0; i < first1.scores.size() && i < kRussian.size(); ++i)
+            bounded = bounded && pruned.scores[i] >= first1.scores[i] - 1e-3f;
+        check(bounded, "pruning keeps the best phrase and bounds the rest: " + file);
+        // As the app asks (acceptConfidence 0.6): a clear whitelisted free text is taken as it is, unranked.
+        Command accepted = command(speech, pcm, language, lang == "ru" ? ruPrompt : enPrompt, 0.6f);
+        bool unranked = true;
+        for (float score : accepted.scores) unranked = unranked && score <= -1e8f;
+        bool clear = first1.result.confidence >= 0.6f && normalize(first1.text) == normalize(expected);
+        check(accepted.text == first1.text && (!clear || unranked), "a clear whitelisted phrase is not ranked: " + file);
         // Auto means Russian or English, never another language.
         LGSpeechResult automatic{};
         transcribe(speech, pcm, LG_SPEECH_AUTO, nullptr, nullptr, &automatic);
@@ -168,6 +220,10 @@ int main(int argc, char **argv) {
     LGSpeechResult r{};
     std::string quiet = transcribe(speech, silence, LG_SPEECH_RU, ruPrompt, nullptr, &r);
     check(quiet.empty(), "silence gives no text (got \"" + quiet + "\")");
+    Command still = command(speech, silence, LG_SPEECH_RU, ruPrompt);
+    bool nothingRanked = still.length == 0;
+    for (float score : still.scores) nothingRanked = nothingRanked && score <= -1e8f;
+    check(nothingRanked, "silence ranks nothing in hands-free (got \"" + still.text + "\")");
     int commandsInMusic = 0;
     for (int clip = 0; clip < 6; ++clip) {
         std::vector<float> music(16000 * 5);
@@ -188,6 +244,9 @@ int main(int argc, char **argv) {
         LGSpeechResult m{};
         std::string heard = transcribe(speech, music, clip % 2 ? LG_SPEECH_EN : LG_SPEECH_RU, clip % 2 ? enPrompt : ruPrompt, nullptr, &m);
         std::printf("     music %d → \"%s\"\n", clip, heard.c_str());
+        // Hands-free ranks only when the free text has words: music with no text ranks nothing.
+        Command inMusic = command(speech, music, clip % 2 ? LG_SPEECH_EN : LG_SPEECH_RU, clip % 2 ? enPrompt : ruPrompt);
+        if (inMusic.length == 0) for (float score : inMusic.scores) if (score > -1e8f) { check(false, "music with no text ranks nothing"); break; }
         std::string n = normalize(heard);
         for (const char *word : {"стоп", "играй", "запиши", "отмени", "stop", "play", "record", "undo", "темп", "tempo"})
             if (!n.empty() && n.find(word) != std::string::npos) { ++commandsInMusic; break; }

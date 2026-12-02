@@ -156,7 +156,8 @@ public enum HandsFreeGrammar {
     /// The GBNF grammar hands-free decodes with (architect A11.2): the output is always a whitelisted phrase, so
     /// lyrics and noise cannot turn into a different command. Whisper writes a leading space and a capital first
     /// letter; numbers come as digits. Greedy grammar decoding is myopic (the gate saw «громче барабаны» forced
-    /// into «Верни»), so hands-free ranks `candidates` with `lg_speech_score` instead; the grammar stays available.
+    /// into «Верни»), so hands-free ranks the whole whitelist with `lg_speech_command` instead (60-G2); the grammar
+    /// stays available.
     public static func gbnf(_ language: VoiceLanguage) -> String {
         func alternatives(_ phrases: [String]) -> String { phrases.map { "\"\($0)\"" }.joined(separator: " | ") }
         let number = "number ::= [1-2]? [0-9] [0-9]"
@@ -184,19 +185,63 @@ public enum HandsFreeGrammar {
         }
     }
 
-    /// The whitelisted phrases as Whisper writes them, for `lg_speech_score` when free decoding gives no command
-    /// (A11.2): the fixed commands, every level command, and "tempo N" for each tempo number the free text heard.
-    /// The fixed part is shared with the speech gate as scripts/speech/candidates-<ru|en>.txt.
+    /// The whitelisted phrases as Whisper writes them, ranked against the audio (`lg_speech_command`, A11.2): the fixed
+    /// commands with the synonyms people say («Стой», "Pause"), every level command, and "tempo N" for each tempo
+    /// number the free text heard (the native ranking adds every number 40…240 itself, `numberPrefix`). The fixed
+    /// part is shared with the speech gate as scripts/speech/candidates-<ru|en>.txt.
     public static func candidates(_ language: VoiceLanguage, heard: String = "") -> [String] {
+        var phrases = whitelist(language)
+        let numbers = VoiceText.words(heard).compactMap { Int($0) }.filter { tempoRange.contains($0) }
+        for number in Set(numbers).sorted() { phrases.append(numberPrefix(language) + String(number)) }
+        return phrases
+    }
+
+    /// The fixed whitelist hands-free ranks (60-G2): every command once, plus the distinct words people say for stop,
+    /// again and record on their own («Стой», «Заново», "Pause", "Start recording"), so they are not forced into
+    /// another command. Synonyms of a part or a direction ("Quieter drums", «Тише ударные») land on the same command
+    /// anyway, by sound and spelling, and every extra phrase costs decoding time and a confuser (the gate measured
+    /// this list better than one with every synonym).
+    public static func whitelist(_ language: VoiceLanguage) -> [String] {
         let ru = language == .ru
-        let fixed = ru ? ["Стоп", "Играй", "Ещё раз", "Сначала", "Запиши", "Отмени", "Верни", "Хватит слушать"]
-                       : ["Stop", "Play", "Again", "From the top", "Record", "Undo", "Redo", "Stop listening"]
+        let fixed = ru ? ["Стоп", "Стой", "Пауза", "Играй", "Ещё раз", "Сначала", "Заново", "Запиши", "Отмени", "Верни", "Хватит слушать"]
+                       : ["Stop", "Pause", "Play", "Again", "From the top", "One more time", "Record", "Start recording", "Undo", "Redo", "Stop listening"]
         let parts = ru ? ["барабаны", "бас", "аккорды", "мелодия", "голос"] : ["drums", "bass", "chords", "melody", "vocals"]
         let directions = ru ? ["Громче", "Тише"] : ["Louder", "Softer"]
-        var phrases = fixed + directions.flatMap { direction in parts.map { part in direction + " " + part } }
-        let numbers = VoiceText.words(heard).compactMap { Int($0) }.filter { (40...240).contains($0) }
-        for number in Set(numbers).sorted() { phrases.append((ru ? "Темп " : "Tempo ") + String(number)) }
-        return phrases
+        return fixed + directions.flatMap { direction in parts.map { part in direction + " " + part } }
+    }
+
+    /// Tempo commands go from 40 to 240 BPM.
+    public static let tempoRange = 40...240
+    /// "Темп " / "Tempo ": the number phrases of the whitelist.
+    public static func numberPrefix(_ language: VoiceLanguage) -> String { language == .ru ? "Темп " : "Tempo " }
+
+    /// How much the free text's spelling counts beside the audio score in `choose` (60-G2 speech gate).
+    public static let spellingWeight = 3.0
+    /// A free text decoded with at least `otherPhraseConfidence` whose spelling is this far from the chosen phrase is
+    /// another phrase ("Show history.", «Открой микс.»), not a misheard command: the choice stays unsure.
+    public static let otherPhraseSimilarity = 0.3
+    public static let otherPhraseConfidence = 0.5
+
+    /// Hands-free's choice (A11.2, 60-G2): every whitelisted phrase's audio score (`lg_speech_command`: log-probability
+    /// with half the decoder's own liking for the phrase taken off, per √token) plus `spellingWeight` × how close the
+    /// free text is to it by spelling, turned into a posterior over the phrases. The best phrase and its posterior,
+    /// which `HandsFreePolicy` holds to the confidence threshold; capped at 0.5 ("Didn't catch that") when the free
+    /// text, decoded with `heardConfidence`, is clearly another phrase. Nil when nothing was said (empty free text) or
+    /// nothing was ranked.
+    public static func choose(heard: String, ranked: [RankedPhrase], heardConfidence: Double = 0) -> (phrase: String, confidence: Double)? {
+        let free = Array(VoiceText.normalize(heard))
+        let scored = ranked.filter { $0.score > -1e8 }
+        guard !free.isEmpty, !scored.isEmpty else { return nil }
+        let similarities = scored.map { entry -> Double in
+            let target = Array(VoiceText.normalize(entry.phrase))
+            return 1 - Double(editDistance(free, target)) / Double(max(free.count, target.count, 1))
+        }
+        let totals = zip(scored, similarities).map { pair in pair.0.score + spellingWeight * pair.1 }
+        guard let peak = totals.max(), let best = totals.firstIndex(of: peak) else { return nil }
+        let sum = totals.reduce(0) { partial, total in partial + exp(total - peak) }
+        var confidence = 1 / sum
+        if similarities[best] < otherPhraseSimilarity && heardConfidence >= otherPhraseConfidence { confidence = min(confidence, 0.5) }
+        return (scored[best].phrase, confidence)
     }
 
     /// The whitelisted phrase closest to a misheard free text by spelling ("Икрай" → «Играй», "Тем 140" →
@@ -237,6 +282,13 @@ public enum HandsFreeGrammar {
         case .auto: "Стоп. Темп 90. Громче барабаны. Stop. Tempo 90. Louder drums."
         }
     }
+}
+
+/// One whitelisted phrase and its audio score from `lg_speech_command` (higher is better; not a probability).
+public struct RankedPhrase: Codable, Equatable, Sendable {
+    public var phrase: String
+    public var score: Double
+    public init(phrase: String, score: Double) { self.phrase = phrase; self.score = score }
 }
 
 /// What the microphone heard as one utterance, with the pauses the front end measured around it.

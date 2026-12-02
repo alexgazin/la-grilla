@@ -57,8 +57,9 @@ FIXTURES=Packages/MusicDomain/Tests/SpeechTests/Fixtures
 "$CXX_BIN" "${OURS[@]}" Tests/speech_front_test.cpp "${LINK[@]}" -o "$TMP/speech_front"
 "$TMP/speech_front"
 
-# 2. The recognizer on the cached base model (sha-checked): determinism, grammar mode, phrase scoring, music
-#    gives no text, the hallucination drop list.
+# 2. The recognizer on the cached base model (sha-checked): determinism, grammar mode, phrase scoring, the hands-free
+#    path (lg_speech_command: whitelist ranking, pruning, clear phrases unranked), music gives no text, the
+#    hallucination drop list.
 MODEL=$CACHE/models/ggml-base-q8_0.bin
 SHA=$(python3 -I -c "import json,sys;print(json.load(open(sys.argv[1]))['models']['ggml-base-q8_0.bin']['sha256'])" scripts/speech/corpus.lock.json)
 if [ -f "$MODEL" ] && [ "$(sha256sum "$MODEL" | cut -d' ' -f1)" = "$SHA" ]; then
@@ -70,9 +71,10 @@ else
   echo "speech_whisper_test: skipped (no cached base q8_0 model; see scripts/speech/corpus.lock.json)"
 fi
 
-# 3. The gate (A11.2): every locked model over the cached corpus, then the metrics in Swift.
+# 3. The gate (A11.2): the default model over the cached corpus, the dictation models over Russian dictation, the
+#    real-voice set when cached, then the metrics in Swift. GRILLA_SPEECH_BENCH_THREADS=1 gives the single-thread RTF.
 if [ "${1:-}" = bench ]; then
   "$CXX_BIN" "${OURS[@]}" Tests/speech_bench.cpp "${LINK[@]}" -o "$TMP/speech_bench"
-  python3 -I scripts/speech/bench.py --bench "$TMP/speech_bench" --cache "$CACHE" --root "$ROOT"
+  python3 -I scripts/speech/bench.py --bench "$TMP/speech_bench" --cache "$CACHE" --root "$ROOT" --threads "${GRILLA_SPEECH_BENCH_THREADS:-4}"
 fi
 echo "Speech tests passed"
