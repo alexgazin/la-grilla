@@ -99,9 +99,9 @@ struct ChordEditor: View {
     private var chordActions:some View {
         HStack{
             Button{preview()}label:{Label("Preview",systemImage:"speaker.wave.2").glassActionLabel(prominent:false)}
-                .sheetGlassAction().accessibilityIdentifier("chord.preview")
+                .luzFloatingAction().accessibilityIdentifier("chord.preview")
             Button{apply();Luz.Haptics.success()}label:{Text("Apply").glassActionLabel(prominent:true)}
-                .sheetGlassAction(prominent:true).accessibilityIdentifier("chord.apply")
+                .luzFloatingAction(prominent:true).accessibilityIdentifier("chord.apply")
         }
     }
     private var octaveLabel:String {

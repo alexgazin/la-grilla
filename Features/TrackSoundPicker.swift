@@ -183,7 +183,7 @@ struct TrackSoundPicker:View {
                 // 58: Apply floats on a bar without its own fill or seam; the scroll edge effect keeps it readable.
                 .safeAreaBar(edge:.bottom){
                     Button{apply()}label:{Text("Apply sound").glassActionLabel(prominent:true)}
-                        .sheetGlassAction(prominent:true)
+                        .luzFloatingAction(prominent:true)
                         .disabled(!canApply)
                         .padding(.horizontal,16).padding(.vertical,8)
                         .accessibilityIdentifier("sound.apply")

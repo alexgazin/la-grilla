@@ -152,7 +152,7 @@ struct AIRunControls: View {
     private func makeBlock(_ action: @escaping () -> Void, title: LocalizedStringKey) -> some View {
         VStack(spacing: StudioMetrics.micro) {
             Button(action: action) { Label(title, systemImage: makeSymbol).glassActionLabel(prominent: !previewShown) }
-                .sheetGlassAction(prominent: !previewShown)
+                .luzFloatingAction(prominent: !previewShown)
                 .disabled(disabled)
                 .accessibilityIdentifier(makeIdentifier ?? "\(prefix).make")
             AICostCaption(text: makeCost ?? AICost.free, note: makeNote)
@@ -163,7 +163,7 @@ struct AIRunControls: View {
         let connect = NSLocalizedString("Connect Claude: add your key or the server", comment: "AI cost")
         return VStack(spacing: StudioMetrics.micro) {
             Button(action: action) { Label(claudeTitle, systemImage: "sparkles").glassActionLabel(prominent: false) }
-                .sheetGlassAction()
+                .luzFloatingAction()
                 .disabled(disabled)
                 .accessibilityIdentifier("\(prefix).claude")
             AICostCaption(text: estimate ?? claudeFallback ?? connect, note: claudeNote)
@@ -404,7 +404,7 @@ struct AIResultPanel: View {
             Label(LocalizedStringKey(playing ? "Stop" : "Listen"), systemImage: playing ? "stop.fill" : "play.fill")
                 .glassActionLabel(prominent: false)
         }
-        .sheetGlassAction()
+        .luzFloatingAction()
         .accessibilityIdentifier("ai.listen")
     }
 
@@ -414,7 +414,7 @@ struct AIResultPanel: View {
             session.endHarmonyPreview()
             if apply(variant) { request.reset() }
         } label: { Label(applyTitle, systemImage: "checkmark").glassActionLabel(prominent: true) }
-            .sheetGlassAction(prominent: true)
+            .luzFloatingAction(prominent: true)
             .disabled(variant == nil)
             .accessibilityIdentifier("ai.apply")
     }
@@ -523,9 +523,9 @@ struct AIConsentSheet: View {
     private var buttons: some View {
         VStack(spacing: StudioMetrics.tight) {
             Button { AIConsent.grant(scope); allow() } label: { Text("Allow and continue").glassActionLabel(prominent: true) }
-                .sheetGlassAction(prominent: true).accessibilityIdentifier("ai.scope.allow")
+                .luzFloatingAction(prominent: true).accessibilityIdentifier("ai.scope.allow")
             Button { cancel() } label: { Text("Not now").glassActionLabel(prominent: false) }
-                .sheetGlassAction().accessibilityIdentifier("ai.scope.later")
+                .luzFloatingAction().accessibilityIdentifier("ai.scope.later")
         }
         .padding(.horizontal, StudioMetrics.section)
         .padding(.vertical, StudioMetrics.tight)
@@ -536,17 +536,7 @@ struct AIConsentSheet: View {
 
 /// 58 · A button of the floating layer (plan §3): the screen's one lime action, or regular glass.
 /// The same as `luzFloatingAction(prominent:)` outside Jam and Perform; sheets are never solid.
-struct SheetGlassAction: ViewModifier {
-    var prominent = false
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if prominent { content.buttonStyle(.glassProminent).tint(Color.mint) } else { content.buttonStyle(.glass) }
-    }
-}
-
 extension View {
-    func sheetGlassAction(prominent: Bool = false) -> some View { modifier(SheetGlassAction(prominent: prominent)) }
-
     /// The label of a floating action: full width and 48 pt, ink on lime or the primary style on glass.
     func glassActionLabel(prominent: Bool) -> some View {
         font(StudioTypography.action)

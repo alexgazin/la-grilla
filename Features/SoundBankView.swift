@@ -149,7 +149,7 @@ struct SoundBankView: View {
                 }
                 .glassActionLabel(prominent: true)
             }
-            .sheetGlassAction(prominent: true)
+            .luzFloatingAction(prominent: true)
             .disabled(selection == nil || importing || applying)
             .accessibilityIdentifier("sound-bank.apply")
         }

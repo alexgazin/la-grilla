@@ -33,7 +33,7 @@ struct GettingStartedView: View {
         NavigationStack {
             VStack(spacing: 18) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Image("LaunchMark").resizable().scaledToFit().frame(width: 64, height: 64).accessibilityHidden(true)
+                    Image("BrandMark").resizable().scaledToFit().frame(width: 64, height: 64).accessibilityHidden(true)
                     Text("Your idea. Your groove. Your track.").font(StudioTypography.display).tracking(-0.8)
                         .accessibilityIdentifier("welcome.title")
                     Text("A little studio, ready when inspiration arrives.").font(.body).foregroundStyle(Color.muted)

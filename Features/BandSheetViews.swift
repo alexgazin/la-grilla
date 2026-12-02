@@ -68,9 +68,9 @@ struct BandSheetView: View {
         return VStack(spacing: StudioMetrics.micro) {
             HStack(spacing: StudioMetrics.tight) {
                 Button { exportPDF() } label: { Label("Share PDF", systemImage: "doc.richtext").glassActionLabel(prominent: pdfProminent) }
-                    .sheetGlassAction(prominent: pdfProminent).accessibilityIdentifier("bandsheet.share.pdf")
+                    .luzFloatingAction(prominent: pdfProminent).accessibilityIdentifier("bandsheet.share.pdf")
                 Button { exportXML() } label: { Label("Share MusicXML", systemImage: "music.note.list").glassActionLabel(prominent: false) }
-                    .sheetGlassAction().accessibilityIdentifier("bandsheet.share.xml")
+                    .luzFloatingAction().accessibilityIdentifier("bandsheet.share.xml")
             }
             Text("MusicXML opens in notation apps. Sounds are not included.").font(.caption2).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

@@ -99,7 +99,7 @@ struct StudioMixSheet: View {
                 }
                 .pickerStyle(.menu).frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("studio-mix.room")
             } else {
-                StudioSegments(title: "Room", selection: roomBinding, options: roomOptions, identifier: "studio-mix.room")
+                StudioSegments(title: "Room", selection: roomBinding, options: roomOptions, identifier: "studio-mix.room", surface: .onGlass)
             }
             if mix == nil {
                 Text("Turn the studio mix on to choose its room and glue.").font(.caption).foregroundStyle(Color.muted)

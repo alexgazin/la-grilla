@@ -36,7 +36,7 @@ struct BackingSheet: View {
                     partStrip
                     energyRow
                     feelSection
-                    StudioSegments(title: "Page", selection: $page, options: [(.song, "Song"), (.chords, "Chords"), (.rhythm, "Rhythm"), (.bass, "Bass"), (.texture, "Texture")], identifier: "backing.page")
+                    StudioSegments(title: "Page", selection: $page, options: [(.song, "Song"), (.chords, "Chords"), (.rhythm, "Rhythm"), (.bass, "Bass"), (.texture, "Texture")], identifier: "backing.page", surface: .onGlass)
                     pageContent
                 }.padding(16)
             }
