@@ -113,8 +113,7 @@ private struct InstrumentKeyboard: View {
             .onAppear { session.midi.mpeKeys = mpeKeys; if mpeKeys { session.audio.setMPE(true) } }
             .sheet(isPresented: $soundBanks) {
                 if let track {
-                    SoundBankView(session: session, trackID: track.id,
-                                  projectID: session.project.id, revision: session.project.revision)
+                    SoundBankView(session: session, trackID: track.id)
                 }
             }
         }.tint(.mint)
