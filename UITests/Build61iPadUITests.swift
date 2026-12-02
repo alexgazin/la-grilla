@@ -169,7 +169,7 @@ final class Build61iPadUITests: XCTestCase {
         app.typeKey("3", modifierFlags: .command)
         XCTAssertTrue(app.buttons["mixer.mute.0"].waitForExistence(timeout: 10))
         shoot("ipad-17-mixer")
-        app.windows.firstMatch.perform(withKeyModifiers: .command) {
+        XCUIElement.perform(withKeyModifiers: .command) {
             RunLoop.current.run(until: Date().addingTimeInterval(1.5))
             self.shoot("ipad-17-menu-overlay")
         }
