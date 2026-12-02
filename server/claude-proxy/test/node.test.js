@@ -41,3 +41,16 @@ test("the Node server answers health, refuses unknown codes and wrong paths", as
     server.close();
   }
 });
+
+test("codes carry their own daily limit and every code shares a global ceiling", async () => {
+  const { parseCodes } = await import("../src/index.js");
+  const codes = parseCodes("t1-a, ipa-b:3 ,bad:x");
+  assert.equal(codes.get("t1-a"), undefined);
+  assert.equal(codes.get("ipa-b"), 3);
+  assert.equal(codes.has("bad"), true);
+  const path = join(mkdtempSync(join(tmpdir(), "usage-")), "usage.json");
+  const store = fileStore(path);
+  const day = "2026-12-02";
+  for (let i = 0; i < 2; i++) assert.equal((await countUsage(store, "_all", day, { dailyLimit: 2, imageLimit: Infinity })).allowed, true);
+  assert.equal((await countUsage(store, "_all", day, { dailyLimit: 2, imageLimit: Infinity })).allowed, false);
+});

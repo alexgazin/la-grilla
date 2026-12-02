@@ -128,7 +128,12 @@ export function limits(env) {
     const parsed = Number(value);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
   };
-  return { dailyLimit: number(env.DAILY_LIMIT ?? "50", 50), imageLimit: number(env.DAILY_IMAGE_LIMIT ?? "20", 20) };
+  return {
+    dailyLimit: number(env.DAILY_LIMIT ?? "50", 50),
+    imageLimit: number(env.DAILY_IMAGE_LIMIT ?? "20", 20),
+    // Every code together: a hard daily ceiling on the owner's spend (GLOBAL_DAILY_LIMIT).
+    globalLimit: number(env.GLOBAL_DAILY_LIMIT ?? "1000", 1000),
+  };
 }
 
 export async function countUsage(store, code, day, { dailyLimit, imageLimit, images = 0 }) {

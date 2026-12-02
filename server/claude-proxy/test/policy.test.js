@@ -94,8 +94,8 @@ function memoryStore() {
 test("the daily photo limit counts photos alongside the request limit", async () => {
   const store = memoryStore();
   const settings = { ...limits({}), images: 1 };
-  assert.deepEqual(limits({}), { dailyLimit: 50, imageLimit: 20 });
-  assert.deepEqual(limits({ DAILY_LIMIT: "5", DAILY_IMAGE_LIMIT: "2" }), { dailyLimit: 5, imageLimit: 2 });
+  assert.deepEqual(limits({}), { dailyLimit: 50, imageLimit: 20, globalLimit: 1000 });
+  assert.deepEqual(limits({ DAILY_LIMIT: "5", DAILY_IMAGE_LIMIT: "2" }), { dailyLimit: 5, imageLimit: 2, globalLimit: 1000 });
   for (let index = 0; index < 20; index += 1) assert.equal((await countUsage(store, "code", "2026-12-01", settings)).allowed, true);
   const refused = await countUsage(store, "code", "2026-12-01", settings);
   assert.equal(refused.allowed, false);

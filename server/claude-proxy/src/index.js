@@ -18,6 +18,16 @@ function fail(status, type, message) {
   return reply(status, { type: "error", error: { type, message } });
 }
 
+export function parseCodes(text) {
+  const codes = new Map();
+  for (const entry of String(text || "").split(",").map((c) => c.trim()).filter(Boolean)) {
+    const [code, limit] = entry.split(":");
+    const parsed = Number(limit);
+    codes.set(code, limit !== undefined && Number.isFinite(parsed) && parsed >= 0 ? parsed : undefined);
+  }
+  return codes;
+}
+
 // A tester's invite: messengers make https links tappable, not lagrilla:// ones. The page
 // only hands the code to the app; it never says whether the code is valid.
 function joinPage(code) {
@@ -42,9 +52,10 @@ export default {
     if (request.method === "GET" && url.pathname === "/join") return joinPage(url.searchParams.get("code") || "");
     if (request.method !== "POST" || url.pathname !== "/v1/messages") return fail(404, "not_found_error", "POST /v1/messages");
 
-    const codes = String(env.ACCESS_CODES || "").split(",").map((c) => c.trim()).filter(Boolean);
+    // ACCESS_CODES: "code" or "code:dailyLimit", comma-separated. A per-code limit overrides DAILY_LIMIT.
+    const codes = parseCodes(env.ACCESS_CODES);
     const code = request.headers.get("x-lagrilla-code") || "";
-    if (!codes.length || !codes.includes(code)) return fail(401, "authentication_error", "Unknown access code");
+    if (!codes.size || !codes.has(code)) return fail(401, "authentication_error", "Unknown access code");
     if (!env.ANTHROPIC_API_KEY) return fail(503, "api_error", "The server has no Claude API key yet");
 
     let body;
@@ -54,7 +65,11 @@ export default {
     if (checked.error) return fail(400, "invalid_request_error", checked.error);
 
     const day = new Date().toISOString().slice(0, 10);
-    const quota = await countUsage(env.USAGE, code, day, { ...limits(env), images: checked.images });
+    const base = limits(env);
+    const own = codes.get(code);
+    const total = await countUsage(env.USAGE, "_all", day, { dailyLimit: base.globalLimit, imageLimit: Infinity });
+    if (!total.allowed) return fail(429, "rate_limit_error", "Today's test budget is used up");
+    const quota = await countUsage(env.USAGE, code, day, { ...base, dailyLimit: own ?? base.dailyLimit, images: checked.images });
     if (!quota.allowed) {
       const what = quota.kind === "images" ? "photos" : "generations";
       return fail(429, "rate_limit_error", `Daily limit of ${quota.limit} ${what} reached`);
