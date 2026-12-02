@@ -73,7 +73,7 @@ struct AssistantView:View {
                 .padding(18)
             }
             .accessibilityIdentifier("assistant.review-scroll")
-            .scrollDismissesKeyboard(.interactively).background(Color.ink).navigationTitle("Assistant").navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively).background(Color.ink).navigationTitle("Claude").navigationBarTitleDisplayMode(.inline)
             .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){closeEditor()}}}
             .sheet(isPresented:$showClaudeSetup,onDismiss:{claude.refresh();if claude.ready{claude.needsConnection=false}}){ClaudeSetupSheet{showClaudeSetup=false}}
         }.tint(.mint)

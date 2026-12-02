@@ -23,7 +23,7 @@ final class SketchGenerationTests:XCTestCase {
         wait(transport){let t=self.current(transport);return t.contains("preview=true") && self.number("outputPeak",in:t)>0.001}
         XCTAssertEqual(state(transport),original)
         let apply=app.buttons["assistant.apply"];reveal(apply,in:app);apply.tap()
-        wait(transport){!app.navigationBars["Assistant"].exists}
+        wait(transport){!app.navigationBars["Claude"].exists}
         XCTAssertFalse(app.staticTexts["grid.empty-state"].exists)
         let applied=state(transport)
         XCTAssertEqual(applied.id,original.id);XCTAssertGreaterThan(applied.revision,original.revision)
@@ -46,7 +46,7 @@ final class SketchGenerationTests:XCTestCase {
         let app=launch(),transport=app.buttons["perform.transport"]
         let (original,observed)=try createEmptyAndReview(app)
         let apply=app.buttons["assistant.apply"];reveal(apply,in:app);apply.tap()
-        wait(transport){!app.navigationBars["Assistant"].exists}
+        wait(transport){!app.navigationBars["Claude"].exists}
         let chords=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.chord.'"))
         XCTAssertEqual(chords.count,8)
         XCTAssertEqual(number("loopRangeCount",in:current(transport)),8*3840)

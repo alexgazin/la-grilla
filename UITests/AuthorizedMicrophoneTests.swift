@@ -182,7 +182,7 @@ final class AuthorizedMicrophoneTests: XCTestCase {
         app.buttons["Play"].tap()
         wait(transport, timeout: 8) { self.trace(transport).contains("actualPlaying=1") }
         app.buttons["assistant.open"].tap()
-        XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout: 5))
         let english = app.buttons["assistant.language.en"]
         reveal(english, in: app)
         english.tap()
@@ -282,7 +282,7 @@ final class AuthorizedMicrophoneTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["108 BPM"].exists)
         keepScreenshot("AuthorizedInput-typed-command-after-granted-Speech")
         apply.tap()
-        wait(app.navigationBars["Assistant"], timeout: 5) { !app.navigationBars["Assistant"].exists }
+        wait(app.navigationBars["Claude"], timeout: 5) { !app.navigationBars["Claude"].exists }
         let tempo = app.staticTexts["studio.tempo"]
         XCTAssertTrue(tempo.waitForExistence(timeout: 5))
         XCTAssertEqual(tempo.label, "108 BPM")

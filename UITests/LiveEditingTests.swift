@@ -200,12 +200,12 @@ final class LiveEditingTests:XCTestCase {
 
     @MainActor func testAssistantWholeSongABAndStopRestoreRunningProject(){
         let app=launchPlaying();app.buttons["assistant.open"].tap()
-        XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:5))
         app.buttons["assistant.examples"].tap()
         XCTAssertTrue(app.navigationBars["Examples"].waitForExistence(timeout:5))
         screenshot("OriginalVision-qa-assistant-examples")
         let example=app.buttons["assistant.example.song-form"];reveal(example,in:app);example.tap()
-        XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:5))
         let review=app.buttons["assistant.generate"];reveal(review,in:app);review.tap()
         let proposal=app.buttons["assistant.b"];reveal(proposal,in:app)
         XCTAssertTrue(app.descendants(matching:.any)["assistant.form-review"].exists)

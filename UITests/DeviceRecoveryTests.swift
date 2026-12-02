@@ -17,7 +17,7 @@ final class DeviceRecoveryTests: XCTestCase {
         app.launchArguments = ["--uitesting", "--runtime-trace", "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
         app.launch()
-        let initial = screen == "assistant" ? app.navigationBars["Assistant"] : app.buttons["perform.transport"]
+        let initial = screen == "assistant" ? app.navigationBars["Claude"] : app.buttons["perform.transport"]
         XCTAssertTrue(initial.waitForExistence(timeout: 15))
         return app
     }
@@ -142,7 +142,7 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["108 BPM"].exists)
         keepScreenshot("DeviceRecovery-typed-command-after-dictation")
         apply.tap()
-        wait(app.navigationBars["Assistant"]) { !app.navigationBars["Assistant"].exists }
+        wait(app.navigationBars["Claude"]) { !app.navigationBars["Claude"].exists }
         let tempo = app.staticTexts["studio.tempo"]
         XCTAssertTrue(tempo.waitForExistence(timeout: 5))
         XCTAssertEqual(tempo.label, "108 BPM")
@@ -222,7 +222,7 @@ final class DeviceRecoveryTests: XCTestCase {
         let original = try XCTUnwrap(initial.firstChord?.label)
         XCTAssertEqual(initial.undo?.isEnabled, false)
         app.buttons["assistant.open"].tap()
-        XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout: 5))
         // 59: no key and no fixture: Claude is not connected; an exact command still works here.
         XCTAssertEqual(app.staticTexts["assistant.ai-status"].value as? String, "notConnected")
         chooseExample("assistant.example.jazzify", in: app)
@@ -244,7 +244,7 @@ final class DeviceRecoveryTests: XCTestCase {
         let apply = app.buttons["assistant.apply"]
         revealJazzControl(apply, identifier: "assistant.apply", in: app)
         apply.tap()
-        wait(app.navigationBars["Assistant"]) { !app.navigationBars["Assistant"].exists }
+        wait(app.navigationBars["Claude"]) { !app.navigationBars["Claude"].exists }
         wait(chord) { chord.isHittable }
         let undo = app.buttons["Undo"]
         XCTAssertTrue(undo.isEnabled)
@@ -312,7 +312,7 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["assistant.error"].exists)
         keepScreenshot("DeviceRecovery-no-claude-commands-preserve-input")
         app.buttons["Cancel"].tap()
-        wait(app.navigationBars["Assistant"]) { !app.navigationBars["Assistant"].exists }
+        wait(app.navigationBars["Claude"]) { !app.navigationBars["Claude"].exists }
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "120 BPM")
         XCTAssertFalse(app.buttons["Undo"].isEnabled)
     }

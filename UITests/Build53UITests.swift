@@ -129,7 +129,7 @@ final class Build53UITests: XCTestCase {
     @MainActor func testAssistantHintsAndDiscardLeaveTheSongAlone() {
         let app = launch()
         app.buttons["assistant.open"].tap()
-        XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout: 10))
         let hint = app.buttons["assistant.hint.0"]
         XCTAssertTrue(hint.waitForExistence(timeout: 8), "Hints under the field")
         let text = hint.label
@@ -147,7 +147,7 @@ final class Build53UITests: XCTestCase {
         for _ in 0..<8 where !discard.isHittable { scroll.swipeUp() }
         discard.tap()
         XCTAssertTrue(eventually { !app.buttons["assistant.apply"].exists }, "Discard closes the proposal")
-        app.navigationBars["Assistant"].buttons["Cancel"].firstMatch.tap()
+        app.navigationBars["Claude"].buttons["Cancel"].firstMatch.tap()
         XCTAssertFalse(app.buttons["Undo"].firstMatch.isEnabled, "Nothing reached the song")
         // Name ideas for a new song.
         app.buttons["commands.open"].tap()

@@ -13,7 +13,7 @@ final class ClaudeEverywhereUITests: XCTestCase {
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + (fixture ? ["--ai-fixture"] : []) + extra
         app.launch()
-        let ready = screen == "assistant" ? app.navigationBars["Assistant"] : app.buttons["perform.transport"]
+        let ready = screen == "assistant" ? app.navigationBars["Claude"] : app.buttons["perform.transport"]
         XCTAssertTrue(ready.waitForExistence(timeout: 30))
         return app
     }
@@ -76,7 +76,7 @@ final class ClaudeEverywhereUITests: XCTestCase {
         XCTAssertTrue(claude.waitForExistence(timeout: 10), "The tools row has the Claude button")
         XCTAssertEqual(claude.label, "Claude: compose in words")
         claude.tap()
-        XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Claude, your co-author"].exists, "The Assistant names Claude first")
         XCTAssertEqual(app.staticTexts["assistant.ai-status"].value as? String, "claude", "The fixture counts as connected")
         shoot("59-assistant-claude")
@@ -106,7 +106,7 @@ final class ClaudeEverywhereUITests: XCTestCase {
         let original = chord.label
         XCTAssertFalse(app.buttons["Undo"].firstMatch.isEnabled)
         app.buttons["assistant.open"].tap()
-        XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout: 10))
         ask("make it sadder and warmer", in: app)
         let explanation = any(app, "ai.explanation")
         XCTAssertTrue(explanation.waitForExistence(timeout: 15), "Claude's answer is previewed first")
@@ -119,7 +119,7 @@ final class ClaudeEverywhereUITests: XCTestCase {
         let apply = app.buttons["ai.apply"]
         reveal(apply, in: app)
         apply.tap()
-        XCTAssertTrue(eventually { !app.navigationBars["Assistant"].exists }, "Apply closes the Assistant")
+        XCTAssertTrue(eventually { !app.navigationBars["Claude"].exists }, "Apply closes the Assistant")
         XCTAssertTrue(eventually { self.firstChord(app).label.contains("Am") && app.buttons["Undo"].firstMatch.isEnabled },
                       "Claude's chords are in the song: \(firstChord(app).label)")
         app.buttons["Undo"].firstMatch.tap()

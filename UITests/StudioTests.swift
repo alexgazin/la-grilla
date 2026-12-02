@@ -312,7 +312,7 @@ final class StudioTests: XCTestCase {
         XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout:5));app.buttons["Undo"].tap();XCTAssertTrue(app.buttons["Redo"].isEnabled)
     }
     @MainActor func testAssistantCommandReviewApplyAndUndo() {
-        let app=launch();app.buttons["assistant.open"].tap();XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout:5))
+        let app=launch();app.buttons["assistant.open"].tap();XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:5))
         let input=app.textViews["assistant.input"];XCTAssertTrue(input.waitForExistence(timeout:5));input.tap();input.typeText("tempo 110");app.swipeUp();app.buttons["assistant.generate"].tap();app.swipeUp()
         XCTAssertTrue(app.buttons["assistant.apply"].waitForExistence(timeout:5));app.buttons["assistant.apply"].tap()
         let tempo=app.staticTexts["studio.tempo"]

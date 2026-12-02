@@ -182,7 +182,7 @@ final class RemainingIdeasUITests: XCTestCase {
     @MainActor func testAssistantExplainsWhyAndOffersAnotherWay() {
         let app = launch()
         app.buttons["assistant.open"].tap()
-        XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout: 10))
         app.buttons["Examples"].tap()
         let example = app.buttons["assistant.example.jazzify"]
         XCTAssertTrue(example.waitForExistence(timeout: 8))
