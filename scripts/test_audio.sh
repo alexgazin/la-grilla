@@ -26,7 +26,7 @@ for TEST in kernel kernel_allocation_failure performance_control performance_fx 
   audio_lanes audio_strip vocal_presets take_file take_stream monitor adt tune_live tune_render harmony_render latency_lab render_load vocoder \
   singing_synth \
   hosted_instrument hosted_pdc hosted_parity hosted_rt tempo_trim render_front master2 \
-  stems_lgdm stems_stft stems_layers stems_tiny stems_gemm stems_memory stems_resume stems_resample; do
+  stems_lgdm stems_stft stems_layers stems_tiny stems_gemm stems_memory stems_resume stems_resample stems_caf; do
   SOURCES=("Tests/${TEST}_test.cpp")
   case "$TEST" in
     performance_fx|repeat_freeze) ;;
@@ -39,9 +39,11 @@ for TEST in kernel kernel_allocation_failure performance_control performance_fx 
     latency_lab) SOURCES+=("${KERNEL[@]}" Packages/MusicDomain/Sources/VoiceCorpus/*.cpp);;
     # 60 · Voice 2.0 (group G): the guide singer is standalone DSP.
     singing_synth) SOURCES+=("$DSP/SingingSynth.cpp");;
-    # 61 · the render front (group P) wraps the kernel; the stems engine (group S) stands alone.
+    # 61 · the render front (group P) wraps the kernel; the stems engine (group S) stands alone. Its tests also use the
+    # engine's internal headers; the full-model checks run when ~/.cache/la-grilla/stems holds the model
+    # (scripts/stems/README.md), the parity gate in scripts/stems/parity.sh.
     render_front) SOURCES+=("${KERNEL[@]}" "$DSP/RenderFront.cpp");;
-    stems_*) SOURCES+=("$STEMS"/*.cpp -I "$STEMS/include");;
+    stems_*) SOURCES+=("$STEMS"/*.cpp -I "$STEMS" -I "$STEMS/include");;
     hosted_parity|hosted_rt) ;;
     *) SOURCES+=("${KERNEL[@]}");;
   esac

@@ -35,7 +35,7 @@ let package = Package(
                 cxxSettings: [.headerSearchPath("ThirdParty/world/src")]),
         // 61 · Stems (group S): HTDemucs v4 ported to our own C++ (no CoreML; Accelerate BLAS on Apple, a portable
         // GEMM on Linux). The weights are a downloaded model pack (`stems-model`), never in the repository.
-        .target(name: "StemsDSP", exclude: ["README.md"], publicHeadersPath: "include",
+        .target(name: "StemsDSP", exclude: ["README.md", "LICENSES"], publicHeadersPath: "include",
                 linkerSettings: [.linkedFramework("Accelerate", .when(platforms: [.iOS, .macOS]))]),
         .target(name: "MusicDomain", dependencies: ["AudioDSP", "StemsDSP"]),
         // 60 · Voice 2.0 (group G): our speech recognizer. whisper.cpp and ggml (MIT) are vendored at the pinned
