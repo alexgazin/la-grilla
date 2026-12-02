@@ -61,9 +61,10 @@ extension Session {
     /// Exports with default settings straight to the share sheet (no export sheet).
     func quickExport(_ format: ExportFormat, range: Range<Int>? = nil) {
         guard !exportInProgress else { return }
-        quickExporting = true
         exportedThisSession = true
         export(format: format, settings: WAVSettings(sampleRate: 48000, bitDepth: 24, tailSeconds: 2), range: range ?? 0..<project.length, tracks: Set(project.tracks.map(\.id)))
+        // After export(): it starts by cancelling any earlier export, which clears this flag.
+        quickExporting = exportInProgress
         showToast(NSLocalizedString("Exporting…", comment: "Quick export"))
     }
 

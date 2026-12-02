@@ -423,7 +423,8 @@ final class Build57AIUITests: XCTestCase {
         sheetReveal(save, anchor: "publish.description", in: app)
         save.tap()
         XCTAssertTrue(eventually { !app.buttons["publish.done"].exists }, "Save closes the sheet")
-        let named = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Open Hands"))
+        // The song's name is plain text in the portrait header (a button in landscape).
+        let named = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Open Hands"))
         XCTAssertTrue(eventually { named.count > 0 }, "The song is renamed")
         undo(app)
         XCTAssertTrue(eventually { named.count == 0 && !self.canUndo(app) }, "One Undo brings the name and words back")
