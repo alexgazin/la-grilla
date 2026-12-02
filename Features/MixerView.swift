@@ -17,17 +17,25 @@ struct MixerView: View {
     @AppStorage(InterfacePreferences.featureLevelKey) private var featureLevel = FeatureLevel.full.rawValue
     @State private var showMore = false
     private var advanced: Bool { showMore || (FeatureLevel(rawValue: featureLevel) ?? .full) == .full }
+    /// 61 · I: the iPad shell's class (`.phone` everywhere else: 120 pt strips that scroll, as before).
+    @Environment(\.tablet) private var tablet
+    /// 61 · I: the travel scale of the current fader drag (×0.1 with ⌥ on iPad, else 1).
+    @State private var dragScale = 1.0
 
     var body: some View {
         Group {
             if dynamicType.isAccessibilitySize { accessibleMixer }
             else { standardMixer }
         }
-        .sheet(item:$equalizer) { EqualizerView(session:session,destination:$0) }
+        // 61 · I: the EQ and the synth are panels: sheets on the iPhone, the inspector from a 1,000 pt iPad window.
+        .luzPanel(item:$equalizer) { destination in EqualizerView(session:session,destination:destination) }
         .renameAlert("Rename track", item: $renamingTrack, text: $renameText, limit: 40) { id, name in
             session.edit { p in if let i = p.tracks.firstIndex(where: { $0.id == id }) { p.tracks[i].name = name } }
         }
-        .sheet(item:$synthTrack) { SynthEditorView(session: session, trackID: $0.id) }
+        .luzPanel(item:$synthTrack) { target in SynthEditorView(session: session, trackID: target.id) }
+        .onChange(of: tablet.requests) { old, new in tabletRequest(old, new) }
+        .onChange(of: equalizer != nil) { _, open in if open, tablet.inspectorIsColumn { synthTrack = nil } }
+        .onChange(of: synthTrack != nil) { _, open in if open, tablet.inspectorIsColumn { equalizer = nil } }
         .onAppear { StudioSignposts.endMixer() }
         .onDisappear { finishGesture() }
         .onChange(of: session.performance.replaying) { _, replaying in
@@ -41,14 +49,16 @@ struct MixerView: View {
             // Small iPhones: strips follow the visible height so Mute, Solo and Pan stay on screen.
             let tight = geometry.size.height < 560
             let stripHeight = tight ? max(300, geometry.size.height - 92) : min(500, max(464, geometry.size.height - 88))
+            // 61 · I: on the iPad shell every channel fits (120, 104 or 88 pt); the iPhone keeps 120 and 108.
+            let strips = TabletLayout.mixerStrips(layout: tablet.layout, canvasWidth: Double(geometry.size.width), tracks: session.displayProject.tracks.count)
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     deskHeading
-                    console(height: stripHeight, tight: tight)
+                    console(height: stripHeight, tight: tight, strip: CGFloat(strips.strip), master: CGFloat(strips.master))
                     MasterSpectrum(audio: session.audio)
                     deskFootnote
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, tablet.layout.isTablet ? CGFloat(TabletLayout.mixerTabletMargin) : 16)
                 .padding(.top, 16)
                 .padding(.bottom, 18)
                 .disabled(session.performance.replaying)
@@ -113,13 +123,15 @@ struct MixerView: View {
         }
     }
 
-    private func console(height: CGFloat, tight: Bool = false) -> some View {
+    /// `strip` and `master`: the strip widths (120 and 108 on the iPhone; 61 · I: narrower on an iPad that shows
+    /// every channel, where strips under 120 pt stack M over S to keep 44 pt keys).
+    private func console(height: CGFloat, tight: Bool = false, strip: CGFloat = 120, master: CGFloat = 108) -> some View {
         HStack(spacing: 0) {
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
                     ForEach(Array(session.displayProject.tracks.enumerated()), id: \.element.id) { index, track in
-                        channel(index: index, track: track, height: height, tight: tight)
-                            .frame(width: 120)
+                        channel(index: index, track: track, height: height, tight: tight, narrow: strip < 120)
+                            .frame(width: strip)
                             .overlay(alignment: .trailing) { consoleSeam }
                     }
                     // 60: audio tracks after the MIDI tracks, before the master, behind a thin divider.
@@ -127,15 +139,15 @@ struct MixerView: View {
                         Rectangle().fill(Color.outline).frame(width: 2).padding(.vertical, 8).accessibilityHidden(true)
                         ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()), id: \.element.id) { lane, track in
                             MixerAudioStrip(session: session, track: track, lane: lane, height: height, tight: tight)
-                                .frame(width: 120)
+                                .frame(width: strip)
                                 .overlay(alignment: .trailing) { consoleSeam }
                         }
                     }
                 }
             }
             .scrollIndicators(.visible)
-            channel(index: masterBus, track: nil, height: height, tight: tight)
-                .frame(width: 108)
+            channel(index: masterBus, track: nil, height: height, tight: tight, narrow: master < 108)
+                .frame(width: master)
                 .background(Color.raised.opacity(0.45))
                 .overlay(alignment: .leading) { consoleSeam }
         }
@@ -175,7 +187,7 @@ struct MixerView: View {
 
     /// `tight`: compact height; the per-track sound slot moves out (it stays on the Jam
     /// screen and the grid's track labels) and the pan row is shorter.
-    private func channel(index: Int, track: Track?, height: CGFloat, tight: Bool = false) -> some View {
+    private func channel(index: Int, track: Track?, height: CGFloat, tight: Bool = false, narrow: Bool = false) -> some View {
         let color = track.map { Color.track($0) } ?? .mint
         let gain = track?.gain ?? session.displayProject.master
         return VStack(spacing: 0) {
@@ -186,14 +198,14 @@ struct MixerView: View {
                     .frame(height: 56)
             }
             if advanced { eqButton(track) }
-            gainReadout(index: index, gain: gain, color: color)
+            gainReadout(index: index, gain: gain, color: color, narrow: narrow)
                 .padding(.vertical, tight ? 0 : 4)
             fader(index: index, track: track, gain: gain, color: color)
                 .padding(.vertical, tight ? 4 : 8)
             panSlot(index: index, track: track, color: color)
                 .frame(height: tight ? 66 : 84)
             if let track {
-                channelSwitches(index: index, track: track, color: color)
+                channelSwitches(index: index, track: track, color: color, narrow: narrow)
             } else {
                 outputState.frame(height: 44)
             }
@@ -369,7 +381,7 @@ struct MixerView: View {
         .accessibilityIdentifier("mixer.eq."+(track?.id.uuidString ?? "master"))
     }
 
-    private func gainReadout(index: Int, gain: Double, color: Color, largeType: Bool = false) -> some View {
+    private func gainReadout(index: Int, gain: Double, color: Color, largeType: Bool = false, narrow: Bool = false) -> some View {
         Button {
             finishGesture()
             setGain(index, 0)
@@ -379,6 +391,7 @@ struct MixerView: View {
                 Text(verbatim: gain <= -61 ? "−∞" : String(format: "%.1f", gain))
                     .font(largeType ? .headline.monospaced() : .system(.title3, design: .monospaced, weight: .medium))
                     .monospacedDigit()
+                    .minimumScaleFactor(narrow ? 0.7 : 1)
                 Text("dB")
                     .font(largeType ? .caption : .system(.caption2, design: .monospaced, weight: .medium))
                     .foregroundStyle(Color.muted)
@@ -409,10 +422,11 @@ struct MixerView: View {
                                     session.mixerGesture = false
                                     activeFader = index
                                     dragStartGain = gain
+                                    dragScale = TabletPointer.faderScale(tablet)
                                 }
                                 let travel = max(1, geometry.size.height - 32)
-                                // Luz: relative drag; the cap never jumps to the finger.
-                                var target = min(6, max(-61, (dragStartGain ?? gain) - Double(value.translation.height / travel) * 67))
+                                // Luz: relative drag; the cap never jumps to the finger. 61 · I: ⌥ on iPad, ×0.1.
+                                var target = min(6, max(-61, (dragStartGain ?? gain) - Double(value.translation.height / travel) * 67 * dragScale))
                                 // Luz detent: 0 dB catches the cap and ticks once.
                                 if abs(target) < 0.75 { target = 0 }
                                 if (target == 0) != (gain == 0) && target == 0 { Luz.Haptics.selection() }
@@ -453,22 +467,35 @@ struct MixerView: View {
         }
     }
 
-    private func channelSwitches(index: Int, track: Track, color: Color) -> some View {
-        HStack(spacing: 6) {
-            // Luz: mute reads as "off" (light on lifted), solo lights in the track colour.
-            channelSwitch(title: "M", active: track.mute, color: .studioText) {
-                session.mixerImmediate { $0.tracks[index].mute.toggle() }
-            }
-            .accessibilityLabel("Mute \(track.displayName)")
-            .accessibilityIdentifier("mixer.mute.\(index)")
-            .accessibilityValue(LocalizedStringKey(track.mute ? "On" : "Off"))
-            channelSwitch(title: "S", active: track.solo, color: color) {
-                session.mixerImmediate { $0.tracks[index].solo.toggle() }
-            }
-            .accessibilityLabel("Solo \(track.displayName)")
-            .accessibilityIdentifier("mixer.solo.\(index)")
-            .accessibilityValue(LocalizedStringKey(track.solo ? "On" : "Off"))
+    /// 61 · I: `narrow` (an iPad strip under 120 pt) stacks M over S, so each key keeps 44 pt.
+    @ViewBuilder private func channelSwitches(index: Int, track: Track, color: Color, narrow: Bool = false) -> some View {
+        if narrow {
+            VStack(spacing: 6) { switchPair(index: index, track: track, color: color) }
+        } else {
+            HStack(spacing: 6) { switchPair(index: index, track: track, color: color) }
         }
+    }
+
+    @ViewBuilder private func switchPair(index: Int, track: Track, color: Color) -> some View {
+        // Luz: mute reads as "off" (light on lifted), solo lights in the track colour.
+        channelSwitch(title: "M", active: track.mute, color: .studioText) {
+            session.mixerImmediate { $0.tracks[index].mute.toggle() }
+        }
+        .accessibilityLabel("Mute \(track.displayName)")
+        .accessibilityIdentifier("mixer.mute.\(index)")
+        .accessibilityValue(LocalizedStringKey(track.mute ? "On" : "Off"))
+        channelSwitch(title: "S", active: track.solo, color: color) {
+            session.mixerImmediate { $0.tracks[index].solo.toggle() }
+        }
+        .accessibilityLabel("Solo \(track.displayName)")
+        .accessibilityIdentifier("mixer.solo.\(index)")
+        .accessibilityValue(LocalizedStringKey(track.solo ? "On" : "Off"))
+    }
+
+    /// 61 · I: ⌘I on the iPad shell closes the open panel, or opens the master's EQ in the inspector.
+    private func tabletRequest(_ old: TabletRequests, _ new: TabletRequests) {
+        guard new.inspector != old.inspector, tablet.inspectorIsColumn else { return }
+        if equalizer != nil || synthTrack != nil { equalizer = nil; synthTrack = nil } else { finishGesture(); equalizer = .master }
     }
 
     private func channelSwitch(title: LocalizedStringKey, active: Bool, color: Color,
@@ -730,6 +757,8 @@ private struct SynthEditorView: View {
     @Bindable var session: Session
     let trackID: UUID
     @Environment(\.dismiss) private var dismiss
+    /// 61 · I: in the iPad inspector column the panel closes itself (`luzPanel`); elsewhere `dismiss`.
+    @Environment(\.luzPanelClose) private var panelClose
     @State private var patch = SynthPatch()
     private var index: Int? { session.project.tracks.firstIndex { $0.id == trackID } }
     private var track: Track? { index.map { session.project.tracks[$0] } }
@@ -784,7 +813,7 @@ private struct SynthEditorView: View {
             }
             .navigationTitle(track?.displayName ?? "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { if let panelClose { panelClose() } else { dismiss() } } } }
         }
         .onAppear { if let synth = track?.synth { patch = synth } }
         .onDisappear { session.midi.learning = nil; if let index { session.audio.previewSynth(track: index, session.project.tracks[index].synth) } }

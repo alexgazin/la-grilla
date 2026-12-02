@@ -10,6 +10,9 @@ struct ChordEditor: View {
     @AppStorage("studio.showDegrees") private var showDegrees = false
     private var spelling:PitchSpelling { PitchSpelling(rawValue:spellingValue) ?? .automatic }
     @Environment(\.dismiss) var dismiss
+    /// 61 · I: in the iPad inspector column the panel closes itself (`luzPanel`); elsewhere `dismiss`.
+    @Environment(\.luzPanelClose) private var panelClose
+    private func close(){if let panelClose{panelClose()}else{dismiss()}}
     @State private var duration=barTicks; @State private var chord=Chord(); @State private var text=""; @State private var error: String?
     @State private var family:ChordFamily = .basic
     @State private var formulaText=""
@@ -72,7 +75,7 @@ struct ChordEditor: View {
                 VStack(spacing:6){SpeechStatus(session:session,entry:.chord,showsPrivacy:false).padding(.horizontal,22)
                 HStack(spacing:12){SpeechTalkButton(session:session,entry:.chord){heard in if let symbol=session.speech.chordHeard(heard,current:text){text=symbol;parse();audition()}}.luzFloatingAction().buttonBorderShape(.circle);chordActions}.padding(.horizontal,22).padding(.vertical,8)}
             }
-            .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}}
+            .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){close()}}
                 if storedChord{ToolbarItem(placement:.primaryAction){moreMenu}}}}
         .onAppear{chord=selection.chord;text=chord.symbol;duration=selection.duration;family=chord.quality.family;formulaText=chord.effectiveIntervals.map(String.init).joined(separator:", ")}
     }
@@ -86,7 +89,7 @@ struct ChordEditor: View {
             Button("Delete chord",systemImage:"trash",role:.destructive){
                 let id=selection.id,pattern=selection.patternID
                 session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==pattern}){p.patterns[i].chords.removeAll{$0.id==id}}}
-                dismiss()
+                close()
             }.accessibilityIdentifier("chord.delete")
         } label:{Image(systemName:"ellipsis.circle").frame(minWidth:44,minHeight:44)}
             .accessibilityLabel("More")
@@ -124,7 +127,7 @@ struct ChordEditor: View {
         guard session.project.patterns.contains(where:{$0.id==selection.patternID})else{error=HarmonyError.stale.localizedDescription;return}
         let revision=session.project.revision
         session.edit{p in guard let i=p.patterns.firstIndex(where:{$0.id==selection.patternID})else{throw HarmonyError.stale};p.patterns[i].chords.removeAll(where:{$0.tick<selection.tick+duration && $0.tick+$0.duration>selection.tick});p.patterns[i].chords.append(ChordEvent(tick:selection.tick,duration:duration,chord:chord))}
-        if session.project.revision>revision{session.tourEvent(.chordChanged);dismiss()}
+        if session.project.revision>revision{session.tourEvent(.chordChanged);close()}
     }
 }
 /// I16 · "Why it sounds": degree, function and the root motion from the chord before.

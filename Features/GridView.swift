@@ -118,20 +118,24 @@ struct GridView: View {
         var viewportWidth:CGFloat=0
         var contentWidth:CGFloat=0
     }
-    /// 56 · Wider track headers hold M and S; landscape shows full names.
-    private var gutter:CGFloat{viewport.width>viewport.height ? 96:72}
+    /// 61 · I: the layout class's metrics (`GridMetrics`); outside the iPad shell they are the iPhone's constants.
+    @Environment(\.tablet) private var tablet
+    private var metrics:GridMetrics{tablet.grid}
+    /// 56 · Wider track headers hold M and S; landscape shows full names. 61: 132/148 on the iPad shell.
+    private var gutter:CGFloat{CGFloat(metrics.labelColumn(width:Double(viewport.width),height:Double(viewport.height)))}
     private let formBandHeight:CGFloat=34
     @Environment(\.studioDensity) private var density
     /// U15: VoiceOver users get the song as a table above the grid.
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     /// U39: compact lanes are a little lower, large ones a little taller.
-    private var laneScale:CGFloat{min(1.35,max(0.78,(viewport.height-155)/324))*(1+(CGFloat(density.spacing)-1)/2)}
-    /// 57 · Landscape keeps chords, drums and bass in view without scrolling.
-    private var landscape:Bool{viewport.width>viewport.height}
-    private var harmonyHeight:CGFloat{landscape ? 84:132*laneScale}
-    private var drumHeight:CGFloat{landscape ? 64:100*laneScale}
-    private var bassHeight:CGFloat{landscape ? 52:92*laneScale}
-    private var melodyHeight:CGFloat{landscape ? 44:64*(1+(CGFloat(density.spacing)-1)/2)}
+    /// 61: the iPad shell keeps the design's lane heights (only the density factor applies).
+    private var laneScale:CGFloat{(metrics.scalesLanesWithHeight ? min(1.35,max(0.78,(viewport.height-155)/324)):1)*(1+(CGFloat(density.spacing)-1)/2)}
+    /// 57 · Landscape keeps chords, drums and bass in view without scrolling (iPhone; the iPad has the height).
+    private var landscape:Bool{metrics.compactsInLandscape && viewport.width>viewport.height}
+    private var harmonyHeight:CGFloat{landscape ? 84:CGFloat(metrics.harmonyLane)*laneScale}
+    private var drumHeight:CGFloat{landscape ? 64:CGFloat(metrics.drumLane)*laneScale}
+    private var bassHeight:CGFloat{landscape ? 52:CGFloat(metrics.bassLane)*laneScale}
+    private var melodyHeight:CGFloat{landscape ? 44:CGFloat(metrics.melodyLane)*(1+(CGFloat(density.spacing)-1)/2)}
     private var showsRootBassLane: Bool {
         let tracks = session.displayProject.tracks
         return tracks.contains { $0.role == .bass } || !tracks.contains { $0.role == .melody }
@@ -203,7 +207,9 @@ struct GridView: View {
             .onChange(of:session.project.revision){_,_ in let existing=Set(session.project.tracks.flatMap(\.clips).map(\.id));picked.formIntersection(existing);if let selected=barSelection,selected.upperBound>=session.project.length/barTicks{barSelection=nil}}
         }.onChange(of:session.pendingTourChord){_,pending in if pending{openTourChord()}}
         .onAppear{if session.pendingTourChord{openTourChord()}}
-        .sheet(item:$selection){selection in ChordEditor(session:session,selection:selection).presentationDetents([.large]).presentationDragIndicator(.visible).luzSheet(.content)}
+        // 61 · I: the iPhone's sheet; beside the canvas as the inspector from a 1,000 pt iPad window (`luzPanel`).
+        .luzPanel(item:$selection){selection in ChordEditor(session:session,selection:selection).presentationDetents([.large]).presentationDragIndicator(.visible).luzSheet(.content)}
+        .onChange(of:tablet.requests){old,new in tabletRequest(old,new)}
             .sheet(item:$clipSelection,onDismiss:openPendingClipEditor){choice in ArrangementClipInspector(session:session,selection:choice){pendingClipEditor=choice;clipSelection=nil}.presentationDragIndicator(.visible).luzSheet(.content)}
             .sheet(isPresented:$showClipList,onDismiss:{if let choice=pendingClipInspector{pendingClipInspector=nil;clipSelection=choice}}){clipList}
     }
@@ -228,6 +234,7 @@ struct GridView: View {
             }
         }
         .padding(.horizontal,12).padding(.top,6).padding(.bottom,7)
+        .modifier(TabletCentered())
         .modifier(GridGlassTransition())
         .animation(panelMotion,value:barSelection == nil)
     }
@@ -296,10 +303,24 @@ struct GridView: View {
     }
     private func configureViewport(_ size:CGSize){
         viewport=size
-        if !zoomed,size.width>gutter{barWidth=CGFloat(TimelineZoom.clampedWidth(Double((size.width-gutter)/CGFloat(min(4,max(1,session.displayProject.length/barTicks))))))}
+        // Up to 4 bars on the iPhone (8 and 16 on the iPad shell, at least 72 pt each): `GridMetrics.fittedBarWidth`.
+        if !zoomed,size.width>gutter{barWidth=CGFloat(TimelineZoom.clampedWidth(metrics.fittedBarWidth(viewportWidth:Double(size.width),labelColumn:Double(gutter),songBars:session.displayProject.length/barTicks)))}
     }
     private func cancelTimelineGesture(){
         pinchReference=nil;pendingZoom=nil;resizeDraft=nil
+    }
+    /// 61 · I: the menu bar's requests on the iPad shell (never on the iPhone): ⌘I opens the first chord of the part
+    /// in the inspector or closes it, ⌘+ and ⌘− zoom the bars, ⌫ deletes the selected clips.
+    private func tabletRequest(_ old:TabletRequests,_ new:TabletRequests){
+        if new.inspector != old.inspector,tablet.inspectorIsColumn{if selection != nil{selection=nil}else if !editingLocked{openFirstChord()}}
+        if new.zoomIn != old.zoomIn{zoomBars(by:1.25)}
+        if new.zoomOut != old.zoomOut{zoomBars(by:0.8)}
+        if new.deleteClip != old.deleteClip,selecting,!picked.isEmpty{batch(.delete)}
+    }
+    private func zoomBars(by factor:CGFloat){
+        guard !editingLocked else{return}
+        cancelTimelineGesture();zoomed=true
+        barWidth=CGFloat(TimelineZoom.clampedWidth(Double(barWidth*factor)))
     }
     private func zoomTimeline(magnification:CGFloat,anchor:CGFloat){
         guard timelineGeometry.viewportWidth>0 else{return}
@@ -535,6 +556,7 @@ struct GridView: View {
                 }else{clipSelection=ClipEditorSelection(trackID:track.id,clipID:clip.id)}
             }).frame(width:width,height:clipHeight)
         }.frame(width:width,height:clipHeight)
+            .modifier(TabletHover())
             .offset(x:CGFloat(clip.start)/CGFloat(barTicks)*barWidth+3,y:6)
             .allowsHitTesting(!editingLocked)
     }
@@ -736,7 +758,7 @@ struct GridView: View {
                     Image(systemName:role == .harmony ? "pianokeys":role == .drums ? "square.grid.2x2":"waveform")
                         .font(.system(.subheadline, weight: .medium)).foregroundStyle(Color.track(role))
                     Text(LocalizedStringKey(gutter>80 ? (role == .harmony ? "Chords":role == .drums ? "Drums":"Bass") : (role == .harmony ? "HARM":role == .drums ? "DRUM":"BASS")))
-                        .font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.studioText).lineLimit(1)
+                        .font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.studioText).lineLimit(gutter>120 ? 2:1)
                 }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier(role == .bass ? "bass.open":"grid.track.\(role.rawValue)")
                 // 60: the session player of this track (group R).
@@ -1081,7 +1103,7 @@ struct GridView: View {
                 chord:event?.chord ?? Chord(root:session.displayProject.keyRoot,quality:session.displayProject.minor ? .minor:.major),
                 duration:event?.duration ?? slice.duration,timelineTick:slice.timelineTick)
         } label: { ChordTile(chord:event?.chord,width:max(8,CGFloat(slice.duration)/CGFloat(barTicks)*barWidth-6),height:harmonyHeight-16,keyRoot:session.displayProject.keyRoot,minor:session.displayProject.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,showDegrees:showDegrees,audio:session.audio,playRange:slice.timelineTick..<(slice.timelineTick+slice.duration)) }
-        .buttonStyle(StudioQuietButtonStyle()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)").offset(x:CGFloat(slice.timelineTick)/CGFloat(barTicks)*barWidth+3,y:8)
+        .buttonStyle(StudioQuietButtonStyle()).modifier(TabletHover()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)").offset(x:CGFloat(slice.timelineTick)/CGFloat(barTicks)*barWidth+3,y:8)
         // U29: touch and hold a chord to hear it while the finger stays down (dragging still moves it).
         .simultaneousGesture(LongPressGesture(minimumDuration:0.35).sequenced(before:DragGesture())
             .updating($heldChord) { value, state, _ in if case .second(true,_)=value, let event { state=event.id } }

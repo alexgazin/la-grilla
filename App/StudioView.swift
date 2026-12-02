@@ -91,7 +91,8 @@ struct StudioView: View {
         .overlay(alignment:.topLeading){if Luz.uiTesting{Text(verbatim:"\(session.launchMilliseconds)").font(.caption2).foregroundStyle(Color.clear).frame(width:2,height:2).clipped().allowsHitTesting(false).accessibilityIdentifier("studio.launch-ms")
             Text(verbatim:"\(session.holdPreviews) \(session.holdSounding ? "on":"off")").font(.caption2).foregroundStyle(Color.clear).frame(width:2,height:2).clipped().allowsHitTesting(false).accessibilityIdentifier("studio.hold")}}
         .background{UndoGestureInstaller(undo:{session.gestureUndo(false)},redo:{session.gestureUndo(true)}).frame(width:0,height:0).accessibilityHidden(true)}
-        .background{StudioKeyCommands(session:session)}
+        // 61 · I: on iPad the menu bar has these commands (TabletCommands); the hidden buttons stay on every iPhone.
+        .background{if !TabletDevice.isPad{StudioKeyCommands(session:session)}}
         .overlay(alignment:.top){if visualMetronome && session.audio.playing{VisualMetronome(session:session).allowsHitTesting(false)}}
         .background{BarAnnouncer(audio:session.audio)}
         .overlay(alignment:.bottom){ComfortCompanions(session:session)}
@@ -150,6 +151,7 @@ struct StudioView: View {
             .modifier(SheetZoom(sheet:sheet,namespace:sheetZoom)).modifier(StudioQATypeSize())
             .scrollContentBackground(.hidden).tint(.mint).presentationDragIndicator(.visible)
             .luzSheet(sheet.luzSheetStyle)
+            .modifier(TabletSheetSizing(sheet:sheet)) // 61 · I: .page and .form sizes on iPad (design §4.6); nothing on iPhone
             .environment(\.luzSolidChrome,sheet == .perform || sheet == .karaoke)
     }
     @ViewBuilder private func sheetScreen(_ sheet:Session.Sheet)->some View {

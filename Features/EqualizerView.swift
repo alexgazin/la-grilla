@@ -10,6 +10,9 @@ struct EqualizerView: View {
     @Bindable var session: Session
     let destination: EQDestination
     @Environment(\.dismiss) private var dismiss
+    /// 61 · I: in the iPad inspector column the panel closes itself (`luzPanel`); elsewhere `dismiss`.
+    @Environment(\.luzPanelClose) private var panelClose
+    private func close() { if let panelClose { panelClose() } else { dismiss() } }
     @State private var selected = 0
     @State private var dragging = false
     /// U55 · With / without the EQ at matched loudness.
@@ -55,14 +58,14 @@ struct EqualizerView: View {
             }
             .background(Color.ink)
             .navigationTitle("Parametric EQ").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement:.confirmationAction){Button("Done"){dismiss()}} }
+            .toolbar { ToolbarItem(placement:.confirmationAction){Button("Done"){close()}} }
         }
         .tint(.mint)
         .onDisappear { session.mixerGesture=false; session.midi.learning=nil; session.endHarmonyPreview() }
         .onChange(of:compare){ _,_ in if session.harmonyPreview { playComparison() } }
-        .onChange(of:session.performance.contextActive){ _,active in if active { dismiss() } }
+        .onChange(of:session.performance.contextActive){ _,active in if active { close() } }
         .onChange(of:session.project.tracks.map(\.id)){ _,_ in
-            if case .track = destination, track == nil { dismiss() }
+            if case .track = destination, track == nil { close() }
         }
     }
 
