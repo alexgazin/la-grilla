@@ -254,8 +254,9 @@ struct OutputTimingMeter {
         return false;
     }
 };
-// 54 · Audio tracks.
-constexpr int MaxAudioLanes=4, MaxAudioClips=128;
+// 54 · Audio tracks. 60: 8 lanes and 1,024 clips (GrillaKernel.h); the render loop still walks only
+// the submitted lanes and clips, so a 54 layout renders exactly as before.
+constexpr int MaxAudioLanes=LG_MAX_AUDIO_LANES, MaxAudioClips=LG_MAX_AUDIO_CLIPS;
 struct LGAudioBuffer { std::vector<float> samples; int32_t rate=48000; std::atomic<int> references{1}; };
 struct AudioClipSlot { LGAudioClip clip{}; LGAudioBuffer *buffer=nullptr; float gain=1; };
 struct AudioSnapshot {
@@ -2084,3 +2085,43 @@ int lg_note_curves(LGKernel *k,const LGNoteCurve *curves,int count,const LGCurve
     }
     return 0;
 }
+
+// 60 · Step-0 contract (GrillaKernel.h): stubs until group K replaces them. They change nothing.
+// lg_audio_submit2 accepts exactly the layouts the 54 path plays (buffers only, every 60 field zero)
+// and hands them to lg_audio_submit, so callers can move to it now; lg_pad_at triggers like lg_pad
+// and stamps nothing yet; everything else answers 0 ("not available") and leaves the kernel alone.
+namespace {
+bool laneIs54(const LGAudioLane &lane){
+    if(lane.stereo!=0||lane.highPassHz!=0||lane.deessMaxDB!=0||lane.compRatio>1||lane.saturation!=0||lane.sendRoom!=0||lane.sendDelay!=0)return false;
+    for(const auto &band:lane.eq)if(band.kind!=0)return false;
+    return true;
+}
+}
+int lg_audio_submit2(LGKernel *k,const LGAudioClip2 *clips,LGAudioBuffer *const *buffers,LGTakeFile *const *takes,int32_t count,const LGAudioLane *lanes,int32_t laneCount){
+    if(!k||count<0||count>MaxAudioClips||laneCount<0||laneCount>MaxAudioLanes||(count>0&&(!clips||!buffers))||(laneCount>0&&!lanes))return 0;
+    std::vector<LGAudioClip> plain;std::vector<LGTrackMix> mixes;
+    try{plain.reserve(size_t(count));mixes.reserve(size_t(laneCount));}catch(...){return 0;}
+    for(int32_t i=0;i<count;i++){
+        const auto &c=clips[i];
+        if((takes&&takes[i])||!buffers[i]||c.pan!=0||c.fadeShape!=0||c.adtCents!=0||c.adtDelayMs!=0)return 0;
+        plain.push_back({c.lane,c.startTick,c.endTick,c.offsetSeconds,c.gainDB,c.fadeInSeconds,c.fadeOutSeconds});
+    }
+    for(int32_t i=0;i<laneCount;i++){if(!laneIs54(lanes[i]))return 0;mixes.push_back({lanes[i].gainDB,lanes[i].pan,lanes[i].audible});}
+    return lg_audio_submit(k,plain.data(),buffers,count,mixes.data(),laneCount);
+}
+int lg_send_delay(LGKernel*,int,float,float){return 0;}
+int lg_audio_lane_meter(LGKernel*,int,LGLaneMeter *out){if(out)*out={};return 0;}
+int lg_monitor_config(LGKernel*,int,int){return 0;}
+uint32_t lg_monitor_push(LGKernel*,const float *const*,uint32_t,uint32_t,uint64_t){return 0;}
+int lg_monitor_route(LGKernel*,const LGMonitorRoute*){return 0;}
+int lg_monitor_stats(LGKernel*,LGMonitorStats *out){if(out)*out={};return 0;}
+int lg_audio_tune(LGKernel*,int,const LGLiveTune*){return 0;}
+int lg_tune_chords(LGKernel*,const LGTuneChord*,int,int){return 0;}
+int lg_tune_latency(LGKernel*,int){return 0;}
+int lg_latency_probe(LGKernel*,int,float,int,int){return 0;}
+int lg_latency_probe_read(LGKernel*,LGProbeStamps *out){if(out)*out={};return 0;}
+int lg_probe_signal(int,double,float*,int){return 0;}
+int lg_pad_at(LGKernel *k,int pad,int velocity,uint64_t){return k?lg_pad(k,pad,velocity):0;}
+int lg_touch_stamps(LGKernel*,LGTouchStamp*,int){return 0;}
+int lg_render_load(LGKernel*,LGRenderLoad *out,int){if(out)*out={};return 0;}
+int lg_low_latency(LGKernel*,int){return 0;}

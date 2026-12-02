@@ -17,6 +17,10 @@ typedef struct LGInputState {
 } LGInputState;
 /* Allocation happens only here. One producer/tap, one consumer/worker. */
 LGInput *lg_input_create(double sampleRate,uint32_t capacity,uint64_t startHostTime,double hostTicksPerSecond,uint64_t frameLimit);
+/* 60 · Stereo and long takes (group K): channels 1 or 2 (2 keeps both channels interleaved, no
+   downmix; pop then returns interleaved frames) and frameLimit up to rate x 600.25 s. Step 0:
+   channels 1 within the 120.25 s limit is exactly lg_input_create; anything else returns NULL. */
+LGInput *lg_input_create2(double sampleRate,uint32_t channels,uint32_t capacity,uint64_t startHostTime,double hostTicksPerSecond,uint64_t frameLimit);
 void lg_input_destroy(LGInput *input);
 /* Arm a prepared tap once (create with startHostTime UINT64_MAX). */
 int lg_input_arm(LGInput *input,uint64_t startHostTime);

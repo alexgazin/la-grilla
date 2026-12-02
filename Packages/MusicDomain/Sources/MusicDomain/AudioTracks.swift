@@ -14,8 +14,37 @@ public struct AudioTrack: Codable, Equatable, Identifiable, Sendable {
     public var clips: [AudioClip] = []
     /// 54: made by playing a MIDI track through an instrument plugin ("Bounce again" re-renders).
     public var bounce: PluginBounce?
+    // 60 · Audio track 2.0 (architect A1.1). Every field nil = the 54 behaviour and no key written;
+    // any of them makes the song schema 17 (`Project.usesAudio2`).
+    /// Vocal: presets, harmonies, vocal space, lyrics.
+    public var kind: AudioTrackKind?
+    /// Which input channels it records; `.stereo` makes the track 2-channel. Nil = the first (mono).
+    public var input: InputChannels?
+    /// Nil = dry.
+    public var inserts: AudioInsertChain?
+    /// Nil = dry (old tracks); a non-nil value with `room == nil` follows the studio.
+    public var sends: AudioSends?
+    /// Nil = off.
+    public var tune: LiveTuneSettings?
+    /// Comping (loop and punch passes).
+    public var takeGroups: [TakeGroup]?
+    public var harmonies: [HarmonyLine]?
+    public var double: DoubleSettings?
     public init(name: String) { self.name = String(name.prefix(40)) }
+    /// 60: true when the track uses a build-60 field or holds more clips than a schema-16 track may
+    /// (the song is then schema 17).
+    public var usesAudio2: Bool {
+        kind != nil || input != nil || inserts != nil || sends != nil || tune != nil || takeGroups != nil || harmonies != nil || double != nil
+            || clips.count > AudioTrackEditing.maximumClips || clips.contains { $0.pan != nil || $0.fadeShape != nil }
+    }
 }
+
+/// 60 · What a track records and how the app treats it.
+public enum AudioTrackKind: String, Codable, CaseIterable, Sendable { case vocal, instrument }
+/// 60 · The input channels a track records (nil = first, mono).
+public enum InputChannels: String, Codable, CaseIterable, Sendable { case first, second, mix, stereo }
+/// 60 · A clip fade's curve: linear (54) or equal power (comp seams).
+public enum FadeShape: String, Codable, CaseIterable, Sendable { case linear, equalPower }
 
 /// 54 · Part of a recorded take at a song position. `offset` and `duration` are seconds of the
 /// take: trimming the start moves `offset`, trimming the end shortens `duration`. The take keeps
@@ -30,6 +59,10 @@ public struct AudioClip: Codable, Equatable, Identifiable, Sendable {
     public var gain: Double = 0
     public var fadeIn: Double = 0
     public var fadeOut: Double = 0
+    /// 60: pan inside a stereo lane (−1…1); nil = centre.
+    public var pan: Double?
+    /// 60: nil = linear (54).
+    public var fadeShape: FadeShape?
     public init(assetID: UUID, start: Int, offset: Double, duration: Double) {
         self.assetID = assetID; self.start = start; self.offset = offset; self.duration = duration
     }
@@ -41,11 +74,24 @@ extension Project {
     /// Schema written by songs that contain audio tracks; older apps then refuse them safely
     /// instead of opening them without their recordings.
     public static let audioSchemaVersion = 16
+    /// 60: schema written by songs that use an audio-2.0 feature, so a build-59 app refuses them
+    /// safely (as 54 did); every other song keeps 15 or 16 and writes no new key.
+    public static let audio2SchemaVersion = 17
     /// The newest schema this app reads.
-    public static let newestSchemaVersion = audioSchemaVersion
+    public static let newestSchemaVersion = audio2SchemaVersion
     public var hasAudioTracks: Bool { !(audioTracks ?? []).isEmpty }
-    /// The schema this song must carry: 16 with audio tracks, else the current one.
-    public var requiredSchemaVersion: Int { hasAudioTracks ? Project.audioSchemaVersion : Project.currentSchemaVersion }
+    /// 60: a track field of build 60, a recording that is not a 54 mono Float32 take, sung-note data,
+    /// or more audio tracks, clips or recordings than a schema-16 song may hold.
+    public var usesAudio2: Bool {
+        if voiceTakes != nil { return true }
+        let tracks = audioTracks ?? [], assets = audioAssets ?? []
+        return tracks.count > AudioTrackEditing.maximumTracks || assets.count > AudioTrackEditing.maximumTakes
+            || assets.contains(where: \.isAudio2) || tracks.contains(where: \.usesAudio2)
+    }
+    /// The schema this song must carry: 17 with audio 2.0, 16 with audio tracks, else the current one.
+    public var requiredSchemaVersion: Int {
+        usesAudio2 ? Project.audio2SchemaVersion : hasAudioTracks ? Project.audioSchemaVersion : Project.currentSchemaVersion
+    }
 }
 
 public enum AudioTrackError: Error, LocalizedError, Equatable {
@@ -64,10 +110,23 @@ public enum AudioTrackError: Error, LocalizedError, Equatable {
 }
 
 public enum AudioTrackEditing {
+    /// The limits of a schema-15/16 song (and of the 54 editing gestures until group V raises them).
     public static let maximumTracks = 4
     public static let maximumClips = 64
     /// Recordings per song (takes for audio tracks and voice-to-MIDI sources together).
     public static let maximumTakes = 24
+    /// 60: the limits of a schema-17 song (architect A1.1; manager decision: 96 recordings).
+    public static let audio2MaximumTracks = 8
+    public static let audio2MaximumClips = 128
+    public static let audio2MaximumTakes = 96
+    /// 60: lanes the kernel plays (`LG_MAX_AUDIO_LANES`).
+    public static let kernelLanes = Int(LG_MAX_AUDIO_LANES)
+
+    /// 60 · Song tick ranges where a vocal sings: melody tracks named as vocal or guide, and audio
+    /// tracks of kind `.vocal` (sung-note spans from `voiceTakes`, else clip extents), merged and
+    /// sorted. Session players make room in them (`SessionPlayers.apply`, vocal space). Step 0: none;
+    /// group V fills it.
+    public static func vocalSpans(_ project: Project) -> [Range<Int>] { [] }
 
     public static func ticks(seconds: Double, bpm: Double) -> Int { Int((seconds * bpm / 60 * Double(ppq)).rounded()) }
     public static func seconds(ticks: Int, bpm: Double) -> Double { Double(ticks) / Double(ppq) * 60 / bpm }
@@ -221,7 +280,7 @@ public enum AudioTrackEditing {
     public static func kernelClips(_ project: Project, range: Range<Int>? = nil) -> [KernelClip] {
         let range = range ?? 0..<project.length
         var result: [KernelClip] = []
-        for (lane, track) in (project.audioTracks ?? []).prefix(maximumTracks).enumerated() {
+        for (lane, track) in (project.audioTracks ?? []).prefix(kernelLanes).enumerated() {
             for clip in track.clips {
                 let start = clip.start, end = clip.end(bpm: project.bpm)
                 guard end > range.lowerBound, start < range.upperBound else { continue }
@@ -237,11 +296,15 @@ public enum AudioTrackEditing {
 
     public static func validate(_ project: Project) throws {
         guard let tracks = project.audioTracks else { return }
-        guard !tracks.isEmpty, tracks.count <= maximumTracks, Set(tracks.map(\.id)).count == tracks.count else { throw MusicError.invalidProject }
+        // 60: a schema-17 song may hold more (a 15/16 song past the old limits is refused by its schema).
+        let audio2 = project.usesAudio2
+        let trackLimit = audio2 ? audio2MaximumTracks : maximumTracks, clipLimit = audio2 ? audio2MaximumClips : maximumClips
+        guard !tracks.isEmpty, tracks.count <= trackLimit, Set(tracks.map(\.id)).count == tracks.count else { throw MusicError.invalidProject }
         let assets = Dictionary((project.audioAssets ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for track in tracks {
             guard !track.name.isEmpty, track.name.count <= 40, track.gain.isFinite, (-61...6).contains(track.gain), track.pan.isFinite, (-1...1).contains(track.pan),
-                  track.clips.count <= maximumClips, Set(track.clips.map(\.id)).count == track.clips.count, track.color.map({ (0..<6).contains($0) }) ?? true else { throw MusicError.invalidProject }
+                  track.clips.count <= clipLimit, Set(track.clips.map(\.id)).count == track.clips.count, track.color.map({ (0..<6).contains($0) }) ?? true else { throw MusicError.invalidProject }
+            try validate60(track, in: project, assets: assets)
             if let bounce = track.bounce {
                 try bounce.plugin.validate()
                 guard bounce.plugin.kind == .instrument, project.tracks.contains(where: { $0.id == bounce.sourceTrack }) else { throw MusicError.invalidProject }
@@ -251,7 +314,24 @@ public enum AudioTrackEditing {
                       clip.offset.isFinite, clip.offset >= 0, clip.duration.isFinite, clip.duration >= 0.05, clip.offset + clip.duration <= record.duration + 0.001,
                       clip.gain.isFinite, (-60...12).contains(clip.gain), clip.fadeIn.isFinite, clip.fadeOut.isFinite, clip.fadeIn >= 0, clip.fadeOut >= 0,
                       clip.fadeIn + clip.fadeOut <= clip.duration + 0.001 else { throw MusicError.invalidProject }
+                if let pan = clip.pan { guard pan.isFinite, (-1...1).contains(pan) else { throw MusicError.invalidProject } }
             }
+        }
+    }
+
+    /// 60 · The build-60 fields of a track (all nil on older tracks).
+    static func validate60(_ track: AudioTrack, in project: Project, assets: [UUID: AudioAssetRecord]) throws {
+        try track.inserts?.validate()
+        try track.sends?.validate()
+        try track.tune?.validate()
+        try track.double?.validate()
+        if let groups = track.takeGroups {
+            guard groups.count <= 256, Set(groups.map(\.id)).count == groups.count else { throw MusicError.invalidProject }
+            for group in groups { try group.validate(songLength: project.length, assets: Set(assets.keys)) }
+        }
+        if let lines = track.harmonies {
+            guard lines.count <= HarmonyLine.maximumLines, Set(lines.map(\.id)).count == lines.count else { throw MusicError.invalidProject }
+            for line in lines { try line.validate(songLength: project.length) }
         }
     }
 }
@@ -323,28 +403,7 @@ public struct AudioTakeLibrary: Sendable {
     /// Hands the song's audio clips for `range` to `kernel`; a missing take fails rather than
     /// rendering the song without it.
     public static func submit(_ project: Project, range: Range<Int>, kernel: OpaquePointer, takes: AudioTakeLibrary, isolated: UUID?) -> Bool {
-        let clips = AudioTrackEditing.kernelClips(project, range: range)
-        guard !clips.isEmpty, let tracks = project.audioTracks else { return lg_audio_submit(kernel, nil, nil, 0, nil, 0) == 1 }
-        var buffers: [UUID: OpaquePointer] = [:]
-        defer { for buffer in buffers.values { lg_audio_release(buffer) } }
-        for id in Set(clips.map(\.assetID)) {
-            guard let take = takes.takes[id], take.samples.count >= 2,
-                  let buffer = take.samples.withUnsafeBufferPointer({ lg_audio_create($0.baseAddress, Int32(clamping: $0.count), Int32(take.rate.rounded())) }) else { return false }
-            buffers[id] = buffer
-        }
-        let lanes = tracks.prefix(AudioTrackEditing.maximumTracks).map { track in
-            LGTrackMix(gainDB: Float(track.gain), pan: Float(track.pan),
-                       audible: AudioTrackEditing.audible(track, in: project) && (isolated == nil || isolated == track.id) ? 1 : 0)
-        }
-        let kernelClips = clips.map { LGAudioClip(lane: Int32($0.lane), startTick: $0.startTick, endTick: $0.endTick, offsetSeconds: $0.offset,
-                                                  gainDB: Float($0.gain), fadeInSeconds: Float($0.fadeIn), fadeOutSeconds: Float($0.fadeOut)) }
-        let pointers: [OpaquePointer?] = clips.map { buffers[$0.assetID] }
-        return kernelClips.withUnsafeBufferPointer { clipPointer in
-            pointers.withUnsafeBufferPointer { bufferPointer in
-                lanes.withUnsafeBufferPointer { lanePointer in
-                    lg_audio_submit(kernel, clipPointer.baseAddress, bufferPointer.baseAddress, Int32(kernelClips.count), lanePointer.baseAddress, Int32(lanes.count)) == 1
-                }
-            }
-        }
+        // 60: `AudioTrackKernel.submit` does the work (group V); this stays for older callers.
+        AudioTrackKernel.submit(project, range: range, kernel: kernel, takes: takes, isolated: isolated, live: false)
     }
 }

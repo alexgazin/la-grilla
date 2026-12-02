@@ -23,7 +23,8 @@ extern "C" {
 // for a cheaper analysis (≈ 2 % of real time instead of ≈ 5 %) and for testing the fallback.
 enum { LG_VOICE_MELODY = 0, LG_VOICE_BEATBOX = 1, LG_VOICE_CHORDS = 2, LG_VOICE_CHORDS_LITE = 3 };
 // The analysis rate, frame hop and limits.
-enum { LG_VOICE_RATE = 16000, LG_VOICE_HOP = 160, LG_VOICE_MAX_SECONDS = 300 };
+// 60: takes are analysed up to 600 s (10-minute vocal takes; ≈ 14 MB for a melody analyzer).
+enum { LG_VOICE_RATE = 16000, LG_VOICE_HOP = 160, LG_VOICE_MAX_SECONDS = 600 };
 #define LG_VOICE_FRAME_SECONDS 0.01
 
 typedef struct LGVoiceAnalyzer LGVoiceAnalyzer;
@@ -54,8 +55,8 @@ typedef struct LGVoiceAnalyzer LGVoiceAnalyzer;
 //              ≈ 0 for a pure tone, ≈ 0.5–0.9 for noise.
 typedef struct { float time, f0, voicedProb, rms, flux, centroid, lowRatio, highRatio, flatness; } LGVoiceFrame;
 
-// inputRate 8 000…96 000 Hz (rounded to whole Hz); mode LG_VOICE_*; maxSeconds 1…300 (the take
-// limit; the app uses 120). Returns NULL on bad arguments or if memory is short. Memory (measured):
+// inputRate 8 000…96 000 Hz (rounded to whole Hz); mode LG_VOICE_*; maxSeconds 1…600 (the take
+// limit; the app uses 120, 600 for 60 vocal takes). Returns NULL on bad arguments or if memory is short. Memory (measured):
 // ≈ 0.6 MB + 23 KB per second of maxSeconds (3.4 MB for 120 s); LG_VOICE_CHORDS with Basic Pitch
 // adds ≈ 10 MB + 0.12 MB per second (27 MB in all for 120 s). CPU on this repo's Linux box: melody and
 // beatbox ≈ 1 % of real time, chords-lite ≈ 2 %, chords with Basic Pitch ≈ 5 %; all of it runs

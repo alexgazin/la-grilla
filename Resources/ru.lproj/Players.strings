@@ -1,0 +1,47 @@
+/* 60 · Музыканты: сессионные музыканты 2.0 (BUILD60_DESIGN §7).
+   Таблица группы R.
+   Ключи — английский текст, как в Localizable.strings (в 60 заморожен). Числа, имена, цены и модели из примеров
+   дизайна — %@: их форматирует приложение (дизайн §14). Счётные строки — %@, пока группа не добавит формы множественного числа. */
+
+/* §7 Session players 2.0 */
+"Player…" = "Музыкант…";
+"own players" = "свои музыканты";
+"Drummer" = "Барабанщик";
+"Bassist" = "Басист";
+"Accompanist" = "Аккомпаниатор";
+"for %@" = "для %@";
+"whole song" = "вся песня";
+"Same as the song" = "Как у песни";
+"As before" = "Как раньше";
+"Complexity" = "Сложность";
+"Simple" = "Просто";
+"Complex" = "Сложно";
+"%@ of %@" = "%@ из %@";
+"Intensity" = "Напор";
+"Soft" = "Тихо";
+"Hard" = "Мощно";
+"as the part · Denser" = "как у части · Плотнее";
+"as before" = "как раньше";
+"Fills" = "Сбивки";
+"None" = "Нет";
+"Some" = "Иногда";
+"Often" = "Часто";
+"Pickups" = "Подхваты";
+"Leave room for the vocal" = "Оставлять место голосу";
+"Where the vocal or melody plays, I play simpler and softer; in the gaps I fill in." = "Где поёт голос или играет мелодия — играю проще и тише; в паузах — подхватываю.";
+"No vocal or melody yet, so there's nothing to make room for." = "Пока нет голоса или мелодии — уступать некому.";
+"Kit pieces" = "Части установки";
+"Kick" = "Бочка";
+"Snare" = "Малый";
+"Hi-hat" = "Хэт";
+"Ride" = "Райд";
+"Toms" = "Томы";
+"Percussion" = "Перкуссия";
+"Lock to the kick" = "Держаться бочки";
+"Listen" = "Послушать";
+"Hold for %@ bars with this player" = "Удерживайте — %@ такта с этим музыкантом";
+"Players follow the chords. Everything stays notes you can fix in the Piano Roll." = "Музыканты следуют аккордам. Всё остаётся нотами — их можно поправить в Piano Roll.";
+"simpler drums in verse 2, a long fill before the chorus" = "во втором куплете барабанщик проще, перед припевом длинная сбивка";
+"Players" = "Музыканты";
+"Nothing for the player yet: add chords or a beat." = "Музыканту нечего играть: добавьте аккорды или бит.";
+"Getting ready…" = "Готовлю…";

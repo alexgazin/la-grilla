@@ -26,6 +26,11 @@ extern "C" LGInput *lg_input_create(double rate,uint32_t capacity,uint64_t start
     if(!std::isfinite(rate)||rate<8000||rate>192000||capacity<64||capacity>1048576||!std::isfinite(ticks)||ticks<=0||!limit||limit>uint64_t(rate*120.25))return nullptr;
     try{return new LGInput(rate,capacity,start,ticks,limit);}catch(...){return nullptr;}
 }
+// 60 · Step-0 stub (group K adds stereo rings and the 600.25 s limit): mono within the 54 limit is
+// exactly lg_input_create; stereo or a longer limit is not available yet.
+extern "C" LGInput *lg_input_create2(double rate,uint32_t channels,uint32_t capacity,uint64_t start,double ticks,uint64_t limit){
+    return channels==1?lg_input_create(rate,capacity,start,ticks,limit):nullptr;
+}
 extern "C" void lg_input_destroy(LGInput *input){delete input;}
 extern "C" int lg_input_arm_limit(LGInput *input,uint64_t start,uint64_t limit){
     if(!input||input->closed.load()||start>=UINT64_MAX-1||!limit||limit>input->maximumLimit)return 0;

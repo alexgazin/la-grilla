@@ -1,0 +1,24 @@
+name: DAW import — check
+# Build 60 (group H, architect A9). Skeleton from step 0: manual dispatch only, so it never runs on a
+# push until group H fills it in. The full job converts each golden song's MusicXML with a pinned
+# MuseScore 4 AppImage (checked by its sha256, QT_QPA_PLATFORM=offscreen; MuseScore is GPL-3 and only a
+# CI tool, never shipped) and compares the re-imported MIDI note and lyric counts with ours, and
+# checks every DAWproject export with `xmllint --schema` against the official XSD plus the archive
+# layout and audio references.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libxml2-utils
+          xmllint --version
+      - name: Placeholder until group H lands
+        run: echo "DAW import checks arrive with group H (MuseScore 4 CLI, DAWproject XSD)."

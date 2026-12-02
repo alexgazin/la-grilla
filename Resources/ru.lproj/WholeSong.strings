@@ -1,0 +1,94 @@
+/* 60 · Песня целиком: запрос, шаги, предпросмотр, первый экран и What's New 60 (BUILD60_DESIGN §5, §9, §10).
+   Таблица группы C.
+   Ключи — английский текст, как в Localizable.strings (в 60 заморожен). Числа, имена, цены и модели из примеров
+   дизайна — %@: их форматирует приложение (дизайн §14). Счётные строки — %@, пока группа не добавит формы множественного числа. */
+
+/* §5 Whole song */
+"Whole song" = "Песня целиком";
+"Describe it; Claude builds it, you sing it" = "Опишите словами — Claude соберёт, вы споёте";
+"Whole song…" = "Песня целиком…";
+"A whole song: sad indie pop about the sea" = "Целая песня: грустный инди-поп про море";
+"Close" = "Закрыть";
+"Describe the song in words. Claude writes the form, chords, instruments, melody and a lyrics draft. You sing it." = "Опишите песню словами. Claude напишет форму, аккорды, инструменты, мелодию и черновик текста. Поёте вы.";
+"For example: warm indie pop about summer by the sea, in English, not too fast" = "Например: тёплый инди-поп про лето у моря, на русском, не быстро";
+"More…" = "Ещё…";
+"Bright" = "Светлое";
+"Sad" = "Грустное";
+"Energetic" = "Энергичное";
+"Calm" = "Спокойное";
+"Dreamy" = "Мечтательное";
+"Bold" = "Дерзкое";
+"Russian" = "Русский";
+"English" = "English";
+"No words" = "Без слов";
+"Form · chords · instruments · melody · lyrics · mix" = "Форма · аккорды · инструменты · мелодия · текст · сведение";
+"Lyrics draft" = "Черновик текста";
+"Guide melody on the “oo” choir" = "Направляющая мелодия хором «у»";
+"So there's something to sing to." = "Чтобы было что петь.";
+"Who writes it" = "Кто пишет";
+"Claude · %@ · %@–%@ requests · about %@ a song" = "Claude · %@ · %@–%@ запросов · около %@ за песню";
+"Everything, lyrics included. Needs the internet." = "Всё, включая текст. Нужен интернет.";
+"On this iPhone · free" = "На этом iPhone · бесплатно";
+"Form, chords, beat, bass and melody by rules. No lyrics, no internet." = "Форма, аккорды, бит, бас и мелодия по правилам. Без текста, без сети.";
+"Spent today: %@ of %@" = "Сегодня потрачено %@ из %@";
+"Claude gets the description, genre, mood, language, key and tempo. No audio, no other projects." = "Claude получит описание, жанр, настроение, язык, тональность и темп. Звук и другие проекты не уходят.";
+"Build the song" = "Собрать песню";
+"Stop" = "Остановить";
+"Form and tempo" = "Форма и темп";
+"Chords" = "Аккорды";
+"Instruments" = "Инструменты";
+"Melody" = "Мелодия";
+"%@: %@ notes, %@–%@" = "%@: %@ ноты, %@–%@";
+"%@ verses and a chorus · %@ lines" = "%@ куплета и припев · %@ строк";
+"Mix" = "Сведение";
+"Studio: a little room · %@ LUFS" = "Студия: немного комнаты · %@ LUFS";
+"Usually %@–%@ seconds" = "Обычно %@–%@ секунд";
+"Claude · about %@ spent so far" = "Claude · потрачено около %@";
+"Chords ready" = "Аккорды готовы";
+"Stopped. About %@ spent." = "Остановлено. Потрачено около %@.";
+"Sing over it" = "Спеть поверх";
+"Just keep it" = "Только взять";
+"%@ · %@ BPM · %@ · %@ parts" = "%@ · %@ BPM · %@ · %@ частей";
+"Listen" = "Послушать";
+"Change ›" = "Сменить ›";
+"A draft by Claude: change it however you like; the words are yours." = "Черновик Claude — правьте как хотите: слова ваши.";
+"Different lyrics · about %@" = "Другой текст · около %@";
+"The “oo” choir sings the melody; turn it off once you've recorded your voice." = "Хор «у» поёт мелодию — выключите, когда запишете голос.";
+"Claude · %@ · %@ requests · %@ (≈ %@ tokens)" = "Claude · %@ · %@ запросов · %@ (≈ %@ токенов)";
+"Another version · about %@" = "Ещё вариант · около %@";
+"Discard" = "Отбросить";
+"The song opens as a new project. The current one is saved." = "Песня откроется новым проектом. Текущая сохранится.";
+"Fills this empty song. One Undo brings the empty one back." = "Заполнит эту пустую песню. Одна отмена вернёт пустую.";
+"Voice" = "Голос";
+"Connect Claude: key or server ›" = "Подключите Claude: ключ или сервер ›";
+"Offline. I'll build the song on this iPhone without lyrics; Claude when you're back online." = "Нет интернета. На этом iPhone соберу песню без текста; Claude — когда появится сеть.";
+"Didn't work: Claude didn't answer" = "Не получилось: Claude не ответил";
+"Retry step · about %@" = "Повторить шаг · около %@";
+"Finish on this iPhone" = "Доделать на iPhone";
+"The lyrics didn't work out; the song is built without them." = "Текст не получился — песня собрана без него.";
+"Claude's daily cap (%@) is used up. Raise it in Claude settings or build on this iPhone." = "Дневной лимит Claude (%@) исчерпан. Поднимите его в настройках Claude или соберите на iPhone.";
+"Empty: Claude picks the genre." = "Пусто — Claude выберет жанр сам.";
+"working" = "идёт";
+
+/* §9 First screen: Compose / Beat / Sing */
+"What La Grilla can do" = "Что умеет La Grilla";
+"Skip" = "Пропустить";
+"Where shall we start?" = "С чего начнём?";
+"plays in %@" = "звучит через %@";
+"Compose" = "Сочинить";
+"Chords, melody and form on the grid" = "Аккорды, мелодия и форма на сетке";
+"Beat" = "Бит";
+"Pads and ready beats by genre" = "Пэды и готовые биты по жанрам";
+"Sing" = "Спеть";
+"Hum a melody or record your voice over a beat" = "Напойте мелодию или запишите голос поверх бита";
+"I'll ask for the microphone once" = "Спрошу микрофон один раз";
+"Whole song with Claude" = "Песня целиком с Claude";
+"Describe it in words · needs Claude and the internet" = "Опишите словами · нужен Claude и интернет";
+"What La Grilla can do ›" = "Что умеет La Grilla ›";
+"Start with an empty song" = "Начать с пустой песни";
+"Offline: I'll build it on this iPhone without lyrics" = "Нет интернета — соберу на iPhone без текста";
+
+/* §10 Settings and What's New */
+"Vocal studio: processing, in-key tuning and harmonies from your own notes" = "Вокальная студия: обработка, тюнинг в ладу и гармонии из ваших нот";
+"Whole song: describe it, Claude builds it, you sing it" = "Песня целиком: опишите словами — Claude соберёт, вы споёте";
+"Loops, session players and a latency check" = "Лупы, сессионные музыканты и замер задержки";

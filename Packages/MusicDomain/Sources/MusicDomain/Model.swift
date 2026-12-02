@@ -294,6 +294,8 @@ public struct Clip: Codable, Equatable, Identifiable, Sendable {
     public var muted: Bool?
     /// U31: a clip colour (0 ..< ClipEditing.clipColorCount); nil uses the track's colour.
     public var color: Int?
+    /// 60: the loop this clip was inserted from (`LoopEntry.id`, the credit); nil = written here.
+    public var loopID: String?
     public init(patternID: UUID, start: Int, length: Int) { self.patternID = patternID; self.start = start; self.length = length }
 }
 public struct Track: Codable, Equatable, Identifiable, Sendable {
@@ -348,6 +350,8 @@ public struct Section: Codable, Equatable, Identifiable, Sendable {
 }
 public struct Project: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID = UUID(); public static let currentSchemaVersion=15
+    /// 60: recordings of a schema-17 song together (architect A1.1).
+    public static let audio2MaximumAudioBytes = 3_500_000_000
     /// Portable, nonnegative revision IDs. Exhaustion requires a new project
     /// copy rather than wrapping an ID used by history, saving and playback.
     public static let maximumRevision=Int(Int32.max)
@@ -367,6 +371,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     public var audioTracks:[AudioTrack]?
     /// 54: effect plugins (AUv3) after the whole mix, at most two. Nil in older files.
     public var masterPlugins:[PluginReference]?
+    /// 60: the sung notes and pitch edits of vocal takes (schema 17 when present). Nil in older files.
+    public var voiceTakes:[VoiceTakeData]?
     public var midi:MIDISettings?
     /// I41: the last phrase edits applied to this project (newest last, at most 32).
     public var editLog:[String]?
@@ -449,16 +455,30 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
         try masterEQ?.validate()
         try masterFX?.validate();try performanceTake?.validate()
         if let take=performanceTake{guard (take.source.audioAssets ?? []).allSatisfy({asset in (audioAssets ?? []).contains(asset)})else{throw MusicError.invalidProject}}
-        guard (audioAssets ?? []).count<=AudioTrackEditing.maximumTakes else{throw MusicError.tooDense}
+        // 60: a schema-17 song keeps up to 96 recordings (a 15/16 song past 24 is refused by its schema).
+        guard (audioAssets ?? []).count<=(usesAudio2 ? AudioTrackEditing.audio2MaximumTakes:AudioTrackEditing.maximumTakes) else{throw MusicError.tooDense}
         try AudioTrackEditing.validate(self)
+        if let takes=voiceTakes{
+            let assets=Dictionary((audioAssets ?? []).map{($0.id,$0)},uniquingKeysWith:{first,_ in first})
+            guard takes.count<=AudioTrackEditing.audio2MaximumTakes,Set(takes.map(\.assetID)).count==takes.count else{throw MusicError.invalidProject}
+            for take in takes{try take.validate(assets:assets)}
+        }
+        for section in sections{try section.backing?.players?.validate()}
         if let plugins=masterPlugins{guard !plugins.isEmpty,plugins.count<=PluginEditing.maximumMasterEffects,plugins.allSatisfy({$0.kind == .effect}) else{throw MusicError.invalidProject};for plugin in plugins{try plugin.validate()}}
         for asset in audioAssets ?? []{try asset.validate()}
         let samples = referencedSamples
         guard samples.count <= 48 else { throw SampleError.limit }
         for asset in samples { try asset.validate() }
         let sampleBytes = samples.reduce(0) { $0 + $1.byteCount }
-        guard sampleBytes <= 48_000_000,
-              sampleBytes <= 116_000_000 - (audioAssets ?? []).reduce(0, { $0 + $1.byteCount }) else { throw SampleError.limit }
+        let audioBytes = (audioAssets ?? []).reduce(0, { $0 + $1.byteCount })
+        // 60: a schema-17 song gives samples their own 48 MB and its recordings up to 3.5 GB (the
+        // portable zip's 32-bit offsets); a 15/16 song keeps the shared 116 MB.
+        if usesAudio2 {
+            guard sampleBytes <= 48_000_000 else { throw SampleError.limit }
+            guard audioBytes <= Project.audio2MaximumAudioBytes else { throw MusicError.tooDense }
+        } else {
+            guard sampleBytes <= 48_000_000, sampleBytes <= 116_000_000 - audioBytes else { throw SampleError.limit }
+        }
         for track in tracks {
             if let asset = track.instrumentSample, track.role == .drums || asset.kind != .instrument { throw MusicError.invalidProject }
             if let edits = track.padEdits {
@@ -506,6 +526,7 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
                 guard c.start >= end, c.start < length, c.length > 0, c.length <= length, c.start + c.length <= length, c.offset >= 0, let p = patterns.first(where: {$0.id == c.patternID}), c.offset < p.length else { throw MusicError.invalidProject }
                 if let asset=c.sourceAssetID{guard (audioAssets ?? []).contains(where:{$0.id==asset})else{throw MusicError.invalidProject}}
                 if let color=c.color{guard (0..<6).contains(color) else{throw MusicError.invalidProject}}
+                if let loop=c.loopID{guard LoopLibrary.isValidID(loop) else{throw MusicError.invalidProject}}
                 if let v=c.variants{guard (1...3).contains(v.count),Set(v).count==v.count,!v.contains(c.patternID),v.allSatisfy({id in patterns.contains{$0.id==id}})else{throw MusicError.invalidProject}}
                 end = c.start + c.length
             }
@@ -666,6 +687,8 @@ public enum ProjectDocument {
         guard (1...Project.newestSchemaVersion).contains(p.schemaVersion)else{throw MusicError.unsupportedSchema}
         // Schemas through 10 only knew the two original renderer versions.
         // New palettes require 11 so an older app rejects the document safely.
+        // 60: schema 17 marks songs with audio 2.0; without it the song is 16 or the current schema.
+        if p.schemaVersion==Project.audio2SchemaVersion,!p.usesAudio2{p.schemaVersion=p.hasAudioTracks ? Project.audioSchemaVersion:Project.currentSchemaVersion}
         // 54: schema 16 marks songs with audio tracks; without them the song is the current schema.
         if p.schemaVersion==Project.audioSchemaVersion,!p.hasAudioTracks{p.schemaVersion=Project.currentSchemaVersion}
         if p.schemaVersion<11,!p.tracks.allSatisfy({(1...2).contains($0.presetVersion)}){throw MusicError.invalidProject}
