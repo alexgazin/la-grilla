@@ -55,7 +55,7 @@ if all((ROOT/f'Resources/{lang}.lproj/Instruments.strings').exists() for lang in
  for f,lang in zip(instrument_localized,['en','ru']):objects[f]['name']=lang
  resource_refs.append(obj('instrument_strings','PBXVariantGroup',children=instrument_localized,name='Instruments.strings',sourceTree='<group>'))
 # 60: each build-60 feature has its own table (owned by one group), so Localizable.strings stays frozen.
-for table in ['Vocal','Latency','WholeSong','Players','Loops']:
+for table in ['Vocal','VocalTools','Latency','WholeSong','Players','Loops']:
  if all((ROOT/f'Resources/{lang}.lproj/{table}.strings').exists() for lang in ['en','ru']):
   table_localized=[ref('Resources/'+lang+f'.lproj/{table}.strings','text.plist.strings') for lang in ['en','ru']]
   for f,lang in zip(table_localized,['en','ru']):objects[f]['name']=lang

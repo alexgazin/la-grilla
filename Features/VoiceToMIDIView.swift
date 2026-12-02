@@ -392,6 +392,8 @@ extension VoiceToMIDIView {
             }
             snapPanel
             hearAsPanel
+            // 60 · "Words under the notes" (design §6.2, group H): the part's syllables on the notes.
+            VoiceWordsToggle(lyrics:session.project.sections.first{$0.id==context?.sectionID}?.lyrics,notes:$notes,bpm:session.project.bpm).disabled(draftLocked)
             rangeWarning
             listenPanel
             claudePanel

@@ -135,8 +135,8 @@ public enum MIDIExtras {
         MIDIBendExport.noteChannels(project, notes: notes)
     }
     /// 60 · Tracks a build-60 feature adds after the song's own (the sung line with its lyric events,
-    /// group H's `MIDISungLine`). Step 0: none, so every MIDI file stays byte-identical.
-    public static func extraTracks(_ project: Project, range: Range<Int>) -> [MIDIExtraTrack] { [] }
+    /// group H's `MIDISungLine`). None for a song without sung-note data, so its MIDI file stays byte-identical.
+    public static func extraTracks(_ project: Project, range: Range<Int>) -> [MIDIExtraTrack] { MIDISungLine.tracks(project, range: range) }
 }
 
 /// 60 · A whole track a build-60 feature adds to a MIDI export, after the song's tracks: its name, its
