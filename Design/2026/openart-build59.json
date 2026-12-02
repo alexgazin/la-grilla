@@ -230,6 +230,118 @@
         "format": "jpeg"
       },
       "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196488538_90a675da.png"
+    },
+    {
+      "asset": "voice-melody",
+      "historyId": "fQ5Gef16STVyF3NYgWjF",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196558512_24e08cd7.png"
+    },
+    {
+      "asset": "voice-beatbox",
+      "historyId": "twfJGjxbQNwvvnoxz0RX",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196556578_6016512f.png"
+    },
+    {
+      "asset": "voice-chords",
+      "historyId": "xqQxHBvnrl4xwlh2a2XN",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196562586_8daf58fb.png"
+    },
+    {
+      "asset": "empty-voice",
+      "historyId": "LyB5ttn6Sk7R8fAeZjlK",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196560979_606ec7fa.png"
+    },
+    {
+      "asset": "instrument-violin",
+      "historyId": "DSJ6DVsNjfMJwf4shJYK",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196560965_355b8a41.png"
+    },
+    {
+      "asset": "instrument-cello",
+      "historyId": "6vM1a9RC5rfgGa3fHJJU",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196571812_d1c32631.png"
+    },
+    {
+      "asset": "instrument-trumpet",
+      "historyId": "gmqOum1lDBBgsQt9bLGN",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196573066_0370a30c.png"
+    },
+    {
+      "asset": "instrument-string-section",
+      "historyId": "lJnpHno2iEwtUgjDLKms",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196574395_e92a5d6d.png"
     }
   ]
 }
