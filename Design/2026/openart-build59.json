@@ -454,6 +454,62 @@
         "format": "jpeg"
       },
       "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196655173_b64913e7.png"
+    },
+    {
+      "asset": "instrument-glockenspiel",
+      "historyId": "aHvApwLuGEt6HodN9Gxh",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196724608_a5b5a220.png"
+    },
+    {
+      "asset": "instrument-acoustic-kit",
+      "historyId": "gJBgwdJNzRgJtQjeIjzq",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196729522_a70f8668.png"
+    },
+    {
+      "asset": "instrument-brush-kit",
+      "historyId": "8R2s5bBBcJhpuiY9lan9",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196733855_bb38bd13.png"
+    },
+    {
+      "asset": "instrument-cajon",
+      "historyId": "HvEn7b7dxx3YKMZEyY07",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196731008_bc733787.png"
     }
   ]
 }
