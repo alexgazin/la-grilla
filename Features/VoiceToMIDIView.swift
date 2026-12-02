@@ -78,6 +78,13 @@ struct VoiceToMIDIView:View {
     var sectionLength:Int{context?.sectionLength ?? session.section.length}
     var result:VoiceCaptureResult?{capture.result}
     var resultMode:VoiceMode{result?.transcription.mode ?? mode}
+    /// The "No notes found" notice carries its own "Record again" (`voice.retry`); the main record
+    /// button hides meanwhile, so there are never two buttons with the same name.
+    var retryShown:Bool {
+        guard let result else{return false}
+        let issues=result.transcription.issues
+        return issues.contains(.nothing) && result.transcription.mode == .melody && !issues.contains(.short)
+    }
     var stale:Bool{guard let context else{return false};return context.projectID != session.project.id || context.revision != session.project.revision || !session.project.sections.contains{$0.id==context.sectionID && $0.start==context.sectionStart && $0.length==context.sectionLength}}
 
     var body:some View {lifecycle(screen)}
@@ -133,7 +140,7 @@ extension VoiceToMIDIView {
                 .font(.caption).foregroundStyle(Color.muted).accessibilityElement(children:.combine).accessibilityIdentifier("voice.accuracy")
             if mode == .melody{liveMonitorRow}
             if mode == .beatbox{mySoundsRow}
-            if !capture.isCapturing && capture.state != .analyzing && !applied {
+            if !capture.isCapturing && capture.state != .analyzing && !applied && !retryShown {
                 Toggle("One-bar count-in",isOn:$countIn).disabled(applying).frame(minHeight:44).accessibilityIdentifier("voice.count-in")
                 Button{record()}label:{Label(LocalizedStringKey(Self.recordKey(mode,again:result != nil)),systemImage:"record.circle")}
                     .buttonStyle(StudioActionStyle(color:.record)).disabled(applying).accessibilityIdentifier("voice.record")

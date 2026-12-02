@@ -117,6 +117,8 @@ enum BrowserItem: Hashable, Identifiable {
             if let cover = InstrumentCover.asset(for: id) { return cover }
             return entry?.family.artwork ?? "family-own-sound"
         case .factory(let instrument):
+            // A synth with its own cover (the choir pad) shows it; the others show their family's.
+            if let synth = instrument.synth, let own = InstrumentCover.asset(for: synth.rawValue) { return own }
             return instrument.synth.map { synth in InstrumentArtwork.asset(synth.family) } ?? instrument.artwork
         case .builtInKit: return InstrumentFamily.drumKit.artwork
         case .program: return "family-own-sound"

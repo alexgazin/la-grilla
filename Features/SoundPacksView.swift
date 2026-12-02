@@ -618,7 +618,7 @@ private struct PackCellularDialog: ViewModifier {
 
     func body(content: Content) -> some View {
         content.confirmationDialog(Text(verbatim: title), isPresented: shown, titleVisibility: .visible, presenting: manager.cellularPrompt) { prompt in
-            Button("Use cellular") { manager.useCellular(prompt.packID) }.accessibilityIdentifier("packs.cellular.allow")
+            Button("Use cellular") { manager.useCellular(prompt.packID) }.accessibilityIdentifier("packs.cellular.allow.dialog")
             Button("Wait for Wi-Fi") { manager.waitForWiFi() }.accessibilityIdentifier("packs.cellular.wait")
             Button("Cancel", role: .cancel) { manager.waitForWiFi(); manager.cancel(prompt.packID) }
         } message: { prompt in
