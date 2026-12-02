@@ -266,7 +266,9 @@ struct MixerView: View {
                     Text("Classic").tag(0)
                     ForEach(ReverbSpace.allCases, id: \.self) { space in Text(LocalizedStringKey(space.title)).tag(space.rawValue) }
                 }
-                Button("Prepare for release…", systemImage: "gauge.with.dots.needle.67percent") { session.presentEditor(.master) }
+                // 61 · M: "Prepare for release…" became mastering 2.0 (design §5.1).
+                Button(MasterCopy.key("Mastering…"), systemImage: "gauge.with.dots.needle.67percent") { session.presentEditor(.master) }
+                    .accessibilityIdentifier("mixer.master.mastering")
                 // I58: a starting mix by role (one Undo).
                 Button("Balance by role", systemImage: "slider.horizontal.3") { session.mixerImmediate { RoleBalance.apply(to: &$0) } }
                 // 54: AUv3 effects after the mix and instrument plugins.

@@ -187,7 +187,9 @@ struct StudioMixSheet: View {
     }
 
     private var glueBinding: Binding<Bool> {
-        Binding(get: { proposed.glue }, set: { on in
+        // 61 · M: one glue value with two entry points: while mastering is on the toggle edits mastering's glue.
+        Binding(get: { session.project.mastering == nil ? proposed.glue : session.project.masterGlueOn }, set: { on in
+            if session.project.mastering != nil { session.edit { project in project.setMasterGlue(on) }; return }
             guard session.project.studioMix != nil else { return }
             session.mixerImmediate { $0.studioMix?.glue = on }
         })

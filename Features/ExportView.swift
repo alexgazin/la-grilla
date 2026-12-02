@@ -51,6 +51,8 @@ struct ExportView:View {
                 if session.exportInProgress {VStack(alignment:.leading,spacing:8){ProgressView(value:session.exportProgress).tint(.mint);Text("\(Int(session.exportProgress*100))%").luzNumeric(session.exportProgress).animation(.snappy,value:Int(session.exportProgress*100)).font(.system(.caption,design:.monospaced))}.accessibilityIdentifier("export.progress")}
                 // 59: light versions are said before an audio export: download, wait, or export now (the default).
                 if let summary=tierSummary{ExportTierNotice(session:session,summary:summary,start:startExport,showPacks:$showPacks)}
+                // 61 · M: the master the file will carry; a tap opens Mastering (design §5.8).
+                if take==nil && [.wav,.aac,.video,.ringtone].contains(format) {MasterExportLine(project:project){session.sheet = .master}}
                 exportButton
                 // 54: share the song as a link others open with "Make your version".
                 if take==nil{RemixShareSection(session:session)}
