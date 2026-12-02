@@ -40,6 +40,11 @@ public struct RenderReceipt: Sendable, Equatable {
     /// 59: the version each track with a catalog instrument played (track id → tier), filled by the
     /// caller that resolved the instruments (`InstrumentResolver.tiers`). Empty for classic songs.
     public var tiers: [UUID: InstrumentTier] = [:]
+    /// 61: where the song's audio came from, for imported material ("Source: your import «song.mp3», stems made on
+    /// this iPhone"; group T fills it). Nil for songs without imported audio.
+    public var source: String? = nil
+    /// 61: the plug-in instruments that played ("Model D · Moog"), from `HostedInstrumentRendering` (group U).
+    public var plugins: [String] = []
 }
 public enum OfflineRenderer {
     public static func renderPerformance(_ take:PerformanceTake,to url:URL,settings:WAVSettings=WAVSettings(tailSeconds:0),samples:SampleLibrary=SampleLibrary(),progress:@Sendable(Double)->Void={_ in})async throws->RenderReceipt {
@@ -48,7 +53,9 @@ public enum OfflineRenderer {
     /// Compiles an immutable value snapshot; the live AVAudioEngine is never touched.
     /// 60: `takes` is any `AudioTakeSource` (decoded 54/59 takes in an `AudioTakeLibrary`, or 60 takes
     /// read from disk), handed to `AudioTrackKernel.submit`.
-    public static func render(_ project: Project, to url: URL, settings: WAVSettings = WAVSettings(), range requested: Range<Int>? = nil, isolatedTrack: UUID? = nil, performance:PerformanceTake?=nil, samples: SampleLibrary = SampleLibrary(), takes: any AudioTakeSource = AudioTakeLibrary(), progress: @Sendable (Double) -> Void = { _ in }) async throws -> RenderReceipt {
+    /// 61: `hosted` renders the song's plug-in instruments with offline instances (group U); nil = today's path, and a
+    /// song without `Track.instrumentPlugin` never attaches a slot (D = 0, bit-identical).
+    public static func render(_ project: Project, to url: URL, settings: WAVSettings = WAVSettings(), range requested: Range<Int>? = nil, isolatedTrack: UUID? = nil, performance:PerformanceTake?=nil, samples: SampleLibrary = SampleLibrary(), takes: any AudioTakeSource = AudioTakeLibrary(), hosted: (any HostedInstrumentRendering)? = nil, progress: @Sendable (Double) -> Void = { _ in }) async throws -> RenderReceipt {
         try Task.checkCancellation(); try project.validate(); try settings.validate()
         let range = requested ?? 0..<project.length
         guard range.lowerBound >= 0, range.upperBound <= project.length, !range.isEmpty else { throw ExportError.invalidRange }
@@ -88,6 +95,11 @@ public enum OfflineRenderer {
         let fx=isolatedTrack==nil ? (project.masterFX ?? MasterFX()):MasterFX();lg_effects(kernel,Float(fx.filter),Float(fx.delayWet))
         lg_metronome(kernel, 0); lg_tail_on_end(kernel, settings.tailSeconds > 0 ? 1 : 0)
         guard project.applyDynamics(to: kernel, includeMaster: isolatedTrack == nil) else { throw ExportError.renderUnavailable }
+        // 61: the hosted slots (group A) and mastering 2.0 (group M), as live playback sends them; nothing for a song
+        // without plug-in instruments or mastering.
+        guard project.applyHosted(to: kernel), project.applyMastering(to: kernel, includeMaster: isolatedTrack == nil) else { throw ExportError.renderUnavailable }
+        let played = try await hosted?.attach(project, kernel: kernel, sampleRate: Double(settings.sampleRate)) ?? []
+        defer { hosted?.detach(kernel: kernel) }
         guard project.applyFeel(to: kernel, seedOrigin: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable }
         // 59: the instruments' expression and the notes' bends, exactly as live playback sends them
         // (a song without either sends count 0, which is bit-identical).
@@ -108,8 +120,10 @@ public enum OfflineRenderer {
             lg_seek(kernel,Int32(firstSection.start));lg_perform_begin(kernel,Int32(project.sections.firstIndex{$0.id==firstSection.id}!+1),1,0,0)
         }else{lg_seek(kernel, 0);lg_play(kernel,1);contentFrames=Int((Double(range.count)*60/(project.bpm*Double(ppq))*Double(settings.sampleRate)).rounded())}
         let frames=contentFrames+Int((settings.tailSeconds*Double(settings.sampleRate)).rounded())
-        // The limiter's look-ahead delays the master; drop it so the file starts on the beat.
-        var latency=Int(lg_limiter_latency(kernel))
+        // The limiter's look-ahead delays the master; drop it so the file starts on the beat. 61: so do the true-peak
+        // stage of mastering 2.0 (lg_master_latency = lg_limiter_latency while it is off) and the plug-in delay
+        // compensation D (0 without hosted slots).
+        var latency=Int(lg_master_latency(kernel))+Int(lg_hosted_compensation(kernel))
         while latency>0{let count=min(4096,latency);left.withUnsafeMutableBufferPointer{l in right.withUnsafeMutableBufferPointer{r in lg_render(kernel,l.baseAddress,r.baseAddress,Int32(count))}};latency-=count}
         var complete = false
         defer { if !complete {try? FileManager.default.removeItem(at:url)} }
@@ -144,7 +158,9 @@ public enum OfflineRenderer {
             }
         }
         try Task.checkCancellation(); try writer.close(); complete = true; progress(1)
-        return RenderReceipt(url:url,sampleRate:settings.sampleRate,bitDepth:settings.bitDepth,frames:frames,peak:peak,clipped:peak>=0.98)
+        var receipt=RenderReceipt(url:url,sampleRate:settings.sampleRate,bitDepth:settings.bitDepth,frames:frames,peak:peak,clipped:peak>=0.98)
+        receipt.plugins=played
+        return receipt
     }
 }
 private final class PCMWriter {
