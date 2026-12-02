@@ -1754,6 +1754,12 @@
 			"path" = "UITests/PianoTouchUITests.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
+		"3140B97112C4862358B43956" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "UITests/RedesignScreenshotTests.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
 		"4140077ED79FBC363B7B21BD" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1864,6 +1870,7 @@
 				"2BDD05765FBBD186E5860198",
 				"BC1A5C9641BBDC43DB104119",
 				"A8601E9050EF0480DE3A85A0",
+				"3140B97112C4862358B43956",
 				"4140077ED79FBC363B7B21BD",
 				"ABB148550ECE9E69AA14285D",
 				"7AB0A957D41402ED44864770",
@@ -2509,6 +2516,10 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "A8601E9050EF0480DE3A85A0";
 		};
+		"AF1FE00BE5B1DF10D809558A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "3140B97112C4862358B43956";
+		};
 		"B0918008C5F0A57DAF71721B" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "4140077ED79FBC363B7B21BD";
@@ -2655,6 +2666,7 @@
 				"A489264DA0FDF3A526B624BA",
 				"E701EA1BC56B05A0375819B7",
 				"63D22E80C976E87A759144E8",
+				"AF1FE00BE5B1DF10D809558A",
 				"B0918008C5F0A57DAF71721B",
 				"60C6E57DC42C73B51DB8E341",
 				"2AA4DDE7108A4144C8FF84E5",

@@ -25,6 +25,11 @@ import MusicDomain
         let lastShown = UserDefaults.standard.string(forKey: "whatsNew.lastBuild")
         if !ProcessInfo.processInfo.arguments.contains("--uitesting"), WhatsNew.shouldShow(lastShownBuild: lastShown, currentBuild: build), session.sheet == nil { session.sheet = .whatsNew }
         UserDefaults.standard.set(build, forKey: "whatsNew.lastBuild")
+        // 58: UI tests open any sheet by name (`--sheet studioMix`) for the redesign screenshots.
+        let launchArguments=ProcessInfo.processInfo.arguments
+        if launchArguments.contains("--uitesting"),let index=launchArguments.firstIndex(of:"--sheet"),launchArguments.count>index+1,let sheet=Session.Sheet(rawValue:launchArguments[index+1]) {
+            session.sheet = sheet
+        }
         if let index=ProcessInfo.processInfo.arguments.firstIndex(of:"--screen"),ProcessInfo.processInfo.arguments.count>index+1 {
             let target=ProcessInfo.processInfo.arguments[index+1]
             if target=="midi" || target=="midi-mapped" {
