@@ -994,6 +994,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "02947924990D7E63CC6F1428";
 		};
+		"845BC9CB68A7842A0C99150B" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Features/ThirdPartyNotices.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"70F70D39DDD1C9B2E8CAF9BE" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "845BC9CB68A7842A0C99150B";
+		};
 		"E57A8DE4EA3F44E346C3AD74" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1192,6 +1202,7 @@
 				"CB9F8E1885BF9300720F5CCF",
 				"6E3FA52B4749BA579979930E",
 				"02947924990D7E63CC6F1428",
+				"845BC9CB68A7842A0C99150B",
 				"E57A8DE4EA3F44E346C3AD74",
 				"F84EC5A2DCF954F5C7768B8E",
 				"C701DB7869EDEBFC7460AFA3",
@@ -2138,6 +2149,12 @@
 			"path" = "Resources/Instruments";
 			"sourceTree" = "SOURCE_ROOT";
 		};
+		"B5FFC1907BE3E68A3CC4BF33" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "folder";
+			"path" = "Resources/Acknowledgements";
+			"sourceTree" = "SOURCE_ROOT";
+		};
 		"D00486511F3AA5C7B179590F" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "file.storyboard";
@@ -2160,6 +2177,7 @@
 				"6C43D7D64CBFF52FEA7727A3",
 				"8029127E551BAB08D992563E",
 				"9F363A8B4E7A17633DF9369E",
+				"B5FFC1907BE3E68A3CC4BF33",
 				"D00486511F3AA5C7B179590F",
 				"392BDC3F55CEC1885F16285B",
 			);
@@ -2402,6 +2420,7 @@
 				"62F21A3A4FCB57AF74F82F47",
 				"AD498F22A06E830A9612E2EC",
 				"D9E1386C500D2181046667D2",
+				"70F70D39DDD1C9B2E8CAF9BE",
 				"AA8F34992D9DBD881A9DAB3D",
 				"2B4A63312E4F0AFA46B12FC1",
 				"ABFD51D0DA5B63B9FFC8E643",
@@ -2500,6 +2519,10 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "9F363A8B4E7A17633DF9369E";
 		};
+		"275799AA3DDF777E1620E4E1" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "B5FFC1907BE3E68A3CC4BF33";
+		};
 		"E0BCB76FA72A98908855E966" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "D00486511F3AA5C7B179590F";
@@ -2519,6 +2542,7 @@
 				"F92E095CE22DBD6794E45177",
 				"4AF390E44ED9557FDE889EEF",
 				"66ADE600DFBC9FC68BB83089",
+				"275799AA3DDF777E1620E4E1",
 				"E0BCB76FA72A98908855E966",
 				"EAC16AEDDD3E496199402A8D",
 			);

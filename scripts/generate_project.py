@@ -59,6 +59,9 @@ if factory.is_dir():resource_refs.append(ref(str(factory.relative_to(ROOT)),'fol
 # 59: the core instrument library (group B), a folder reference like FactoryInstruments.
 library=ROOT/'Resources/Instruments'
 if library.is_dir():resource_refs.append(ref(str(library.relative_to(ROOT)),'folder'))
+# 59: third-party notices shown in Settings › About (the Basic Pitch NOTICE), a folder reference.
+notices=ROOT/'Resources/Acknowledgements'
+if notices.is_dir():resource_refs.append(ref(str(notices.relative_to(ROOT)),'folder'))
 launch=ROOT/'Resources/LaunchScreen.storyboard'
 if launch.exists():resource_refs.append(ref(str(launch.relative_to(ROOT)),'file.storyboard'))
 privacy=ROOT/'Resources/PrivacyInfo.xcprivacy'

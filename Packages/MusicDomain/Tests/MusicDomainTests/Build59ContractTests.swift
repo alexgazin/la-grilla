@@ -5,8 +5,9 @@ import VoiceCorpus
 @testable import MusicDomain
 
 /// 59 · The step-0 contract: new fields are absent for classic songs and validated when present,
-/// the catalog keeps the 58 ids, the resolver and pack-source rules, and the no-op kernel stubs
-/// every group builds on.
+/// the catalog keeps the 58 ids, the resolver and pack-source rules, and the kernel entry points
+/// every group builds on (step 0's no-op stubs, now groups A, S and E's real ones: a classic call
+/// still changes nothing).
 struct Build59ContractTests {
     static let keys59 = ["\"expression\"", "\"studioKitOwnPads\"", "\"instruments\""]
 
@@ -77,6 +78,17 @@ struct Build59ContractTests {
             let shipped = try #require(manifest[entry.id]), core = try #require(entry.core)
             #expect(shipped.sha256 == core.sha256 && Int64(shipped.bytes) == core.bytes && Int64(shipped.frames * 2) == core.ramBytes)
         }
+    }
+
+    /// Settings › About shows the voice chords engine's notice (Apache 2.0 with nnAudio's MIT) from
+    /// the app bundle: the bundled copy is group E's text, byte for byte.
+    @Test func theBasicPitchNoticeShipsInTheApp() throws {
+        let root = SoundRealismCompatibilityTests.repository
+        let source = try Data(contentsOf: root.appendingPathComponent("scripts/voice/BASIC_PITCH_NOTICE.txt"))
+        let bundled = try Data(contentsOf: root.appendingPathComponent("Resources/Acknowledgements/BasicPitch-NOTICE.txt"))
+        #expect(bundled == source, "Copy scripts/voice/BASIC_PITCH_NOTICE.txt to Resources/Acknowledgements/BasicPitch-NOTICE.txt")
+        let text = String(decoding: bundled, as: UTF8.self)
+        #expect(text.contains("\nBasic Pitch\n") && text.contains("Apache License") && text.contains("nnAudio — MIT License"))
     }
 
     @Test func theResolverPrefersFullThenCoreThenFallback() throws {
@@ -171,7 +183,7 @@ struct Build59ContractTests {
         #expect(library.routesToken(for: project) == empty, "A classic track ignores studio banks")
     }
 
-    @Test func theKernelStubsChangeNothing() throws {
+    @Test func theKernelEntryPointsAreLiveAndClassicCallsChangeNothing() throws {
         var pcm: UnsafeMutablePointer<Int16>? = UnsafeMutablePointer(bitPattern: 1)
         var zone = LGSampleZone3()
         zone.pitch = 60; zone.velocityTop = 127; zone.frames = 1_024; zone.residentFrames = 1_024

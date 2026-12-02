@@ -1561,11 +1561,16 @@ struct LibraryStorageRows: View {
 // MARK: - Settings › About
 
 /// 59 · The credit lines recordings ask for (group C's `InstrumentCatalog.acknowledgements`: the
-/// jRhodes3d line), under About La Grilla. Nothing while the catalog has none.
+/// jRhodes3d line), under About La Grilla, then Basic Pitch's attribution (the voice chords engine)
+/// and its full notice.
 struct LibraryCreditRows: View {
     var body: some View {
         ForEach(InstrumentCatalog.acknowledgements, id: \.self) { line in
             Text(verbatim: line).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("settings.credits")
         }
+        Text(verbatim: ThirdPartyNotice.basicPitchCredit).font(.caption).foregroundStyle(.secondary)
+            .accessibilityIdentifier("settings.credits.basic-pitch")
+        NavigationLink { ThirdPartyNoticeView() } label: { Text("Open-source notices") }
+            .accessibilityIdentifier("settings.notices")
     }
 }
