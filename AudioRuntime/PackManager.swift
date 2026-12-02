@@ -101,7 +101,9 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
     /// `attachLaunchPacks()` calls after bootstrap), reconnects the background session and runs the
     /// launch check. Under `--pack-source=none` it registers no source.
     static func registerBackgroundTasks() {
-        _ = BGTaskScheduler.shared.register(forTaskWithIdentifier: installTaskID, using: nil) { task in
+        // `@Sendable` on the main queue: the launch handler is not main-actor code, so Swift 6 never
+        // checks its isolation at run time, whatever queue BackgroundTasks calls it on.
+        _ = BGTaskScheduler.shared.register(forTaskWithIdentifier: installTaskID, using: .main) { @Sendable task in
             let box = BackgroundTaskBox(task: task)
             Task { @MainActor in await PackManager.shared.runBackgroundInstall(box.task) }
         }
@@ -542,7 +544,8 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
         }
         guard choice.usesNetwork, monitor == nil else { return }
         let monitor = NWPathMonitor()
-        monitor.pathUpdateHandler = { [weak self] path in
+        // Called on the monitor's queue: `@Sendable`, so it carries no main-actor isolation check.
+        monitor.pathUpdateHandler = { @Sendable [weak self] path in
             let online = path.status == .satisfied, expensive = path.isExpensive, constrained = path.isConstrained
             Task { @MainActor in self?.networkChanged(online: online, expensive: expensive, constrained: constrained) }
         }
@@ -609,7 +612,8 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
 
     private func runBackgroundInstall(_ task: BGTask) async {
         await start()
-        task.expirationHandler = { [weak self] in
+        // BackgroundTasks calls this on its own queue: `@Sendable`, never main-actor code.
+        task.expirationHandler = { @Sendable [weak self] in
             Task { @MainActor in self?.work.values.forEach { $0.cancel() } }
         }
         resumeStalledWork()
