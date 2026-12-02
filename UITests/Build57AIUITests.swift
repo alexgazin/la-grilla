@@ -105,8 +105,12 @@ final class Build57AIUITests: XCTestCase {
     /// Turns a SwiftUI toggle on: the row is one element, the switch inside it is what flips.
     @MainActor private func switchOn(_ toggle: XCUIElement) {
         guard (toggle.value as? String) != "1" else { return }
-        let inner = toggle.switches.firstMatch
-        if inner.exists { inner.tap() } else { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        // The knob sits at the trailing edge; a tap on the row's label does not flip it.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        if !eventually(3, { (toggle.value as? String) == "1" }) {
+            let inner = toggle.switches.firstMatch
+            if inner.exists { inner.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        }
         XCTAssertTrue(eventually { (toggle.value as? String) == "1" }, "\(toggle.identifier) is on")
     }
 
