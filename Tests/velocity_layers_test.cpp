@@ -105,6 +105,12 @@ int main(){
     std::vector<LGNote> low={{0,720,50,40,0,-1,0},{960,720,50,90,0,-1,0}};
     const auto lowPlayed=play(v2,low,frameOfTick(1920));
     assert(layerAt(lowPlayed,0,50)==0&&layerAt(lowPlayed,960,50)==1);
+    // 59 · The soft layer has no zone within 3 semitones of A3 or B♭3: it borrows the middle
+    // layer's A3 instead of stretching its A4 an octave down (D3 above keeps the soft layer: no
+    // layer has a zone within 3 semitones of it); F♯4 is 3 from the soft layer's own A4 and keeps it.
+    const std::vector<LGNote> borrowed={{0,720,57,40,0,-1,0},{960,720,58,40,0,-1,0},{1920,720,66,40,0,-1,0}};
+    const auto borrowedPlayed=play(v2,borrowed,frameOfTick(2880));
+    assert(layerAt(borrowedPlayed,0,57)==1&&layerAt(borrowedPlayed,960,58)==1&&layerAt(borrowedPlayed,1920,66)==0);
     double worst=0;
     for(int tick:{0,960}){const double f=peak(lowPlayed,frameOfTick(tick)+2400,14400,hz(50));worst=std::max(worst,std::abs(1200*std::log2(f/hz(50))));}
 
