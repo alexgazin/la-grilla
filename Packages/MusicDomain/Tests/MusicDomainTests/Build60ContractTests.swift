@@ -208,7 +208,7 @@ struct Build60ContractTests {
     @Test func loopsLaunchOptionsAndLatencyRules() throws {
         let root = SoundRealismCompatibilityTests.repository
         let shipped = try LoopLibrary.decode(Data(contentsOf: root.appendingPathComponent("Resources/Loops/loops.json")))
-        #expect(shipped.loops.isEmpty && shipped.license == "CC0-1.0")
+        #expect(shipped.loops.count >= 1_900 && shipped.license == "CC0-1.0", "Group R ships the LoopForge library")
         let entry = LoopEntry(id: "keys.lofi.001", family: .chords, genre: .lofi, instrument: "rhodes", bars: 4, bpm: 70...95, mode: "minor",
                               degrees: [[0, 960, 1, 0, 90]], chords: ["i", "VI"], tags: ["lofi"], energy: 1, complexity: 2)
         let library = LoopLibrary(loops: [entry])

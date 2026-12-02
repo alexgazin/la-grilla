@@ -253,8 +253,13 @@ struct GridView: View {
                 Button{addFirstChord()}label:{Label("Add first chord",systemImage:"plus").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("grid.empty-chord")
                 Button{session.tab=1}label:{Label("Play a beat",systemImage:"square.grid.2x2.fill").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("grid.empty-jam")
             }.buttonStyle(StudioQuietButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Color.mint)
-            Button{session.presentEditor(.chordImport)}label:{Label("Chords from a song or photo",systemImage:"camera.viewfinder").frame(maxWidth:.infinity,minHeight:44)}
-                .buttonStyle(StudioQuietButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Color.mint).accessibilityIdentifier("grid.empty-chord-import")
+            HStack(spacing:10){
+                Button{session.presentEditor(.chordImport)}label:{Label("Chords from a song or photo",systemImage:"camera.viewfinder").lineLimit(2).frame(maxWidth:.infinity,minHeight:44)}
+                    .accessibilityIdentifier("grid.empty-chord-import")
+                // 60: start from a note loop (group R).
+                Button{session.presentEditor(.loops)}label:{Label(LoopsText.string("Start from a loop"),systemImage:"square.stack.3d.down.right").lineLimit(2).frame(maxWidth:.infinity,minHeight:44)}
+                    .accessibilityIdentifier("grid.empty-loops")
+            }.buttonStyle(StudioQuietButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Color.mint)
         }.padding(12).modifier(StudioSurface()).disabled(editingLocked)
     }
     private var emptyClaudeButton:some View {
@@ -676,6 +681,7 @@ struct GridView: View {
                 Button("Scale or handpan"){session.presentEditor(.scalePicker)}.accessibilityIdentifier("tools.scale")
                 aiToolMenus
                 Button("Band sheet"){session.presentEditor(.bandSheet)}
+                Button(LoopsText.string("Loops…")){session.presentEditor(.loops)}.accessibilityIdentifier("tools.loops")
                 Divider()
                 Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
             }.font(.headline).foregroundStyle(.primary).frame(maxWidth:.infinity,minHeight:44)
@@ -698,6 +704,8 @@ struct GridView: View {
                     // 57: generators (on this iPhone, finer with Claude), understanding and learning.
                     aiToolMenus
                     Button("Band sheet", systemImage:"doc.richtext") { session.presentEditor(.bandSheet) }.accessibilityIdentifier("tools.bandsheet")
+                    // 60: note loops that move to the song's key and tempo (group R).
+                    Button(LoopsText.string("Loops…"), systemImage:"square.stack.3d.down.right") { session.presentEditor(.loops) }.accessibilityIdentifier("tools.loops")
                     if !showsRootBassLane {
                         Button("+ Add root bass", systemImage:"waveform") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
                     }
@@ -731,6 +739,8 @@ struct GridView: View {
                         .font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.studioText).lineLimit(1)
                 }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier(role == .bass ? "bass.open":"grid.track.\(role.rawValue)")
+                // 60: the session player of this track (group R).
+                .contextMenu{if let player=PlayerRole(trackRole:role){Button(PlayersText.string("Player…"),systemImage:"person.fill"){session.openPlayer(player)}.accessibilityIdentifier("grid.player.\(player.rawValue)")}}
             if let index{muteSoloRow(index:index)}
         }.padding(.leading,8).padding(.trailing,10).frame(width:gutter,height:height,alignment:.leading)
             .background(Color.ink)

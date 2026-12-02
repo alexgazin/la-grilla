@@ -205,6 +205,7 @@ struct StudioView: View {
         case .studioMix: StudioMixSheet(session:session)
         case .soundPacks: SoundPacksView(session:session)
         case .wholeSong: WholeSongView(session:session)
+        case .loops: LoopsSheet(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
         }

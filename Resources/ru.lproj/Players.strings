@@ -45,3 +45,11 @@
 "Players" = "Музыканты";
 "Nothing for the player yet: add chords or a beat." = "Музыканту нечего играть: добавьте аккорды или бит.";
 "Getting ready…" = "Готовлю…";
+
+/* Группа R: «Сделать нотами» и значение нетронутой ручки напора */
+"Make notes" = "Сделать нотами";
+"The player's part becomes notes you can edit in the Piano Roll. One Undo brings the player back." = "Партия музыканта станет нотами, их можно править в Piano Roll. Одна отмена вернёт музыканта.";
+"%@ · notes" = "%@ · ноты";
+"Made into notes. One Undo brings the player back." = "Партия стала нотами. Одна отмена вернёт музыканта.";
+"as the part · %@" = "как у части · %@";
+"The song already has eight tracks. Delete a track to make notes of this player." = "В песне уже восемь дорожек. Удалите одну, чтобы сделать партию нотами.";

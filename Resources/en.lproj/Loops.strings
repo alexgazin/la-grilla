@@ -39,3 +39,11 @@
 "Try another word or turn off Fit the song." = "Try another word or turn off Fit the song.";
 "Clear filters" = "Clear filters";
 "This loop didn't open" = "This loop didn't open";
+
+/* Group R: counted bars (Loops.stringsdict), the row's buttons and drop errors */
+"%@ · %@ · %@ → %@ BPM" = "%@ · %@ · %@ → %@ BPM";
+"The loop is %@ and %@ are left in the part, so %@ land." = "The loop is %@ and %@ are left in the part, so %@ land.";
+"Listen" = "Listen";
+"Drop the loop" = "Drop the loop";
+"The song already has eight tracks. Drop the loop on a track you have, or delete a track." = "The song already has eight tracks. Drop the loop on a track you have, or delete a track.";
+"This track is locked. Unlock it to drop a loop on it." = "This track is locked. Unlock it to drop a loop on it.";
