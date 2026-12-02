@@ -98,7 +98,7 @@ struct VoiceToMIDIView:View {
             .toolbar{toolbar}
             .safeAreaBar(edge:.bottom){bottomBar}
             .navigationDestination(isPresented:$showCalibration){calibrationScreen}
-            .navigationDestination(isPresented:$showHearAs){VoiceHearAsList(selected:hearAs){id in chooseHearAs(id)}}
+            .navigationDestination(isPresented:$showHearAs){hearAsBrowser}
         }
         .tint(.record).interactiveDismissDisabled(applying)
         .sheet(isPresented:$showGuide){VoiceGuideSheet{BeatboxCalibration.reset();calibration=nil}}
@@ -529,12 +529,20 @@ extension VoiceToMIDIView {
         .accessibilityIdentifier("voice.hear-as."+entry.id)
     }
 
-    /// "Violin · light version · the full one sounds richer (900 MB)" while only the core plays.
-    /// (Core-only availability until the pack manager reports installed packs.)
+    /// "More…": group D's instrument browser in pick mode; "Hear it this way" plays the melody on
+    /// the chosen instrument and comes back here.
+    var hearAsBrowser:some View {
+        InstrumentBrowser(session:session,mode:.pick,onPick:{id in pickHearAs(id)},onFinish:{showHearAs=false})
+    }
+
+    /// "Violin · light version · the full one sounds richer (900 MB)" while the light version plays
+    /// and a full pack exists: the pack manager's real state (through the instrument library), so
+    /// the line goes once the pack is installed. The size is the pack's download.
     var tierLine:String? {
+        let library=InstrumentLibrary.shared
         guard let hearAs,let entry=InstrumentCatalog.entry(hearAs),let pack=entry.full,
-              InstrumentResolver.resolve(hearAs,availability:.coreOnly)?.tier == .core else{return nil}
-        let size=ByteCountFormatter.string(fromByteCount:pack.installBytes,countStyle:.file)
+              InstrumentResolver.resolve(hearAs,availability:library.availability,memory:InstrumentBankCache.shared.memory)?.tier == .core else{return nil}
+        let size=ByteCountFormatter.string(fromByteCount:library.downloadBytes(pack.packID) ?? pack.installBytes,countStyle:.file)
         return String(format:NSLocalizedString("%@ · light version · the full one sounds richer (%@)",comment:"Voice tier"),VoiceInstrumentName.of(entry),size)
     }
 
@@ -961,13 +969,24 @@ extension VoiceToMIDIView {
         context=current;resetNotes()
     }
 
-    /// A "Hear as…" chip plays the melody on that instrument right away.
+    /// A "Hear as…" chip plays the melody on that instrument right away (a second tap turns it off).
     func chooseHearAs(_ id:String){
         guard !draftLocked else{return}
         hearAs=hearAs==id ? nil:id
         guard let chosen=hearAs else{session.endHarmonyPreview();return}
+        auditionHearAs(chosen)
+    }
+
+    /// The browser's pick always selects (it never toggles off).
+    func pickHearAs(_ id:String){
+        guard !draftLocked,InstrumentCatalog.entry(id) != nil else{return}
+        hearAs=id
+        auditionHearAs(id)
+    }
+
+    private func auditionHearAs(_ id:String){
         Task{
-            if let bank=try? await SoundBankLibrary.shared.prepareStudioSound(chosen){session.audio.samples.insertStudio(bank)}
+            if let bank=try? await SoundBankLibrary.shared.prepareStudioSound(id){session.audio.samples.insertStudio(bank)}
             listenSource = .midi;startListening()
         }
     }

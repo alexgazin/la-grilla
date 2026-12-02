@@ -47,6 +47,16 @@ final class Build59VoiceUITests: XCTestCase {
         for _ in 0..<10 where !visible() { up ? scroll.swipeUp() : scroll.swipeDown() }
     }
 
+    /// "More…" opens group D's browser in pick mode: search it and return a row (`sound-bank.row.<id>`).
+    @MainActor private func browserRow(_ app: XCUIApplication, search text: String, id: String? = nil) -> XCUIElement {
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "More… pushes the instrument browser")
+        field.tap()
+        field.typeText(text)
+        if let id { return app.buttons["sound-bank.row.\(id)"] }
+        return app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.row.' AND NOT identifier ENDSWITH '.star'")).firstMatch
+    }
+
     @MainActor private func shoot(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
@@ -142,11 +152,11 @@ final class Build59VoiceUITests: XCTestCase {
         let more = app.buttons["voice.hear-as.more"]
         reveal(more, in: app)
         more.tap()
-        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'voice.hear-as.row.'")).firstMatch
+        let row = browserRow(app, search: "guitar")
         XCTAssertTrue(row.waitForExistence(timeout: 5))
-        let id = row.identifier.replacingOccurrences(of: "voice.hear-as.row.", with: "")
+        let id = row.identifier.replacingOccurrences(of: "sound-bank.row.", with: "")
         row.tap()
-        app.buttons["Hear it this way"].tap()
+        app.buttons["sound-bank.apply"].tap()
         let picked = app.buttons["voice.hear-as.\(id)"]
         XCTAssertTrue(picked.waitForExistence(timeout: 5))
         XCTAssertTrue(picked.isSelected)
@@ -220,10 +230,10 @@ final class Build59VoiceUITests: XCTestCase {
         reveal(more, in: app)
         more.tap()
         // The light acoustic guitar starts at E2: the low notes are out of its range.
-        let guitar = app.buttons["voice.hear-as.row.steel-guitar"]
+        let guitar = browserRow(app, search: "guitar", id: "steel-guitar")
         XCTAssertTrue(guitar.waitForExistence(timeout: 5))
         guitar.tap()
-        app.buttons["Hear it this way"].tap()
+        app.buttons["sound-bank.apply"].tap()
         let octave = app.buttons["voice.range.octave-up"]
         reveal(octave, in: app)
         XCTAssertTrue(octave.waitForExistence(timeout: 5))

@@ -578,38 +578,6 @@ struct VoiceCalibrationView: View {
     }
 }
 
-/// 59 · "More…" of "Hear as…": every melodic instrument of the catalog, pick one and "Hear it
-/// this way". (Group D's browser in pick mode replaces this list when it is there.)
-struct VoiceHearAsList: View {
-    let selected: String?
-    let pick: (String) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var choice: String?
-
-    private var entries: [InstrumentEntry] { InstrumentCatalog.all.filter { $0.roles.contains(.melody) && !$0.isKit } }
-
-    var body: some View {
-        List(entries) { entry in
-            Button { choice = entry.id } label: {
-                HStack {
-                    Text(verbatim: VoiceInstrumentName.of(entry)).foregroundStyle(Color.studioText)
-                    Spacer()
-                    if (choice ?? selected) == entry.id { Image(systemName: "checkmark").foregroundStyle(Color.mint).accessibilityHidden(true) }
-                }
-                .frame(minHeight: 44)
-            }
-            .accessibilityAddTraits((choice ?? selected) == entry.id ? .isSelected : [])
-            .accessibilityIdentifier("voice.hear-as.row.\(entry.id)")
-        }
-        .navigationTitle("Hear as…").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Hear it this way") { if let id = choice ?? selected { pick(id) }; dismiss() }.disabled((choice ?? selected) == nil)
-            }
-        }
-    }
-}
-
 /// Instrument names from the generated `Instruments.strings` (group B), else the catalog's English.
 enum VoiceInstrumentName {
     static func of(_ entry: InstrumentEntry) -> String {
