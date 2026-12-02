@@ -253,6 +253,12 @@ struct PracticePlayerView: View {
         let practice = PracticeTransport(session: session, loop: section.start..<(section.start + section.length))
         transport = practice
         practice.begin()
+        // 61 · T's "Practice without separating" hands the song over in `pendingSongFile`: it plays in the file player.
+        if let file = session.pendingSongFile, session.sheet == .practicePlayer {
+            session.pendingSongFile = nil
+            loadFile(file)
+            return
+        }
         Task { await loadPeaks() }
     }
 
