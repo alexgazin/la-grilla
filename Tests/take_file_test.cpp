@@ -86,5 +86,47 @@ int main() {
     writer = lg_take_write_begin(path.c_str(), 44100, 1);
     lg_take_write_cancel(writer);
     assert(lg_take_check(path.c_str(), &info) == 0);
-    std::printf("take_file: step-0 checks (streaming SHA-256 = lg_sha256; Float32 writer read back by lg_take_check; damaged headers refused) until group K lands\n");
+    // 60 · The layouts build-60 takes use (group K): Int24 or Float32 (and Int16), mono or stereo, either
+    // byte order, 44.1 or 48 kHz; the data chunk's unknown length (-1) runs to the end of the file; a
+    // partial last frame is not counted; the header's bounds are enforced.
+    const auto caf = [&](int rate, int channels, int bits, int flags, int framesPerPacket, const char *format, int64_t dataSize, int dataBytes) {
+        std::vector<uint8_t> out = {'c', 'a', 'f', 'f', 0, 1, 0, 0, 'd', 'e', 's', 'c', 0, 0, 0, 0, 0, 0, 0, 32};
+        const auto put = [&](uint64_t value, int bytes) { for (int i = bytes - 1; i >= 0; i--) out.push_back(uint8_t((value >> (8 * i)) & 0xFF)); };
+        double r = rate; uint64_t rateBits; std::memcpy(&rateBits, &r, 8); put(rateBits, 8);
+        out.insert(out.end(), format, format + 4);
+        put(uint64_t(flags), 4); put(uint64_t(channels * bits / 8), 4); put(uint64_t(framesPerPacket), 4); put(uint64_t(channels), 4); put(uint64_t(bits), 4);
+        out.insert(out.end(), {'f', 'r', 'e', 'e', 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0});   // a chunk to skip
+        out.insert(out.end(), {'d', 'a', 't', 'a'}); put(uint64_t(dataSize), 8); put(0, 4);
+        for (int i = 0; i < dataBytes; i++) out.push_back(uint8_t(i * 37));
+        writeAll(path, out);
+        LGTakeInfo found{};
+        return lg_take_check(path.c_str(), &found) == 1 ? found : LGTakeInfo{};
+    };
+    LGTakeInfo found = caf(44100, 2, 24, 2, 1, "lpcm", 4 + 600, 600);   // Int24 stereo little-endian: 100 frames
+    assert(found.rate == 44100 && found.channels == 2 && found.bits == 24 && found.isFloat == 0 && found.bigEndian == 0 && found.frames == 100 && found.dataOffset == 20 + 32 + 15 + 16);
+    found = caf(48000, 1, 32, 1, 1, "lpcm", 4 + 400, 400);              // Float32 mono big-endian
+    assert(found.isFloat == 1 && found.bigEndian == 1 && found.bits == 32 && found.frames == 100);
+    found = caf(48000, 1, 16, 2, 1, "lpcm", 4 + 200, 200);              // Int16
+    assert(found.bits == 16 && found.frames == 100);
+    found = caf(48000, 2, 24, 0, 1, "lpcm", -1, 605);                    // unknown length: the rest of the file; 5 spare bytes
+    assert(found.frames == 100 && found.bigEndian == 1);
+    found = caf(48000, 1, 24, 2, 1, "lpcm", 4 + 302, 302);              // a partial last frame
+    assert(found.frames == 100);
+    assert(caf(48000, 1, 24, 2, 2, "lpcm", 4 + 300, 300).rate == 0);    // two frames a packet
+    assert(caf(48000, 1, 24, 2, 1, "aac ", 4 + 300, 300).rate == 0);    // compressed
+    assert(caf(48000, 1, 20, 2, 1, "lpcm", 4 + 300, 300).rate == 0);    // 20 bits
+    assert(caf(48000, 1, 24, 3, 1, "lpcm", 4 + 300, 300).rate == 0);    // a 24-bit float
+    assert(caf(48000, 1, 24, 6, 1, "lpcm", 4 + 300, 300).rate == 0);    // unknown flags
+    assert(caf(48000, 1, 24, 2, 1, "lpcm", 4 + 600, 300).rate == 0);    // data beyond the file
+    assert(caf(4000, 1, 24, 2, 1, "lpcm", 4 + 300, 300).rate == 0);     // a rate out of range
+    assert(caf(48000, 1, 24, 2, 1, "lpcm", 4, 0).rate == 0);            // no frames
+    // A handle keeps the file readable after it is removed; references count.
+    caf(48000, 1, 24, 2, 1, "lpcm", 4 + 300, 300);
+    LGTakeFile *handle = lg_take_open(path.c_str(), &found);
+    assert(handle && found.frames == 100);
+    std::remove(path.c_str());
+    assert(lg_take_check(path.c_str(), &found) == 0);
+    lg_take_close(handle);
+    assert(lg_take_check(folder && *folder ? folder : "/tmp", &found) == 0);   // a directory
+    std::printf("take_file: streaming SHA-256 = lg_sha256; Float32 writer read back; CAF Int24/Float32/Int16, mono/stereo, LE/BE, unknown data length, partial frames, header bounds; damaged files refused\n");
 }

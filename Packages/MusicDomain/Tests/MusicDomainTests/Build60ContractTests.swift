@@ -165,9 +165,9 @@ struct Build60ContractTests {
         let kernel = try #require(lg_create(48000))
         defer { lg_destroy(kernel) }
         #expect(song.applyAudioTune(to: kernel, revision: 1))
-        #expect(!AudioTrackKernel.startTakeStreaming(kernel, live: false), "No take streams before group K")
+        #expect(AudioTrackKernel.startTakeStreaming(kernel, live: false), "Take streams are available (group K)")
         #expect(lg_tune_available(Int32(LG_TUNE_PSOLA)) == 0 && lg_tune_available(Int32(LG_TUNE_WORLD)) == 0)
-        #expect(lg_tune_latency(kernel, 0) == 0 && lg_low_latency(kernel, 1) == 0)
+        #expect(lg_tune_latency(kernel, 0) == 0 && lg_low_latency(kernel, 1) == 1 && lg_low_latency(kernel, 0) == 1)
         // A MIDI file grows by the extra tracks a feature adds, and only then.
         let notes = Compiler.notes(song)
         let plain = try MIDIExporter.sequence(song, notes: notes, duration: song.length)

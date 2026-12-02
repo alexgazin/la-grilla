@@ -1,9 +1,8 @@
-// 60 · Take files (GrillaTake.h, group K): the CAF header check, read-only handles, the Float32
-// render writer and, later, the take stream slots. Control and worker threads only.
-//
-// Step 0 implements the parts other groups build on (header check, handles, writer); the stream
-// slots (lg_take_stream_config) are a stub that answers "not available".
+// 60 · Take files (GrillaTake.h, group K): the CAF header check, read-only handles and the Float32
+// render writer. Control and worker threads only; the take stream slots that read the handles live in
+// StreamEngine.cpp (the reader) and GrillaKernel.cpp (lg_take_stream_config and the audio side).
 #include "GrillaTake.h"
+#include "StreamEngine.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -11,7 +10,11 @@
 #include <cstring>
 #include <new>
 #include <string>
+#include <cerrno>
+#include <fcntl.h>
+#include <sys/stat.h>
 #include <sys/types.h>
+#include <unistd.h>
 
 namespace {
 constexpr int64_t MaxTakeFrames = int64_t(192000) * 601;
@@ -21,19 +24,44 @@ void putBigEndian(uint8_t *bytes, uint64_t value, int count) { for (int i = coun
 
 bool seekTo(FILE *file, int64_t position) { return fseeko(file, off_t(position), SEEK_SET) == 0; }
 
+// pread exactly `count` bytes at `offset`.
+bool readAt(int descriptor, int64_t offset, void *target, size_t count) {
+    auto *cursor = static_cast<unsigned char *>(target);
+    while (count > 0) {
+        const ssize_t got = pread(descriptor, cursor, count, off_t(offset));
+        if (got < 0) { if (errno == EINTR) continue; return false; }
+        if (got == 0) return false;
+        cursor += got; count -= size_t(got); offset += got;
+    }
+    return true;
+}
+
+int openReadOnly(const char *path) {
+    int flags = O_RDONLY;
+#ifdef O_CLOEXEC
+    flags |= O_CLOEXEC;
+#endif
+    const int descriptor = open(path, flags);
+    if (descriptor < 0) return -1;
+    struct stat info {};
+    if (fstat(descriptor, &info) != 0 || !S_ISREG(info.st_mode)) { close(descriptor); return -1; }
+    return descriptor;
+}
+
 // Reads the chunk table of an open CAF: the format (desc) and where the samples (data) are.
-bool readHeader(FILE *file, LGTakeInfo &info) {
+bool readHeader(int descriptor, LGTakeInfo &info) {
     uint8_t head[8];
-    if (!seekTo(file, 0) || std::fread(head, 1, 8, file) != 8 || std::memcmp(head, "caff", 4) != 0 || bigEndian(head + 4, 2) != 1) return false;
-    if (fseeko(file, 0, SEEK_END) != 0) return false;
-    const int64_t size = int64_t(ftello(file));
+    if (!readAt(descriptor, 0, head, 8) || std::memcmp(head, "caff", 4) != 0 || bigEndian(head + 4, 2) != 1) return false;
+    struct stat status {};
+    if (fstat(descriptor, &status) != 0) return false;
+    const int64_t size = int64_t(status.st_size);
     if (size < 8) return false;
     int64_t cursor = 8, dataStart = -1, dataBytes = -1;
     bool format = false;
     int32_t bytesPerFrame = 0;
     for (int step = 0; step < 64 && cursor + 12 <= size; step++) {
         uint8_t chunk[12];
-        if (!seekTo(file, cursor) || std::fread(chunk, 1, 12, file) != 12) return false;
+        if (!readAt(descriptor, cursor, chunk, 12)) return false;
         const uint64_t raw = bigEndian(chunk + 4, 8);
         const bool data = std::memcmp(chunk, "data", 4) == 0;
         const int64_t available = size - cursor - 12;
@@ -42,7 +70,7 @@ bool readHeader(FILE *file, LGTakeInfo &info) {
         if (length < 0 || length > available) return false;
         if (std::memcmp(chunk, "desc", 4) == 0) {
             uint8_t desc[32];
-            if (length != 32 || std::fread(desc, 1, 32, file) != 32) return false;
+            if (length != 32 || !readAt(descriptor, cursor + 12, desc, 32)) return false;
             uint64_t rateBits = bigEndian(desc, 8);
             double rate; std::memcpy(&rate, &rateBits, 8);
             const uint64_t flags = bigEndian(desc + 12, 4), packet = bigEndian(desc + 16, 4), framesPerPacket = bigEndian(desc + 20, 4);
@@ -67,15 +95,13 @@ bool readHeader(FILE *file, LGTakeInfo &info) {
 }
 }
 
-struct LGTakeFile { FILE *file = nullptr; LGTakeInfo info{}; std::atomic<int> references{1}; };
-
 int lg_take_check(const char *path, LGTakeInfo *info) {
     if (!path) return 0;
-    FILE *file = std::fopen(path, "rb");
-    if (!file) return 0;
+    const int descriptor = openReadOnly(path);
+    if (descriptor < 0) return 0;
     LGTakeInfo found{};
-    const bool ok = readHeader(file, found);
-    std::fclose(file);
+    const bool ok = readHeader(descriptor, found);
+    close(descriptor);
     if (!ok) return 0;
     if (info) *info = found;
     return 1;
@@ -83,22 +109,20 @@ int lg_take_check(const char *path, LGTakeInfo *info) {
 
 LGTakeFile *lg_take_open(const char *path, LGTakeInfo *info) {
     if (!path) return nullptr;
-    FILE *file = std::fopen(path, "rb");
-    if (!file) return nullptr;
+    const int descriptor = openReadOnly(path);
+    if (descriptor < 0) return nullptr;
     LGTakeInfo found{};
-    if (!readHeader(file, found)) { std::fclose(file); return nullptr; }
+    if (!readHeader(descriptor, found)) { close(descriptor); return nullptr; }
     auto *take = new (std::nothrow) LGTakeFile();
-    if (!take) { std::fclose(file); return nullptr; }
-    take->file = file; take->info = found;
+    if (!take) { close(descriptor); return nullptr; }
+    take->descriptor = descriptor; take->info = found;
     if (info) *info = found;
     return take;
 }
 
 void lg_take_close(LGTakeFile *take) {
-    if (take && take->references.fetch_sub(1, std::memory_order_acq_rel) == 1) { std::fclose(take->file); delete take; }
+    if (take && take->references.fetch_sub(1, std::memory_order_acq_rel) == 1) { if (take->descriptor >= 0) close(take->descriptor); delete take; }
 }
-
-int lg_take_stream_config(LGKernel *, int, int, int) { return 0; }
 
 struct LGTakeWriter { FILE *file = nullptr; std::string path, partial; int32_t channels = 1; int64_t frames = 0; bool failed = false; };
 

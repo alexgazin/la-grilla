@@ -1,9 +1,12 @@
 // Render stress: P1–P3 (built-in voices, 3–8 tracks, pads and FX), the 58 feel fixture P4, the 59
-// LGS3 fixture P5 (release samples, Hermite, a recorded kit with chokes, vibrato, legato, note curves)
-// and the 59 streaming fixture P6 (48 streams from a .lgs3 cache, every reader pass 20 ms late).
+// LGS3 fixture P5 (release samples, Hermite, a recorded kit with chokes, vibrato, legato, note curves),
+// the 59 streaming fixture P6 (48 streams from a .lgs3 cache, every reader pass 20 ms late) and the 60
+// audio-lane fixture P7 (8 stereo strips with every stage and both sends, comp seams, ADT doubles,
+// harmony clips and 2 vocoders, 32 take streams and 48 instrument streams, reader 20 ms late).
 #include "GrillaKernel.h"
 #include "GrillaPack.h"
 #include "GrillaStream.h"
+#include "GrillaTake.h"
 #include <string>
 #include <thread>
 #include <tuple>
@@ -15,6 +18,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <cstdio>
 #include <array>
 #include <new>
 #include <vector>
@@ -192,5 +196,98 @@ int main(){
   lg_destroy(k);lg_sample_release(bank);unlink(path.c_str());rmdir(made);
   std::sort(times.begin(),times.end());double total=0;for(double t:times)total+=t;
   std::cout<<"{\"fixture\":\"P6\",\"hostOnly\":true,\"sampleRate\":"<<rate<<",\"blockFrames\":"<<block<<",\"streams\":"<<stats.peak<<",\"readDelayMs\":20,\"renderedSeconds\":"<<streamSeconds<<",\"meanMicroseconds\":"<<total/times.size()<<",\"p95Microseconds\":"<<times[times.size()*95/100]<<",\"maxMicroseconds\":"<<times.back()<<",\"underruns\":"<<stats.underruns<<",\"worstMarginMs\":"<<stats.worstMarginMs<<",\"bytesRead\":"<<stats.bytesRead<<",\"renderAllocations\":"<<renderAllocations.load()<<"}\n";
+ }
+ // 60 · P7: the vocal-studio worst case in real time with every reader pass 20 ms late: 8 stereo lanes
+ // with the whole strip (high-pass, 4-band EQ, de-esser, compressor, saturation, room and delay sends),
+ // each playing a comp of takes with equal-power seams, ADT doubles on two lanes, 3 harmony clips and a
+ // vocoder on two lanes and the live tune on two more (once group T's LiveTune.hpp is merged), from 32 take
+ // streams, next to 48 instrument streams. 0 underruns, no allocation in render, and the blocks stay
+ // within their 5.3 ms budget at 256 frames (p95; the worst is printed: a loaded runner can preempt).
+ {
+  char folderTemplate[]="/tmp/grilla-stress-takes-XXXXXX";const char *made=mkdtemp(folderTemplate);assert(made);
+  std::vector<std::string> paths;
+  for(int t=0;t<12;t++){
+   const std::string path=std::string(made)+"/take"+std::to_string(t)+".caf";
+   LGTakeWriter *w=lg_take_write_begin(path.c_str(),48000,t%3==0?1:2);assert(w);
+   const int channels=t%3==0?1:2;std::vector<float> block(size_t(4800*channels));
+   for(int tenth=0;tenth<100;tenth++){
+    for(int i=0;i<4800;i++){const double x=(tenth*4800+i)/48000.0;const double v=0.3*std::sin(2*3.14159265358979*(180+40*t)*x)*(0.6+0.4*std::sin(2*3.14159265358979*3*x))+0.05*std::sin(2*3.14159265358979*6500*x);for(int c=0;c<channels;c++)block[size_t(i*channels+c)]=float(c?-v:v);}
+    assert(lg_take_write(w,block.data(),4800)==1);
+   }
+   char hex[65];assert(lg_take_write_end(w,hex)==1);paths.push_back(path);
+  }
+  const std::string pack=std::string(made)+"/stress.lgs3";
+  {
+   LGPackWriter *w=lg_pack_write_begin(pack.c_str(),48000,1,16,200,0);assert(w);std::vector<int16_t> zone(192000);
+   for(int z=0;z<16;z++){LGSampleZone3 x{};x.pitch=36+4*z;x.velocityTop=127;x.frames=192000;const double f=440*std::pow(2.0,(x.pitch-69)/12.0);
+    for(int i=0;i<x.frames;i++)zone[size_t(i)]=int16_t(6000*std::sin(2*3.14159265358979*f*i/48000.0)*std::exp(-0.3*i/48000.0)*std::min(1.0,(x.frames-i)/480.0));
+    assert(lg_pack_write_zone(w,&x,zone.data(),x.frames,1)==1);}
+   char hex[65];assert(lg_pack_write_end(w,hex)==1);
+  }
+  auto*bank=lg_pack_load(pack.c_str(),0);assert(bank);
+  std::vector<LGNote> notes;for(int i=0;i<48;i++)notes.push_back({i*20,7000,36+i,64+i/2,0,-1,0});
+  auto*k=lg_create(rate);
+  assert(lg_stream_config(k,48,32768,8192)&&lg_take_stream_config(k,48,16384,4096)&&lg_stream_start(k,1)&&lg_stream_debug(k,20000,0));
+  std::array<LGSampleBank*,8> instruments{};std::array<LGSampleBank*,16> pads{};instruments[0]=bank;
+  std::array<LGProjectTrack,2> tracks={{{{-24,0,1},2,0,0,701},{{-61,0,1},2,0,1,702}}};
+  for(int c=0;c<8;c++)notes.push_back({c*1920,1900,48+c%4,90,1,-1,0});   // the vocoders' source track (silent)
+  std::sort(notes.begin(),notes.end(),[](const LGNote&a,const LGNote&b){return a.tick<b.tick;});
+  assert(lg_submit_project_samples(k,notes.data(),int(notes.size()),120,0,3840*16,0,1,1,tracks.data(),2,-6,0,0,instruments.data(),pads.data()));
+  std::vector<LGTakeFile*> files;for(const auto &path:paths){files.push_back(lg_take_open(path.c_str(),nullptr));assert(files.back());}
+  std::vector<LGAudioClip2> clips;std::vector<LGTakeFile*> clipTakes;
+  // Each lane: a lead take, its ADT double from another stretch, and an overdub comped from two takes with a
+  // 10 ms equal-power seam at 1 s: 4 streams a lane at the seam, plus 3 harmony clips on lane 0.
+  // Every clip reads its own stretch (another take, or 1.5 s apart): 4 streams a lane, 3 on lane 0 more.
+  for(int lane=0;lane<8;lane++){
+   LGAudioClip2 lead{};lead.lane=lane;lead.startTick=0;lead.endTick=3840*3;lead.offsetSeconds=0;lead.pan=-0.4f;lead.fadeShape=1;
+   clips.push_back(lead);clipTakes.push_back(files[size_t(lane)]);
+   LGAudioClip2 twin=lead;twin.offsetSeconds=1.5;twin.adtCents=12;twin.adtDelayMs=22;twin.seed=99+uint64_t(lane);twin.pan=0.4f;
+   clips.push_back(twin);clipTakes.push_back(files[size_t((lane+4)%12)]);
+   for(int part=0;part<2;part++){
+    LGAudioClip2 c{};c.lane=lane;c.startTick=part?1910:0;c.endTick=part?3840*3:1930;c.offsetSeconds=part?4.5:3.0;
+    c.fadeInSeconds=part?0.01f:0;c.fadeOutSeconds=part?0:0.01f;c.fadeShape=1;c.pan=float(lane%3-1)*0.3f;
+    clips.push_back(c);clipTakes.push_back(files[size_t(part?lane:(lane+8)%12)]);
+   }
+  }
+  for(int h=0;h<3;h++){LGAudioClip2 c{};c.lane=0;c.startTick=480*h;c.endTick=3840*3;c.offsetSeconds=6.0+h*0.2;c.gainDB=-6;c.pan=float(h-1)*0.5f;clips.push_back(c);clipTakes.push_back(files[size_t(9+h)]);}
+  std::array<LGAudioLane,8> lanes{};
+  for(int l=0;l<8;l++){
+   auto &x=lanes[size_t(l)];x.gainDB=-6;x.pan=float(l-4)*0.2f;x.audible=1;x.stereo=1;x.highPassHz=90;
+   x.eq[0]={1,300,-2,1};x.eq[1]={1,3500,2.5f,1};x.eq[2]={3,10000,3,0.7f};x.eq[3]={5,16000,0,0.7f};
+   x.deessHz=6500;x.deessThresholdDB=-30;x.deessMaxDB=8;x.compThresholdDB=-22;x.compRatio=4;x.compAttackMs=3;x.compReleaseMs=100;x.compKneeDB=6;x.compMakeupDB=4;
+   x.saturation=0.15f;x.sendRoom=0.15f;x.sendDelay=0.08f;
+  }
+  assert(lg_audio_submit2(k,clips.data(),nullptr,clipTakes.data(),int(clips.size()),lanes.data(),8)==1);
+  for(auto *f:files)lg_take_close(f);
+  LGVocoder v{};v.enabled=1;v.mode=0;v.bands=24;v.carrier=0;v.sourceTrack=1;v.wave=2;v.sibilance=0.5f;v.mix=0.7f;v.attackMs=5;v.releaseMs=40;v.fixedPitch=48;
+  assert(lg_audio_vocoder(k,6,&v));v.mode=1;assert(lg_audio_vocoder(k,7,&v));
+  int tunedLanes=0;
+#if __has_include("LiveTune.hpp")
+  tunedLanes=2;
+  // Two tuned lanes (group T's insert, when merged): a scale and chord-follow, natural speed.
+  {LGLiveTune tune{};tune.enabled=1;tune.applyOnPlayback=1;tune.applyOnMonitor=1;tune.pitchClassMask=0xAB5;tune.retuneMs=60;tune.keepVibrato=0.5f;tune.minHz=100;tune.maxHz=800;tune.mix=1;tune.referenceHz=440;
+   assert(lg_audio_tune(k,4,&tune)==1);tune.followChords=1;assert(lg_audio_tune(k,5,&tune)==1);
+   const LGTuneChord chords[2]={{0,7680,0x091},{7680,7680,0x0A4}};assert(lg_tune_chords(k,chords,2,1)==1);}
+#endif
+  assert(lg_space(k,1));
+  lg_play(k,1);
+  constexpr int laneSeconds=4;std::vector<float> l(block),r(block);std::vector<double> times;float peak=0;
+  renderAllocations=0;const auto start=std::chrono::steady_clock::now();
+  for(int frame=0;frame<int(rate)*laneSeconds;frame+=block){
+   const auto begin=std::chrono::steady_clock::now();insideRender=true;lg_render(k,l.data(),r.data(),block);insideRender=false;
+   times.push_back(std::chrono::duration<double,std::micro>(std::chrono::steady_clock::now()-begin).count());
+   for(int i=0;i<block;i++){assert(std::isfinite(l[i])&&std::isfinite(r[i]));peak=std::max({peak,std::abs(l[i]),std::abs(r[i])});}
+   std::this_thread::sleep_until(start+std::chrono::duration<double>((frame+block)/rate));
+  }
+  LGStreamStats stats{};LGTakeStreamStats takeStats{};LGRenderLoad load{};
+  assert(lg_stream_stats(k,&stats)==1&&lg_take_stream_stats(k,&takeStats)==1&&lg_render_load(k,&load,0)==1);
+  assert(stats.underruns==0&&stats.peak==48&&takeStats.underruns==0&&takeStats.peak>=32&&takeStats.peak<=48&&renderAllocations==0&&peak>0.01f);
+  std::sort(times.begin(),times.end());double total=0;for(double t:times)total+=t;
+  const double budget=block/rate*1e6;
+  assert(times[times.size()*95/100]<budget&&total/times.size()<budget/2);
+  lg_destroy(k);lg_sample_release(bank);
+  for(const auto &path:paths){unlink(path.c_str());}
+  unlink(pack.c_str());rmdir(made);
+  std::cout<<"{\"fixture\":\"P7\",\"hostOnly\":true,\"sampleRate\":"<<rate<<",\"blockFrames\":"<<block<<",\"lanes\":8,\"clips\":"<<clips.size()<<",\"takeStreams\":"<<takeStats.peak<<",\"instrumentStreams\":"<<stats.peak<<",\"vocoders\":2,\"tunedLanes\":"<<tunedLanes<<",\"readDelayMs\":20,\"renderedSeconds\":"<<laneSeconds<<",\"meanMicroseconds\":"<<total/times.size()<<",\"p95Microseconds\":"<<times[times.size()*95/100]<<",\"maxMicroseconds\":"<<times.back()<<",\"budgetMicroseconds\":"<<budget<<",\"takeUnderruns\":"<<takeStats.underruns<<",\"instrumentUnderruns\":"<<stats.underruns<<",\"primeWaits\":"<<takeStats.primeWaits<<",\"renderAllocations\":"<<renderAllocations.load()<<",\"worstRatio\":"<<load.worstRatio<<",\"peak\":"<<peak<<"}\n";
  }
 }

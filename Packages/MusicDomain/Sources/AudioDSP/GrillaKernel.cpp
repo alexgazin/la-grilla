@@ -9,6 +9,19 @@
 #include "Equalizer.hpp"
 #include "Reverb.hpp"
 #include "StreamEngine.hpp"
+#include "AudioStrip.hpp"
+#include "SendDelay.hpp"
+#include "Vocoder.hpp"
+#include "GrillaTake.h"
+// 60 · The live tune insert is group T's LiveTune.hpp. Until it is merged the lanes build without it:
+// lg_audio_tune then refuses an enabled tune and every lane stays untuned (bit-identical).
+#if __has_include("LiveTune.hpp")
+#include "LiveTune.hpp"
+#define GRILLA_LIVE_TUNE 1
+#else
+#define GRILLA_LIVE_TUNE 0
+#endif
+#include <chrono>
 #include <complex>
 #include <atomic>
 #include <cmath>
@@ -192,7 +205,7 @@ static float sampleFrame(Voice& voice,double bend,LGKernel *k){
 // live, the recorded note and the offline WAV share one gain structure:
 // velocity -> instrument -> track fader -> master.
 struct Retirement {float sample=0;int track=0,remaining=0,total=1;};
-struct Input { int value=0,velocity=100,track=0,instrument=0; bool preview=false;uint64_t identity=0; };
+struct Input { int value=0,velocity=100,track=0,instrument=0; bool preview=false;uint64_t identity=0;uint64_t touch=0; };
 struct OutputTimingMeter {
     static_assert(std::atomic<uint64_t>::is_always_lock_free&&std::atomic<uint32_t>::is_always_lock_free,"Output timing publication requires lock-free atomics");
     std::atomic<uint64_t> request{0},sequence{0},epoch{0},callbacks{0},comparedCallbacks{0};
@@ -254,17 +267,62 @@ struct OutputTimingMeter {
         return false;
     }
 };
-// 54 · Audio tracks. 60: 8 lanes and 1,024 clips (GrillaKernel.h); the render loop still walks only
-// the submitted lanes and clips, so a 54 layout renders exactly as before.
+// 54 · Audio tracks. 60: 8 lanes and 1,024 clips, the lane strip, takes streamed from disk
+// (GrillaKernel.h). A layout whose every lane is the 54 lane renders through the 54 loop, unchanged.
 constexpr int MaxAudioLanes=LG_MAX_AUDIO_LANES, MaxAudioClips=LG_MAX_AUDIO_CLIPS;
 struct LGAudioBuffer { std::vector<float> samples; int32_t rate=48000; std::atomic<int> references{1}; };
-struct AudioClipSlot { LGAudioClip clip{}; LGAudioBuffer *buffer=nullptr; float gain=1; };
+struct AudioClipSlot {
+    LGAudioClip clip{}; LGAudioBuffer *buffer=nullptr; float gain=1;
+    // 60 · Filled by the control thread with the layout.
+    LGTakeFile *take=nullptr; float panLeft=1,panRight=1; int32_t fadeShape=0; int channels=1; double rate=48000; int64_t frames=0;
+    // ADT: delay(t) = adtBase + adtAmount * sum(adtWeight[i] * sin(2 pi adtFrequency[i] t + adtPhase[i])), t in clip seconds.
+    bool adt=false; double adtBase=0,adtAmount=0,adtMaxSeconds=0; std::array<double,3> adtWeight{},adtFrequency{},adtPhase{};
+    // Audio-owned: the take stream slots this block (now / after the loop seam) and the underrun fade.
+    int slotNow=-1,slotNext=-1; float streamGain=1,heldL=0,heldR=0; bool starved=false;
+    double adtDelay(double seconds) const {
+        double w=0;for(int i=0;i<3;i++)w+=adtWeight[size_t(i)]*std::sin(2*Pi*adtFrequency[size_t(i)]*seconds+adtPhase[size_t(i)]);
+        return adtBase+adtAmount*w;
+    }
+};
 struct AudioSnapshot {
     std::atomic<int> state{0}; uint64_t sequence=0; int count=0, laneCount=0;
     std::array<AudioClipSlot,MaxAudioClips> clips{}; std::array<float,MaxAudioLanes> gain{}, panLeft{}, panRight{};
-    void release(){for(int i=0;i<count;i++){lg_audio_release(clips[size_t(i)].buffer);clips[size_t(i)].buffer=nullptr;}count=0;}
+    // 60 · `modern` when a lane needs the strip path; the designs; the clips that stream a take.
+    bool modern=false; std::array<grilla::StripDesign,MaxAudioLanes> designs{};
+    std::array<int16_t,MaxAudioClips> takeClips{}; int takeCount=0;
+    void release(){for(int i=0;i<count;i++){auto &c=clips[size_t(i)];lg_audio_release(c.buffer);c.buffer=nullptr;lg_take_close(c.take);c.take=nullptr;}count=0;takeCount=0;}
     ~AudioSnapshot(){release();}
 };
+// 60 · A value the control thread publishes and the audio thread adopts at a block boundary: three
+// slots (free 0, writing 1, ready 2, in use 3), the newest ready one wins (the audio-layout pattern).
+template<class T> struct Staged {
+    std::array<T,3> values{}; std::array<std::atomic<int>,3> state{}; std::array<uint64_t,3> serial{}; uint64_t next=0; int current=-1;
+    // Control thread (one writer): a slot to fill, or nullptr when the audio thread holds the others.
+    T *begin(int &index){
+        for(int i=0;i<3;i++){int expected=0;if(state[size_t(i)].compare_exchange_strong(expected,1,std::memory_order_acq_rel)){index=i;return &values[size_t(i)];}}
+        for(int i=0;i<3;i++){int expected=2;if(state[size_t(i)].compare_exchange_strong(expected,1,std::memory_order_acq_rel)){index=i;return &values[size_t(i)];}}
+        return nullptr;
+    }
+    void publish(int index){serial[size_t(index)]=++next;state[size_t(index)].store(2,std::memory_order_release);}
+    // Audio thread: the newest ready value replaces the one in use (which goes back to the control thread).
+    const T *adopt(){
+        int chosen=-1;uint64_t best=current>=0?serial[size_t(current)]:0;
+        for(int i=0;i<3;i++)if(i!=current&&state[size_t(i)].load(std::memory_order_acquire)==2&&serial[size_t(i)]>best){best=serial[size_t(i)];chosen=i;}
+        if(chosen>=0){int ready=2;if(state[size_t(chosen)].compare_exchange_strong(ready,3,std::memory_order_acq_rel)){if(current>=0)state[size_t(current)].store(0,std::memory_order_release);current=chosen;}}
+        return current>=0?&values[size_t(current)]:nullptr;
+    }
+};
+// 60 · The monitor ring (lg_monitor_config): the input callback writes, the render callback reads.
+struct MonitorRing {
+    std::unique_ptr<float[]> data;int channels=1;uint32_t frames=0,mask=0;
+    std::atomic<uint64_t> written{0},pushHost{0},pushFrame{0};std::atomic<uint32_t> pushSequence{0};
+};
+// 60 · A latency probe request (lg_latency_probe) with its exact signal.
+constexpr int ProbeMaxFrames=8192;
+struct ProbeRequest {int kind=0,repeats=0,interval=0,length=0;float level=0;std::array<float,ProbeMaxFrames> signal{};};
+// 60 · The chord track's tone masks for the live tune and the vocoder carrier (lg_tune_chords).
+constexpr int MaxTuneChords=1024;
+struct TuneChordSlot {std::atomic<int> state{0};int revision=-1,count=0;uint64_t serial=0;std::array<LGTuneChord,MaxTuneChords> chords{};};
 struct LGKernel {
     std::array<AudioSnapshot,3> audioSlots; int audioCurrent=-1; std::atomic<uint64_t> audioSerial{0};
     std::array<std::atomic<float>,MaxAudioLanes> audioMeters{}; std::array<float,MaxAudioLanes> audioSmooth{};
@@ -287,7 +345,7 @@ struct LGKernel {
     std::array<std::atomic<float>,MaxTracks> reverbSend{};SendReverb reverb;
     // I33: generated spaces, prepared once each on the control thread and kept until destroy.
     std::array<std::unique_ptr<grilla::SpaceReverb>,4> spaces{};std::atomic<grilla::SpaceReverb*> space{nullptr};grilla::SpaceReverb *spaceSeen=nullptr;
-    void resetReverbs(){reverb.reset();if(spaceSeen)spaceSeen->reset();}
+    void resetReverbs(){reverb.reset();if(spaceSeen)spaceSeen->reset();sendDelay.reset();}
     std::atomic<int> repeatPad{-1},repeatStep{240},repeatVelocity{100};std::atomic<uint32_t> repeatSerial{0};uint32_t repeatSeen=0;double repeatNextTick=-1,repeatFrames=0;
     std::atomic<uint64_t> bendIdentity{0};std::atomic<float> bendSemitones{0},bendModulation{0};double vibratoPhase=0;
     std::array<std::atomic<int32_t>,32> rampStart{},rampEnd{};std::array<std::atomic<float>,32> rampFrom{},rampTo{};std::atomic<int> rampCount{0};
@@ -849,7 +907,526 @@ struct LGKernel {
     std::array<std::atomic<float>,Buses> gains, pans, meters; std::array<float,Buses> smooth{}, smoothPan{};std::array<float,MaxTracks> panValue{},panLeft{},panRight{};
     bool active=false,pendingInitialPlay=false; double origin=0; uint64_t elapsed=0,rendered=0; double previous=-1; long long cycle=0; int cursor=0; int lastBeat=-1;
     uint64_t trackLayoutToken=0;std::array<uint64_t,MaxTracks> trackLayoutKeys{};int trackLayoutCount=0;float lastLeft=0,lastRight=0,layoutFadeLeft=0,layoutFadeRight=0;int layoutFadeRemaining=0,layoutFadeTotal=1;
-    explicit LGKernel(double rate):sr(rate),fx(rate),kitFrames(int(std::ceil(rate))),reverb(rate) {
+    // ---- 60 · Audio lanes 2.0, take streams, monitor ring, live tune and vocoder slots, latency lab (group K) ----
+    // Lane strips (state per lane), the tempo delay and the lane meters.
+    std::array<grilla::StripState,MaxAudioLanes> strips{};
+    grilla::SendDelay sendDelay;
+    std::atomic<int> delayDivision{0};std::atomic<float> delayFeedback{0.35f},delayHighCut{6000};std::atomic<uint32_t> delaySerial{0};uint32_t delaySeen=UINT32_MAX;
+    struct LaneMeter {std::atomic<float> peakL{0},peakR{0},comp{0},deess{0};};
+    std::array<LaneMeter,MaxAudioLanes> laneMeters{};
+    std::array<float,MaxAudioLanes> lanePeakL{},lanePeakR{};
+    uint64_t audioAdopted=0;bool lanesClassic=true;
+    std::array<bool,MaxAudioLanes> laneModern{};std::array<double,MaxAudioLanes> laneLead{};std::array<int,MaxAudioLanes> laneIdle{};
+    static constexpr int LaneIdleFrames=8192;
+    const grilla::StripDesign defaultDesign=[]{grilla::StripDesign d;d.modern=true;d.gain=1;d.panLeft=d.panRight=std::cos(float(Pi/4));return d;}();
+    float streamFadeStep=1;
+    // Clips that can sound in this block (a superset, in clip order), rebuilt when the tick leaves the range.
+    std::array<int16_t,MaxAudioClips> candidates{};int candidateCount=0;double candidateLow=1,candidateHigh=0,wrapLow=1,wrapHigh=0;
+    void forgetCandidates(){candidateLow=1;candidateHigh=0;wrapLow=1;wrapHigh=0;candidateCount=0;}
+    bool candidatesCover(double tick) const {return (tick>=candidateLow&&tick<=candidateHigh)||(tick>=wrapLow&&tick<=wrapHigh);}
+    void buildCandidates(const AudioSnapshot &a,double tick,int frames){
+        const auto &s=slots[size_t(current)];
+        candidateLow=tick-1;candidateHigh=tick+std::max(1.0,ticksPerFrame()*double(frames+16));wrapLow=1;wrapHigh=0;
+        if(s.loop&&candidateHigh>=s.end){wrapLow=s.start;wrapHigh=s.start+(candidateHigh-s.end)+1;}
+        candidateCount=0;
+        for(int i=0;i<a.count;i++){
+            const auto &c=a.clips[size_t(i)].clip;
+            if((c.endTick>candidateLow&&c.startTick<=candidateHigh)||(wrapHigh>wrapLow&&c.endTick>wrapLow&&c.startTick<=wrapHigh))candidates[size_t(candidateCount++)]=int16_t(i);
+        }
+    }
+    // Live tune (LGLiveTune; the insert is group T's lgtune::LiveTune). lg_audio_tune initialises a lane's
+    // insert on the control thread the first time it is enabled and publishes it; the audio thread hands
+    // it the settings at a block boundary, runs it after the high-pass where it applies (playback, or the
+    // monitored input with applyOnMonitor) and reads that lane's clips its latency early.
+    std::array<Staged<LGLiveTune>,MaxAudioLanes> tuneStaged{};std::array<LGLiveTune,MaxAudioLanes> tunes{};std::array<const LGLiveTune*,MaxAudioLanes> tuneAdopted{};
+    std::array<bool,MaxAudioLanes> tuneOn{},tuneWasOn{};std::array<int32_t,MaxAudioLanes> tuneMask{};std::array<int,MaxAudioLanes> tuneLatency{};
+    std::array<LGLiveTune,MaxAudioLanes> tuneControl{};   // the control thread's copy (lg_tune_latency)
+#if GRILLA_LIVE_TUNE
+    std::array<std::unique_ptr<lgtune::LiveTune>,MaxAudioLanes> tuneOwners{};std::array<std::atomic<lgtune::LiveTune*>,MaxAudioLanes> tuneInserts{};std::array<lgtune::LiveTune*,MaxAudioLanes> tuneSeen{};
+#endif
+    // Block start: settings to the insert, whether it runs on this lane now, the mask in force.
+    void adoptTune(int l,bool monitored){
+        const auto *t=tuneStaged[size_t(l)].adopt();
+        const bool changed=t&&t!=tuneAdopted[size_t(l)];
+        if(changed){tunes[size_t(l)]=*t;tuneAdopted[size_t(l)]=t;}
+#if GRILLA_LIVE_TUNE
+        auto *insert=tuneInserts[size_t(l)].load(std::memory_order_acquire);
+        if(insert&&(changed||insert!=tuneSeen[size_t(l)])){const bool fresh=insert!=tuneSeen[size_t(l)];insert->setParams(tunes[size_t(l)]);if(fresh)insert->reset();tuneSeen[size_t(l)]=insert;}
+        const auto &settings=tunes[size_t(l)];
+        tuneOn[size_t(l)]=insert&&settings.enabled&&(monitored?settings.applyOnMonitor:settings.applyOnPlayback);
+        if(tuneOn[size_t(l)]&&!tuneWasOn[size_t(l)])insert->reset();
+        tuneLatency[size_t(l)]=tuneOn[size_t(l)]?insert->latencyFrames():0;
+        if(tuneOn[size_t(l)]){
+            const auto *chords=chordCurrent>=0?&chordSlots[size_t(chordCurrent)]:nullptr;
+            tuneMask[size_t(l)]=settings.followChords&&chords?lgtune::chordMaskAt(chords->chords.data(),chords->count,int64_t(position.load(std::memory_order_relaxed)),settings.pitchClassMask):settings.pitchClassMask;
+        }
+#else
+        (void)monitored;tuneOn[size_t(l)]=false;tuneLatency[size_t(l)]=0;
+#endif
+        tuneWasOn[size_t(l)]=tuneOn[size_t(l)];
+    }
+    void tuneFrame(int lane,float &l,float &r,bool stereo){
+#if GRILLA_LIVE_TUNE
+        float *io[2]={&l,&r};
+        tuneSeen[size_t(lane)]->process(io,stereo?2:1,1,tuneMask[size_t(lane)]);
+#else
+        (void)lane;(void)l;(void)r;(void)stereo;
+#endif
+    }
+    void tuneReset(int lane){
+#if GRILLA_LIVE_TUNE
+        if(tuneOn[size_t(lane)])tuneSeen[size_t(lane)]->reset();
+#else
+        (void)lane;
+#endif
+    }
+    // Vocoder (Vocoder.hpp): designs published by lg_audio_vocoder, state per lane.
+    std::array<Staged<grilla::VocoderDesign>,MaxAudioLanes> vocoderStaged{};std::array<const grilla::VocoderDesign*,MaxAudioLanes> vocoderDesigns{};
+    std::array<grilla::VocoderState,MaxAudioLanes> vocoders{};
+    // The chord track's tone masks (lg_tune_chords), staged with the music revision like the curves.
+    std::array<TuneChordSlot,3> chordSlots{};std::atomic<uint64_t> chordSerial{0};int chordCurrent=-1;
+    void adoptTuneChords(){
+        const int musical=current<0?-1:slots[size_t(current)].revision.load(std::memory_order_relaxed);
+        int chosen=-1;uint64_t best=0;
+        for(int i=0;i<3;i++){
+            auto &s=chordSlots[size_t(i)];
+            if(i==chordCurrent||s.state.load(std::memory_order_acquire)!=2)continue;
+            int ready=2;if(!s.state.compare_exchange_strong(ready,3,std::memory_order_acq_rel))continue;
+            if(s.revision<musical){s.state.store(0,std::memory_order_release);continue;}
+            if(s.revision>musical){s.state.store(2,std::memory_order_release);continue;}
+            if(chosen<0||s.serial>best){if(chosen>=0)chordSlots[size_t(chosen)].state.store(0,std::memory_order_release);chosen=i;best=s.serial;}
+            else s.state.store(0,std::memory_order_release);
+        }
+        if(chosen>=0){if(chordCurrent>=0)chordSlots[size_t(chordCurrent)].state.store(0,std::memory_order_release);chordCurrent=chosen;}
+        else if(chordCurrent>=0&&chordSlots[size_t(chordCurrent)].revision!=musical){chordSlots[size_t(chordCurrent)].state.store(0,std::memory_order_release);chordCurrent=-1;}
+    }
+    int chordMaskAt(double tick) const {
+        if(chordCurrent<0)return 0;
+        const auto &s=chordSlots[size_t(chordCurrent)];
+        int lo=0,hi=s.count;
+        while(lo<hi){const int mid=(lo+hi)/2;if(double(s.chords[size_t(mid)].tick)<=tick)lo=mid+1;else hi=mid;}
+        if(lo==0)return 0;
+        const auto &c=s.chords[size_t(lo-1)];
+        return tick<double(c.tick)+double(c.duration)?c.pitchClassMask:0;
+    }
+    // The carrier's pitches (at most 6): the source track's sounding notes, the chord's tones from C3, or one note.
+    void vocoderPitches(int lane,const grilla::VocoderDesign &d){
+        int pitches[grilla::VocoderVoices];int count=0;
+        if(d.carrier==2)pitches[count++]=d.fixedPitch;
+        else if(d.carrier==1){const int mask=chordMaskAt(position.load(std::memory_order_relaxed));for(int pc=0;pc<12&&count<grilla::VocoderVoices;pc++)if(mask&(1<<pc))pitches[count++]=48+pc;}
+        else{
+            for(const auto &v:voices){
+                if(!v.on||v.track!=d.sourceTrack||v.pad>=0||v.releasing()||v.age>=v.noteEndTime())continue;
+                bool seen=false;for(int i=0;i<count;i++)if(pitches[i]==v.pitch)seen=true;
+                if(!seen&&count<grilla::VocoderVoices)pitches[count++]=v.pitch;
+            }
+            for(int i=1;i<count;i++)for(int j=i;j>0&&pitches[j-1]>pitches[j];j--)std::swap(pitches[j-1],pitches[j]);
+        }
+        vocoders[size_t(lane)].setPitches(pitches,count,sr);
+    }
+    // Monitor ring (lg_monitor_*).
+    std::unique_ptr<MonitorRing> monitorOwner;std::vector<std::unique_ptr<MonitorRing>> monitorRetired;std::atomic<MonitorRing*> monitorRing{nullptr};
+    Staged<LGMonitorRoute> routeStaged{};LGMonitorRoute route{};bool routeOn=false;float routeGain=1;double punchWidth=1;
+    MonitorRing *monitorSeen=nullptr;uint64_t monitorRead=0,monitorWindow=0,monitorSlack=UINT64_MAX;uint32_t monitorCushion=0,monitorValid=0;
+    std::atomic<uint32_t> monitorCushionOut{0},monitorUnderruns{0},monitorOverruns{0};std::atomic<float> monitorLatency{0};
+    void monitorBlockStart(int frames,uint64_t hostTime,double ticksPerSecond){
+        monitorValid=0;
+        auto *ring=monitorRing.load(std::memory_order_acquire);
+        routeOn=ring&&route.enabled==1;
+        if(!ring)return;
+        const uint64_t written=ring->written.load(std::memory_order_acquire),want=uint64_t(frames);
+        // A new ring: its newest block is this render's (the input callback ran first, as usual).
+        if(ring!=monitorSeen){monitorSeen=ring;monitorRead=written-std::min(written,want);monitorCushion=0;monitorSlack=UINT64_MAX;monitorWindow=0;}
+        if(!routeOn){monitorRead=written;monitorCushion=0;return;}
+        uint64_t lag=written-monitorRead;
+        if(lag>uint64_t(ring->frames)||lag>3*want+monitorCushion){   // far behind (a stall): skip ahead
+            monitorOverruns.fetch_add(1,std::memory_order_relaxed);
+            monitorRead=written-std::min<uint64_t>(written,want+monitorCushion);lag=written-monitorRead;
+        }else if(lag<want){                                           // the input is late: one block more of cushion
+            monitorUnderruns.fetch_add(1,std::memory_order_relaxed);
+            monitorCushion=std::min<uint32_t>(monitorCushion+uint32_t(frames),ring->frames/4);
+            monitorRead=written-std::min<uint64_t>(written,want+monitorCushion);lag=written-monitorRead;
+            monitorSlack=UINT64_MAX;monitorWindow=0;
+        }else{
+            monitorSlack=std::min(monitorSlack,lag-want);monitorWindow+=want;
+            if(monitorWindow>=uint64_t(2*sr)){
+                if(monitorCushion>0&&monitorSlack>=monitorCushion){const uint32_t drop=std::min<uint32_t>(monitorCushion,uint32_t(frames));monitorCushion-=drop;monitorRead+=drop;lag-=drop;}
+                monitorSlack=UINT64_MAX;monitorWindow=0;
+            }
+        }
+        monitorValid=uint32_t(std::min<uint64_t>(lag,want));
+        float latency=float(double(lag)/sr*1000);
+        if(hostTime&&ticksPerSecond>0){
+            const uint32_t before=ring->pushSequence.load(std::memory_order_acquire);
+            const uint64_t pushHost=ring->pushHost.load(std::memory_order_relaxed),pushFrame=ring->pushFrame.load(std::memory_order_relaxed);
+            if(!(before&1u)&&ring->pushSequence.load(std::memory_order_acquire)==before&&pushHost){
+                const double inputHost=double(pushHost)+(double(int64_t(monitorRead-pushFrame))/sr)*ticksPerSecond;
+                latency=float((double(hostTime)-inputHost)/ticksPerSecond*1000);
+            }
+        }
+        monitorCushionOut.store(monitorCushion,std::memory_order_relaxed);monitorLatency.store(latency,std::memory_order_relaxed);
+    }
+    // The monitored input into its lane, ahead of the strip: punch crossfades centred on the punch ticks.
+    void monitorMix(const grilla::StripDesign &d,int f,double tick,bool playing,float &l,float &r){
+        float mL=0,mR=0;const auto *ring=monitorSeen;
+        if(f<int(monitorValid)){const float *p=ring->data.get()+size_t((monitorRead+uint64_t(f))&ring->mask)*size_t(ring->channels);mL=p[0];mR=ring->channels==2?p[1]:p[0];}
+        float inputGain=routeGain,playGain=route.hearLane?1.f:0.f;
+        if(route.punchIn>=0){
+            if(!playing)playGain=0;
+            else{
+                const auto ramp=[&](double centre){return std::clamp((tick-(centre-0.5*punchWidth))/punchWidth,0.0,1.0);};
+                double u=ramp(route.punchIn);if(route.punchOut>=0)u-=ramp(route.punchOut);
+                u=std::clamp(u,0.0,1.0);
+                inputGain=float(double(routeGain)*std::sin(0.5*Pi*u));playGain=float(std::cos(0.5*Pi*u));
+            }
+        }
+        if(d.stereo){
+            if(ring->channels==2){l=l*playGain+mL*inputGain;r=r*playGain+mR*inputGain;}
+            else{const float c=mL*inputGain*0.70710678f;l=l*playGain+c;r=r*playGain+c;}
+        }else l=l*playGain+(ring->channels==2?0.5f*(mL+mR):mL)*inputGain;
+    }
+    // Take streams (GrillaTake.h): the per-block pass keys the slots by (take, first frame).
+    bool primeHold=false;int primeFrames=0;uint32_t passSerial=0;
+    struct TakeNeed {int16_t clip;int8_t next;int64_t frame;int slot;};
+    std::array<TakeNeed,128> needs{};std::array<uint64_t,64> needLow{};
+    void takePass(){
+        auto *e=streamBlock;const int slotCount=e->takeSlots();
+        ++passSerial;int needCount=0;
+        auto *a=audioCurrent>=0?&audioSlots[size_t(audioCurrent)]:nullptr;
+        if(a&&a->takeCount>0&&current>=0){
+            const auto &s=slots[size_t(current)];
+            const double tick=position.load(std::memory_order_relaxed),spt=60.0/(s.bpm*960),window=0.5/spt;
+            const auto add=[&](int clip,int next,double into){
+                const auto &slot=a->clips[size_t(clip)];
+                const double seconds=slot.clip.offsetSeconds+into+laneLead[size_t(slot.clip.lane)]-slot.adtMaxSeconds;
+                const int64_t frame=std::max<int64_t>(0,int64_t(std::floor(seconds*slot.rate))-2);
+                if(frame>=slot.frames-1||needCount>=int(needs.size()))return;
+                needs[size_t(needCount++)]={int16_t(clip),int8_t(next),frame,-1};
+            };
+            for(int n=0;n<a->takeCount;n++){
+                const int clip=a->takeClips[size_t(n)];auto &slot=a->clips[size_t(clip)];
+                slot.slotNow=slot.slotNext=-1;
+                const auto &c=slot.clip;
+                if(tick>=c.startTick&&tick<c.endTick)add(clip,0,(tick-c.startTick)*spt);
+                else if(c.startTick>tick&&c.startTick<=tick+window)add(clip,0,0);
+                if(s.loop&&tick+window>=s.end){
+                    const double over=tick+window-s.end,entry=std::max(double(s.start),c.startTick);
+                    if(entry<c.endTick&&entry<=s.start+over)add(clip,1,(entry-c.startTick)*spt);
+                }
+            }
+        }
+        const uint64_t reach=uint64_t(e->takeRingFrames-e->takeChunkFrames);
+        // Needs a running slot already covers (same take, frames not yet released, within the ring's reach):
+        // the clips' current needs first; then the loop-seam needs, which may share a slot only where they
+        // do not hold back a current need (else that slot could never move on).
+        for(int kind=0;kind<2;kind++)for(int i=0;i<needCount;i++){
+            auto &need=needs[size_t(i)];if(need.next!=kind)continue;
+            const auto *take=a->clips[size_t(need.clip)].take;
+            int64_t best=-1;   // of the slots that cover it, the one holding the most frames from the need on
+            for(int j=0;j<slotCount;j++){
+                auto &t=e->take(j);
+                if(!t.used||t.held!=take)continue;
+                const int64_t rel=need.frame-t.start;
+                if(rel<int64_t(t.low)||uint64_t(rel)-t.low>=reach)continue;
+                if(kind==1&&t.mark==passSerial&&uint64_t(rel)<needLow[size_t(j)])continue;
+                const int64_t held=int64_t(e->takeAvailable(j,t.tag))-rel;
+                if(need.slot<0||held>best){need.slot=j;best=held;}
+            }
+            if(need.slot>=0){auto &t=e->take(need.slot);const uint64_t rel=uint64_t(need.frame-t.start);if(t.mark!=passSerial){t.mark=passSerial;needLow[size_t(need.slot)]=rel;}else needLow[size_t(need.slot)]=std::min(needLow[size_t(need.slot)],rel);}
+        }
+        // The rest get a free slot, or one no need kept.
+        for(int i=0;i<needCount;i++){
+            auto &need=needs[size_t(i)];if(need.slot>=0)continue;
+            int chosen=-1;
+            for(int j=0;j<slotCount&&chosen<0;j++)if(!e->take(j).used)chosen=j;
+            for(int j=0;j<slotCount&&chosen<0;j++)if(e->take(j).mark!=passSerial){e->cancelTake(j);chosen=j;}
+            if(chosen<0)continue;
+            auto *take=a->clips[size_t(need.clip)].take;
+            take->references.fetch_add(1,std::memory_order_relaxed);
+            e->postTake(chosen,take,need.frame);
+            e->take(chosen).mark=passSerial;needLow[size_t(chosen)]=0;need.slot=chosen;
+            // A later need of the same stretch shares it.
+            for(int k2=i+1;k2<needCount;k2++){auto &other=needs[size_t(k2)];if(other.slot<0&&a->clips[size_t(other.clip)].take==take&&other.frame>=need.frame&&uint64_t(other.frame-need.frame)<reach)other.slot=chosen;}
+        }
+        for(int i=0;i<needCount;i++){auto &need=needs[size_t(i)];if(need.slot<0)continue;auto &slot=a->clips[size_t(need.clip)];(need.next?slot.slotNext:slot.slotNow)=need.slot;}
+        uint32_t activeSlots=0;
+        for(int j=0;j<slotCount;j++){
+            auto &t=e->take(j);if(!t.used)continue;
+            if(t.mark!=passSerial){e->cancelTake(j);continue;}
+            activeSlots++;t.low=needLow[size_t(j)];
+            e->takeConsume(j,t.tag,t.low);
+            if(!e->threaded())e->takeFillNow(j);
+            t.avail=e->takeAvailable(j,t.tag);
+        }
+        e->takeActive.store(activeSlots,std::memory_order_relaxed);
+        if(activeSlots>e->takePeak.load(std::memory_order_relaxed))e->takePeak.store(activeSlots,std::memory_order_relaxed);
+    }
+    // Whether every clip under the playhead holds 50 ms (or the rest of its take).
+    bool takesReady(){
+        auto *e=streamBlock;const auto *a=audioCurrent>=0?&audioSlots[size_t(audioCurrent)]:nullptr;
+        if(!a||current<0)return true;
+        const double tick=position.load(std::memory_order_relaxed),spt=60.0/(slots[size_t(current)].bpm*960);
+        for(int n=0;n<a->takeCount;n++){
+            const auto &slot=a->clips[size_t(a->takeClips[size_t(n)])];const auto &c=slot.clip;
+            if(tick<c.startTick||tick>=c.endTick)continue;
+            const int64_t at=int64_t((c.offsetSeconds+(tick-c.startTick)*spt+laneLead[size_t(c.lane)])*slot.rate);
+            if(at>=slot.frames-1)continue;
+            if(slot.slotNow<0)return false;
+            auto &t=e->take(slot.slotNow);
+            const int64_t wanted=std::min<int64_t>(int64_t(0.05*slot.rate),slot.frames-1-at);
+            if(int64_t(e->takeAvailable(slot.slotNow,t.tag))-(at-t.start)<wanted)return false;
+        }
+        return true;
+    }
+    void takeBlockStart(bool begun,int frames){
+        auto *e=streamBlock;
+        if(!e||!e->started()||e->takeSlots()<=0){primeHold=false;return;}
+        takePass();
+        if(!active){primeHold=false;return;}
+        if(begun&&e->threaded()&&!takesReady()){primeHold=true;primeFrames=0;silence();e->primeWaits.fetch_add(1,std::memory_order_relaxed);return;}
+        if(primeHold){
+            primeFrames+=frames;
+            const bool ready=takesReady();
+            if(ready||primeFrames>=int(sr*0.06)){if(!ready)e->primeLate.fetch_add(1,std::memory_order_relaxed);primeHold=false;resetCursor(position.load(std::memory_order_relaxed));}
+        }
+    }
+    // A streamed clip's frame at `position` (fractional): false when its frames are not in a ring (an
+    // underrun); silence outside the take.
+    bool takeRead(const AudioClipSlot &slot,double position,float &l,float &r){
+        const int64_t index=int64_t(std::floor(position));
+        if(index<0||index+1>=slot.frames){l=r=0;return true;}
+        auto *e=streamBlock;if(!e)return false;
+        const uint64_t ring=uint64_t(e->takeRingFrames);
+        for(int pass=0;pass<2;pass++){
+            const int j=pass==0?slot.slotNow:slot.slotNext;if(j<0)continue;
+            auto &t=e->take(j);
+            const int64_t rel=index-t.start;
+            if(rel<int64_t(t.low)||uint64_t(rel)-t.low>=ring)continue;
+            if(uint64_t(rel+1)>=t.avail){
+                t.avail=e->takeAvailable(j,t.tag);
+                if(uint64_t(rel+1)>=t.avail&&!e->threaded()){
+                    // Offline: release half a ring behind and fill here (never on a live thread).
+                    t.low=std::max<uint64_t>(t.low,uint64_t(std::max<int64_t>(0,rel-int64_t(ring/2))));
+                    e->takeConsume(j,t.tag,t.low);e->takeFillNow(j);t.avail=e->takeAvailable(j,t.tag);
+                }
+                if(uint64_t(rel+1)>=t.avail)return false;
+            }
+            const uint64_t mask=ring-1;const int ch=slot.channels;
+            const float *a0=t.ring+(uint64_t(rel)&mask)*uint64_t(ch),*a1=t.ring+(uint64_t(rel+1)&mask)*uint64_t(ch);
+            const float fraction=float(position-double(index));
+            l=a0[0]+(a1[0]-a0[0])*fraction;r=ch==2?a0[1]+(a1[1]-a0[1])*fraction:l;
+            return true;
+        }
+        return false;
+    }
+    // Block start: adopt the layout, settings and routes; decide which lanes take the strip path; prime.
+    void adoptAudio(){
+        int chosen=-1;uint64_t best=audioCurrent>=0?audioSlots[size_t(audioCurrent)].sequence:0;
+        for(int i=0;i<3;i++)if(i!=audioCurrent&&audioSlots[size_t(i)].state.load(std::memory_order_acquire)==2&&audioSlots[size_t(i)].sequence>best){best=audioSlots[size_t(i)].sequence;chosen=i;}
+        if(chosen>=0){int ready=2;if(audioSlots[size_t(chosen)].state.compare_exchange_strong(ready,3,std::memory_order_acq_rel)){
+            if(audioCurrent>=0)audioSlots[size_t(audioCurrent)].state.store(0,std::memory_order_release);
+            audioCurrent=chosen;}}
+    }
+    void laneBlockStart(bool begun,int frames,uint64_t hostTime,double ticksPerSecond){
+        adoptAudio();
+        const AudioSnapshot *a=audioCurrent>=0?&audioSlots[size_t(audioCurrent)]:nullptr;
+        if(a&&a->sequence!=audioAdopted){audioAdopted=a->sequence;for(int l=0;l<MaxAudioLanes;l++)strips[size_t(l)].adopt(l<a->laneCount?a->designs[size_t(l)]:defaultDesign,sr);forgetCandidates();}
+        {const uint32_t serial=delaySerial.load(std::memory_order_acquire);if(serial!=delaySeen){delaySeen=serial;sendDelay.configure(delayDivision.load(std::memory_order_relaxed),delayFeedback.load(std::memory_order_relaxed),delayHighCut.load(std::memory_order_relaxed));}}
+        if(const auto *r=routeStaged.adopt())route=*r;
+        routeGain=std::pow(10.f,std::clamp(route.gainDB,-60.f,12.f)/20);
+        punchWidth=current>=0?std::max(1e-6,double(route.crossfadeMs)/1000*slots[size_t(current)].bpm*960/60):1;
+        monitorBlockStart(frames,hostTime,ticksPerSecond);
+        adoptTuneChords();
+        for(int l=0;l<MaxAudioLanes;l++){
+            adoptTune(l,routeOn&&route.lane==l);
+            const auto *v=vocoderStaged[size_t(l)].adopt();
+            const bool on=v&&v->on;
+            if(on&&!vocoderDesigns[size_t(l)])vocoders[size_t(l)].reset();
+            vocoderDesigns[size_t(l)]=on?v:nullptr;
+        }
+        lanesClassic=true;
+        for(int l=0;l<MaxAudioLanes;l++){
+            const bool inLayout=a&&l<a->laneCount,monitored=routeOn&&route.lane==l;
+            laneModern[size_t(l)]=(inLayout&&a->designs[size_t(l)].modern)||tuneOn[size_t(l)]||vocoderDesigns[size_t(l)]||monitored;
+            if(laneModern[size_t(l)])lanesClassic=false;
+            double lead=inLayout?double(a->designs[size_t(l)].latency):0.0;
+            if(tuneOn[size_t(l)])lead+=tuneLatency[size_t(l)];
+            laneLead[size_t(l)]=lead/sr;
+        }
+        // Play or a seek starts the strips from silence, so they equal an export from the same start.
+        if(begun){for(int l=0;l<MaxAudioLanes;l++)if(!(routeOn&&route.lane==l)){strips[size_t(l)].reset();vocoders[size_t(l)].reset();tuneReset(l);laneIdle[size_t(l)]=0;}}
+        takeBlockStart(begun,frames);
+    }
+    void laneBlockEnd(int frames){
+        if(routeOn&&monitorSeen)monitorRead+=monitorValid;
+        const float decay=float(std::exp(-double(frames)/(sr*0.12)));
+        for(int l=0;l<MaxAudioLanes;l++){
+            auto &m=laneMeters[size_t(l)];
+            m.peakL.store(std::max(lanePeakL[size_t(l)],m.peakL.load(std::memory_order_relaxed)*decay),std::memory_order_relaxed);
+            m.peakR.store(std::max(lanePeakR[size_t(l)],m.peakR.load(std::memory_order_relaxed)*decay),std::memory_order_relaxed);
+            const auto *a=audioCurrent>=0?&audioSlots[size_t(audioCurrent)]:nullptr;
+            const bool strip=laneModern[size_t(l)]&&a&&l<a->laneCount;
+            m.comp.store(strip&&a->designs[size_t(l)].comp?float(strips[size_t(l)].compReduction):0.f,std::memory_order_relaxed);
+            m.deess.store(strip&&a->designs[size_t(l)].deess?float(-strips[size_t(l)].deessApplied):0.f,std::memory_order_relaxed);
+        }
+        lanePeakL.fill(0);lanePeakR.fill(0);
+    }
+    // One lane's strip on one frame (mono lanes use `l` only).
+    void stripFrame(int lane,const grilla::StripDesign &d,float &l,float &r,uint64_t grid){
+        auto &st=strips[size_t(lane)];const bool stereo=d.stereo;
+        l=st.highPassL.process(l);if(stereo)r=st.highPassR.process(r);
+        if(tuneOn[size_t(lane)])tuneFrame(lane,l,r,stereo);
+        if(const auto *v=vocoderDesigns[size_t(lane)]){
+            if((grid&31u)==0||vocoders[size_t(lane)].fresh){vocoderPitches(lane,*v);vocoders[size_t(lane)].fresh=false;}
+            const float y=vocoders[size_t(lane)].process(*v,stereo?0.5f*(l+r):l);
+            l=y;if(stereo)r=y;
+        }
+        l=st.eqL.process(l);if(stereo)r=st.eqR.process(r);
+        if(d.deess)st.deess(d,l,r,stereo);
+        if(d.comp)st.compress(d,l,r,stereo);
+        if(d.saturation){l=st.satL.process(l,d.drive);if(stereo)r=st.satR.process(r,d.drive);}
+    }
+    // The audio lanes on one frame when any lane takes the strip path (54 lanes keep their exact arithmetic).
+    void lanesFrame(float &left,float &right,float &send,float &delayIn,float ramp,float *audioPeak,int f,int frames){
+        auto *a=audioCurrent>=0?&audioSlots[size_t(audioCurrent)]:nullptr;
+        const bool playing=a&&active&&current>=0&&!primeHold;
+        float inL[MaxAudioLanes]={},inR[MaxAudioLanes]={};
+        double tick=current>=0?position.load(std::memory_order_relaxed):0;
+        if(playing&&a->count>0){
+            const double secondsPerTick=60.0/(slots[size_t(current)].bpm*960);
+            if(!candidatesCover(tick))buildCandidates(*a,tick,frames-f);
+            for(int n=0;n<candidateCount;n++){
+                auto &slot=a->clips[size_t(candidates[size_t(n)])];const auto &c=slot.clip;
+                if(tick<c.startTick||tick>=c.endTick)continue;
+                const int lane=c.lane;
+                const double into=(tick-c.startTick)*secondsPerTick,until=(c.endTick-tick)*secondsPerTick;
+                double envelope=std::min(1.0,std::min(into,until)/0.002);
+                if(c.fadeInSeconds>0)envelope=std::min(envelope,into/c.fadeInSeconds);
+                if(c.fadeOutSeconds>0)envelope=std::min(envelope,until/c.fadeOutSeconds);
+                if(!laneModern[size_t(lane)]){
+                    // The 54 read, unchanged.
+                    const auto &buffer=*slot.buffer;const double position=(c.offsetSeconds+into)*buffer.rate;
+                    const int64_t index=int64_t(position);
+                    if(index<0||index+1>=int64_t(buffer.samples.size()))continue;
+                    const float fraction=float(position-double(index));
+                    const float value=buffer.samples[size_t(index)]+(buffer.samples[size_t(index+1)]-buffer.samples[size_t(index)])*fraction;
+                    inL[lane]+=value*slot.gain*float(envelope);
+                    continue;
+                }
+                if(slot.fadeShape==1)envelope=std::sin(0.5*Pi*envelope);
+                double seconds=c.offsetSeconds+into+laneLead[size_t(lane)];
+                if(slot.adt)seconds-=slot.adtDelay(into);
+                float vL=0,vR=0;bool mono=true;
+                if(slot.buffer){
+                    const auto &buffer=*slot.buffer;const double position=seconds*buffer.rate;
+                    const int64_t index=int64_t(position);
+                    if(index<0||index+1>=int64_t(buffer.samples.size()))continue;
+                    const float fraction=float(position-double(index));
+                    vL=vR=buffer.samples[size_t(index)]+(buffer.samples[size_t(index+1)]-buffer.samples[size_t(index)])*fraction;
+                }else{
+                    mono=slot.channels==1;
+                    if(takeRead(slot,seconds*slot.rate,vL,vR)){
+                        slot.heldL=vL;slot.heldR=vR;slot.starved=false;
+                        if(slot.streamGain<1){slot.streamGain=std::min(1.f,slot.streamGain+streamFadeStep);vL*=slot.streamGain;vR*=slot.streamGain;}
+                    }else{
+                        if(!slot.starved){slot.starved=true;if(streamBlock)streamBlock->takeUnderruns.fetch_add(1,std::memory_order_relaxed);}
+                        slot.streamGain=std::max(0.f,slot.streamGain-streamFadeStep);vL=slot.heldL*slot.streamGain;vR=slot.heldR*slot.streamGain;
+                    }
+                }
+                if(a->designs[size_t(lane)].stereo){inL[lane]+=vL*slot.gain*float(envelope)*slot.panLeft;inR[lane]+=vR*slot.gain*float(envelope)*slot.panRight;}
+                else inL[lane]+=(mono?vL:0.5f*(vL+vR))*slot.gain*float(envelope);
+            }
+        }
+        const uint64_t grid=playing?elapsed:rendered;
+        for(int lane=0;lane<MaxAudioLanes;lane++){
+            const bool inLayout=a&&lane<a->laneCount,monitored=routeOn&&route.lane==lane;
+            if(!laneModern[size_t(lane)]){
+                if(!inLayout||!playing||a->count<=0)continue;
+                // The 54 lane, unchanged.
+                audioSmooth[size_t(lane)]+=(a->gain[size_t(lane)]-audioSmooth[size_t(lane)])*ramp;
+                const float amp=inL[lane]*audioSmooth[size_t(lane)];
+                const float outL=amp*a->panLeft[size_t(lane)],outR=amp*a->panRight[size_t(lane)];
+                left+=outL;right+=outR;
+                audioPeak[lane]=std::max(audioPeak[lane],std::abs(amp));
+                lanePeakL[size_t(lane)]=std::max(lanePeakL[size_t(lane)],std::abs(outL));lanePeakR[size_t(lane)]=std::max(lanePeakR[size_t(lane)],std::abs(outR));
+                continue;
+            }
+            if(!(playing&&inLayout)&&!monitored)continue;
+            const auto &d=inLayout?a->designs[size_t(lane)]:defaultDesign;
+            float l=inL[lane],r=d.stereo?inR[lane]:0.f;
+            if(monitored)monitorMix(d,f,tick,playing,l,r);
+            if(l==0&&r==0&&!monitored&&!vocoderDesigns[size_t(lane)]&&!tuneOn[size_t(lane)]){
+                // A silent lane past its tail: the strip rests (deterministic, so live still equals export).
+                if(laneIdle[size_t(lane)]>=LaneIdleFrames){audioSmooth[size_t(lane)]+=(d.gain-audioSmooth[size_t(lane)])*ramp;continue;}
+                laneIdle[size_t(lane)]++;
+            }else laneIdle[size_t(lane)]=0;
+            stripFrame(lane,d,l,r,grid);
+            auto &st=strips[size_t(lane)];
+            audioSmooth[size_t(lane)]+=(d.gain-audioSmooth[size_t(lane)])*ramp;
+            st.roomLevel+=(d.sendRoom-st.roomLevel)*ramp;st.delayLevel+=(d.sendDelay-st.delayLevel)*ramp;
+            const float gain=audioSmooth[size_t(lane)];
+            float outL,outR;
+            if(d.stereo){
+                const float ampL=l*gain,ampR=r*gain,mid=0.5f*(ampL+ampR);
+                if(st.roomLevel!=0)send+=mid*st.roomLevel;
+                if(st.delayLevel!=0)delayIn+=mid*st.delayLevel;
+                outL=ampL*d.panLeft;outR=ampR*d.panRight;
+                audioPeak[lane]=std::max(audioPeak[lane],std::max(std::abs(ampL),std::abs(ampR)));
+            }else{
+                const float amp=l*gain;
+                if(st.roomLevel!=0)send+=amp*st.roomLevel;
+                if(st.delayLevel!=0)delayIn+=amp*st.delayLevel;
+                outL=amp*d.panLeft;outR=amp*d.panRight;
+                audioPeak[lane]=std::max(audioPeak[lane],std::abs(amp));
+            }
+            left+=outL;right+=outR;
+            lanePeakL[size_t(lane)]=std::max(lanePeakL[size_t(lane)],std::abs(outL));lanePeakR[size_t(lane)]=std::max(lanePeakR[size_t(lane)],std::abs(outR));
+        }
+    }
+    // Latency probe (lg_latency_probe): played after the master chain, stamped per probe.
+    Staged<ProbeRequest> probeStaged{};const ProbeRequest *probe=nullptr;int probeIndex=0,probePos=-1;uint64_t probeNext=0;
+    std::array<std::atomic<uint64_t>,32> probeFrameStamps{},probeHostStamps{};std::atomic<int> probeCount{0},probeDone{0};
+    void probeBlockStart(){
+        const auto *p=probeStaged.adopt();
+        if(p!=probe){probe=p;probeIndex=0;probePos=-1;probeNext=rendered;}
+    }
+    float probeSample(){
+        if(!probe)return 0;
+        if(probeIndex<probe->repeats&&rendered==probeNext){
+            probeFrameStamps[size_t(probeIndex)].store(rendered,std::memory_order_relaxed);probeHostStamps[size_t(probeIndex)].store(hostNow,std::memory_order_relaxed);
+            probeIndex++;probeDone.store(probeIndex,std::memory_order_release);
+            probePos=0;probeNext+=uint64_t(probe->interval);
+        }
+        if(probePos<0)return 0;
+        const float value=probe->signal[size_t(probePos)]*probe->level;
+        if(++probePos>=probe->length)probePos=-1;
+        return value;
+    }
+    // Touch stamps (lg_pad_at): the last 64 pad hits with the touch's host time.
+    std::array<std::atomic<uint64_t>,64> touchTouch{},touchTrigger{},touchFrame{};std::array<std::atomic<int32_t>,64> touchPad{};std::atomic<uint32_t> touchWrite{0};
+    void stampTouch(uint64_t touch,int pad){
+        const uint32_t w=touchWrite.load(std::memory_order_relaxed);const size_t at=w%64;
+        touchTouch[at].store(touch,std::memory_order_relaxed);touchTrigger[at].store(hostNow,std::memory_order_relaxed);touchFrame[at].store(rendered,std::memory_order_relaxed);touchPad[at].store(pad,std::memory_order_relaxed);
+        touchWrite.store(w+1,std::memory_order_release);
+    }
+    // Render load (lg_render_load) and the low-latency flag (lg_low_latency).
+    std::atomic<uint64_t> loadBlocks{0},loadOver{0},loadNear{0};std::atomic<float> loadWorst{0},loadMean{0};std::atomic<uint32_t> loadFrames{0};std::atomic<int> loadReset{0};
+    uint64_t loadCount=0,loadOverCount=0,loadNearCount=0;double loadSum=0,loadWorstValue=0;
+    std::atomic<int> lowLatency{0};
+    void measureLoad(std::chrono::steady_clock::time_point begin,int frames){
+        if(loadReset.exchange(0,std::memory_order_acq_rel)){loadCount=loadOverCount=loadNearCount=0;loadSum=loadWorstValue=0;}
+        const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-begin).count();
+        const double ratio=frames>0?seconds/(double(frames)/sr):0;
+        loadCount++;loadSum+=ratio;loadWorstValue=std::max(loadWorstValue,ratio);
+        if(ratio>1)loadOverCount++;else if(ratio>0.8)loadNearCount++;
+        loadBlocks.store(loadCount,std::memory_order_relaxed);loadOver.store(loadOverCount,std::memory_order_relaxed);loadNear.store(loadNearCount,std::memory_order_relaxed);
+        loadWorst.store(float(loadWorstValue),std::memory_order_relaxed);loadMean.store(float(loadSum/double(loadCount)),std::memory_order_relaxed);
+        loadFrames.store(uint32_t(std::max(0,frames)),std::memory_order_relaxed);
+    }
+    explicit LGKernel(double rate):sr(rate),fx(rate),kitFrames(int(std::ceil(rate))),reverb(rate),sendDelay(rate) {
+        // 60 · Lane strips: the half-band table is built here, never first on an audio thread.
+        grilla::halfbandTaps();for(auto &strip:strips)strip.prepare(rate);
+        streamFadeStep=float(1/(0.005*rate));
         glueAttack=1-std::exp(-1/(rate*0.020));glueRelease=1-std::exp(-1/(rate*0.250));glueRise=1-std::exp(-1/(rate*0.4));glueFall=1-std::exp(-1/(rate*3.0));
         panValue.fill(std::numeric_limits<float>::quiet_NaN());
         for(int i=0;i<Buses;i++){presets[i].store(1);gains[i].store(i==Master?0.708f:0.5f);pans[i].store(0);meters[i].store(0);smooth[i]=gains[i].load(); }
@@ -1501,6 +2078,7 @@ int lg_limiter_latency(LGKernel*k){return k&&k->limiterOn.load()?std::clamp(int(
 uint64_t lg_output_timing_begin(LGKernel*k){if(!k)return 0;const uint64_t old=k->outputTiming.request.load(std::memory_order_relaxed);if(old==UINT64_MAX)return 0;k->outputTiming.request.store(old+1,std::memory_order_release);return old+1;}
 int lg_output_timing_read(LGKernel*k,LGOutputTiming*timing){return k&&k->outputTiming.read(timing)?1:0;}
 void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksPerSecond,float*l,float*r,int frames){
+    const auto renderBegin=std::chrono::steady_clock::now();   // 60 · lg_render_load
     k->outputTiming.observe(hostTime,hostTicksPerSecond,frames,k->sr);
     k->renderHub=hub;k->hostNow=hostTime;
     bool outputChanged=false;
@@ -1523,7 +2101,8 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
     int seek=k->seek.exchange(-1);const int previousProject=k->current;
     k->adopt(!k->active||seek>=0,seek>=0?seek:k->position.load());
     if(seek>=0){if(k->current==previousProject||k->origin!=seek)k->resetCursor(seek);k->position.store(seek);}
-    if((cmd>0||k->pendingInitialPlay)&&k->current>=0){auto&s=k->slots[k->current];double p=k->position.load();k->active=true;k->pendingInitialPlay=false;k->resetCursor(p>=s.end?s.start:std::max(p,double(s.start)));}
+    bool begun=seek>=0&&k->active;   // 60 · the lane strips start from silence; takes prime
+    if((cmd>0||k->pendingInitialPlay)&&k->current>=0){auto&s=k->slots[k->current];double p=k->position.load();k->active=true;k->pendingInitialPlay=false;k->resetCursor(p>=s.end?s.start:std::max(p,double(s.start)));begun=true;}
     // A queued project carries FX too; Panic must still win over that payload.
     if(panic){k->filterTarget.store(0);k->delayTarget.store(0);}
     float gainTargets[Buses],panTargets[Buses];
@@ -1550,12 +2129,10 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
     int request=k->current>=0?k->countRequest.exchange(0):0;if(request>0)k->counting=request;
     unsigned rd=k->read.load(),wr=k->write.load(std::memory_order_acquire);
     float peak[Buses]={};const float ramp=float(1-std::exp(-1/(k->sr*0.005)));
-    // 54: adopt the newest audio-clip layout; the old one goes back to the control thread.
-    {int chosen=-1;uint64_t best=k->audioCurrent>=0?k->audioSlots[size_t(k->audioCurrent)].sequence:0;
-     for(int i=0;i<3;i++)if(i!=k->audioCurrent&&k->audioSlots[size_t(i)].state.load(std::memory_order_acquire)==2&&k->audioSlots[size_t(i)].sequence>best){best=k->audioSlots[size_t(i)].sequence;chosen=i;}
-     if(chosen>=0){int ready=2;if(k->audioSlots[size_t(chosen)].state.compare_exchange_strong(ready,3,std::memory_order_acq_rel)){
-         if(k->audioCurrent>=0)k->audioSlots[size_t(k->audioCurrent)].state.store(0,std::memory_order_release);
-         k->audioCurrent=chosen;}}}
+    // 54: adopt the newest audio-clip layout; the old one goes back to the control thread. 60: with the
+    // strip designs, the live tune, vocoder and monitor settings, the take stream pass and priming.
+    k->laneBlockStart(begun,frames,hostTime,hostTicksPerSecond);
+    k->probeBlockStart();
     float audioPeak[MaxAudioLanes]={};
     for(int f=0;f<frames;f++){
         k->hostNow=hostTime+uint64_t(double(f)*hostPerSample);
@@ -1578,7 +2155,7 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
             if(!replay)k->performance.due(k->ticksPerFrame(),[&](PerformanceControl control){return k->performAction(control);});
         }
         if(k->counting>0){int beatFrames=int(k->sr*60/k->slots[k->current].bpm);if(k->counting%beatFrames==0)k->click(k->counting>beatFrames*3);k->counting--;k->countRemaining.store(k->counting);}
-        else if(k->active&&k->current>=0){
+        else if(k->active&&k->current>=0&&!k->primeHold){   // 60 · the transport waits while takes prime
             auto*s=&k->slots[k->current];double tp=k->ticksPerFrame();double raw=k->origin+k->elapsed*tp;double tick=raw-k->cycle*(s->end-s->start);bool looped=false;
             if(tick>=s->end-0.5*tp){if(s->loop){k->cycle++;tick-=s->end-s->start;k->cursor=0;k->loopSeam();while(k->cursor<s->count&&s->notes[k->cursor].tick<s->start)k->cursor++;k->lastBeat=-1;looped=true;}else{k->active=false;if(!k->tailOnEnd.load()){k->silence(true);k->fx.reset();k->resetReverbs();}tick=s->end;}}
             int old=k->current;k->adopt(looped||!k->active,tick);if(k->current!=old){
@@ -1596,7 +2173,7 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
             }else k->position.store(tick);
         }
         k->repeatTick();k->arpTick();k->clockTick();k->automationTick();
-        if(f==0){while(rd<wr){auto v=k->input[rd++%256];if(v.identity){v.track=k->identityTrack(v.identity);if(v.track>=0)v.instrument=k->slots[k->current].instruments[v.track];}else if(!v.preview)v.track=k->roleTrack(1,1);else if(v.track<0)v.track=k->roleTrack(0,0);if(v.track<0)continue;k->performance.emit(v.preview?9:8,v.track,float(v.velocity),v.value,v.instrument);k->trigger(v.preview?v.value:36,v.velocity,v.track,v.preview?-1:v.value,v.instrument,v.preview?0.65:1);}k->read.store(rd,std::memory_order_release);}
+        if(f==0){while(rd<wr){auto v=k->input[rd++%256];if(v.identity){v.track=k->identityTrack(v.identity);if(v.track>=0)v.instrument=k->slots[k->current].instruments[v.track];}else if(!v.preview)v.track=k->roleTrack(1,1);else if(v.track<0)v.track=k->roleTrack(0,0);if(v.track<0)continue;k->performance.emit(v.preview?9:8,v.track,float(v.velocity),v.value,v.instrument);k->trigger(v.preview?v.value:36,v.velocity,v.track,v.preview?-1:v.value,v.instrument,v.preview?0.65:1);if(v.touch&&!v.preview)k->stampTouch(v.touch,v.value);}k->read.store(rd,std::memory_order_release);}
         // Boundary-time input belongs to the newly adopted layout. Applying it
         // before adoption would create an old-index voice and then clear it.
         if(hub)hub->dueWithOrigin(hostTime+uint64_t(double(f)*hostPerSample),uint64_t(std::max(1.0,hostPerSample)),[&](const LGMIDIEvent &event,bool){if(!k->performance.replaying())k->midiEvent(event,true);});
@@ -1652,14 +2229,15 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
         if(k->pendingReleaseCount>0)k->flushReleases();   // 59 · release samples, after the voice loop
         k->dynamics(buses);
         k->fx.processBuses(buses,k->active);
-        float send=0;
+        float send=0,delayIn=0;
         for(int t=0;t<MaxTracks;t++){
             const float amp=k->eqChannels[t].process(buses[t])*k->smooth[t];
             if(k->panValue[t]!=k->smoothPan[t]){const float angle=(k->smoothPan[t]+1)*float(Pi/4);k->panLeft[t]=std::cos(angle);k->panRight[t]=std::sin(angle);k->panValue[t]=k->smoothPan[t];}
             left+=amp*k->panLeft[t];right+=amp*k->panRight[t];peak[t]=std::max(peak[t],std::abs(amp));
             send+=amp*k->reverbSend[t].load(std::memory_order_relaxed);
         }
-        if(k->audioCurrent>=0&&k->active&&k->current>=0){
+        if(!k->lanesClassic)k->lanesFrame(left,right,send,delayIn,ramp,audioPeak,f,frames);   // 60 · the strip path
+        else if(k->audioCurrent>=0&&k->active&&k->current>=0){
             const auto &a=k->audioSlots[size_t(k->audioCurrent)];
             if(a.count>0){
                 const double tick=k->position.load(std::memory_order_relaxed),secondsPerTick=60.0/(k->slots[k->current].bpm*960);
@@ -1683,6 +2261,7 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
                     const float amp=lanes[lane]*k->audioSmooth[size_t(lane)];
                     left+=amp*a.panLeft[size_t(lane)];right+=amp*a.panRight[size_t(lane)];
                     audioPeak[lane]=std::max(audioPeak[lane],std::abs(amp));
+                    k->lanePeakL[size_t(lane)]=std::max(k->lanePeakL[size_t(lane)],std::abs(amp*a.panLeft[size_t(lane)]));k->lanePeakR[size_t(lane)]=std::max(k->lanePeakR[size_t(lane)],std::abs(amp*a.panRight[size_t(lane)]));
                 }
             }
         }
@@ -1690,6 +2269,8 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
          if(room!=k->spaceSeen){if(room)room->reset();k->spaceSeen=room;}
          if(room){if(room->active(send))room->process(send,left,right);}
          else if(k->reverb.active(send))k->reverb.process(send,left,right);}
+        // 60 · the tempo delay the lanes send to, returned ahead of the master FX (untouched until used).
+        if(k->sendDelay.active(delayIn))k->sendDelay.process(delayIn,k->current>=0?k->slots[k->current].bpm:120,left,right);
         k->fx.process(left,right);
         left=k->eqChannels[Master].process(left);right=k->eqChannels[Master+1].process(right);
         if(k->glueActive||k->glueOn.load(std::memory_order_relaxed))k->glue(left,right);   // 58 · before the cue and the fader
@@ -1698,16 +2279,19 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
         if(k->layoutFadeRemaining>0){const float weight=float(k->layoutFadeRemaining)/float(k->layoutFadeTotal);left=left*(1-weight)+k->layoutFadeLeft*weight;right=right*(1-weight)+k->layoutFadeRight*weight;--k->layoutFadeRemaining;}
         if(k->limit(left,right))masterPeak=std::max(std::abs(left),std::abs(right));
         peak[Master]=std::max(peak[Master],masterPeak);
+        if(k->probe&&(k->probePos>=0||k->probeIndex<k->probe->repeats)){const float probe=k->probeSample();left+=probe;right+=probe;}   // 60 · latency probe
         l[f]=std::clamp(left,-0.98f,0.98f);r[f]=std::clamp(right,-0.98f,0.98f);k->lastLeft=l[f];k->lastRight=r[f];
         {const uint32_t w=k->scopeWrite.load(std::memory_order_relaxed);k->scope[w%LGKernel::ScopeSize]=0.5f*(l[f]+r[f]);k->scopeWrite.store(w+1,std::memory_order_release);}
         k->rendered++;k->performance.advance(k->active);
     }
     k->streamBlockEnd();
+    k->laneBlockEnd(frames);
     for(int t=0;t<Buses;t++)k->meters[t].store(std::max(peak[t],k->meters[t].load()*float(std::exp(-double(frames)/(k->sr*0.12)))));
     for(int lane=0;lane<MaxAudioLanes;lane++)k->audioMeters[size_t(lane)].store(std::max(audioPeak[lane],k->audioMeters[size_t(lane)].load()*float(std::exp(-double(frames)/(k->sr*0.12)))));
     {std::array<int,MaxTracks+1> counts{};for(const auto &voice:k->voices)if(voice.on){counts[MaxTracks]++;if(voice.track>=0&&voice.track<MaxTracks)counts[size_t(voice.track)]++;}
      for(int t=0;t<=MaxTracks;t++)k->voiceCounts[size_t(t)].store(counts[size_t(t)],std::memory_order_relaxed);}
     k->performance.publish();k->clock.store(k->rendered);k->playing.store(k->active?1:0);
+    k->measureLoad(renderBegin,frames);
 }
 double lg_tick(LGKernel*k){return k->position.load();}uint64_t lg_clock(LGKernel*k){return k->clock.load();}
 int lg_playing(LGKernel*k){return k->playing.load();}int lg_revision(LGKernel*k){return k->applied.load();}
@@ -1734,28 +2318,64 @@ LGAudioBuffer *lg_audio_create(const float *mono,int32_t frames,int32_t rate){
     buffer->rate=rate;return buffer;
 }
 void lg_audio_release(LGAudioBuffer *buffer){if(buffer&&buffer->references.fetch_sub(1,std::memory_order_acq_rel)==1)delete buffer;}
-int lg_audio_submit(LGKernel *k,const LGAudioClip *clips,LGAudioBuffer *const *buffers,int32_t count,const LGTrackMix *lanes,int32_t laneCount){
-    if(!k||count<0||count>MaxAudioClips||laneCount<0||laneCount>MaxAudioLanes||(count>0&&(!clips||!buffers))||(laneCount>0&&!lanes))return 0;
-    for(int32_t i=0;i<count;i++){
-        const auto &c=clips[i];
-        if(!buffers[i]||c.lane<0||c.lane>=laneCount||!std::isfinite(c.startTick)||!std::isfinite(c.endTick)||c.startTick<0||c.endTick<=c.startTick||c.endTick>491520
-           ||!std::isfinite(c.offsetSeconds)||c.offsetSeconds<0||!std::isfinite(c.gainDB)||c.gainDB< -60||c.gainDB>12
-           ||!std::isfinite(c.fadeInSeconds)||!std::isfinite(c.fadeOutSeconds)||c.fadeInSeconds<0||c.fadeOutSeconds<0)return 0;
+// 60 · One publication path for both entry points: validate everything, then fill a free slot.
+namespace {
+bool clipValid(const LGAudioClip2 &c,int32_t laneCount){
+    return c.lane>=0&&c.lane<laneCount&&std::isfinite(c.startTick)&&std::isfinite(c.endTick)&&c.startTick>=0&&c.endTick>c.startTick&&c.endTick<=491520
+        &&std::isfinite(c.offsetSeconds)&&c.offsetSeconds>=0&&std::isfinite(c.gainDB)&&c.gainDB>=-60&&c.gainDB<=12
+        &&std::isfinite(c.fadeInSeconds)&&std::isfinite(c.fadeOutSeconds)&&c.fadeInSeconds>=0&&c.fadeOutSeconds>=0
+        &&std::isfinite(c.pan)&&c.pan>=-1&&c.pan<=1&&(c.fadeShape==0||c.fadeShape==1)
+        &&std::isfinite(c.adtCents)&&c.adtCents>=0&&c.adtCents<=50&&std::isfinite(c.adtDelayMs)&&c.adtDelayMs>=0&&c.adtDelayMs<=60;
+}
+// ADT: three seeded sines of 0.3...1.2 Hz; the wander's slope never exceeds the requested detune.
+void designADT(AudioClipSlot &s,const LGAudioClip2 &c){
+    if(!(c.adtCents>0)&&!(c.adtDelayMs>0))return;
+    s.adt=true;
+    constexpr double slopes[3]={1,0.3,0.15};double excursion=0,bound=0;
+    for(int i=0;i<3;i++){
+        const double frequency=0.3+0.45*(spread(c.seed,11+uint64_t(i))+1),phase=Pi*(spread(c.seed,21+uint64_t(i))+1);
+        s.adtFrequency[size_t(i)]=frequency;s.adtPhase[size_t(i)]=phase;s.adtWeight[size_t(i)]=slopes[i]/(2*Pi*frequency);
+        excursion+=s.adtWeight[size_t(i)];bound+=slopes[i];
     }
-    for(int32_t i=0;i<laneCount;i++)if(!std::isfinite(lanes[i].gainDB)||!std::isfinite(lanes[i].pan)||lanes[i].pan< -1||lanes[i].pan>1)return 0;
+    // cents = 1200 / ln 2 * |d delay / dt|, and |d delay / dt| <= amount * bound.
+    s.adtAmount=double(c.adtCents)*0.69314718055994531/1200/bound;
+    const double swing=s.adtAmount*excursion;
+    s.adtBase=std::max(double(c.adtDelayMs)/1000,swing+0.001);
+    s.adtMaxSeconds=s.adtBase+swing;
+}
+int publishAudio(LGKernel *k,const LGAudioClip2 *clips,LGAudioBuffer *const *buffers,LGTakeFile *const *takes,int32_t count,const LGAudioLane *lanes,int32_t laneCount){
+    if(!k||count<0||count>MaxAudioClips||laneCount<0||laneCount>MaxAudioLanes||(count>0&&!clips)||(laneCount>0&&!lanes))return 0;
+    for(int32_t i=0;i<count;i++){
+        LGAudioBuffer *buffer=buffers?buffers[i]:nullptr;LGTakeFile *take=takes?takes[i]:nullptr;
+        if((buffer==nullptr)==(take==nullptr)||!clipValid(clips[i],laneCount))return 0;
+    }
+    for(int32_t i=0;i<laneCount;i++)if(!grilla::laneValid(lanes[i]))return 0;
     for(auto &slot:k->audioSlots){
         int expected=0;if(!slot.state.compare_exchange_strong(expected,1)){expected=2;if(!slot.state.compare_exchange_strong(expected,1))continue;}
         slot.release();
-        for(int32_t i=0;i<count;i++){
-            buffers[i]->references.fetch_add(1,std::memory_order_relaxed);
-            slot.clips[size_t(i)]={clips[i],buffers[i],std::pow(10.f,std::clamp(clips[i].gainDB,-60.f,12.f)/20)};
-        }
-        slot.count=count;slot.laneCount=laneCount;
         for(int32_t i=0;i<laneCount;i++){
+            slot.designs[size_t(i)]=grilla::designStrip(lanes[i],k->sr);
             slot.gain[size_t(i)]=mixGain(lanes[i].gainDB,lanes[i].audible);
             const float angle=(std::clamp(lanes[i].pan,-1.f,1.f)+1)*float(Pi/4);
             slot.panLeft[size_t(i)]=std::cos(angle);slot.panRight[size_t(i)]=std::sin(angle);
         }
+        slot.takeCount=0;
+        for(int32_t i=0;i<count;i++){
+            const auto &c=clips[i];auto &s=slot.clips[size_t(i)];
+            s=AudioClipSlot{};
+            s.clip={c.lane,c.startTick,c.endTick,c.offsetSeconds,c.gainDB,c.fadeInSeconds,c.fadeOutSeconds};
+            s.gain=std::pow(10.f,std::clamp(c.gainDB,-60.f,12.f)/20);
+            if(LGAudioBuffer *buffer=buffers?buffers[i]:nullptr){buffer->references.fetch_add(1,std::memory_order_relaxed);s.buffer=buffer;s.rate=buffer->rate;s.frames=int64_t(buffer->samples.size());s.channels=1;}
+            else{LGTakeFile *take=takes[i];take->references.fetch_add(1,std::memory_order_relaxed);s.take=take;s.rate=take->info.rate;s.frames=take->info.frames;s.channels=take->info.channels;slot.takeClips[size_t(slot.takeCount++)]=int16_t(i);}
+            s.fadeShape=c.fadeShape;
+            // A stereo lane places a mono source with the clip's pan (equal power) and balances a stereo one.
+            if(s.channels==2){s.panLeft=std::min(1.f,1-c.pan);s.panRight=std::min(1.f,1+c.pan);}
+            else{const float angle=(c.pan+1)*float(Pi/4);s.panLeft=std::cos(angle);s.panRight=std::sin(angle);}
+            designADT(s,c);
+            if(s.take||c.pan!=0||c.fadeShape!=0||s.adt)slot.designs[size_t(c.lane)].modern=true;
+        }
+        slot.count=count;slot.laneCount=laneCount;
+        slot.modern=false;for(int32_t i=0;i<laneCount;i++)if(slot.designs[size_t(i)].modern)slot.modern=true;
         slot.sequence=k->audioSerial.fetch_add(1)+1;
         slot.state.store(2,std::memory_order_release);
         // Layouts the audio thread has given back free their takes here, off the audio thread.
@@ -1763,6 +2383,15 @@ int lg_audio_submit(LGKernel *k,const LGAudioClip *clips,LGAudioBuffer *const *b
         return 1;
     }
     return 0;
+}
+}
+int lg_audio_submit(LGKernel *k,const LGAudioClip *clips,LGAudioBuffer *const *buffers,int32_t count,const LGTrackMix *lanes,int32_t laneCount){
+    if(!k||count<0||count>MaxAudioClips||laneCount<0||laneCount>MaxAudioLanes||(count>0&&(!clips||!buffers))||(laneCount>0&&!lanes))return 0;
+    std::vector<LGAudioClip2> wide;std::vector<LGAudioLane> strips;
+    try{wide.resize(size_t(count));strips.resize(size_t(laneCount));}catch(...){return 0;}
+    for(int32_t i=0;i<count;i++){const auto &c=clips[i];auto &w=wide[size_t(i)];w.lane=c.lane;w.startTick=c.startTick;w.endTick=c.endTick;w.offsetSeconds=c.offsetSeconds;w.gainDB=c.gainDB;w.fadeInSeconds=c.fadeInSeconds;w.fadeOutSeconds=c.fadeOutSeconds;}
+    for(int32_t i=0;i<laneCount;i++){strips[size_t(i)].gainDB=lanes[i].gainDB;strips[size_t(i)].pan=lanes[i].pan;strips[size_t(i)].audible=lanes[i].audible;}
+    return publishAudio(k,wide.data(),buffers,nullptr,count,strips.data(),laneCount);
 }
 float lg_audio_meter(LGKernel *k,int lane){return k&&lane>=0&&lane<MaxAudioLanes?k->audioMeters[size_t(lane)].load():0;}
 // 58 · Sound realism: per-track feel, the glue compressor and LGS2 banks (control thread).
@@ -1992,7 +2621,8 @@ int lg_sample_attach_stream(LGSampleBank *bank,LGStreamFile *file){
 // 59 · Streams (GrillaStream.h): the engine is created and published once, before rendering.
 int lg_stream_config(LGKernel *k,int maxStreams,int ringFrames,int chunkFrames){
     if(!k)return 0;
-    if(k->streamOwner)return k->streamOwner->configure(maxStreams,ringFrames,chunkFrames)?1:0;
+    // 60: an engine lg_take_stream_config created takes its instrument slots only before it starts.
+    if(k->streamOwner)return (k->streamOwner->slotCount==0&&k->streamOwner->started())?0:k->streamOwner->configure(maxStreams,ringFrames,chunkFrames)?1:0;
     std::unique_ptr<grilla::StreamEngine> engine;
     try{engine=std::make_unique<grilla::StreamEngine>();}catch(...){return 0;}
     if(!engine->configure(maxStreams,ringFrames,chunkFrames))return 0;
@@ -2086,42 +2716,258 @@ int lg_note_curves(LGKernel *k,const LGNoteCurve *curves,int count,const LGCurve
     return 0;
 }
 
-// 60 · Step-0 contract (GrillaKernel.h): stubs until group K replaces them. They change nothing.
-// lg_audio_submit2 accepts exactly the layouts the 54 path plays (buffers only, every 60 field zero)
-// and hands them to lg_audio_submit, so callers can move to it now; lg_pad_at triggers like lg_pad
-// and stamps nothing yet; everything else answers 0 ("not available") and leaves the kernel alone.
-namespace {
-bool laneIs54(const LGAudioLane &lane){
-    if(lane.stereo!=0||lane.highPassHz!=0||lane.deessMaxDB!=0||lane.compRatio>1||lane.saturation!=0||lane.sendRoom!=0||lane.sendDelay!=0)return false;
-    for(const auto &band:lane.eq)if(band.kind!=0)return false;
-    return true;
-}
-}
+// 60 · Audio tracks 2.0, take streams, monitor ring, live tune and vocoder slots, latency lab (group K).
 int lg_audio_submit2(LGKernel *k,const LGAudioClip2 *clips,LGAudioBuffer *const *buffers,LGTakeFile *const *takes,int32_t count,const LGAudioLane *lanes,int32_t laneCount){
-    if(!k||count<0||count>MaxAudioClips||laneCount<0||laneCount>MaxAudioLanes||(count>0&&(!clips||!buffers))||(laneCount>0&&!lanes))return 0;
-    std::vector<LGAudioClip> plain;std::vector<LGTrackMix> mixes;
-    try{plain.reserve(size_t(count));mixes.reserve(size_t(laneCount));}catch(...){return 0;}
-    for(int32_t i=0;i<count;i++){
-        const auto &c=clips[i];
-        if((takes&&takes[i])||!buffers[i]||c.pan!=0||c.fadeShape!=0||c.adtCents!=0||c.adtDelayMs!=0)return 0;
-        plain.push_back({c.lane,c.startTick,c.endTick,c.offsetSeconds,c.gainDB,c.fadeInSeconds,c.fadeOutSeconds});
-    }
-    for(int32_t i=0;i<laneCount;i++){if(!laneIs54(lanes[i]))return 0;mixes.push_back({lanes[i].gainDB,lanes[i].pan,lanes[i].audible});}
-    return lg_audio_submit(k,plain.data(),buffers,count,mixes.data(),laneCount);
+    return publishAudio(k,clips,buffers,takes,count,lanes,laneCount);
 }
-int lg_send_delay(LGKernel*,int,float,float){return 0;}
-int lg_audio_lane_meter(LGKernel*,int,LGLaneMeter *out){if(out)*out={};return 0;}
-int lg_monitor_config(LGKernel*,int,int){return 0;}
-uint32_t lg_monitor_push(LGKernel*,const float *const*,uint32_t,uint32_t,uint64_t){return 0;}
-int lg_monitor_route(LGKernel*,const LGMonitorRoute*){return 0;}
-int lg_monitor_stats(LGKernel*,LGMonitorStats *out){if(out)*out={};return 0;}
-int lg_audio_tune(LGKernel*,int,const LGLiveTune*){return 0;}
-int lg_tune_chords(LGKernel*,const LGTuneChord*,int,int){return 0;}
-int lg_tune_latency(LGKernel*,int){return 0;}
-int lg_latency_probe(LGKernel*,int,float,int,int){return 0;}
-int lg_latency_probe_read(LGKernel*,LGProbeStamps *out){if(out)*out={};return 0;}
-int lg_probe_signal(int,double,float*,int){return 0;}
-int lg_pad_at(LGKernel *k,int pad,int velocity,uint64_t){return k?lg_pad(k,pad,velocity):0;}
-int lg_touch_stamps(LGKernel*,LGTouchStamp*,int){return 0;}
-int lg_render_load(LGKernel*,LGRenderLoad *out,int){if(out)*out={};return 0;}
-int lg_low_latency(LGKernel*,int){return 0;}
+int lg_send_delay(LGKernel *k,int division,float feedback,float highCutHz){
+    if(!k||(division!=0&&division!=1)||!std::isfinite(feedback)||feedback<0||feedback>0.7f||!std::isfinite(highCutHz)||highCutHz<200||highCutHz>20000)return 0;
+    k->delayDivision.store(division,std::memory_order_relaxed);k->delayFeedback.store(feedback,std::memory_order_relaxed);k->delayHighCut.store(highCutHz,std::memory_order_relaxed);
+    k->delaySerial.fetch_add(1,std::memory_order_release);
+    return 1;
+}
+int lg_audio_lane_meter(LGKernel *k,int lane,LGLaneMeter *out){
+    if(!out)return 0;
+    *out={};
+    if(!k||lane<0||lane>=MaxAudioLanes)return 0;
+    const auto &m=k->laneMeters[size_t(lane)];
+    out->peakL=m.peakL.load(std::memory_order_relaxed);out->peakR=m.peakR.load(std::memory_order_relaxed);
+    out->compGainDB=m.comp.load(std::memory_order_relaxed);out->deessGainDB=m.deess.load(std::memory_order_relaxed);
+    return 1;
+}
+int lg_monitor_config(LGKernel *k,int channels,int ringFrames){
+    if(!k||(channels!=1&&channels!=2)||ringFrames<1024||ringFrames>65536||(ringFrames&(ringFrames-1))!=0)return 0;
+    if(auto *ring=k->monitorRing.load(std::memory_order_acquire);ring&&ring->channels==channels&&int(ring->frames)==ringFrames)return 1;
+    std::unique_ptr<MonitorRing> ring;
+    try{
+        ring=std::make_unique<MonitorRing>();
+        ring->data.reset(new float[size_t(ringFrames)*size_t(channels)]());
+        k->monitorRetired.reserve(k->monitorRetired.size()+1);
+    }catch(...){return 0;}
+    ring->channels=channels;ring->frames=uint32_t(ringFrames);ring->mask=uint32_t(ringFrames-1);
+    // An older ring stays alive until the kernel goes (a render may still be reading it).
+    if(k->monitorOwner)k->monitorRetired.push_back(std::move(k->monitorOwner));
+    k->monitorOwner=std::move(ring);
+    k->monitorRing.store(k->monitorOwner.get(),std::memory_order_release);
+    return 1;
+}
+uint32_t lg_monitor_push(LGKernel *k,const float *const *channels,uint32_t channelCount,uint32_t frames,uint64_t hostTime){
+    if(!k||!channels||channelCount==0||channelCount>32||frames==0||frames>65536)return 0;
+    auto *ring=k->monitorRing.load(std::memory_order_acquire);
+    if(!ring)return 0;
+    const uint32_t used=std::min<uint32_t>(channelCount,2);
+    for(uint32_t c=0;c<used;c++)if(!channels[c])return 0;
+    const uint32_t count=std::min(frames,ring->frames),skip=frames-count;
+    const uint64_t written=ring->written.load(std::memory_order_relaxed);
+    float *data=ring->data.get();const int stride=ring->channels;
+    for(uint32_t i=0;i<count;i++){
+        float *out=data+size_t((written+i)&ring->mask)*size_t(stride);
+        for(int c=0;c<stride;c++){const float value=channels[std::min<uint32_t>(uint32_t(c),used-1)][skip+i];out[c]=std::isfinite(value)?value:0.f;}
+    }
+    const uint32_t sequence=ring->pushSequence.load(std::memory_order_relaxed);
+    ring->pushSequence.store(sequence+1,std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+    ring->pushHost.store(hostTime,std::memory_order_relaxed);ring->pushFrame.store(written-skip,std::memory_order_relaxed);
+    ring->pushSequence.store(sequence+2,std::memory_order_release);
+    ring->written.store(written+count,std::memory_order_release);
+    return count;
+}
+int lg_monitor_route(LGKernel *k,const LGMonitorRoute *route){
+    if(!k)return 0;
+    LGMonitorRoute value{};
+    if(route){
+        value=*route;
+        if((value.enabled!=0&&value.enabled!=1)||value.lane<0||value.lane>=MaxAudioLanes||!std::isfinite(value.gainDB)||value.gainDB<-60||value.gainDB>12
+           ||value.punchIn<-1||value.punchIn>491520||value.punchOut<-1||value.punchOut>491520||(value.punchIn>=0&&value.punchOut>=0&&value.punchOut<=value.punchIn)
+           ||!std::isfinite(value.crossfadeMs)||value.crossfadeMs<0.5f||value.crossfadeMs>100||(value.hearLane!=0&&value.hearLane!=1))return 0;
+        if(value.punchIn<0)value.punchOut=-1;
+    }else{value.punchIn=value.punchOut=-1;value.crossfadeMs=10;}
+    int index=-1;auto *slot=k->routeStaged.begin(index);
+    if(!slot)return 0;
+    *slot=value;k->routeStaged.publish(index);
+    return 1;
+}
+int lg_monitor_stats(LGKernel *k,LGMonitorStats *out){
+    if(!out)return 0;
+    *out={};
+    if(!k)return 0;
+    out->cushionFrames=k->monitorCushionOut.load(std::memory_order_relaxed);out->underruns=k->monitorUnderruns.load(std::memory_order_relaxed);
+    out->overruns=k->monitorOverruns.load(std::memory_order_relaxed);out->latencyMs=k->monitorLatency.load(std::memory_order_relaxed);
+    return 1;
+}
+int lg_audio_tune(LGKernel *k,int lane,const LGLiveTune *tune){
+    if(!k||lane<0||lane>=MaxAudioLanes)return 0;
+    LGLiveTune value{};
+    if(tune){
+        value=*tune;
+        const auto finite=[](float v){return std::isfinite(v);};
+        if((value.enabled!=0&&value.enabled!=1)||(value.applyOnPlayback!=0&&value.applyOnPlayback!=1)||(value.applyOnMonitor!=0&&value.applyOnMonitor!=1)
+           ||value.pitchClassMask<0||value.pitchClassMask>4095||(value.followChords!=0&&value.followChords!=1))return 0;
+        // The ranges of LiveTune.hpp: retune 0...2000 ms (< 1 robot), minHz 0 (100) or 50...400, maxHz 0
+        // (1000) or above minHz up to 1600, referenceHz 0 (440) or 400...480.
+        if(value.enabled&&(!finite(value.retuneMs)||value.retuneMs<0||value.retuneMs>2000||!finite(value.keepVibrato)||value.keepVibrato<0||value.keepVibrato>1
+           ||!finite(value.minHz)||(value.minHz!=0&&(value.minHz<50||value.minHz>400))||!finite(value.maxHz)||(value.maxHz!=0&&(value.maxHz<=value.minHz||value.maxHz>1600))
+           ||!finite(value.formantSemitones)||value.formantSemitones<-12||value.formantSemitones>12||!finite(value.mix)||value.mix<0||value.mix>1
+           ||!finite(value.referenceHz)||(value.referenceHz!=0&&(value.referenceHz<400||value.referenceHz>480))))return 0;
+#if GRILLA_LIVE_TUNE
+        if(value.enabled&&!k->tuneOwners[size_t(lane)]){
+            // The insert's memory (about 0.45 MB) is allocated here, once per lane, never on the audio thread.
+            std::unique_ptr<lgtune::LiveTune> insert;
+            try{insert=std::make_unique<lgtune::LiveTune>();}catch(...){return 0;}
+            if(!insert->init(k->sr,2))return 0;
+            k->tuneOwners[size_t(lane)]=std::move(insert);
+            k->tuneInserts[size_t(lane)].store(k->tuneOwners[size_t(lane)].get(),std::memory_order_release);
+        }
+#else
+        if(value.enabled)return 0;
+#endif
+    }
+    int index=-1;auto *slot=k->tuneStaged[size_t(lane)].begin(index);
+    if(!slot)return 0;
+    *slot=value;k->tuneStaged[size_t(lane)].publish(index);
+    k->tuneControl[size_t(lane)]=value;
+    return 1;
+}
+int lg_tune_chords(LGKernel *k,const LGTuneChord *chords,int count,int revision){
+    if(!k||count<0||count>MaxTuneChords||(count>0&&!chords)||revision<0)return 0;
+    for(int i=0;i<count;i++){
+        const auto &c=chords[i];
+        if(c.tick<0||c.tick>491520||c.duration<=0||c.pitchClassMask<0||c.pitchClassMask>4095||(i>0&&c.tick<chords[i-1].tick))return 0;
+    }
+    for(int attempt=0;attempt<8;attempt++){
+        TuneChordSlot *chosen=nullptr;
+        for(auto &slot:k->chordSlots){int expected=0;if(slot.state.compare_exchange_strong(expected,1,std::memory_order_acq_rel)){chosen=&slot;break;}}
+        if(!chosen){
+            TuneChordSlot *oldest=nullptr;
+            for(auto &slot:k->chordSlots)if(slot.state.load(std::memory_order_acquire)==2&&(!oldest||slot.revision<oldest->revision))oldest=&slot;
+            int expected=2;
+            if(oldest&&oldest->state.compare_exchange_strong(expected,1,std::memory_order_acq_rel))chosen=oldest;
+        }
+        if(!chosen)continue;
+        std::copy(chords,chords+count,chosen->chords.begin());
+        chosen->count=count;chosen->revision=revision;chosen->serial=k->chordSerial.fetch_add(1,std::memory_order_relaxed)+1;
+        chosen->state.store(2,std::memory_order_release);
+        return 1;
+    }
+    return 0;
+}
+int lg_tune_latency(LGKernel *k,int lane){
+    if(!k||lane<0||lane>=MaxAudioLanes||!k->tuneControl[size_t(lane)].enabled)return 0;
+#if GRILLA_LIVE_TUNE
+    return lgtune::latencyFrames(k->sr,k->tuneControl[size_t(lane)].minHz);
+#else
+    return 0;
+#endif
+}
+int lg_audio_vocoder(LGKernel *k,int lane,const LGVocoder *vocoder){
+    if(!k||lane<0||lane>=MaxAudioLanes||(vocoder&&!grilla::vocoderValid(*vocoder)))return 0;
+    int index=-1;auto *slot=k->vocoderStaged[size_t(lane)].begin(index);
+    if(!slot)return 0;
+    LGVocoder off{};
+    grilla::vocoderDesign(vocoder?*vocoder:off,k->sr,*slot);
+    k->vocoderStaged[size_t(lane)].publish(index);
+    return 1;
+}
+namespace {
+int probeLength(int kind,double rate){return kind==LG_PROBE_CHIRP?int(std::lround(0.04*rate)):std::max(3,int(std::lround(0.001*rate))|1);}
+void probeWrite(int kind,double rate,float *out,int frames){
+    if(kind==LG_PROBE_CHIRP){
+        const double seconds=double(frames)/rate,low=200,high=8000,k=std::log(high/low),edge=0.005*rate;
+        for(int i=0;i<frames;i++){
+            const double t=double(i)/rate,phase=2*Pi*low*seconds/k*(std::exp(t/seconds*k)-1);
+            double gain=1;
+            if(i<edge)gain=0.5-0.5*std::cos(Pi*i/edge);
+            else if(frames-1-i<edge)gain=0.5-0.5*std::cos(Pi*(frames-1-i)/edge);
+            out[i]=float(std::sin(phase)*gain);
+        }
+    }else for(int i=0;i<frames;i++){const double s=std::sin(Pi*i/(frames-1));out[i]=float(s*s);}
+}
+}
+int lg_probe_signal(int kind,double rate,float *out,int capacity){
+    if((kind!=LG_PROBE_CHIRP&&kind!=LG_PROBE_CLICK)||!std::isfinite(rate)||rate<8000||rate>192000)return 0;
+    const int frames=probeLength(kind,rate);
+    if(!out)return frames;
+    if(capacity<frames)return 0;
+    probeWrite(kind,rate,out,frames);
+    return frames;
+}
+int lg_latency_probe(LGKernel *k,int kind,float levelDB,int repeats,int intervalFrames){
+    if(!k||(kind!=LG_PROBE_CHIRP&&kind!=LG_PROBE_CLICK)||!std::isfinite(levelDB)||levelDB<-60||levelDB>0||repeats<0||repeats>32)return 0;
+    const int frames=probeLength(kind,k->sr);
+    if(frames>ProbeMaxFrames||(repeats>0&&(intervalFrames<frames||intervalFrames>int(k->sr*10))))return 0;
+    int index=-1;auto *slot=k->probeStaged.begin(index);
+    if(!slot)return 0;
+    slot->kind=kind;slot->repeats=repeats;slot->interval=intervalFrames;slot->length=frames;slot->level=std::pow(10.f,levelDB/20);
+    probeWrite(kind,k->sr,slot->signal.data(),frames);
+    k->probeCount.store(repeats,std::memory_order_relaxed);k->probeDone.store(0,std::memory_order_relaxed);
+    k->probeStaged.publish(index);
+    return 1;
+}
+int lg_latency_probe_read(LGKernel *k,LGProbeStamps *out){
+    if(!out)return 0;
+    *out={};
+    if(!k)return 0;
+    out->count=k->probeCount.load(std::memory_order_relaxed);
+    const int done=std::min(32,k->probeDone.load(std::memory_order_acquire));
+    out->done=done;
+    for(int i=0;i<done;i++){out->frame[i]=k->probeFrameStamps[size_t(i)].load(std::memory_order_relaxed);out->hostTime[i]=k->probeHostStamps[size_t(i)].load(std::memory_order_relaxed);}
+    return 1;
+}
+int lg_pad_at(LGKernel *k,int pad,int velocity,uint64_t touchHostTime){
+    if(!k||pad<0||pad>15)return 0;
+    Input input{pad,std::clamp(velocity,1,127),1,1,false};input.touch=touchHostTime;
+    return enqueue(k,input);
+}
+int lg_touch_stamps(LGKernel *k,LGTouchStamp *out,int capacity){
+    if(!k||!out||capacity<=0)return 0;
+    const uint32_t written=k->touchWrite.load(std::memory_order_acquire);
+    const int count=int(std::min<uint32_t>(std::min<uint32_t>(written,64),uint32_t(capacity)));
+    for(int i=0;i<count;i++){
+        const size_t at=(written-1-uint32_t(i))%64;
+        out[i]={k->touchTouch[at].load(std::memory_order_relaxed),k->touchTrigger[at].load(std::memory_order_relaxed),k->touchFrame[at].load(std::memory_order_relaxed),k->touchPad[at].load(std::memory_order_relaxed)};
+    }
+    return count;
+}
+int lg_render_load(LGKernel *k,LGRenderLoad *out,int reset){
+    if(!out)return 0;
+    *out={};
+    if(!k||(reset!=0&&reset!=1))return 0;
+    out->blocks=k->loadBlocks.load(std::memory_order_relaxed);out->overBudget=k->loadOver.load(std::memory_order_relaxed);out->nearMiss=k->loadNear.load(std::memory_order_relaxed);
+    out->worstRatio=k->loadWorst.load(std::memory_order_relaxed);out->meanRatio=k->loadMean.load(std::memory_order_relaxed);out->lastFrames=k->loadFrames.load(std::memory_order_relaxed);
+    if(reset){
+        k->loadReset.store(1,std::memory_order_release);
+        k->loadBlocks.store(0,std::memory_order_relaxed);k->loadOver.store(0,std::memory_order_relaxed);k->loadNear.store(0,std::memory_order_relaxed);
+        k->loadWorst.store(0,std::memory_order_relaxed);k->loadMean.store(0,std::memory_order_relaxed);
+    }
+    return 1;
+}
+int lg_low_latency(LGKernel *k,int enabled){
+    if(!k||(enabled!=0&&enabled!=1))return 0;
+    k->lowLatency.store(enabled,std::memory_order_relaxed);
+    if(auto *e=k->streams.load(std::memory_order_acquire))e->fastPoll.store(enabled,std::memory_order_relaxed);
+    return 1;
+}
+// Take streams in the stream engine (created here when lg_stream_config was not called).
+int lg_take_stream_config(LGKernel *k,int slots,int ringFrames,int chunkFrames){
+    if(!k)return 0;
+    if(!k->streamOwner){
+        std::unique_ptr<grilla::StreamEngine> engine;
+        try{engine=std::make_unique<grilla::StreamEngine>();}catch(...){return 0;}
+        if(!engine->configureTakes(slots,ringFrames,chunkFrames))return 0;
+        engine->fastPoll.store(k->lowLatency.load(std::memory_order_relaxed),std::memory_order_relaxed);
+        k->streamOwner=std::move(engine);
+        k->streams.store(k->streamOwner.get(),std::memory_order_release);
+        return 1;
+    }
+    return k->streamOwner->configureTakes(slots,ringFrames,chunkFrames)?1:0;
+}
+int lg_take_stream_stats(LGKernel *k,LGTakeStreamStats *stats){
+    if(!k||!stats)return 0;
+    *stats=LGTakeStreamStats{};
+    const auto *e=k->streams.load(std::memory_order_acquire);
+    if(!e)return 1;
+    stats->underruns=e->takeUnderruns.load(std::memory_order_relaxed);stats->requests=e->takeRequests.load(std::memory_order_relaxed);
+    stats->bytesRead=e->takeBytes.load(std::memory_order_relaxed);stats->primeWaits=e->primeWaits.load(std::memory_order_relaxed);
+    stats->primeLate=e->primeLate.load(std::memory_order_relaxed);stats->active=e->takeActive.load(std::memory_order_relaxed);stats->peak=e->takePeak.load(std::memory_order_relaxed);
+    return 1;
+}
