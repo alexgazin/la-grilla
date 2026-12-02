@@ -418,8 +418,10 @@ final class Build57AIUITests: XCTestCase {
         sheetReveal(copy, anchor: "publish.description", in: app)
         copy.tap()
         // A tap that lands while the sheet is still settling after the scroll only stops it.
-        if !any(app, "publish.copied").waitForExistence(timeout: 3) { copy.tap() }
-        XCTAssertTrue(any(app, "publish.copied").waitForExistence(timeout: 5), "Copying is confirmed on the sheet")
+        // The badge shows for 2.5 s: assert on the wait that saw it (a second wait could miss it).
+        var confirmed = any(app, "publish.copied").waitForExistence(timeout: 3)
+        if !confirmed { copy.tap(); confirmed = any(app, "publish.copied").waitForExistence(timeout: 5) }
+        XCTAssertTrue(confirmed, "Copying is confirmed on the sheet")
         XCTAssertTrue(app.buttons["publish.send"].exists, "Share… hands the text to the share sheet")
         shoot("57ai-publish")
         let rename = app.switches["publish.rename"]
