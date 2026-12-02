@@ -91,6 +91,12 @@ final class Build58StudioUITests: XCTestCase {
         XCTAssertTrue(little.exists && little.isSelected, "The room shown is the song's genre room (A little without a genre)")
         XCTAssertFalse(app.buttons["studio-mix.undo"].isEnabled, "Opening the sheet changes nothing")
         shoot("58-studio-offer")
+        // 58: the sheet sits on the system glass; its toolbar Done is found by identifier, wherever the
+        // glass toolbar groups it.
+        let done = app.buttons["studio-mix.done"]
+        XCTAssertTrue(done.exists && done.isHittable, "Done is in the sheet's toolbar")
+        done.tap()
+        XCTAssertTrue(eventually { !self.any(app, "studio-mix.toggle").exists }, "Done closes the studio mix")
     }
 
     @MainActor func testTheSwitchAndARoomAreOneUndoEach() {

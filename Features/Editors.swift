@@ -66,8 +66,9 @@ struct ChordEditor: View {
             ChordLengthChips(duration:$duration,limit:max(240,(session.project.patterns.first(where:{$0.id==selection.patternID})?.length ?? barTicks)-selection.tick))
             Stepper("Duration: \(duration/240) sixteenths",value:$duration,in:240...max(240,(session.project.patterns.first(where:{$0.id==selection.patternID})?.length ?? barTicks)-selection.tick),step:240).accessibilityIdentifier("chord.duration")
         }.animation(Luz.Motion.snap,value:error).padding(22)}.background(Color.panel)
-            .safeAreaInset(edge:.bottom,spacing:0){
-                chordActions.padding(.horizontal,22).padding(.vertical,12).background(Color.panel)
+            // 58: Preview and Apply float on a bar without its own fill; only the buttons are glass.
+            .safeAreaBar(edge:.bottom,spacing:0){
+                chordActions.padding(.horizontal,22).padding(.vertical,8)
             }
             .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}}
                 ToolbarItem(placement:.primaryAction){moreMenu}}}
@@ -96,7 +97,12 @@ struct ChordEditor: View {
             .accessibilityIdentifier("chord.more")
     }
     private var chordActions:some View {
-        HStack{Button{preview()}label:{Label("Preview",systemImage:"speaker.wave.2")}.buttonStyle(StudioActionStyle(color:.harmony,prominent:false)).accessibilityIdentifier("chord.preview");Button{apply();Luz.Haptics.success()}label:{Text("Apply")}.buttonStyle(StudioActionStyle(color:.harmony)).accessibilityIdentifier("chord.apply")}
+        HStack{
+            Button{preview()}label:{Label("Preview",systemImage:"speaker.wave.2").glassActionLabel(prominent:false)}
+                .sheetGlassAction().accessibilityIdentifier("chord.preview")
+            Button{apply();Luz.Haptics.success()}label:{Text("Apply").glassActionLabel(prominent:true)}
+                .sheetGlassAction(prominent:true).accessibilityIdentifier("chord.apply")
+        }
     }
     private var octaveLabel:String {
         let value:Int

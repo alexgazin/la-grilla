@@ -115,20 +115,8 @@ struct SoundBankView: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search: 808, warm keys, бас…")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .safeAreaInset(edge: .bottom) {
-                VStack(alignment: .leading, spacing: 10) {
-                    if let error { Label(error, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(Color.record) }
-                    Button {
-                        if let selection { apply(selection, bank: bank) }
-                    } label: {
-                        if applying { ProgressView("Preparing instrument…").frame(maxWidth: .infinity) }
-                        else { Text("Use instrument").frame(maxWidth: .infinity) }
-                    }
-                    .buttonStyle(StudioActionStyle())
-                    .disabled(selection == nil || importing || applying)
-                    .accessibilityIdentifier("sound-bank.apply")
-                }.padding(16).background(Color.ink)
-            }
+            // 58: the one lime action floats on a bar without its own fill.
+            .safeAreaBar(edge: .bottom) { applyBar }
         }
         .tint(.mint)
         .task { await refreshBanks() }
@@ -148,6 +136,24 @@ struct SoundBankView: View {
         }
         .onChange(of: scenePhase) { _, phase in if phase != .active { stopAudition() } }
         .onDisappear { stopAudition(); applyTask?.cancel() }
+    }
+
+    private var applyBar: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let error { Label(error, systemImage: "exclamationmark.circle").font(.caption).foregroundStyle(Color.record) }
+            Button {
+                if let selection { apply(selection, bank: bank) }
+            } label: {
+                Group {
+                    if applying { ProgressView("Preparing instrument…") } else { Text("Use instrument") }
+                }
+                .glassActionLabel(prominent: true)
+            }
+            .sheetGlassAction(prominent: true)
+            .disabled(selection == nil || importing || applying)
+            .accessibilityIdentifier("sound-bank.apply")
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
     }
 
     /// 58: one section of factory instruments; recordings explain their velocity layers below.

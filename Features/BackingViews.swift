@@ -47,6 +47,8 @@ struct BackingSheet: View {
                         .disabled(!session.history.canUndo).accessibilityLabel("Undo").accessibilityIdentifier("backing.undo")
                 }
                 ToolbarItem(placement: .topBarTrailing) { listenButton }
+                // 58: Listen and Done are two glass groups; Done keeps its identifier for UI tests.
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("backing.done") }
             }
         }

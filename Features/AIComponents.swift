@@ -148,10 +148,11 @@ struct AIRunControls: View {
         }
     }
 
+    /// 58: the request block floats on glass; Make is the lime action until a preview is shown.
     private func makeBlock(_ action: @escaping () -> Void, title: LocalizedStringKey) -> some View {
         VStack(spacing: StudioMetrics.micro) {
-            Button(action: action) { Label(title, systemImage: makeSymbol) }
-                .buttonStyle(StudioActionStyle(prominent: !previewShown))
+            Button(action: action) { Label(title, systemImage: makeSymbol).glassActionLabel(prominent: !previewShown) }
+                .sheetGlassAction(prominent: !previewShown)
                 .disabled(disabled)
                 .accessibilityIdentifier(makeIdentifier ?? "\(prefix).make")
             AICostCaption(text: makeCost ?? AICost.free, note: makeNote)
@@ -161,8 +162,8 @@ struct AIRunControls: View {
     private func claudeBlock(_ action: @escaping () -> Void) -> some View {
         let connect = NSLocalizedString("Connect Claude: add your key or the server", comment: "AI cost")
         return VStack(spacing: StudioMetrics.micro) {
-            Button(action: action) { Label(claudeTitle, systemImage: "sparkles") }
-                .buttonStyle(StudioActionStyle(prominent: false))
+            Button(action: action) { Label(claudeTitle, systemImage: "sparkles").glassActionLabel(prominent: false) }
+                .sheetGlassAction()
                 .disabled(disabled)
                 .accessibilityIdentifier("\(prefix).claude")
             AICostCaption(text: estimate ?? claudeFallback ?? connect, note: claudeNote)
@@ -301,6 +302,9 @@ struct AIResultPanel: View {
     /// Plays a variant over the bars it changes (default: the part being worked on). Called to
     /// start or switch playback, never to stop it.
     var listen: ((AIVariant) -> Void)? = nil
+    /// 58: the selected variant's lime fill slides to the chip chosen next (plan §3a).
+    @Namespace private var chipPuck
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         switch request.phase {
@@ -311,7 +315,15 @@ struct AIResultPanel: View {
         }
     }
 
+    /// 58: the result stays a solid card, legible over any sheet; Listen and Apply float on glass under it.
     private func previewView(_ preview: AIPreviewModel) -> some View {
+        VStack(alignment: .leading, spacing: StudioMetrics.compact) {
+            resultCard(preview)
+            buttons(preview)
+        }
+    }
+
+    private func resultCard(_ preview: AIPreviewModel) -> some View {
         VStack(alignment: .leading, spacing: StudioMetrics.compact) {
             if !preview.explanation.isEmpty {
                 Text(verbatim: preview.explanation).font(.subheadline).fixedSize(horizontal: false, vertical: true)
@@ -321,7 +333,6 @@ struct AIResultPanel: View {
             changeRows(preview)
             WordsRepairs(repairs: preview.repairs)
             Text(verbatim: preview.costLine).font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
-            buttons(preview)
         }
         .padding(StudioMetrics.compact)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -340,12 +351,16 @@ struct AIResultPanel: View {
 
     private func variantChip(_ variant: AIVariant, index: Int, preview: AIPreviewModel) -> some View {
         let on = request.selected == index
+        let shape = RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous)
         return Button { select(index, in: preview) } label: {
             Text(verbatim: variant.label).font(.system(.subheadline, design: .rounded, weight: .bold))
                 .padding(.horizontal, StudioMetrics.compact)
                 .frame(minWidth: StudioMetrics.hitTarget, minHeight: StudioMetrics.hitTarget)
                 .foregroundStyle(on ? Color.ink : Color.studioText)
-                .background(RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous).fill(on ? Color.mint : Color.raised))
+                .background {
+                    shape.fill(Color.raised)
+                    if on { shape.fill(Color.mint).matchedGeometryEffect(id: "variant", in: chipPuck) }
+                }
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("ai.variant.\(index)")
@@ -387,8 +402,9 @@ struct AIResultPanel: View {
         let playing = session.harmonyPreview
         return Button { toggleListening(preview) } label: {
             Label(LocalizedStringKey(playing ? "Stop" : "Listen"), systemImage: playing ? "stop.fill" : "play.fill")
+                .glassActionLabel(prominent: false)
         }
-        .buttonStyle(StudioActionStyle(prominent: false))
+        .sheetGlassAction()
         .accessibilityIdentifier("ai.listen")
     }
 
@@ -397,14 +413,14 @@ struct AIResultPanel: View {
             guard let variant else { return }
             session.endHarmonyPreview()
             if apply(variant) { request.reset() }
-        } label: { Label(applyTitle, systemImage: "checkmark") }
-            .buttonStyle(StudioActionStyle())
+        } label: { Label(applyTitle, systemImage: "checkmark").glassActionLabel(prominent: true) }
+            .sheetGlassAction(prominent: true)
             .disabled(variant == nil)
             .accessibilityIdentifier("ai.apply")
     }
 
     private func select(_ index: Int, in preview: AIPreviewModel) {
-        request.selected = index
+        withAnimation(reduceMotion ? nil : Luz.Motion.morph) { request.selected = index }
         Luz.Haptics.selection()
         // While one variant plays, choosing another plays that one instead.
         if session.harmonyPreview { play(preview) }
@@ -498,23 +514,44 @@ struct AIConsentSheet: View {
                 .padding(StudioMetrics.section)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .background(Color.ink)
-            .safeAreaInset(edge: .bottom) { buttons }
+            // 58: a partial-detent sheet shows the system glass; the buttons float on a bar without a fill.
+            .safeAreaBar(edge: .bottom) { buttons }
         }
         .presentationDetents([.medium, .large])
-        .presentationBackground(Color.panel)
     }
 
     private var buttons: some View {
         VStack(spacing: StudioMetrics.tight) {
-            Button { AIConsent.grant(scope); allow() } label: { Text("Allow and continue") }
-                .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.scope.allow")
-            Button { cancel() } label: { Text("Not now").frame(maxWidth: .infinity, minHeight: StudioMetrics.hitTarget) }
-                .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("ai.scope.later")
+            Button { AIConsent.grant(scope); allow() } label: { Text("Allow and continue").glassActionLabel(prominent: true) }
+                .sheetGlassAction(prominent: true).accessibilityIdentifier("ai.scope.allow")
+            Button { cancel() } label: { Text("Not now").glassActionLabel(prominent: false) }
+                .sheetGlassAction().accessibilityIdentifier("ai.scope.later")
         }
         .padding(.horizontal, StudioMetrics.section)
-        .padding(.vertical, StudioMetrics.compact)
-        .background(Color.ink)
+        .padding(.vertical, StudioMetrics.tight)
+    }
+}
+
+// MARK: - 58 · Floating actions on glass
+
+/// 58 · A button of the floating layer (plan §3): the screen's one lime action, or regular glass.
+/// The same as `luzFloatingAction(prominent:)` outside Jam and Perform; sheets are never solid.
+struct SheetGlassAction: ViewModifier {
+    var prominent = false
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if prominent { content.buttonStyle(.glassProminent).tint(Color.mint) } else { content.buttonStyle(.glass) }
+    }
+}
+
+extension View {
+    func sheetGlassAction(prominent: Bool = false) -> some View { modifier(SheetGlassAction(prominent: prominent)) }
+
+    /// The label of a floating action: full width and 48 pt, ink on lime or the primary style on glass.
+    func glassActionLabel(prominent: Bool) -> some View {
+        font(StudioTypography.action)
+            .foregroundStyle(prominent ? AnyShapeStyle(Color.ink) : AnyShapeStyle(.primary))
+            .frame(maxWidth: .infinity, minHeight: StudioMetrics.actionHeight)
     }
 }
 

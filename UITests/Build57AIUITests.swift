@@ -185,6 +185,8 @@ final class Build57AIUITests: XCTestCase {
         third.tap()
         XCTAssertTrue(eventually { third.isSelected })
         XCTAssertTrue(any(app, "ai.row.0").exists, "The preview lists what changes")
+        // 58: the result stays a solid card; Listen and Apply float on glass under it.
+        XCTAssertGreaterThanOrEqual(apply.frame.minY, any(app, "ai.cost").frame.maxY, "Apply sits under the result card")
         shoot("57ai-variants")
         sheetReveal(apply, anchor: "variants.part", in: app)
         apply.tap()
@@ -496,6 +498,7 @@ final class Build57AIUITests: XCTestCase {
         XCTAssertTrue(eventually { letter.isSelected })
         let pdf = app.buttons["bandsheet.share.pdf"], xml = app.buttons["bandsheet.share.xml"]
         XCTAssertTrue(pdf.exists && pdf.isEnabled, "Share PDF")
+        XCTAssertTrue(pdf.isHittable && xml.isHittable, "The share buttons float on the sheet's bar")
         XCTAssertTrue(xml.exists && xml.isEnabled, "Share MusicXML")
 
         let claude = app.buttons["bandsheet.claude"]

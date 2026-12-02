@@ -48,7 +48,7 @@ struct StudioMixSheet: View {
                         .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                 }.padding(StudioMetrics.standard)
             }
-            .background(Color.ink)
+            // 58: the sheet opens at half height on the system glass; the switches card stays solid.
             .navigationTitle("Studio mix").navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
         }

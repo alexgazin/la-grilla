@@ -167,8 +167,12 @@ final class Build58SoundUITests: XCTestCase {
         app.buttons["sound.banks"].tap()
         let piano = app.buttons["sound-bank.recorded.piano"]
         XCTAssertTrue(piano.waitForExistence(timeout: 10)); piano.tap()
-        app.buttons["sound-bank.apply"].tap()
-        let cancel = app.navigationBars["Sound"].buttons["Cancel"]
+        // 58: Use instrument floats on the sheet's glass bar; the picker's Cancel is found by its identifier,
+        // wherever the glass toolbar groups it.
+        let use = app.buttons["sound-bank.apply"]
+        XCTAssertTrue(use.isHittable, "Use instrument stays on the floating bar")
+        use.tap()
+        let cancel = app.buttons["sound.cancel"]
         XCTAssertTrue(eventually(20) { cancel.isHittable }, "Back in the sound picker")
         cancel.tap()
         XCTAssertTrue(eventually { harmony.value as? String == "Acoustic piano" })
@@ -176,6 +180,7 @@ final class Build58SoundUITests: XCTestCase {
         harmony.tap()
         let badge = any(app, "sound.badge")
         XCTAssertTrue(badge.waitForExistence(timeout: 5), "The current sound has its badge")
+        XCTAssertTrue(app.buttons["sound.apply"].isHittable, "Apply sound floats on the sheet's glass bar")
         let upgrade = app.buttons["sound.upgrade"]
         try XCTSkipUnless(upgrade.waitForExistence(timeout: 3), "The studio piano needs the LGS2 kernel (group A)")
         XCTAssertTrue(app.buttons["sound.upgrade.listen"].exists, "Listen sits next to Update")

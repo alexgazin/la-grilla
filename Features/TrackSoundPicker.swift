@@ -180,16 +180,17 @@ struct TrackSoundPicker:View {
                         .accessibilityIdentifier("sound.banks")
                 }
             }.padding(18)}.background(Color.ink)
-                .safeAreaInset(edge:.bottom){
-                    Button{apply()}label:{Text("Apply sound").frame(maxWidth:.infinity)}
-                        .buttonStyle(StudioActionStyle())
+                // 58: Apply floats on a bar without its own fill or seam; the scroll edge effect keeps it readable.
+                .safeAreaBar(edge:.bottom){
+                    Button{apply()}label:{Text("Apply sound").glassActionLabel(prominent:true)}
+                        .sheetGlassAction(prominent:true)
                         .disabled(!canApply)
-                        .padding(16).background(Color.ink)
-                        .overlay(alignment:.top){Rectangle().fill(Color.outline.opacity(0.6)).frame(height:0.5)}.accessibilityIdentifier("sound.apply")
+                        .padding(.horizontal,16).padding(.vertical,8)
+                        .accessibilityIdentifier("sound.apply")
                 }
                 .navigationTitle("Sound").navigationBarTitleDisplayMode(.inline)
-                .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){stopPreview();dismiss()}}}
-        }.presentationDetents([.large]).presentationDragIndicator(.visible).presentationBackground(Color.panel).tint(.mint)
+                .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){stopPreview();dismiss()}.accessibilityIdentifier("sound.cancel")}}
+        }.presentationDetents([.large]).presentationDragIndicator(.visible).tint(.mint)
             .sheet(isPresented: $showBanks, onDismiss: refreshContext) {
                 SoundBankView(session: session, trackID: trackID, projectID: sourceID, revision: sourceRevision)
             }
@@ -289,10 +290,11 @@ struct TrackSoundPicker:View {
                 .buttonStyle(StudioActionStyle(prominent: false)).disabled(!canChange || upgrading)
                 .holdToPreview(suppressTap: $heldListen, start: { listen(sound, compare: true); return true }, stop: { audition.stop() })
                 .accessibilityIdentifier("sound.upgrade.listen")
+                // 58: Apply sound on the bar is the screen's one lime action; Update sits in the content.
                 Button { upgrade(sound) } label: {
                     if upgrading { ProgressView("Preparing instrument…") } else { Text("Update") }
                 }
-                .buttonStyle(StudioActionStyle()).disabled(!canChange || upgrading)
+                .buttonStyle(StudioActionStyle(prominent: false)).disabled(!canChange || upgrading)
                 .accessibilityIdentifier("sound.upgrade")
             }
         }

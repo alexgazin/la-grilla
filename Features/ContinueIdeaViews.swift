@@ -39,7 +39,7 @@ struct ContinueIdeaView: View {
                 }
                 .padding(StudioMetrics.standard)
             }
-            .background(Color.ink)
+            // 58: a half-height sheet shows the system glass; the cards inside stay solid.
             .navigationTitle("Continue the idea").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("continue.done") }
