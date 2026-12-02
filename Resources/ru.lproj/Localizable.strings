@@ -205,7 +205,6 @@
 "Assistant" = "Помощник";
 "Harmony" = "Гармония";
 "Notes" = "Ноты";
-"An idea, in your words." = "Идея твоими словами.";
 "Commands create a proposal. Review the section, durations and assumptions before applying." = "Команды создают предложение. Проверь секцию, длительности и допущения перед применением.";
 "Command" = "Команда";
 "Examples" = "Примеры";
@@ -514,12 +513,9 @@
 "Complete voicing" = "Все ступени";
 "Copy clips" = "Копировать клипы";
 "Copy on drag" = "Копировать при перетаскивании";
-"Create a complete song form" = "Создать форму песни";
 "Custom chord" = "Свой аккорд";
 "Custom intervals" = "Своя формула";
 "Delete clip" = "Удалить клип";
-"Describe a song form or harmonic change. AI runs on this device; review before applying." = "Опиши форму песни или изменения гармонии. ИИ работает на устройстве. Проверь результат перед применением.";
-"Describe a song form, chords or a harmonic change. Review every change before applying." = "Опиши форму песни, аккорды или изменения гармонии. Проверь каждое изменение перед применением.";
 "Dictation uses on-device recognition. You can always type. Humming has a separate melody recording." = "Диктовка распознаётся на устройстве. Команду также можно напечатать. Для напева есть отдельная запись мелодии.";
 "Drop clips onto a track with the same instrument type." = "Перенеси клип на дорожку с таким же типом инструмента.";
 "Duplicate clip" = "Дублировать клип";
@@ -527,20 +523,13 @@
 "Edit clip contents" = "Редактировать содержимое клипа";
 "Editing the source pattern updates every loop of this clip." = "Изменения исходного паттерна применятся ко всем повторам этого клипа.";
 "Editing this drum clip's source pattern. Repeats share these steps." = "Редактируется исходный паттерн этого барабанного клипа. Шаги общие для всех его повторов.";
-"iOS reports that Apple Intelligence is off. Check Apple Intelligence & Siri in the main iPhone Settings." = "По данным iOS, системная модель выключена. Открой «Настройки» iPhone → «Apple Intelligence и Siri».";
 "Extensions" = "Расширения";
 "Harmony in every section will change. Rhythm and melody stay as written." = "Гармония изменится во всех секциях. Ритм и мелодия сохранятся.";
 "Jazz up this section" = "Поджазовать эту секцию";
 "Keep clips inside the 64-bar song limit." = "Размещай клипы в пределах 128 тактов песни.";
 "Move clips" = "Перемещать клипы";
 "No microphone is available. Check the audio route and retry." = "Микрофон недоступен. Проверь аудиоподключение и повтори попытку.";
-"ON-DEVICE AI" = "ЛОКАЛЬНЫЙ ИИ";
 "ORIGINAL FORM" = "ИСХОДНАЯ ФОРМА";
-"On-device AI" = "Локальный ИИ";
-"On-device AI could not complete the proposal. Try a shorter description or use Commands." = "Локальный ИИ не смог подготовить вариант. Сократи описание или выбери режим «Команды».";
-"On-device AI does not support the selected language. Choose another language or use Commands." = "Локальный ИИ не поддерживает выбранный язык. Выбери другой язык или режим «Команды».";
-"On-device AI is unavailable. Supported commands still work." = "Локальный ИИ недоступен. Можно пользоваться режимом «Команды».";
-"On-device AI requires iOS 26 and Apple Intelligence. Supported commands still work." = "Для локального ИИ нужны iOS 26 и Apple Intelligence. Режим «Команды» доступен и без них.";
 "PROPOSED FORM" = "НОВАЯ ФОРМА";
 "Play whole song" = "Играть всю песню";
 "Recording stopped because the input could not be saved fast enough. Your previous draft is preserved." = "Запись остановлена: не удалось вовремя сохранить входящий звук. Предыдущий черновик сохранён.";
@@ -556,25 +545,20 @@
 "Song: Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars" = "Песня: Интро 4 такта: Dm Gm A Dm; Припев 8 тактов: Dm Gm C F по 2 такта";
 "Source offset" = "Смещение в паттерне";
 "Suspended chords" = "Задержания";
-"The AI proposal timed out. Try a shorter description or use Commands." = "ИИ не успел подготовить вариант. Сократи описание или выбери режим «Команды».";
 "The audio route changed. Check the output before recording again." = "Аудиоподключение изменилось. Проверь выход перед новой записью.";
 "The displayed chord distribution is applied to each generated section." = "Показанное распределение аккордов применяется к каждой новой секции.";
 "The dragged item is not a La Grilla clip or section." = "Этот объект нельзя перетащить как клип или секцию La Grilla.";
 "The microphone returned invalid audio. Check the input and retry." = "От микрофона поступил некорректный звук. Проверь вход и повтори попытку.";
-"The on-device model is not ready. Let its download finish in Settings; Commands remain available." = "Локальная модель ещё не готова. Дождись её загрузки в настройках. Режим «Команды» уже доступен.";
 "This clip or section no longer exists." = "Этот клип или секция больше не существует.";
-"This device does not support Apple Intelligence. Supported commands still work." = "Это устройство не поддерживает Apple Intelligence. Можно пользоваться режимом «Команды».";
 "This drag belongs to a different or changed project. Start the drag again." = "Проект изменился или открыт другой проект. Начни перетаскивание заново.";
 "This microphone format is unavailable. Try another input." = "Этот формат микрофона недоступен. Выбери другой вход.";
 "This proposal replaces the song form. Existing rhythm and melody repeat or trim from the displayed source sections. Original recordings and the previous version remain available through Undo." = "Этот вариант заменит форму песни. Ритм и мелодия из указанных секций повторятся или обрежутся. Отмена вернёт прежнюю версию вместе с исходными записями.";
 "Use 2–8 increasing semitone offsets from 0 to 48, starting with 0. Every custom tone is preserved." = "Введи от 2 до 8 возрастающих интервалов от 0 до 48 полутонов, начиная с 0. Все ступени своей формулы сохраняются.";
 "Voicing" = "Расположение голосов";
-"Wait for the current proposal or cancel it." = "Дождись текущего варианта или отмени генерацию.";
 "Whole section" = "Вся секция";
 "Whole song" = "Вся песня";
 "Bar" = "Такт";
 "MIDI input" = "MIDI-вход";
-"Preparing proposal…" = "Подготовка варианта…";
 "Quantize" = "Квантование";
 "Repeat length" = "Длина повтора";
 "Could not connect %@ (%d)." = "Не удалось подключить %@ (%d).";
@@ -635,10 +619,6 @@
 "Project tempo" = "Темп проекта";
 "Project key" = "Тональность проекта";
 
-"Commands work without Apple Intelligence." = "Команды работают без Apple Intelligence.";
-"Use Commands" = "Использовать команды";
-"Reviewed with Commands because on-device AI is unavailable." = "Предложение подготовлено в режиме «Команды»: локальный ИИ недоступен.";
-"On-device AI is not included in this build. Commands remain available." = "В этой сборке нет локального ИИ. Режим «Команды» доступен.";
 "Audio could not start. Check the audio route and retry." = "Звук не запустился. Проверь аудиовыход и повтори попытку.";
 "New projects start empty. Add chords in Grid or record a beat in Jam." = "Новый проект пустой. Добавь аккорды в «Сетке» или запиши бит в «Джеме».";
 "Creating project…" = "Создание проекта…";
@@ -647,20 +627,7 @@
 "Includes audio route types and error codes, never recordings." = "Содержит типы аудиоподключений и коды ошибок. Записи не включаются.";
 "Audio diagnostics" = "Диагностика звука";
 
-"Write the request in the selected AI request language, or choose another supported AI language. Dictation language is separate." = "Напиши запрос на выбранном языке ИИ или выбери другой поддерживаемый язык. Язык диктовки задаётся отдельно.";
-"Check Apple Intelligence in the main iOS Settings, including its system and Siri language requirements. Siri permissions for La Grilla are separate." = "Проверь Apple Intelligence в общих настройках iPhone, включая требования к языку системы и Siri. Разрешения Siri для La Grilla настраиваются отдельно.";
-"Check Apple Intelligence in the main iOS Settings and let the model finish downloading. Return here and recheck." = "Проверь Apple Intelligence в общих настройках iPhone и дождись загрузки модели. Затем вернись и проверь доступность ещё раз.";
-"Choose an AI request language supported by this device's model, then write the request in that language. Dictation has its own language." = "Выбери поддерживаемый моделью язык ИИ и напиши запрос на нём. Язык диктовки задаётся отдельно.";
-"Apple Intelligence needs a supported iPhone. Enabling Siri for La Grilla does not change device eligibility." = "Для Apple Intelligence нужен совместимый iPhone. Разрешения Siri для La Grilla не влияют на совместимость устройства.";
-"Use iOS 26 or later on a supported iPhone for on-device AI. Commands and dictation have separate requirements." = "Для локального ИИ нужен совместимый iPhone с iOS 26 или новее. Команды и диктовка имеют отдельные требования.";
-"This build uses an older iOS SDK. Rebuild with Xcode 26 or later to include on-device AI." = "Сборка создана со старым iOS SDK. Чтобы включить локальный ИИ, пересобери приложение в Xcode 26 или новее.";
-"Check the device, language and model status under Apple Intelligence in the main iOS Settings, then recheck here." = "Проверь устройство, язык и состояние модели в разделе Apple Intelligence общих настроек iPhone, затем проверь доступность ещё раз.";
-"AI request language" = "Язык запроса ИИ";
-"Write the AI request in this language. Dictation below has its own language." = "Пиши запрос ИИ на этом языке. Язык диктовки ниже настраивается отдельно.";
-"Recheck AI" = "Проверить ИИ";
 "The microphone could not start. Retry recording or check the audio route." = "Не удалось запустить микрофон. Повтори запись или проверь аудиомаршрут.";
-"AI language and setup" = "Язык и настройка ИИ";
-"AI requests and dictation have separate languages. Neither changes automatically." = "Язык запроса ИИ и язык диктовки задаются отдельно. Они не меняются автоматически.";
 "Creates form and chords. Existing drum and melody parts are reused; new parts are not generated." = "Создаёт форму и аккорды. Использует существующие партии ударных и мелодии; новые партии не генерируются.";
 "Source sections without drum notes stay empty. Add a beat in Jam." = "Секции без ударных останутся без них. Добавь бит в Джеме.";
 "Source sections without melody notes stay empty. Add notes or record a melody." = "Секции без мелодии останутся без неё. Добавь ноты или запиши мелодию.";
@@ -668,7 +635,7 @@
 "Starter groove" = "Стартовый грув";
 "Starting point" = "Начало проекта";
 "Start empty, then add chords or record a beat." = "Начни с пустого проекта, затем добавь аккорды или запиши бит.";
-"Editable chords, drums and root bass in your chosen key. A local starting point, not AI generation." = "Аккорды, ударные и бас по основным тонам в выбранной тональности. Всё можно изменить. Это локальный шаблон, а не генерация ИИ.";
+"Editable chords, drums and root bass in your chosen key. A local starting point, not written by Claude." = "Аккорды, ударные и бас по основным тонам в выбранной тональности. Всё можно изменить. Это локальный шаблон, а не текст Claude.";
 "Open an example" = "Открыть пример";
 "Opening example…" = "Открываю пример…";
 "Opens a separate copy. Your current project is saved first." = "Откроется отдельная копия. Текущий проект сначала сохранится.";
@@ -711,10 +678,7 @@
 "Choose House, Hip-hop or Jazz, 4, 8 or 16 bars, and a tempo of 40–240 BPM." = "Выбери хаус, хип-хоп или джаз, длину 4, 8 или 16 тактов и темп 40–240 BPM.";
 "Create an empty project before generating a new sketch. Your existing music is kept." = "Для нового скетча сначала создай пустой проект. Твоя музыка останется в текущем проекте.";
 "The notes are composed locally from the displayed style and seed. Existing mixer settings are kept." = "Ноты создаются на устройстве по указанному стилю и варианту. Настройки микшера сохраняются.";
-"Composed locally from style and seed. New chords, drums, root bass and melody; no Apple Intelligence required." = "Новый скетч создан на устройстве по стилю и варианту: аккорды, ударные, бас по основным тонам и мелодия. Apple Intelligence не требуется.";
-"On-device AI interpreted the parameters. The notes are composed locally from the displayed style and seed." = "Локальный ИИ определил параметры запроса. Ноты создаются на устройстве по указанному стилю и варианту.";
 "%d chords · %d drum hits · %d bass notes · %d melody notes" = "%d аккордов · %d ударов · %d нот баса · %d нот мелодии";
-"Describe a song form, harmonic change or a new groove. Review before applying." = "Опиши форму песни, изменение гармонии или новый грув. Проверь результат перед применением.";
 "Names and degrees change the display, not the sound. Auto keeps the chord spelling you entered and otherwise follows the key. Minor degrees use the natural minor scale." = "Названия и ступени меняют отображение, а не звук. Автовыбор сохраняет введённое написание аккорда, а иначе следует тональности. Ступени минора отсчитываются по натуральному минору.";
 
 /* Touch, sound palette and optional motion controls */
@@ -838,7 +802,6 @@
 "Finish phrase" = "Завершить фразу";
 "Keyboard input unavailable. Release the keys and try again." = "Не удалось сыграть ноту. Отпустите клавиши и попробуйте ещё раз.";
 
-"Use English for AI requests" = "Перейти на английский для запросов к ИИ";
 "Build a track" = "Конструктор трека";
 "Describe the track" = "Идея трека";
 "A mellow late-night hip-hop beat" = "Например, спокойный ночной хип-хоп, 88 BPM";
@@ -856,7 +819,6 @@
 "Listen to sketch" = "Послушать эскиз";
 "Create editable track" = "Создать трек в сетке";
 "Creates a separate project with chords, drums, bass and melody." = "Аккорды, ударные, бас и мелодия откроются в отдельном проекте.";
-"Apple Intelligence suggested these settings. Adjust them before listening." = "Параметры предложены Apple Intelligence. Их можно изменить перед прослушиванием.";
 "Local suggestions from rhythm, mood and musical terms. Review the settings below." = "Параметры подобраны по знакомым словам о ритме, настроении и музыке. Проверь их перед прослушиванием.";
 "Try describing a rhythm or mood, or choose the settings below." = "Попробуй указать ритм или настроение. Параметры также можно выбрать вручную.";
 "Use at most one chord per bar." = "Аккордов больше, чем тактов. Сократи последовательность или увеличь длину.";
@@ -957,7 +919,6 @@
 
 "West Coast" = "West Coast";
 
-"Use Apple Intelligence to interpret the description" = "Разобрать описание через Apple Intelligence";
 
 "Arrangement" = "Аранжировка";
 
@@ -2314,10 +2275,7 @@
 "Hear it alone" = "Послушать отдельно";
 "Rename…" = "Переименовать…";
 "Hear the pad" = "Послушать пэд";
-"APPLE INTELLIGENCE" = "APPLE INTELLIGENCE";
 "OFFLINE BUILDER" = "ОФЛАЙН-КОНСТРУКТОР";
-"Offline builder" = "Офлайн-конструктор";
-"Apple Intelligence" = "Apple Intelligence";
 "Why this" = "Почему так";
 "Careful" = "Осторожно";
 "Bold" = "Смело";
@@ -2339,7 +2297,6 @@
 "It stays in %@, the song's key." = "Остаётся в тональности песни: %@.";
 "Locked parts stay exactly as they are." = "Закреплённые партии остаются как есть.";
 "Built offline from your words; nothing leaves this iPhone." = "Собрано офлайн по вашим словам; ничего не уходит с этого iPhone.";
-"Apple Intelligence read your words; the notes are composed on this iPhone." = "Apple Intelligence прочитал ваши слова; ноты сочинены на этом iPhone.";
 "%lld previews, %@" = "прослушиваний: %lld, %@";
 "%lld selected" = "Выбрано: %lld";
 "Colour %lld" = "Цвет %lld";
@@ -2766,8 +2723,6 @@
 "808, 909, 707 and 606 style kits with their own beats in the beat machine." = "Наборы в духе 808, 909, 707 и 606 со своими битами в битмашине.";
 "As played or on the grid" = "Как сыграно или по сетке";
 "Record hits and phrases with their natural feel or pulled to a grid, and change each take afterwards." = "Записывайте удары и фразы с живым грувом или по сетке и меняйте это у каждого дубля после записи.";
-"Add the La Grilla server address and access code in AI settings." = "Укажите адрес сервера La Grilla и код доступа в настройках ИИ.";
-"Add your Claude API key in AI settings first." = "Сначала добавьте свой ключ Claude API в настройках ИИ.";
 "Balanced (Sonnet)" = "Сбалансированная (Sonnet)";
 "Best (Opus)" = "Лучшая (Opus)";
 "Claude could not answer: %@" = "Claude не смог ответить: %@";
@@ -2779,9 +2734,7 @@
 "My Claude key" = "Мой ключ Claude";
 "No connection. The templates and the rules-based generator still work offline." = "Нет связи. Шаблоны и генератор по правилам работают и без интернета.";
 "The answer was cut short. Try fewer sections." = "Ответ оборвался. Попробуйте меньше частей.";
-"The key or access code was not accepted. Check it in AI settings." = "Ключ или код доступа не принят. Проверьте его в настройках ИИ.";
 "The plan could not be used: %@" = "План нельзя применить: %@";
-"Today's AI limit is reached. Templates keep working." = "Дневной лимит ИИ исчерпан. Шаблоны продолжают работать.";
 "%@ had no chords and plays the key's home chord." = "В части «%@» не было аккордов — звучит тоника тональности.";
 "%@ was given %d bars." = "Части «%@» назначено тактов: %d.";
 "%@: the chord %@ was not understood and holds the previous chord." = "%@: аккорд %@ не распознан, держится предыдущий.";
@@ -2866,8 +2819,6 @@
 "%@ added" = "Добавлено: %@";
 "%@ · about $%.3f per generation" = "%@ · около $%.3f за генерацию";
 "%d corrections to the answer" = "Исправлений в ответе: %d";
-"AI composer (Claude)" = "ИИ-композитор (Claude)";
-"AI settings" = "Настройки ИИ";
 "Access code" = "Код доступа";
 "Add parts after mine" = "Добавить части после моих";
 "Allow and continue" = "Разрешить и продолжить";
@@ -2889,7 +2840,6 @@
 "Claude key" = "Ключ Claude";
 "Claude plans new parts; the chords and beat are rewritten. One Undo brings everything back." = "Claude спланирует новые части; аккорды и бит перепишутся. Одна отмена вернёт всё.";
 "Clear selection" = "Снять выделение";
-"Compose with AI" = "Сочинить с ИИ";
 "Connect Claude: add your key or the server" = "Подключите Claude: свой ключ или сервер";
 "Connection" = "Подключение";
 "Cost: about $%.3f (%d in, %d out tokens)" = "Стоимость: около $%.3f (токенов: %d на входе, %d на выходе)";
@@ -3020,10 +2970,8 @@
 "Allow this kind of data to be sent first." = "Сначала разрешите отправку таких данных.";
 "Claude is thinking…" = "Claude думает…";
 "Claude · %@ · about $%.3f" = "Claude · %@ · около $%.3f";
-"Connect Claude in AI settings, or use the version on this iPhone." = "Подключите Claude в настройках ИИ или используйте версию на этом iPhone.";
 "Daily cap: $%.0f" = "Дневной лимит: $%.0f";
 "Do it on this iPhone" = "Сделать на этом iPhone";
-"Never sent: audio, your name, contacts or other projects. You can withdraw this in AI settings." = "Никогда не отправляются: звук, ваше имя, контакты и другие проекты. Отозвать можно в настройках ИИ.";
 "No daily spending cap" = "Без дневного лимита";
 "On this iPhone · free" = "На этом iPhone · бесплатно";
 "Send this to Claude?" = "Отправить в Claude?";
@@ -3032,8 +2980,6 @@
 "This feature sends the following to Claude, an AI by Anthropic:" = "Эта функция отправляет в Claude (ИИ от Anthropic):";
 "This month" = "За месяц";
 "Today" = "Сегодня";
-"Today's AI spending cap is reached. Raise it in AI settings or use the version on this iPhone." = "Дневной лимит расходов на ИИ исчерпан. Поднимите его в настройках ИИ или используйте версию на этом iPhone.";
-"Use this model for every AI task" = "Эта модель для всех задач ИИ";
 "Keys and scales" = "Тональности и строи";
 "Beats" = "Биты";
 "Chord textures" = "Фактуры аккордов";
@@ -3050,18 +2996,15 @@
 "Forget everything" = "Забыть всё";
 "Handpan" = "Хэндпан";
 "Handpan map" = "Карта хэндпана";
-"Kept only on this iPhone. With \"Use it in AI requests\", Claude gets one short line like \"usually 85–95 BPM, handpan ripple, low ostinato\"." = "Хранится только на этом iPhone. С «Учитывать в запросах ИИ» Claude получает одну короткую строку вроде «обычно 85–95 BPM, рябь хэндпана, низкое остинато».";
 "Learn from my songs" = "Учиться на моих песнях";
 "Major or minor key (no scale)" = "Мажор или минор (без лада)";
 "New style applied" = "Новый стиль применён";
 "No transition" = "Без перехода";
-"Notes already written stay as they are. Chords, hints, generators and the AI follow the scale." = "Написанные ноты не меняются. Аккорды, подсказки, генераторы и ИИ держатся лада.";
 "Nothing yet. Apply a backing or a few edits and your usual choices show up here." = "Пока пусто. Примените подложку или несколько правок — здесь появятся ваши привычные выборы.";
 "Restyle" = "Сменить стиль";
 "Scale or handpan" = "Лад или хэндпан";
 "Scales" = "Лады";
 "Transitions added between the parts" = "Между частями добавлены переходы";
-"Use it in AI requests" = "Учитывать в запросах ИИ";
 "What Claude would read" = "Что прочитает Claude";
 "Your chords stay; the beat, bass and texture change in every part." = "Аккорды остаются, а бит, бас и фактура меняются во всех частях.";
 "Your style" = "Ваш стиль";
@@ -3072,7 +3015,6 @@
 "Fill · Crash · " = "Сбивка · тарелка · ";
 "Scale" = "Лад";
 "Pick a handpan scale to play it here." = "Выберите лад хэндпана — и играйте здесь.";
-"Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in AI settings." = "Никогда не отправляются: звук, название проекта, ваше имя, контакты и другие проекты. Отозвать разрешение можно в настройках ИИ.";
 "%@ did not fit in 64 bars and was left out." = "«%@» не поместилась в 64 такта и пропущена.";
 "%@ was shortened to fit 64 bars." = "«%@» сокращена, чтобы уложиться в 64 такта.";
 "%@ · %@" = "%@ · %@";
@@ -3622,3 +3564,53 @@
 "One room, glue and a limiter, compared at equal loudness." = "Общая комната, склейка и лимитер; сравнение при равной громкости.";
 "A handpan of its own" = "Свой хэндпан";
 "Modeled on this iPhone, louder near the centre." = "Звук на iPhone; ближе к центру поля — громче.";
+
+/* 59 · Claude everywhere */
+"Claude" = "Claude";
+"CLAUDE" = "CLAUDE";
+"Claude, your co-author" = "Claude — ваш соавтор";
+"Compose tracks, melodies and backings in words." = "Сочиняйте треки, мелодии и подложку словами.";
+"Claude: compose in words" = "Claude: сочинять словами";
+"Compose a track with Claude" = "Сочинить трек с Claude";
+"Compose a whole song with Claude" = "Сочинить всю песню с Claude";
+"Compose with Claude" = "Сочинить с Claude";
+"Track with Claude" = "Трек с Claude";
+"Describe the song in words: genre, mood, parts." = "Опишите песню словами: жанр, настроение, части.";
+"Ask Claude" = "Спросить Claude";
+"Try: make the chorus sadder" = "Например: сделай припев грустнее";
+"Describe a change or a new song in words: “make the chorus sadder”, “compose a lo-fi track”. Exact commands work on this iPhone, free." = "Опишите изменение или новую песню словами: «сделай припев грустнее», «сочини трек в стиле лоу-фай». Точные команды работают на этом iPhone бесплатно.";
+"Commands only: everything stays on this iPhone." = "Только команды: всё остаётся на этом iPhone.";
+"Claude is connected." = "Claude подключён.";
+"Claude is not connected. Exact commands still work." = "Claude не подключён. Точные команды работают.";
+"Connect Claude" = "Подключить Claude";
+"Connect Claude in Settings › Claude to compose in words" = "Подключите Claude в Настройках › Claude, чтобы сочинять словами";
+"Exact commands like “tempo 92” or “transpose up 2” keep working on this iPhone, free." = "Точные команды вроде «темп 92» или «транспонируй на 2» по-прежнему работают на этом iPhone бесплатно.";
+"Build it on this iPhone" = "Собрать на этом iPhone";
+"Changed: one Undo brings it back" = "Изменено: одна отмена всё вернёт";
+"The whole song moves %+lld semitones." = "Вся песня сдвигается на %+lld полутонов.";
+"This iPhone doesn't know these words. Ask Claude, or try a command." = "Этот iPhone не знает этих слов. Спросите Claude или попробуйте команду.";
+"Composed on this iPhone from the style and seed: new chords, drums, root bass and melody." = "Сочинено на этом iPhone по стилю и варианту: новые аккорды, ударные, бас и мелодия.";
+"Read the description with Claude" = "Читать описание с Claude";
+"Connect Claude to read descriptions in words" = "Подключите Claude, чтобы он читал описание";
+"Claude suggested these settings. Adjust them before listening." = "Claude предложил эти настройки. Поправьте их перед прослушиванием.";
+"Read on this iPhone from rhythm, mood and musical terms." = "Прочитано на этом iPhone по ритму, настроению и музыкальным терминам.";
+"the builder plays instrumental grooves only" = "конструктор играет только инструментальные грувы";
+"Unknown rhythm “%@”: the current one is kept." = "Неизвестный ритм «%@»: оставлен текущий.";
+"A tempo of %lld BPM became %lld BPM." = "Темп %lld BPM заменён на %lld BPM.";
+"Unknown key “%@”: the current one is kept." = "Неизвестная тональность «%@»: оставлена текущая.";
+"A length of %@ bars became %lld bars." = "Длина в %@ тактов заменена на %lld.";
+"Only the first %lld chords fit, one per bar." = "Взяты только первые аккорды (%lld): по одному на такт.";
+"The intro became %lld bars." = "Длина вступления теперь %lld такт.";
+"Claude settings" = "Настройки Claude";
+"Claude composes tracks, melodies and backings from your words, with your own Claude key or the La Grilla server." = "Claude сочиняет треки, мелодии и подложку по вашим словам — с вашим собственным ключом Claude или через сервер La Grilla.";
+"Use this model for every Claude task" = "Эта модель для всех задач Claude";
+"Add the La Grilla server address and access code in Settings › Claude." = "Укажите адрес сервера La Grilla и код доступа в Настройках › Claude.";
+"Add your Claude API key in Settings › Claude first." = "Сначала добавьте свой ключ Claude API в Настройках › Claude.";
+"The key or access code was not accepted. Check it in Settings › Claude." = "Ключ или код доступа не принят. Проверьте его в Настройках › Claude.";
+"Today's Claude limit is reached. Templates keep working." = "Дневной лимит Claude исчерпан. Шаблоны продолжают работать.";
+"Connect Claude in Settings › Claude, or use the version on this iPhone." = "Подключите Claude в Настройках › Claude или используйте версию на этом iPhone.";
+"Today's Claude spending cap is reached. Raise it in Settings › Claude or use the version on this iPhone." = "Дневной лимит расходов на Claude исчерпан. Поднимите его в Настройках › Claude или используйте версию на этом iPhone.";
+"Kept only on this iPhone. With \"Use it in Claude requests\", Claude gets one short line like \"usually 85–95 BPM, handpan ripple, low ostinato\"." = "Хранится только на этом iPhone. С «Учитывать в запросах к Claude» Claude получает одну короткую строку вроде «обычно 85–95 BPM, рябь хэндпана, низкое остинато».";
+"Notes already written stay as they are. Chords, hints, generators and Claude follow the scale." = "Написанные ноты не меняются. Аккорды, подсказки, генераторы и Claude держатся лада.";
+"Use it in Claude requests" = "Учитывать в запросах к Claude";
+"Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude." = "Никогда не отправляются: звук, название проекта, ваше имя, контакты и другие проекты. Отозвать разрешение можно в Настройках › Claude.";

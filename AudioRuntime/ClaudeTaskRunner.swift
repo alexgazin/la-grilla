@@ -63,8 +63,8 @@ enum ClaudeTaskError: Error, LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .consent: NSLocalizedString("Allow this kind of data to be sent first.", comment: "AI task")
-        case .notConfigured: NSLocalizedString("Connect Claude in AI settings, or use the version on this iPhone.", comment: "AI task")
-        case .dailyCap: NSLocalizedString("Today's AI spending cap is reached. Raise it in AI settings or use the version on this iPhone.", comment: "AI task")
+        case .notConfigured: NSLocalizedString("Connect Claude in Settings › Claude, or use the version on this iPhone.", comment: "AI task")
+        case .dailyCap: NSLocalizedString("Today's Claude spending cap is reached. Raise it in Settings › Claude or use the version on this iPhone.", comment: "AI task")
         }
     }
     var missingScope: ClaudeDataScope? { if case .consent(let raw) = self { ClaudeDataScope(rawValue: raw) } else { nil } }

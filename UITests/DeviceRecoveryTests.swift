@@ -211,7 +211,7 @@ final class DeviceRecoveryTests: XCTestCase {
         keepScreenshot("DeviceRecovery-injected-audio-failure-midi-share")
     }
 
-    @MainActor func testUnavailableAIReviewsLocalHarmonyAndAppliesUndo() throws {
+    @MainActor func testLocalJazzReviewAppliesAndUndoesOnceWithoutClaude() throws {
         // This journey opens the chord editor twice after a real Apply and Undo.
         // On a loaded Simulator the original two minutes expired during Apply.
         executionTimeAllowance = 180
@@ -223,20 +223,19 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertEqual(initial.undo?.isEnabled, false)
         app.buttons["assistant.open"].tap()
         XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["assistant.use-commands"].exists, "This case requires the Simulator's actual unavailable model")
-        app.buttons["On-device AI"].tap()
+        // 59: no key and no fixture: Claude is not connected; an exact command still works here.
+        XCTAssertEqual(app.staticTexts["assistant.ai-status"].value as? String, "notConnected")
         chooseExample("assistant.example.jazzify", in: app)
         let generate = app.buttons["assistant.generate"]
         revealJazzControl(generate, identifier: "assistant.generate", in: app)
         generate.tap()
 
-        let fallback = app.staticTexts["assistant.local-fallback"]
-        revealJazzControl(fallback, identifier: "assistant.local-fallback", type: .staticText, in: app)
-        let reviewed = try jazzPhase(app)
-        XCTAssertEqual(reviewed.element("assistant.local-fallback", type: .staticText)?.label, "Reviewed with Commands because on-device AI is unavailable.")
-        XCTAssertTrue(reviewed.hasText("LOCAL"))
-        XCTAssertFalse(reviewed.hasText("ON-DEVICE AI"))
         let before = app.staticTexts["assistant.harmony.before.0.0"]
+        revealJazzControl(before, identifier: "assistant.harmony.before.0.0", type: .staticText, in: app)
+        let reviewed = try jazzPhase(app)
+        XCTAssertTrue(reviewed.hasText("LOCAL"))
+        XCTAssertFalse(reviewed.hasText("CLAUDE"))
+        XCTAssertNil(reviewed.element("assistant.claude-connect", type: .other), "An exact command needs no Claude")
         revealJazzControl(before, identifier: "assistant.harmony.before.0.0", type: .staticText, in: app)
         let proposed = try jazzPhase(app)
         XCTAssertEqual(proposed.element("assistant.harmony.before.0.0", type: .staticText)?.label, "C")
@@ -264,48 +263,54 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertEqual(symbol.value as? String, "C")
     }
 
-    @MainActor func testAutomaticOpensOfflineBuilderForJazzHipHopDescription() {
+    /// 59 · A new song asked without Claude: the card says how to connect, and the offline
+    /// builder still reads the words on this iPhone.
+    @MainActor func testNewSongWithoutClaudeOffersTheOfflineBuilder() {
         let app = launch(screen: "assistant")
-        XCTAssertTrue(app.buttons["assistant.use-commands"].waitForExistence(timeout: 8))
         let input = app.textViews["assistant.input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 8))
         input.tap()
         input.typeText("Create jazz hip hop old school")
         let review = app.buttons["assistant.generate"]
         revealFully(review, in: app)
         review.tap()
+        let offline = app.buttons["assistant.claude-offline"]
+        XCTAssertTrue(offline.waitForExistence(timeout: 8), "Without Claude the offline builder is offered")
+        XCTAssertTrue(app.buttons["assistant.claude-settings"].exists, "and how to connect Claude")
+        revealFully(offline, in: app)
+        offline.tap()
         XCTAssertTrue(app.navigationBars["Build a track"].waitForExistence(timeout: 8))
         let chords = app.textFields["builder.chords"]
         for _ in 0..<6 where !chords.isHittable { app.swipeUp() }
         XCTAssertEqual(chords.value as? String, "Em7b5 A7 Dm7 Dm7")
     }
 
-    @MainActor func testUnavailableAIFreeTextShowsReasonAndCommandsKeepsInput() {
+    /// 59 · A request only Claude can do, without Claude: the card, nothing applied; Commands keep the words.
+    @MainActor func testClaudeRequestWithoutClaudeShowsTheCardAndCommandsKeepTheInput() {
         let app = launch(screen: "assistant")
-        XCTAssertTrue(app.buttons["assistant.use-commands"].exists, "This case requires the Simulator's actual unavailable model")
         chooseExample("assistant.example.ai-song", in: app)
         let input = app.textViews["assistant.input"]
         revealFully(input, in: app, upward: false)
         let originalText = input.value as? String
         XCTAssertFalse(originalText?.isEmpty ?? true)
         let status = app.staticTexts["assistant.ai-status"]
-        let unavailableReason = status.label
+        XCTAssertEqual(status.value as? String, "notConnected")
         let generate = app.buttons["assistant.generate"]
         revealFully(generate, in: app)
         generate.tap()
-        let error = app.staticTexts["assistant.error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 5))
-        XCTAssertEqual(error.label, unavailableReason)
+        let card = app.descendants(matching: .any)["assistant.claude-connect"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 5), "The not-connected card")
         XCTAssertFalse(app.buttons["assistant.apply"].exists)
-        XCTAssertFalse(app.staticTexts["assistant.local-fallback"].exists)
-        let useCommands = app.buttons["assistant.use-commands"]
-        revealFully(useCommands, in: app, upward: false)
-        useCommands.tap()
+        XCTAssertFalse(app.buttons["ai.apply"].exists)
+        let commands = app.buttons["Commands"]
+        revealFully(commands, in: app, upward: false)
+        commands.tap()
         XCTAssertEqual(input.value as? String, originalText)
         XCTAssertTrue(app.buttons["Commands"].isSelected)
-        XCTAssertEqual(status.label, "Commands work without Apple Intelligence.")
-        XCTAssertFalse(app.buttons["assistant.use-commands"].exists)
+        XCTAssertEqual(status.label, "Commands only: everything stays on this iPhone.")
+        XCTAssertFalse(card.exists, "Choosing Commands clears the card")
         XCTAssertFalse(app.staticTexts["assistant.error"].exists)
-        keepScreenshot("DeviceRecovery-unavailable-ai-use-commands-preserves-input")
+        keepScreenshot("DeviceRecovery-no-claude-commands-preserve-input")
         app.buttons["Cancel"].tap()
         wait(app.navigationBars["Assistant"]) { !app.navigationBars["Assistant"].exists }
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "120 BPM")
@@ -353,7 +358,10 @@ final class DeviceRecoveryTests: XCTestCase {
             let viewport = scroll.frame.intersection(app.frame)
             let frame = element.frame
             if element.isHittable, frame.minY >= viewport.minY + 8, frame.maxY <= viewport.maxY - 8 { return }
-            if upward { scroll.swipeUp() } else { scroll.swipeDown() }
+            // A control whose place is known is scrolled towards; otherwise the given direction.
+            let above = frame.height > 0 && frame.minY < viewport.minY + 8
+            let below = frame.height > 0 && frame.maxY > viewport.maxY - 8
+            if above { scroll.swipeDown() } else if below || upward { scroll.swipeUp() } else { scroll.swipeDown() }
         }
         XCTFail("The actual Assistant control was not fully visible: \(element.identifier)")
     }
@@ -382,5 +390,41 @@ final class DeviceRecoveryTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+// Moved from the retired availability tests (59): Assistant phase helpers shared by UI tests.
+extension XCTestCase {
+    /// One public hierarchy observation per UI phase. Only short labels and
+    /// geometry are read here; full runtime values still use transport.value.
+    @MainActor struct JazzPhase {
+        let frame:CGRect
+        let elements:[any XCUIElementSnapshot]
+        func element(_ identifier:String,type:XCUIElement.ElementType)->(any XCUIElementSnapshot)?{
+            elements.first{$0.elementType==type && $0.identifier==identifier}
+        }
+        var firstChord:(any XCUIElementSnapshot)?{elements.first{$0.elementType == .button && $0.identifier.hasPrefix("grid.chord.")}}
+        var undo:(any XCUIElementSnapshot)?{elements.first{$0.elementType == .button && $0.label=="Undo"}}
+        func hasText(_ label:String)->Bool{elements.contains{$0.elementType == .staticText && $0.label==label}}
+    }
+
+    @MainActor func jazzPhase(_ app:XCUIApplication)throws->JazzPhase {
+        let root=try app.snapshot()
+        var pending:[any XCUIElementSnapshot]=[root],elements:[any XCUIElementSnapshot]=[]
+        while let element=pending.popLast(){elements.append(element);pending.append(contentsOf:element.children.reversed())}
+        return JazzPhase(frame:root.frame,elements:elements)
+    }
+
+    @MainActor func revealJazzControl(_ element:XCUIElement,identifier:String,type:XCUIElement.ElementType = .button,in app:XCUIApplication){
+        let scroll=app.scrollViews["assistant.review-scroll"]
+        for _ in 0..<8 {
+            guard let observed=try? jazzPhase(app)else{XCTFail("Actual Assistant hierarchy is unavailable");return}
+            let viewport=observed.element("assistant.review-scroll",type:.scrollView)?.frame.intersection(observed.frame) ?? .null
+            let frame=observed.element(identifier,type:type)?.frame ?? .null
+            if !frame.isNull,!frame.isEmpty,frame.minY>=viewport.minY+8,frame.maxY<=viewport.maxY-8,element.isHittable{return}
+            if !frame.isNull,frame.height>0,frame.minY<viewport.minY+8{scroll.swipeDown()}
+            else{scroll.swipeUp()}
+        }
+        XCTFail("The actual Assistant control was not fully visible: \(identifier)")
     }
 }

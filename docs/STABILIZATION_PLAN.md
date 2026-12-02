@@ -72,7 +72,7 @@
 - Пройти реальные Speech allowed/denied/revoked, доступность локальной языковой модели, Cancel/timeout/background/interruption и повторный старт без зависшего lease.
 - Для живого монофонического напева подготовить эталонные pitch/onset/duration, сохранить оригинальный take и проверить placement под текущие BPM/section/loop границы.
 - До измерений зафиксировать критерии pitch/onset/false positives и coverage; считать ошибки октав, шум/тишину и объём ручных коррекций, сохраняя границы beta.
-- На eligible iPhone проверить фактическую FoundationModels readiness, поддерживаемый язык, реальные prompts/proposals, ожидание/Cancel и Apply/Undo; Commands остаются самостоятельным рабочим путём.
+- На iPhone с подключённым Claude проверить реальные запросы и предпросмотры, ожидание/Cancel и Apply/Undo; Commands остаются самостоятельным рабочим путём.
 - Разделять AI/LOCAL происхождение; свободный текст не получает ложный успешный ответ при недоступной модели. Исходник голоса сохраняется после исправления нот и portable export.
 
 **Проверки и gate:**

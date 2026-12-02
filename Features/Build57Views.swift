@@ -172,7 +172,7 @@ struct ScalePickerView: View {
                         ForEach(0..<12, id: \.self) { value in Text(verbatim: Chord.roots[value]).tag(value) }
                     }.accessibilityIdentifier("scale.root")
                     noScaleRow
-                } footer: { Text("Notes already written stay as they are. Chords, hints, generators and the AI follow the scale.") }
+                } footer: { Text("Notes already written stay as they are. Chords, hints, generators and Claude follow the scale.") }
                 SwiftUI.Section("Handpan") {
                     ForEach(ScaleCatalog.handpans) { kind in handpanRow(kind) }
                 }
@@ -483,11 +483,11 @@ struct StyleMemoryView: View {
                 Toggle("Learn from my songs", isOn: $learning).tint(.mint)
                     .onChange(of: learning) { _, value in UserDefaults.standard.set(value, forKey: StyleMemoryStore.enabledKey) }
                     .accessibilityIdentifier("style.learning")
-                Toggle("Use it in AI requests", isOn: $sendToClaude).tint(.mint)
+                Toggle("Use it in Claude requests", isOn: $sendToClaude).tint(.mint)
                     .onChange(of: sendToClaude) { _, value in
                         if value { AIConsent.grant(.styleMemory) } else { AIConsent.withdrawScope(.styleMemory) }
                     }.accessibilityIdentifier("style.send")
-            } footer: { Text("Kept only on this iPhone. With \"Use it in AI requests\", Claude gets one short line like \"usually 85–95 BPM, handpan ripple, low ostinato\".") }
+            } footer: { Text("Kept only on this iPhone. With \"Use it in Claude requests\", Claude gets one short line like \"usually 85–95 BPM, handpan ripple, low ostinato\".") }
             if let summary = profile.summary {
                 SwiftUI.Section("What Claude would read") { Text(verbatim: summary).font(.footnote).accessibilityIdentifier("style.summary") }
             }

@@ -203,7 +203,6 @@
 "Assistant" = "Assistant";
 "Harmony" = "Harmony";
 "Notes" = "Notes";
-"An idea, in your words." = "An idea, in your words.";
 "Commands create a proposal. Review the section, durations and assumptions before applying." = "Commands create a proposal. Review the section, durations and assumptions before applying.";
 "Command" = "Command";
 "Examples" = "Examples";
@@ -512,12 +511,9 @@
 "Complete voicing" = "Complete voicing";
 "Copy clips" = "Copy clips";
 "Copy on drag" = "Copy on drag";
-"Create a complete song form" = "Create a complete song form";
 "Custom chord" = "Custom chord";
 "Custom intervals" = "Custom intervals";
 "Delete clip" = "Delete clip";
-"Describe a song form or harmonic change. AI runs on this device; review before applying." = "Describe a song form or harmonic change. AI runs on this device; review before applying.";
-"Describe a song form, chords or a harmonic change. Review every change before applying." = "Describe a song form, chords or a harmonic change. Review every change before applying.";
 "Dictation uses on-device recognition. You can always type. Humming has a separate melody recording." = "Dictation uses on-device recognition. You can always type. Humming has a separate melody recording.";
 "Drop clips onto a track with the same instrument type." = "Drop clips onto a track with the same instrument type.";
 "Duplicate clip" = "Duplicate clip";
@@ -525,20 +521,13 @@
 "Edit clip contents" = "Edit clip contents";
 "Editing the source pattern updates every loop of this clip." = "Editing the source pattern updates every loop of this clip.";
 "Editing this drum clip's source pattern. Repeats share these steps." = "Editing this drum clip's source pattern. Repeats share these steps.";
-"iOS reports that Apple Intelligence is off. Check Apple Intelligence & Siri in the main iPhone Settings." = "iOS reports that Apple Intelligence is off. Check Apple Intelligence & Siri in the main iPhone Settings.";
 "Extensions" = "Extensions";
 "Harmony in every section will change. Rhythm and melody stay as written." = "Harmony in every section will change. Rhythm and melody stay as written.";
 "Jazz up this section" = "Jazz up this section";
 "Keep clips inside the 64-bar song limit." = "Keep clips inside the 128-bar song limit.";
 "Move clips" = "Move clips";
 "No microphone is available. Check the audio route and retry." = "No microphone is available. Check the audio route and retry.";
-"ON-DEVICE AI" = "ON-DEVICE AI";
 "ORIGINAL FORM" = "ORIGINAL FORM";
-"On-device AI" = "On-device AI";
-"On-device AI could not complete the proposal. Try a shorter description or use Commands." = "On-device AI could not complete the proposal. Try a shorter description or use Commands.";
-"On-device AI does not support the selected language. Choose another language or use Commands." = "On-device AI does not support the selected language. Choose another language or use Commands.";
-"On-device AI is unavailable. Supported commands still work." = "On-device AI is unavailable. Supported commands still work.";
-"On-device AI requires iOS 26 and Apple Intelligence. Supported commands still work." = "On-device AI requires iOS 26 and Apple Intelligence. Supported commands still work.";
 "PROPOSED FORM" = "PROPOSED FORM";
 "Play whole song" = "Play whole song";
 "Recording stopped because the input could not be saved fast enough. Your previous draft is preserved." = "Recording stopped because the input could not be saved fast enough. Your previous draft is preserved.";
@@ -554,25 +543,20 @@
 "Song: Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars" = "Song: Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars";
 "Source offset" = "Source offset";
 "Suspended chords" = "Suspended chords";
-"The AI proposal timed out. Try a shorter description or use Commands." = "The AI proposal timed out. Try a shorter description or use Commands.";
 "The audio route changed. Check the output before recording again." = "The audio route changed. Check the output before recording again.";
 "The displayed chord distribution is applied to each generated section." = "The displayed chord distribution is applied to each generated section.";
 "The dragged item is not a La Grilla clip or section." = "The dragged item is not a La Grilla clip or section.";
 "The microphone returned invalid audio. Check the input and retry." = "The microphone returned invalid audio. Check the input and retry.";
-"The on-device model is not ready. Let its download finish in Settings; Commands remain available." = "The on-device model is not ready. Let its download finish in Settings; Commands remain available.";
 "This clip or section no longer exists." = "This clip or section no longer exists.";
-"This device does not support Apple Intelligence. Supported commands still work." = "This device does not support Apple Intelligence. Supported commands still work.";
 "This drag belongs to a different or changed project. Start the drag again." = "This drag belongs to a different or changed project. Start the drag again.";
 "This microphone format is unavailable. Try another input." = "This microphone format is unavailable. Try another input.";
 "This proposal replaces the song form. Existing rhythm and melody repeat or trim from the displayed source sections. Original recordings and the previous version remain available through Undo." = "This proposal replaces the song form. Existing rhythm and melody repeat or trim from the displayed source sections. Original recordings and the previous version remain available through Undo.";
 "Use 2–8 increasing semitone offsets from 0 to 48, starting with 0. Every custom tone is preserved." = "Use 2–8 increasing semitone offsets from 0 to 48, starting with 0. Every custom tone is preserved.";
 "Voicing" = "Voicing";
-"Wait for the current proposal or cancel it." = "Wait for the current proposal or cancel it.";
 "Whole section" = "Whole section";
 "Whole song" = "Whole song";
 "Bar" = "Bar";
 "MIDI input" = "MIDI input";
-"Preparing proposal…" = "Preparing proposal…";
 "Quantize" = "Quantize";
 "Repeat length" = "Repeat length";
 "Could not connect %@ (%d)." = "Could not connect %@ (%d).";
@@ -633,10 +617,6 @@
 "Project tempo" = "Project tempo";
 "Project key" = "Project key";
 
-"Commands work without Apple Intelligence." = "Commands work without Apple Intelligence.";
-"Use Commands" = "Use Commands";
-"Reviewed with Commands because on-device AI is unavailable." = "Reviewed with Commands because on-device AI is unavailable.";
-"On-device AI is not included in this build. Commands remain available." = "On-device AI is not included in this build. Commands remain available.";
 "Audio could not start. Check the audio route and retry." = "Audio could not start. Check the audio route and retry.";
 "New projects start empty. Add chords in Grid or record a beat in Jam." = "New projects start empty. Add chords in Grid or record a beat in Jam.";
 "Creating project…" = "Creating project…";
@@ -645,20 +625,7 @@
 "Includes audio route types and error codes, never recordings." = "Includes audio route types and error codes, never recordings.";
 "Audio diagnostics" = "Audio diagnostics";
 
-"Write the request in the selected AI request language, or choose another supported AI language. Dictation language is separate." = "Write the request in the selected AI request language, or choose another supported AI language. Dictation language is separate.";
-"Check Apple Intelligence in the main iOS Settings, including its system and Siri language requirements. Siri permissions for La Grilla are separate." = "Check Apple Intelligence in the main iOS Settings, including its system and Siri language requirements. Siri permissions for La Grilla are separate.";
-"Check Apple Intelligence in the main iOS Settings and let the model finish downloading. Return here and recheck." = "Check Apple Intelligence in the main iOS Settings and let the model finish downloading. Return here and recheck.";
-"Choose an AI request language supported by this device's model, then write the request in that language. Dictation has its own language." = "Choose an AI request language supported by this device's model, then write the request in that language. Dictation has its own language.";
-"Apple Intelligence needs a supported iPhone. Enabling Siri for La Grilla does not change device eligibility." = "Apple Intelligence needs a supported iPhone. Enabling Siri for La Grilla does not change device eligibility.";
-"Use iOS 26 or later on a supported iPhone for on-device AI. Commands and dictation have separate requirements." = "Use iOS 26 or later on a supported iPhone for on-device AI. Commands and dictation have separate requirements.";
-"This build uses an older iOS SDK. Rebuild with Xcode 26 or later to include on-device AI." = "This build uses an older iOS SDK. Rebuild with Xcode 26 or later to include on-device AI.";
-"Check the device, language and model status under Apple Intelligence in the main iOS Settings, then recheck here." = "Check the device, language and model status under Apple Intelligence in the main iOS Settings, then recheck here.";
-"AI request language" = "AI request language";
-"Write the AI request in this language. Dictation below has its own language." = "Write the AI request in this language. Dictation below has its own language.";
-"Recheck AI" = "Recheck AI";
 "The microphone could not start. Retry recording or check the audio route." = "The microphone could not start. Retry recording or check the audio route.";
-"AI language and setup" = "AI language and setup";
-"AI requests and dictation have separate languages. Neither changes automatically." = "AI requests and dictation have separate languages. Neither changes automatically.";
 "Creates form and chords. Existing drum and melody parts are reused; new parts are not generated." = "Creates form and chords. Existing drum and melody parts are reused; new parts are not generated.";
 "Source sections without drum notes stay empty. Add a beat in Jam." = "Source sections without drum notes stay empty. Add a beat in Jam.";
 "Source sections without melody notes stay empty. Add notes or record a melody." = "Source sections without melody notes stay empty. Add notes or record a melody.";
@@ -666,7 +633,7 @@
 "Starter groove" = "Starter groove";
 "Starting point" = "Starting point";
 "Start empty, then add chords or record a beat." = "Start empty, then add chords or record a beat.";
-"Editable chords, drums and root bass in your chosen key. A local starting point, not AI generation." = "Editable chords, drums and root bass in your chosen key. A local starting point, not AI generation.";
+"Editable chords, drums and root bass in your chosen key. A local starting point, not written by Claude." = "Editable chords, drums and root bass in your chosen key. A local starting point, not AI generation.";
 "Open an example" = "Open an example";
 "Opening example…" = "Opening example…";
 "Opens a separate copy. Your current project is saved first." = "Opens a separate copy. Your current project is saved first.";
@@ -709,10 +676,7 @@
 "Choose House, Hip-hop or Jazz, 4, 8 or 16 bars, and a tempo of 40–240 BPM." = "Choose House, Hip-hop or Jazz, 4, 8 or 16 bars, and a tempo of 40–240 BPM.";
 "Create an empty project before generating a new sketch. Your existing music is kept." = "Create an empty project before generating a new sketch. Your existing music is kept.";
 "The notes are composed locally from the displayed style and seed. Existing mixer settings are kept." = "The notes are composed locally from the displayed style and seed. Existing mixer settings are kept.";
-"Composed locally from style and seed. New chords, drums, root bass and melody; no Apple Intelligence required." = "Composed locally from style and seed. New chords, drums, root bass and melody; no Apple Intelligence required.";
-"On-device AI interpreted the parameters. The notes are composed locally from the displayed style and seed." = "On-device AI interpreted the parameters. The notes are composed locally from the displayed style and seed.";
 "%d chords · %d drum hits · %d bass notes · %d melody notes" = "%d chords · %d drum hits · %d bass notes · %d melody notes";
-"Describe a song form, harmonic change or a new groove. Review before applying." = "Describe a song form, harmonic change or a new groove. Review before applying.";
 "Names and degrees change the display, not the sound. Auto keeps the chord spelling you entered and otherwise follows the key. Minor degrees use the natural minor scale." = "Names and degrees change the display, not the sound. Auto keeps the chord spelling you entered and otherwise follows the key. Minor degrees use the natural minor scale.";
 
 /* Touch, sound palette and optional motion controls */
@@ -836,7 +800,6 @@
 "Finish phrase" = "Finish phrase";
 "Keyboard input unavailable. Release the keys and try again." = "Keyboard input unavailable. Release the keys and try again.";
 
-"Use English for AI requests" = "Use English for AI requests";
 "Build a track" = "Build a track";
 "Describe the track" = "Describe the track";
 "A mellow late-night hip-hop beat" = "A mellow late-night hip-hop beat";
@@ -854,7 +817,6 @@
 "Listen to sketch" = "Listen to sketch";
 "Create editable track" = "Create editable track";
 "Creates a separate project with chords, drums, bass and melody." = "Creates a separate project with chords, drums, bass and melody.";
-"Apple Intelligence suggested these settings. Adjust them before listening." = "Apple Intelligence suggested these settings. Adjust them before listening.";
 "Local suggestions from rhythm, mood and musical terms. Review the settings below." = "Local suggestions from rhythm, mood and musical terms. Review the settings below.";
 "Try describing a rhythm or mood, or choose the settings below." = "Try describing a rhythm or mood, or choose the settings below.";
 "Use at most one chord per bar." = "Use at most one chord per bar.";
@@ -955,7 +917,6 @@
 
 "West Coast" = "West Coast";
 
-"Use Apple Intelligence to interpret the description" = "Use Apple Intelligence to interpret the description";
 
 "Arrangement" = "Arrangement";
 
@@ -2312,10 +2273,7 @@
 "Hear it alone" = "Hear it alone";
 "Rename…" = "Rename…";
 "Hear the pad" = "Hear the pad";
-"APPLE INTELLIGENCE" = "APPLE INTELLIGENCE";
 "OFFLINE BUILDER" = "OFFLINE BUILDER";
-"Offline builder" = "Offline builder";
-"Apple Intelligence" = "Apple Intelligence";
 "Why this" = "Why this";
 "Careful" = "Careful";
 "Bold" = "Bold";
@@ -2337,7 +2295,6 @@
 "It stays in %@, the song's key." = "It stays in %@, the song's key.";
 "Locked parts stay exactly as they are." = "Locked parts stay exactly as they are.";
 "Built offline from your words; nothing leaves this iPhone." = "Built offline from your words; nothing leaves this iPhone.";
-"Apple Intelligence read your words; the notes are composed on this iPhone." = "Apple Intelligence read your words; the notes are composed on this iPhone.";
 "%lld previews, %@" = "%lld previews, %@";
 "%lld selected" = "%lld selected";
 "Colour %lld" = "Colour %lld";
@@ -2764,8 +2721,6 @@
 "808, 909, 707 and 606 style kits with their own beats in the beat machine." = "808, 909, 707 and 606 style kits with their own beats in the beat machine.";
 "As played or on the grid" = "As played or on the grid";
 "Record hits and phrases with their natural feel or pulled to a grid, and change each take afterwards." = "Record hits and phrases with their natural feel or pulled to a grid, and change each take afterwards.";
-"Add the La Grilla server address and access code in AI settings." = "Add the La Grilla server address and access code in AI settings.";
-"Add your Claude API key in AI settings first." = "Add your Claude API key in AI settings first.";
 "Balanced (Sonnet)" = "Balanced (Sonnet)";
 "Best (Opus)" = "Best (Opus)";
 "Claude could not answer: %@" = "Claude could not answer: %@";
@@ -2777,9 +2732,7 @@
 "My Claude key" = "My Claude key";
 "No connection. The templates and the rules-based generator still work offline." = "No connection. The templates and the rules-based generator still work offline.";
 "The answer was cut short. Try fewer sections." = "The answer was cut short. Try fewer sections.";
-"The key or access code was not accepted. Check it in AI settings." = "The key or access code was not accepted. Check it in AI settings.";
 "The plan could not be used: %@" = "The plan could not be used: %@";
-"Today's AI limit is reached. Templates keep working." = "Today's AI limit is reached. Templates keep working.";
 "%@ had no chords and plays the key's home chord." = "%@ had no chords and plays the key's home chord.";
 "%@ was given %d bars." = "%@ was given %d bars.";
 "%@: the chord %@ was not understood and holds the previous chord." = "%@: the chord %@ was not understood and holds the previous chord.";
@@ -2864,8 +2817,6 @@
 "%@ added" = "%@ added";
 "%@ · about $%.3f per generation" = "%@ · about $%.3f per generation";
 "%d corrections to the answer" = "%d corrections to the answer";
-"AI composer (Claude)" = "AI composer (Claude)";
-"AI settings" = "AI settings";
 "Access code" = "Access code";
 "Add parts after mine" = "Add parts after mine";
 "Allow and continue" = "Allow and continue";
@@ -2887,7 +2838,6 @@
 "Claude key" = "Claude key";
 "Claude plans new parts; the chords and beat are rewritten. One Undo brings everything back." = "Claude plans new parts; the chords and beat are rewritten. One Undo brings everything back.";
 "Clear selection" = "Clear selection";
-"Compose with AI" = "Compose with AI";
 "Connect Claude: add your key or the server" = "Connect Claude: add your key or the server";
 "Connection" = "Connection";
 "Cost: about $%.3f (%d in, %d out tokens)" = "Cost: about $%.3f (%d in, %d out tokens)";
@@ -3018,10 +2968,8 @@
 "Allow this kind of data to be sent first." = "Allow this kind of data to be sent first.";
 "Claude is thinking…" = "Claude is thinking…";
 "Claude · %@ · about $%.3f" = "Claude · %@ · about $%.3f";
-"Connect Claude in AI settings, or use the version on this iPhone." = "Connect Claude in AI settings, or use the version on this iPhone.";
 "Daily cap: $%.0f" = "Daily cap: $%.0f";
 "Do it on this iPhone" = "Do it on this iPhone";
-"Never sent: audio, your name, contacts or other projects. You can withdraw this in AI settings." = "Never sent: audio, your name, contacts or other projects. You can withdraw this in AI settings.";
 "No daily spending cap" = "No daily spending cap";
 "On this iPhone · free" = "On this iPhone · free";
 "Send this to Claude?" = "Send this to Claude?";
@@ -3030,8 +2978,6 @@
 "This feature sends the following to Claude, an AI by Anthropic:" = "This feature sends the following to Claude, an AI by Anthropic:";
 "This month" = "This month";
 "Today" = "Today";
-"Today's AI spending cap is reached. Raise it in AI settings or use the version on this iPhone." = "Today's AI spending cap is reached. Raise it in AI settings or use the version on this iPhone.";
-"Use this model for every AI task" = "Use this model for every AI task";
 "Keys and scales" = "Keys and scales";
 "Beats" = "Beats";
 "Chord textures" = "Chord textures";
@@ -3048,18 +2994,15 @@
 "Forget everything" = "Forget everything";
 "Handpan" = "Handpan";
 "Handpan map" = "Handpan map";
-"Kept only on this iPhone. With \"Use it in AI requests\", Claude gets one short line like \"usually 85–95 BPM, handpan ripple, low ostinato\"." = "Kept only on this iPhone. With \"Use it in AI requests\", Claude gets one short line like \"usually 85–95 BPM, handpan ripple, low ostinato\".";
 "Learn from my songs" = "Learn from my songs";
 "Major or minor key (no scale)" = "Major or minor key (no scale)";
 "New style applied" = "New style applied";
 "No transition" = "No transition";
-"Notes already written stay as they are. Chords, hints, generators and the AI follow the scale." = "Notes already written stay as they are. Chords, hints, generators and the AI follow the scale.";
 "Nothing yet. Apply a backing or a few edits and your usual choices show up here." = "Nothing yet. Apply a backing or a few edits and your usual choices show up here.";
 "Restyle" = "Restyle";
 "Scale or handpan" = "Scale or handpan";
 "Scales" = "Scales";
 "Transitions added between the parts" = "Transitions added between the parts";
-"Use it in AI requests" = "Use it in AI requests";
 "What Claude would read" = "What Claude would read";
 "Your chords stay; the beat, bass and texture change in every part." = "Your chords stay; the beat, bass and texture change in every part.";
 "Your style" = "Your style";
@@ -3070,7 +3013,6 @@
 "Fill · Crash · " = "Fill · Crash · ";
 "Scale" = "Scale";
 "Pick a handpan scale to play it here." = "Pick a handpan scale to play it here.";
-"Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in AI settings." = "Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in AI settings.";
 "%@ did not fit in 64 bars and was left out." = "%@ did not fit in 64 bars and was left out.";
 "%@ was shortened to fit 64 bars." = "%@ was shortened to fit 64 bars.";
 "%@ · %@" = "%@ · %@";
@@ -3620,3 +3562,53 @@
 "One room, glue and a limiter, compared at equal loudness." = "One room, glue and a limiter, compared at equal loudness.";
 "A handpan of its own" = "A handpan of its own";
 "Modeled on this iPhone, louder near the centre." = "Modeled on this iPhone, louder near the centre.";
+
+/* 59 · Claude everywhere */
+"Claude" = "Claude";
+"CLAUDE" = "CLAUDE";
+"Claude, your co-author" = "Claude, your co-author";
+"Compose tracks, melodies and backings in words." = "Compose tracks, melodies and backings in words.";
+"Claude: compose in words" = "Claude: compose in words";
+"Compose a track with Claude" = "Compose a track with Claude";
+"Compose a whole song with Claude" = "Compose a whole song with Claude";
+"Compose with Claude" = "Compose with Claude";
+"Track with Claude" = "Track with Claude";
+"Describe the song in words: genre, mood, parts." = "Describe the song in words: genre, mood, parts.";
+"Ask Claude" = "Ask Claude";
+"Try: make the chorus sadder" = "Try: make the chorus sadder";
+"Describe a change or a new song in words: “make the chorus sadder”, “compose a lo-fi track”. Exact commands work on this iPhone, free." = "Describe a change or a new song in words: “make the chorus sadder”, “compose a lo-fi track”. Exact commands work on this iPhone, free.";
+"Commands only: everything stays on this iPhone." = "Commands only: everything stays on this iPhone.";
+"Claude is connected." = "Claude is connected.";
+"Claude is not connected. Exact commands still work." = "Claude is not connected. Exact commands still work.";
+"Connect Claude" = "Connect Claude";
+"Connect Claude in Settings › Claude to compose in words" = "Connect Claude in Settings › Claude to compose in words";
+"Exact commands like “tempo 92” or “transpose up 2” keep working on this iPhone, free." = "Exact commands like “tempo 92” or “transpose up 2” keep working on this iPhone, free.";
+"Build it on this iPhone" = "Build it on this iPhone";
+"Changed: one Undo brings it back" = "Changed: one Undo brings it back";
+"The whole song moves %+lld semitones." = "The whole song moves %+lld semitones.";
+"This iPhone doesn't know these words. Ask Claude, or try a command." = "This iPhone doesn't know these words. Ask Claude, or try a command.";
+"Composed on this iPhone from the style and seed: new chords, drums, root bass and melody." = "Composed on this iPhone from the style and seed: new chords, drums, root bass and melody.";
+"Read the description with Claude" = "Read the description with Claude";
+"Connect Claude to read descriptions in words" = "Connect Claude to read descriptions in words";
+"Claude suggested these settings. Adjust them before listening." = "Claude suggested these settings. Adjust them before listening.";
+"Read on this iPhone from rhythm, mood and musical terms." = "Read on this iPhone from rhythm, mood and musical terms.";
+"the builder plays instrumental grooves only" = "the builder plays instrumental grooves only";
+"Unknown rhythm “%@”: the current one is kept." = "Unknown rhythm “%@”: the current one is kept.";
+"A tempo of %lld BPM became %lld BPM." = "A tempo of %lld BPM became %lld BPM.";
+"Unknown key “%@”: the current one is kept." = "Unknown key “%@”: the current one is kept.";
+"A length of %@ bars became %lld bars." = "A length of %@ bars became %lld bars.";
+"Only the first %lld chords fit, one per bar." = "Only the first %lld chords fit, one per bar.";
+"The intro became %lld bars." = "The intro became %lld bars.";
+"Claude settings" = "Claude settings";
+"Claude composes tracks, melodies and backings from your words, with your own Claude key or the La Grilla server." = "Claude composes tracks, melodies and backings from your words, with your own Claude key or the La Grilla server.";
+"Use this model for every Claude task" = "Use this model for every Claude task";
+"Add the La Grilla server address and access code in Settings › Claude." = "Add the La Grilla server address and access code in Settings › Claude.";
+"Add your Claude API key in Settings › Claude first." = "Add your Claude API key in Settings › Claude first.";
+"The key or access code was not accepted. Check it in Settings › Claude." = "The key or access code was not accepted. Check it in Settings › Claude.";
+"Today's Claude limit is reached. Templates keep working." = "Today's Claude limit is reached. Templates keep working.";
+"Connect Claude in Settings › Claude, or use the version on this iPhone." = "Connect Claude in Settings › Claude, or use the version on this iPhone.";
+"Today's Claude spending cap is reached. Raise it in Settings › Claude or use the version on this iPhone." = "Today's Claude spending cap is reached. Raise it in Settings › Claude or use the version on this iPhone.";
+"Kept only on this iPhone. With \"Use it in Claude requests\", Claude gets one short line like \"usually 85–95 BPM, handpan ripple, low ostinato\"." = "Kept only on this iPhone. With \"Use it in Claude requests\", Claude gets one short line like \"usually 85–95 BPM, handpan ripple, low ostinato\".";
+"Notes already written stay as they are. Chords, hints, generators and Claude follow the scale." = "Notes already written stay as they are. Chords, hints, generators and Claude follow the scale.";
+"Use it in Claude requests" = "Use it in Claude requests";
+"Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude." = "Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude.";

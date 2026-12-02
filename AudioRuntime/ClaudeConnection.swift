@@ -70,11 +70,11 @@ enum ClaudeConnectionError: Error, LocalizedError, Equatable {
     case noKey, noServer, offline, unauthorized, limitReached, overloaded, server(String)
     var errorDescription: String? {
         switch self {
-        case .noKey: NSLocalizedString("Add your Claude API key in AI settings first.", comment: "AI connection")
-        case .noServer: NSLocalizedString("Add the La Grilla server address and access code in AI settings.", comment: "AI connection")
+        case .noKey: NSLocalizedString("Add your Claude API key in Settings › Claude first.", comment: "AI connection")
+        case .noServer: NSLocalizedString("Add the La Grilla server address and access code in Settings › Claude.", comment: "AI connection")
         case .offline: NSLocalizedString("No connection. The templates and the rules-based generator still work offline.", comment: "AI connection")
-        case .unauthorized: NSLocalizedString("The key or access code was not accepted. Check it in AI settings.", comment: "AI connection")
-        case .limitReached: NSLocalizedString("Today's AI limit is reached. Templates keep working.", comment: "AI connection")
+        case .unauthorized: NSLocalizedString("The key or access code was not accepted. Check it in Settings › Claude.", comment: "AI connection")
+        case .limitReached: NSLocalizedString("Today's Claude limit is reached. Templates keep working.", comment: "AI connection")
         case .overloaded: NSLocalizedString("Claude is busy right now. Try again in a minute.", comment: "AI connection")
         case .server(let message): String(format: NSLocalizedString("Claude could not answer: %@", comment: "AI connection"), message)
         }

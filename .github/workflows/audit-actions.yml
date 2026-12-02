@@ -67,8 +67,8 @@ jobs:
             --require-test FirstResultTests/testStarterAndExampleAreAudibleIndependentAndKeepSavedProject \
             --require-test FirstResultTests/testAcceptedMIDIInterleavingsKeepLatestWorkAndActiveRetryPreservesDisk \
             --require-test FirstResultTests/testPortableMultisectionImportPlaysWholeArrangementAfterFreshRelaunch \
-            --require-test AIAvailabilityTests/testActualUnavailableModelRecheckPreservesIndependentLanguagesInputAndProject \
-            --require-test AIAvailabilityTests/testActualUnavailableModelLocallyReviewsJazzAppliesAndUndoesOnce \
+            --require-test ClaudeEverywhereUITests/testWithoutClaudeTheCardLeadsToSettingsAndKeepsTheWords \
+            --require-test DeviceRecoveryTests/testLocalJazzReviewAppliesAndUndoesOnceWithoutClaude \
             --require-test AssistantCompositionTests/testIdleProposalEndsOnModeChangeWithoutEditing \
             --require-test AssistantCompositionTests/testIdleProposalEndsOnLanguageChangeWithoutEditing \
             --require-test ArrangementUITests/testClipTapResizeNativeDragAndUndo \
@@ -88,7 +88,8 @@ jobs:
             -destination "platform=iOS Simulator,id=$GRILLA_AUDIT_DEVICE" \
             -derivedDataPath DerivedData -resultBundlePath AuditResults.xcresult \
             -only-testing:LaGrillaUITests/FirstResultTests \
-            -only-testing:LaGrillaUITests/AIAvailabilityTests \
+            -only-testing:LaGrillaUITests/ClaudeEverywhereUITests/testWithoutClaudeTheCardLeadsToSettingsAndKeepsTheWords \
+            -only-testing:LaGrillaUITests/DeviceRecoveryTests/testLocalJazzReviewAppliesAndUndoesOnceWithoutClaude \
             -only-testing:LaGrillaUITests/AssistantCompositionTests/testIdleProposalEndsOnModeChangeWithoutEditing \
             -only-testing:LaGrillaUITests/AssistantCompositionTests/testIdleProposalEndsOnLanguageChangeWithoutEditing \
             -only-testing:LaGrillaUITests/ArrangementUITests/testClipTapResizeNativeDragAndUndo \

@@ -151,7 +151,7 @@ final class Build58StudioUITests: XCTestCase {
 
     @MainActor func testWhatsNewTryItOpensTheStudioMix() {
         let app = launch("grid", ["--whats-new"])
-        let tryStudio = app.buttons["whatsnew.try.3"]
+        let tryStudio = app.buttons["whatsnew.try.4"]  // 59: Claude is item 0
         XCTAssertTrue(tryStudio.waitForExistence(timeout: 10), "What's New lists the studio mix with Try it")
         for _ in 0..<6 where !tryStudio.isHittable { app.swipeUp() }
         shoot("58-whats-new")

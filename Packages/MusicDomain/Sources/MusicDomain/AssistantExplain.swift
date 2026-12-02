@@ -1,22 +1,12 @@
 import Foundation
 
-/// U19 · Who built a proposal.
-public enum AssistantEngineKind: Equatable, Sendable {
-    /// The local parser and composers; nothing leaves the device.
-    case offline
-    /// Apple Intelligence read the words; the notes are still composed locally.
-    case appleIntelligence
-
-    public var badge: String { self == .offline ? "Offline builder" : "Apple Intelligence" }
-}
-
 /// U19 · "Why this": two or three reasons taken from the proposal's own parameters (style, key,
-/// tempo, sections, constraints) — never free text from a model.
+/// tempo, sections, constraints) — never free text from a model. These proposals come from the
+/// rules on this iPhone; Claude's answers carry their own explanation (59).
 public struct AssistantRationale: Equatable, Sendable {
     public var reasons: [String]
-    public var engine: AssistantEngineKind
 
-    public static func explain(_ proposal: AssistantProposal, project: Project, engine: AssistantEngineKind) -> AssistantRationale {
+    public static func explain(_ proposal: AssistantProposal, project: Project) -> AssistantRationale {
         func key(_ root: Int, _ minor: Bool) -> String {
             let name = MusicalNotation.pitchClassName(root, keyRoot: root, minor: minor)
             return String(format: NSLocalizedString(minor ? "%@ minor" : "%@ major", comment: "Key name"), name)
@@ -61,9 +51,9 @@ public struct AssistantRationale: Equatable, Sendable {
             reasons.append(NSLocalizedString("Locked parts stay exactly as they are.", comment: "Rationale"))
         }
         if reasons.count < 2 {
-            reasons.append(NSLocalizedString(engine == .offline ? "Built offline from your words; nothing leaves this iPhone." : "Apple Intelligence read your words; the notes are composed on this iPhone.", comment: "Rationale"))
+            reasons.append(NSLocalizedString("Built offline from your words; nothing leaves this iPhone.", comment: "Rationale"))
         }
-        return AssistantRationale(reasons: Array(reasons.prefix(3)), engine: engine)
+        return AssistantRationale(reasons: Array(reasons.prefix(3)))
     }
 }
 

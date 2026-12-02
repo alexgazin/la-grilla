@@ -328,19 +328,19 @@ final class Build56UITests: XCTestCase {
         XCTAssertTrue(eventually { self.hasBars(4, in: app) }, "One Undo: \(songBars(app))")
     }
 
-    // MARK: 7 · Compose with AI
+    // MARK: 7 · Compose with Claude
 
     @MainActor func testComposeWithAIAsksOnceThenPreviewsAndAppliesAsOneUndo() {
         let app = launch("grid", ["--ai-fixture"])
         XCTAssertTrue(eventually { self.hasBars(4, in: app) }, songBars(app))
         XCTAssertEqual(sectionCount(app), 1)
-        let title = app.navigationBars["Compose with AI"]
+        let title = app.navigationBars["Compose with Claude"]
         let allow = app.buttons["ai.consent.allow"], compose = app.buttons["ai.compose"], backingCompose = app.buttons["backing.compose"]
 
         openBacking(app, expand: false)
         sheetReveal(backingCompose, in: app)
         backingCompose.tap()
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "Compose with AI opens from the backing sheet")
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "Compose with Claude opens from the backing sheet")
         // Consent is remembered on the device: a simulator that already allowed goes straight on.
         if allow.waitForExistence(timeout: 3) {
             XCTAssertTrue(app.buttons["ai.consent.later"].exists)

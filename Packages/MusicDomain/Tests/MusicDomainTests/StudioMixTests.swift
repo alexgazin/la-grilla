@@ -249,7 +249,7 @@ import AudioDSP
         #expect(CommandMatcher.rank("гуманизация").first?.command == .backingFeel)
         #expect(CommandMatcher.rank("микшер").first?.command == .mixer)
         #expect(WhatsNew.items.contains { $0.command == .studioMix && $0.symbol == "music.note.house" })
-        #expect(WhatsNew.items.map(\.symbol) == ["hand.raised", "guitars", "pianokeys", "music.note.house", "circle.hexagongrid.fill"])
+        #expect(WhatsNew.items.map(\.symbol) == ["sparkles", "hand.raised", "guitars", "pianokeys", "music.note.house", "circle.hexagongrid.fill"])
     }
 
     // MARK: True peak and the limiter path
