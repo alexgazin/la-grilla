@@ -93,7 +93,7 @@ public enum OfflineRenderer {
         // (a song without either sends count 0, which is bit-identical).
         guard project.applyExpression(to: kernel), project.applyNoteCurves(to: kernel, notes: compiled, revision: project.revision) else { throw ExportError.renderUnavailable }
         // 60: the audio tracks' live tune and the chord masks it follows, as live playback sends them.
-        guard project.applyAudioTune(to: kernel, revision: project.revision) else { throw ExportError.renderUnavailable }
+        guard project.applyAudioTune(to: kernel, revision: project.revision, rangeStart: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable }
         project.applySynths(to: kernel)
         if isolatedTrack == nil { guard project.applyAutomation(to: kernel, rangeStart: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable } }
         var left = [Float](repeating: 0, count: 4096), right = left

@@ -42,6 +42,24 @@ public extension StudioRoom {
         }
     }
 
+    /// 60 · The send of an audio track to the shared room by its kind (architect A1.1): a vocal sits
+    /// a little drier than an instrument so the words stay in front.
+    ///
+    /// | Room     | Vocal | Instrument |
+    /// |----------|-------|------------|
+    /// | Dry      | 0.08  | 0.08       |
+    /// | A little | 0.16  | 0.18       |
+    /// | Spacious | 0.24  | 0.30       |
+    func send(for kind: AudioTrackKind) -> Double {
+        switch (self, kind) {
+        case (.dry, _): 0.08
+        case (.little, .vocal): 0.16
+        case (.little, .instrument): 0.18
+        case (.spacious, .vocal): 0.24
+        case (.spacious, .instrument): 0.30
+        }
+    }
+
     /// One step drier ("drier", «суше»); Dry stays Dry.
     var drier: StudioRoom { self == .spacious ? .little : .dry }
     /// One step more spacious ("more space", «просторнее»); Spacious stays Spacious.
@@ -89,6 +107,17 @@ public extension Project {
         guard let studioMix, own == 0 else { return own }
         if index == BeatMachine.bassTrack(in: self) { return 0 }
         return studioMix.room.send(for: track.role)
+    }
+
+    /// 60 · The send of audio track `index` to the shared room. A track without `sends` (every track
+    /// made before 60) stays dry, so 59 songs with the studio on keep their bytes: those lanes never
+    /// reached the room. With sends, an own `room` always wins; otherwise the studio's room for the
+    /// track's kind (an unknown kind counts as an instrument), and nothing without the studio.
+    func roomSend(audioTrack index: Int) -> Double {
+        guard let tracks = audioTracks, tracks.indices.contains(index), let sends = tracks[index].sends else { return 0 }
+        if let own = sends.room { return own }
+        guard let studioMix else { return 0 }
+        return studioMix.room.send(for: tracks[index].kind ?? .instrument)
     }
 
     /// True while the master glue runs: the studio is on with Glue. Stems never glue.

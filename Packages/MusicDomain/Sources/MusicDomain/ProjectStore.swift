@@ -326,16 +326,60 @@ public extension ProjectStore {
     }
 
     func writeAsset(_ data:Data,record:AudioAssetRecord,projectID:UUID)throws {
+        // 60: a build-60 take is staged as a file and checked by its header and streamed digest.
+        if record.isAudio2 {
+            let staging=FileManager.default.temporaryDirectory.appendingPathComponent("grilla-take-"+UUID().uuidString+".caf")
+            try data.write(to:staging,options:.atomic)
+            defer{try? FileManager.default.removeItem(at:staging)}
+            return try writeAsset(from:staging,record:record,projectID:projectID)
+        }
         try AssetIntegrity.validate(data,record:record)
         let url=package(projectID).appendingPathComponent(record.relativePath)
         try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
         try data.write(to:url,options:.atomic)
     }
+    /// 60 · A take from a file (the recorder's finished CAF, the same take of another song): copied
+    /// next to the song's other takes under a temporary name, checked there without reading it into
+    /// memory (`AssetIntegrity.validateFile`), then moved into place. The source stays as it was.
+    func writeAsset(from source:URL,record:AudioAssetRecord,projectID:UUID)throws {
+        let url=package(projectID).appendingPathComponent(record.relativePath)
+        try FileManager.default.createDirectory(at:url.deletingLastPathComponent(),withIntermediateDirectories:true)
+        let staging=url.deletingLastPathComponent().appendingPathComponent("."+UUID().uuidString+".partial")
+        try FileManager.default.copyItem(at:source,to:staging)
+        do {
+            try AssetIntegrity.validateFile(staging,record:record)
+            if FileManager.default.fileExists(atPath:url.path){_ = try FileManager.default.replaceItemAt(url,withItemAt:staging)}
+            else{try FileManager.default.moveItem(at:staging,to:url)}
+        } catch {try? FileManager.default.removeItem(at:staging);throw error}
+    }
     func assetURL(_ record:AudioAssetRecord,projectID:UUID)throws->URL {
         let url=package(projectID).appendingPathComponent(record.relativePath)
         let count=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize
         guard count==record.byteCount else{throw ExportError.invalidArchive}
-        try AssetIntegrity.validate(Data(contentsOf:url),record:record);return url
+        // 60: build-60 takes are checked by header and streamed digest, never read whole.
+        try AssetIntegrity.validateFile(url,record:record);return url
+    }
+    /// 60 · Take files in the song's package that nothing refers to any more: not the song's
+    /// recordings, not an audio track in its trash (30 days), not a frozen performance, and not
+    /// `keeping` (what the app's undo history still holds). Deleted takes free their space here.
+    func unusedAssetFiles(_ project:Project,keeping:Set<UUID> = [])->[URL] {
+        let folder=package(project.id).appendingPathComponent("Assets",isDirectory:true)
+        var used=Set((project.audioAssets ?? []).map(\.id)).union(ProjectTrash.referencedAssets(in:project)).union(keeping)
+        for take in project.performanceTakes ?? []{used.formUnion((take.source.audioAssets ?? []).map(\.id))}
+        guard let names=try? FileManager.default.contentsOfDirectory(atPath:folder.path) else{return []}
+        return names.sorted().compactMap{name in
+            guard name.hasSuffix(".caf"),let id=UUID(uuidString:String(name.dropLast(4))),!used.contains(id) else{return nil}
+            return folder.appendingPathComponent(name)
+        }
+    }
+    /// Deletes `unusedAssetFiles` and returns the bytes freed.
+    @discardableResult func removeUnusedAssetFiles(_ project:Project,keeping:Set<UUID> = [])->Int64 {
+        var freed:Int64=0
+        for url in unusedAssetFiles(project,keeping:keeping) {
+            let size=(try? url.resourceValues(forKeys:[.fileSizeKey]).fileSize).flatMap{$0} ?? 0
+            if (try? FileManager.default.removeItem(at:url)) != nil{freed+=Int64(size)}
+        }
+        return freed
     }
     func removeStagedAsset(_ record:AudioAssetRecord,projectID:UUID){try? FileManager.default.removeItem(at:package(projectID).appendingPathComponent(record.relativePath))}
     /// I70: several projects (at most 64) as one zip of portable projects.
@@ -396,7 +440,11 @@ public extension ProjectStore {
         try source.validate();var copy=source;copy.id=UUID();copy.name=String(copy.name.prefix(110))+suffix;copy.modified=Date();copy.revision=0
         let folder=package(copy.id)
         do {
-            for record in source.audioAssets ?? []{try Task.checkCancellation();let url=try assetURL(record,projectID:source.id);try writeAsset(Data(contentsOf:url),record:record,projectID:copy.id)}
+            for record in source.audioAssets ?? []{
+                try Task.checkCancellation();let url=try assetURL(record,projectID:source.id)
+                // 60: build-60 takes are copied as files (up to 180 MB each), never read into memory.
+                if record.isAudio2{try writeAsset(from:url,record:record,projectID:copy.id)}else{try writeAsset(Data(contentsOf:url),record:record,projectID:copy.id)}
+            }
             for asset in source.referencedSamples {
                 try Task.checkCancellation()
                 let data = try readSample(asset, projectID: source.id)

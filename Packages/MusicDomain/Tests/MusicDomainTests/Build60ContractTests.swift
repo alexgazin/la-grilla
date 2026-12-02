@@ -114,8 +114,9 @@ struct Build60ContractTests {
         long.duration = 600; long.channels = 3
         #expect(throws: MusicError.self) { try long.validate() }
         #expect(AudioTrackEditing.audio2MaximumTakes == 96 && AudioTrackEditing.audio2MaximumTracks == 8 && AudioTrackEditing.kernelLanes == 8)
-        // The 54 editing gestures keep their limits until group V raises them.
-        #expect(AudioTrackEditing.maximumTracks == 4 && AudioTrackEditing.maximumTakes == 24)
+        // 60 (group V): the editing gestures take the schema-17 limits; the schema-16 limits decide 17.
+        #expect(AudioTrackEditing.maximumTracks == 8 && AudioTrackEditing.maximumTakes == 96 && AudioTrackEditing.maximumClips == 128)
+        #expect(AudioTrackEditing.classicMaximumTracks == 4 && AudioTrackEditing.classicMaximumTakes == 24 && AudioTrackEditing.classicMaximumClips == 64)
     }
 
     @Test func newFieldsAreValidated() throws {
@@ -161,7 +162,8 @@ struct Build60ContractTests {
         #expect(Compiler.notes(played) == Compiler.notes(song), "Session players are a stub until group R")
         #expect(AudioTrackEditing.vocalSpans(song).isEmpty && MIDIExtras.extraTracks(song, range: 0..<song.length).isEmpty)
         #expect(SessionPlayers.apply(Compiler.notes(song), project: song) == Compiler.notes(song))
-        #expect(VocalChainPreset.named("как на радио") == nil)
+        // 60 (group V): mix by words names the vocal presets.
+        #expect(VocalChainPreset.named("как на радио") == .radio)
         let kernel = try #require(lg_create(48000))
         defer { lg_destroy(kernel) }
         #expect(song.applyAudioTune(to: kernel, revision: 1))

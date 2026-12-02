@@ -49,13 +49,70 @@ public struct LiveTuneSettings: Codable, Equatable, Sendable {
     }
 }
 
+public extension LiveTuneSettings {
+    /// Retune time of `speed`: 400 ms at 0 (natural) down to 0 ms at 1 (robot), on a square curve so
+    /// the fast end has room.
+    var retuneMs: Double { 400 * pow(1 - max(0, min(1, speed)), 2) }
+
+    /// The highest pitch the detector follows for the singer's range.
+    var maximumHz: Double {
+        switch range ?? .mid {
+        case .low: 700
+        case .mid: 1_000
+        case .high: 1_300
+        }
+    }
+
+    /// The kernel's insert (`LGLiveTune`) for a track of `project`: the song's scale as a 12-bit
+    /// pitch-class mask (C = bit 0; a handpan layout's scale too), chord tones from `lg_tune_chords`
+    /// with the scale where no chord sounds, or every semitone.
+    func kernel(in project: Project) -> LGLiveTune {
+        let mask: Int32 = scale == .chromatic ? 0xFFF : LiveTuneSettings.mask(project.pitchClasses)
+        return LGLiveTune(enabled: enabled ? 1 : 0, applyOnPlayback: 1, applyOnMonitor: (onMonitor ?? true) ? 1 : 0, pitchClassMask: mask,
+                          followChords: scale == .chordTones ? 1 : 0, retuneMs: Float(retuneMs), keepVibrato: Float(keepVibrato ?? 0.5),
+                          minHz: Float((range ?? .mid).minimumHz), maxHz: Float(maximumHz), formantSemitones: Float(formant ?? 0), mix: Float(mix ?? 1),
+                          referenceHz: 440)
+    }
+
+    /// Bit n set for each pitch class n.
+    static func mask(_ classes: Set<Int>) -> Int32 {
+        classes.reduce(Int32(0)) { $0 | (Int32(1) << Int32((($1 % 12) + 12) % 12)) }
+    }
+}
+
 public extension Project {
+    /// 60 · The chord track as the live tune's chord masks (the section's key shift applied), for
+    /// `lg_tune_chords`, in ticks from `rangeStart` (an export of a range starts its clock there).
+    func tuneChords(rangeStart: Int = 0) -> [LGTuneChord] {
+        ChordTones.timeline(self).compactMap { span -> LGTuneChord? in
+            let start = max(0, span.range.lowerBound - rangeStart), end = span.range.upperBound - rangeStart
+            guard end > start else { return nil }
+            let classes = ChordTones.pitchClasses(span.chord).tones.map { $0 + span.transpose }
+            return LGTuneChord(tick: Int32(start), duration: Int32(end - start), pitchClassMask: LiveTuneSettings.mask(Set(classes)))
+        }.prefix(4_096).map { $0 }
+    }
+
     /// 60 · Sends each audio track's live tune (`lg_audio_tune`) and the chord track's tone masks
     /// (`lg_tune_chords`, staged with `revision` like the note curves) to a live or offline kernel.
     /// Live playback calls it next to `applyNoteCurves`, the export too, so both tune the same way.
-    /// Step 0: sends nothing and succeeds; group V fills it. A song without tuned tracks must keep
-    /// sending nothing (bit-identical).
-    @discardableResult func applyAudioTune(to kernel: OpaquePointer, revision: Int) -> Bool {
-        true
+    /// Every lane without an enabled tune gets NULL (off, bit-identical; a reused live kernel is
+    /// switched back), so a song without tuned tracks sounds exactly as before. The chord masks go
+    /// only while a track follows the chords, in ticks from `rangeStart` (an export passes its range's
+    /// start). The kernel's answers do not fail the caller: a lane the kernel cannot tune plays dry.
+    @discardableResult func applyAudioTune(to kernel: OpaquePointer, revision: Int, rangeStart: Int = 0) -> Bool {
+        let tracks = (audioTracks ?? []).prefix(AudioTrackEditing.kernelLanes)
+        for lane in 0..<AudioTrackEditing.kernelLanes {
+            if lane < tracks.count, let tune = tracks[lane].tune, tune.enabled {
+                var value = tune.kernel(in: self)
+                _ = lg_audio_tune(kernel, Int32(lane), &value)
+            } else {
+                _ = lg_audio_tune(kernel, Int32(lane), nil)
+            }
+        }
+        if tracks.contains(where: { $0.tune?.enabled == true && $0.tune?.scale == .chordTones }) {
+            let chords = tuneChords(rangeStart: rangeStart)
+            _ = chords.withUnsafeBufferPointer { lg_tune_chords(kernel, $0.baseAddress, Int32($0.count), Int32(clamping: revision)) }
+        }
+        return true
     }
 }

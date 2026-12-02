@@ -35,7 +35,7 @@ public struct AudioTrack: Codable, Equatable, Identifiable, Sendable {
     /// (the song is then schema 17).
     public var usesAudio2: Bool {
         kind != nil || input != nil || inserts != nil || sends != nil || tune != nil || takeGroups != nil || harmonies != nil || double != nil
-            || clips.count > AudioTrackEditing.maximumClips || clips.contains { $0.pan != nil || $0.fadeShape != nil }
+            || clips.count > AudioTrackEditing.classicMaximumClips || clips.contains { $0.pan != nil || $0.fadeShape != nil }
     }
 }
 
@@ -81,12 +81,14 @@ extension Project {
     public static let newestSchemaVersion = audio2SchemaVersion
     public var hasAudioTracks: Bool { !(audioTracks ?? []).isEmpty }
     /// 60: a track field of build 60, a recording that is not a 54 mono Float32 take, sung-note data,
-    /// or more audio tracks, clips or recordings than a schema-16 song may hold.
+    /// more audio tracks, clips or recordings than a schema-16 song may hold, or an audio track in
+    /// the song's trash (an older app could not read that trash item).
     public var usesAudio2: Bool {
         if voiceTakes != nil { return true }
         let tracks = audioTracks ?? [], assets = audioAssets ?? []
-        return tracks.count > AudioTrackEditing.maximumTracks || assets.count > AudioTrackEditing.maximumTakes
+        return tracks.count > AudioTrackEditing.classicMaximumTracks || assets.count > AudioTrackEditing.classicMaximumTakes
             || assets.contains(where: \.isAudio2) || tracks.contains(where: \.usesAudio2)
+            || (recentlyDeleted ?? []).contains { $0.audioTrack != nil }
     }
     /// The schema this song must carry: 17 with audio 2.0, 16 with audio tracks, else the current one.
     public var requiredSchemaVersion: Int {
@@ -97,41 +99,122 @@ extension Project {
 public enum AudioTrackError: Error, LocalizedError, Equatable {
     case tooManyTracks, tooManyClips, missingTake, outsideTake, outsideSong, tooManyTakes
     public var errorDescription: String? {
-        let key = switch self {
-        case .tooManyTracks: "A song can have up to four audio tracks."
-        case .tooManyClips: "An audio track can hold up to 64 clips. Delete a few takes first."
-        case .missingTake: "This recording is no longer in the song."
-        case .outsideTake: "The clip would go past the end of its recording."
-        case .outsideSong: "The clip would start outside the song."
-        case .tooManyTakes: "The song has as many recordings as it can keep. Delete takes you do not use."
+        switch self {
+        // 60: the raised limits are worded in the vocal studio's table (the 54 keys named four tracks
+        // and 64 clips; Localizable.strings is frozen).
+        case .tooManyTracks: return Self.vocal("The song already has %@ audio tracks. Delete one to add another.", [AudioTrackEditing.maximumTracks])
+        case .tooManyClips: return Self.vocal("An audio track can hold up to %@ clips. Delete a few takes first.", [AudioTrackEditing.maximumClips])
+        case .tooManyTakes: return Self.vocal("The song has %@ of %@ recordings. Delete unused takes to record more.",
+                                              [AudioTrackEditing.maximumTakes, AudioTrackEditing.maximumTakes])
+        case .missingTake: return NSLocalizedString("This recording is no longer in the song.", comment: "Audio track")
+        case .outsideTake: return NSLocalizedString("The clip would go past the end of its recording.", comment: "Audio track")
+        case .outsideSong: return NSLocalizedString("The clip would start outside the song.", comment: "Audio track")
         }
-        return NSLocalizedString(key, comment: "Audio track")
+    }
+    /// A `Vocal.strings` message with its numbers (the key is the English text).
+    static func vocal(_ key: String, _ numbers: [Int]) -> String {
+        let format = NSLocalizedString(key, tableName: "Vocal", bundle: .main, value: key, comment: "Audio track limit")
+        return String(format: format, arguments: numbers.map { String($0) as CVarArg })
     }
 }
 
 public enum AudioTrackEditing {
-    /// The limits of a schema-15/16 song (and of the 54 editing gestures until group V raises them).
-    public static let maximumTracks = 4
-    public static let maximumClips = 64
+    /// 60: the editing limits (manager decision: 8 audio tracks and 96 recordings a song; a track
+    /// holds as many clips as a schema-17 track may). Going past a classic limit makes the song
+    /// schema 17, so a build-59 app refuses it safely.
+    public static let maximumTracks = 8
+    public static let maximumClips = 128
     /// Recordings per song (takes for audio tracks and voice-to-MIDI sources together).
-    public static let maximumTakes = 24
+    public static let maximumTakes = 96
+    /// The limits of a schema-15/16 song (the 54 editing limits).
+    public static let classicMaximumTracks = 4
+    public static let classicMaximumClips = 64
+    public static let classicMaximumTakes = 24
     /// 60: the limits of a schema-17 song (architect A1.1; manager decision: 96 recordings).
     public static let audio2MaximumTracks = 8
     public static let audio2MaximumClips = 128
     public static let audio2MaximumTakes = 96
     /// 60: lanes the kernel plays (`LG_MAX_AUDIO_LANES`).
     public static let kernelLanes = Int(LG_MAX_AUDIO_LANES)
+    /// 60: clips the kernel plays at once over all lanes (`LG_MAX_AUDIO_CLIPS`).
+    public static let kernelClipLimit = Int(LG_MAX_AUDIO_CLIPS)
 
     /// 60 · Song tick ranges where a vocal sings: melody tracks named as vocal or guide, and audio
-    /// tracks of kind `.vocal` (sung-note spans from `voiceTakes`, else clip extents), merged and
-    /// sorted. Session players make room in them (`SessionPlayers.apply`, vocal space). Step 0: none;
-    /// group V fills it.
-    public static func vocalSpans(_ project: Project) -> [Range<Int>] { [] }
+    /// tracks of kind `.vocal` (sung-note spans from `voiceTakes`, else clip and comp extents),
+    /// merged and sorted. Muted tracks do not count. Session players make room in them
+    /// (`SessionPlayers.apply`, vocal space). It never compiles the song (players call it from
+    /// inside `Compiler.notes`).
+    public static func vocalSpans(_ project: Project) -> [Range<Int>] {
+        var spans: [Range<Int>] = []
+        for track in project.tracks where track.role == .melody && !track.mute && isVocalName(track.name) {
+            spans += melodySpans(track, in: project)
+        }
+        let assets = Dictionary((project.audioAssets ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let sung = Dictionary((project.voiceTakes ?? []).map { ($0.assetID, $0) }, uniquingKeysWith: { first, _ in first })
+        for (lane, track) in (project.audioTracks ?? []).enumerated() where track.kind == .vocal && !track.mute {
+            for clip in dryClips(track, lane: lane, assets: assets, bpm: project.bpm) {
+                spans += sungSpans(clip, notes: sung[clip.assetID]?.notes, bpm: project.bpm)
+            }
+        }
+        return merge(spans.compactMap { span in
+            let lower = max(0, span.lowerBound), upper = min(project.length, span.upperBound)
+            return upper > lower ? lower..<upper : nil
+        })
+    }
+
+    /// Names that mark a melody track as the song's voice (RU and EN).
+    static func isVocalName(_ name: String?) -> Bool {
+        guard let name = name?.lowercased() else { return false }
+        return ["vocal", "voice", "vox", "guide", "sing", "lead vox", "вокал", "голос", "подсказ", "пение", "напев"].contains { name.contains($0) }
+    }
+
+    /// The written notes of a melody track as song ranges (the clip loop of `Compiler.notes`).
+    static func melodySpans(_ track: Track, in project: Project) -> [Range<Int>] {
+        var spans: [Range<Int>] = []
+        for clip in track.clips where clip.muted != true {
+            guard let pattern = project.patterns.first(where: { $0.id == clip.patternID }), pattern.length > 0 else { continue }
+            for cycle in stride(from: -clip.offset, to: clip.length, by: pattern.length) {
+                for note in pattern.notes ?? [] {
+                    let local = cycle + note.tick, start = max(0, local), end = min(clip.length, local + note.duration)
+                    if end > start { spans.append(clip.start + start..<clip.start + end) }
+                }
+            }
+        }
+        return spans
+    }
+
+    /// Where a clip really sings: its take's sung notes inside the clip's window, or the whole clip
+    /// when the take has not been analysed.
+    static func sungSpans(_ clip: PlacedClip, notes: [SungNote]?, bpm: Double) -> [Range<Int>] {
+        let whole = Int(clip.start.rounded(.down))..<Int(clip.end.rounded(.up))
+        guard let notes else { return [whole] }
+        return notes.compactMap { note in
+            let start = clip.start + exactTicks(seconds: note.onset - clip.offset, bpm: bpm)
+            let end = start + exactTicks(seconds: note.duration, bpm: bpm)
+            let lower = max(clip.start, start), upper = min(clip.end, end)
+            return upper > lower ? Int(lower.rounded(.down))..<Int(upper.rounded(.up)) : nil
+        }
+    }
+
+    /// Sorted, with overlapping or touching ranges joined.
+    static func merge(_ spans: [Range<Int>]) -> [Range<Int>] {
+        var result: [Range<Int>] = []
+        for span in spans.sorted(by: { $0.lowerBound < $1.lowerBound }) where !span.isEmpty {
+            if let last = result.last, span.lowerBound <= last.upperBound {
+                result[result.count - 1] = last.lowerBound..<max(last.upperBound, span.upperBound)
+            } else { result.append(span) }
+        }
+        return result
+    }
 
     public static func ticks(seconds: Double, bpm: Double) -> Int { Int((seconds * bpm / 60 * Double(ppq)).rounded()) }
     public static func seconds(ticks: Int, bpm: Double) -> Double { Double(ticks) / Double(ppq) * 60 / bpm }
+    /// 60: unrounded conversions for comp seams (the kernel takes fractional ticks).
+    static func exactTicks(seconds: Double, bpm: Double) -> Double { seconds * bpm / 60 * Double(ppq) }
+    static func exactSeconds(ticks: Double, bpm: Double) -> Double { ticks / Double(ppq) * 60 / bpm }
 
-    /// Keeps the schema in step with the content: 16 with audio tracks, the current one without.
+    /// Keeps the schema in step with the content: 17 with audio 2.0, 16 with audio tracks, the
+    /// current one without.
     public static func normalize(_ project: inout Project) {
         if project.audioTracks?.isEmpty == true { project.audioTracks = nil }
         project.schemaVersion = project.requiredSchemaVersion
@@ -146,6 +229,19 @@ public enum AudioTrackEditing {
         project.audioTracks = tracks
         normalize(&project)
         return track.id
+    }
+
+    /// 60 · A track made in the vocal studio: its kind and input, sends that follow the studio's
+    /// room for its kind (`StudioMix`), live tune off (manager decision D1). The song is schema 17.
+    @discardableResult
+    public static func addTrack(named name: String, kind: AudioTrackKind, input: InputChannels? = nil, to project: inout Project) throws -> UUID {
+        let id = try addTrack(named: name, to: &project)
+        let index = project.audioTracks!.count - 1
+        project.audioTracks![index].kind = kind
+        project.audioTracks![index].input = input
+        project.audioTracks![index].sends = AudioSends()
+        normalize(&project)
+        return id
     }
 
     /// Removes the track and every recording no clip or melody uses any more.
@@ -236,6 +332,7 @@ public enum AudioTrackEditing {
         guard copy.start >= 0, copy.start < project.length else { throw AudioTrackError.outsideSong }
         project.audioTracks![at.track].clips.append(copy)
         project.audioTracks![at.track].clips.sort { $0.start < $1.start }
+        normalize(&project)
         return copy.id
     }
 
@@ -243,15 +340,23 @@ public enum AudioTrackEditing {
         guard let at = locate(clipID, in: project) else { return }
         project.audioTracks![at.track].clips.remove(at: at.clip)
         removeUnusedTakes(&project)
+        normalize(&project)
     }
 
-    /// Recordings that no audio clip and no melody (voice-to-MIDI source) refer to are dropped.
+    /// Recordings that no audio clip, take group, melody (voice-to-MIDI source) or frozen
+    /// performance refers to are dropped, with their sung-note data.
     public static func removeUnusedTakes(_ project: inout Project) {
         var used = Set((project.audioTracks ?? []).flatMap { $0.clips.map(\.assetID) })
+        for track in project.audioTracks ?? [] { for group in track.takeGroups ?? [] { used.formUnion(group.takes.map(\.assetID)) } }
         for track in project.tracks { for clip in track.clips { if let source = clip.sourceAssetID { used.insert(source) } } }
         for take in project.performanceTakes ?? [] { used.formUnion((take.source.audioAssets ?? []).map(\.id)) }
         project.audioAssets = project.audioAssets?.filter { used.contains($0.id) }
         if project.audioAssets?.isEmpty == true { project.audioAssets = nil }
+        if project.voiceTakes != nil {
+            let kept = Set((project.audioAssets ?? []).map(\.id))
+            project.voiceTakes = project.voiceTakes?.filter { kept.contains($0.assetID) }
+            if project.voiceTakes?.isEmpty == true { project.voiceTakes = nil }
+        }
     }
 
     public static func setMix(_ trackID: UUID, gain: Double? = nil, pan: Double? = nil, mute: Bool? = nil, solo: Bool? = nil, in project: inout Project) {
@@ -269,36 +374,143 @@ public enum AudioTrackEditing {
     }
 
     /// What the kernel plays for `range` (ticks relative to its start). A clip starting before
-    /// the range begins later in its take.
+    /// the range begins later in its take. 60: comp clips (fractional ticks at their seams) carry an
+    /// equal-power fade shape, doubles a pan and an ADT; a 54 clip leaves every 60 field zero.
     public struct KernelClip: Equatable, Sendable {
         public let lane: Int
         public let assetID: UUID
         public let startTick: Double, endTick: Double, offset: Double
         public let gain: Double, fadeIn: Double, fadeOut: Double
+        /// 60: pan inside a stereo lane (−1…1).
+        public let pan: Double
+        /// 60: equal-power fades (comp seams); false = the 54 linear fades.
+        public let equalPower: Bool
+        /// 60: the artificial double's detune (cents) and delay (ms); 0 = off.
+        public let adtCents: Double, adtDelayMs: Double
+        /// 60: the ADT's seed (the clip's identity, so a range export hears the same wander).
+        public let seed: UInt64
+        public init(lane: Int, assetID: UUID, startTick: Double, endTick: Double, offset: Double, gain: Double, fadeIn: Double, fadeOut: Double,
+                    pan: Double = 0, equalPower: Bool = false, adtCents: Double = 0, adtDelayMs: Double = 0, seed: UInt64 = 0) {
+            self.lane = lane; self.assetID = assetID; self.startTick = startTick; self.endTick = endTick; self.offset = offset
+            self.gain = gain; self.fadeIn = fadeIn; self.fadeOut = fadeOut
+            self.pan = pan; self.equalPower = equalPower; self.adtCents = adtCents; self.adtDelayMs = adtDelayMs; self.seed = seed
+        }
+        /// True when a 60 clip field is set (the 54 path cannot play it).
+        public var usesAudio2: Bool { pan != 0 || equalPower || adtCents != 0 || adtDelayMs != 0 }
+    }
+
+    /// 60 · A clip on the song's timeline before the range cut (song ticks, fractional at comp seams).
+    struct PlacedClip: Equatable {
+        var lane: Int
+        var assetID: UUID
+        var start: Double, end: Double, offset: Double
+        var gain: Double, fadeIn: Double, fadeOut: Double
+        var pan: Double = 0
+        var equalPower = false
+        var adtCents: Double = 0, adtDelayMs: Double = 0
+        var seed: UInt64 = 0
+
+        /// The part inside `range`, relative to its start (the 54 rule: a fade survives only on a
+        /// side the range does not cut).
+        func cut(to range: Range<Int>, bpm: Double) -> KernelClip? {
+            let lower = Double(range.lowerBound), upper = Double(range.upperBound)
+            guard end > lower, start < upper else { return nil }
+            let from = max(start, lower), to = min(end, upper)
+            let skipped = AudioTrackEditing.exactSeconds(ticks: from - start, bpm: bpm)
+            return KernelClip(lane: lane, assetID: assetID, startTick: from - lower, endTick: to - lower, offset: offset + skipped, gain: gain,
+                              fadeIn: from == start ? fadeIn : 0, fadeOut: to == end ? fadeOut : 0,
+                              pan: pan, equalPower: equalPower, adtCents: adtCents, adtDelayMs: adtDelayMs, seed: seed)
+        }
+    }
+
+    /// A deterministic 64-bit identity from a UUID (and a salt), for ADT seeds.
+    static func seed(_ id: UUID, salt: UInt64 = 0) -> UInt64 {
+        let u = id.uuid
+        let high = [u.0, u.1, u.2, u.3, u.4, u.5, u.6, u.7].reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+        let low = [u.8, u.9, u.10, u.11, u.12, u.13, u.14, u.15].reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+        var value = high ^ (low &* 0x9E37_79B9_7F4A_7C15) ^ (salt &* 0xBF58_476D_1CE4_E5B9)
+        value ^= value >> 31
+        return value == 0 ? 1 : value
+    }
+
+    /// The track's own clips and its comps (no doubles), on `lane`.
+    static func dryClips(_ track: AudioTrack, lane: Int, assets: [UUID: AudioAssetRecord], bpm: Double) -> [PlacedClip] {
+        // The 54 arithmetic exactly: integer ticks, the clip's end rounded as `AudioClip.end`.
+        var clips = track.clips.map { clip in
+            PlacedClip(lane: lane, assetID: clip.assetID, start: Double(clip.start), end: Double(clip.end(bpm: bpm)), offset: clip.offset,
+                       gain: clip.gain, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut, pan: clip.pan ?? 0, equalPower: clip.fadeShape == .equalPower)
+        }
+        for group in track.takeGroups ?? [] { clips += AudioComp.placed(group, lane: lane, assets: assets, bpm: bpm) }
+        return clips
+    }
+
+    /// The default stereo spread of a double (each side `width` from the centre).
+    public static let defaultDoubleWidth = 0.6
+
+    /// Everything a track plays on its lane: its clips and comps and, with a double, the copies. An
+    /// artificial double plays every clip again through the kernel's ADT (detune and delay wander),
+    /// panned opposite; a real double plays its take wherever the comp of its group plays. With a
+    /// double the dry clips move to the left of the centre by the width and the copies to the right.
+    static func placedClips(_ track: AudioTrack, lane: Int, assets: [UUID: AudioAssetRecord], bpm: Double) -> [PlacedClip] {
+        var dry = dryClips(track, lane: lane, assets: assets, bpm: bpm)
+        guard let double = track.double else { return dry }
+        let width = double.width ?? defaultDoubleWidth, gain = double.gainDB ?? -3
+        var copies: [PlacedClip] = []
+        switch double.mode {
+        case .artificial:
+            copies = dry.map { clip in
+                var copy = clip
+                copy.pan = max(-1, min(1, clip.pan + width))
+                copy.gain = max(-60, min(12, clip.gain + gain))
+                copy.adtCents = double.cents ?? 12
+                copy.adtDelayMs = double.delayMs ?? 22
+                // The clip's identity: its recording and where it plays (stable under a range cut).
+                copy.seed = seed(clip.assetID, salt: clip.start.bitPattern ^ (clip.offset.bitPattern &* 31))
+                return copy
+            }
+        case .real:
+            for group in track.takeGroups ?? [] {
+                guard let take = group.take(double.take), assets[take.assetID] != nil else { continue }
+                var real = group
+                real.takes = [TakeRef(id: take.id, assetID: take.assetID, offset: take.offset, number: take.number, gain: max(-60, min(12, (take.gain ?? 0) + gain)))]
+                real.comp = AudioComp.merged(group).compactMap { $0.take == nil ? nil : CompSegment(start: $0.start, end: $0.end, take: take.id) }
+                copies += AudioComp.placed(real, lane: lane, assets: assets, bpm: bpm).map { clip in
+                    var copy = clip
+                    copy.pan = width
+                    return copy
+                }
+            }
+        }
+        for index in dry.indices { dry[index].pan = max(-1, min(1, dry[index].pan - width)) }
+        return dry + copies
     }
 
     public static func kernelClips(_ project: Project, range: Range<Int>? = nil) -> [KernelClip] {
         let range = range ?? 0..<project.length
+        let assets = Dictionary((project.audioAssets ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var result: [KernelClip] = []
         for (lane, track) in (project.audioTracks ?? []).prefix(kernelLanes).enumerated() {
-            for clip in track.clips {
-                let start = clip.start, end = clip.end(bpm: project.bpm)
-                guard end > range.lowerBound, start < range.upperBound else { continue }
-                let from = max(start, range.lowerBound), to = min(end, range.upperBound)
-                let skipped = seconds(ticks: from - start, bpm: project.bpm)
-                result.append(KernelClip(lane: lane, assetID: clip.assetID, startTick: Double(from - range.lowerBound), endTick: Double(to - range.lowerBound),
-                                         offset: clip.offset + skipped, gain: clip.gain,
-                                         fadeIn: from == start ? clip.fadeIn : 0, fadeOut: to == end ? clip.fadeOut : 0))
+            for clip in placedClips(track, lane: lane, assets: assets, bpm: project.bpm) {
+                if let cut = clip.cut(to: range, bpm: project.bpm) { result.append(cut) }
             }
         }
-        return result
+        // The kernel's own limit; editing keeps songs far below it (8 tracks × 128 clips).
+        return Array(result.prefix(kernelClipLimit))
+    }
+
+    /// 60 · True when a track's lane plays in stereo: a stereo input or recording, a clip pan or a
+    /// double. A mono lane pans with the 54 equal-power law; a stereo lane balances.
+    public static func isStereo(_ track: AudioTrack, assets: [UUID: AudioAssetRecord]) -> Bool {
+        if track.input == .stereo || track.double != nil || track.clips.contains(where: { $0.pan != nil }) { return true }
+        let ids = Set(track.clips.map(\.assetID)).union((track.takeGroups ?? []).flatMap { $0.takes.map(\.assetID) })
+        return ids.contains { (assets[$0]?.channels ?? 1) == 2 }
     }
 
     public static func validate(_ project: Project) throws {
         guard let tracks = project.audioTracks else { return }
         // 60: a schema-17 song may hold more (a 15/16 song past the old limits is refused by its schema).
         let audio2 = project.usesAudio2
-        let trackLimit = audio2 ? audio2MaximumTracks : maximumTracks, clipLimit = audio2 ? audio2MaximumClips : maximumClips
+        let trackLimit = audio2 ? audio2MaximumTracks : classicMaximumTracks, clipLimit = audio2 ? audio2MaximumClips : classicMaximumClips
         guard !tracks.isEmpty, tracks.count <= trackLimit, Set(tracks.map(\.id)).count == tracks.count else { throw MusicError.invalidProject }
         let assets = Dictionary((project.audioAssets ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for track in tracks {
@@ -328,6 +540,12 @@ public enum AudioTrackEditing {
         if let groups = track.takeGroups {
             guard groups.count <= 256, Set(groups.map(\.id)).count == groups.count else { throw MusicError.invalidProject }
             for group in groups { try group.validate(songLength: project.length, assets: Set(assets.keys)) }
+            // A track's comps and clips fit the kernel's lane.
+            let segments = groups.reduce(0) { $0 + $1.comp.count }
+            guard segments + track.clips.count <= kernelClipLimit else { throw MusicError.invalidProject }
+        }
+        if let take = track.double?.take {
+            guard (track.takeGroups ?? []).contains(where: { $0.take(take) != nil }) else { throw MusicError.invalidProject }
         }
         if let lines = track.harmonies {
             guard lines.count <= HarmonyLine.maximumLines, Set(lines.map(\.id)).count == lines.count else { throw MusicError.invalidProject }
