@@ -1,0 +1,49 @@
+/* 60 · Vocal tools: the pitch graph, harmonies and doubles, words under sung notes (BUILD60_DESIGN §2, §3, §6).
+   Group H owns this table; the studio's other strings are group A's Vocal.strings, which the tools also read.
+   Keys are the English text, as in Localizable.strings (frozen in 60). Numbers and names are %@. */
+
+/* Pitch graph */
+"Pitch graph" = "Pitch graph";
+"The whole take" = "The whole take";
+"bars %@–%@" = "bars %@–%@";
+"Note %@, %@" = "Note %@, %@";
+"syllable %@" = "syllable %@";
+"harmony" = "harmony";
+"in key" = "in key";
+"unsure" = "unsure";
+"%@ c" = "%@ c";
+"%@ ms" = "%@ ms";
+"%@ s" = "%@ s";
+"Tonic" = "Tonic";
+"More" = "More";
+"Re-rendering the voice…" = "Re-rendering the voice…";
+
+/* Harmonies */
+"Harmony %@ · %@" = "Harmony %@ · %@";
+"third above" = "third above";
+"third below" = "third below";
+"fifth above" = "fifth above";
+"fifth below" = "fifth below";
+"sixth above" = "sixth above";
+"an octave above" = "an octave above";
+"an octave below" = "an octave below";
+"your own line" = "your own line";
+"Rebuild from the voice" = "Rebuild from the voice";
+"Mute" = "Mute";
+"On" = "On";
+"Off" = "Off";
+"open" = "open";
+"closed" = "closed";
+"edited" = "edited";
+
+/* Words under sung notes */
+"Syllable" = "Syllable";
+"Syllable %@, note %@" = "Syllable “%@”, note %@";
+"Edit" = "Edit";
+"Cancel" = "Cancel";
+"Move syllable to next note" = "Move syllable to next note";
+"Move syllable to previous note" = "Move syllable to previous note";
+"Lyrics" = "Lyrics";
+"%@ syllables" = "%@ syllables";
+"Lay the part's words" = "Lay the part's words";
+"Words under the notes need the part's lyrics." = "Words under the notes need the part's lyrics.";

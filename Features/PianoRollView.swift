@@ -33,6 +33,8 @@ struct PianoRollView: View {
     var sourcePlayhead:Double{guard let clip,let pattern else{return -1};let position=session.audio.tick-Double(clip.start);guard position>=0,position<Double(clip.length)else{return -1};return (position+Double(clip.offset)).truncatingRemainder(dividingBy:Double(pattern.length))}
     var note:NoteEvent?{pattern?.notes?.first{$0.id==selected}}
     @AppStorage("notes.ghost") private var showGhost = true
+    /// 60 · Syllables under the notes (design §6.2), a row below the roll.
+    @AppStorage("notes.syllables") private var showSyllables = false
     /// I26: the other melodic parts in the same bars, drawn faintly behind the notes.
     /// The body re-renders on every transport tick (sourcePlayhead), so both overlays
     /// are memoised per project revision, clip and track: they must not recompile the
@@ -117,6 +119,7 @@ struct PianoRollView: View {
                         ],compact:true).padding(.horizontal,16)
                     }
                     if listMode {eventList(pattern).frame(height:dynamicType.isAccessibilitySize ? 280:nil)} else {roll(pattern)}
+                    if showSyllables {PianoSyllableRow(session:session,patternID:pattern.id).padding(.horizontal,16)}
                     if let note {NoteInspector(session:session,patternID:pattern.id,note:note,snap:snap,spelling:spelling)
                         .transition(.move(edge:.bottom).combined(with:.opacity))}
                     editBar(pattern).padding(.horizontal,16)
@@ -172,6 +175,8 @@ struct PianoRollView: View {
         ForEach(session.project.tracks.filter{$0.role == .melody}){track in
             Button{session.noteTrackID=track.id;session.noteClipID=nil;showTrackActions=false}label:{HStack{Text(track.displayName);Spacer();if track.id==session.noteTrackID{Image(systemName:"checkmark")}}}.accessibilityIdentifier("notes.track.select.\(track.id)")
         }
+        // 60 · Harmony voices of vocal tracks: amber notes that sing in the singer's voice (design §3.3).
+        HarmonyTrackRows(session:session)
         Button("Add melody",systemImage:"plus"){session.addMelody();showTrackActions=false}.disabled(session.project.tracks.count>=8).accessibilityIdentifier("notes.track.add")
         if let sourceRecord{Button("Original voice",systemImage:"waveform"){pendingOriginal=sourceRecord;showTrackActions=false}.accessibilityIdentifier("notes.track.source")}
         if let track {
@@ -817,6 +822,8 @@ private struct NoteToolsMenu: View {
             Button("Staccato") { apply { notes, ids, _ in NoteTools.staccato(notes, ids: ids) } }
             Button("Up one step in the key") { apply { notes, ids, _ in NoteTools.scaleTranspose(notes, ids: ids, steps: 1, root: session.project.keyRoot, minor: session.project.minor) } }
             Toggle("Show other parts", isOn: $showGhost)
+            // 60 · Syllables under the notes and the part's words laid on them (design §6.2).
+            SyllableTools(session: session, patternID: patternID)
             Button("Down one step in the key") { apply { notes, ids, _ in NoteTools.scaleTranspose(notes, ids: ids, steps: -1, root: session.project.keyRoot, minor: session.project.minor) } }
             // I21 · I22: group edits keep the shape of the phrase; velocity stays 1–127.
             Menu("Velocity") {
