@@ -154,6 +154,8 @@ import Observation
         InstrumentLibrary.shared.onPacksChanged={ [weak self] _ in self?.refreshInstrumentTiers() }
         // 59: before a pack's files are deleted, the open song moves to its core banks.
         InstrumentLibrary.shared.beforeRemovingPack={ [weak self] packID in await self?.movePackToCore(packID) }
+        // 60: the vocal studio's A/B swaps tuned takes and harmonies in or out of live playback.
+        TuneRenderQueue.shared.onRevision={ [weak self] in self?.sync() }
     }
     func runtimeTrace(_ event:String){
         guard runtimeTraceEnabled else{return}
@@ -1401,7 +1403,8 @@ import Observation
     func export(format:ExportFormat,settings:WAVSettings,range:Range<Int>,tracks:Set<UUID>,performance:PerformanceTake?=nil) {
         if performance != nil && format != .midi && format != .wav && format != .aac{exportError="Choose WAV or MIDI for a performance.";return}
         finishTake();cancelExport();exportGeneration+=1;let generation=exportGeneration
-        let snapshot=performance?.source ?? project;let liveSamples=audio.samples;let sources=audio.takeSource;let effects=PluginEditing.activeMasterEffects(snapshot);exportInProgress=true;exportProgress=0;exportWarning=nil
+        // 60: takes with pitch edits export their renders, and rendered harmony lines export with them (group H).
+        let snapshot=performance?.source ?? project;let liveSamples=audio.samples;let sources=TuneRenderQueue.shared.takeSource(wrapping:audio.takeSource);let effects=PluginEditing.activeMasterEffects(snapshot);exportInProgress=true;exportProgress=0;exportWarning=nil
         // 59: audio exports render every catalog instrument at the best tier installed now (never a
         // silent wait or downgrade) and record each track's tier; notes-only formats need no banks.
         let rendersAudio=format != .midi && format != .project && format != .musicxml
@@ -1596,13 +1599,12 @@ import Observation
     @discardableResult func addAudioTrack(named name:String,kind:AudioTrackKind) -> UUID? {
         var made:UUID?
         edit{p in
-            let id=try AudioTrackEditing.addTrack(named:name,to:&p)
-            guard let index=p.audioTracks?.firstIndex(where:{track in track.id==id}) else{return}
-            p.audioTracks![index].kind=kind
-            p.audioTracks![index].sends=AudioSends()
-            if kind == .instrument{p.audioTracks![index].input = .stereo}
-            if kind == .vocal,let preset=Session.newVoicePreset{p.audioTracks![index].inserts=preset.chain}
-            AudioTrackEditing.normalize(&p)
+            // Group V's studio track: kind, input, sends that follow the studio, live tune off.
+            let id=try AudioTrackEditing.addTrack(named:name,kind:kind,input:kind == .instrument ? .stereo:nil,to:&p)
+            if kind == .vocal,let preset=Session.newVoicePreset,let index=p.audioTracks?.firstIndex(where:{track in track.id==id}){
+                p.audioTracks![index].inserts=preset.chain
+                AudioTrackEditing.normalize(&p)
+            }
             made=id
         }
         return made
@@ -1629,7 +1631,9 @@ import Observation
             audio.insertTakeFile(take.record.id,url:url)
             sync();await save()
             // Group H's take analysis (`VoiceTakeAnalysis`: notes, phrases, the pitch graph) starts here
-            // for vocal tracks once it lands; the comp lanes snap to its phrases when it has them.
+            // for vocal tracks; the comp lanes snap to its phrases when it has them. Its notes land as
+            // one more undo step (Session has no edit outside the history).
+            if project.audioTracks?.first(where:{track in track.id==trackID})?.kind == .vocal{VoiceTakeAnalysis.shared.analyze(take.record,session:self)}
             return saveError==nil ? number:nil
         } catch {
             TakeStore.removeStaged(take.record,root:root,projectID:projectID)

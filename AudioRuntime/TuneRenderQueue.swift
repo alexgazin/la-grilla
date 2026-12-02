@@ -39,7 +39,10 @@ import Observation
         guard value != audition else { return }
         audition = value
         revision += 1
+        onRevision?()
     }
+    /// The session resubmits live playback when what plays changes outside a render pass (the A/B).
+    @ObservationIgnored var onRevision: (@MainActor () -> Void)?
 
     struct Render: Sendable {
         let key: String
@@ -195,10 +198,12 @@ import Observation
         return result
     }
 
-    /// Exports: the same renders over `base` (the decoded or streamed dry takes).
+    /// Exports: the same renders over `base` (the decoded or streamed dry takes), with where each
+    /// harmony render plays (the export adds those clips as live playback does).
     func takeSource(wrapping base: any AudioTakeSource) -> any AudioTakeSource {
         TunedTakeSource(base: base, renders: renders.mapValues(\.take),
-                        extra: Dictionary(harmonies.values.map { ($0.takeID, $0.take) }, uniquingKeysWith: { first, _ in first }))
+                        extra: Dictionary(harmonies.values.map { ($0.takeID, $0.take) }, uniquingKeysWith: { first, _ in first }),
+                        harmonies: harmonies.mapValues { VocalExtras.HarmonyRender(takeID: $0.takeID, startTick: $0.startTick, seconds: $0.seconds) })
     }
 
     /// Where each rendered harmony line plays (line id → take and start), for `VocalExtras.clips`.

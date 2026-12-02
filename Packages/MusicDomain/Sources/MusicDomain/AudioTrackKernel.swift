@@ -6,7 +6,7 @@ import Foundation
 // The one place live playback (`AudioController.submitAudio`) and every export (`OfflineRenderer`)
 // hand the song's audio tracks to the kernel, so both play the same lanes. Every submit goes through
 // `lg_audio_submit2`: one `LGAudioLane` strip per track (inserts, sends, stereo) and one
-// `LGAudioClip2` per clip (the track's clips, its comps, its doubles), each with an in-memory buffer
+// `LGAudioClip2` per clip (the track's clips, its comps, its doubles and harmonies), each with an in-memory buffer
 // (54/59 takes) or a take file streamed from disk (60 takes). A song made before 60 sends all-zero
 // strips and zero clip fields, which the kernel plays on the 54 path, bit for bit; an export with
 // nothing to play sends an empty layout.
@@ -26,6 +26,13 @@ public protocol AudioTakeSource: Sendable {
     /// Calls `body` with a kernel take for each id this source has (missing ids are left out). The
     /// takes stay valid until `body` returns; the kernel keeps its own references to what it plays.
     func withKernelTakes<T>(_ ids: Set<UUID>, _ body: ([UUID: AudioKernelTake]) throws -> T) rethrows -> T
+    /// 60 · Rendered harmony lines whose takes this source holds (line id → where each plays), so an
+    /// export places exactly the harmony clips it can play (`VocalExtras.clips`). Empty for plain takes.
+    var harmonyPlacements: [UUID: VocalExtras.HarmonyRender] { get }
+}
+
+public extension AudioTakeSource {
+    var harmonyPlacements: [UUID: VocalExtras.HarmonyRender] { [:] }
 }
 
 extension AudioTakeLibrary: AudioTakeSource {
@@ -150,14 +157,15 @@ public enum AudioTrackKernel {
     }
 
     /// The song's audio clips over `range` (the whole song when nil) and its lanes; with `isolated`,
-    /// only that track is heard (a stem, which keeps its chain and sends).
-    public static func plan(_ project: Project, range: Range<Int>? = nil, isolated: UUID? = nil) -> Plan {
+    /// only that track is heard (a stem, which keeps its chain and sends). `harmonies` are the rendered
+    /// harmony lines (group H's render queue); they and the doubles play as extra clips of their lane.
+    public static func plan(_ project: Project, range: Range<Int>? = nil, isolated: UUID? = nil, harmonies: [UUID: VocalExtras.HarmonyRender] = [:]) -> Plan {
         let assets = Dictionary((project.audioAssets ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let lanes = (project.audioTracks ?? []).prefix(AudioTrackEditing.kernelLanes).enumerated().map { index, track in
             Lane(gainDB: Float(track.gain), pan: Float(track.pan), audible: AudioTrackEditing.audible(track, in: project) && (isolated == nil || isolated == track.id),
                  strip: strip(track, index: index, in: project, assets: assets))
         }
-        return Plan(clips: AudioTrackEditing.kernelClips(project, range: range), lanes: lanes)
+        return Plan(clips: AudioTrackEditing.kernelClips(project, range: range, harmonies: harmonies), lanes: lanes)
     }
 
     /// The strip of track `index`: its chain, the room send (`Project.roomSend(audioTrack:)`, 0 for a
@@ -213,7 +221,9 @@ public enum AudioTrackKernel {
     @discardableResult
     public static func submit(_ project: Project, range: Range<Int>? = nil, kernel: OpaquePointer, takes: any AudioTakeSource, isolated: UUID? = nil, live: Bool) -> Bool {
         // 60 · Voice 2.0 (group G): live playback appends the guide singer's lane; exports leave it out (manager decision).
-        let (full, takes) = live && isolated == nil ? GuideVoiceLive.shared.live(plan(project, range: range, isolated: isolated), project: project, takes: takes) : (plan(project, range: range, isolated: isolated), takes)
+        // Harmony lines (group H) come with the take source, live and in exports alike.
+        let planned = plan(project, range: range, isolated: isolated, harmonies: takes.harmonyPlacements)
+        let (full, takes) = live && isolated == nil ? GuideVoiceLive.shared.live(planned, project: project, takes: takes) : (planned, takes)
         let ids = Set(full.clips.map(\.assetID))
         return takes.withKernelTakes(ids) { available in
             if live {

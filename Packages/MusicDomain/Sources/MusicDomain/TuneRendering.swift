@@ -194,8 +194,12 @@ public struct TunedTakeSource: AudioTakeSource {
     public let renders: [UUID: TunedTake]
     /// Takes that exist only as renders (harmony lines).
     public let extra: [UUID: TunedTake]
-    public init(base: any AudioTakeSource, renders: [UUID: TunedTake] = [:], extra: [UUID: TunedTake] = [:]) {
-        self.base = base; self.renders = renders; self.extra = extra
+    /// Where each rendered harmony line plays (line id → its take in `extra` and start), so the export
+    /// adds the same harmony clips live playback plays (`VocalExtras.clips`).
+    public let harmonyPlacements: [UUID: VocalExtras.HarmonyRender]
+    public init(base: any AudioTakeSource, renders: [UUID: TunedTake] = [:], extra: [UUID: TunedTake] = [:],
+                harmonies: [UUID: VocalExtras.HarmonyRender] = [:]) {
+        self.base = base; self.renders = renders; self.extra = extra; self.harmonyPlacements = harmonies
     }
     public func withKernelTakes<T>(_ ids: Set<UUID>, _ body: ([UUID: AudioKernelTake]) throws -> T) rethrows -> T {
         var buffers: [UUID: OpaquePointer] = [:]

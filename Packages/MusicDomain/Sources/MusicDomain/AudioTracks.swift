@@ -425,16 +425,6 @@ public enum AudioTrackEditing {
         }
     }
 
-    /// A deterministic 64-bit identity from a UUID (and a salt), for ADT seeds.
-    static func seed(_ id: UUID, salt: UInt64 = 0) -> UInt64 {
-        let u = id.uuid
-        let high = [u.0, u.1, u.2, u.3, u.4, u.5, u.6, u.7].reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
-        let low = [u.8, u.9, u.10, u.11, u.12, u.13, u.14, u.15].reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
-        var value = high ^ (low &* 0x9E37_79B9_7F4A_7C15) ^ (salt &* 0xBF58_476D_1CE4_E5B9)
-        value ^= value >> 31
-        return value == 0 ? 1 : value
-    }
-
     /// The track's own clips and its comps (no doubles), on `lane`.
     static func dryClips(_ track: AudioTrack, lane: Int, assets: [UUID: AudioAssetRecord], bpm: Double) -> [PlacedClip] {
         // The 54 arithmetic exactly: integer ticks, the clip's end rounded as `AudioClip.end`.
@@ -446,53 +436,27 @@ public enum AudioTrackEditing {
         return clips
     }
 
-    /// The default stereo spread of a double (each side `width` from the centre).
-    public static let defaultDoubleWidth = 0.6
-
-    /// Everything a track plays on its lane: its clips and comps and, with a double, the copies. An
-    /// artificial double plays every clip again through the kernel's ADT (detune and delay wander),
-    /// panned opposite; a real double plays its take wherever the comp of its group plays. With a
-    /// double the dry clips move to the left of the centre by the width and the copies to the right.
-    static func placedClips(_ track: AudioTrack, lane: Int, assets: [UUID: AudioAssetRecord], bpm: Double) -> [PlacedClip] {
-        var dry = dryClips(track, lane: lane, assets: assets, bpm: bpm)
-        guard let double = track.double else { return dry }
-        let width = double.width ?? defaultDoubleWidth, gain = double.gainDB ?? -3
-        var copies: [PlacedClip] = []
-        switch double.mode {
-        case .artificial:
-            copies = dry.map { clip in
-                var copy = clip
-                copy.pan = max(-1, min(1, clip.pan + width))
-                copy.gain = max(-60, min(12, clip.gain + gain))
-                copy.adtCents = double.cents ?? 12
-                copy.adtDelayMs = double.delayMs ?? 22
-                // The clip's identity: its recording and where it plays (stable under a range cut).
-                copy.seed = seed(clip.assetID, salt: clip.start.bitPattern ^ (clip.offset.bitPattern &* 31))
-                return copy
-            }
-        case .real:
-            for group in track.takeGroups ?? [] {
-                guard let take = group.take(double.take), assets[take.assetID] != nil else { continue }
-                var real = group
-                real.takes = [TakeRef(id: take.id, assetID: take.assetID, offset: take.offset, number: take.number, gain: max(-60, min(12, (take.gain ?? 0) + gain)))]
-                real.comp = AudioComp.merged(group).compactMap { $0.take == nil ? nil : CompSegment(start: $0.start, end: $0.end, take: take.id) }
-                copies += AudioComp.placed(real, lane: lane, assets: assets, bpm: bpm).map { clip in
-                    var copy = clip
-                    copy.pan = width
-                    return copy
-                }
-            }
+    /// Everything a track plays on its lane: its clips and comps, then its extra clips (group H's
+    /// `VocalExtras.clips`: the rendered harmony lines with their pan and gain, and the double's
+    /// copies, artificial through the kernel's ADT with a seed per copy, or the second take where the
+    /// comp plays another). A track without harmonies or a double plays exactly its dry clips.
+    static func placedClips(_ track: AudioTrack, lane: Int, assets: [UUID: AudioAssetRecord], bpm: Double, extras: [VocalExtraClip] = []) -> [PlacedClip] {
+        dryClips(track, lane: lane, assets: assets, bpm: bpm) + extras.map { extra in
+            PlacedClip(lane: lane, assetID: extra.assetID, start: extra.startTick, end: extra.endTick, offset: extra.offset, gain: extra.gainDB,
+                       fadeIn: extra.fadeIn, fadeOut: extra.fadeOut, pan: extra.pan, adtCents: extra.adtCents, adtDelayMs: extra.adtDelayMs, seed: extra.seed)
         }
-        for index in dry.indices { dry[index].pan = max(-1, min(1, dry[index].pan - width)) }
-        return dry + copies
     }
 
-    public static func kernelClips(_ project: Project, range: Range<Int>? = nil) -> [KernelClip] {
+    /// `harmonies`: the rendered harmony lines (line id → take and start; group H's render queue).
+    /// Live playback and exports pass the same renders, so both play the same extra clips.
+    public static func kernelClips(_ project: Project, range: Range<Int>? = nil, harmonies: [UUID: VocalExtras.HarmonyRender] = [:]) -> [KernelClip] {
         let range = range ?? 0..<project.length
         let assets = Dictionary((project.audioAssets ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // The extras on the song's timeline (their seeds never depend on the range), cut like the rest.
+        let extras = Dictionary(grouping: VocalExtras.clips(project, harmonies: harmonies), by: \.lane)
         var result: [KernelClip] = []
         for (lane, track) in (project.audioTracks ?? []).prefix(kernelLanes).enumerated() {
-            for clip in placedClips(track, lane: lane, assets: assets, bpm: project.bpm) {
+            for clip in placedClips(track, lane: lane, assets: assets, bpm: project.bpm, extras: extras[lane] ?? []) {
                 if let cut = clip.cut(to: range, bpm: project.bpm) { result.append(cut) }
             }
         }
@@ -500,10 +464,10 @@ public enum AudioTrackEditing {
         return Array(result.prefix(kernelClipLimit))
     }
 
-    /// 60 · True when a track's lane plays in stereo: a stereo input or recording, a clip pan or a
-    /// double. A mono lane pans with the 54 equal-power law; a stereo lane balances.
+    /// 60 · True when a track's lane plays in stereo: a stereo input or recording, a clip pan, a
+    /// double or harmony lines. A mono lane pans with the 54 equal-power law; a stereo lane balances.
     public static func isStereo(_ track: AudioTrack, assets: [UUID: AudioAssetRecord]) -> Bool {
-        if track.input == .stereo || track.double != nil || track.clips.contains(where: { $0.pan != nil }) { return true }
+        if track.input == .stereo || track.double != nil || !(track.harmonies ?? []).isEmpty || track.clips.contains(where: { $0.pan != nil }) { return true }
         let ids = Set(track.clips.map(\.assetID)).union((track.takeGroups ?? []).flatMap { $0.takes.map(\.assetID) })
         return ids.contains { (assets[$0]?.channels ?? 1) == 2 }
     }

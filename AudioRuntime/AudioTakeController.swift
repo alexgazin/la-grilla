@@ -110,10 +110,12 @@ struct RecordedTake: Sendable {
 enum TakePlacementError: Error, LocalizedError {
     case tooManyRecordings, tooManyClips, nothingKept
     var errorDescription: String? {
-        let key = switch self {
-        case .tooManyRecordings: "The song has as many recordings as it can keep. Delete takes you do not use."
-        case .tooManyClips: "An audio track can hold up to 64 clips. Delete a few takes first."
-        case .nothingKept: "The microphone returned invalid audio. Check the input and retry."
+        let key: String
+        switch self {
+        case .tooManyRecordings: key = "The song has as many recordings as it can keep. Delete takes you do not use."
+        // The raised clip limit, worded with its number in the `Vocal` table (group V's message).
+        case .tooManyClips: return AudioTrackError.tooManyClips.errorDescription
+        case .nothingKept: key = "The microphone returned invalid audio. Check the input and retry."
         }
         return NSLocalizedString(key, comment: "Audio track")
     }

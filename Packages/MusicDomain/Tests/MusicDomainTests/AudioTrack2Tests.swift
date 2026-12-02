@@ -396,22 +396,27 @@ struct AudioTrack2Tests {
         var (project, groupID, a, b, track) = try Self.compSong()
         try AudioComp.choose(take: b, in: 2 * barTicks..<4 * barTicks, group: groupID, in: &project)
         try AudioTrackEditing.setDouble(DoubleSettings(mode: .artificial, cents: 12, delayMs: 20, width: 0.6, gainDB: -4), track: track, in: &project)
+        // Integration: the copies are group H's `VocalExtras.clips` (design §3.4 "copies left and
+        // right"): the lead stays in the centre, each sung span plays twice through the ADT at ±width.
         var clips = AudioTrackEditing.kernelClips(project)
-        #expect(clips.count == 4)
+        #expect(clips.count == 6)
         let dry = clips.filter { $0.adtCents == 0 }, wet = clips.filter { $0.adtCents != 0 }
-        #expect(dry.count == 2 && wet.count == 2 && dry.allSatisfy { $0.pan == -0.6 } && wet.allSatisfy { $0.pan == 0.6 && $0.adtDelayMs == 20 && $0.seed != 0 })
-        #expect(wet[0].gain == dry[0].gain - 4 && wet[0].startTick == dry[0].startTick && wet[0].offset == dry[0].offset)
-        // The seed is the clip's identity: a range export hears the same wander.
+        #expect(dry.count == 2 && wet.count == 4 && dry.allSatisfy { $0.pan == 0 })
+        #expect(Set(wet.map(\.pan)) == [-0.6, 0.6] && wet.allSatisfy { $0.adtCents == 12 && $0.gain == -4 && $0.seed != 0 } && Set(wet.map(\.seed)).count == 4)
+        #expect(wet.filter { $0.pan < 0 }.allSatisfy { $0.adtDelayMs == 20 } && wet.filter { $0.pan > 0 }.allSatisfy { $0.adtDelayMs == 16 })
+        let firstPhrase = wet.filter { $0.startTick == 0 }
+        #expect(firstPhrase.count == 2 && firstPhrase.allSatisfy { $0.offset == 0.5 && $0.assetID == project.audioAssets![0].id })
+        // The seed is the copy's identity: a range export hears the same wander.
         let ranged = AudioTrackEditing.kernelClips(project, range: barTicks..<4 * barTicks).filter { $0.adtCents != 0 }
-        #expect(ranged.map(\.seed) == wet.map(\.seed))
+        #expect(Set(ranged.map(\.seed)) == Set(wet.map(\.seed)))
         #expect(AudioTrackKernel.plan(project).lanes[0].strip.stereo, "a double makes the lane stereo")
-        // Real: take A plays wherever the comp plays, on the right.
+        // Real: take A plays on the right where the comp plays another take (bars 3–4, take B).
         try AudioTrackEditing.setDouble(DoubleSettings(mode: .real, take: a, width: 0.5), track: track, in: &project)
         try project.validate()
         clips = AudioTrackEditing.kernelClips(project)
         let copies = clips.filter { $0.pan == 0.5 }
-        #expect(copies.count == 1 && copies[0].assetID == project.audioAssets![0].id && copies[0].startTick == 0 && copies[0].endTick == Double(4 * barTicks))
-        #expect(clips.filter { $0.pan == -0.5 }.count == 2)
+        #expect(copies.count == 1 && copies[0].assetID == project.audioAssets![0].id && copies[0].startTick == Double(2 * barTicks) && copies[0].endTick == Double(4 * barTicks))
+        #expect(clips.filter { $0.pan == 0 }.count == 2, "the lead stays in the centre")
         // A real double must name one of the track's takes.
         project.audioTracks![0].double = DoubleSettings(mode: .real, take: UUID())
         #expect(throws: MusicError.self) { try project.validate() }

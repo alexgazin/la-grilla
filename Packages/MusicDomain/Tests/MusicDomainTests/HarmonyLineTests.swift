@@ -119,7 +119,7 @@ struct HarmonyLineTests {
     }
 
     /// The render follows "harmony pitch + (source − sung centre) × 0.7" over the flattened lead and
-    /// is silent between its notes; without group T's engine the notes sing on the "oo" choir.
+    /// is silent between its notes; when the engine cannot render, the notes sing on the "oo" choir.
     @Test func harmonyRenderFollowsTheLeadAndFallsBackToTheChoir() throws {
         var (project, id) = try Self.song()
         try HarmonyWriter.addLine(.thirdAbove, track: id, to: &project)
@@ -149,7 +149,11 @@ struct HarmonyLineTests {
         #expect(voiced.voice && voiced.samples.count == job.source.count)
         let gap = Int(1.55 * rate)   // between two notes, beyond the spread
         #expect(voiced.samples[gap] == 0 && voiced.samples[Int(0.3 * rate)] != 0)
-        let choir = HarmonyRenderPlan.render(job, renderer: KernelTuneRenderer())
+        // Group T's engine sings the line in the voice; an engine that refuses falls back to the choir.
+        let sung = HarmonyRenderPlan.render(job, renderer: KernelTuneRenderer())
+        #expect(sung.voice && sung.samples.count == job.source.count && sung.samples[gap] == 0)
+        struct Refuses: TuneRendering { func render(_ job: TuneRenderJob, source: [Float]) -> [Float]? { nil } }
+        let choir = HarmonyRenderPlan.render(job, renderer: Refuses())
         #expect(!choir.voice && choir.samples.count == Int(job.seconds * rate))
         let loud = choir.samples[Int(0.2 * rate)..<Int(0.4 * rate)].map { abs($0) }.max() ?? 0
         #expect(loud > 0.05 && loud < 1 && choir.samples[Int(4.0 * rate)] == 0)

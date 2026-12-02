@@ -349,8 +349,13 @@ struct HarmonyTrackRows: View {
 struct LyricsTeleprompter: View {
     @Bindable var session: Session
     let trackID: UUID?
+    /// The recording card's tick (from the count-in on, the bar the take starts at); nil follows the playhead.
+    var at: Int? = nil
+    /// The recording card shows the words only when the part has them (design §1.5).
+    var hidesWithoutWords = false
+    var identifier = "lyrics.teleprompter"
 
-    private var tick: Int { session.audio.tick.isFinite ? max(0, Int(session.audio.tick)) : session.section.start }
+    private var tick: Int { at ?? (session.audio.tick.isFinite ? max(0, Int(session.audio.tick)) : session.section.start) }
     private var lines: [(tick: Int, text: String)] {
         let project = session.project
         guard let section = project.sections.last(where: { $0.start <= tick }) ?? project.sections.first else { return [] }
@@ -360,8 +365,12 @@ struct LyricsTeleprompter: View {
 
     var body: some View {
         let all = lines
+        if !all.isEmpty || !hidesWithoutWords { prompter(all) }
+    }
+
+    private func prompter(_ all: [(tick: Int, text: String)]) -> some View {
         let current = all.lastIndex { $0.tick <= tick } ?? 0
-        VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 4) {
             if all.isEmpty {
                 Text(VocalText.t("Words first")).font(.callout).foregroundStyle(Color.muted)
             } else {
@@ -373,6 +382,6 @@ struct LyricsTeleprompter: View {
         .padding(12)
         .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("lyrics.teleprompter")
+        .accessibilityIdentifier(identifier)
     }
 }
