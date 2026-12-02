@@ -50,6 +50,13 @@ assert 'Speech' not in (ROOT/'Resources/PrivacyInfo.xcprivacy').read_text(),'The
 apple_ai=re.compile(r'^\s*(?:@preconcurrency\s+|@_exported\s+)?import\s+(?:struct\s+|class\s+|enum\s+|protocol\s+|func\s+)?(?:Speech|FoundationModels|CoreML)\b|\bSFSpeech|\bSFTranscription|\bSpeechAnalyzer\b|\bSpeechTranscriber\b|\bLanguageModelSession\b|\bMLModel\b',re.M)
 offenders=[str(f.relative_to(ROOT)) for folder in ('App','Features','AudioRuntime','Packages') for f in sorted((ROOT/folder).rglob('*.swift')) if '.build' not in f.parts and apple_ai.search(f.read_text(errors='replace'))]
 assert not offenders,'Apple AI (Speech/FoundationModels) in app sources: '+', '.join(offenders)
+# 61 · Permissions only when they are needed (design §6.3, group M): the microphone on the first Record, the local
+# network after the room's own explainer, notifications on the first "Minimize" of a separation. Nothing is asked at
+# launch, on the first screen or in What's New, so the files that run then never call a permission API.
+asks=re.compile(r'requestRecordPermission|\.requestAuthorization\(|AVCaptureDevice\.requestAccess|PHPhotoLibrary\.request|CLLocationManager\(|NWBrowser\(|NWListener\(|NetServiceBrowser\(|CBCentralManager\(|registerForRemoteNotifications')
+launch_files=['App/LaGrillaApp.swift','App/AppStartView.swift','Features/GettingStartedView.swift','Features/WhatsNewView.swift']
+askers=[name for name in launch_files if (ROOT/name).exists() and asks.search((ROOT/name).read_text(errors='replace'))]
+assert not askers,'A permission is asked at launch, on the first screen or in What\'s New: '+', '.join(askers)
 # 60 · Voice 2.0: our own recognizer (SpeechDSP: whisper.cpp and ggml on the CPU, MIT). CoreML stays banned:
 # whisper.cpp's CoreML encoder is never compiled (WHISPER_USE_COREML / CMake WHISPER_COREML never defined, its
 # coreml folder not vendored), and no model ships in the repository or the IPA (packs download on first use).
@@ -102,4 +109,4 @@ if a.app:
  assert not (a.app/'Extensions').exists() and not (a.app/'PlugIns').exists(),'No extension is embedded while GRILLA_ASSET_PACKS is off'
  bundled=[str(f.relative_to(a.app)) for f in a.app.rglob('*') if model_file.search(f.name)]
  assert not bundled,'The IPA never bundles a speech or CoreML model: '+', '.join(bundled)
-print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, three required-reason API categories, the optional AI data types, sound packs from {pack_url} with Apple-hosted packs off, and no Apple AI (Speech, FoundationModels, CoreML; speech is our SpeechDSP with downloaded models)'+(', archived binary/resources verified' if a.app else ''))
+print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, three required-reason API categories, the optional AI data types, sound packs from {pack_url} with Apple-hosted packs off, no permission asked at launch, and no Apple AI (Speech, FoundationModels, CoreML; speech is our SpeechDSP with downloaded models)'+(', archived binary/resources verified' if a.app else ''))

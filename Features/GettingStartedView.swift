@@ -122,8 +122,10 @@ struct GettingStartedView: View {
         VStack(alignment: .leading, spacing: 10) {
             Button(action: close) { Text(WholeSongStrings.t("Start with an empty song")) }
                 .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("welcome.start")
-            Text("Your projects save automatically on this iPhone. Microphone access is requested only when you record or dictate.")
-                .font(.footnote).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+            // 61 · M: permissions only when needed (design §6.2–§6.3): nothing is asked at launch or here.
+            Text(verbatim: MasterCopy.text("Songs save on this iPhone. Microphone, local network and notifications only when you need them, always with an explanation."))
+                .font(.callout).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("welcome.permissions")
             Text("Find this guide again in Settings → Getting started.").font(.caption).foregroundStyle(Color.muted)
         }
     }

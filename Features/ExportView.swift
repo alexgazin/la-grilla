@@ -57,6 +57,8 @@ struct ExportView:View {
                 if let summary=tierSummary{ExportTierNotice(session:session,summary:summary,start:startExport,showPacks:$showPacks)}
                 // 61 · U: a track whose plug-in is not on this iPhone exports with its stand-in.
                 if take==nil{PluginExportNotice(session:session,audio:format != .midi && format != .project && format != .musicxml)}
+                // 61 · M: the master the file will carry; a tap opens Mastering (design §5.8).
+                if take==nil && [.wav,.aac,.video,.ringtone].contains(format) {MasterExportLine(project:project){session.sheet = .master}}
                 exportButton
                 // 54: share the song as a link others open with "Make your version".
                 if take==nil{RemixShareSection(session:session)}

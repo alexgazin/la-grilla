@@ -1942,11 +1942,12 @@ LGKernel*lg_create(double sr){
     // made by the DSP's vector members during construction.
     LGKernel *k=nullptr;
     try{k=new LGKernel(sr);}catch(...){return nullptr;}
-    // 61 · A, M: their stages (nullptr while a group has none: its C API then refuses and nothing engages). The hosted
-    // slots are part of every kernel: if they cannot be allocated the kernel is not made either (like its members).
+    // 61 · A, M: their stages. The hosted slots and the master stage are part of every kernel: if either cannot be
+    // allocated the kernel is not made either (null, fully unwound), as for every other allocation of lg_create.
     k->hosted=grilla::hosted::create(sr);
     if(!k->hosted){delete k;return nullptr;}
     k->master2=grilla::master2::create(sr);
+    if(!k->master2){grilla::hosted::destroy(k->hosted);delete k;return nullptr;}
     return k;
 }
 void lg_destroy(LGKernel*k){if(k){grilla::hosted::destroy(k->hosted);grilla::master2::destroy(k->master2);}delete k;}
@@ -2387,12 +2388,19 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
         if(k->sendDelay.active(delayIn))k->sendDelay.process(delayIn,k->current>=0?k->slots[k->current].bpm:120,left,right);
         k->fx.process(left,right);
         left=k->eqChannels[Master].process(left);right=k->eqChannels[Master+1].process(right);
+        const float masterInLeft=left,masterInRight=right;   // 61 · M: the classic master's input, for the blend below
         if(k->master2On)grilla::master2::process(k->master2,left,right);   // 61 · M: mastering 2.0 in place of the glue
         else if(k->glueActive||k->glueOn.load(std::memory_order_relaxed))k->glue(left,right);   // 58 · before the cue and the fader
         const float cue=buses[Master]*0.65f*0.7071067812f;left+=cue;right+=cue;
         left*=k->smooth[Master];right*=k->smooth[Master];float masterPeak=std::max(std::abs(left),std::abs(right));
         if(k->layoutFadeRemaining>0){const float weight=float(k->layoutFadeRemaining)/float(k->layoutFadeTotal);left=left*(1-weight)+k->layoutFadeLeft*weight;right=right*(1-weight)+k->layoutFadeRight*weight;--k->layoutFadeRemaining;}
-        if(!k->master2On&&k->limit(left,right))masterPeak=std::max(std::abs(left),std::abs(right));   // 61 · M: the stage ends in its own true-peak ceiling
+        if(k->master2On){   // 61 · M: the stage ends in its own true-peak ceiling; the classic master runs beside it on a copy, so
+            // engaging, letting go and the A/B crossfade with the real classic sound (fully engaged = the stage's samples).
+            float classicLeft=masterInLeft,classicRight=masterInRight;
+            if(k->glueActive||k->glueOn.load(std::memory_order_relaxed))k->glue(classicLeft,classicRight);
+            classicLeft=(classicLeft+cue)*k->smooth[Master];classicRight=(classicRight+cue)*k->smooth[Master];k->limit(classicLeft,classicRight);
+            grilla::master2::blend(k->master2,left,right,classicLeft,classicRight);masterPeak=std::max(std::abs(left),std::abs(right));
+        }else if(k->limit(left,right))masterPeak=std::max(std::abs(left),std::abs(right));
         peak[Master]=std::max(peak[Master],masterPeak);
         if(k->probe&&(k->probePos>=0||k->probeIndex<k->probe->repeats)){const float probe=k->probeSample();left+=probe;right+=probe;}   // 60 · latency probe
         l[f]=std::clamp(left,-0.98f,0.98f);r[f]=std::clamp(right,-0.98f,0.98f);k->lastLeft=l[f];k->lastRight=r[f];
@@ -3123,7 +3131,9 @@ int lg_master2_bypass(LGKernel *k,int bypass,float matchGainDB){
     if(!k||(bypass!=0&&bypass!=1)||!std::isfinite(matchGainDB))return 0;
     return k->master2?grilla::master2::bypass(k->master2,bypass,matchGainDB):0;
 }
-int lg_master_latency(LGKernel *k){return k?lg_limiter_latency(k)+(k->master2?grilla::master2::latency(k->master2):0):0;}
+int lg_master2_mono(LGKernel *k,int mono){return k&&k->master2?grilla::master2::mono(k->master2,mono):0;}
+// While mastering is enabled its true-peak stage replaces the limiter on the output (the limiter only runs on the classic copy).
+int lg_master_latency(LGKernel *k){if(!k)return 0;const int stage=k->master2?grilla::master2::latency(k->master2):0;return stage>0?stage:lg_limiter_latency(k);}
 int lg_master2_meter(LGKernel *k,LGMaster2Meter *meter){
     if(!k||!meter)return 0;
     if(!k->master2){*meter=LGMaster2Meter{};return 1;}
