@@ -104,6 +104,10 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
         candidates = [min(notes, key=lambda i: abs(chosen[i][0].pitch - level_pitch))] if notes else []
     candidates = candidates or [0]
     measured = 10 * math.log10(sum(10 ** ((stats[i]["lufs"] + chosen[i][0].volume) / 10) for i in candidates) / len(candidates))
+    if rid in recipes.LEGACY_IDS and not kit:
+        # A build-58 instrument: its full version matches the bank songs already play (the 58
+        # zone nearest the level note, middle layer), not the 59 reference.
+        reference = core.legacy_level(rid, chosen[candidates[0]][0].pitch)
     wanted = reference - measured + float(recipe.get("level", {}).get("trimDB", 0))
     peak = max(s["peakDB"] + r.volume for s, (r, _, _) in zip(stats, chosen))
     applied = min(wanted, core.PEAK_CEILING_DB - peak)

@@ -60,8 +60,8 @@ def _expand(path: Path, root: Path, defines: dict[str, str], depth: int = 0) -> 
             name = include.group(1).replace("\\", "/")
             target = (root / name) if (root / name).exists() else (path.parent / name)
             target = target.resolve()
-            if not str(target).startswith(str(root.resolve().parents[0])) and not target.exists():
-                raise ValueError(f"#include outside the collection: {name}")
+            if not target.is_file():
+                raise ValueError(f"#include not found: {name} (from {path})")
             out.append(_expand(target, root, defines, depth + 1))
             continue
         out.append(line)

@@ -57,6 +57,20 @@ def reference_level() -> dict:
     return _reference_cache
 
 
+def legacy_level(rid: str, pitch: int) -> float:
+    """K-weighted first-second loudness of a build-58 bank's zone nearest `pitch` (layer 104)."""
+    factory = REPO / "Resources" / "FactoryInstruments"
+    entry = json.loads((factory / "manifest.json").read_text())["v2"][rid]
+    middle = [z for z in entry["zones"] if z["top"] == 104 and z["variant"] == 0]
+    zone = min(middle, key=lambda z: (abs(z["pitch"] - pitch), z["pitch"]))
+    with tempfile.TemporaryDirectory() as folder:
+        raw = Path(folder) / "bank.raw"
+        audio.decode_m4a(factory / entry["file"], raw, entry["rate"], 1)
+        cut = Path(folder) / "zone.raw"
+        cut.write_bytes(raw.read_bytes()[zone["start"] * 2:(zone["start"] + zone["frames"]) * 2])
+        return audio.lab("measure", cut, 1, entry["rate"], "from=0", f"seconds={REFERENCE['window']}")["lufs"]
+
+
 def load_regions(recipe: dict) -> list[regions_mod.Region]:
     known = sources.load_sources()
     out, per_spec = [], []

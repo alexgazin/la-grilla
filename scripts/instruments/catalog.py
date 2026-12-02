@@ -76,6 +76,16 @@ def rows() -> list[dict]:
                            "bytes": table["bytes"], "ramBytes": formats.ram_bytes(table), "layers": len(table["layers"]),
                            "roundRobin": 1 + max(z["variant"] for z in table["zones"]), "rate": table["rate"],
                            "zoneCount": len(table["zones"])}
+        # Articulations the banks really have (badges in the browser): loops, round robins, releases.
+        derived = set(row["articulations"])
+        if table and any(z["loopEnd"] for z in table["zones"]):
+            derived |= {"sustain", "loop"}
+        if table and max(z["variant"] for z in table["zones"]) > 0:
+            derived.add("roundRobin")
+        if rid in pack_of and pack_of[rid][1].get("releaseZones", 0) > 0:
+            derived.add("release")
+        order = ["sustain", "loop", "release", "legato", "vibratoBaked", "roundRobin", "pedal"]
+        row["articulations"] = [a for a in order if a in derived]
         if rid in pack_of:
             pack, item = pack_of[rid]
             row["full"] = {"packID": pack["id"], "packCode": pack["code"], "layers": item["layers"],
