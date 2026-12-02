@@ -55,6 +55,11 @@ struct AppStartView: View {
                 welcomeCompleted = true
                 showWelcome = false
                 Task { await session.startTour() }
+            }, start: { path in
+                // 60: Compose, Beat, Sing or Whole song, once the welcome sheet has gone.
+                welcomeCompleted = true
+                showWelcome = false
+                session.startWelcomePath(path)
             })
             .presentationDragIndicator(.visible)
             .luzSheet(.content)

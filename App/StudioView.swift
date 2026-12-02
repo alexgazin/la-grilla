@@ -150,7 +150,7 @@ struct StudioView: View {
         case .newProject: NewProjectView(session:session)
         case .export: ExportView(session:session)
         case .settings: SettingsView(session:session)
-        case .gettingStarted: GettingStartedView(close:{session.sheet=nil},tour:{Task{await session.startTour()}})
+        case .gettingStarted: GettingStartedView(close:{session.sheet=nil},tour:{Task{await session.startTour()}},start:{path in session.sheet=nil;session.startWelcomePath(path)})
         case .bass: BassView(session:session)
         case .sections: SectionsView(session:session)
         case .notes: PianoRollView(session:session)
@@ -204,6 +204,7 @@ struct StudioView: View {
         case .publishText: PublishTextView(session:session)
         case .studioMix: StudioMixSheet(session:session)
         case .soundPacks: SoundPacksView(session:session)
+        case .wholeSong: WholeSongView(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
         }

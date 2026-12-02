@@ -16,16 +16,22 @@ public struct ClaudeDataScope: OptionSet, Sendable, Hashable {
     public static let image = ClaudeDataScope(rawValue: 8)
     /// The on-device summary of the musician's usual choices.
     public static let styleMemory = ClaudeDataScope(rawValue: 16)
-    public static let all: ClaudeDataScope = [.music, .notes, .lyrics, .image, .styleMemory]
+    /// 60 · "Words": Claude writes a lyrics draft from the description, genre, mood and language
+    /// ("Whole song"). The musician's own lyrics are the separate `.lyrics` kind and go only when
+    /// they ask a feature that reads them (manager decision D4).
+    public static let words = ClaudeDataScope(rawValue: 32)
+    public static let all: ClaudeDataScope = [.music, .notes, .lyrics, .image, .styleMemory, .words]
 
-    /// English names for the consent sheet; the app localizes them.
+    /// English names for the consent sheet; the app localizes them (60's lines from `WholeSong.strings`).
     public var titles: [String] {
         var result: [String] = []
         if contains(.music) { result.append("Key, tempo, parts, chords and styles") }
         if contains(.notes) { result.append("Melody notes") }
-        if contains(.lyrics) { result.append("Lyrics") }
+        // 60: said honestly now that Claude also writes words: your own lyrics go only when you ask.
+        if contains(.lyrics) { result.append("Your lyrics, only for the feature you ask") }
         if contains(.image) { result.append("The photo you pick") }
         if contains(.styleMemory) { result.append("A summary of your usual choices") }
+        if contains(.words) { result.append("Words: Claude writes a lyrics draft from your description; your own lyrics are not sent") }
         return result
     }
 }
@@ -188,7 +194,18 @@ public enum ClaudePrimer {
         setStudioMix (value dry|little|spacious|off: one room, gentle glue and the limiter), \
         setInstrument (value "<track id> <instrument id>", e.g. "chords strings-ensemble" or "melody 2 trumpet": the whole \
         track's sound, an id from INSTRUMENTS that is not a kit), setKit (value a drumKit or percussion id from INSTRUMENTS: \
-        the drum track's recorded kit). Unused fields: part 0, bars 0, value "", amount 0.
+        the drum track's recorded kit), setComplexity (value drums|bass|keys|all, amount 0…1: how busy that session player \
+        plays the part; part 0 = every part), setIntensity (value drums|bass|keys|all, amount 0…1: how hard it plays), setFills \
+        (value none|few|some|many, amount 0…1: how complex the fills are), setVocalSpace (value off|gentle|strong), \
+        setVocalChain (value clean|pop|rap|warm|radio|lofi: the processing of the song's recorded vocal). Unused fields: \
+        part 0, bars 0, value "", amount 0.
+
+        PART ROLES: intro, verse, prechorus, chorus, bridge, solo, outro. The chorus carries the hook and is the densest \
+        part; a prechorus lifts into it; a bridge contrasts; intro and outro are calm.
+
+        PLAYERS (session players of a part): complexity 0–4 (0 plain, 2 as written, 4 busy: syncopation, ghost notes, \
+        passing notes), intensity 0–4 (0 soft, 4 hard), fills none|few|some|many (only at phrase ends), vocalSpace \
+        off|gentle|strong (the players play softer and sparser where the voice sings and answer in its gaps).
 
         RHYTHMS (drum beats, the song keeps its tempo): \(rhythms)
 

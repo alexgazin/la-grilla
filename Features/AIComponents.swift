@@ -522,7 +522,13 @@ struct AIConsentSheet: View {
                     Text("Send this to Claude?").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
                     Text("This feature sends the following to Claude, an AI by Anthropic:").font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
-                    ForEach(scope.titles, id: \.self) { title in Label(LocalizedStringKey(title), systemImage: "arrow.up.circle").font(.footnote) }
+                    ForEach(scope.titles, id: \.self) { title in Label(Self.title(title), systemImage: "arrow.up.circle").font(.footnote) }
+                    // 60 · "Words" (manager D4): what Claude writes, and that your own words go only when you ask.
+                    if scope.contains(.words) {
+                        Text(WholeSongStrings.t("Claude writes a lyrics draft from your description, genre and mood. Your own lyrics go to Claude only when you ask a feature that reads them. The draft is yours to change."))
+                            .font(.footnote).foregroundStyle(Color.studioText).fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("ai.scope.words")
+                    }
                     Text("Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude.")
                         .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                 }
@@ -533,6 +539,14 @@ struct AIConsentSheet: View {
             .safeAreaBar(edge: .bottom) { buttons }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// A kind's line: 60's lines (Words, the honest lyrics line) from `WholeSong.strings`, the others
+    /// from the main table.
+    static func title(_ key: String) -> String {
+        let missing = "\u{1}"
+        let own = Bundle.main.localizedString(forKey: key, value: missing, table: WholeSongStrings.table)
+        return own == missing ? Bundle.main.localizedString(forKey: key, value: key, table: nil) : own
     }
 
     private var buttons: some View {

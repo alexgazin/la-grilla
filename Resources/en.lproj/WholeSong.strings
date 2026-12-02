@@ -26,7 +26,6 @@
 "Guide melody on the “oo” choir" = "Guide melody on the “oo” choir";
 "So there's something to sing to." = "So there's something to sing to.";
 "Who writes it" = "Who writes it";
-"Claude · %@ · %@–%@ requests · about %@ a song" = "Claude · %@ · %@–%@ requests · about %@ a song";
 "Everything, lyrics included. Needs the internet." = "Everything, lyrics included. Needs the internet.";
 "On this iPhone · free" = "On this iPhone · free";
 "Form, chords, beat, bass and melody by rules. No lyrics, no internet." = "Form, chords, beat, bass and melody by rules. No lyrics, no internet.";
@@ -38,27 +37,20 @@
 "Chords" = "Chords";
 "Instruments" = "Instruments";
 "Melody" = "Melody";
-"%@: %@ notes, %@–%@" = "%@: %@ notes, %@–%@";
-"%@ verses and a chorus · %@ lines" = "%@ verses and a chorus · %@ lines";
 "Mix" = "Mix";
-"Studio: a little room · %@ LUFS" = "Studio: a little room · %@ LUFS";
 "Usually %@–%@ seconds" = "Usually %@–%@ seconds";
 "Claude · about %@ spent so far" = "Claude · about %@ spent so far";
-"Chords ready" = "Chords ready";
 "Stopped. About %@ spent." = "Stopped. About %@ spent.";
 "Sing over it" = "Sing over it";
 "Just keep it" = "Just keep it";
-"%@ · %@ BPM · %@ · %@ parts" = "%@ · %@ BPM · %@ · %@ parts";
 "Listen" = "Listen";
 "Change ›" = "Change ›";
 "A draft by Claude: change it however you like; the words are yours." = "A draft by Claude: change it however you like; the words are yours.";
 "Different lyrics · about %@" = "Different lyrics · about %@";
 "The “oo” choir sings the melody; turn it off once you've recorded your voice." = "The “oo” choir sings the melody; turn it off once you've recorded your voice.";
-"Claude · %@ · %@ requests · %@ (≈ %@ tokens)" = "Claude · %@ · %@ requests · %@ (≈ %@ tokens)";
 "Another version · about %@" = "Another version · about %@";
 "Discard" = "Discard";
 "The song opens as a new project. The current one is saved." = "The song opens as a new project. The current one is saved.";
-"Fills this empty song. One Undo brings the empty one back." = "Fills this empty song. One Undo brings the empty one back.";
 "Voice" = "Voice";
 "Connect Claude: key or server ›" = "Connect Claude: key or server ›";
 "Offline. I'll build the song on this iPhone without lyrics; Claude when you're back online." = "Offline. I'll build the song on this iPhone without lyrics; Claude when you're back online.";
@@ -92,3 +84,81 @@
 "Vocal studio: processing, in-key tuning and harmonies from your own notes" = "Vocal studio: processing, in-key tuning and harmonies from your own notes";
 "Whole song: describe it, Claude builds it, you sing it" = "Whole song: describe it, Claude builds it, you sing it";
 "Loops, session players and a latency check" = "Loops, session players and a latency check";
+
+/* §5 Whole song: the request, steps and preview (build 60, group C) */
+
+/* Who writes it: the price before a run */
+"Claude · %@ · requests: %@–%@ · about %@ a song" = "Claude · %@ · requests: %@–%@ · about %@ a song";
+"Claude · %@ · requests: %@ · %@ (≈ %@ tokens)" = "Claude · %@ · requests: %@ · %@ (≈ %@ tokens)";
+"Another version · free" = "Another version · free";
+"Retry lyrics · about %@" = "Retry lyrics · about %@";
+"Claude settings" = "Claude settings";
+"Genre" = "Genre";
+"Mood" = "Mood";
+"Lyrics language" = "Lyrics language";
+"Name" = "Name";
+"The song is ready: one Undo brings the empty song back" = "The song is ready: one Undo brings the empty song back";
+
+/* Steps and what each made */
+"%@ ready" = "%@ ready";
+"done" = "done";
+"failed" = "failed";
+"waiting" = "waiting";
+"playing" = "playing";
+"%@ · %@ BPM · %@ · parts: %@" = "%@ · %@ BPM · %@ · parts: %@";
+"%@: notes %@, %@–%@" = "%@: notes %@, %@–%@";
+"Parts with words: %@ · lines: %@" = "Parts with words: %@ · lines: %@";
+"Studio, room: %@ · %@ LUFS" = "Studio, room: %@ · %@ LUFS";
+"Guide melody" = "Guide melody";
+"A %@ song by rules on this iPhone: two verses, a chorus three times and a bridge." = "A %@ song by rules on this iPhone: two verses, a chorus three times and a bridge.";
+"Melodies by rules: chord tones on the strong beats, the chorus higher." = "Melodies by rules: chord tones on the strong beats, the chorus higher.";
+
+/* Repairs: what the app fixed in Claude's answer (Claude's words are never rewritten) */
+"%@ did not fit in 64 bars and was left out." = "%@ did not fit in 64 bars and was left out.";
+"%@ had no melody, so it has none." = "%@ had no melody, so it has none.";
+"%@: fills “%@” are unknown; a few fills play." = "%@: fills “%@” are unknown; a few fills play.";
+"%@: room for the voice “%@” is unknown." = "%@: room for the voice “%@” is unknown.";
+"%@: the players were moved into 0–4." = "%@: the players were moved into 0–4.";
+"%@: the role “%@” is unknown and became %@." = "%@: the role “%@” is unknown and became %@.";
+"No part was marked as sung, so the verses and choruses are." = "No part was marked as sung, so the verses and choruses are.";
+"Notes of your melody outside %@ were left out." = "Notes of your melody outside %@ were left out.";
+"Part %@ is not one the melody was asked for; it was skipped." = "Part %@ is not one the melody was asked for; it was skipped.";
+"Part %@ was written twice; the first melody was kept." = "Part %@ was written twice; the first melody was kept.";
+"Some notes were moved by an octave into the singer's range." = "Some notes were moved by an octave into the singer's range.";
+"The guide sound “%@” is unknown; the choir sings it." = "The guide sound “%@” is unknown; the choir sings it.";
+"The key %@ is unknown; the song is in A." = "The key %@ is unknown; the song is in A.";
+"The scale “%@” is unknown; the song stays in its key." = "The scale “%@” is unknown; the song stays in its key.";
+"The vocal range was moved into E3–D6." = "The vocal range was moved into E3–D6.";
+"The vocal range was unclear; the guide sits in A3–E5." = "The vocal range was unclear; the guide sits in A3–E5.";
+"Words for part %@ were left out: nobody sings there." = "Words for part %@ were left out: nobody sings there.";
+"Your melody has no %@ here, so it goes to the first sung part." = "Your melody has no %@ here, so it goes to the first sung part.";
+"Lines longer than their phrase: %@" = "Lines longer than their phrase: %@";
+"Lines shorter than their phrase: %@" = "Lines shorter than their phrase: %@";
+
+/* Consent: the new kind “Words” (manager D4) and the honest line about your own lyrics */
+"Words: Claude writes a lyrics draft from your description; your own lyrics are not sent" = "Words: Claude writes a lyrics draft from your description; your own lyrics are not sent";
+"Your lyrics, only for the feature you ask" = "Your lyrics, only for the feature you ask";
+"Claude writes a lyrics draft from your description, genre and mood. Your own lyrics go to Claude only when you ask a feature that reads them. The draft is yours to change." = "Claude writes a lyrics draft from your description, genre and mood. Your own lyrics go to Claude only when you ask a feature that reads them. The draft is yours to change.";
+
+/* Mixing a voice in words, and the session players in the edit review */
+"No vocal track in this song." = "No vocal track in this song.";
+"Voice processing: %@" = "Voice processing: %@";
+"Players · %@: %@" = "Players · %@: %@";
+"every part" = "every part";
+"%@ complexity %@" = "%@ complexity %@";
+"%@ intensity %@" = "%@ intensity %@";
+"Drums" = "Drums";
+"Bass" = "Bass";
+"Keys" = "Keys";
+"Every player" = "Every player";
+"no fills" = "no fills";
+"a few fills" = "a few fills";
+"some fills" = "some fills";
+"many fills" = "many fills";
+"no room for the voice" = "no room for the voice";
+"some room for the voice" = "some room for the voice";
+"plenty of room for the voice" = "plenty of room for the voice";
+
+/* §9 First screen */
+"30 s" = "30 s";
+"Plays in 30 seconds" = "Plays in 30 seconds";
