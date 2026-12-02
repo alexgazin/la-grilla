@@ -14,31 +14,38 @@ import Foundation
 // `Track.instrumentSample` keeps the v1 recording as the fallback, so projects and archives do
 // not grow, older builds still play, and a build that cannot open the recording plays v1.
 
-/// The studio sounds this build knows. An unknown id stays valid (`StudioSoundID`): it plays v1.
+/// The two build-58 studio sounds. 59: a thin compatibility shim over their catalog entries
+/// (`InstrumentCatalog.legacy`); every other recorded instrument is only a catalog id. An unknown id
+/// stays valid (`StudioSoundID`): it plays v1.
 public enum StudioSound: String, CaseIterable, Codable, Sendable, Identifiable {
     case pianoV2 = "piano-v2"
     case steelGuitar = "steel-guitar"
 
     public var id: String { rawValue }
 
+    /// The catalog entry (always present: the legacy entries are hand-written).
+    public var entry: InstrumentEntry? { InstrumentCatalog.legacy.first { $0.id == rawValue } }
+
     /// English name; the app localizes it.
     public var title: String {
+        if let entry { return entry.title }
         switch self {
-        case .pianoV2: "Studio piano"
-        case .steelGuitar: "Acoustic guitar"
+        case .pianoV2: return "Studio piano"
+        case .steelGuitar: return "Acoustic guitar"
         }
     }
 
     /// The v1 recording a project keeps in `instrumentSample` (a `FactoryInstrument` id).
     public var fallbackInstrument: String {
+        if let entry { return entry.fallback }
         switch self {
-        case .pianoV2: "piano"
-        case .steelGuitar: "nylon-guitar"
+        case .pianoV2: return "piano"
+        case .steelGuitar: return "nylon-guitar"
         }
     }
 
     /// The bundled stream next to the manifest.
-    public var file: String { rawValue + ".m4a" }
+    public var file: String { entry?.core?.file ?? rawValue + ".m4a" }
 }
 
 public extension SoundDefaults {
@@ -291,22 +298,43 @@ public final class PreparedStudioBank: @unchecked Sendable {
     public let id: String
     public let frameCount: Int
     public let layerCount: Int
+    /// 59: the version this bank is (`RenderReceipt.tiers` records it): `.core` for the light bank
+    /// in the IPA and the 58 recordings, `.full` for a pack's streamed bank.
+    public let tier: InstrumentTier
+    /// 59: for a recorded kit, the pads (0…15) its zones cover; only these route to the kit, the
+    /// others keep the drum track's pad samples (`KitRouting`). Nil for a melodic bank.
+    public let kitPads: Set<Int>?
     let pointer: OpaquePointer
 
-    private init(id: String, frameCount: Int, layerCount: Int, pointer: OpaquePointer) {
-        self.id = id; self.frameCount = frameCount; self.layerCount = layerCount; self.pointer = pointer
+    private init(id: String, frameCount: Int, layerCount: Int, tier: InstrumentTier, kitPads: Set<Int>?, pointer: OpaquePointer) {
+        self.id = id; self.frameCount = frameCount; self.layerCount = layerCount; self.tier = tier; self.kitPads = kitPads; self.pointer = pointer
     }
 
     /// Throws when the zones break the LGS2 rules; nil when the kernel cannot build the bank
     /// (before group A's `lg_sample_create_v2`), so the caller keeps the v1 recording.
-    public static func make(id: String, pcm: StudioSoundPCM, ringsOut: Bool = false) throws -> PreparedStudioBank? {
+    /// 59: `kit` marks a recorded kit whose zone pitches are pads.
+    public static func make(id: String, pcm: StudioSoundPCM, ringsOut: Bool = false, kit: Bool = false) throws -> PreparedStudioBank? {
         guard StudioSoundID.isValid(id) else { throw SampleError.invalid }
         try pcm.validate()
         // A bank that rings out after note-off never loops (the kernel refuses it).
         guard !ringsOut || pcm.zones.allSatisfy({ $0.loopStart == 0 }) else { throw SampleError.invalid }
+        let pads = kit ? Set(pcm.zones.map(\.pitch).filter { (0..<16).contains($0) }) : nil
+        guard !kit || !(pads ?? []).isEmpty else { throw SampleError.invalid }
         let table = pcm.kernelTable()
         guard let handle = SoundKernel.sampleBankV2(rate: pcm.rate, zones: table.zones, pcm: table.pcm, ringsOut: ringsOut) else { return nil }
-        return PreparedStudioBank(id: id, frameCount: table.pcm.count, layerCount: pcm.layers.count, pointer: handle)
+        return PreparedStudioBank(id: id, frameCount: table.pcm.count, layerCount: pcm.layers.count, tier: .core, kitPads: pads, pointer: handle)
+    }
+
+    /// 59 · Adopts a bank built elsewhere, such as a sealed LGS3 bank (`lg_sample_alloc_v3` +
+    /// `lg_sample_seal`, core or streamed, group A's wrappers). Takes over the caller's reference:
+    /// the bank is released when this owner goes (snapshots keep their own references). Nil for an
+    /// invalid id or empty kit pads; the caller then releases the bank itself.
+    public static func adopting(_ pointer: OpaquePointer, id: String, frameCount: Int, layerCount: Int, tier: InstrumentTier,
+                                kitPads: Set<Int>? = nil) -> PreparedStudioBank? {
+        guard StudioSoundID.isValid(id), frameCount >= 0, layerCount >= 0, tier != .fallback else { return nil }
+        let pads = kitPads.map { $0.filter { (0..<16).contains($0) } }
+        guard pads.map({ !$0.isEmpty }) ?? true else { return nil }
+        return PreparedStudioBank(id: id, frameCount: frameCount, layerCount: layerCount, tier: tier, kitPads: pads, pointer: pointer)
     }
 
     deinit { lg_sample_release(pointer) }

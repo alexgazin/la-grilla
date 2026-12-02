@@ -157,9 +157,39 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
     public func apply(to project: inout Project, genre: BeatPreset.Genre?) {
         project.feel = feel(for: genre)
         project.setStudioMix(studioMix(for: genre))
+        // 59: with "Recorded instruments by genre" on, the genre's recorded chords, bass, lead and
+        // kit (offline rules, `InstrumentCatalog.defaults(for:)`). Off under UI tests unless
+        // `--sound-defaults=59` (the caller clears `instruments`).
+        if instruments, let genre { applyGenreInstruments(genre, to: &project) }
         // With the studio setting on: the studio piano (or steel guitar for a strummed song) on
         // the chord track, when the kernel can play layered recordings; v1 stays the fallback.
         if studioMix { applyStudioSounds(to: &project) }
+    }
+
+    /// 59 · The genre's recorded instruments on a new song's tracks that have no sound of their
+    /// own (no sample, synth or studio sound): the chord track, the bass, the first melody and the
+    /// drum track's kit. An id the catalog lacks keeps today's sound. Only new songs call this, so
+    /// older songs never change.
+    func applyGenreInstruments(_ genre: BeatPreset.Genre, to project: inout Project) {
+        guard StudioSoundPCM.kernelSupportsLGS2 else { return }
+        let picks = InstrumentCatalog.defaults(for: genre)
+        func free(_ track: Track) -> Bool {
+            track.instrumentSample == nil && track.synth == nil && track.studioSound == nil && track.locked != true
+        }
+        if let id = picks.chords, let index = project.tracks.firstIndex(where: { $0.role == .harmony && free($0) }) {
+            try? project.setInstrument(id, track: index)
+        }
+        if let id = picks.bass, let index = project.tracks.firstIndex(where: { $0.role == .bass && free($0) }) {
+            try? project.setInstrument(id, track: index)
+        }
+        let lead = project.tracks.firstIndex { track in
+            track.role == .melody && free(track) && track.name != BeatMachine.bassTrackName && !SongEditParser.isBassName(track.name)
+        }
+        if let id = picks.lead, let index = lead { try? project.setInstrument(id, track: index) }
+        if let id = picks.kit, let drums = project.tracks.first(where: { $0.role == .drums }), drums.studioSound == nil,
+           (drums.padEdits ?? [:]).isEmpty {
+            try? project.setKit(id)
+        }
     }
 }
 

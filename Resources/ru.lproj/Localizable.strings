@@ -3958,6 +3958,7 @@
 /* 59 · Claude and instruments */
 "Make the chorus with strings and brass" = "Сделай припев со струнными и медью";
 "Claude suggested “%@”; there isn’t one, so it used %@." = "Claude предложил «%@» — такого нет, взял «%@».";
+"Claude suggested “%@”; there isn’t one, so the track keeps its sound." = "Claude предложил «%@» — такого нет, звук дорожки не изменился.";
 "The full version of %@ isn't downloaded yet; a similar sound plays for now." = "Полная версия «%@» ещё не скачана — пока играет похожий звук.";
 "Claude gets only the notes, not your voice recording · Claude · %@ · about %@" = "Claude получит только ноты, не запись голоса · Claude · %@ · около %@";
 "Claude removed %lld stray notes, evened the rhythm of %lld and kept the vibrato." = "Claude убрал %lld случайных нот, выровнял ритм %lld нот и оставил вибрато.";
