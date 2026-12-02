@@ -5721,7 +5721,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "018815f1fc0dec4bc4830c7e4045307e91d5918533e8cb508997bc0fbe4b5052",
+   "recipeSha256": "eded34a77cce13ab797bb739f0c7c4b13b658ce3a9dd58755fceb95575827e8c",
    "source": {
     "collection": "karoryfer-gogodze-1",
     "url": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-i",
@@ -5936,7 +5936,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "73b3b94b6321ea8e7b6cba0fa215d380e3ef5d79e25388e9e6ff7bb8820a869a",
+   "recipeSha256": "27ec5b01dc5bd2cfe14b3a16dbfaa1aaec1089db4e217035ce66ce0d94328c3a",
    "source": {
     "collection": "karoryfer-swirly-drums",
     "url": "https://github.com/sfzinstruments/karoryfer.swirly-drums",
@@ -6500,7 +6500,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "ec252288d98523c5031f17d7de94af804fe51c947dec51ffae3702cc7e2fa9fb",
+   "recipeSha256": "2ce6f5cfe3dbad04dc6e1ffdd53c67a96d15e52a57a1222868ef4b6124002480",
    "source": {
     "collection": "karoryfer-gogodze-1",
     "url": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-i",
@@ -6695,7 +6695,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "844b9c30fe859501dec53dea65f10c2a076dbb20d00d1d4816ef45d6547ea961",
+   "recipeSha256": "6b6c97b8dd2f8f7bbba72fd3cce949c89f30a3ea18420b686362edb7b161da0f",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -6974,7 +6974,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "f007e9d29318e64482900a7ec44f627f2a4996a6ff6a45ecfd2608ac3dc0456b",
+   "recipeSha256": "d2dd67236910915474da35ae4de842fb460deb0fe27ab5648923c24f0ef465e4",
    "source": {
     "collection": "karoryfer-gogodze-2",
     "url": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii",
@@ -7388,7 +7388,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "b2aa29d521765d3c6ec10ce36f89662870912521b3e40719a3dadff3e583ebd9",
+   "recipeSha256": "1d050d746cbdf7e02acbca4a867905430338b982952ac22ced5a436497a52e90",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -7562,7 +7562,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "32b84b5a171c1b3670b638de535df9bb852c38ad5d102f06f2ed306f360cdf07",
+   "recipeSha256": "9d18df57678125261075165ab366f199db667682fbe9310c9e34d69519fd036c",
    "source": {
     "collection": "karoryfer-big-rusty",
     "url": "https://github.com/sfzinstruments/karoryfer.big-rusty-drums",
@@ -8111,7 +8111,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "4776501f8f196f91ff4059af13f44aa6a7a51e49ee92477bd0b7273c49680eba",
+   "recipeSha256": "da7045f94e8e61d90102bbf2dee4d072661d1b825be85240628928b0f57d0b85",
    "source": {
     "collection": "virtuosity-drums",
     "url": "https://github.com/sfzinstruments/virtuosity_drums",
