@@ -13,6 +13,22 @@ assert catalogs['en'].keys()==catalogs['ru'].keys()
 placeholder=re.compile(r'%(?:\d+\$)?[-+ #0]*(?:\d+)?(?:\.\d+)?(?:ll|l)?[diuoxXfFeEgGaAcsp@%]')
 for key,value in catalogs['ru'].items():
     assert placeholder.findall(key)==placeholder.findall(value),f'Changed formatting: {key}'
+# 60 · Feature tables (Localizable.strings is frozen): each one has RU and EN with the same keys, no
+# duplicates, and Russian keeps every format of its key. Their keys are checked against code by each group's tests.
+for table in ('Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops'):
+    paths={language:root/f'Resources/{language}.lproj/{table}.strings' for language in ('en','ru')}
+    if not any(path.exists() for path in paths.values()):continue
+    assert all(path.exists() for path in paths.values()),f'{table}.strings needs both RU and EN'
+    tables={}
+    for language,path in paths.items():
+        entries=[(json.loads(k),json.loads(v)) for k,v in pattern.findall(path.read_text())]
+        assert len(dict(entries))==len(entries),f'Duplicate {language} keys in {table}.strings'
+        tables[language]=dict(entries)
+    assert tables['en'].keys()==tables['ru'].keys(),f'{table}.strings: RU and EN differ in '+repr(sorted(tables['en'].keys()^tables['ru'].keys())[:8])
+    for key,value in tables['ru'].items():
+        assert sorted(placeholder.findall(key))==sorted(placeholder.findall(value)),f'Changed formatting in {table}.strings: {key}'
+    plurals=[(root/f'Resources/{language}.lproj/{table}.stringsdict').exists() for language in ('en','ru')]
+    assert all(plurals) or not any(plurals),f'{table}.stringsdict needs both RU and EN'
 literal=r'"((?:[^"\\]|\\.)*)"'
 ui_names=r'Text|Button|Label|Section|Toggle|Picker|Stepper|Slider|TextField|LabeledContent|ProgressView|Menu|DisclosureGroup|navigationTitle|accessibilityLabel|accessibilityValue|accessibilityHint|ContentUnavailableView'
 ui=re.compile(r'(?:'+ui_names+r')\(\s*'+literal+r'|(?:SmallHeading|StudioSegments)\((?:text|title):\s*'+literal)
