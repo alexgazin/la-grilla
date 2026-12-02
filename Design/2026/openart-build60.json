@@ -1,0 +1,235 @@
+{
+  "build": 60,
+  "purpose": "Build 60 artwork: whole song, vocal studio, latency lab, loops, first-screen paths, vocal presets. No graphics drawn in code.",
+  "model": "GPT Image 2.6 Sunburst",
+  "capabilityId": "gpt-image-2-6-sunburst:text2image",
+  "quality": "high",
+  "created": "2026-12-02",
+  "style": "matte graphite #0E0F12, warm-ivory hairlines, one lime #D8F780 accent, no text",
+  "generations": [
+    {
+      "asset": "whole-song-hero",
+      "historyId": "VWsHhjdPY7iLOY7aQyJX",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215075153_bb5a19ba.png"
+    },
+    {
+      "asset": "vocal-pitch",
+      "historyId": "4PE0IDsG19DiQWHCDwlH",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215074988_b7475aba.png"
+    },
+    {
+      "asset": "vocal-harmony",
+      "historyId": "oE4ZaqHiijpwncUT8Kxs",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215072584_bf8c904c.png"
+    },
+    {
+      "asset": "vocal-takes",
+      "historyId": "QMmRSTNJWh3d5J2EFe6k",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215083077_a080efa4.png"
+    },
+    {
+      "asset": "latency-lab",
+      "historyId": "Tbkeo3BuxZZxO4gByFyn",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215078663_ac0fd260.png"
+    },
+    {
+      "asset": "loops-hero",
+      "historyId": "GHm53ENrzsUn00eZfnFh",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215074203_5f0fe282.png"
+    },
+    {
+      "asset": "whatsnew-60",
+      "historyId": "GPvp1wMiQqWo1hWmKyK5",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215077994_b1ace4e9.png"
+    },
+    {
+      "asset": "onboard-compose",
+      "historyId": "UD63JnixTznpsZIoFtWL",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215083881_96c833b5.png"
+    },
+    {
+      "asset": "onboard-beat",
+      "historyId": "3MMCIY2Gq1Wx0GoU3PCw",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215282119_9b310b7e.png"
+    },
+    {
+      "asset": "onboard-sing",
+      "historyId": "gk5fcDqAimT7JNToboBR",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215282717_425a04c9.png"
+    },
+    {
+      "asset": "preset-clean-vocal",
+      "historyId": "MriMVbgtfIW1ScMzRA9c",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215281096_de310cdd.png"
+    },
+    {
+      "asset": "preset-warm",
+      "historyId": "rKjvZGMusJ7fegGq51fw",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215282530_69c11b2f.png"
+    },
+    {
+      "asset": "preset-radio",
+      "historyId": "vmh36TfZYLSmRYxz4btF",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215284633_4828317b.png"
+    },
+    {
+      "asset": "preset-wide-double",
+      "historyId": "BXfUTDXqtXae2t775dwu",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215283635_20f8399d.png"
+    },
+    {
+      "asset": "preset-pop",
+      "historyId": "IUnOMiyEmUKHKoTJZtAn",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215285421_c8b81800.png"
+    },
+    {
+      "asset": "preset-rap",
+      "historyId": "xD3A4uDaaDirXhcYZdqF",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215286945_7b546231.png"
+    }
+  ]
+}
