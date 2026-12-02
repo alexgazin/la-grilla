@@ -38,7 +38,7 @@ def synthetic_document(root):
                 midiControllers=[dict(transport=transport, model="Synthetic controller", firmware="unit fixture 1", evidenceIDs=["fixture"]) for transport in ("usb", "ble")],
                 dawImports=[dict(name=name, version="unit fixture 1", formats=["midi", "wav", "stems", "project-source-audio"], evidenceIDs=["fixture"]) for name in ("Synthetic DAW A", "Synthetic DAW B")],
                 actualModel=dict(availability="available", requestLocale="en-US", proposalSHA256="c" * 64, evidenceIDs=["fixture"]),
-                humanVoice=dict(sourceSHA256="d" * 64, successfulDictationLocales=["ru-RU", "en-US"], noteOnsetPitchF1=0.8,
+                humanVoice=dict(sourceSHA256="d" * 64, noteOnsetPitchF1=0.8,
                                 declaredMinimumF1=0.75, protocolDeclaredBeforeSession=True, evidenceIDs=["fixture"]))
 
 
@@ -160,7 +160,8 @@ class DeviceAcceptanceTests(unittest.TestCase):
         with self.assertRaises(DeviceAcceptanceError):
             self.validate()
         self.document = baseline
-        self.document["humanVoice"]["successfulDictationLocales"] = []
+        # Build 59 removed dictation: a receipt that still claims it is stale.
+        self.document["humanVoice"]["successfulDictationLocales"] = ["ru-RU", "en-US"]
         with self.assertRaises(DeviceAcceptanceError):
             self.validate()
 

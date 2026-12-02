@@ -26,7 +26,7 @@ Use the [current IPA and installation steps](../../Builds/Testing/README.md). Re
 | Play a four-bar beat | Compare live hits on the phone speaker, wired or USB output, then Bluetooth headphones. Record touch and acoustic output together. Report median and 95th-percentile onset latency and timing scatter for each route. Repeat with quantization on and compare the recorded notes. | Awaiting physical iPhone |
 | Choose and edit a kit by ear | Compare Dusty and Coast on the same two bars. Trim the kick, adjust gain, correct clipping, apply and undo. Save the kit, load it in a second project and reopen the waveform. Note missed touches, level jumps and any clicks at the trimmed edges. | Awaiting musician session |
 | Reopen the project and finish elsewhere | Reopen the portable project on a second phone, audition the edited pad and export aligned stems. Open them together with MIDI in the musician’s usual DAW and record any manual tempo or marker setup. | MIDI verified in Ardour 8.12 and LMMS 1.2.2, and six aligned stems verified in Ardour. Transfer between two physical iPhones remains pending. |
-| Keep a session through an interruption | During playback and during dictation, disconnect and reconnect the audio route. Lock and unlock the phone, then return from an interruption. Check the project, transport, microphone and actual sound. | Awaiting physical iPhone |
+| Keep a session through an interruption | During playback and during a voice recording, disconnect and reconnect the audio route. Lock and unlock the phone, then return from an interruption. Check the project, transport, microphone and actual sound. | Awaiting physical iPhone |
 
 [Reference audio and Ardour import results](../../Media/Grooves/Producer43/README.md)
 
@@ -67,7 +67,7 @@ Record actual installed source, signed IPA hash, build, device and date. Export 
 | Reported observation | Acceptance status |
 | --- | --- |
 | Audio banner/alert shows `com.apple.coreaudio.avfaudio`, code `2003329396` (`what`); playback is unavailable. | Pending: repeat cold launch, Play and route recovery on installed candidate 23. |
-| Tapping Dictate reportedly terminates the app; no crash stack or exact installed build is recorded. | Pending: repeat authorization allowed/denied and capture on the actual phone. |
+| Tapping Dictate reportedly terminates the app; no crash stack or exact installed build is recorded. | Closed by removal: build 59 has no dictation and no Apple Speech. Microphone capture for voice to MIDI is covered by the next row. |
 | New screenshots show Mic and Speech permissions granted, but capture still reports `LiveInputError.unavailable`. | Pending: repeat authorized capture, record actual route/formats and retain sanitized audio diagnostics; permission alone does not establish usable input. |
 | Build 59 replaced the system model with Claude. No real Claude answer on the owner's phone is recorded yet. | Pending: connect Claude in Settings › Claude, record an Assistant edit, a new-song request and a track description, and verify local Commands separately. |
 | New projects/tracks reportedly do not work. | Pending: distinguish empty content from audio failure; repeat create → add content → save → reopen → export. |
@@ -94,8 +94,8 @@ Copy this record per tested release candidate. Keep the source SHA, version/buil
 | Touch-to-sound measurement method, median/p95 and route latency | Pending |
 | MIDI timestamp/reference method, median/p95 and stuck-note checks | Pending |
 | Screen lock/background/remote Stop; unplug/call/Siri/media reset | Pending |
-| Microphone denied/revoked, local speech unavailable, count-in cancel | Pending |
-| Command Start/Stop/repeat, automatic end→late Stop, independent AI/dictation languages and real Recheck status | Pending |
+| Microphone denied/revoked, count-in cancel | Pending |
+| Typed commands only: no microphone or speech-recognition prompt from the Assistant or the action search (build 59) | Pending |
 | Save/kill/reopen, backup recovery and full-storage behavior | Pending |
 | VoiceOver / Dynamic Type / language / orientation | Pending |
 | MIDI/WAV/stem/project imports; source audio retained | Pending |
@@ -115,8 +115,8 @@ Run these cases on the identified installed 23 in the night theme, portrait and 
 | Piano roll at clip/start/end edges and different zoom levels; move a note; scroll/pinch; cancel a held edit by backgrounding or changing editing context | Bounds and snap remain predictable. Changing zoom, snap or editing context during a held edit cancels the draft without committing; a fresh gesture aligns to the grid at the new zoom and snap. Scrolling does not cause a phantom edit. An interrupted/stale edit leaves no committed partial change; returning permits a fresh gesture. Check a long note near the visible edge on the smallest tested display. | Pending |
 | Jam/Mixer → Sound: compare Classic/Warm/Bright with Preview, Cancel and Apply while the backing loop plays | The previews produce audibly distinct actual instruments/kits; Cancel restores the original sound and Apply keeps only the selected track's intended change. The backing loop remains musically continuous; retain any gap/dropout rather than accepting only a playing indicator. | Pending |
 | Sound after Apply: one Undo/Redo, save/kill/reopen, portable export/import and audio export | The correct kit/preset returns after Undo/Redo and reopen; the loaded project and audio export use that sound. Capture before/after preset values and a short audible reference. | Pending |
-| Command dictation: explicit Start→Stop; repeat; Start→automatic end→late Stop, then a new explicit Start | Each explicit Start begins only one capture. Stop ends or cancels its current request; a late Stop after automatic completion never restarts capture. A new capture requires the separate Start action. Record real permissions, recording/requesting/finalizing state, mic indicator, route/output continuity and any unintended restart on the identified phone. | Pending |
-| Assistant: choose AI request and dictation languages independently; Recheck actual device/model/selected-locale capability, then review a typed local command | Language choices remain independent; input and project music stay unchanged until Apply. Recheck shows the real availability reason and matching guidance, including available when supported. Unsupported selected language is distinguished from global model unavailability; local Commands remain usable. Record actual locale/status and Apply/one Undo separately from real model generation. | Pending |
+| Assistant and action search after a fresh install (build 59: no dictation) | No microphone button and no microphone or speech-recognition prompt; a typed command reviews, applies and undoes once. The microphone indicator stays off until a voice recording or the tuner starts. | Pending |
+| Assistant: switch the examples language, then review a typed local command | Input and project music stay unchanged until Apply; local Commands remain usable. Record Apply/one Undo separately from real Claude answers. | Pending |
 | Perform: start playback with Tilt control off; choose Filter, enable while holding comfortably, use Set neutral, tilt gently and disable | Explicit opt-in only; enabling/calibrating holds the current filter at neutral, with a visible live-input response and bounded smooth changes. Disable stops sensor control; manual filter adjustment/reset takes control without motion fighting it. Observe clipping/dropouts and unintended parameter jumps. | Pending |
 | Perform → Volume: record the actual master dB, switch target, explicitly enable, tilt, Set neutral and adjust the master manually | Changing target stops tilt and requires re-enabling. Volume starts from the current master, recalibration retains its current value, and gentle tilt stays bounded. Manual master/MIDI adjustment takes over; phone system-volume buttons remain independent. Test initially at a comfortable listening level and record actual dB values. | Pending |
 | Both tilt targets: Stop, replay, Done/dismiss, background/lock, interruption and portrait↔landscape rotation; return to Perform | Tilt becomes inactive, does not wake audio or change a parameter after leaving, and never resumes automatically. Rotation requires explicit enabling and a new neutral position. Recheck Filter and Volume after returning; retain sensor/parameter traces where available. | Pending |
@@ -171,7 +171,7 @@ Use the same referenced human take for comparisons; generated tones and the CI v
 | No key, no server, offline and daily cap: the "Connect Claude" card or a clear message, and working local Commands | Pending |
 | Withdrawn consent: nothing is sent until allowed again | Pending |
 
-Record language support for the UI, Commands and Apple Speech separately from Claude's answers. A canned fixture answer is not evidence of a real answer or of its musical quality.
+Record language support for the UI and Commands separately from Claude's answers. A canned fixture answer is not evidence of a real answer or of its musical quality.
 
 ## Live structure, mix, MIDI and touch ergonomics
 

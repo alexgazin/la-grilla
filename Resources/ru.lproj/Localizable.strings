@@ -209,6 +209,7 @@
 "Command" = "Команда";
 "Examples" = "Примеры";
 "Dictation language" = "Язык диктовки";
+"Examples language" = "Язык примеров";
 "Stop dictation" = "Остановить диктовку";
 "Dictate a command" = "Продиктовать команду";
 "Preparing dictation…" = "Подготовка диктовки…";

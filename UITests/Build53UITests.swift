@@ -60,13 +60,13 @@ final class Build53UITests: XCTestCase {
         shoot("U29-held-chord")
         XCTAssertFalse(app.navigationBars["Edit chord"].exists, "The release that ends a hold opens nothing")
         XCTAssertFalse(app.buttons["Undo"].firstMatch.isEnabled, "Holding a chord never edits the song")
-        // A plain tap still opens the chord editor, whose ⋯ menu has voice editing and Delete.
+        // A plain tap still opens the chord editor, whose ⋯ menu has Delete (59: no voice editing).
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
         chord.tap()
         XCTAssertTrue(app.navigationBars["Edit chord"].waitForExistence(timeout: 8))
         app.buttons["chord.more"].tap()
-        XCTAssertTrue(app.buttons["chord.voice"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["chord.delete"].exists)
+        XCTAssertTrue(app.buttons["chord.delete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["chord.voice"].exists, "Voice editing was removed with dictation")
     }
 
     // MARK: U33

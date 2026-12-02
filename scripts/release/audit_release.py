@@ -27,6 +27,17 @@ assert source['GrillaPackBaseURL']=='$(GRILLA_PACK_BASE_URL)' and 'NSAppTranspor
 assert not [key for key in source if key.startswith('BA')],'Background Assets keys belong in App/AssetPacks.plist (GRILLA_ASSET_PACKS only)'
 fragment=plistlib.loads((ROOT/'App/AssetPacks.plist').read_bytes())
 assert set(fragment)=={'BAAppGroupID','BAHasManagedAssetPacks','BAUsesAppleHosting'},'Apple hosting allows exactly these three BA keys'
+# 59: no Apple AI. Claude is the only AI; voice dictation (Apple Speech) is gone, so the app neither
+# asks for speech recognition nor imports Speech or FoundationModels. Our own DSP keeps the microphone.
+SPEECH_KEY='NSSpeechRecognitionUsageDescription'
+assert SPEECH_KEY not in source,'Remove '+SPEECH_KEY+' from App/Info.plist: the app has no speech recognition'
+assert 'NSMicrophoneUsageDescription' in source,'Voice to MIDI, the tuner and recording still need the microphone'
+for strings in sorted((ROOT/'Resources').glob('*.lproj/InfoPlist.strings')):
+ assert SPEECH_KEY not in strings.read_text(),f'Remove {SPEECH_KEY} from {strings.relative_to(ROOT)}'
+assert 'Speech' not in (ROOT/'Resources/PrivacyInfo.xcprivacy').read_text(),'The privacy manifest must not mention Speech'
+apple_ai=re.compile(r'^\s*(?:@preconcurrency\s+|@_exported\s+)?import\s+(?:struct\s+|class\s+|enum\s+|protocol\s+|func\s+)?(?:Speech|FoundationModels)\b|\bSFSpeech|\bSFTranscription|\bSpeechAnalyzer\b|\bSpeechTranscriber\b|\bLanguageModelSession\b',re.M)
+offenders=[str(f.relative_to(ROOT)) for folder in ('App','Features','AudioRuntime','Packages') for f in sorted((ROOT/folder).rglob('*.swift')) if '.build' not in f.parts and apple_ai.search(f.read_text(errors='replace'))]
+assert not offenders,'Apple AI (Speech/FoundationModels) in app sources: '+', '.join(offenders)
 project=(ROOT/'project.yml').read_text();version=re.search(r"MARKETING_VERSION: '([^']+)'",project)[1];build=re.search(r"CURRENT_PROJECT_VERSION: '(\d+)'",project)[1]
 generator=(ROOT/'scripts/generate_project.py').read_text();pbx=(ROOT/'LaGrilla.xcodeproj/project.pbxproj').read_text()
 assert f"MARKETING_VERSION='{version}'" in generator and f"CURRENT_PROJECT_VERSION='{build}'" in generator
@@ -50,6 +61,9 @@ for locale in ['en-US','ru']:
   assert (ROOT/f'docs/store/{locale}/{field}.txt').read_text().startswith('https://')
 if a.app:
  info=plistlib.loads((a.app/'Info.plist').read_bytes());assert info['CFBundleShortVersionString']==version and info['CFBundleVersion']==build
+ assert SPEECH_KEY not in info,'The archived Info.plist asks for speech recognition'
+ for strings in sorted(a.app.glob('*.lproj/InfoPlist.strings')):
+  assert SPEECH_KEY.encode() not in strings.read_bytes(),f'{strings.name} in the archive mentions {SPEECH_KEY}'
  sdk=re.fullmatch(r'iphoneos(\d+)(?:\.\d+)*',info.get('DTSDKName',''))
  assert sdk and int(sdk[1])>=26 and int(info.get('DTXcode','0'))>=2600,'App Store requires an archive built with Xcode 26 / iOS 26 SDK or newer'
  assert info['CFBundleIdentifier']=='com.alexgazin.LaGrilla'
@@ -59,4 +73,4 @@ if a.app:
  assert (a.app/'en.lproj/Localizable.strings').is_file() and (a.app/'ru.lproj/Localizable.strings').is_file()
  assert not [key for key in info if key.startswith('BA')] and info.get('GrillaPackBaseURL')==pack_url,'Archived Info.plist: no Background Assets keys, the pack server URL expanded'
  assert not (a.app/'Extensions').exists() and not (a.app/'PlugIns').exists(),'No extension is embedded while GRILLA_ASSET_PACKS is off'
-print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, three required-reason API categories, the optional AI data types, sound packs from {pack_url} with Apple-hosted packs off'+(', archived binary/resources verified' if a.app else ''))
+print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, three required-reason API categories, the optional AI data types, sound packs from {pack_url} with Apple-hosted packs off, and no Apple AI (Speech, FoundationModels)'+(', archived binary/resources verified' if a.app else ''))
