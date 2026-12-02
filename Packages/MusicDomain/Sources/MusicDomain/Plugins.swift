@@ -75,7 +75,10 @@ public enum PluginEditing {
     public static func activeMasterEffects(_ project: Project) -> [PluginReference] { (project.masterPlugins ?? []).filter { $0.bypassed != true } }
 
     /// The source notes for a bounce: one track's notes over the song, in seconds at the tempo.
-    public struct BounceNote: Equatable, Sendable { public let start: Double, end: Double; public let pitch: Int, velocity: Int }
+    public struct BounceNote: Equatable, Sendable {
+        public let start: Double, end: Double; public let pitch: Int, velocity: Int
+        public init(start: Double, end: Double, pitch: Int, velocity: Int) { self.start = start; self.end = end; self.pitch = pitch; self.velocity = velocity }
+    }
     public static func bounceNotes(_ project: Project, track trackID: UUID) -> [BounceNote] {
         guard let index = project.tracks.firstIndex(where: { $0.id == trackID }) else { return [] }
         let secondsPerTick = 60 / (project.bpm * Double(ppq))
