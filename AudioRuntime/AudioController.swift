@@ -137,7 +137,7 @@ private enum AudioRender {
     /// per take so a sync never copies a recording again.
     @ObservationIgnored private(set) var takes = AudioTakeLibrary()
     @ObservationIgnored private var liveTakes:[UUID:OpaquePointer]=[:]
-    @ObservationIgnored private var submittedAudio:(kernel:OpaquePointer,plan:AudioTrackKernel.Plan)?
+    @ObservationIgnored private var submittedAudio:(kernel:OpaquePointer,plan:AudioTrackKernel.Plan,tune:Int)?
     func insertTake(_ id:UUID,samples:[Float],rate:Double){
         takes.insert(id,samples:samples,rate:rate)
         if liveTakes[id]==nil,let buffer=samples.withUnsafeBufferPointer({lg_audio_create($0.baseAddress,Int32(clamping:$0.count),Int32(rate.rounded()))}){liveTakes[id]=buffer}
@@ -165,14 +165,20 @@ private enum AudioRender {
         return all
     }
     /// Hands the audio clips to the kernel when they changed (missing takes wait for loading).
-    /// 60: `AudioTrackKernel` builds and sends the lanes (group V); this keeps the live cache.
+    /// 60: `AudioTrackKernel` builds and sends the lanes (group V); this keeps the live cache. Takes
+    /// with pitch edits play their renders and rendered harmony lines join their lanes (group H's
+    /// `TuneRenderQueue`, the same files every export plays); a new render resubmits.
     @discardableResult func submitAudio(_ p:Project)->Bool {
         guard let k=handle?.pointer else{return false}
-        var plan=AudioTrackKernel.plan(p)
-        plan.clips=plan.clips.filter{hasTake($0.assetID)}
-        if let last=submittedAudio,last.kernel==k,last.plan==plan{return true}
-        guard AudioTrackKernel.submit(plan,kernel:k,takes:kernelTakes) else{return false}
-        submittedAudio=(k,plan);return true
+        let tuning=TuneRenderQueue.shared
+        let rendered=tuning.liveBuffers()
+        var plan=AudioTrackKernel.plan(p,harmonies:tuning.harmonyPlacements)
+        plan.clips=plan.clips.filter{hasTake($0.assetID) || rendered[$0.assetID] != nil}
+        if let last=submittedAudio,last.kernel==k,last.plan==plan,last.tune==tuning.revision{return true}
+        var takes=kernelTakes
+        for (id,buffer) in rendered{takes[id] = .buffer(buffer)}
+        guard AudioTrackKernel.submit(plan,kernel:k,takes:takes) else{return false}
+        submittedAudio=(k,plan,tuning.revision);return true
     }
     func audioMeter(_ lane:Int)->Float{guard let k=handle?.pointer else{return 0};return lg_audio_meter(k,Int32(lane))}
     /// 60 · The lane's strip meter (peaks after the fader, compressor and de-esser reduction in dB);

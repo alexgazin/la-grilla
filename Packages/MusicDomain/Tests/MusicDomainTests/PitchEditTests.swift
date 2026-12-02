@@ -254,8 +254,8 @@ struct PitchEditTests {
         project.keyRoot = 1
         let moved = try #require(TuneRenderPlan.job(for: project.voiceTakes![0], record: record, frames: frames, project: project, track: track))
         #expect(moved.key != other.key)
-        // Until group T's engine lands the render fails and the voice plays as sung.
-        #expect(KernelTuneRenderer().render(job, source: [Float](repeating: 0.1, count: 48_000)) == nil)
+        // Group T's engine is built in: the job renders, as long as its source (no time map here).
+        #expect(KernelTuneRenderer().render(job, source: [Float](repeating: 0.1, count: 48_000))?.count == 48_000)
     }
 
     @Test func tunedTakesReplaceTheDryOnesInTheKernel() throws {

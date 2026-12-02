@@ -116,6 +116,7 @@
 "Each take lands where you recorded it. Up to eight tracks, up to %@ minutes a take." = "Каждый дубль ложится туда, где вы его записали. До восьми дорожек, до %@ минут на дубль.";
 "Saving the take…" = "Сохраняю дубль…";
 "The song already has %@ audio tracks. Delete one to add another." = "В песне уже %@ аудиодорожек. Удалите ненужную, чтобы добавить новую.";
+"An audio track can hold up to %@ clips. Delete a few takes first." = "На аудиодорожке помещается до %@ клипов. Сначала удалите несколько дублей.";
 "The iPhone can't keep up with every track. Saturation and echo are off while the song plays." = "iPhone не успевает обрабатывать все дорожки. Сатурация и эхо выключены, пока песня играет.";
 
 /* §2 Vocal studio: pitch */

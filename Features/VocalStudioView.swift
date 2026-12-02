@@ -37,6 +37,7 @@ struct VocalStudioView: View {
     @Bindable var session: Session
     let trackID: UUID
     @State private var mode = 0
+    @State private var liveTuning = false
     @Environment(\.dismiss) private var dismiss
 
     private var lane: Int? { session.project.audioTracks?.firstIndex { $0.id == trackID } }
@@ -44,29 +45,63 @@ struct VocalStudioView: View {
     private var hasTakes: Bool { guard let track else { return false }; return !track.clips.isEmpty || !(track.takeGroups ?? []).isEmpty }
 
     var body: some View {
-        List {
-            SwiftUI.Section {
-                Text(verbatim: subtitle).font(.caption).foregroundStyle(Color.muted)
-                StudioSegments(title: VocalCopy.key("Vocal studio"), selection: $mode,
-                               options: [(0, VocalCopy.key("Pitch")), (1, VocalCopy.key("Harmony")), (2, VocalCopy.key("Words"))], identifier: "vocal.mode")
+        content
+            .navigationTitle(VocalCopy.text("Vocal studio"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 44, height: 44) }
+                        .accessibilityLabel("Undo").disabled(!session.history.canUndo).accessibilityIdentifier("vocal.undo")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { session.sheet = nil }.accessibilityIdentifier("vocal.done")
+                }
             }
-            if !hasTakes { emptySection }
-            else { modeSections }
-            SwiftUI.Section {} footer: {
-                Text(VocalCopy.text("Edits never touch the recording: change or remove them any time. Exports sound the same.")).font(.caption)
+            .navigationDestination(isPresented: $liveTuning) { liveTuningScreen }
+    }
+
+    /// With takes: the header, then group H's tools as the screen's own scrolling content (each mode
+    /// is a full scroll view, so it never sits inside a list row). Without takes: the empty list.
+    @ViewBuilder private var content: some View {
+        if hasTakes {
+            VStack(spacing: 0) {
+                header
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                VocalToolsPanel(session: session, trackID: trackID, mode: mode)
+                    .frame(maxHeight: .infinity)
+            }
+            .background(Color.ink)
+        } else {
+            List {
+                SwiftUI.Section {
+                    subtitleText
+                    segments
+                }
+                emptySection
+                SwiftUI.Section {} footer: {
+                    Text(VocalCopy.text("Edits never touch the recording: change or remove them any time. Exports sound the same.")).font(.caption)
+                }
             }
         }
-        .navigationTitle(VocalCopy.text("Vocal studio"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 44, height: 44) }
-                    .accessibilityLabel("Undo").disabled(!session.history.canUndo).accessibilityIdentifier("vocal.undo")
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { session.sheet = nil }.accessibilityIdentifier("vocal.done")
-            }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            subtitleText
+            segments
+            if mode == 0, lane != nil { liveTuningRow }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var subtitleText: some View {
+        Text(verbatim: subtitle).font(.caption).foregroundStyle(Color.muted)
+    }
+
+    private var segments: some View {
+        StudioSegments(title: VocalCopy.key("Vocal studio"), selection: $mode,
+                       options: [(0, VocalCopy.key("Pitch")), (1, VocalCopy.key("Harmony")), (2, VocalCopy.key("Words"))], identifier: "vocal.mode")
     }
 
     /// "Voice · bars 5–12": the track and the bars its takes cover.
@@ -93,64 +128,55 @@ struct VocalStudioView: View {
         .listRowBackground(Color.panel)
     }
 
-    @ViewBuilder private var modeSections: some View {
-        switch mode {
-        case 1: VocalHarmonySlot(session: session, trackID: trackID)
-        case 2: VocalWordsSlot(session: session, trackID: trackID)
-        default:
-            if let lane { LiveTunePanel(session: session, trackID: trackID, lane: lane, compact: false) }
-            VocalPitchSlot(session: session, trackID: trackID)
+    // MARK: Live tuning (Pitch mode)
+
+    /// Pitch mode: the track's live tuning, one push away (its panel is a list section; the pitch
+    /// graph below scrolls on its own).
+    private var liveTuningRow: some View {
+        Button { liveTuning = true } label: {
+            LabeledContent {
+                HStack(spacing: 6) {
+                    Text(verbatim: liveTuningValue).font(.caption).foregroundStyle(Color.muted)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.muted).accessibilityHidden(true)
+                }
+            } label: {
+                Label { Text(VocalCopy.text("Live tuning")) } icon: { Image(systemName: "tuningfork") }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(Text(verbatim: liveTuningValue))
+        .accessibilityIdentifier("vocal.tune.open")
+    }
+
+    private var liveTuningValue: String {
+        guard let tune = track?.tune, tune.enabled else { return VocalCopy.text("no tuning") }
+        switch tune.scale {
+        case .song: return VocalCopy.format("As in the song · %@", session.project.scaleName)
+        case .chordTones: return VocalCopy.text("Follow the song's chords")
+        case .chromatic: return VocalCopy.text("Chromatic")
+        }
+    }
+
+    @ViewBuilder private var liveTuningScreen: some View {
+        if let lane {
+            List { LiveTunePanel(session: session, trackID: trackID, lane: lane, compact: false) }
+                .navigationTitle(VocalCopy.text("Live tuning"))
+                .navigationBarTitleDisplayMode(.inline)
         }
     }
 }
 
-// MARK: Group H's modes plug in here
-//
-// Group H owns the pitch graph (`PitchGraphView`), harmonies and doubles (`HarmonyView`) and words
-// under the notes; at integration each slot's body becomes that view. The slots stay empty on
-// group A's branch so the studio builds without them.
-
-struct VocalPitchSlot: View {
-    @Bindable var session: Session
-    let trackID: UUID
-    var body: some View { EmptyView() }
-}
-
-struct VocalHarmonySlot: View {
-    @Bindable var session: Session
-    let trackID: UUID
-    var body: some View { EmptyView() }
-}
-
-struct VocalWordsSlot: View {
-    @Bindable var session: Session
-    let trackID: UUID
-    var body: some View { EmptyView() }
-}
-
-/// 60 · The words in front of the singer while recording (design §1.5 `audio.prompter`): the line of
-/// the part being sung and the next one, changing by bars, never animated. Group H's
-/// `LyricsTeleprompter` (syllables under sung notes) replaces this body at integration.
+/// 60 · The words in front of the singer while recording (design §1.5 `audio.prompter`): group H's
+/// `LyricsTeleprompter` (the line under the sung notes and the next one) for the armed track, shown
+/// only when the part has words, changing by bars, never animated.
 struct RecordingPrompter: View {
     let session: Session
     let tick: Int
 
-    private var section: MusicDomain.Section? { session.project.sections.first { $0.start <= tick && tick < $0.start + $0.length } }
-    private var lines: [String] {
-        (section?.lyrics ?? "").split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-    }
-
     var body: some View {
-        if let section, !lines.isEmpty {
-            let index = min(lines.count - 1, max(0, (tick - section.start) * lines.count / max(1, section.length)))
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: lines[index]).font(.title3.weight(.semibold)).foregroundStyle(Color.studioText)
-                if index + 1 < lines.count { Text(verbatim: lines[index + 1]).font(.callout).foregroundStyle(Color.muted) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        LyricsTeleprompter(session: session, trackID: session.audioRecord.armed, at: tick, hidesWithoutWords: true, identifier: "audio.prompter")
             .transaction { $0.animation = nil }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("audio.prompter")
-        }
     }
 }

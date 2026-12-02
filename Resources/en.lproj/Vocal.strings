@@ -116,6 +116,7 @@
 "Each take lands where you recorded it. Up to eight tracks, up to %@ minutes a take." = "Each take lands where you recorded it. Up to eight tracks, up to %@ minutes a take.";
 "Saving the take…" = "Saving the take…";
 "The song already has %@ audio tracks. Delete one to add another." = "The song already has %@ audio tracks. Delete one to add another.";
+"An audio track can hold up to %@ clips. Delete a few takes first." = "An audio track can hold up to %@ clips. Delete a few takes first.";
 "The iPhone can't keep up with every track. Saturation and echo are off while the song plays." = "The iPhone can't keep up with every track. Saturation and echo are off while the song plays.";
 
 /* §2 Vocal studio: pitch */
