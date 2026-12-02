@@ -144,6 +144,16 @@
 			"name" = "App";
 			"sourceTree" = "<group>";
 		};
+		"0C785256E66C0C9723378E44" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/Tablet/TabletBars.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"B386D7254A928264E3810152" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "0C785256E66C0C9723378E44";
+		};
 		"E07931A265ADCEEC4DBA2A01" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -153,6 +163,26 @@
 		"DD0A969196C9E9F07B43ED33" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "E07931A265ADCEEC4DBA2A01";
+		};
+		"BA8AA1D77AC3AE3C245A7876" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/Tablet/TabletKeyboardDock.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"1B1092102CBD9B95AE7C6212" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "BA8AA1D77AC3AE3C245A7876";
+		};
+		"93437E53CE6E386C114C5008" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/Tablet/TabletPresentation.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"0B4A70FD4E74CD8901834E3B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "93437E53CE6E386C114C5008";
 		};
 		"AB12139F518143AFDE85CEED" = {
 			"isa" = "PBXFileReference";
@@ -164,11 +194,25 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "AB12139F518143AFDE85CEED";
 		};
+		"76B29990177711B69856EB13" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/Tablet/TabletStudioView.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"6F2B9DAA3C78A833C0BB3D3D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "76B29990177711B69856EB13";
+		};
 		"122D77C9BF80B72BF9135291" = {
 			"isa" = "PBXGroup";
 			"children" = (
+				"0C785256E66C0C9723378E44",
 				"E07931A265ADCEEC4DBA2A01",
+				"BA8AA1D77AC3AE3C245A7876",
+				"93437E53CE6E386C114C5008",
 				"AB12139F518143AFDE85CEED",
+				"76B29990177711B69856EB13",
 			);
 			"name" = "App/Tablet";
 			"sourceTree" = "<group>";
@@ -2301,6 +2345,12 @@
 			"path" = "UITests/Build60VoiceUITests.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
+		"86D5CBB3C3CEBDBB7E418028" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "UITests/Build61iPadUITests.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
 		"FBA7C91466F791AA69EC0500" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -2546,6 +2596,7 @@
 				"EE2E2DEBF605A60CF6B1CA79",
 				"59429B8C4E648589603AF8F8",
 				"09AE4F4680354A086EBCFCC4",
+				"86D5CBB3C3CEBDBB7E418028",
 				"FBA7C91466F791AA69EC0500",
 				"EC11CC277B38E7141A590858",
 				"A7AD5FD069493392923E73CB",
@@ -3299,8 +3350,12 @@
 				"0587407DA031D1B414F3155D",
 				"F8C137E32B1198A64C56AA5B",
 				"E748B01438B0371DC7F9104A",
+				"B386D7254A928264E3810152",
 				"DD0A969196C9E9F07B43ED33",
+				"1B1092102CBD9B95AE7C6212",
+				"0B4A70FD4E74CD8901834E3B",
 				"CC1A15F80BA8A8049ABC41D3",
+				"6F2B9DAA3C78A833C0BB3D3D",
 				"EAD0AA9C176995AC27F53DDF",
 				"B157F0DB1B0E876EE0C213E9",
 				"D56599A09666910E4580ACB7",
@@ -3789,6 +3844,10 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "09AE4F4680354A086EBCFCC4";
 		};
+		"6F4AD769FB5E7910EE95582D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "86D5CBB3C3CEBDBB7E418028";
+		};
 		"01F051F5C5B737487D3476F4" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "FBA7C91466F791AA69EC0500";
@@ -4022,6 +4081,7 @@
 				"208CCBB768891DAFB18704E0",
 				"2A8657787AC0BE21229CA033",
 				"63D803C1BBFF8C511958F5C1",
+				"6F4AD769FB5E7910EE95582D",
 				"01F051F5C5B737487D3476F4",
 				"CFBCB4CE9422545C53E155D9",
 				"901C5302D31816C536B4C41D",

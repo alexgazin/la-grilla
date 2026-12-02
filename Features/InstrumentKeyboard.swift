@@ -1056,3 +1056,97 @@ private struct BendStrips: View {
         .accessibilityAdjustableAction { direction in adjust(direction == .increment) }
     }
 }
+
+// MARK: - 61 · The iPad keyboard dock (group I; BUILD61_ARCHITECT §A4.2, design §4.4, §4.7)
+
+/// The full-screen keyboard's keybed docked under the iPad canvas (`TabletKeyboardDock`): a header row (the track,
+/// octave down and up, "Play from the keyboard") over the keys. It plays the selected melodic track live, as the
+/// keybed does; recording phrases, chords and the arpeggiator stay on the full-screen keyboard. With musical typing
+/// on, the dock takes keyboard focus and the letter row plays (`MusicalTyping`: A–K white keys, W E T Y U black,
+/// Z and X an octave down and up); each key sounds until it is let go.
+struct InstrumentKeyboardDock: View {
+    let session: Session
+    let octaves: Int
+    @Binding var musicalTyping: Bool
+    @State private var root = 48
+    @State private var typed: Set<Int> = []
+    @State private var surfaceID = UUID()
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 6) {
+            if let track = session.tabletKeyboardTrack {
+                header(track)
+                keybed(track)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 6)
+        .focusable(musicalTyping)
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(phases: [.down, .up]) { press in typedKey(press) }
+        .onChange(of: musicalTyping, initial: true) { _, on in focused = on; if !on { release() } }
+        .onDisappear { release() }
+    }
+
+    private func header(_ track: Track) -> some View {
+        HStack(spacing: 6) {
+            Text(track.displayName).font(.subheadline.weight(.semibold)).foregroundStyle(Color.track(track)).lineLimit(1)
+            IconButton(symbol: "minus", label: "Octave down") { shift(-12) }
+                .disabled(root <= MusicalTyping.rootRange.lowerBound)
+            Text(verbatim: MusicalNotation.noteName(root, keyRoot: session.project.keyRoot, minor: session.project.minor))
+                .font(.body.monospacedDigit())
+            IconButton(symbol: "plus", label: "Octave up") { shift(12) }
+                .disabled(root >= MusicalTyping.rootRange.upperBound)
+            Spacer(minLength: 8)
+            Toggle(TabletCopy.text("Play from the keyboard"), isOn: $musicalTyping)
+                .fixedSize().tint(.mint)
+                .accessibilityIdentifier("jam.qwerty")
+        }
+        .frame(minHeight: 44)
+    }
+
+    private func keybed(_ track: Track) -> some View {
+        InstrumentKeybed(root: root, octaves: octaves, keyRoot: session.project.keyRoot, minor: session.project.minor,
+                         scaleClasses: session.project.scale == nil ? nil : session.project.pitchClasses,
+                         color: Color.track(track),
+                         play: { pitch, down in key(pitch, down: down, track: track) })
+            .id(surfaceID)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func key(_ pitch: Int, down: Bool, track: Track) {
+        guard let index = session.project.tracks.firstIndex(where: { $0.id == track.id }) else { return }
+        if down && !session.ensureAudio() { return }
+        _ = session.midi.playKey(pitch, down: down, track: track, index: index, velocity: KeyboardPerformance.velocity)
+    }
+
+    /// A letter while musical typing is on: a note on or off, or Z/X for the octave. Keys with ⌘, ⌥ or ⌃ go on to
+    /// the menu bar.
+    private func typedKey(_ press: KeyPress) -> KeyPress.Result {
+        guard musicalTyping, press.modifiers.isDisjoint(with: [.command, .option, .control]),
+              let track = session.tabletKeyboardTrack else { return .ignored }
+        if let next = MusicalTyping.root(after: press.characters, from: root) {
+            if press.phase == .down { shift(next - root) }
+            return .handled
+        }
+        guard let pitch = MusicalTyping.pitch(for: press.characters, root: root) else { return .ignored }
+        let down = press.phase == .down
+        guard down != typed.contains(pitch) else { return .handled }
+        if down { typed.insert(pitch) } else { typed.remove(pitch) }
+        key(pitch, down: down, track: track)
+        return .handled
+    }
+
+    private func shift(_ delta: Int) {
+        release()
+        root = min(MusicalTyping.rootRange.upperBound, max(MusicalTyping.rootRange.lowerBound, root + delta))
+    }
+
+    /// Every held key stops: typed notes, the keybed's touches (a fresh keybed) and the keyboard connection.
+    private func release() {
+        typed = []
+        session.midi.releaseKeyboard()
+        surfaceID = UUID()
+    }
+}

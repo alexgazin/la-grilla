@@ -26,8 +26,10 @@ struct JamView: View {
     /// Pocket beat: kick, snare and hats as lanes at once (musician feedback).
     @AppStorage("jam.lanes") private var lanes = true
     @AppStorage("jam.lesson") private var lessonID = ""
+    /// 61 · I: the iPad shell's class (`.phone` everywhere else, so the iPhone keeps its two layouts).
+    @Environment(\.tablet) private var tablet
     var body:some View{
-        Group{if verticalSize == .compact{compactJam}else{GeometryReader{geometry in ScrollView(.vertical){regularJam(compact:geometry.size.height<500)}.scrollDisabled(!pressed.isEmpty)}.ignoresSafeArea(.keyboard)}}
+        Group{if tablet.layout.isTablet{tabletJam}else if verticalSize == .compact{compactJam}else{GeometryReader{geometry in ScrollView(.vertical){regularJam(compact:geometry.size.height<500)}.scrollDisabled(!pressed.isEmpty)}.ignoresSafeArea(.keyboard)}}
             // 58-LG: no glass and no blur on Jam (real-time rule). The shell's chrome turns solid
             // here (luzSolidChrome) and the scroll edge effect under it is hidden.
             .scrollEdgeEffectHidden(true,for:.all)
@@ -217,6 +219,100 @@ struct JamView: View {
             }}
     }
     func toggleStep(_ tick: Int,pad:Int?=nil){let selectedPad=pad ?? self.selectedPad;guard let pattern=drumPattern else{return};session.edit{p in guard let i=p.patterns.firstIndex(where:{$0.id==pattern.id})else{return};if p.patterns[i].drums.contains(where:{$0.pad==selectedPad && $0.tick==tick}){p.patterns[i].drums.removeAll(where:{$0.pad==selectedPad && $0.tick==tick});DrumTakes.pruneEmpty(&p.patterns[i])}else{p.patterns[i].drums.append(DrumEvent(tick:tick,pad:selectedPad,velocity:Int(velocity)))}}}
+}
+
+// MARK: - 61 · I: Jam on the iPad shell (design §4.4)
+
+/// Solid like the iPhone's Jam (no glass, no blur). Regular windows: the pads (120 pt, 132 from a 1,000 pt canvas)
+/// centred, the steps or the scale surface across the width below. Wide windows: two columns, the pads always on the
+/// left, the 16 steps (or the scale surface) and the drum layers on the right. The pads keep the touch surface's
+/// 8 pt gap and never grow past 132 pt; no hover on pads or steps (they are instruments).
+extension JamView {
+    var tabletJam:some View {
+        GeometryReader{geometry in
+            let side=CGFloat(TabletLayout.jamPadSide(layout:tablet.layout,canvasWidth:Double(geometry.size.width)) ?? 120)
+            ScrollView(.vertical){
+                if tablet.layout.jamTwoColumns{wideJam(side:side)}else{regularTabletJam(side:side)}
+            }.scrollDisabled(!pressed.isEmpty)
+        }.ignoresSafeArea(.keyboard)
+    }
+    private func regularTabletJam(side:CGFloat)->some View {
+        VStack(spacing:14){
+            tabletControls
+            tabletPads(side:side)
+            tabletRegularSurface
+            tabletPadNote
+            tabletExtras
+            DrumLayersView(session:session,pattern:drumPattern,bar:steps ? stepBar:nil)
+            tabletLesson
+        }.padding(.horizontal,18).padding(.bottom,16)
+    }
+    private func wideJam(side:CGFloat)->some View {
+        VStack(spacing:14){
+            tabletControls
+            HStack(alignment:.top,spacing:24){
+                VStack(spacing:10){tabletPads(side:side);tabletPadNote}
+                    .frame(width:CGFloat(TabletLayout.jamPadGridWidth(side:Double(side))))
+                VStack(spacing:14){
+                    tabletWideSurface
+                    DrumLayersView(session:session,pattern:drumPattern,bar:stepBar)
+                }.frame(maxWidth:.infinity)
+            }
+            tabletExtras
+            tabletLesson
+        }.padding(.horizontal,18).padding(.bottom,16)
+    }
+    /// The heading, the sound, the keyboard and the beat, the loop and timing controls and the take's status.
+    private var tabletControls:some View {
+        VStack(spacing:14){
+            jamHeading.padding(.top,12)
+            if focusedClip != nil{clipFocus}
+            HStack(spacing:10){soundControl;InstrumentKeyboardButton(session:session,compact:true);JamBeatIndicator(session:session)}
+            recordingControls
+            if session.recording || session.armed{recordingStatus}
+        }
+    }
+    @ViewBuilder private func tabletPads(side:CGFloat)->some View {
+        let width=CGFloat(TabletLayout.jamPadGridWidth(side:Double(side)))
+        if dynamicType.isAccessibilitySize{accessiblePads}
+        else{
+            padGrid(height:width).frame(width:width)
+                .disabled(session.performance.replaying).allowsHitTesting(!session.performance.replaying)
+                .frame(maxWidth:.infinity)
+        }
+    }
+    /// Regular: Steps or Scale puts its surface under the pads.
+    @ViewBuilder private var tabletRegularSurface:some View {
+        if steps{stepEditor.disabled(session.performance.contextActive)}
+        else if scaleMap && hasScaleMap{JamScaleSurface(session:session,height:312)}
+    }
+    /// Wide: the right column shows the steps, or the scale surface in Scale.
+    @ViewBuilder private var tabletWideSurface:some View {
+        if scaleMap && hasScaleMap{JamScaleSurface(session:session,height:312)}
+        else{stepEditor.disabled(session.performance.contextActive)}
+    }
+    private var tabletPadNote:some View {
+        HStack{Text("Touch to play · grid shapes the recording").font(.caption2).foregroundStyle(Color.muted);Spacer(minLength:4);RouteBadge(session:session)}
+            .frame(maxWidth:.infinity,alignment:.leading)
+    }
+    @ViewBuilder private var tabletExtras:some View {
+        recordingGuide
+        BeatMachineEntry{session.presentEditor(.beatMachine)}.disabled(session.performance.contextActive || session.recording || session.armed)
+        CoachTipBanner(tips:steps ? [.stepHold,.stepSize]:[.beatMachine])
+        if (drumPattern?.drums.isEmpty ?? true) && !session.recording && !session.armed {
+            EmptyStateCard(screen:"jam",symbol:"square.grid.2x2",message:"No beat yet. Record it on the pads or place hits on the steps.",actions:[
+                .init(title:"Record",symbol:"record.circle"){session.record()},
+                .init(title:"Steps",symbol:"square.grid.4x3.fill"){steps=true},
+                .init(title:"Beat machine",symbol:"square.grid.4x3.fill"){session.presentEditor(.beatMachine)}
+            ]).disabled(session.performance.contextActive)
+        }
+        if session.audio.wirelessOutput{Text("For tighter timing, use the speaker or wired headphones.").font(.caption2).foregroundStyle(Color.drums).frame(maxWidth:.infinity,alignment:.leading)}
+    }
+    @ViewBuilder private var tabletLesson:some View {
+        if let lesson=lessonID=="assignment" ? session.project.assignment.map(DrumLesson.assignment):DrumLesson.library.first(where:{$0.id==lessonID}){
+            DrumLessonPanel(lesson:lesson,played:drumPattern?.drums ?? [],bars:min(4,max(1,(drumPattern?.length ?? barTicks)/barTicks))){lessonID=""}
+        }
+    }
 }
 
 /// Pure presentation: the shared native surface owns note onset and held contacts.

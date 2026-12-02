@@ -220,8 +220,9 @@ jobs:
           GRILLA_NATIVE_TIMEOUT_SECONDS=5700
           GRILLA_NATIVE_LABEL=full-native-ui
           INVENTORY=(--functional-inventory UITests)
-          FILTER=(-skip-testing:LaGrillaUITests/ScreenshotTests/testCaptureCompactScreens)
-          if test "$GRILLA_UI_ONLY" = 1; then FILTER=(-skip-testing:LaGrillaUITests/ScreenshotTests); SCOPE=ui-only; fi
+          # 61: the iPad layout's tests run in the ipad job below (scripts/ci/native_scope.py IPAD_ONLY_CLASSES).
+          FILTER=(-skip-testing:LaGrillaUITests/ScreenshotTests/testCaptureCompactScreens -skip-testing:LaGrillaUITests/Build61iPadUITests)
+          if test "$GRILLA_UI_ONLY" = 1; then FILTER=(-skip-testing:LaGrillaUITests/ScreenshotTests -skip-testing:LaGrillaUITests/Build61iPadUITests); SCOPE=ui-only; fi
           if test "$GRILLA_INTEGRATION_ONLY" = 1; then
             FILTER=(-only-testing:LaGrillaUITests/ArrangementUITests -only-testing:LaGrillaUITests/AudioRuntimeContinuityTests -only-testing:LaGrillaUITests/DrumRuntimeContinuityTests -only-testing:LaGrillaUITests/LiveEditingTests -only-testing:LaGrillaUITests/VoiceReviewUITests)
             SCOPE=integration-only
@@ -395,6 +396,72 @@ jobs:
             NativeAttachments
             LaGrilla.xcodeproj
             LaGrilla-Simulator.zip
+
+  ipad:
+    # 61 · I: the iPad layout (BUILD61_DESIGN §4.10, §12) on both iPad simulators. The iPhone run above leaves
+    # Build61iPadUITests out; here each of its tests must actually pass (run_native --require-test), except the one
+    # a device cannot reach: a 13-inch portrait window is 1,032 pt wide, so the inspector is a column there and the
+    # narrow-window sheet is tested on the 11-inch iPad. The iPhone destinations above are unchanged.
+    if: "!contains(github.event.head_commit.message, '[device-only]')"
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPad Pro 13-inch (M4)
+            type: com.apple.CoreSimulator.SimDeviceType.iPad-Pro-13-inch-M4-8GB
+            unreachable: Build61iPadUITests/testInspectorSheetOnNarrow
+            artifact: ipad-13
+          - device: iPad Air 11-inch (M3)
+            type: com.apple.CoreSimulator.SimDeviceType.iPad-Air-11-inch-M3
+            unreachable: none
+            artifact: ipad-11
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify current App Store toolchain
+        run: python3 scripts/release/assert_sdk.py
+      - name: Build iOS app for the iPad simulator
+        run: set -o pipefail; xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ONLY_ACTIVE_ARCH=YES ARCHS=arm64 -configuration Debug -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build-for-testing | tee ipad-build.log
+      - name: Prepare the iPad simulator
+        timeout-minutes: 7
+        env:
+          GRILLA_IPAD_NAME: ${{ matrix.device }}
+          GRILLA_IPAD_TYPE: ${{ matrix.type }}
+        run: |
+          DEVICE=$(python3 scripts/select_simulator.py --name "$GRILLA_IPAD_NAME" --type "$GRILLA_IPAD_TYPE")
+          echo "$DEVICE" > /tmp/grilla-ipad-id
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+      - name: iPad layout UI tests
+        timeout-minutes: 60
+        env:
+          GRILLA_UNREACHABLE: ${{ matrix.unreachable }}
+        run: |
+          set -o pipefail
+          DEVICE=$(cat /tmp/grilla-ipad-id)
+          REQUIRED=()
+          for case_id in $(python3 scripts/ci/native_scope.py --ipad-inventory UITests); do
+            if test "$case_id" != "$GRILLA_UNREACHABLE"; then REQUIRED+=(--require-test "$case_id"); fi
+          done
+          test "${#REQUIRED[@]}" -gt 0
+          python3 scripts/ci/run_native.py --timeout-seconds 3300 --label ipad-layout --scope focused "${REQUIRED[@]}" --log ipad-uitests.log --status ipad-process-status.json -- xcodebuild -only-testing:LaGrillaUITests/Build61iPadUITests -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath iPadResults.xcresult ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
+      - name: Export iPad screenshots
+        if: always() && !cancelled()
+        timeout-minutes: 2
+        run: |
+          if test -d iPadResults.xcresult; then xcrun xcresulttool export attachments --path iPadResults.xcresult --output-path iPadAttachments || true; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 5
+        with:
+          name: ${{ matrix.artifact }}-verification
+          path: |
+            ipad-build.log
+            ipad-uitests.log
+            ipad-process-status.json
+            iPadResults.xcresult
+            iPadAttachments
 
   iphone:
     # Generic iPhone builds cross-compile arm64; reserve ARM hosts for native UI.
