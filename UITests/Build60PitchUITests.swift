@@ -78,7 +78,7 @@ final class Build60PitchUITests: XCTestCase {
         let note = any(app, "vocal.note.2")
         XCTAssertTrue(note.waitForExistence(timeout: 20))
         let before = note.frame.midY
-        note.press(forDuration: 0.05, thenDragTo: note.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -2.5)))
+        note.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: note.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -2.5)))
         XCTAssertTrue(eventually { note.frame.midY < before - 4 }, "The blob moves up by semitones")
         let undo = any(app, "vocal.undo")
         XCTAssertTrue(undo.waitForExistence(timeout: 5))

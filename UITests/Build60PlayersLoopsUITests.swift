@@ -86,7 +86,7 @@ final class Build60PlayersLoopsUITests: XCTestCase {
         let knob = any(app, "player.drums.complexity")
         XCTAssertTrue(knob.waitForExistence(timeout: 10), "The drummer's card sits on top of the Rhythm page")
         XCTAssertEqual(knob.value as? String, "as before")
-        knob.increment()
+        knob.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: knob.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
         XCTAssertTrue(eventually { (knob.value as? String) == "4 of 5" }, "One detent up: \(knob.value as? String ?? "")")
         shoot("60-player-drums")
         let undo = app.buttons["backing.undo"]

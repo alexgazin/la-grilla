@@ -117,7 +117,7 @@ final class Build60AudioUITests: XCTestCase {
             .press(forDuration: 0.05, thenDragTo: lane.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
         let phrase = any(app, "audio.comp.phrase.0")
         XCTAssertTrue(eventually { self.value("audio.comp.phrase.0", in: app) == "take 2 of 4" }, "The swipe put take 2 in phrase 1")
-        phrase.increment()
+        phrase.swipeUp()   // XCUIElement has no increment on iOS; the lane takes a swipe up as the next take
         XCTAssertTrue(eventually { self.value("audio.comp.phrase.0", in: app) == "take 3 of 4" }, "Swiping up takes the next take")
         app.buttons["audio.undo"].tap()
         XCTAssertTrue(eventually { self.value("audio.comp.phrase.0", in: app) == "take 2 of 4" }, "One undo")
