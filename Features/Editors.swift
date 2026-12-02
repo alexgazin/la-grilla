@@ -268,6 +268,7 @@ struct SettingsView: View {
         }
         soundForNewSongs
         audioSettings
+        if PluginUI.visible{PluginSettingsToggle()}   // 61 · U: "Keep plugin sound in songs" (design §7)
         if advanced{backupSection}
         // U62: how much room songs and temporary files take, and clearing the temporary ones.
         Section{

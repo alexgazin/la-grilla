@@ -1085,6 +1085,9 @@ struct PluginsView: View {
                 if effects.isEmpty && instruments.isEmpty {
                     Section { Text("No Audio Unit plugins were found. Install AUv3 instruments and effects from the App Store; they appear here.").foregroundStyle(Color.muted) }
                 }
+                // 61 · U (PluginsView 2.0): plug-ins that play tracks live, with their screens; "Put a plugin on a track…".
+                // After the 54 sections, so their rows stay where the 54 tests find them.
+                if PluginUI.visible { PluginTracksSection(session: session, target: source ?? melodicTracks.first?.id) }
             }
             .navigationTitle("Plugins").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("plugins.done") } }
@@ -1113,49 +1116,5 @@ struct PluginsView: View {
     }
 }
 
-/// A plugin's own screen; Done keeps its settings in the song.
-private struct PluginScreen: View {
-    let unit: AVAudioUnit
-    let title: String
-    let save: (Data?) -> Void
-    @State private var model = PluginScreenModel()
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            Group {
-                if let controller = model.controller { HostedController(controller: controller) }
-                else if model.noScreen { Text("This plugin has no screen of its own. Its sound is still used.").foregroundStyle(Color.muted).padding() }
-                else { ProgressView() }
-            }
-            .navigationTitle(Text(verbatim: title)).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { save(PluginHost.state(of: unit)); dismiss() }.accessibilityIdentifier("plugin.done") } }
-        }
-        .task { model.load(unit) }
-    }
-}
-
-private final class ControllerBox: @unchecked Sendable {
-    let value: UIViewController?
-    init(_ value: UIViewController?) { self.value = value }
-}
-
-@MainActor @Observable private final class PluginScreenModel {
-    var controller: UIViewController?
-    var noScreen = false
-    func load(_ unit: AVAudioUnit) {
-        unit.auAudioUnit.requestViewController { [weak self] made in
-            let box = ControllerBox(made)
-            Task { @MainActor in
-                guard let self else { return }
-                if let value = box.value { self.controller = value } else { self.noScreen = true }
-            }
-        }
-    }
-}
-
-private struct HostedController: UIViewControllerRepresentable {
-    let controller: UIViewController
-    func makeUIViewController(context: Context) -> UIViewController { controller }
-    func updateUIViewController(_ controller: UIViewController, context: Context) {}
-}
+// 61: a plugin's own screen is `PluginScreen` 2.0 (PluginScreen.swift): the same Done (`plugin.done`) for effects
+// and the bounce's instrument, plus the keyboard and the "…" menu for a plug-in that plays a track.

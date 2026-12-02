@@ -51,6 +51,8 @@ struct ExportView:View {
                 if session.exportInProgress {VStack(alignment:.leading,spacing:8){ProgressView(value:session.exportProgress).tint(.mint);Text("\(Int(session.exportProgress*100))%").luzNumeric(session.exportProgress).animation(.snappy,value:Int(session.exportProgress*100)).font(.system(.caption,design:.monospaced))}.accessibilityIdentifier("export.progress")}
                 // 59: light versions are said before an audio export: download, wait, or export now (the default).
                 if let summary=tierSummary{ExportTierNotice(session:session,summary:summary,start:startExport,showPacks:$showPacks)}
+                // 61 · U: a track whose plug-in is not on this iPhone exports with its stand-in.
+                if take==nil{PluginExportNotice(session:session,audio:format != .midi && format != .project && format != .musicxml)}
                 exportButton
                 // 54: share the song as a link others open with "Make your version".
                 if take==nil{RemixShareSection(session:session)}

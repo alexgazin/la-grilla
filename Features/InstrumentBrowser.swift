@@ -40,6 +40,8 @@ enum BrowserRoute: Hashable {
     case family(InstrumentFamily)
     case packs
     case sampler
+    /// 61 · U: the installed AUv3 instruments (PluginScreen.swift).
+    case plugins
 }
 
 /// The sort menu (§1.9).
@@ -597,6 +599,8 @@ struct InstrumentBrowser: View {
             starredSection
             recentSection
             BrowserFamilyGrid(state: state, items: items, families: BrowserLibrary.families(for: mode, role: track?.role))
+            // 61 · U: "AUv3 plugins" before "Own sound" (drum machines only on the drum track's kits).
+            if mode.trackID != nil, PluginUI.visible { PluginFamilyTile(drums: track?.role == .drums) }
             if case .assign = mode { OwnSoundSection(state: state) }
             if mode != .browse { packsFooter }
         }
@@ -656,6 +660,8 @@ struct InstrumentBrowser: View {
             if let trackID = mode.trackID {
                 MelodicSamplerView(session: session, trackID: trackID, projectID: session.project.id, revision: session.project.revision) { onFinish() }
             }
+        case .plugins:
+            if let trackID = mode.trackID { PluginFamilyPage(session: session, trackID: trackID, onFinish: { onFinish() }) }
         }
     }
 

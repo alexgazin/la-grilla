@@ -4,6 +4,12 @@ import MusicDomain
 
 enum TrackSoundNames {
     static func current(_ track: Track) -> String {
+        // 61: a plug-in names what plays; the built-in sound stays its stand-in (`builtIn`).
+        if let plugin = track.instrumentPlugin { return plugin.name }
+        return builtIn(track)
+    }
+    /// The track's own built-in sound (the stand-in of a plug-in track).
+    static func builtIn(_ track: Track) -> String {
         // 58: a known studio sound names the track's sound; its v1 recording is only the fallback.
         // 59: so does every catalog instrument and recorded kit (generated names, RU and EN).
         if let name = InstrumentNames.title(track.studioSound) { return name }
@@ -60,7 +66,7 @@ struct TrackSoundButton:View {
                             .background(Color.track(track).opacity(0.1),in:RoundedRectangle(cornerRadius:8,style:.continuous))
                     }
                     VStack(alignment:.leading,spacing:3){
-                        Text(verbatim:TrackVersionChip.line(track,session:session) ?? NSLocalizedString("Sound",comment:"Track sound"))
+                        Text(verbatim:pluginLine(track) ?? TrackVersionChip.line(track,session:session) ?? NSLocalizedString("Sound",comment:"Track sound"))
                             .font(compact ? .system(.caption2, weight: .medium):.caption).foregroundStyle(Color.muted)
                         Text(TrackSoundNames.current(track))
                             .font(compact ? .system(.caption2, weight: .semibold):.subheadline.weight(.semibold))
@@ -75,12 +81,18 @@ struct TrackSoundButton:View {
             }.buttonStyle(StudioQuietButtonStyle()).foregroundStyle(Color.track(track))
                 .disabled(locked)
                 .accessibilityLabel(String(format:NSLocalizedString("Sound for %@",comment:"Track sound"),track.displayName))
-                .accessibilityValue(TrackSoundNames.current(track))
+                // 61: a plug-in track that plays its stand-in says so first ("Sound · stand-in · Model D").
+                .accessibilityValue(pluginLine(track).map{line in line+" · "+TrackSoundNames.current(track)} ?? TrackSoundNames.current(track))
                 // 59: the version is read as custom content; the value stays the name (58 tests compare it).
                 .accessibilityCustomContent(Text("Version"),Text(verbatim:TrackVersionChip.spoken(track,session:session) ?? ""))
                 .accessibilityIdentifier("sound.track.\(track.role.rawValue).\(trackID.uuidString)")
                 .sheet(isPresented:$presented){TrackSoundPicker(session:session,trackID:trackID)}
         }
+    }
+    /// 61: a plug-in track whose plug-in is not playing here plays its stand-in (or its frozen sound).
+    private func pluginLine(_ track:Track)->String?{
+        guard track.instrumentPlugin != nil, PluginInstrumentHost.shared.phase(track.id)?.plays != true else{return nil}
+        return PluginCopy.text("Sound · stand-in")
     }
 }
 
@@ -135,6 +147,54 @@ struct TrackSoundPicker:View {
                         }
                         Spacer(minLength:0)
                     }.padding(.vertical,8)
+                    if track.instrumentPlugin != nil {
+                        // 61: a plug-in plays this track: its card, screen, Change, Remove and the frozen sound (design §3.2).
+                        PluginSoundSection(session:session,trackID:trackID,enabled:canChange,change:{stopPreview();path.append(SoundRoute.plugins)})
+                    } else { builtInSound(track) }
+                }else{ContentUnavailableView("Track unavailable",systemImage:"waveform")}
+                if !contextMatches{Text("The project changed. Close this picker and open it again.").font(.caption).foregroundStyle(Color.record)}
+                if let track, track.instrumentPlugin == nil, track.role == .drums {
+                    // 59: the kit card opens the kit browser; the pads stay under it.
+                    RecordedKitCard(session: session, track: track, enabled: canChange) { stopPreview(); path.append(SoundRoute.kits) }
+                    Button { stopPreview(); showSamples = true } label: { Label("Pad samples", systemImage: "waveform") }
+                        .buttonStyle(StudioActionStyle(prominent: false)).disabled(!canChange)
+                        .accessibilityIdentifier("sound.samples")
+                } else if let track, track.instrumentPlugin == nil {
+                    // 59: the card of the track's instrument opens the browser (id kept from 58).
+                    instrumentCard(track)
+                }
+            }.padding(18)}.background(Color.ink)
+                // 58: Apply floats on a bar without its own fill or seam; the scroll edge effect keeps it readable.
+                .safeAreaBar(edge:.bottom){
+                    Button{apply()}label:{Text("Apply sound").glassActionLabel(prominent:true)}
+                        .luzFloatingAction(prominent:true)
+                        .disabled(!canApply)
+                        .padding(.horizontal,16).padding(.vertical,8)
+                        .accessibilityIdentifier("sound.apply")
+                }
+                .navigationTitle("Sound").navigationBarTitleDisplayMode(.inline)
+                .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){stopPreview();dismiss()}.accessibilityIdentifier("sound.cancel")}}
+                .navigationDestination(for: SoundRoute.self) { route in
+                    if route == .plugins {
+                        PluginFamilyPage(session: session, trackID: trackID, onFinish: { path = NavigationPath(); refreshContext() })
+                    } else {
+                        InstrumentBrowser(session: session, mode: route == .kits ? .kits(trackID) : .assign(trackID),
+                                          onFinish: { path = NavigationPath(); refreshContext() })
+                    }
+                }
+        }.presentationDetents([.large]).presentationDragIndicator(.visible).tint(.mint)
+            .onChange(of: path.count) { _, count in if count == 0 { refreshContext() } }
+            .sheet(isPresented: $showSamples, onDismiss: refreshContext) {
+                DrumSamplePicker(session: session, trackID: trackID, sourceID: sourceID)
+            }
+            .onDisappear{stopPreview();audition.stop()}
+            .onChange(of:session.project.id){_,_ in stopPreview()}
+            .onChange(of:session.project.revision){_,_ in stopPreview()}
+            .onChange(of:scenePhase){_,value in if value != .active{stopPreview()}}
+    }
+
+    /// The built-in sound: the studio offers, the palettes and the preview (hidden while a plug-in plays the track).
+    @ViewBuilder private func builtInSound(_ track: Track) -> some View {
                     if let offer = upgradeOffer(track) { upgradeNotice(offer) }
                     // 59: the light version plays and a full one exists: say what the full adds.
                     TrackFullOffer(session: session, track: track)
@@ -173,42 +233,6 @@ struct TrackSoundPicker:View {
                             else{Text(" ").accessibilityHidden(true)}
                         }.font(.caption).frame(maxWidth:.infinity,minHeight:36,alignment:.topLeading)
                     }.padding(.top,2)
-                }else{ContentUnavailableView("Track unavailable",systemImage:"waveform")}
-                if !contextMatches{Text("The project changed. Close this picker and open it again.").font(.caption).foregroundStyle(Color.record)}
-                if let track, track.role == .drums {
-                    // 59: the kit card opens the kit browser; the pads stay under it.
-                    RecordedKitCard(session: session, track: track, enabled: canChange) { stopPreview(); path.append(SoundRoute.kits) }
-                    Button { stopPreview(); showSamples = true } label: { Label("Pad samples", systemImage: "waveform") }
-                        .buttonStyle(StudioActionStyle(prominent: false)).disabled(!canChange)
-                        .accessibilityIdentifier("sound.samples")
-                } else if let track {
-                    // 59: the card of the track's instrument opens the browser (id kept from 58).
-                    instrumentCard(track)
-                }
-            }.padding(18)}.background(Color.ink)
-                // 58: Apply floats on a bar without its own fill or seam; the scroll edge effect keeps it readable.
-                .safeAreaBar(edge:.bottom){
-                    Button{apply()}label:{Text("Apply sound").glassActionLabel(prominent:true)}
-                        .luzFloatingAction(prominent:true)
-                        .disabled(!canApply)
-                        .padding(.horizontal,16).padding(.vertical,8)
-                        .accessibilityIdentifier("sound.apply")
-                }
-                .navigationTitle("Sound").navigationBarTitleDisplayMode(.inline)
-                .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){stopPreview();dismiss()}.accessibilityIdentifier("sound.cancel")}}
-                .navigationDestination(for: SoundRoute.self) { route in
-                    InstrumentBrowser(session: session, mode: route == .kits ? .kits(trackID) : .assign(trackID),
-                                      onFinish: { path = NavigationPath(); refreshContext() })
-                }
-        }.presentationDetents([.large]).presentationDragIndicator(.visible).tint(.mint)
-            .onChange(of: path.count) { _, count in if count == 0 { refreshContext() } }
-            .sheet(isPresented: $showSamples, onDismiss: refreshContext) {
-                DrumSamplePicker(session: session, trackID: trackID, sourceID: sourceID)
-            }
-            .onDisappear{stopPreview();audition.stop()}
-            .onChange(of:session.project.id){_,_ in stopPreview()}
-            .onChange(of:session.project.revision){_,_ in stopPreview()}
-            .onChange(of:scenePhase){_,value in if value != .active{stopPreview()}}
     }
 
     /// 59 · "Instrument": the cover, the name and the tier badge of what the track plays (§1.1).
@@ -413,7 +437,7 @@ struct TrackSoundPicker:View {
 // MARK: - 59 · Versions on the track
 
 /// Pushes inside the Sound sheet: the instrument browser, or its kits mode for the drum track.
-enum SoundRoute: Hashable { case browser, kits }
+enum SoundRoute: Hashable { case browser, kits, plugins }
 
 /// The mixer's version chip (BUILD59_DESIGN §4.2): "Sound · light", "Sound · full", "Sound · 42%"
 /// or "Sound · stand-in" in the compact button's top line. Nil keeps "Sound": classic sounds, and
