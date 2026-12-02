@@ -272,3 +272,23 @@
 
 /* §15.1 Song length (step 0: the 256-bar limit; the 38 key in Localizable.strings named 128 bars) */
 "A song can contain up to 16 sections and 256 bars. Remove or shorten a section first." = "A song can contain up to 16 sections and 256 bars. Remove or shorten a section first.";
+
+/* Group T: the runner's honest states, the model's section, notes from a stem, export with stems */
+"%@ percent" = "%@ percent";
+"Needs %@: %@ of stems and %@ to spare. %@ is free." = "Needs %@: %@ of stems and %@ to spare. %@ is free.";
+"Separating “%@” · %@%%" = "Separating “%@” · %@%%";
+"Separation didn't finish" = "Separation didn't finish";
+"Stem separation isn't ready on this iPhone yet. The song waits in Recent." = "Stem separation isn't ready on this iPhone yet. The song waits in Recent.";
+"The separation model can't be downloaded yet. The song waits in Recent." = "The separation model can't be downloaded yet. The song waits in Recent.";
+"Start of the part" = "Start of the part";
+"Models" = "Models";
+"Remove the model" = "Remove the model";
+"Remove stems" = "Remove stems";
+"audio on the original device" = "audio on the original device";
+"Include stems" = "Include stems";
+"Stems from your import go into the file. Share it only if you have the rights to the song." = "Stems from your import go into the file. Share it only if you have the rights to the song.";
+"From which stem" = "From which stem";
+"What to find" = "What to find";
+"Where" = "Where";
+"Nothing found in this part. Try another stem or part." = "Nothing found in this part. Try another stem or part.";
+"Only the first 5 minutes are analysed. Choose a part for the rest." = "Only the first 5 minutes are analysed. Choose a part for the rest.";

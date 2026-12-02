@@ -19,7 +19,8 @@ enum TakeStore {
     }
 
     static func assetURL(_ record: AudioAssetRecord, root: URL, projectID: UUID) -> URL {
-        package(root: root, projectID: projectID).appendingPathComponent(record.relativePath)
+        // 61 · T: a stem plays from the stem library (or the package, when a portable copy brought it in).
+        StemLibrary.resolve(record, packaged: package(root: root, projectID: projectID).appendingPathComponent(record.relativePath))
     }
 
     /// Moves a finished take from its staging folder into the package (a rename on the same
@@ -34,6 +35,7 @@ enum TakeStore {
     }
 
     static func removeStaged(_ record: AudioAssetRecord, root: URL, projectID: UUID) {
+        guard record.origin != .stem else { return }   // 61: never a stem's library file
         try? FileManager.default.removeItem(at: assetURL(record, root: root, projectID: projectID))
     }
 

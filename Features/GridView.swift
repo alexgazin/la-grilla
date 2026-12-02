@@ -712,6 +712,8 @@ struct GridView: View {
                     Button("Voice",systemImage:"waveform.badge.mic"){session.presentEditor(.voice)}.accessibilityIdentifier("voice.open")
                     // 54: record a voice or an instrument as audio over the song.
                     Button("Record audio",systemImage:"mic.circle"){session.presentEditor(.audioTracks)}.accessibilityIdentifier("audio.open")
+                    // 61 · T: a song file becomes a new song made of its stems.
+                    Button{session.presentEditor(.stems)}label:{Label{Text(verbatim:StemsCopy.text("Song to stems…"))}icon:{Image(systemName:"waveform.badge.plus")}}.accessibilityIdentifier("grid.stems")
                     Button("Perform",systemImage:"waveform.path"){session.finishTake();session.sheet = .perform}.accessibilityIdentifier("perform.open")
                     Button("MIDI devices",systemImage:"pianokeys"){session.presentEditor(.midiDevices)}.accessibilityIdentifier("midi.open")
                     Divider()
@@ -1156,19 +1158,19 @@ struct GridView: View {
                 for clip in track.clips{
                     let x=CGFloat(clip.start)/CGFloat(barTicks)*barWidth,width=max(4,CGFloat(clip.end(bpm:bpm)-clip.start)/CGFloat(barTicks)*barWidth)
                     let rect=CGRect(x:x+1,y:10,width:width-2,height:melodyHeight-20)
-                    context.fill(Path(roundedRect:rect,cornerRadius:6),with:.color(Color.record.opacity(track.mute ? 0.15:0.35)))
-                    context.stroke(Path(roundedRect:rect,cornerRadius:6),with:.color(Color.record.opacity(0.8)),lineWidth:1)
+                    context.fill(Path(roundedRect:rect,cornerRadius:6),with:.color(StemLane.color(track).opacity(track.mute ? 0.15:0.35)))
+                    context.stroke(Path(roundedRect:rect,cornerRadius:6),with:.color(StemLane.color(track).opacity(0.8)),lineWidth:1)
                 }
             }
-        }.frame(height:melodyHeight).contentShape(Rectangle()).onTapGesture{session.presentEditor(.audioTracks)}
+        }.frame(height:melodyHeight).contentShape(Rectangle()).onTapGesture{session.presentEditor(StemLane.sheet(track))}
             .accessibilityElement().accessibilityLabel(Text(verbatim:track.name)).accessibilityValue(Text(String(format:NSLocalizedString("%d takes",comment:"Audio lane"),track.clips.count)))
             .accessibilityAddTraits(.isButton).accessibilityIdentifier("grid.audio.\(track.id.uuidString)")
     }
     private func audioTrackLabel(_ track:AudioTrack,lane:Int)->some View {
         VStack(alignment:.leading,spacing:2){
-            Button{session.presentEditor(.audioTracks)}label:{
+            Button{session.presentEditor(StemLane.sheet(track))}label:{
                 HStack(spacing:4){
-                    Image(systemName:"mic.fill").font(.system(.caption,weight:.medium)).foregroundStyle(Color.record)
+                    Image(systemName:StemLane.symbol(track)).font(.system(.caption,weight:.medium)).foregroundStyle(StemLane.color(track))
                     Text(verbatim:track.name).font(.system(.caption2,weight:.semibold)).lineLimit(1).foregroundStyle(Color.studioText)
                 }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("grid.audio-track.\(lane)")
@@ -1178,7 +1180,7 @@ struct GridView: View {
             }
         }.padding(.leading,6).padding(.trailing,10).frame(width:gutter,height:melodyHeight,alignment:.leading)
             .background(Color.ink)
-            .overlay(alignment:.trailing){TrackLevelBar(level:session.audio.audioMeter(lane),color:Color.record).padding(.vertical,12)}
+            .overlay(alignment:.trailing){TrackLevelBar(level:session.audio.audioMeter(lane),color:StemLane.color(track)).padding(.vertical,12)}
             .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.4)).frame(height:0.5)}
     }
     func gridBackground(height: CGFloat)->some View {

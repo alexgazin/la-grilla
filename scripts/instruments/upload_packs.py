@@ -10,12 +10,18 @@ file against its sha256 locally, PUT each pack (skipped when the server already 
 sha256 through `?hash`), confirm the server's `?hash` equals the local sha256, and upload packs.json
 last so clients never see a catalog that points at missing files.
 
-Usage: scripts/instruments/upload_packs.py [--dir /home/user/sound-packs] [--dry-run]
+Model packs (`kind: "model"`: the 60 speech models, the 61 stems model) are one file each, listed in the same
+packs.json and uploaded the same way as application/octet-stream. `--add-stems-model PATH` (61, group T) copies an
+exported `htdemucs-4s.lgdm` next to the packs as `stems-model-v1.lgdm` and writes its packs.json entry (sha256 and
+size measured here, `minAppBuild` 61 so build 60 never offers it) before the upload.
+
+Usage: scripts/instruments/upload_packs.py [--dir /home/user/sound-packs] [--dry-run] [--add-stems-model htdemucs-4s.lgdm]
 """
 from __future__ import annotations
 
 import argparse
 import base64
+import shutil
 import hashlib
 import json
 import os
@@ -77,10 +83,37 @@ def put(base: str, name: str, path: Path, auth: str, content_type: str) -> None:
                 time.sleep(5 * (attempt + 1))
 
 
+STEMS_MODEL_CREDIT = ("HTDemucs v4 (Demucs, Meta AI researchers) and the demucs.cpp port, MIT. "
+                      "Trained on MUSDB18-HQ and about 800 further songs its authors did not disclose.")
+
+
+def add_stems_model(directory: Path, lgdm: Path) -> dict:
+    """61 · The `stems-model` entry of packs.json (`StemsModel.defaultPack` with the real file's sha256 and size)."""
+    data = lgdm.read_bytes()
+    if data[:4] != b"LGDM":
+        raise SystemExit(f"{lgdm}: not an .lgdm file")
+    digest, size = hashlib.sha256(data).hexdigest(), len(data)
+    shutil.copyfile(lgdm, directory / "stems-model-v1.lgdm")
+    entry = {
+        "id": "stems-model", "version": 1, "kind": "model", "title": {"en": "Stem separation", "ru": "Разделение на стемы"},
+        "bytes": size, "installBytes": size, "sha256": digest, "file": "stems-model-v1.lgdm", "instruments": [],
+        "licences": ["MIT"], "credits": [STEMS_MODEL_CREDIT], "minAppBuild": 61,
+        "model": {"engine": "StemsDSP", "engineVersion": "1", "file": "htdemucs-4s.lgdm", "sha256": digest, "bytes": size, "languages": [],
+                  "parameters": 41000000, "quantization": "f16", "licence": "MIT", "memoryBytes": 350000000},
+    }
+    catalog_path = directory / "packs.json"
+    catalog = json.loads(catalog_path.read_text())
+    catalog["packs"] = [pack for pack in catalog["packs"] if pack.get("id") != "stems-model"] + [entry]
+    catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n")
+    print(f"+ stems-model ({size / 1e6:.1f} MB, sha256 {digest[:16]}…) in {catalog_path}", flush=True)
+    return entry
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--dir", type=Path, default=Path(os.environ.get("LG_SOUND_PACKS", "/home/user/sound-packs")))
     parser.add_argument("--dry-run", action="store_true", help="check files and the server's hashes, upload nothing")
+    parser.add_argument("--add-stems-model", type=Path, help="61: add the exported htdemucs-4s.lgdm as the stems-model entry first")
     args = parser.parse_args(argv)
     base = os.environ.get("LA_GRILLA_PACKS_URL", formats.PACKS_BASE_URL)
     if not base.endswith("/"):
@@ -92,6 +125,8 @@ def main(argv=None) -> int:
     del password
 
     catalog_path = args.dir / "packs.json"
+    if args.add_stems_model:
+        add_stems_model(args.dir, args.add_stems_model)
     catalog = json.loads(catalog_path.read_text())
     packs = catalog["packs"]
     print(f"{len(packs)} packs in {catalog_path}, server {base}", flush=True)
@@ -108,7 +143,7 @@ def main(argv=None) -> int:
             print(f"would upload {name} ({pack['bytes'] / 1e6:.1f} MB)", flush=True)
             continue
         print(f"↑ {name} ({pack['bytes'] / 1e6:.1f} MB)", flush=True)
-        put(base, name, path, auth, "application/x-tar")
+        put(base, name, path, auth, "application/octet-stream" if pack.get("kind") == "model" else "application/x-tar")
         served = remote_hash(base, name)
         if served != pack["sha256"]:
             raise SystemExit(f"{name}: the server reports sha256 {served}, expected {pack['sha256']}")

@@ -1,4 +1,5 @@
 import SwiftUI
+import MusicDomain
 
 /// 59 · Third-party notices (Settings › About La Grilla). The chords mode of Voice → MIDI runs a
 /// C++ port of Spotify's Basic Pitch (Apache License 2.0) with nnAudio's constant-Q layer (MIT);
@@ -20,6 +21,9 @@ enum ThirdPartyNotice {
     /// 60 · Voice 2.0 (group G): speech recognition (whisper.cpp and ggml, the Whisper weights, MIT) and the guide
     /// singer's CMU Pronouncing Dictionary subset (BSD-style), `SpeechRecognition-NOTICE.txt`.
     static let speechCredit = "whisper.cpp and ggml © 2023–2026 The ggml authors, MIT License · OpenAI Whisper © 2022 OpenAI, MIT License"
+    /// 61 · Stems (group T): the model card, honest about the training data the authors did not disclose (manager
+    /// decision); group S's `StemSeparation-NOTICE.txt` carries the full demucs and demucs.cpp licences.
+    static let stemsCredit = StemsModel.credit
 
     /// The bundled notice from its "Basic Pitch" heading on (the file's first lines are a note to
     /// developers); the credit line when the file is missing.
@@ -30,7 +34,8 @@ enum ThirdPartyNotice {
         [basicPitchText,
          notice("WORLD-NOTICE", heading: "WORLD", fallback: worldCredit),
          notice("SignalsmithStretch-NOTICE", heading: "Signalsmith Stretch", fallback: signalsmithCredit),
-         notice("SpeechRecognition-NOTICE", heading: "whisper.cpp and ggml", fallback: speechCredit)]
+         notice("SpeechRecognition-NOTICE", heading: "whisper.cpp and ggml", fallback: speechCredit),
+         notice("StemSeparation-NOTICE", heading: "Stem separation", fallback: stemsCredit)]
             .joined(separator: "\n\n" + String(repeating: "=", count: 80) + "\n\n")
     }
 

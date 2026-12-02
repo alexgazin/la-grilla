@@ -870,3 +870,137 @@ final class SpeechModelStore: NSObject, URLSessionDownloadDelegate {
         }
     }
 }
+
+// MARK: - 61 · The stems model pack (group T, architect A1.5, design §1.4)
+
+/// The separation model: the `stems-model` entry (`kind: "model"`) of the existing `packs.json`, downloaded once when
+/// a song is chosen and installed to `Application Support/Models/stems-model/v1/` (out of backup) after its sha256 is
+/// checked; never in the IPA, never in the sound library list. The server's entry answers first; `StemsModel.defaultPack`
+/// (placeholder sha until the weights are exported) before the catalog loads. UI tests fake the states with
+/// `--stems-model=<none|installed|downloading>`.
+@MainActor @Observable
+final class StemsModelStore: NSObject, URLSessionDownloadDelegate {
+    static let shared = StemsModelStore()
+    private(set) var state: SpeechPackState = .missing
+    @ObservationIgnored private let layout: PackLayout?
+    @ObservationIgnored private var task: URLSessionDownloadTask?
+    @ObservationIgnored private var session: URLSession?
+    @ObservationIgnored private let fixture: String? = StemsModelStore.fixtureState(Build61Launch.current)
+    /// Called once the model is installed (a song waiting for it starts on its own).
+    @ObservationIgnored var onReady: (@MainActor () -> Void)?
+
+    /// The faked state under UI tests: `--stems-model`, or "installed" when only a stems fixture is asked for.
+    nonisolated static func fixtureState(_ launch: Build61Launch) -> String? {
+        guard launch.uiTesting else { return nil }
+        return launch.stemsModel ?? (launch.stemsFixture != nil ? "installed" : nil)
+    }
+
+    override init() {
+        layout = try? PackLayout.applicationSupport(folder: Luz.uiTesting ? "Models-UITests" : ModelPacks.folder)
+        super.init()
+        refresh()
+    }
+
+    /// The entry this build may install (the server's, else ours).
+    var pack: SoundPack { StemsModel.pack(in: PackManager.shared.modelCatalog, appBuild: PackManager.appBuild) }
+    var downloadBytes: Int64 { pack.downloadBytes }
+    var installBytes: Int64 { pack.installBytes }
+    /// True under a UI fixture (separation then uses the fixture engine).
+    var isFixture: Bool { fixture != nil }
+    var isReady: Bool { state == .ready }
+    var modelLayout: PackLayout? { layout }
+    /// The installed `.lgdm`, or nil.
+    func modelURL() -> URL? {
+        guard fixture == nil, let layout else { return nil }
+        return ModelPacks.installed(pack, layout: layout)
+    }
+
+    func refresh() {
+        if let fixture {
+            if case .downloading = state { return }
+            state = fixture == "none" ? .missing : fixture == "downloading" ? .downloading(0.42) : .ready
+            return
+        }
+        guard task == nil else { return }
+        state = modelURL() != nil ? .ready : .missing
+    }
+    func markDamaged() { state = .damaged }
+
+    /// Downloads the model (the cellular rule of 59 applies). A placeholder entry cannot be downloaded yet.
+    func download() {
+        if fixture != nil {
+            state = .downloading(0)
+            Task { @MainActor in
+                for step in 1...5 { try? await Task.sleep(for: .milliseconds(250)); state = .downloading(Double(step) / 5) }
+                state = .ready
+                onReady?()
+            }
+            return
+        }
+        guard task == nil else { return }
+        guard !StemsModel.isPlaceholder(pack), let url = packURL() else { state = .failed(.unavailable); return }
+        let configuration = URLSessionConfiguration.default
+        configuration.waitsForConnectivity = true
+        configuration.allowsExpensiveNetworkAccess = PackManager.shared.cellularPolicy != .wifiOnly
+        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
+        self.session = session
+        let task = session.downloadTask(with: url)
+        self.task = task
+        state = .downloading(0)
+        task.resume()
+    }
+
+    func cancel() { task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil; refresh() }
+
+    /// "Remove" in the model's detail and Settings › Storage.
+    func remove() {
+        cancel()
+        if let layout { ModelPacks.remove(StemsModel.packID, layout: layout) }
+        state = .missing
+    }
+
+    /// Bytes the installed model takes (0 when missing).
+    var installedBytes: Int64 {
+        guard let url = modelURL() else { return fixture == "installed" ? installBytes : 0 }
+        return (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value ?? 0
+    }
+
+    private func packURL() -> URL? {
+        let entry = pack
+        if let url = entry.url.flatMap(URL.init(string:)) { return url }
+        let base = Bundle.main.infoDictionary?[PackSourceChoice.infoKey] as? String
+        guard case .url(let root) = PackSourceChoice.parse(arguments: [], baseURL: base), let file = entry.file else { return nil }
+        return URL(string: root)?.appendingPathComponent(file)
+    }
+
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        let fraction = totalBytesExpectedToWrite > 0 ? Double(totalBytesWritten) / Double(totalBytesExpectedToWrite) : 0
+        Task { @MainActor in self.state = .downloading(min(0.99, fraction)) }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        let staging = FileManager.default.temporaryDirectory.appendingPathComponent("stems-model-\(UUID().uuidString).lgdm")
+        let moved = (try? FileManager.default.moveItem(at: location, to: staging)) != nil
+        Task { @MainActor in self.install(moved ? staging : nil) }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard error != nil else { return }
+        Task { @MainActor in self.task = nil; self.state = .failed(.network) }
+    }
+
+    private func install(_ file: URL?) {
+        task = nil
+        guard let file, let layout else { state = .failed(.network); return }
+        let pack = self.pack
+        Task.detached {
+            let result = Result { try ModelPacks.install(downloaded: file, pack: pack, layout: layout) }
+            await MainActor.run {
+                switch result {
+                case .success: self.state = .ready; self.onReady?()
+                case .failure(let error): self.state = .failed((error as? PackInstallError)?.failure ?? .unknown)
+                }
+            }
+        }
+    }
+}

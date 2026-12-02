@@ -1449,7 +1449,7 @@ import Observation
                 let progress:@Sendable(Double)->Void={ [weak self] value in Task { @MainActor in guard let self,self.exportGeneration==generation else{return};self.exportProgress=value } }
                 switch format {
                 case .midi:let data=try await Task.detached(priority:.userInitiated){if let performance{return try PerformanceTimeline.midi(performance)};return try MIDIExporter.data(snapshot,range:range)}.value;try Task.checkCancellation();try data.write(to:url,options:.atomic)
-                case .project:try await store.portable(snapshot,to:url)
+                case .project:try await store.portable(snapshot,to:url,includeStems:StemExportChoice.includeStems)
                 case .wav:
                     var receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:url,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:url,settings:settings,range:range,samples:samples,takes:sources,progress:progress)}
                     receipt=receipt.with(tiers:tiers)

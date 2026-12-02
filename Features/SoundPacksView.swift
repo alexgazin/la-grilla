@@ -18,6 +18,8 @@ struct SoundPacksView: View {
     @State private var detail: String?
     @State private var askDownloadAll = false
     @State private var askRemoveAll = false
+    /// 61 · T: the stems model's detail (models are listed apart from the sound library).
+    @State private var showStemsModel = false
 
     init(session: Session) {
         _session = Bindable(session)
@@ -46,6 +48,7 @@ struct SoundPacksView: View {
                 if !introDismissed { SoundPacksIntro { withAnimation(Luz.Motion.snap) { introDismissed = true } } }
                 SwiftUI.Section { PackStorageMeter(packs: manager.installedBytes, builtIn: PackManager.builtInBytes, free: manager.freeBytes ?? 0) }
                 cellularSection
+                StemsModelSection(open: { showStemsModel = true })   // 61 · T: model packs in their own section
                 packSection("Downloading", .downloading)
                 packSection("For this song", .forSong)
                 packSection("Downloaded", .downloaded).id(PackGroup.downloaded)
@@ -57,6 +60,7 @@ struct SoundPacksView: View {
         .navigationTitle("Sound packs")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $detail) { id in SoundPackDetailView(packID: id, inSong: songPackIDs.contains(id)) }
+        .navigationDestination(isPresented: $showStemsModel) { StemsModelDetailView() }
         .toolbar { ToolbarItem(placement: .primaryAction) { moreMenu } }
         .safeAreaBar(edge: .bottom) { forSongBar }
         .modifier(PackCellularDialog(manager: manager))
@@ -773,4 +777,115 @@ enum PackCopy {
     private static func format(_ key: String, _ first: String, _ second: String) -> String { String(format: text(key), first, second) }
 
     private static func format(_ key: String, _ value: String) -> String { String(format: text(key), value) }
+}
+
+// MARK: - 61 · The stems model (group T, design §1.4)
+
+/// "Models": the stems model's row (`packs.row.stems-model`), apart from the sound library's instruments.
+struct StemsModelSection: View {
+    let open: () -> Void
+    @State private var model = StemsModelStore.shared
+
+    var body: some View {
+        SwiftUI.Section {
+            Button(action: open) {
+                HStack(spacing: 12) {
+                    LuzArtTile(asset: "pack-stems-model", symbol: "cpu", shape: RoundedRectangle(cornerRadius: 12, style: .continuous), side: 56)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: StemsCopy.text("Stem separation")).font(.headline).foregroundStyle(Color.studioText)
+                        Text(verbatim: StemsModelText.status(model)).font(.caption).foregroundStyle(Color.muted).lineLimit(2)
+                        if case .downloading(let fraction) = model.state { ProgressView(value: fraction).tint(.mint) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right").foregroundStyle(Color.muted).accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: StemsCopy.text("Stem separation") + ", " + StemsModelText.status(model)))
+            .accessibilityIdentifier("packs.row." + StemsModel.packID)
+        } header: {
+            Text(verbatim: StemsCopy.text("Models"))
+        }
+    }
+}
+
+/// The stems model's detail (`packs.detail.stems-model`): both sizes, what is inside, where it runs and the honest
+/// model card (the training data the authors did not disclose), with download, repair and remove.
+struct StemsModelDetailView: View {
+    @State private var model = StemsModelStore.shared
+    @State private var manager = PackManager.shared
+    @State private var confirmRemove = false
+
+    var body: some View {
+        List {
+            SwiftUI.Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    if ArtPlate.exists("pack-stems-model") { ArtPlate(asset: "pack-stems-model", height: 120) }
+                    Text(verbatim: StemsCopy.text("Stem separation")).font(StudioTypography.title)
+                    Text(verbatim: StemsModelText.status(model)).font(.callout).foregroundStyle(Color.muted)
+                }
+                .padding(.vertical, 4)
+            }
+            SwiftUI.Section {
+                LabeledContent("Download", value: StemsText.bytes(model.downloadBytes))
+                LabeledContent("Uses on iPhone", value: StemsText.bytes(model.installBytes))
+                LabeledContent("Extra during install", value: String(format: NSLocalizedString("up to %@", comment: "Sound pack size"), StemsText.bytes(model.downloadBytes)))
+                LabeledContent("Free now", value: StemsText.bytes(manager.freeBytes ?? 0))
+            } header: { Text("Size") }
+            SwiftUI.Section {
+                Text(verbatim: StemsCopy.text("HTDemucs v4 model · 4 stems: vocals, drums, bass, other")).font(.callout)
+            } header: { Text(verbatim: StemsCopy.text("Inside")) }
+            SwiftUI.Section {
+                Text(verbatim: StemsCopy.text("Only on this iPhone. No audio is sent anywhere.")).font(.callout)
+            } header: { Text(verbatim: StemsCopy.text("Where it runs")) }
+            SwiftUI.Section {
+                Text(verbatim: StemsCopy.text("Demucs (Meta AI) and the demucs.cpp port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose."))
+                    .font(.callout)
+            } header: { Text(verbatim: StemsCopy.text("Source")) }
+            actions
+        }
+        .luzForm()
+        .accessibilityIdentifier("packs.detail." + StemsModel.packID)
+        .navigationTitle(StemsCopy.text("Separation model"))
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(Text(verbatim: StemsCopy.text("Remove the model")), isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button(StemsCopy.text("Remove the model"), role: .destructive) { model.remove() }
+            Button(StemsCopy.text("Cancel"), role: .cancel) {}
+        }
+        .task { model.refresh() }
+    }
+
+    @ViewBuilder private var actions: some View {
+        SwiftUI.Section {
+            switch model.state {
+            case .ready:
+                Button(StemsCopy.text("Remove the model"), role: .destructive) { confirmRemove = true }
+                    .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("packs.remove." + StemsModel.packID)
+            case .damaged:
+                Button(StemsCopy.format("The model files are damaged; I'll download them again (%@).", StemsText.bytes(model.downloadBytes))) { model.remove(); model.download() }
+                    .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("packs.repair." + StemsModel.packID)
+            case .downloading:
+                Button(StemsCopy.text("Stop"), role: .destructive) { model.cancel() }.frame(minHeight: StudioMetrics.hitTarget)
+            case .missing, .failed:
+                Button(StemsCopy.text("Download")) { model.download() }
+                    .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("packs.download." + StemsModel.packID)
+            }
+        }
+    }
+}
+
+/// The model's state in words (the 59 pack states' wording, from the Stems table).
+enum StemsModelText {
+    @MainActor static func status(_ model: StemsModelStore) -> String {
+        switch model.state {
+        case .ready: return StemsCopy.text("downloaded") + " · " + StemsText.bytes(model.installBytes)
+        case .downloading(let fraction):
+            let done = Int64(Double(model.downloadBytes) * fraction)
+            return StemsCopy.format("Downloading · %@%% · %@ of %@", String(Int((fraction * 100).rounded())), StemsText.bytes(done), StemsText.bytes(model.downloadBytes))
+        case .damaged: return StemsCopy.format("The model files are damaged; I'll download them again (%@).", StemsText.bytes(model.downloadBytes))
+        case .failed(.unavailable): return StemsCopy.text("The separation model can't be downloaded yet. The song waits in Recent.")
+        case .missing, .failed: return StemsCopy.format("Download %@ · uses %@", StemsText.bytes(model.downloadBytes), StemsText.bytes(model.installBytes))
+        }
+    }
 }
