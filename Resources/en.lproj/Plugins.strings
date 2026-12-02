@@ -85,3 +85,12 @@
 "Keep plugin sound in songs" = "Keep plugin sound in songs";
 "Songs take more space but sound the same where the plugins aren't installed." = "Songs take more space but sound the same where the plugins aren't installed.";
 "“%@” plugin screen. Accessibility depends on the plugin; you can play from the keyboard below." = "“%@” plugin screen. Accessibility depends on the plugin; you can play from the keyboard below.";
+
+/* Group U · limits, the live states and the engine-level mix (not in the design's tables; worded like them) */
+"Up to %@ tracks can play plug-ins. Remove one first." = "Up to %@ tracks can play plug-ins. Remove one first.";
+"This plugin is an effect, not an instrument." = "This plugin is an effect, not an instrument.";
+"The plugin's settings are over 2 MB, so they stay in this session only." = "The plugin's settings are over 2 MB, so they stay in this session only.";
+"A frozen sound can be up to 10 minutes long." = "A frozen sound can be up to 10 minutes long.";
+"This plugin can't play live right now; the track plays its built-in sound." = "This plugin can't play live right now; the track plays its built-in sound.";
+"This iPhone plays %@ plug-in tracks best; more may stutter." = "This iPhone plays %@ plug-in tracks best; more may stutter.";
+"Plays through the simple mix on this iPhone: volume and pan only." = "Plays through the simple mix on this iPhone: volume and pan only.";

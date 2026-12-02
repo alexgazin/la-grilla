@@ -53,14 +53,27 @@ public enum OfflineRenderer {
     /// Compiles an immutable value snapshot; the live AVAudioEngine is never touched.
     /// 60: `takes` is any `AudioTakeSource` (decoded 54/59 takes in an `AudioTakeLibrary`, or 60 takes
     /// read from disk), handed to `AudioTrackKernel.submit`.
-    /// 61: `hosted` renders the song's plug-in instruments with offline instances (group U); nil = today's path, and a
-    /// song without `Track.instrumentPlugin` never attaches a slot (D = 0, bit-identical).
-    public static func render(_ project: Project, to url: URL, settings: WAVSettings = WAVSettings(), range requested: Range<Int>? = nil, isolatedTrack: UUID? = nil, performance:PerformanceTake?=nil, samples: SampleLibrary = SampleLibrary(), takes: any AudioTakeSource = AudioTakeLibrary(), hosted: (any HostedInstrumentRendering)? = nil, progress: @Sendable (Double) -> Void = { _ in }) async throws -> RenderReceipt {
-        try Task.checkCancellation(); try project.validate(); try settings.validate()
-        let range = requested ?? 0..<project.length
-        guard range.lowerBound >= 0, range.upperBound <= project.length, !range.isEmpty else { throw ExportError.invalidRange }
-        if let performance{try performance.validate();guard isolatedTrack==nil,project==performance.source,requested==nil else{throw ExportError.invalidSettings}}
-        if let isolatedTrack, !project.tracks.contains(where: {$0.id == isolatedTrack}), !(project.audioTracks ?? []).contains(where: {$0.id == isolatedTrack}) { throw ExportError.invalidSettings }
+    /// 61: `hosted` renders the song's plug-in instruments with offline instances (group U); nil uses
+    /// `HostedInstrumentRenderers.standard` (the app's; none on Linux), and a song without `Track.instrumentPlugin` never
+    /// asks it or attaches a slot (D = 0, bit-identical).
+    public static func render(_ song: Project, to url: URL, settings: WAVSettings = WAVSettings(), range requested: Range<Int>? = nil, isolatedTrack requestedIsolation: UUID? = nil, performance:PerformanceTake?=nil, samples: SampleLibrary = SampleLibrary(), takes: any AudioTakeSource = AudioTakeLibrary(), hosted: (any HostedInstrumentRendering)? = nil, progress: @Sendable (Double) -> Void = { _ in }) async throws -> RenderReceipt {
+        try Task.checkCancellation(); try song.validate(); try settings.validate()
+        let range = requested ?? 0..<song.length
+        guard range.lowerBound >= 0, range.upperBound <= song.length, !range.isEmpty else { throw ExportError.invalidRange }
+        if let performance{try performance.validate();guard requestedIsolation==nil,song==performance.source,requested==nil else{throw ExportError.invalidSettings}}
+        if let requestedIsolation, !song.tracks.contains(where: {$0.id == requestedIsolation}), !(song.audioTracks ?? []).contains(where: {$0.id == requestedIsolation}) { throw ExportError.invalidSettings }
+        // 61 · U: plug-in tracks the renderer can play attach to hosted slots below; the others play their frozen sound
+        // (on a lane of its own, when it is current and its recording is in `takes`) or their built-in sound. A song
+        // without plug-in instruments renders exactly as before (no renderer is asked, nothing changes).
+        let plugged = song.tracks.contains { $0.instrumentPlugin != nil }
+        let renderer = plugged ? (hosted ?? HostedInstrumentRenderers.standard) : nil
+        let live: Set<UUID> = await renderer?.playable(song) ?? []
+        let project = plugged ? PluginInstrumentEditing.playback(song, live: live, hasRecording: { id in takes.withKernelTakes([id]) { found in found[id] != nil } }) : song
+        // An isolated plug-in track whose frozen sound plays is heard from its lane.
+        let isolatedTrack = requestedIsolation.map { id in
+            let lane = PluginInstrumentEditing.frozenLaneID(for: id)
+            return (project.audioTracks ?? []).contains { $0.id == lane } ? lane : id
+        }
         guard let kernel = lg_create(Double(settings.sampleRate)) else { throw ExportError.renderUnavailable }
         defer { lg_destroy(kernel) }
         // 59: full packs stream synchronously here, byte-identical to live playback without underruns.
@@ -98,8 +111,10 @@ public enum OfflineRenderer {
         // 61: the hosted slots (group A) and mastering 2.0 (group M), as live playback sends them; nothing for a song
         // without plug-in instruments or mastering.
         guard project.applyHosted(to: kernel), project.applyMastering(to: kernel, includeMaster: isolatedTrack == nil) else { throw ExportError.renderUnavailable }
-        let played = try await hosted?.attach(project, kernel: kernel, sampleRate: Double(settings.sampleRate)) ?? []
-        defer { hosted?.detach(kernel: kernel) }
+        // 61 · U: the plug-ins attach before the first block (D, the compensation, is dropped with the master latency).
+        let attaching = live.isEmpty ? nil : renderer
+        let played = try await attaching?.attach(project, kernel: kernel, sampleRate: Double(settings.sampleRate)) ?? []
+        defer { attaching?.detach(kernel: kernel) }
         guard project.applyFeel(to: kernel, seedOrigin: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable }
         // 59: the instruments' expression and the notes' bends, exactly as live playback sends them
         // (a song without either sends count 0, which is bit-identical).

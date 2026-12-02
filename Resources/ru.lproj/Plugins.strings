@@ -85,3 +85,12 @@
 "Keep plugin sound in songs" = "Хранить звук плагинов в песне";
 "Songs take more space but sound the same where the plugins aren't installed." = "Песни займут больше места, зато прозвучат так же там, где плагинов нет.";
 "“%@” plugin screen. Accessibility depends on the plugin; you can play from the keyboard below." = "Экран плагина «%@». Доступность зависит от плагина; играть можно с клавиатуры ниже.";
+
+/* Group U · limits, the live states and the engine-level mix (not in the design's tables; worded like them) */
+"Up to %@ tracks can play plug-ins. Remove one first." = "Плагинами могут играть до %@ дорожек. Сначала уберите один.";
+"This plugin is an effect, not an instrument." = "Это плагин-эффект, а не инструмент.";
+"The plugin's settings are over 2 MB, so they stay in this session only." = "Настройки плагина больше 2 МБ — они сохранятся только до закрытия приложения.";
+"A frozen sound can be up to 10 minutes long." = "Сохранённый звук может длиться до 10 минут.";
+"This plugin can't play live right now; the track plays its built-in sound." = "Этот плагин сейчас не может играть вживую — дорожка играет встроенным звуком.";
+"This iPhone plays %@ plug-in tracks best; more may stutter." = "Этому iPhone лучше всего даются %@ дорожки с плагинами; больше — может заикаться.";
+"Plays through the simple mix on this iPhone: volume and pan only." = "На этом iPhone играет через простой микс: только громкость и панорама.";
