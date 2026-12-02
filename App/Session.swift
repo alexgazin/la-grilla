@@ -101,7 +101,19 @@ import Observation
     /// 59 · "Export after download": the export that starts on its own once its packs are installed.
     @ObservationIgnored var pendingTierExport:(@MainActor ()->Void)?
     var waitingForPacks:[String]=[]
-    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks, wholeSong, loops; var id: String { rawValue }}
+    // MARK: 61 · Shared state the build-61 groups read and write (their code lives in their own files)
+    /// 61 · J: the room's hook, told about every committed edit, undo, redo and merge (nil = no room).
+    @ObservationIgnored weak var roomObserver:(any RoomObserver)?
+    /// 61 · P: karaoke and practice gains applied to the song in `sync()` (runtime only; nil = none).
+    var practiceOverlay:PracticeOverlay?
+    /// 61 · T: an audio or video file opened from Files, "Open in…" or Share, waiting for "Any song".
+    var pendingSongFile:URL?
+    /// 61 · J: a room link (`lagrilla://room#…`) waiting for the room screen.
+    var pendingRoomLink:URL?
+    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks, wholeSong, loops
+        // 61 · Stems, karaoke and chords from a stem (groups T, P), the room nearby and its panel (group J).
+        case stems, stemMix, karaoke, stemNotes, room, roomPanel
+        var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
         guard arguments.contains("--uitesting"),let index=arguments.firstIndex(of:"--project-store-id"),arguments.indices.contains(index+1)else{return nil}
@@ -363,10 +375,14 @@ import Observation
         if let drumDraft{drumPlayback=try? drumDraft.candidate(for:project)}else{drumPlayback=nil}
         // 59: the song's catalog banks join from the cache or decode in the background (next bar).
         prepareInstruments(for:drumPlayback ?? project)
-        audio.submit(drumPlayback ?? project,loop:loop,range:loopRange);audio.metronome(metronome);syncMIDI()
+        // 61 · P: karaoke and practice gains, on a copy (never in the song, its history or an export).
+        let playing=practiceOverlay.map{overlay in overlay.applied(to:drumPlayback ?? project)} ?? (drumPlayback ?? project)
+        audio.submit(playing,loop:loop,range:loopRange);audio.metronome(metronome);syncMIDI()
         // 54: an undo can bring back a clip whose take was let go; load it again.
         if project.hasAudioTracks,audioTakesMissing,!loadingTakes{Task{await loadAudioTakes()}}
         if project.masterPlugins != nil || !audio.masterSignature.isEmpty{syncMasterPlugins()}
+        // 61 · U: live AUv3 instruments attach and detach with the song (PluginInstrumentHost.swift).
+        syncInstrumentPlugins()
     }
     /// Complete value mutations before publishing either observed property.
     /// A project willSet can synchronously render a view that reads history;
@@ -374,9 +390,12 @@ import Observation
     private func withHistoryTransaction<T>(_ change:(inout History,inout Project)throws->T) rethrows->T {
         var nextHistory=history
         var nextProject=project
+        let before=project
         let result=try change(&nextHistory,&nextProject)
         history=nextHistory
         project=nextProject
+        // 61 · J: the room turns the change into operations (nothing happens without a room).
+        roomObserver?.didCommit(before:before,after:nextProject)
         return result
     }
     func edit(_ change: (inout Project) throws -> Void) {
@@ -632,6 +651,10 @@ import Observation
         case .markers: presentEditor(.markers)
         case .dynamics: presentEditor(.dynamics)
         case .practicePlayer: presentEditor(.practicePlayer)
+        // 61 · "Stems", "Karaoke" and "Room nearby" from the command field (groups T, P, J own the screens).
+        case .stems: presentEditor(.stems)
+        case .karaoke: presentEditor(.karaoke)
+        case .room: presentEditor(.room)
         case .continueIdea: presentEditor(.continueIdea)
         case .melodyWriter: openGenerator(.melodyWriter)
         case .phraseBacking: openGenerator(.phraseBacking)

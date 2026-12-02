@@ -86,8 +86,12 @@ import MusicDomain
     }.onOpenURL{url in
         // 59: a tester's access link turns Claude on through the La Grilla server.
         if ClaudeSettings.acceptAccessLink(url){session.showToast(NSLocalizedString("Claude is on for this test", comment: "Claude test access"));return}
+        // 61 · J: a room link (lagrilla://room#…, the host's QR code) joins that room; checked before the remix scheme.
+        if RoomProtocol.isRoomLink(url){Task{await session.openRoomLink(url)};return}
         // 54: a remix link (lagrilla://remix#… or the remix page) opens as a new project with credit.
         if url.scheme?.lowercased()==RemixLink.scheme || RemixLink.payload(from:url) != nil{Task{await session.openRemix(url)}}
+        // 61 · T: an audio or video file from Files, "Open in…" or Share goes to "Any song".
+        else if SongImport.accepts(url){Task{await session.openSongFile(url)}}
         else{Task{await session.importProject(url)}}
     }
     .onReceive(NotificationCenter.default.publisher(for:.laGrillaLaunchRequest).receive(on:RunLoop.main)){_ in if let request=LaunchRequest.take(){Task{await session.handleLaunch(request)}}}
@@ -105,6 +109,8 @@ import MusicDomain
     }
     .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.mediaServicesWereResetNotification).receive(on:RunLoop.main)){_ in session.interrupt(reason:"media services reset")}
     }
+    // 61 · I: the iPad menu bar and ⌘ overlay (design §4.7); empty until group I fills it.
+    .commands{TabletCommands(session:session)}
     // 59: the pack downloads' background URLSession woke the app; return once it delivered its events.
     .backgroundTask(.urlSession(URLSessionPackSource.sessionIdentifier)){await PackManager.handleBackgroundURLSession()}
     }

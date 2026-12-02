@@ -27,9 +27,10 @@ def configurations(key,base):
  return obj('configlist:'+key,'XCConfigurationList',buildConfigurations=refs,defaultConfigurationIsVisible=0,defaultConfigurationName='Release')
 def ref(path,type):return obj('file:'+path,'PBXFileReference',lastKnownFileType=type,path=path,sourceTree='SOURCE_ROOT')
 def build(key,reference,product=False):return obj('build:'+key,'PBXBuildFile',**({'productRef':reference} if product else {'fileRef':reference}))
-base={'SWIFT_VERSION':'6.0','CLANG_CXX_LANGUAGE_STANDARD':'c++17','IPHONEOS_DEPLOYMENT_TARGET':'26.0','SDKROOT':'iphoneos','TARGETED_DEVICE_FAMILY':'1','CODE_SIGN_STYLE':'Automatic','DEVELOPMENT_TEAM':'','CLANG_ENABLE_MODULES':'YES','CLANG_ENABLE_OBJC_ARC':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','SUPPORTED_PLATFORMS':'iphoneos iphonesimulator','SUPPORTS_MACCATALYST':'NO'}
+base={'SWIFT_VERSION':'6.0','CLANG_CXX_LANGUAGE_STANDARD':'c++17','IPHONEOS_DEPLOYMENT_TARGET':'26.0','SDKROOT':'iphoneos','TARGETED_DEVICE_FAMILY':'1,2','CODE_SIGN_STYLE':'Automatic','DEVELOPMENT_TEAM':'','CLANG_ENABLE_MODULES':'YES','CLANG_ENABLE_OBJC_ARC':'YES','ENABLE_USER_SCRIPT_SANDBOXING':'YES','SUPPORTED_PLATFORMS':'iphoneos iphonesimulator','SUPPORTS_MACCATALYST':'NO'}
 sources=[];groups=[]
-for folder in ['App','Features','AudioRuntime','UITests','Demos']:
+# 61: App/Tablet holds the iPad shell (group I).
+for folder in ['App','App/Tablet','Features','AudioRuntime','UITests','Demos']:
  files=[]
  for p in sorted((ROOT/folder).glob('*.swift')):
   if folder=='Demos' and p.name!='NativeDemoTests.swift':continue
@@ -55,7 +56,8 @@ if all((ROOT/f'Resources/{lang}.lproj/Instruments.strings').exists() for lang in
  for f,lang in zip(instrument_localized,['en','ru']):objects[f]['name']=lang
  resource_refs.append(obj('instrument_strings','PBXVariantGroup',children=instrument_localized,name='Instruments.strings',sourceTree='<group>'))
 # 60: each build-60 feature has its own table (owned by one group), so Localizable.strings stays frozen.
-for table in ['Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops']:
+# 61: Stems (T), Room (J), Plugins (U), Tablet (I) and Master (M).
+for table in ['Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops','Stems','Room','Plugins','Tablet','Master']:
  if all((ROOT/f'Resources/{lang}.lproj/{table}.strings').exists() for lang in ['en','ru']):
   table_localized=[ref('Resources/'+lang+f'.lproj/{table}.strings','text.plist.strings') for lang in ['en','ru']]
   for f,lang in zip(table_localized,['en','ru']):objects[f]['name']=lang
@@ -100,7 +102,7 @@ productgroup=obj('products','PBXGroup',children=product_refs,name='Products',sou
 rootgroup=obj('rootgroup','PBXGroup',children=groups+[productgroup],sourceTree='<group>')
 app_id=ident('target:LaGrilla');test_id=ident('target:LaGrillaUITests');demo_id=ident('target:LaGrillaDemoTests')
 def phase(key,isa,files):return obj('phase:'+key,isa,buildActionMask=2147483647,files=files,runOnlyForDeploymentPostprocessing=0)
-appsettings=dict(base,PRODUCT_BUNDLE_IDENTIFIER='com.alexgazin.LaGrilla',PRODUCT_NAME='$(TARGET_NAME)',GENERATE_INFOPLIST_FILE='NO',INFOPLIST_FILE='App/Info.plist',MARKETING_VERSION='1.0.0',CURRENT_PROJECT_VERSION='60',ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon',INFOPLIST_KEY_CFBundleDisplayName='La Grilla',INFOPLIST_KEY_LSApplicationCategoryType='public.app-category.music',INFOPLIST_KEY_UIApplicationSceneManifest_Generation='YES',INFOPLIST_KEY_UISupportedInterfaceOrientations='UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight')
+appsettings=dict(base,PRODUCT_BUNDLE_IDENTIFIER='com.alexgazin.LaGrilla',PRODUCT_NAME='$(TARGET_NAME)',GENERATE_INFOPLIST_FILE='NO',INFOPLIST_FILE='App/Info.plist',MARKETING_VERSION='1.0.0',CURRENT_PROJECT_VERSION='61',ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon',INFOPLIST_KEY_CFBundleDisplayName='La Grilla',INFOPLIST_KEY_LSApplicationCategoryType='public.app-category.music',INFOPLIST_KEY_UIApplicationSceneManifest_Generation='YES',INFOPLIST_KEY_UISupportedInterfaceOrientations='UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight')
 if launch.exists():appsettings['INFOPLIST_KEY_UILaunchStoryboardName']='LaunchScreen'
 # 59: the pack server fills Info.plist GrillaPackBaseURL; the asset-pack switch is visible to code.
 appsettings.update(GRILLA_ASSET_PACKS='YES' if ASSET_PACKS else 'NO',GRILLA_PACK_BASE_URL=PACK_BASE_URL)

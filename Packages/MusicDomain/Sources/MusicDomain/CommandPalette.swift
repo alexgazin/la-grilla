@@ -8,6 +8,9 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scale, restyle, transitions, melodyWriter, phraseBacking, partVariants, rhythmTrainer, teacher, bandSheet, explainSong, mixWords, publishText, lyricsForm
     /// 58 · The studio mix sheet, and the Backing sheet at the feel row.
     case studioMix, backingFeel
+    /// 61 · "Any song" (stems), karaoke and the room nearby (design §1.1, §2.1). Their titles live in the Stems and
+    /// Room tables (`CommandDescriptor.table`).
+    case stems, karaoke, room
 }
 
 /// What a command needs from the query.
@@ -28,6 +31,14 @@ public struct CommandDescriptor: Sendable, Equatable, Identifiable {
     public let parameter: CommandParameter?
     /// Lower-case words people type, Russian and English.
     public let synonyms: [String]
+    /// 61 · The strings table of the title (nil = Localizable.strings, frozen since 60).
+    public var table: String? {
+        switch id {
+        case .stems, .karaoke: "Stems"
+        case .room: "Room"
+        default: nil
+        }
+    }
 }
 
 public struct CommandMatch: Equatable, Sendable, Codable {
@@ -194,6 +205,13 @@ public enum CommandCatalog {
               synonyms: ["work out", "transcribe", "slow down song", "learn song", "подобрать", "подбор", "разобрать песню", "замедлить песню"]),
         .init(id: .midiDevices, title: "MIDI devices", symbol: "pianokeys.inverse", parameter: nil,
               synonyms: ["midi", "controller", "keyboard", "миди", "контроллер", "миди устройства"]),
+        // 61
+        .init(id: .stems, title: "Stems", symbol: "waveform.badge.plus", parameter: nil,
+              synonyms: ["stems", "separate", "split song", "any song", "стемы", "разделить", "разделить песню", "любая песня", "минусовка"]),
+        .init(id: .karaoke, title: "Karaoke", symbol: "music.mic", parameter: nil,
+              synonyms: ["karaoke", "sing along", "lyrics on screen", "караоке", "петь под минус", "текст на экране"]),
+        .init(id: .room, title: "Room nearby", symbol: "person.2.wave.2", parameter: nil,
+              synonyms: ["room", "together", "jam with friends", "play together", "комната", "вместе", "играть вместе", "комната рядом"]),
     ]
 
     public static func descriptor(_ id: CommandID) -> CommandDescriptor { all.first { $0.id == id }! }
