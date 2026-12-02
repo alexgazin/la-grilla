@@ -494,11 +494,13 @@ import Observation
         if forward{redo()}else{undo()}
         showToast(forward ? "Redo":"Undo");return true
     }
-    func undo() {if performance.contextActive{Task{await leavePerformance();undo()};return};guard !recording && !armed else {return}; mixerGesture=false;withHistoryTransaction{h,p in h.undo(&p)};restoreGeneratedLoop();sync();scheduleSave()}
-    func redo() {if performance.contextActive{Task{await leavePerformance();redo()};return};guard !recording && !armed else {return}; mixerGesture=false;withHistoryTransaction{h,p in h.redo(&p)};restoreGeneratedLoop();sync();scheduleSave()}
+    func undo() {if performance.contextActive{Task{await leavePerformance();undo()};return};guard !recording && !armed else {return}; mixerGesture=false;if roomObserver?.roomUndo(redo:false)==true{return};withHistoryTransaction{h,p in h.undo(&p)};restoreGeneratedLoop();sync();scheduleSave()}
+    func redo() {if performance.contextActive{Task{await leavePerformance();redo()};return};guard !recording && !armed else {return}; mixerGesture=false;if roomObserver?.roomUndo(redo:true)==true{return};withHistoryTransaction{h,p in h.redo(&p)};restoreGeneratedLoop();sync();scheduleSave()}
     /// U6 · Jump several states back (positive) or forward (negative) in one action.
     func jumpHistory(_ steps:Int) {
         guard steps != 0 else{return}
+        // 61 · J: in a room the history sheet's jump is one step of your own Undo (others' edits stay).
+        if roomObserver?.roomUndo(redo:steps<0)==true{return}
         if performance.contextActive{Task{await leavePerformance();jumpHistory(steps)};return}
         guard !recording && !armed else{message="Finish the drum take before editing the project.";return}
         endHarmonyPreview();mixerGesture=false
@@ -801,6 +803,8 @@ import Observation
     func togglePlay() {
         runtimeTrace("togglePlay.before");defer{runtimeTrace("togglePlay.after")}
         if performance.contextActive{if performance.playing || performance.starting{Task{await performance.stop();pollPerformance()}}else if performance.replaying,let take=performance.replayTake{replayPerformance(take)}else{startPerformance(record:false)};return}
+        // 61 · J: in a room Play and Stop are requests to the host (shared transport).
+        if !recording,!armed,roomObserver?.roomTransport(play:!audio.playing)==true{return}
         if audio.playing {finishTake();audio.stop();commitAutomation();Luz.Haptics.transportStop()}else if ensureAudio(){if audio.tick>=Double(loopRange.upperBound){audio.seek(loopRange.lowerBound)};audio.play();Luz.Haptics.transportStart()}
     }
     func rewind() {if performance.contextActive{Task{await leavePerformance();rewind()};return};finishTake();audio.stop();audio.seek(loopRange.lowerBound)}

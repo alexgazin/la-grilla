@@ -66,6 +66,8 @@ struct ProjectsView: View {
         if openingExample{LoadingSkeleton(rows: 2, caption: "Opening example…")}
         Button{mergeImport=true;showImport=true}label:{Label("Merge a co-author's copy",systemImage:"arrow.triangle.merge").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("project.merge-copy")
         Text("Brings their edits of a shared .grillapack into the open project. One Undo reverts it.").font(.caption).foregroundStyle(Color.muted)
+        // 61 · J: the room nearby (design §2.1).
+        Button{session.sheet = .room}label:{Label(RoomCopy.text("Play together nearby"),systemImage:"person.2.wave.2").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).tint(.mint).accessibilityIdentifier("room.open")
         Text("Opens a separate copy. Your current project is saved first.").font(.caption).foregroundStyle(Color.muted)
         if session.projectChangeQAEnabled{Button{Task{await session.runProjectChangeQA()}}label:{Text(verbatim:"Run project change checks").frame(minHeight:44)}.accessibilityIdentifier("project.change-probe")}
         // 54: the same challenge for everyone this week, checked against the open song.
