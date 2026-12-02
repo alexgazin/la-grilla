@@ -7,7 +7,8 @@ let package = Package(
     targets: [
         .target(name: "AudioDSP", publicHeadersPath: "include"),
         .target(name: "MusicDomain", dependencies: ["AudioDSP"]),
-        .testTarget(name: "MusicDomainTests", dependencies: ["MusicDomain", "AudioDSP"])
+        // 58: build-57 goldens are read and rewritten in place (#filePath), not bundled.
+        .testTarget(name: "MusicDomainTests", dependencies: ["MusicDomain", "AudioDSP"], exclude: ["Fixtures"])
     ],
     cxxLanguageStandard: .cxx17
 )
