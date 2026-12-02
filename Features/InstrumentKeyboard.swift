@@ -47,6 +47,8 @@ private struct InstrumentKeyboard: View {
     @AppStorage("keyboard.scaleOnly") private var scaleOnly = false
     /// 57: play the song's handpan map instead of keys (when the song has a handpan layout).
     @AppStorage("keyboard.handpan") private var handpanSurface = true
+    /// 58: the handpan map plays louder near the centre of a field (shared with Jam and Settings).
+    @AppStorage(SoundDefaults.Key.touchStrength) private var touchStrength = true
     /// F9: dots on the notes of the chord under the playhead (or at the edit position when stopped).
     @AppStorage("keyboard.chordTones") private var chordTones = true
     /// F9: set by ChordTonesTracker only when the chord's notes change, not on every clock tick.
@@ -97,15 +99,15 @@ private struct InstrumentKeyboard: View {
                         ScrollViewReader { shelf in
                             ScrollView(.horizontal) {
                                 HStack(spacing: 9) {
-                                    ForEach(FactoryInstrument.allCases) { instrument in
+                                    ForEach(FactoryInstrument.listed) { instrument in
                                         instrumentCard(instrument, track: track, compact: compact)
                                             .luzScrollDepth(.horizontal)
                                             .id(instrument.id)
                                     }
                                 }.padding(.horizontal, 14)
                             }.scrollIndicators(.hidden).accessibilityIdentifier("keyboard.instruments")
-                                .onChange(of: track.instrumentSample, initial: true) { _, sample in
-                                    if let current = factorySound(sample?.name) {
+                                .onChange(of: track.instrumentSample, initial: true) { _, _ in
+                                    if let current = FactoryInstrument.current(on: track) {
                                         shelf.scrollTo(current.id, anchor: .center)
                                     }
                                 }
@@ -213,7 +215,9 @@ private struct InstrumentKeyboard: View {
         }
         if handpanSurface, let notes = session.project.instrumentPitches {
             HandpanMapView(notes: notes, keyRoot: session.project.keyRoot, minor: session.project.minor,
-                           highlight: chordTones ? chordHighlight : nil) { pitch, down in key(pitch, down: down, track: track) }
+                           highlight: chordTones ? chordHighlight : nil, touchStrength: touchStrength) { pitch, down, velocity in
+                key(pitch, down: down, track: track, velocity: velocity)
+            }
                 .frame(maxWidth: .infinity, maxHeight: 340)
         } else {
         InstrumentKeybed(root: root, octaves: KeyboardLayout.octaves(requested: octaveSetting, width: available, size: size),
@@ -241,6 +245,9 @@ private struct InstrumentKeyboard: View {
             if session.project.instrumentPitches != nil {
                 Toggle("Handpan map", isOn: Binding(get: { handpanSurface }, set: { resetKeys(); handpanSurface = $0 }))
                     .accessibilityIdentifier("keyboard.handpan")
+                // 58: off, every hit on the map is 100 as in 57.
+                Toggle("Touch strength", isOn: $touchStrength)
+                    .accessibilityIdentifier("keyboard.touch-strength")
             }
             Toggle("Isomorphic grid", isOn: Binding(get: { isomorphic }, set: { resetKeys(); isomorphic = $0 }))
             Picker("Octaves", selection: Binding(get: { octaveSetting }, set: { resetKeys(); octaveSetting = $0 })) {
@@ -280,12 +287,8 @@ private struct InstrumentKeyboard: View {
 
     }
 
-    private func factorySound(_ name: String?) -> FactoryInstrument? {
-        FactoryInstrument.allCases.first { $0.matches(name: name) }
-    }
-
     private func instrumentPanel(_ track: Track, height: CGFloat) -> some View {
-        let current = factorySound(track.instrumentSample?.name)
+        let current = FactoryInstrument.current(on: track)
         return HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 trackMenu(track, compact: false)
@@ -343,7 +346,7 @@ private struct InstrumentKeyboard: View {
     }
 
     private func instrumentCard(_ instrument: FactoryInstrument, track: Track, compact: Bool) -> some View {
-        let selected = instrument.matches(name: track.instrumentSample?.name)
+        let selected = instrument.plays(on: track)
         return Button { choose(instrument, track: track) } label: {
             HStack(spacing: 8) {
                 InstrumentArtwork(instrument: instrument)
@@ -363,7 +366,7 @@ private struct InstrumentKeyboard: View {
     }
 
     private func choose(_ instrument: FactoryInstrument, track: Track) {
-        guard !instrument.matches(name: track.instrumentSample?.name) else { return }
+        guard !instrument.plays(on: track) else { return }
         resetKeys()
         let project = session.project.id, revision = session.project.revision
         loading = instrument
@@ -371,16 +374,15 @@ private struct InstrumentKeyboard: View {
         task = Task {
             defer { loading = nil }
             do {
-                let sound = try await SoundBankLibrary.shared.prepareFactoryInstrument(instrument)
-                try Task.checkCancellation()
-                try await session.assignSounds([(nil, sound)], trackID: track.id, projectID: project, revision: revision)
+                try await session.assignFactoryInstrument(instrument, trackID: track.id, projectID: project, revision: revision)
             } catch is CancellationError {
                 return
             } catch { self.error = error.localizedDescription }
         }
     }
 
-    private func key(_ pitch: Int, down: Bool, track: Track) {
+    /// `velocity`: the strength of a touch on the handpan map; the keybed plays the fixed 100.
+    private func key(_ pitch: Int, down: Bool, track: Track, velocity: Int = KeyboardPerformance.velocity) {
         guard let index = session.project.tracks.firstIndex(where: { $0.id == track.id }) else { return }
         if down && !session.ensureAudio() { error = session.audio.error; return }
         if arpRate > 0 {
@@ -393,10 +395,10 @@ private struct InstrumentKeyboard: View {
             session.audio.arp(identity: MIDIController.trackIdentity(track.id), pitches: arpHeld, step: arpRate, mode: arpMode, octaves: arpOctaves)
             return
         }
-        if session.midi.playKey(pitch, down: down, track: track, index: index) {
+        if session.midi.playKey(pitch, down: down, track: track, index: index, velocity: velocity) {
             // The keybed connection can be created by this key; send the pedal state to it.
             if down && sustain { _ = session.midi.keyboardSustain(true) }
-            if stepCursor != nil { step(pitch, down: down, track: track) }
+            if stepCursor != nil { step(pitch, down: down, track: track, velocity: velocity) }
             if down, take != nil, finishTask == nil {
                 session.audio.refreshClock()
                 if let clip = sourceClip(track), recordingLength > 0 {
@@ -412,7 +414,7 @@ private struct InstrumentKeyboard: View {
                     finishPhrase()
                 }
             }
-            take?.receive(pitch, down: down)
+            take?.receive(pitch, down: down, velocity: velocity)
         } else if down {
             error = NSLocalizedString("Keyboard input unavailable. Release the keys and try again.", comment: "Instrument input")
         }
@@ -420,7 +422,7 @@ private struct InstrumentKeyboard: View {
 
     private func changeOctave(_ delta: Int) { resetKeys(); root += delta }
 
-    private func step(_ pitch: Int, down: Bool, track: Track) {
+    private func step(_ pitch: Int, down: Bool, track: Track, velocity: Int = KeyboardPerformance.velocity) {
         guard var cursor = stepCursor, let clip = sourceClip(track) else { return }
         let length = ppq / 2
         if down {
@@ -428,7 +430,7 @@ private struct InstrumentKeyboard: View {
             let patternID = clip.patternID, at = cursor
             session.edit { project in
                 guard let i = project.patterns.firstIndex(where: { $0.id == patternID }), at < project.patterns[i].length else { return }
-                let note = NoteEvent(tick: at, duration: min(length, project.patterns[i].length - at), pitch: pitch, velocity: KeyboardPerformance.velocity)
+                let note = NoteEvent(tick: at, duration: min(length, project.patterns[i].length - at), pitch: pitch, velocity: velocity)
                 try NoteEditing.insert(note, into: &project.patterns[i], step: 1)
             }
         } else {
@@ -580,15 +582,16 @@ private struct KeyboardPhrase {
     let bpm: Double
     var offset = 0
     private var start: TimeInterval?
-    private var held = [Int: Int]()
+    /// Held keys: onset tick and velocity (58: the handpan map's touch strength).
+    private var held = [Int: (tick: Int, velocity: Int)]()
     private var sustained = false
     /// Keys released while the pedal is down keep sounding until it is lifted.
-    private var pedalHeld = [Int: Int]()
+    private var pedalHeld = [Int: (tick: Int, velocity: Int)]()
     private(set) var notes = [NoteEvent]()
 
     init(patternID: UUID, bpm: Double) { self.patternID = patternID; self.bpm = bpm }
 
-    mutating func receive(_ pitch: Int, down: Bool) {
+    mutating func receive(_ pitch: Int, down: Bool, velocity: Int = KeyboardPerformance.velocity) {
         let now = ProcessInfo.processInfo.systemUptime
         if start == nil && down { start = now }
         guard let start else { return }
@@ -596,13 +599,13 @@ private struct KeyboardPhrase {
         if down {
             // A key struck again under the pedal ends its sustained note first.
             if let onset = pedalHeld.removeValue(forKey: pitch), notes.count < 4096 {
-                notes.append(NoteEvent(tick: onset, duration: max(1, tick - onset), pitch: pitch, velocity: KeyboardPerformance.velocity))
+                notes.append(NoteEvent(tick: onset.tick, duration: max(1, tick - onset.tick), pitch: pitch, velocity: onset.velocity))
             }
-            held[pitch] = tick
+            held[pitch] = (tick, velocity)
         }
         else if let onset = held.removeValue(forKey: pitch) {
             if sustained { pedalHeld[pitch] = onset }
-            else if notes.count < 4096 { notes.append(NoteEvent(tick: onset, duration: max(1, tick - onset), pitch: pitch, velocity: KeyboardPerformance.velocity)) }
+            else if notes.count < 4096 { notes.append(NoteEvent(tick: onset.tick, duration: max(1, tick - onset.tick), pitch: pitch, velocity: onset.velocity)) }
         }
     }
 
@@ -611,7 +614,7 @@ private struct KeyboardPhrase {
         guard !on, let start else { return }
         let tick = offset + Int(((ProcessInfo.processInfo.systemUptime - start) * bpm * Double(ppq) / 60).rounded())
         for (pitch, onset) in pedalHeld where notes.count < 4096 {
-            notes.append(NoteEvent(tick: onset, duration: max(1, tick - onset), pitch: pitch, velocity: KeyboardPerformance.velocity))
+            notes.append(NoteEvent(tick: onset.tick, duration: max(1, tick - onset.tick), pitch: pitch, velocity: onset.velocity))
         }
         pedalHeld = [:]
     }

@@ -3568,6 +3568,7 @@
 "Recording · 3 layers · %@ MB" = "Recording · 3 layers · %@ MB";
 "Model · 0 MB" = "Model · 0 MB";
 "Synth · 0 MB" = "Synth · 0 MB";
+"Recording · %@ MB" = "Recording · %@ MB";
 "The recording didn't open. The previous sound plays." = "The recording didn't open. The previous sound plays.";
 "Studio piano" = "Studio piano";
 "Acoustic guitar" = "Acoustic guitar";

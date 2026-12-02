@@ -3570,6 +3570,7 @@
 "Recording · 3 layers · %@ MB" = "Запись · 3 слоя · %@ МБ";
 "Model · 0 MB" = "Модель · 0 МБ";
 "Synth · 0 MB" = "Синтез · 0 МБ";
+"Recording · %@ MB" = "Запись · %@ МБ";
 "The recording didn't open. The previous sound plays." = "Запись не открылась. Играет прежний звук.";
 "Studio piano" = "Студийный рояль";
 "Acoustic guitar" = "Акустическая гитара";

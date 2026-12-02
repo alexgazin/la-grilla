@@ -235,5 +235,1197 @@
       }
     ],
     "sha256": "a5a079fb6045f961c0788a98d3d2cf3fb7c220dcc0537b9fdffce8d455573c07"
+  },
+  "v2": {
+    "piano-v2": {
+      "format": "LGS2",
+      "file": "piano-v2.m4a",
+      "codec": "aac-lc 128k mono",
+      "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+      "rate": 32000,
+      "priming": 1024,
+      "frames": 6934016,
+      "bytes": 2553179,
+      "sha256": "081964972bb82056a02d2c670a8c1a2db83285ab75d8a767729dd7f926f810d8",
+      "fallback": "piano",
+      "source": {
+        "collection": "meta-piano",
+        "commit": "514c926efecdb3c7812bf00eedf8e5c8d61dd681",
+        "license": "CC0-1.0"
+      },
+      "level": {
+        "reference": "piano.lgpcm",
+        "velocity": 88,
+        "gainDB": -1.3,
+        "offsetDB": 0.0,
+        "worstZoneErrorDB": -30.8
+      },
+      "layers": [
+        {
+          "source": "Vel01",
+          "top": 60
+        },
+        {
+          "source": "Vel02",
+          "top": 104
+        },
+        {
+          "source": "Vel04",
+          "top": 127
+        }
+      ],
+      "zones": [
+        {
+          "pitch": 21,
+          "top": 60,
+          "variant": 0,
+          "start": 2048,
+          "frames": 115200,
+          "file": "ogg/INSPiano_Vel01_A0_01.ogg",
+          "sha256": "83194f023294242361ad1b49287ff971de1fa4f762414b23743170084227d7e0",
+          "errorDB": -43.7
+        },
+        {
+          "pitch": 21,
+          "top": 104,
+          "variant": 0,
+          "start": 119296,
+          "frames": 153600,
+          "file": "ogg/INSPiano_Vel02_A0_01.ogg",
+          "sha256": "9e49cd130a88d23f941f60ae3293df59c32df165efa99e0374fab70195b2d657",
+          "errorDB": -44.7
+        },
+        {
+          "pitch": 21,
+          "top": 127,
+          "variant": 0,
+          "start": 274944,
+          "frames": 192000,
+          "file": "ogg/INSPiano_Vel04_A0_01.ogg",
+          "sha256": "71dddb336b014ac2984b2a61c16b45cdd76c92a6cda00057f90929e0dea9e5b4",
+          "errorDB": -44.7
+        },
+        {
+          "pitch": 25,
+          "top": 60,
+          "variant": 0,
+          "start": 468992,
+          "frames": 115200,
+          "file": "ogg/INSPiano_Vel01_Cs1_01.ogg",
+          "sha256": "cae4b09b1d09664763f2db518ae37881d8facde861b4e17e4a336bda11c0c342",
+          "errorDB": -40.6
+        },
+        {
+          "pitch": 25,
+          "top": 104,
+          "variant": 0,
+          "start": 586240,
+          "frames": 153600,
+          "file": "ogg/INSPiano_Vel02_Cs1_01.ogg",
+          "sha256": "7f128dc78334cac8324cb63cfcdcbe8eed64f4af289f37805cb9eb3d7d0a7e01",
+          "errorDB": -43.8
+        },
+        {
+          "pitch": 25,
+          "top": 127,
+          "variant": 0,
+          "start": 741888,
+          "frames": 192000,
+          "file": "ogg/INSPiano_Vel04_Cs1_01.ogg",
+          "sha256": "18edb851cdab876b3027eae6bf9d0126e1ef65ba8e0bee20297cd4ce99989d2b",
+          "errorDB": -47.5
+        },
+        {
+          "pitch": 29,
+          "top": 60,
+          "variant": 0,
+          "start": 935936,
+          "frames": 115200,
+          "file": "ogg/INSPiano_Vel01_F1_01.ogg",
+          "sha256": "99fb09a37b16b8bcd88002b2156f030af5147970dccdcb97e05c9b273ad9cc99",
+          "errorDB": -43.8
+        },
+        {
+          "pitch": 29,
+          "top": 104,
+          "variant": 0,
+          "start": 1053184,
+          "frames": 153600,
+          "file": "ogg/INSPiano_Vel02_F1_01.ogg",
+          "sha256": "ec7a3ca61100073048a29a3a4badf4d12c139b698deb5fdfa00eca68396c93f1",
+          "errorDB": -46.9
+        },
+        {
+          "pitch": 29,
+          "top": 127,
+          "variant": 0,
+          "start": 1208832,
+          "frames": 192000,
+          "file": "ogg/INSPiano_Vel04_F1_01.ogg",
+          "sha256": "8655b45b4d3335b2e2cf4992522214816fe1f0909c81a071fccf7fa929a7970b",
+          "errorDB": -50.5
+        },
+        {
+          "pitch": 33,
+          "top": 60,
+          "variant": 0,
+          "start": 1402880,
+          "frames": 115200,
+          "file": "ogg/INSPiano_Vel01_A1_01.ogg",
+          "sha256": "9852b558486c6dbb1ca461b49f6f59871e765a63bfee7c18797a5211640c48d4",
+          "errorDB": -43.5
+        },
+        {
+          "pitch": 33,
+          "top": 104,
+          "variant": 0,
+          "start": 1520128,
+          "frames": 153600,
+          "file": "ogg/INSPiano_Vel02_A1_01.ogg",
+          "sha256": "e9ad4d91e035c0b35d818c564ca8b5c697a3937d5be6aa9432625bb3db2a0135",
+          "errorDB": -43.9
+        },
+        {
+          "pitch": 33,
+          "top": 127,
+          "variant": 0,
+          "start": 1675776,
+          "frames": 192000,
+          "file": "ogg/INSPiano_Vel04_A1_01.ogg",
+          "sha256": "2a27d0944e6a2c5bb8622e094d7f0c6ea7f207e074403f4d8b34a3e28205e1ba",
+          "errorDB": -48.1
+        },
+        {
+          "pitch": 37,
+          "top": 60,
+          "variant": 0,
+          "start": 1869824,
+          "frames": 115200,
+          "file": "ogg/INSPiano_Vel01_Cs2_01.ogg",
+          "sha256": "08f46aca49bfe8f18570c08827a85c1e082b3bc9b702c314c765e6b4c9c681c6",
+          "errorDB": -43.8
+        },
+        {
+          "pitch": 37,
+          "top": 104,
+          "variant": 0,
+          "start": 1987072,
+          "frames": 153600,
+          "file": "ogg/INSPiano_Vel02_Cs2_01.ogg",
+          "sha256": "f1d69d76fc427ec5b42555f00cbefa7e34f1dea2ccb0ce4500875a0cc02f93f5",
+          "errorDB": -43.5
+        },
+        {
+          "pitch": 37,
+          "top": 127,
+          "variant": 0,
+          "start": 2142720,
+          "frames": 192000,
+          "file": "ogg/INSPiano_Vel04_Cs2_01.ogg",
+          "sha256": "164e3bce95b45173fb5438b21ef1c263d4ff981ec2ad01fe2d05fe8b1fcdcb20",
+          "errorDB": -47.8
+        },
+        {
+          "pitch": 41,
+          "top": 60,
+          "variant": 0,
+          "start": 2336768,
+          "frames": 115200,
+          "file": "ogg/INSPiano_Vel01_F2_01.ogg",
+          "sha256": "febe889a368bca8e6847e77f477d536dc6ab996f03dab03348ac9f3b324666f9",
+          "errorDB": -47.3
+        },
+        {
+          "pitch": 41,
+          "top": 104,
+          "variant": 0,
+          "start": 2454016,
+          "frames": 153600,
+          "file": "ogg/INSPiano_Vel02_F2_01.ogg",
+          "sha256": "3bc7b2a394515e1cb496495aecfd16dc8348bc69b18987045d436ef0c36b117e",
+          "errorDB": -46.8
+        },
+        {
+          "pitch": 41,
+          "top": 127,
+          "variant": 0,
+          "start": 2609664,
+          "frames": 192000,
+          "file": "ogg/INSPiano_Vel04_F2_01.ogg",
+          "sha256": "60cf26fe7219431acbdf234c2ca029ac3b98089e949a6b6e635c51decd2ac2dd",
+          "errorDB": -50.6
+        },
+        {
+          "pitch": 45,
+          "top": 60,
+          "variant": 0,
+          "start": 2803712,
+          "frames": 115200,
+          "file": "ogg/INSPiano_Vel01_A2_01.ogg",
+          "sha256": "06d267e682d0f012ddd56509c1262f74d29c6883dc4ddd95a1f2b09c36eea0de",
+          "errorDB": -43.9
+        },
+        {
+          "pitch": 45,
+          "top": 104,
+          "variant": 0,
+          "start": 2920960,
+          "frames": 153600,
+          "file": "ogg/INSPiano_Vel02_A2_01.ogg",
+          "sha256": "a5383b5a5e0557a1122b412a92c58b8aaa862e845e12071a48e1ef0f91267358",
+          "errorDB": -42.9
+        },
+        {
+          "pitch": 45,
+          "top": 127,
+          "variant": 0,
+          "start": 3076608,
+          "frames": 192000,
+          "file": "ogg/INSPiano_Vel04_A2_01.ogg",
+          "sha256": "959fa37ef5406403e442e4a71f9f27d22200e17845327da053c5868c117f35f7",
+          "errorDB": -48.5
+        },
+        {
+          "pitch": 49,
+          "top": 60,
+          "variant": 0,
+          "start": 3270656,
+          "frames": 76800,
+          "file": "ogg/INSPiano_Vel01_Cs3_01.ogg",
+          "sha256": "e6ad9c0a6c665dd1985665a719eabd4eff0bfe1aff17b59b29492aefb09a1fc4",
+          "errorDB": -39.6
+        },
+        {
+          "pitch": 49,
+          "top": 104,
+          "variant": 0,
+          "start": 3349504,
+          "frames": 102400,
+          "file": "ogg/INSPiano_Vel02_Cs3_01.ogg",
+          "sha256": "9403805ee64c6ce13e22c61578dd9be9f560d1b7d6941d334c2f7a2e5b613ce2",
+          "errorDB": -43.0
+        },
+        {
+          "pitch": 49,
+          "top": 127,
+          "variant": 0,
+          "start": 3453952,
+          "frames": 128000,
+          "file": "ogg/INSPiano_Vel04_Cs3_01.ogg",
+          "sha256": "b03cd68632fff2d4514ed41aca7ac92e31ed2f95bb59a141df4536afd861b8eb",
+          "errorDB": -50.0
+        },
+        {
+          "pitch": 53,
+          "top": 60,
+          "variant": 0,
+          "start": 3584000,
+          "frames": 76800,
+          "file": "ogg/INSPiano_Vel01_F3_01.ogg",
+          "sha256": "0b21dcb6e9d23269054d1ef2b2419671f93bbacc544e024161f64ced3e97d9b7",
+          "errorDB": -45.4
+        },
+        {
+          "pitch": 53,
+          "top": 104,
+          "variant": 0,
+          "start": 3662848,
+          "frames": 102400,
+          "file": "ogg/INSPiano_Vel02_F3_01.ogg",
+          "sha256": "f46198f0b417ca3ac320cafcdcadb16e25f5a32154528b3d84144b4d048777ce",
+          "errorDB": -47.3
+        },
+        {
+          "pitch": 53,
+          "top": 127,
+          "variant": 0,
+          "start": 3767296,
+          "frames": 128000,
+          "file": "ogg/INSPiano_Vel04_F3_01.ogg",
+          "sha256": "37c405b56ec830b622b67a931cfac916fe22419ab9691469aca3a4636c83b8be",
+          "errorDB": -53.0
+        },
+        {
+          "pitch": 57,
+          "top": 60,
+          "variant": 0,
+          "start": 3897344,
+          "frames": 76800,
+          "file": "ogg/INSPiano_Vel01_A3_01.ogg",
+          "sha256": "9d581de732044b3c8894cce5e938aee7bb1ac6384c7aae0e4b64ebda29a381b3",
+          "errorDB": -33.7
+        },
+        {
+          "pitch": 57,
+          "top": 104,
+          "variant": 0,
+          "start": 3976192,
+          "frames": 102400,
+          "file": "ogg/INSPiano_Vel02_A3_01.ogg",
+          "sha256": "ff054d914659168686e8cd1132bfd2e750712ac0ab1735938c18b354592a4f7e",
+          "errorDB": -40.7
+        },
+        {
+          "pitch": 57,
+          "top": 127,
+          "variant": 0,
+          "start": 4080640,
+          "frames": 128000,
+          "file": "ogg/INSPiano_Vel04_A3_01.ogg",
+          "sha256": "bcc2db4fb71d7ea92551a650193b8cc28fd2c09ddf8827db7ff25b8ba8e3c9d6",
+          "errorDB": -45.9
+        },
+        {
+          "pitch": 61,
+          "top": 60,
+          "variant": 0,
+          "start": 4210688,
+          "frames": 76800,
+          "file": "ogg/INSPiano_Vel01_Cs4_01.ogg",
+          "sha256": "35ad6184b17fe6cb85927568e97d8e645458f9df91ccf8daf38fa3a4420088b9",
+          "errorDB": -39.2
+        },
+        {
+          "pitch": 61,
+          "top": 104,
+          "variant": 0,
+          "start": 4289536,
+          "frames": 102400,
+          "file": "ogg/INSPiano_Vel02_Cs4_01.ogg",
+          "sha256": "3e47e89bf3e2adb491a9f59b2291c2762b3309eea4f3855a7622a3bd442af0ad",
+          "errorDB": -43.0
+        },
+        {
+          "pitch": 61,
+          "top": 127,
+          "variant": 0,
+          "start": 4393984,
+          "frames": 128000,
+          "file": "ogg/INSPiano_Vel04_Cs4_01.ogg",
+          "sha256": "15fb393c7b026a8160cb3f62343e31aac663fe3b5984a473e49e50b3ce6bccb2",
+          "errorDB": -49.8
+        },
+        {
+          "pitch": 65,
+          "top": 60,
+          "variant": 0,
+          "start": 4524032,
+          "frames": 76800,
+          "file": "ogg/INSPiano_Vel01_F4_01.ogg",
+          "sha256": "9eb9f4f39b6908a0e027749a487b91d6d41e12bd047144ac49d3b8d6f4a0ce60",
+          "errorDB": -42.9
+        },
+        {
+          "pitch": 65,
+          "top": 104,
+          "variant": 0,
+          "start": 4602880,
+          "frames": 102400,
+          "file": "ogg/INSPiano_Vel02_F4_01.ogg",
+          "sha256": "52783ea9aee27482a5ae62243bcc28374e116177d3badd9e3a14653da75e5383",
+          "errorDB": -45.2
+        },
+        {
+          "pitch": 65,
+          "top": 127,
+          "variant": 0,
+          "start": 4707328,
+          "frames": 128000,
+          "file": "ogg/INSPiano_Vel04_F4_01.ogg",
+          "sha256": "8dfe9a622f6bf675c311abc1d616c9a656529605c58ae8b6de7e4bfa4a225174",
+          "errorDB": -53.2
+        },
+        {
+          "pitch": 69,
+          "top": 60,
+          "variant": 0,
+          "start": 4837376,
+          "frames": 76800,
+          "file": "ogg/INSPiano_Vel01_A4_01.ogg",
+          "sha256": "d572eca32468a8d668cfbe72a324c765cb85e5d20e843b13e091e6bf4131db61",
+          "errorDB": -37.0
+        },
+        {
+          "pitch": 69,
+          "top": 104,
+          "variant": 0,
+          "start": 4916224,
+          "frames": 102400,
+          "file": "ogg/INSPiano_Vel02_A4_01.ogg",
+          "sha256": "3398d14928df9d0a3708613f116b73d13379ebf28d54503b07c291c07ccf059a",
+          "errorDB": -47.0
+        },
+        {
+          "pitch": 69,
+          "top": 127,
+          "variant": 0,
+          "start": 5020672,
+          "frames": 128000,
+          "file": "ogg/INSPiano_Vel04_A4_01.ogg",
+          "sha256": "8c8ca78495927577395a636e66b1b0ed1a4b255a2ed3317dc381f128724c0008",
+          "errorDB": -52.9
+        },
+        {
+          "pitch": 73,
+          "top": 60,
+          "variant": 0,
+          "start": 5150720,
+          "frames": 48000,
+          "file": "ogg/INSPiano_Vel01_Cs5_01.ogg",
+          "sha256": "e48bfed582614dd22a4164a48aa08738091f308551a0100f2f7bb4000f0cde09",
+          "errorDB": -45.9
+        },
+        {
+          "pitch": 73,
+          "top": 104,
+          "variant": 0,
+          "start": 5200768,
+          "frames": 64000,
+          "file": "ogg/INSPiano_Vel02_Cs5_01.ogg",
+          "sha256": "c83f2c66eab10360f2fb001cac7d9934c17fd130ddca72ad37695fae76dbef73",
+          "errorDB": -50.9
+        },
+        {
+          "pitch": 73,
+          "top": 127,
+          "variant": 0,
+          "start": 5266816,
+          "frames": 80000,
+          "file": "ogg/INSPiano_Vel04_Cs5_01.ogg",
+          "sha256": "8d067cb46be1ccf54634e04b6e229d7c76f77f22b0ab3a1e89ca283834d1cb46",
+          "errorDB": -56.7
+        },
+        {
+          "pitch": 77,
+          "top": 60,
+          "variant": 0,
+          "start": 5348864,
+          "frames": 48000,
+          "file": "ogg/INSPiano_Vel01_F5_01.ogg",
+          "sha256": "e601fdd91141af63b71ac05955dee362c478662c5f6a5df5df3317cfdaad943c",
+          "errorDB": -36.0
+        },
+        {
+          "pitch": 77,
+          "top": 104,
+          "variant": 0,
+          "start": 5398912,
+          "frames": 64000,
+          "file": "ogg/INSPiano_Vel02_F5_01.ogg",
+          "sha256": "a25391b0a2f3bc4edfedb25fe1c9dfadfdcb8585ebb3fd8392d77fdbca1257ff",
+          "errorDB": -43.5
+        },
+        {
+          "pitch": 77,
+          "top": 127,
+          "variant": 0,
+          "start": 5464960,
+          "frames": 80000,
+          "file": "ogg/INSPiano_Vel04_F5_01.ogg",
+          "sha256": "f1798e8694887166caa9b04b3e9de1ddfd503fe915dade0c8463703c3ca046a5",
+          "errorDB": -48.6
+        },
+        {
+          "pitch": 81,
+          "top": 60,
+          "variant": 0,
+          "start": 5547008,
+          "frames": 48000,
+          "file": "ogg/INSPiano_Vel01_A5_01.ogg",
+          "sha256": "b977e8a52a5824e0bd9b6683d8978622b76e039a9c7fa2912e3d6411f6b14042",
+          "errorDB": -32.1
+        },
+        {
+          "pitch": 81,
+          "top": 104,
+          "variant": 0,
+          "start": 5597056,
+          "frames": 64000,
+          "file": "ogg/INSPiano_Vel02_A5_01.ogg",
+          "sha256": "af47e875c29a74db1c7a449632b93e2f14e1f37c84266ec20946e1718836f9b6",
+          "errorDB": -37.1
+        },
+        {
+          "pitch": 81,
+          "top": 127,
+          "variant": 0,
+          "start": 5663104,
+          "frames": 80000,
+          "file": "ogg/INSPiano_Vel04_A5_01.ogg",
+          "sha256": "c7ea3b5d8c231b84c4f6f460ae1785a3e8c64931a55945ca6a1bbf81c99171ae",
+          "errorDB": -46.6
+        },
+        {
+          "pitch": 85,
+          "top": 60,
+          "variant": 0,
+          "start": 5745152,
+          "frames": 48000,
+          "file": "ogg/INSPiano_Vel01_Cs6_01.ogg",
+          "sha256": "5508c18133c2284151bf496f5a4e31c890442bb5e4c0364f97d9c80cd67550de",
+          "errorDB": -30.8
+        },
+        {
+          "pitch": 85,
+          "top": 104,
+          "variant": 0,
+          "start": 5795200,
+          "frames": 64000,
+          "file": "ogg/INSPiano_Vel02_Cs6_01.ogg",
+          "sha256": "44f9c72b1f9f0392156adccdf4a726b0ee77146853dd51e478f727cce5d4ff5b",
+          "errorDB": -42.9
+        },
+        {
+          "pitch": 85,
+          "top": 127,
+          "variant": 0,
+          "start": 5861248,
+          "frames": 80000,
+          "file": "ogg/INSPiano_Vel04_Cs6_01.ogg",
+          "sha256": "0fd2ec8493805ddac9deb109c2fc715b35c4f7269d5a06d7a031bb5a81be33ad",
+          "errorDB": -48.5
+        },
+        {
+          "pitch": 89,
+          "top": 60,
+          "variant": 0,
+          "start": 5943296,
+          "frames": 48000,
+          "file": "ogg/INSPiano_Vel01_F6_01.ogg",
+          "sha256": "f6fcc7f33a4ee27e1984863c09c03c20b4bde71738e6e361222ce7f29a58e6bf",
+          "errorDB": -31.1
+        },
+        {
+          "pitch": 89,
+          "top": 104,
+          "variant": 0,
+          "start": 5993344,
+          "frames": 64000,
+          "file": "ogg/INSPiano_Vel02_F6_01.ogg",
+          "sha256": "fb55e1cc25768a5c5bcebed8ab00335c2897bdbcb991228f486e864fffc99d77",
+          "errorDB": -41.4
+        },
+        {
+          "pitch": 89,
+          "top": 127,
+          "variant": 0,
+          "start": 6059392,
+          "frames": 80000,
+          "file": "ogg/INSPiano_Vel04_F6_01.ogg",
+          "sha256": "2598879d0ae83f9e0a8b8c489798b191a45b07d8309318a60872a8623ba33ba9",
+          "errorDB": -41.1
+        },
+        {
+          "pitch": 93,
+          "top": 60,
+          "variant": 0,
+          "start": 6141440,
+          "frames": 48000,
+          "file": "ogg/INSPiano_Vel01_A6_01.ogg",
+          "sha256": "f206e066e7422b662827b8c0aa3c6cbeaaedbc9100036655d743612f962652f8",
+          "errorDB": -35.2
+        },
+        {
+          "pitch": 93,
+          "top": 104,
+          "variant": 0,
+          "start": 6191488,
+          "frames": 64000,
+          "file": "ogg/INSPiano_Vel02_A6_01.ogg",
+          "sha256": "d8926c014ff6e946de4bb1ee0942eb8916af670135ee59c438c5c6c59227080d",
+          "errorDB": -45.5
+        },
+        {
+          "pitch": 93,
+          "top": 127,
+          "variant": 0,
+          "start": 6257536,
+          "frames": 80000,
+          "file": "ogg/INSPiano_Vel04_A6_01.ogg",
+          "sha256": "28886617d5f5a1384ef60ef97d10fc13e88832c5bb6b7a2e31cf6db0f1a85e7b",
+          "errorDB": -49.7
+        },
+        {
+          "pitch": 97,
+          "top": 60,
+          "variant": 0,
+          "start": 6339584,
+          "frames": 48000,
+          "file": "ogg/INSPiano_Vel01_Cs7_01.ogg",
+          "sha256": "b5b4b966f3eff2425c5bb66207ba57d2b6a92a89dc378e9fcd78e3fb8de94cd3",
+          "errorDB": -31.4
+        },
+        {
+          "pitch": 97,
+          "top": 104,
+          "variant": 0,
+          "start": 6389632,
+          "frames": 64000,
+          "file": "ogg/INSPiano_Vel02_Cs7_01.ogg",
+          "sha256": "67a08909e3742ad717f1686eb9a103d508dc960bd6c182e2cac86f66321dc832",
+          "errorDB": -38.9
+        },
+        {
+          "pitch": 97,
+          "top": 127,
+          "variant": 0,
+          "start": 6455680,
+          "frames": 80000,
+          "file": "ogg/INSPiano_Vel04_Cs7_01.ogg",
+          "sha256": "3f9b3d79dda0fdcf53f5644ddbb492b6a0e8ca87ba5500383b0e2bb6742f1286",
+          "errorDB": -34.1
+        },
+        {
+          "pitch": 101,
+          "top": 60,
+          "variant": 0,
+          "start": 6537728,
+          "frames": 48000,
+          "file": "ogg/INSPiano_Vel01_F7_01.ogg",
+          "sha256": "77ac16bbbee58aeb4e06cd7960471e1793dede69e8a1b415aa1548b71e417ff2",
+          "errorDB": -31.9
+        },
+        {
+          "pitch": 101,
+          "top": 104,
+          "variant": 0,
+          "start": 6587776,
+          "frames": 64000,
+          "file": "ogg/INSPiano_Vel02_F7_01.ogg",
+          "sha256": "4b5c17680615ce536741bd619fe39d6045506f0d0c42e2c5d2bbc52777619402",
+          "errorDB": -36.1
+        },
+        {
+          "pitch": 101,
+          "top": 127,
+          "variant": 0,
+          "start": 6653824,
+          "frames": 80000,
+          "file": "ogg/INSPiano_Vel04_F7_01.ogg",
+          "sha256": "f8c0be07922a07fd31cfb06823f018811fdd84df0ab5047101f41d1e0a8efb24",
+          "errorDB": -43.7
+        },
+        {
+          "pitch": 105,
+          "top": 60,
+          "variant": 0,
+          "start": 6735872,
+          "frames": 48000,
+          "file": "ogg/INSPiano_Vel01_A7_01.ogg",
+          "sha256": "5c780c635e39113341634576bfb9788f01223d2e02e13d887b141148355012cd",
+          "errorDB": -32.8
+        },
+        {
+          "pitch": 105,
+          "top": 104,
+          "variant": 0,
+          "start": 6785920,
+          "frames": 64000,
+          "file": "ogg/INSPiano_Vel02_A7_01.ogg",
+          "sha256": "3fdebf9c9e65dc27232acbe7b230fde9768bef6fbc8b97bdaad57ac29ae32495",
+          "errorDB": -35.9
+        },
+        {
+          "pitch": 105,
+          "top": 127,
+          "variant": 0,
+          "start": 6851968,
+          "frames": 80000,
+          "file": "ogg/INSPiano_Vel04_A7_01.ogg",
+          "sha256": "6c648ad25ee7fd8f2bd04df5c47d25aee103e43bcdb29388cec282d05af82615",
+          "errorDB": -39.4
+        }
+      ]
+    },
+    "steel-guitar": {
+      "format": "LGS2",
+      "file": "steel-guitar.m4a",
+      "codec": "aac-lc 128k mono",
+      "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+      "rate": 32000,
+      "priming": 1024,
+      "frames": 3154208,
+      "bytes": 1214896,
+      "sha256": "ee8838af1c067b4b5bc7cca31dfae6cf21b111bf29dd567455c72151304dc506",
+      "fallback": "nylon-guitar",
+      "source": {
+        "collection": "meta-steel-guitar",
+        "commit": "514c926efecdb3c7812bf00eedf8e5c8d61dd681",
+        "license": "CC0-1.0"
+      },
+      "level": {
+        "reference": "nylon-guitar.lgpcm",
+        "velocity": 88,
+        "gainDB": -8.6,
+        "offsetDB": 0.0,
+        "worstZoneErrorDB": -29.4
+      },
+      "layers": [
+        {
+          "source": "Vel01",
+          "top": 60
+        },
+        {
+          "source": "Vel02",
+          "top": 104
+        },
+        {
+          "source": "Vel03",
+          "top": 127
+        }
+      ],
+      "zones": [
+        {
+          "pitch": 40,
+          "top": 60,
+          "variant": 0,
+          "start": 2048,
+          "frames": 67200,
+          "file": "ogg/INSGuitarSteel_StringLowE_Vel01_E2_01.ogg",
+          "sha256": "a5c46bf56925d738523458065a4d35e5d20f196143faed5123c8634361501009",
+          "errorDB": -43.7
+        },
+        {
+          "pitch": 40,
+          "top": 104,
+          "variant": 0,
+          "start": 71296,
+          "frames": 81600,
+          "file": "ogg/INSGuitarSteel_StringLowE_Vel02_E2_01.ogg",
+          "sha256": "07643f0430551e6cbba6c9884c0ca8a1ea2f7f23e3daa12fa141d9476d84fd6d",
+          "errorDB": -39.6
+        },
+        {
+          "pitch": 40,
+          "top": 127,
+          "variant": 0,
+          "start": 154944,
+          "frames": 96000,
+          "file": "ogg/INSGuitarSteel_StringLowE_Vel03_E2_01.ogg",
+          "sha256": "96fde5b81e2d8e2d4bb69f509ba7f19d6b46f59de351552c21ea49a0c9711962",
+          "errorDB": -41.2
+        },
+        {
+          "pitch": 43,
+          "top": 60,
+          "variant": 0,
+          "start": 252992,
+          "frames": 65600,
+          "file": "ogg/INSGuitarSteel_StringLowE_Vel01_G2_01.ogg",
+          "sha256": "5883e472c609e370c507c924a4000a28dc777d38b8a787119a8fd6ffd7f517a1",
+          "errorDB": -45.2
+        },
+        {
+          "pitch": 43,
+          "top": 104,
+          "variant": 0,
+          "start": 320640,
+          "frames": 79680,
+          "file": "ogg/INSGuitarSteel_StringLowE_Vel02_G2_01.ogg",
+          "sha256": "c641ff5f3b777fac567abce68645aeaaa984ddc8eb37cbdda87faad1895270c4",
+          "errorDB": -43.4
+        },
+        {
+          "pitch": 43,
+          "top": 127,
+          "variant": 0,
+          "start": 402368,
+          "frames": 93728,
+          "file": "ogg/INSGuitarSteel_StringLowE_Vel03_G2_01.ogg",
+          "sha256": "de54855122d6a2eba9a16592a629e35ecb0b417e31633c37775378fdb9037176",
+          "errorDB": -43.6
+        },
+        {
+          "pitch": 46,
+          "top": 60,
+          "variant": 0,
+          "start": 498144,
+          "frames": 64000,
+          "file": "ogg/INSGuitarSteel_StringA_Vel01_As2_01.ogg",
+          "sha256": "c89a9267c3de9ac7f763828c7b8d495e55685720434098e5edbb317e773fa41e",
+          "errorDB": -46.0
+        },
+        {
+          "pitch": 46,
+          "top": 104,
+          "variant": 0,
+          "start": 564192,
+          "frames": 77696,
+          "file": "ogg/INSGuitarSteel_StringA_Vel02_As2_01.ogg",
+          "sha256": "3cbf3da04d0a04d157c5af3a37395bc43024112e133a4886530b9ebdeb50356e",
+          "errorDB": -42.3
+        },
+        {
+          "pitch": 46,
+          "top": 127,
+          "variant": 0,
+          "start": 643936,
+          "frames": 91424,
+          "file": "ogg/INSGuitarSteel_StringA_Vel03_As2_01.ogg",
+          "sha256": "872c7d74dc94982103f577a7b41dc6f2a22b555ad25cdc1ce2d504b350734a18",
+          "errorDB": -42.1
+        },
+        {
+          "pitch": 49,
+          "top": 60,
+          "variant": 0,
+          "start": 737408,
+          "frames": 62400,
+          "file": "ogg/INSGuitarSteel_StringA_Vel01_Cs3_01.ogg",
+          "sha256": "6cb97a06cd92b37f5a5ad93c4bb1b1ee30f69670fe530f45a1122c9f06fb2f55",
+          "errorDB": -42.1
+        },
+        {
+          "pitch": 49,
+          "top": 104,
+          "variant": 0,
+          "start": 801856,
+          "frames": 75776,
+          "file": "ogg/INSGuitarSteel_StringA_Vel02_Cs3_01.ogg",
+          "sha256": "d22d662bf9c63c97dce30b4e481c5804ec897b6b149da8085e093803571c52c5",
+          "errorDB": -41.2
+        },
+        {
+          "pitch": 49,
+          "top": 127,
+          "variant": 0,
+          "start": 879680,
+          "frames": 89152,
+          "file": "ogg/INSGuitarSteel_StringA_Vel03_Cs3_01.ogg",
+          "sha256": "66ec9ef26eaa3bab02ca38ebdcf616d6676a4ff3bb004a5652cb62e136516528",
+          "errorDB": -40.8
+        },
+        {
+          "pitch": 52,
+          "top": 60,
+          "variant": 0,
+          "start": 970880,
+          "frames": 60800,
+          "file": "ogg/INSGuitarSteel_StringD_Vel01_E3_01.ogg",
+          "sha256": "ac5628457797a4d030f753835068317dd0abc3ef7f83c2589659ce7d28c1a62e",
+          "errorDB": -43.3
+        },
+        {
+          "pitch": 52,
+          "top": 104,
+          "variant": 0,
+          "start": 1033728,
+          "frames": 73824,
+          "file": "ogg/INSGuitarSteel_StringD_Vel02_E3_01.ogg",
+          "sha256": "178f93e98874890e57261630a693e15a7d47102d8b8f12f7f484a4d535d71342",
+          "errorDB": -42.5
+        },
+        {
+          "pitch": 52,
+          "top": 127,
+          "variant": 0,
+          "start": 1109600,
+          "frames": 86848,
+          "file": "ogg/INSGuitarSteel_StringD_Vel03_E3_01.ogg",
+          "sha256": "e25637f0bc8445818c2826719446ace99db749526977744cb29731cddd2a8b53",
+          "errorDB": -42.8
+        },
+        {
+          "pitch": 55,
+          "top": 60,
+          "variant": 0,
+          "start": 1198496,
+          "frames": 59200,
+          "file": "ogg/INSGuitarSteel_StringG_Vel01_G3_01.ogg",
+          "sha256": "ac241e6442693e437242cb6d20aa97fe3cff298938e76fc55e7b56cec627937e",
+          "errorDB": -51.3
+        },
+        {
+          "pitch": 55,
+          "top": 104,
+          "variant": 0,
+          "start": 1259744,
+          "frames": 71904,
+          "file": "ogg/INSGuitarSteel_StringG_Vel02_G3_01.ogg",
+          "sha256": "5a32cb4e292aaa759c90fdaf922f5512558ff1f89bfd3574477f0f72795a24f8",
+          "errorDB": -42.2
+        },
+        {
+          "pitch": 55,
+          "top": 127,
+          "variant": 0,
+          "start": 1333696,
+          "frames": 84576,
+          "file": "ogg/INSGuitarSteel_StringG_Vel03_G3_01.ogg",
+          "sha256": "de3de7b7e87c07b47f23ce92162aca96c239f5ea8e01fbff2c236a21ab611893",
+          "errorDB": -41.6
+        },
+        {
+          "pitch": 58,
+          "top": 60,
+          "variant": 0,
+          "start": 1420320,
+          "frames": 57600,
+          "file": "ogg/INSGuitarSteel_StringG_Vel01_As3_01.ogg",
+          "sha256": "9663fafa95e47c732fd3d2a8f41a073588b13163f75af4b53cac49fbe13a3330",
+          "errorDB": -43.3
+        },
+        {
+          "pitch": 58,
+          "top": 104,
+          "variant": 0,
+          "start": 1479968,
+          "frames": 69920,
+          "file": "ogg/INSGuitarSteel_StringG_Vel02_As3_01.ogg",
+          "sha256": "a14225590cf32a782d6b4f07a48d05df28323b40903ac0fee706d08983f83021",
+          "errorDB": -41.2
+        },
+        {
+          "pitch": 58,
+          "top": 127,
+          "variant": 0,
+          "start": 1551936,
+          "frames": 82272,
+          "file": "ogg/INSGuitarSteel_StringG_Vel03_As3_01.ogg",
+          "sha256": "bd6b7fbd6ec8fec49a3265148e5837f2e2d95e5dbe0ba115039ce37318723255",
+          "errorDB": -40.3
+        },
+        {
+          "pitch": 61,
+          "top": 60,
+          "variant": 0,
+          "start": 1636256,
+          "frames": 56000,
+          "file": "ogg/INSGuitarSteel_StringB_Vel01_Cs4_01.ogg",
+          "sha256": "f860f9da92a4188d3726407ed6445d40e3bf465ae8c2083e9eed2cde8ea42d06",
+          "errorDB": -39.5
+        },
+        {
+          "pitch": 61,
+          "top": 104,
+          "variant": 0,
+          "start": 1694304,
+          "frames": 68000,
+          "file": "ogg/INSGuitarSteel_StringB_Vel02_Cs4_01.ogg",
+          "sha256": "de860fe8ff370cf8161b7d43882fec955b67c8bb19d360d7f341c574217fd0a2",
+          "errorDB": -39.2
+        },
+        {
+          "pitch": 61,
+          "top": 127,
+          "variant": 0,
+          "start": 1764352,
+          "frames": 80000,
+          "file": "ogg/INSGuitarSteel_StringB_Vel03_Cs4_01.ogg",
+          "sha256": "48774d4cc315f75de1be946bfb728337e0151cfed2512294b4a7ebd576a39151",
+          "errorDB": -38.4
+        },
+        {
+          "pitch": 64,
+          "top": 60,
+          "variant": 0,
+          "start": 1846400,
+          "frames": 54400,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel01_E4_01.ogg",
+          "sha256": "b2f6a24537c70f22e529b1dba1f41ed1d4a26612a735992bf5b5bbdb304eefed",
+          "errorDB": -40.7
+        },
+        {
+          "pitch": 64,
+          "top": 104,
+          "variant": 0,
+          "start": 1902848,
+          "frames": 66080,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel02_E4_01.ogg",
+          "sha256": "24fcdefc6b57e131677cc2af9e5055d07a093470e687c9ba03569b4471d0428a",
+          "errorDB": -36.4
+        },
+        {
+          "pitch": 64,
+          "top": 127,
+          "variant": 0,
+          "start": 1970976,
+          "frames": 77728,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel03_E4_01.ogg",
+          "sha256": "e78e82ac2b97a6cffeadcffaf0978de9f40754e760e5560952ca1a43645f0d2d",
+          "errorDB": -35.1
+        },
+        {
+          "pitch": 67,
+          "top": 60,
+          "variant": 0,
+          "start": 2050752,
+          "frames": 52800,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel01_G4_01.ogg",
+          "sha256": "652dba0895f5022435163003f6e17963f4e97b323c8c0df087c4f90bf15c850d",
+          "errorDB": -35.4
+        },
+        {
+          "pitch": 67,
+          "top": 104,
+          "variant": 0,
+          "start": 2105600,
+          "frames": 64096,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel02_G4_01.ogg",
+          "sha256": "b7119ffb46550e15e0fb3c358f4a8159addfd38810e6e17a4705c5e85ad56811",
+          "errorDB": -38.2
+        },
+        {
+          "pitch": 67,
+          "top": 127,
+          "variant": 0,
+          "start": 2171744,
+          "frames": 75424,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel03_G4_01.ogg",
+          "sha256": "10cc7ce31aa61137f53afd3387c41b263b2472a3a711ae52cea95e50ab796b63",
+          "errorDB": -29.4
+        },
+        {
+          "pitch": 70,
+          "top": 60,
+          "variant": 0,
+          "start": 2249216,
+          "frames": 51200,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel01_As4_01.ogg",
+          "sha256": "05b7abbf0b97d9e88bc77b002e5561117564537e7e0db335335420dc449eb424",
+          "errorDB": -38.7
+        },
+        {
+          "pitch": 70,
+          "top": 104,
+          "variant": 0,
+          "start": 2302464,
+          "frames": 62176,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel02_As4_01.ogg",
+          "sha256": "cda62a154cad7001560e762f7faccbeb1a8ae7ca477ae0ad842ab9d34880db2e",
+          "errorDB": -38.4
+        },
+        {
+          "pitch": 70,
+          "top": 127,
+          "variant": 0,
+          "start": 2366688,
+          "frames": 73152,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel03_As4_01.ogg",
+          "sha256": "2496f3e024e93e8868a63421e87c9b6be15cb587b60478618b4d27e6ae9566bf",
+          "errorDB": -39.3
+        },
+        {
+          "pitch": 73,
+          "top": 60,
+          "variant": 0,
+          "start": 2441888,
+          "frames": 49600,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel01_Cs5_01.ogg",
+          "sha256": "ff7fec17c412910a7bf395d5a1fb96e04d9b0da9251a061a70a3fdb680b5767f",
+          "errorDB": -35.0
+        },
+        {
+          "pitch": 73,
+          "top": 104,
+          "variant": 0,
+          "start": 2493536,
+          "frames": 60224,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel02_Cs5_01.ogg",
+          "sha256": "5b4fe6ed33a86e85eb890c333f8cedc2b71ed9bffcf6cbcce79ca12d2aa9743c",
+          "errorDB": -37.7
+        },
+        {
+          "pitch": 73,
+          "top": 127,
+          "variant": 0,
+          "start": 2555808,
+          "frames": 70848,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel03_Cs5_01.ogg",
+          "sha256": "17d682912a3b4e055fdb5403b107773e13fd0d27c4052a111f53c66497daa414",
+          "errorDB": -37.1
+        },
+        {
+          "pitch": 76,
+          "top": 60,
+          "variant": 0,
+          "start": 2628704,
+          "frames": 48000,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel01_E5_01.ogg",
+          "sha256": "ca5263762b926c44726d11e33da38549cd68c1870b3109930abab3cdc568ab6d",
+          "errorDB": -33.4
+        },
+        {
+          "pitch": 76,
+          "top": 104,
+          "variant": 0,
+          "start": 2678752,
+          "frames": 58304,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel02_E5_01.ogg",
+          "sha256": "2f7cf450e61b854360acf96ffb61523e96e68622a31a62c6a49c13083557b50f",
+          "errorDB": -35.1
+        },
+        {
+          "pitch": 76,
+          "top": 127,
+          "variant": 0,
+          "start": 2739104,
+          "frames": 68576,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel03_E5_01.ogg",
+          "sha256": "06ca40adbbc0353dcd98330dde1b71387197fb502a94d314b29f25a50131fb69",
+          "errorDB": -37.1
+        },
+        {
+          "pitch": 79,
+          "top": 60,
+          "variant": 0,
+          "start": 2809728,
+          "frames": 46400,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel01_G5_01.ogg",
+          "sha256": "782b3fdd29a63cb9142ad0ff280a6f860be7e5f8edf7982405d73ee4e060617f",
+          "errorDB": -34.7
+        },
+        {
+          "pitch": 79,
+          "top": 104,
+          "variant": 0,
+          "start": 2858176,
+          "frames": 56320,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel02_G5_01.ogg",
+          "sha256": "57bc82af3eeea4fd97d908534d7595141b59bee15321ed2be659b5bc520f3f47",
+          "errorDB": -42.1
+        },
+        {
+          "pitch": 79,
+          "top": 127,
+          "variant": 0,
+          "start": 2916544,
+          "frames": 66272,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel03_G5_01.ogg",
+          "sha256": "f880af3627ff0dd9d511837ac6e518ff57a68df8765b4abdf0a7b05364d76ace",
+          "errorDB": -38.1
+        },
+        {
+          "pitch": 82,
+          "top": 60,
+          "variant": 0,
+          "start": 2984864,
+          "frames": 44800,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel01_As5_01.ogg",
+          "sha256": "346e7bbea715849fb6a43a1cc587ba2cf37e46b542af77ca792cdd8463a2c91a",
+          "errorDB": -34.9
+        },
+        {
+          "pitch": 82,
+          "top": 104,
+          "variant": 0,
+          "start": 3031712,
+          "frames": 54400,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel02_As5_01.ogg",
+          "sha256": "fd8271465da5ac009da2c5106f85169644185ce6e8b81181a654b8710cee69bc",
+          "errorDB": -42.6
+        },
+        {
+          "pitch": 82,
+          "top": 127,
+          "variant": 0,
+          "start": 3088160,
+          "frames": 64000,
+          "file": "ogg/INSGuitarSteel_StringHighE_Vel03_As5_01.ogg",
+          "sha256": "b65a837cc2dc3dba9a97ea83c2963e299d8ba0b4241ebe440b63f67646c2e42c",
+          "errorDB": -44.6
+        }
+      ]
+    }
   }
 }

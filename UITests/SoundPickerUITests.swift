@@ -439,9 +439,9 @@ final class SoundPickerUITests:XCTestCase {
         let harmony = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound.track.harmony.'")).firstMatch
         XCTAssertTrue(harmony.waitForExistence(timeout: 5)); harmony.tap()
         app.buttons["sound.banks"].tap()
-        let piano = app.buttons["sound-bank.included.piano"]
+        let piano = app.buttons["sound-bank.recorded.piano"]
         XCTAssertTrue(piano.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.buttons["sound-bank.included.nylon-guitar"].exists)
+        XCTAssertTrue(app.buttons["sound-bank.recorded.nylon-guitar"].exists)
         piano.tap()
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "Sound30-recorded-instruments"; shot.lifetime = .keepAlways; add(shot)

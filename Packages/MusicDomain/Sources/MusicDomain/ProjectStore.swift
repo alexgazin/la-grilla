@@ -319,6 +319,9 @@ public extension ProjectStore {
             try project.validatePadEditRate(for: asset, rate: bank.sampleRate)
             library.insert(bank)
         }
+        // 58: studio sounds come from the app (never from the project); missing ones play v1.
+        try Task.checkCancellation()
+        library.insertStudioSounds(for: project)
         return library
     }
 

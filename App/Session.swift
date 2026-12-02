@@ -1741,6 +1741,7 @@ import Observation
                 try candidate.tracks[index].setPadSample(sound.asset, pad: pad, edit: padEdit)
             } else {
                 candidate.tracks[index].instrumentSample = sound.asset
+                candidate.tracks[index].studioSound = sound.studioSound   // 58: same edit, one Undo
             }
         }
         try candidate.validate()

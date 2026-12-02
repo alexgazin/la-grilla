@@ -6,14 +6,23 @@ import MusicDomain
 /// 57 · A handpan seen from above: the ding in the middle and the tone fields around it,
 /// rising in a zig-zag from the bottom. Fields light mint while touched; the current chord's
 /// tones get a ring (the root a dot). Every field is at least 44 pt.
+///
+/// 58 (A12): with `touchStrength` the velocity comes from where the finger lands — about 112 in
+/// the middle of a field, 44 at its rim (`HandpanTouch`). A thin ring marks the sweet spot at 55 %
+/// of the radius, the contact point shows, the mint fill and the haptic follow the strength, and
+/// sliding never strikes again. Off, every hit is 100 as in 57. `play` gets (pitch, down, velocity).
 struct HandpanMapView: View {
     let notes: [Int]
     let keyRoot: Int
     let minor: Bool
     var highlight: ChordTones.Highlight? = nil
     var interactive = true
-    let play: (Int, Bool) -> Void
-    @State private var held: Set<Int> = []
+    var touchStrength = false
+    let play: (Int, Bool, Int) -> Void
+    /// Held fields by pitch: the strength and where the finger landed (in the field's frame).
+    @State private var held: [Int: HandpanStrike] = [:]
+    /// The last strength played, reported to UI tests in the map's value.
+    @State private var lastVelocity: Int?
 
     var body: some View {
         GeometryReader { geometry in
@@ -31,7 +40,9 @@ struct HandpanMapView: View {
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .accessibilityElement(children: .contain).accessibilityIdentifier("handpan.map")
+        .accessibilityElement(children: .contain)
+        .accessibilityValue(Text(verbatim: lastVelocity.map(String.init) ?? ""))
+        .accessibilityIdentifier("handpan.map")
     }
 
     /// The ding sits in the centre; tones alternate right and left around the ring, lowest at the bottom.
@@ -47,37 +58,93 @@ struct HandpanMapView: View {
     }
 
     private func field(_ pitch: Int, index: Int, size: CGFloat) -> some View {
-        let isHeld = held.contains(pitch)
+        let strike = held[pitch]
         let inChord = highlight?.contains(pitch) ?? false
         let isRoot = highlight?.isRoot(pitch) ?? false
         let name = MusicalNotation.noteName(pitch, keyRoot: keyRoot, minor: minor)
+        let frame = CGSize(width: size, height: size * (index == 0 ? 1 : 0.86))
+        let fill = strike.map { touchStrength ? HandpanTouch.fill(velocity: $0.velocity) : 1 } ?? 0
         return ZStack {
-            Ellipse().fill(isHeld ? Color.mint : Color.lifted)
+            Ellipse().fill(Color.lifted)
+            if strike != nil { Ellipse().fill(Color.mint.opacity(fill)) }
             Ellipse().strokeBorder(inChord ? Color.harmony : Color.outline.opacity(0.6), lineWidth: inChord ? 2.5 : 1)
+            if interactive && touchStrength {
+                HandpanTouchMarks(frame: frame, contact: strike?.location)
+            }
             if interactive {
                 VStack(spacing: 1) {
                     Text(verbatim: name).font(.system(.caption, design: .rounded, weight: .bold))
                     if isRoot { Circle().fill(Color.mint).frame(width: 6, height: 6).accessibilityHidden(true) }
-                }.foregroundStyle(isHeld ? Color.ink : Color.studioText)
+                }.foregroundStyle(fill > 0.6 ? Color.ink : Color.studioText)
             }
         }
-        .frame(width: size, height: size * (index == 0 ? 1 : 0.86))
+        .frame(width: frame.width, height: frame.height)
         .contentShape(Ellipse())
-        .gesture(DragGesture(minimumDistance: 0).onChanged { _ in press(pitch) }.onEnded { _ in release(pitch) })
+        .gesture(DragGesture(minimumDistance: 0).onChanged { value in press(pitch, at: value.startLocation, in: frame) }.onEnded { _ in release(pitch) })
         .accessibilityElement().accessibilityLabel(Text(verbatim: name))
         .accessibilityValue(LocalizedStringKey(isRoot ? "Chord root" : inChord ? "Chord tone" : ""))
+        .accessibilityHint(LocalizedStringKey(touchStrength ? "Closer to the centre is louder" : ""))
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { press(pitch); release(pitch) }
+        .accessibilityAction { tap(pitch, velocity: touchStrength ? KeyboardPerformance.accessibleVelocity : KeyboardPerformance.velocity) }
+        .accessibilityActions {
+            if touchStrength && interactive {
+                Button("Soft") { tap(pitch, velocity: HandpanTouch.soft) }
+                Button("Strong") { tap(pitch, velocity: HandpanTouch.strong) }
+            }
+        }
         .accessibilityIdentifier(index == 0 ? "handpan.ding" : "handpan.tone.\(index)")
     }
 
-    private func press(_ pitch: Int) {
-        guard interactive, !held.contains(pitch) else { return }
-        held.insert(pitch); Luz.Haptics.selection(); play(pitch, true)
+    /// The first contact decides the strength (no extra latency); sliding on does not strike again.
+    private func press(_ pitch: Int, at point: CGPoint, in frame: CGSize) {
+        guard interactive, held[pitch] == nil else { return }
+        let touch = HandpanTouch.velocity(x: Double(point.x), y: Double(point.y), width: Double(frame.width), height: Double(frame.height))
+        strike(pitch, velocity: KeyboardPerformance.velocity(touch: touch, touchStrength: touchStrength), at: point)
     }
+
+    private func strike(_ pitch: Int, velocity: Int, at point: CGPoint?) {
+        held[pitch] = HandpanStrike(velocity: velocity, location: point)
+        lastVelocity = velocity
+        if touchStrength { Luz.Haptics.hit(velocity: velocity) } else { Luz.Haptics.selection() }
+        play(pitch, true, velocity)
+    }
+
+    /// VoiceOver: a strike at a set strength, released at once (the handpan rings on).
+    private func tap(_ pitch: Int, velocity: Int) {
+        guard interactive, held[pitch] == nil else { return }
+        strike(pitch, velocity: velocity, at: nil)
+        release(pitch)
+    }
+
     private func release(_ pitch: Int) {
-        guard held.remove(pitch) != nil else { return }
-        play(pitch, false)
+        guard held.removeValue(forKey: pitch) != nil else { return }
+        play(pitch, false, 0)
+    }
+}
+
+/// 58 · One held strike on the handpan map.
+struct HandpanStrike: Equatable {
+    let velocity: Int
+    /// Where the finger landed in the field's frame (nil for a VoiceOver strike).
+    let location: CGPoint?
+}
+
+/// 58 · The sweet-spot ring at 55 % of a field's radius and the contact point of a held strike.
+/// Decoration only: hidden from VoiceOver, never hit-tested.
+private struct HandpanTouchMarks: View {
+    let frame: CGSize
+    let contact: CGPoint?
+
+    var body: some View {
+        ZStack {
+            Ellipse().stroke(Color.outline.opacity(0.55), style: StrokeStyle(lineWidth: 0.75, dash: [2, 3]))
+                .frame(width: frame.width * HandpanTouch.sweetSpot, height: frame.height * HandpanTouch.sweetSpot)
+            if let contact {
+                Circle().fill(Color.ink.opacity(0.6)).frame(width: 9, height: 9).position(contact)
+            }
+        }
+        .frame(width: frame.width, height: frame.height)
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
 
@@ -89,6 +156,9 @@ struct ScalePickerView: View {
     @Bindable var session: Session
     @State private var root = 2
     @State private var selected: String?
+    /// 58: the handpan sound goes on the melody when a song first gets a handpan tuning.
+    @AppStorage("scale.handpan-sound") private var handpanSoundDefault = true
+    @State private var preparingSound = false
 
     var body: some View {
         NavigationStack {
@@ -105,6 +175,10 @@ struct ScalePickerView: View {
                 } footer: { Text("Notes already written stay as they are. Chords, hints, generators and the AI follow the scale.") }
                 SwiftUI.Section("Handpan") {
                     ForEach(ScaleCatalog.handpans) { kind in handpanRow(kind) }
+                }
+                SwiftUI.Section {
+                    handpanSoundToggle
+                    HandpanRippleOffer(session: session)
                 }
                 SwiftUI.Section("Scales") {
                     ForEach(ScaleCatalog.all.filter { kind in !kind.isHandpan }) { kind in scaleRow(kind) }
@@ -163,7 +237,7 @@ struct ScalePickerView: View {
         let on = session.project.scale?.kind == kind.id && session.project.keyRoot == root
         return Button { choose(kind) } label: {
             HStack(spacing: StudioMetrics.compact) {
-                HandpanMapView(notes: notes, keyRoot: root, minor: minor, interactive: false) { _, _ in }
+                HandpanMapView(notes: notes, keyRoot: root, minor: minor, interactive: false) { _, _, _ in }
                     .frame(width: 72, height: 72).allowsHitTesting(false).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: Chord.roots[root] + " " + NSLocalizedString(kind.name, comment: "Scale") + " \(notes.count)").font(.subheadline.weight(.semibold)).foregroundStyle(Color.studioText)
@@ -181,8 +255,120 @@ struct ScalePickerView: View {
     private func choose(_ kind: ScaleKind?) {
         Luz.Haptics.selection()
         let value = root
+        let hadHandpan = session.project.instrumentPitches != nil
         session.edit { song in try ScaleEditing.setScale(kind, root: kind == nil ? nil : value, in: &song) }
         if let kind { session.showToast(Chord.roots[value] + " " + NSLocalizedString(kind.name, comment: "Scale")) }
+        // 58: the first handpan tuning of a song puts the handpan sound on its melody, unless the
+        // melody already has a sound of its own or the player turned the option off.
+        if kind?.isHandpan == true, !hadHandpan, session.project.instrumentPitches != nil, handpanSoundDefault,
+           let track = HandpanSound.track(in: session.project),
+           track.instrumentSample == nil, track.studioSound == nil {
+            assignHandpan(to: track.id, quiet: true)
+        }
+    }
+
+    // MARK: 58 · Handpan sound
+
+    /// On a handpan song: whether the melody plays the handpan; otherwise the remembered choice.
+    private var handpanSoundOn: Bool {
+        guard session.project.instrumentPitches != nil, let track = HandpanSound.track(in: session.project) else { return handpanSoundDefault }
+        return HandpanSound.plays(track)
+    }
+
+    private var handpanSoundToggle: some View {
+        Toggle("Handpan sound on the melody", isOn: Binding(get: { handpanSoundOn }, set: { on in setHandpanSound(on) }))
+            .font(.subheadline.weight(.semibold))
+            .frame(minHeight: StudioMetrics.hitTarget)
+            .disabled(preparingSound)
+            .accessibilityIdentifier("scale.handpan-sound")
+    }
+
+    private func setHandpanSound(_ on: Bool) {
+        handpanSoundDefault = on
+        guard session.project.instrumentPitches != nil, let track = HandpanSound.track(in: session.project) else { return }
+        if on { assignHandpan(to: track.id) } else { HandpanSound.remove(from: track.id, session: session) }
+    }
+
+    /// `quiet`: the automatic first assignment gives way silently when the song changed meanwhile.
+    private func assignHandpan(to trackID: UUID, quiet: Bool = false) {
+        let projectID = session.project.id, revision = session.project.revision
+        preparingSound = true
+        Task {
+            defer { preparingSound = false }
+            do {
+                try await session.assignFactoryInstrument(.handpan, trackID: trackID, projectID: projectID, revision: revision)
+            } catch is CancellationError {
+                return
+            } catch {
+                if !quiet { session.message = error.localizedDescription }
+            }
+        }
+    }
+}
+
+// MARK: - 58 · Handpan sound
+
+/// 58 · Where the handpan sound goes and whether a track already plays it.
+@MainActor enum HandpanSound {
+    /// The track the handpan map plays: the melody, else harmony, else any pitched track.
+    static func track(in project: Project) -> Track? {
+        project.tracks.first { $0.role == .melody }
+            ?? project.tracks.first { $0.role == .harmony }
+            ?? project.tracks.first { $0.role != .drums }
+    }
+
+    static func plays(_ track: Track) -> Bool { FactoryInstrument.handpan.plays(on: track) }
+
+    /// Back to the track's built-in sound (one Undo).
+    static func remove(from trackID: UUID, session: Session) {
+        session.edit { project in
+            guard let index = project.tracks.firstIndex(where: { $0.id == trackID }) else { throw MusicError.invalidProject }
+            project.tracks[index].instrumentSample = nil
+            project.tracks[index].studioSound = nil
+        }
+    }
+
+    /// The chords track that plays a handpan ripple with another sound, if any.
+    static func rippleTrack(in project: Project) -> Track? {
+        guard project.instrumentPitches != nil, project.sections.contains(where: { $0.backing?.texture == .handpan }) else { return nil }
+        return project.tracks.first { $0.role == .harmony && !$0.clips.isEmpty && !plays($0) }
+    }
+}
+
+/// 58 · "The ripple plays with Piano. Use the handpan?" [Use]: the chords of a handpan ripple
+/// get the handpan sound in one edit. Shown in the scale picker; the Backing sheet's texture page
+/// can show it too.
+struct HandpanRippleOffer: View {
+    @Bindable var session: Session
+    var identifier = "backing.texture.handpan-sound"
+    @State private var working = false
+
+    var body: some View {
+        if let track = HandpanSound.rippleTrack(in: session.project) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "circle.hexagongrid").foregroundStyle(Color.mint).accessibilityHidden(true)
+                Text(verbatim: String(format: NSLocalizedString("The ripple plays with %@. Use the handpan?", comment: "Handpan sound offer"), TrackSoundNames.current(track)))
+                    .font(.callout).foregroundStyle(Color.studioText).frame(maxWidth: .infinity, alignment: .leading)
+                Button("handpan-sound.use") { use(track.id) }
+                    .font(StudioTypography.action).foregroundStyle(Color.mint)
+                    .frame(minWidth: 44, minHeight: 44).buttonStyle(StudioQuietButtonStyle())
+                    .disabled(working)
+                    .accessibilityIdentifier(identifier)
+            }
+        }
+    }
+
+    private func use(_ trackID: UUID) {
+        let projectID = session.project.id, revision = session.project.revision
+        working = true
+        Task {
+            defer { working = false }
+            do {
+                try await session.assignFactoryInstrument(.handpan, trackID: trackID, projectID: projectID, revision: revision)
+            } catch is CancellationError {
+                return
+            } catch { session.message = error.localizedDescription }
+        }
     }
 }
 
