@@ -251,7 +251,7 @@ struct AssistantExplainTests {
     @Test func reasonsComeFromTheProposalsOwnParameters() throws {
         let demo = Project.demo()
         let tempo = try AssistantEngine.propose("tempo 110", project: demo, sectionID: demo.sections[0].id)
-        let why = AssistantRationale.explain(tempo, project: demo, engine: .offline)
+        let why = AssistantRationale.explain(tempo, project: demo)
         #expect(why.reasons.count >= 2 && why.reasons.count <= 3)
         #expect(why.reasons[0].contains("110"))
         #expect(why.reasons.last?.contains("offline") == true || why.reasons.last?.contains("iPhone") == true)
@@ -259,10 +259,10 @@ struct AssistantExplainTests {
         #expect(throws: AssistantError.self) { try AssistantVariation.vary(tempo, project: demo, boldness: 0.5, attempt: 1) }
 
         let chords = try AssistantEngine.propose("Am F C G", project: demo, sectionID: demo.sections[0].id, distribution: .stretch)
-        let chordWhy = AssistantRationale.explain(chords, project: demo, engine: .appleIntelligence)
+        let chordWhy = AssistantRationale.explain(chords, project: demo)
         #expect(chordWhy.reasons.contains { $0.contains("Am F C G") })
         #expect(chordWhy.reasons.contains { $0.contains("C major") }, "It stays in the song's key")
-        #expect(chordWhy.engine.badge == "Apple Intelligence")
+        #expect(!chordWhy.reasons.contains { $0.contains("Apple") }, "The reasons name no system model")
     }
 
     @Test func anotherWayFollowsBoldness() throws {
@@ -277,7 +277,7 @@ struct AssistantExplainTests {
         #expect(try #require(bold.operations.first?.sketch).bpm != plan.bpm, "Bold also nudges the tempo")
         let again = try AssistantVariation.vary(sketch, project: blank, boldness: 0, attempt: 2)
         #expect(try #require(again.operations.first?.sketch).seed != carefulPlan.seed)
-        let why = AssistantRationale.explain(sketch, project: blank, engine: .offline)
+        let why = AssistantRationale.explain(sketch, project: blank)
         #expect(why.reasons.first?.contains("House") == true)
 
         let demo = Project.demo()

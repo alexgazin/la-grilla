@@ -69,7 +69,7 @@ Record actual installed source, signed IPA hash, build, device and date. Export 
 | Audio banner/alert shows `com.apple.coreaudio.avfaudio`, code `2003329396` (`what`); playback is unavailable. | Pending: repeat cold launch, Play and route recovery on installed candidate 23. |
 | Tapping Dictate reportedly terminates the app; no crash stack or exact installed build is recorded. | Pending: repeat authorization allowed/denied and capture on the actual phone. |
 | New screenshots show Mic and Speech permissions granted, but capture still reports `LiveInputError.unavailable`. | Pending: repeat authorized capture, record actual route/formats and retain sanitized audio diagnostics; permission alone does not establish usable input. |
-| Assistant reports unavailable Apple Intelligence; owner says it is enabled. The supplied settings page shows per-app Siri suggestions, not global model readiness. No real-model proposal is recorded. | Pending: record global Apple Intelligence/model readiness and selected request language, use Recheck, and verify local Commands separately. |
+| Build 59 replaced the system model with Claude. No real Claude answer on the owner's phone is recorded yet. | Pending: connect Claude in Settings › Claude, record an Assistant edit, a new-song request and a track description, and verify local Commands separately. |
 | New projects/tracks reportedly do not work. | Pending: distinguish empty content from audio failure; repeat create → add content → save → reopen → export. |
 
 These observations are defect reports, not completed hardware measurements or proof of a specific crash cause. Exact `main` 16 source `9dfec7e117ef768c28cdfe12f342baf466f55682` passed [43858734785](https://github.com/alexgazin/la-grilla/actions/runs/43858734785): all three jobs SUCCESS, 51 functional native PASS / 0 FAIL / 1 diagnostic SKIP. Earlier `01fb8b7` / `224e248` failures remain recorded in the [implementation log](../IMPLEMENTATION_LOG.md); neither an earlier failure nor this later Simulator pass determines the owner's phone result.
@@ -130,9 +130,9 @@ These cases supplement the existing 30-minute P1/P2/P3, voice/model, USB/BLE MID
 | --- | --- |
 | Oldest supported available iPhone, exact iOS 18 build, installed signed candidate/version/source and installation method | Pending |
 | Cold launch, relaunch after kill and opening a schema 7 project; console/crash/launch trace | Pending |
-| Demo Play/Jam/Mixer/clip editing/save/export and local Commands without Foundation Models | Pending |
-| Actual on-device AI unavailable message on iOS 18; no dyld missing-framework/symbol crash | Pending |
-| Current iOS 26 eligible iPhone comparison; matching submitted source and build | Pending |
+| Demo Play/Jam/Mixer/clip editing/save/export and local Commands without Claude | Pending |
+| "Connect Claude" card without a key on iOS 18; no dyld missing-framework/symbol crash | Pending |
+| Current iOS 26 iPhone comparison; matching submitted source and build | Pending |
 
 The arm64 weak-link audit is static evidence only. Record an actual installed launch on iOS 18; do not copy the unsigned archive audit into these fields. Keep the original legacy project and compare its compiled music after migration, save and reopen.
 
@@ -155,22 +155,21 @@ The reproducible [recorded-human development baseline](../VOICE_HUMAN_BASELINE.m
 
 Use the same referenced human take for comparisons; generated tones and the CI virtual microphone are separate fixtures. Distinguish capture request time from the fresh clock sampled after route preparation. Check that normal capture/review does not stop the backing loop, that capture is bounded to its target, and that an interrupted capture does not resume automatically. Record system-forced route/interruption behavior separately from normal shared-graph continuity. Mark diagnostic builds explicitly and repeat user-facing checks on the installed release candidate.
 
-## Actual on-device Foundation Models generation
+## Actual Claude answers on a physical iPhone
 
 | Required evidence | Recorded result |
 | --- | --- |
-| Eligible iPhone, exact iOS build, Apple Intelligence enabled state, model readiness and supported selected locale | Pending |
-| Model version if Apple exposes it; otherwise record “not exposed”, OS build and readiness state | Pending |
-| Exact free-form prompts and resulting proposal JSON/music; distinguish real model output from Commands and injected fixtures | Pending |
-| Whole-song form/tempo/key request, selected-section harmonic edit and jazz/style request; before/after scope and musical review | Pending |
-| Generation latency samples, first/warm run distinction, sample count, failures and timeout behavior | Pending |
-| Cancel during generation; project unchanged after cancellation/error; stale/foreign/repeated Apply rejected | Pending |
-| A/B while the loop plays, Apply as one Undo, save/reopen and MIDI/WAV agreement for the accepted proposal | Pending |
-| Ineligible device, Apple Intelligence off, model not ready and unsupported selected language: visible reason and working local Commands | Pending |
-| Independent AI request/dictation locales; actual Recheck after changing each, input/project preservation and matching guidance for available/unavailable selected locale | Pending |
-| iOS 18 fallback: Commands available; no attempt to invoke the unavailable model | Pending |
+| Physical iPhone, exact iOS build, connection route (own key or La Grilla server), chosen model and consent state | Pending |
+| Exact prompts and the resulting previews; distinguish real Claude answers from the `--ai-fixture` canned answers and from the rules on this iPhone | Pending |
+| Assistant: an edit in words (bar edit), mix words and a new-song request opening the composer with the words; before/after scope and musical review | Pending |
+| Track builder: a description read by Claude, every correction listed, Listen and Create | Pending |
+| Latency samples, first/warm run, failures, timeout and "Claude is busy" retry | Pending |
+| Cancel while Claude works; project unchanged after cancellation/error; a stale Apply is refused | Pending |
+| Listen while the loop plays, Apply as one Undo, save/reopen and MIDI/WAV agreement for the accepted answer | Pending |
+| No key, no server, offline and daily cap: the "Connect Claude" card or a clear message, and working local Commands | Pending |
+| Withdrawn consent: nothing is sent until allowed again | Pending |
 
-Record language support independently for the UI, Commands, Apple Speech and Foundation Models. A successful Russian Commands fixture does not establish Russian model support. Real generation and its musical quality remain unmeasured until an eligible model/device produces the recorded result; a synthetically supplied proposal is not that evidence.
+Record language support for the UI, Commands and Apple Speech separately from Claude's answers. A canned fixture answer is not evidence of a real answer or of its musical quality.
 
 ## Live structure, mix, MIDI and touch ergonomics
 

@@ -82,7 +82,7 @@ Research tools returned primary text and links; they did not provide inspectable
 3. **Static checks:** Swift syntax parse; bilingual catalog and 11 pt floor; semantic token contrast; generated project; release configuration. Linux parsing is not Apple SDK compilation.
 4. **Native focused review:** actual Night/Light screen navigation and screenshot attachments; existing pad onset/multi-touch, piano move/resize/Undo, sound preview/apply/store and landscape flows. Inspect actual exported PNGs before calling the design verified.
 5. **Integration:** preserve a source-bound focused receipt, screenshots/provenance in the repository and an updated README. Full native inventory remains a separate gate; new real design cases increase that inventory rather than replacing old tests.
-6. **Device and distribution:** unsigned IPA with the actual build/source. Physical audio routes, acoustic touch latency, CoreMIDI hardware, real FoundationModels generation and App Store signing remain separate device/release acceptance.
+6. **Device and distribution:** unsigned IPA with the actual build/source. Physical audio routes, acoustic touch latency, CoreMIDI hardware, real Claude answers with the owner's key and App Store signing remain separate device/release acceptance.
 
 The previous `e22f487` full run observed 73 methods: 70 passed, three failed, no case allowances and no global timeout. Its two Arrangement failures remain recorded; its MIDI fixture queued a seek and admitted edits before render acknowledged it. Build 24 settles that test's positioning while stopped and adds pre-cleanup diagnostics without changing MIDI assertions or production audio behavior. Historical failure evidence must not be relabeled as a pass.
 

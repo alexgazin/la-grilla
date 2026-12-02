@@ -1020,9 +1020,15 @@ import Observation
     private(set) var trackDraftName = ""
     private(set) var suggestedTrackBrief: TrackBrief?
     private(set) var editingArrangementCopy = false
-    private(set) var trackSuggestionUsesApple = false
-    func openTrackBuilder(idea:String = "", name:String = "", suggestion: TrackBrief? = nil, asCopy: Bool = false, usesApple: Bool = false) {
-        trackSuggestionUsesApple = usesApple
+    /// 59 · The words the Claude composer opens with (the Assistant's new-song request); read once.
+    var composerIdea = ""
+    /// 59 · Opens the Claude composer, with the musician's words when there are some.
+    func openComposer(idea: String = "") {
+        endHarmonyPreview()
+        composerIdea = String(idea.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+        presentEditor(.aiComposer)
+    }
+    func openTrackBuilder(idea:String = "", name:String = "", suggestion: TrackBrief? = nil, asCopy: Bool = false) {
         editingArrangementCopy = asCopy
         suggestedTrackBrief = suggestion
         endHarmonyPreview()

@@ -146,8 +146,10 @@ public enum CommandCatalog {
               synonyms: ["arpeggiator", "arpeggio", "arp", "arpeggiate", "broken chords", "арпеджиатор", "арпеджио", "арпеджировать", "разложить аккорды", "арп"]),
         .init(id: .backing, title: "Backing", symbol: "square.stack.3d.up", parameter: nil,
               synonyms: ["backing", "accompaniment", "templates", "rhythm table", "bass line", "chord texture", "подложка", "аккомпанемент", "шаблоны", "ритм", "бас", "фактура"]),
-        .init(id: .aiComposer, title: "Compose with AI", symbol: "sparkles", parameter: nil,
-              synonyms: ["compose with ai", "ai composer", "claude", "generate backing", "write a song", "сочинить с ии", "ии композитор", "клод", "сгенерировать подложку", "сочини песню"]),
+        // 59: Claude by name, and the verbs people use for a new track.
+        .init(id: .aiComposer, title: "Compose a track with Claude", symbol: "sparkles", parameter: nil,
+              synonyms: ["compose with claude", "claude", "compose", "compose a track", "create a track", "write a song", "compose with ai", "ai composer", "generate backing",
+                         "клод", "сочини", "сочинить с claude", "сочини трек", "сочини песню", "создай трек", "сочинить с ии", "ии композитор", "сгенерировать подложку"]),
         .init(id: .scale, title: "Scale or handpan", symbol: "circle.hexagongrid", parameter: nil,
               synonyms: ["scale", "handpan", "kurd", "pygmy", "celtic", "hijaz", "pentatonic", "mode", "строй", "хэндпан", "ханг", "курд", "лад", "пентатоника", "гамма"]),
         .init(id: .restyle, title: "Restyle", symbol: "paintpalette", parameter: nil,

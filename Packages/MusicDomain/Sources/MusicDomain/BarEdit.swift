@@ -448,7 +448,8 @@ public enum BarEditTask: ClaudeTask {
     public static func fixturePlan(_ input: Input) -> BarEditPlan {
         let scope = BarEditPlanner.scope(input.bars, in: input.project)
         let chords = SongFormBrief.diatonic(keyRoot: input.project.keyRoot, minor: input.project.minor)
-        let value = [0, 5, 3, 4].map { ClaudeBacking.symbol(chords[$0]) + " 4" }.joined(separator: ", ")
+        // vi IV I V: different from the demo song's I vi IV V, so a test can hear and see the change (59).
+        let value = [5, 3, 0, 4].map { ClaudeBacking.symbol(chords[$0]) + " 4" }.joined(separator: ", ")
         var actions = [SongAction(kind: "setChords", fromBar: scope.lowerBound + 1, toBar: scope.upperBound, value: value)]
         if let ending = input.project.sections.firstIndex(where: { scope.contains(BarScope.partBars($0).upperBound - 1) }), ending + 1 < input.project.sections.count {
             actions.append(SongAction(kind: "addTransition", part: ending + 1, value: "fill-crash"))

@@ -122,7 +122,7 @@ struct StudioView: View {
         case .plugins: PluginsView(session:session)
         case .arpeggiator: ArpeggiatorView(session:session)
         case .backing: BackingSheet(session:session)
-        case .aiComposer: ClaudeComposerView(session:session)
+        case .aiComposer: ClaudeComposerView(session:session,initialText:session.composerIdea)
         case .scalePicker: ScalePickerView(session:session)
         case .restyle: RestyleView(session:session)
         case .melodyWriter: MelodyWriterView(session:session,selectedBars:session.generatorBars)

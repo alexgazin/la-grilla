@@ -16,7 +16,7 @@ import sys
 
 GATES = (
     "phone-startup-and-privacy", "audio-live-loads-and-routes",
-    "voice-human-and-dictation", "actual-foundation-models",
+    "voice-human-and-dictation", "actual-claude-answers",
     "editing-accessibility-and-persistence", "external-midi",
     "two-daw-export-import", "minimum-ios18-runtime", "signed-candidate-and-upgrade",
 )
@@ -134,8 +134,8 @@ def validate_device_acceptance(document, repo, sha, version, build, evidence_roo
         require(isinstance(identifiers, list) and identifiers and all(isinstance(item, str) and item in device_ids for item in identifiers), "Gate needs actual recorded candidate references.")
         if gate["id"] == "minimum-ios18-runtime":
             require(roles["minimum-ios18"] in identifiers, "Minimum-iOS gate must reference the iOS 18 candidate.")
-        if gate["id"] == "actual-foundation-models":
-            require(roles["current-model-eligible"] in identifiers, "Model gate must reference the eligible physical candidate.")
+        if gate["id"] == "actual-claude-answers":
+            require(roles["current-model-eligible"] in identifiers, "Claude gate must reference the current physical candidate.")
 
     loads = document.get("audioLoadSessions")
     require(isinstance(loads, list) and len(loads) == 3 and {item.get("fixture") for item in loads if isinstance(item, dict)} == {"P1", "P2", "P3"}, "Record all three physical audio load sessions.")
@@ -164,7 +164,7 @@ def validate_device_acceptance(document, repo, sha, version, build, evidence_roo
         references(daw.get("evidenceIDs"), "DAW import")
     require(len(names) >= 2, "Two entries for one DAW do not satisfy independent imports.")
     model = document.get("actualModel")
-    require(isinstance(model, dict) and model.get("availability") == "available", "Actual Foundation Models generation has not been recorded.")
+    require(isinstance(model, dict) and model.get("availability") == "available", "An actual Claude answer has not been recorded.")
     text(model.get("requestLocale"), "Actual model request locale")
     digest(model.get("proposalSHA256"), "Actual model proposal hash")
     references(model.get("evidenceIDs"), "Actual model")

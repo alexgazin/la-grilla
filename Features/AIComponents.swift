@@ -492,7 +492,7 @@ struct AIConsentSheet: View {
                     Text("This feature sends the following to Claude, an AI by Anthropic:").font(.subheadline)
                         .fixedSize(horizontal: false, vertical: true)
                     ForEach(scope.titles, id: \.self) { title in Label(LocalizedStringKey(title), systemImage: "arrow.up.circle").font(.footnote) }
-                    Text("Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in AI settings.")
+                    Text("Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude.")
                         .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(StudioMetrics.section)

@@ -6,6 +6,10 @@ import MusicDomain
 /// as one Undo. Offline, the rules-based composer writes the same kind of plan.
 struct ClaudeComposerView: View {
     @Bindable var session: Session
+    /// 59 · The musician's words to start from (a new-song request in the Assistant).
+    var initialText = ""
+    /// The first appearance set the form up (a later one keeps the musician's choices).
+    @State private var started = false
     /// Music data allowed (consent v2; build 56's v1 carries over).
     @State private var consented = AIConsent.granted().contains(.music)
     @State private var settings = ClaudeSettings.load()
@@ -49,24 +53,25 @@ struct ClaudeComposerView: View {
             Group {
                 if !consented && !offlineOnly { consent } else { content }
             }
-            .navigationTitle("Compose with AI").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Compose with Claude").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { close() }.accessibilityIdentifier("ai.close") }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { showSetup = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("AI settings").accessibilityIdentifier("ai.settings")
+                    Button { showSetup = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Claude settings").accessibilityIdentifier("ai.settings")
                 }
             }
             .sheet(isPresented: $showSetup, onDismiss: { settings = ClaudeSettings.load(); refreshConnection() }) {
-                NavigationStack { Form { ClaudeSettingsSection() }.navigationTitle("AI composer (Claude)").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSetup = false } } } }
-                    .presentationDetents([.medium, .large])
+                ClaudeSetupSheet { showSetup = false }
             }
         }
         .modifier(SheetMessageAlert(session: session))
         .onAppear {
             refreshConnection()
+            guard !started else { return }
+            started = true
             locked = BackingBrief.lockingWrittenChords(session.project)
             keepKeyAndTempo = session.project.patterns.contains { !$0.chords.isEmpty }
+            startFromWords()
             if hasOwnMusic, form == .free { form = .keep }
         }
         .onDisappear { task?.cancel(); session.endHarmonyPreview() }
@@ -238,6 +243,17 @@ struct ClaudeComposerView: View {
     private var canUseClaude: Bool { !offlineOnly && consented && (connected || Self.fixture) }
     private func refreshConnection() { connected = ClaudeTransport.isConfigured(ClaudeSettings.load()) }
 
+    /// 59 · The Assistant's words go into the wishes (read once). A song without chords or with
+    /// words to compose from lets Claude decide the form, unless the musician has their own music.
+    private func startFromWords() {
+        let words = initialText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !words.isEmpty {
+            mood = String(words.prefix(300))
+            session.composerIdea = ""
+        }
+        if !hasOwnMusic, !words.isEmpty || !keepKeyAndTempo { form = .free }
+    }
+
     private func toggle(_ genre: BeatPreset.Genre) {
         if let index = genres.firstIndex(of: genre) { genres.remove(at: index) } else { genres = Array((genres + [genre]).suffix(2)) }
     }
@@ -302,6 +318,10 @@ struct ClaudeSettingsSection: View {
 
     var body: some View {
         Section {
+            // 59: what Claude does here, and whose key it uses.
+            Label("Claude composes tracks, melodies and backings from your words, with your own Claude key or the La Grilla server.", systemImage: "sparkles")
+                .font(.footnote).foregroundStyle(Color.studioText).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("ai.claude-intro")
             Picker("Connection", selection: $settings.route) {
                 ForEach(ClaudeRoute.allCases) { route in Text(LocalizedStringKey(route.title)).tag(route) }
             }.pickerStyle(.segmented).accessibilityIdentifier("ai.route")
@@ -326,7 +346,7 @@ struct ClaudeSettingsSection: View {
                     Text(String(format: NSLocalizedString("%@ · ≈ $%.3f", comment: "AI model price"), NSLocalizedString(model.title, comment: "AI model"), (4500 * price.input + 2500 * price.output) / 1_000_000)).tag(model)
                 }
             }.accessibilityIdentifier("ai.model")
-            Toggle("Use this model for every AI task", isOn: $everyTask).tint(.mint).accessibilityIdentifier("ai.every-task")
+            Toggle("Use this model for every Claude task", isOn: $everyTask).tint(.mint).accessibilityIdentifier("ai.every-task")
             NavigationLink { StyleMemoryView() } label: { Label("Your style", systemImage: "person.crop.circle.badge.checkmark") }.accessibilityIdentifier("ai.style-memory")
             if settings.route == .direct {
                 Stepper(value: $dailyCap, in: 0...20, step: 1) {
@@ -336,7 +356,7 @@ struct ClaudeSettingsSection: View {
             LabeledContent("Today", value: spend(ClaudeLedger.today()))
             LabeledContent("This month", value: spend(ClaudeLedger.month()))
             if !consented.isEmpty { Button("Withdraw consent to send requests") { AIConsent.withdraw(); consented = [] }.accessibilityIdentifier("ai.consent.withdraw") }
-        } header: { Text("AI composer (Claude)") } footer: {
+        } header: { Text("Claude") } footer: {
             Text("Prices are per generation, about 4,500 tokens in and 2,500 out. Templates and the offline composer are free.")
         }
         .onChange(of: settings) { _, value in value.save() }

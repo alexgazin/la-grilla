@@ -162,8 +162,10 @@ public enum StorageUsage {
 public enum WhatsNew {
     public struct Item: Equatable, Sendable { public let symbol: String; public let title: String; public let detail: String; public let command: CommandID? }
     /// 58 · Sound realism. The recorded instruments have no command of their own (they live in the
-    /// sound picker); the handpan opens with the scale picker.
+    /// sound picker); the handpan opens with the scale picker. 59: Claude first, opening the composer.
+    /// At most six items.
     public static let items: [Item] = [
+        .init(symbol: "sparkles", title: "Claude, your co-author", detail: "Compose tracks, melodies and backings in words.", command: .aiComposer),
         .init(symbol: "hand.raised", title: "Human feel", detail: "Snare a touch behind, rolling chords, living dynamics. Older songs keep their sound.", command: .backingFeel),
         .init(symbol: "guitars", title: "A real strum", detail: "Guitar shapes: all strings down, top ones up; tight, normal or lazy hand.", command: .backing),
         .init(symbol: "pianokeys", title: "Studio piano and acoustic guitar", detail: "Three velocity layers, soft notes sound softer, notes ring out.", command: nil),

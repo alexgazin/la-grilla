@@ -204,12 +204,13 @@ struct GridView: View {
     private var emptyProjectGuide:some View {
         VStack(alignment:.leading,spacing:8){
             Text("No notes yet. Add a chord or play a beat to hear your idea.").font(.callout).foregroundStyle(Color.muted).accessibilityIdentifier("grid.empty-state")
-            Button {
-                session.openTrackBuilder()
-            } label: {
-                Label("New track from a description", systemImage: "music.note.list")
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("grid.new-from-description")
+            // 59: describe the song to Claude (genre, mood, parts), beside the offline builder;
+            // one row, so the first chord and the beat stay where they were.
+            if dynamicType.isAccessibilitySize {
+                VStack(spacing: 8) { emptyClaudeButton; emptyBuilderButton }
+            } else {
+                HStack(spacing: 10) { emptyClaudeButton; emptyBuilderButton }
+            }
             HStack(spacing:10){
                 Button{addFirstChord()}label:{Label("Add first chord",systemImage:"plus").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("grid.empty-chord")
                 Button{session.tab=1}label:{Label("Play a beat",systemImage:"square.grid.2x2.fill").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("grid.empty-jam")
@@ -217,6 +218,16 @@ struct GridView: View {
             Button{session.presentEditor(.chordImport)}label:{Label("Chords from a song or photo",systemImage:"camera.viewfinder").frame(maxWidth:.infinity,minHeight:44)}
                 .buttonStyle(StudioQuietButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Color.mint).accessibilityIdentifier("grid.empty-chord-import")
         }.padding(12).modifier(StudioSurface()).disabled(editingLocked)
+    }
+    private var emptyClaudeButton:some View {
+        Button { session.openComposer() } label: {
+            Label("Compose with Claude", systemImage: "sparkles").lineLimit(2).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
+        }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("grid.empty-claude")
+    }
+    private var emptyBuilderButton:some View {
+        Button { session.openTrackBuilder() } label: {
+            Label("New track from a description", systemImage: "music.note.list").lineLimit(2).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
+        }.buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("grid.new-from-description")
     }
     /// U11 · The tour asked for a chord: open it once Grid has settled on screen.
     private func openTourChord(){
@@ -591,6 +602,8 @@ struct GridView: View {
     /// 57 · Create · Understand · Learn: the AI and learning tools, the same in the compact and the large-type menu.
     @ViewBuilder private var aiToolMenus: some View {
         Menu("Create", systemImage: "sparkles") {
+            // 59: Claude first: a whole track from words.
+            Button("Compose a track with Claude", systemImage: "sparkles") { session.openComposer() }.accessibilityIdentifier("tools.claude-compose")
             Button("Write in the scale", systemImage: "music.quarternote.3") { session.openGenerator(.melodyWriter) }.accessibilityIdentifier("tools.melody")
             Button("Backing under my phrase", systemImage: "waveform.and.mic") { session.openGenerator(.phraseBacking) }.accessibilityIdentifier("tools.phrase")
             Button("New versions of this part", systemImage: "square.stack.3d.up") { session.presentEditor(.partVariants) }.accessibilityIdentifier("tools.variants")
@@ -618,7 +631,7 @@ struct GridView: View {
                 if !showsRootBassLane {
                     Button("+ Add root bass") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
                 }
-                Button("Harmony lab"){session.presentEditor(.harmony)};Button("Piano roll"){session.openNotes()};Button("Assistant"){session.presentEditor(.assistant)};Button("Voice to MIDI"){session.presentEditor(.voice)};Button("Perform"){session.sheet = .perform};Button("MIDI devices"){session.presentEditor(.midiDevices)}
+                Button("Harmony lab"){session.presentEditor(.harmony)};Button("Piano roll"){session.openNotes()};Button("Claude: compose in words",systemImage:"sparkles"){session.presentEditor(.assistant)}.accessibilityIdentifier("assistant.open");Button("Voice to MIDI"){session.presentEditor(.voice)};Button("Perform"){session.sheet = .perform};Button("MIDI devices"){session.presentEditor(.midiDevices)}
                 // 57: the same AI tools as the compact menu, so large type misses none of them.
                 Button("Restyle"){session.presentEditor(.restyle)}.accessibilityIdentifier("tools.restyle")
                 Button("Add transitions"){session.run(.transitions)}.accessibilityIdentifier("tools.transitions")
@@ -633,7 +646,8 @@ struct GridView: View {
                 Button{session.openBacking()}label:{Label("Backing",systemImage:"square.stack.3d.up").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("backing.open")
                 Button{session.presentEditor(.harmony)}label:{Label("Harmony",systemImage:"wand.and.stars").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Harmony lab").accessibilityIdentifier("harmony.open")
                 Button{session.openNotes()}label:{Label("Notes",systemImage:"pianokeys").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Open piano roll").accessibilityIdentifier("notes.open")
-                Button{session.presentEditor(.assistant)}label:{Label("Assistant",systemImage:"text.bubble").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("assistant.open")
+                // 59: Claude by name: edits and new songs in words (exact commands stay on this iPhone).
+                Button{session.presentEditor(.assistant)}label:{Label("Claude",systemImage:"sparkles").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Claude: compose in words").accessibilityIdentifier("assistant.open")
                 Menu{
                     Button("New track from a description", systemImage:"music.note.list") { session.openTrackBuilder() }
                     // 57: the same chords in another style; transitions between every part; the song's scale.

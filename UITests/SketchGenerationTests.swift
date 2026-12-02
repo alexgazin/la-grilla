@@ -433,7 +433,7 @@ final class SketchGenerationTests:XCTestCase {
         XCTAssertEqual(facts["bars"] as? Int,8);XCTAssertEqual(facts["seed"] as? Int,42)
         XCTAssertEqual(facts["modelInterpretedParameters"] as? Bool,false)
         for role in ["chords","drums","bass","melody"]{XCTAssertGreaterThan(facts[role] as? Int ?? 0,0,role)}
-        XCTAssertTrue(app.staticTexts["LOCAL"].exists);XCTAssertFalse(app.staticTexts["ON-DEVICE AI"].exists)
+        XCTAssertTrue(app.staticTexts["LOCAL"].exists);XCTAssertFalse(app.staticTexts["CLAUDE"].exists)
         return (original,observed)
     }
     private struct State:Equatable{let id:String;let revision:Int}

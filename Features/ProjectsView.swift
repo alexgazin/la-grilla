@@ -110,6 +110,12 @@ struct NewProjectView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // 59: Claude first: describe the song in words, the composer writes it.
+                Section {
+                    Button { startWithClaude() } label: { NewProjectClaudeCard() }
+                        .buttonStyle(.plain).disabled(creating)
+                        .accessibilityIdentifier("project.claude")
+                }
                 Section("Starting point") {
                     Button { session.openTrackBuilder(name:name) } label: {
                         Label("Build a track",systemImage:"slider.horizontal.3")
@@ -118,7 +124,7 @@ struct NewProjectView: View {
                         templateButton(.empty,title:"Empty")
                         templateButton(.starter,title:"Starter groove")
                     }
-                    Text(LocalizedStringKey(template == .empty ? "Start empty, then add chords or record a beat.":"Editable chords, drums and root bass in your chosen key. A local starting point, not AI generation."))
+                    Text(LocalizedStringKey(template == .empty ? "Start empty, then add chords or record a beat.":"Editable chords, drums and root bass in your chosen key. A local starting point, not written by Claude."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 // 54: one tap makes a whole short song in the genre: beat, 808, chords, bass and melody.
@@ -221,6 +227,17 @@ struct NewProjectView: View {
         Task {
             let created = await session.createQuickTrack(genre, name: name, root: root, minor: minor)
             if created { session.sheet = nil }
+            else if session.sheet == .newProject { creationError = session.message ?? session.saveError; session.message = nil }
+            creating = false
+        }
+    }
+    /// 59 · A new empty song in the key and tempo below, then the Claude composer on it.
+    private func startWithClaude() {
+        guard !creating else { return }
+        creating = true; creationError = nil
+        Task {
+            let created = await session.create(name: name, bpm: bpm, root: root, minor: minor, bars: bars, template: .empty)
+            if created { session.openComposer() }
             else if session.sheet == .newProject { creationError = session.message ?? session.saveError; session.message = nil }
             creating = false
         }

@@ -274,7 +274,7 @@ struct BackingSheet: View {
                 HStack(spacing: 10) {
                     Image(systemName: "sparkles").font(.title3).foregroundStyle(Color.mint)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Compose with AI").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Color.studioText)
+                        Text("Compose with Claude").font(.system(.subheadline, weight: .semibold)).foregroundStyle(Color.studioText)
                         Text("Key and chords stay under your control.").font(.caption).foregroundStyle(Color.muted)
                     }
                     Spacer()

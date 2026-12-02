@@ -196,7 +196,7 @@ final class Build58FeelUITests: XCTestCase {
 
     @MainActor func testTheComposersPlanCarriesAFeelAndIsOneUndo() {
         let app = launch()
-        let title = app.navigationBars["Compose with AI"]
+        let title = app.navigationBars["Compose with Claude"]
         let allow = app.buttons["ai.consent.allow"], compose = app.buttons["ai.compose"], backingCompose = app.buttons["backing.compose"]
         openBacking(app)
         sheetReveal(backingCompose, in: app)
