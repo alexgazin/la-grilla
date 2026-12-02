@@ -1272,7 +1272,10 @@ import Observation
             if let preparedDraft {
                 UserDefaults.standard.set(["bars": loopBars, "enabled": preparedDraft.loops], forKey: generatedLoopKey(p.id))
             }
-            activateProject(p,savedRevision:revision,samples:preparedDraft?.samples ?? SampleLibrary())
+            // 58: a new song opens with the studio banks its tracks name (others load with the song).
+            var samples=preparedDraft?.samples ?? SampleLibrary()
+            samples.insertStudioSounds(for:p)
+            activateProject(p,savedRevision:revision,samples:samples)
         }catch{if written{await retainUnopenedProject(p)}else{message=error.localizedDescription};return false}
         await refreshLibraryEntry(p.id,validated:true)
         return true

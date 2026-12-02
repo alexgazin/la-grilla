@@ -526,6 +526,8 @@ struct BackingSheet: View {
                 TemplateRow(title: texture.title, summary: texture.summary, selected: backing.resolvedTexture == texture, identifier: "backing.texture.\(texture.rawValue)",
                             figure: BackingPreview.texture(texture, energy: backing.resolvedEnergy)) { setTexture(texture) }
                 if texture == .strum, backing.resolvedTexture == .strum { strumHandRow }
+                // 58: the ripple played with another sound → offer the handpan sound in one tap.
+                if texture == .handpan, backing.resolvedTexture == .handpan { HandpanRippleOffer(session: session) }
             }
         }
     }

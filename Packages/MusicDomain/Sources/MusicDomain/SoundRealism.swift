@@ -149,6 +149,9 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
     public func apply(to project: inout Project, genre: BeatPreset.Genre?) {
         project.feel = feel(for: genre)
         project.setStudioMix(studioMix(for: genre))
+        // With the studio setting on: the studio piano (or steel guitar for a strummed song) on
+        // the chord track, when the kernel can play layered recordings; v1 stays the fallback.
+        if studioMix { applyStudioSounds(to: &project) }
     }
 }
 

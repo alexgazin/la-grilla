@@ -459,7 +459,8 @@ struct RestyleView: View {
     private func model(_ outcome: ClaudeOutcome<ClaudeBacking.Result>, title: String) -> AIPreviewModel {
         let rows = outcome.result.output.changes.map { change in
             change.part + ": " + [change.rhythm.isEmpty ? nil : NSLocalizedString(change.rhythm, comment: "Beat"), NSLocalizedString(change.bass.title, comment: "Bass style"),
-                                  NSLocalizedString(change.texture.title, comment: "Texture"), NSLocalizedString(change.energy.title, comment: "Energy")].compactMap { $0 }.joined(separator: " · ")
+                                  NSLocalizedString(change.texture.title, comment: "Texture"), NSLocalizedString(change.energy.title, comment: "Energy"),
+                                  change.localizedFeel].compactMap { $0 }.joined(separator: " · ")
         }
         return AIPreviewModel(title: title, explanation: outcome.result.explanation, costLine: AIPreviewModel.cost(outcome.source, usage: outcome.usage),
                               repairs: outcome.result.repairs, variants: [AIVariant(label: NSLocalizedString(title, comment: "Genre"), candidate: outcome.result.output.project, rows: rows)],
