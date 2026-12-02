@@ -4,7 +4,7 @@ import Foundation
 // MARK: - 59 · Voice → notes (architect B1)
 //
 // Frames (10 ms: f0, voicing, level, onset function, timbre) and onsets come from group E's C++
-// analyzer (`GrillaVoice.h`). Until it lands, or wherever it is unavailable, `VoiceAnalysisSession`
+// analyzer (`GrillaVoice.h`). Wherever it is unavailable (it could not be created, or a test asks), `VoiceAnalysisSession`
 // builds the same frames in Swift: pitch from the build-58 YIN (`VoiceAnalyzer.frames`), level,
 // spectral flux and timbre from a small FFT. Musical decisions are made here, the same way for
 // both: segmentation (onsets, gaps, energy dips and pitch plateaus, so repeated notes split and

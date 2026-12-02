@@ -11,10 +11,11 @@ import UIKit
 /// checks the frame count and builds the bank in the kernel. A song only stores the id.
 ///
 /// 59 · Every catalog instrument (`InstrumentCatalog`) opens here, at the tier the resolver picks:
-/// - **full**: an installed pack's Int16 cache, opened and streamed by the kernel (`lg_pack_load`);
+/// - **full**: an installed pack's Int16 cache, opened and streamed by the kernel (`PackCache.load`
+///   on the cache the pack manager locates);
 /// - **core** LGS3 (`Resources/Instruments/<id>.m4a` + `<id>.json`): the AAC is decoded straight
-///   into kernel memory (`PreparedStudioBank.makeInPlace`, one copy at peak); until the kernel makes
-///   LGS3 banks, the LGS2 way;
+///   into kernel memory (`PreparedStudioBank.makeInPlace` on group A's `InstrumentBankBuilder`, one
+///   copy at peak); a mono table the kernel refuses falls back to the LGS2 way;
 /// - **core** LGS2 (the 58 ids): exactly as in 58, so those songs sound bit-identical.
 /// Banks live in `InstrumentBankCache` (budget, LRU, lite variants under memory pressure).
 enum StudioInstruments {
