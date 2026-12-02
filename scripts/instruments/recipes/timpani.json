@@ -1,0 +1,69 @@
+{
+ "id": "timpani",
+ "kind": "melodic",
+ "family": "mallets",
+ "tier": "standard",
+ "names": {
+  "en": "Timpani",
+  "ru": "Литавры"
+ },
+ "tags": {
+  "en": [
+   "timpani",
+   "kettle drum",
+   "orchestra",
+   "cinematic"
+  ],
+  "ru": [
+   "литавры",
+   "оркестр",
+   "кино"
+  ]
+ },
+ "genres": [
+  "world",
+  "pop",
+  "trap"
+ ],
+ "gmProgram": 47,
+ "range": [
+  36,
+  59
+ ],
+ "comfortable": [
+  38,
+  57
+ ],
+ "roles": [
+  "drums",
+  "bass"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.5
+ },
+ "fallback": "synth-808-sub",
+ "pack": "P12",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Membranophones/Struck Membranophones/Timpani 2/Hit",
+  "include": "\\.wav$",
+  "pattern": "Timpani(?P<drum>\\d[AB])_hit_v(?P<layer>\\d)_rr(?P<rr>\\d)_main",
+  "defaultPitch": 48,
+  "detectPitch": true
+ },
+ "core": {
+  "step": 3,
+  "layers": 3,
+  "seconds": 2.2
+ },
+ "level": {
+  "pitch": 48
+ },
+ "autoTune": false,
+ "maxGap": 5
+}

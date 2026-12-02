@@ -1,0 +1,65 @@
+{
+ "id": "electric-overdrive",
+ "kind": "melodic",
+ "family": "guitar",
+ "tier": "standard",
+ "names": {
+  "en": "Overdrive guitar",
+  "ru": "Гитара с перегрузом"
+ },
+ "tags": {
+  "en": [
+   "guitar",
+   "electric",
+   "distortion",
+   "overdrive",
+   "rock"
+  ],
+  "ru": [
+   "электрогитара",
+   "перегруз",
+   "дисторшн",
+   "рок"
+  ]
+ },
+ "genres": [
+  "rock",
+  "synthwave",
+  "pop"
+ ],
+ "gmProgram": 29,
+ "range": [
+  36,
+  85
+ ],
+ "comfortable": [
+  40,
+  76
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P05",
+ "parse": {
+  "type": "sfz",
+  "collection": "freepats-guitar-dist",
+  "program": "EGuitarFSBS-dist1 bridge 20220911.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": [
+   2.2,
+   1.4
+  ]
+ }
+}

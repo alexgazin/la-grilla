@@ -1,0 +1,60 @@
+{
+ "id": "tex-bell-tree",
+ "kind": "texture",
+ "family": "texture",
+ "tier": "percussion",
+ "names": {
+  "en": "Bell tree",
+  "ru": "Колокольное дерево"
+ },
+ "tags": {
+  "en": [
+   "bell tree",
+   "shimmer",
+   "sparkle",
+   "texture"
+  ],
+  "ru": [
+   "колокольное дерево",
+   "блеск",
+   "текстура"
+  ]
+ },
+ "genres": [
+  "world",
+  "lofi",
+  "pop"
+ ],
+ "range": [
+  58,
+  70
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.8
+ },
+ "fallback": "ambientPad",
+ "pack": "P19",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Bell Tree/Stroke",
+  "include": "\\.wav$",
+  "pattern": "BellTree_Stroke_(?P<rr>\\d+)_Mid",
+  "sequentialFrom": 60,
+  "pitched": false
+ },
+ "core": {
+  "step": 2,
+  "layers": 1,
+  "seconds": 2.4
+ },
+ "autoTune": false
+}

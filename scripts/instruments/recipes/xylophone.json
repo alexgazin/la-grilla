@@ -1,0 +1,67 @@
+{
+ "id": "xylophone",
+ "kind": "melodic",
+ "family": "mallets",
+ "tier": "standard",
+ "names": {
+  "en": "Xylophone",
+  "ru": "Ксилофон"
+ },
+ "tags": {
+  "en": [
+   "xylophone",
+   "mallets",
+   "bright"
+  ],
+  "ru": [
+   "ксилофон",
+   "малеты"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 13,
+ "range": [
+  65,
+  108
+ ],
+ "comfortable": [
+  65,
+  100
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "marimba",
+ "pack": "P10",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets",
+  "include": "\\.wav$",
+  "pattern": "_Medium_(?P<note>[A-G]#?-?\\d)_(?P<layer>pp|ff)_(?P<rr>\\d+)",
+  "octaveOffset": 1,
+  "layers": {
+   "pp": 0,
+   "ff": 1
+  }
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 0.9
+ },
+ "maxGap": 4
+}

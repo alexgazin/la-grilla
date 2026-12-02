@@ -1,0 +1,44 @@
+{
+ "id": "piano-v2",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "hero",
+ "names": {
+  "en": "Studio piano",
+  "ru": "Студийное пианино"
+ },
+ "tags": {
+  "en": [
+   "piano",
+   "studio piano"
+  ],
+  "ru": [
+   "пианино"
+  ]
+ },
+ "genres": [],
+ "gmProgram": 0,
+ "range": [
+  21,
+  108
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.6
+ },
+ "fallback": "piano",
+ "pack": "P02",
+ "parse": {
+  "type": "sfz",
+  "collection": "meta-open-sound",
+  "program": "systems/instruments/meta-piano/meta-piano.sfz"
+ },
+ "packOnly": true
+}

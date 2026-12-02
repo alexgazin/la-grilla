@@ -1,0 +1,61 @@
+{
+ "id": "tex-wine-glasses",
+ "kind": "texture",
+ "family": "texture",
+ "tier": "percussion",
+ "names": {
+  "en": "Singing glasses",
+  "ru": "Поющие бокалы"
+ },
+ "tags": {
+  "en": [
+   "glass",
+   "wine glasses",
+   "texture",
+   "ethereal"
+  ],
+  "ru": [
+   "бокалы",
+   "стекло",
+   "текстура"
+  ]
+ },
+ "genres": [
+  "world",
+  "lofi",
+  "pop"
+ ],
+ "range": [
+  72,
+  84
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.8
+ },
+ "fallback": "ambientPad",
+ "pack": "P19",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Friction Idiophones/Wine Glasses/Sustains",
+  "include": "\\.wav$",
+  "pattern": "glass\\d_(?P<note>[A-G]#?-?\\d)_Slow_\\d_[Mm]ain",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "seconds": 2.0
+ },
+ "minLoop": 0.5,
+ "attack": 0.6,
+ "autoTune": false
+}

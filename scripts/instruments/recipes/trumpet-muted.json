@@ -1,0 +1,64 @@
+{
+ "id": "trumpet-muted",
+ "kind": "melodic",
+ "family": "brass",
+ "tier": "looped",
+ "names": {
+  "en": "Muted trumpet",
+  "ru": "Труба с сурдиной"
+ },
+ "tags": {
+  "en": [
+   "trumpet",
+   "muted",
+   "mute",
+   "jazz"
+  ],
+  "ru": [
+   "медь",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "funk",
+  "world",
+  "rnb"
+ ],
+ "gmProgram": 59,
+ "range": [
+  55,
+  84
+ ],
+ "comfortable": [
+  55,
+  81
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.25
+ },
+ "fallback": "synth-synth-brass",
+ "pack": "P08",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Brass/Trumpet/straightM-sus",
+  "include": "\\.wav$",
+  "pattern": "-sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.3
+ },
+ "minLoop": 0.35,
+ "attack": 0.25
+}

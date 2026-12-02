@@ -1,0 +1,69 @@
+{
+ "id": "tuba",
+ "kind": "melodic",
+ "family": "brass",
+ "tier": "looped",
+ "names": {
+  "en": "Tuba",
+  "ru": "Туба"
+ },
+ "tags": {
+  "en": [
+   "tuba",
+   "brass",
+   "oompah",
+   "low brass"
+  ],
+  "ru": [
+   "медь",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "funk",
+  "world",
+  "rnb"
+ ],
+ "gmProgram": 58,
+ "range": [
+  28,
+  58
+ ],
+ "comfortable": [
+  29,
+  55
+ ],
+ "roles": [
+  "bass",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.25
+ },
+ "fallback": "synth-synth-brass",
+ "pack": "P08",
+ "parse": {
+  "type": "folder",
+  "collection": "karoryfer-war-tuba",
+  "root": "Samples",
+  "include": "\\.wav$",
+  "pattern": "^(?P<note>[a-g]b?-?\\d)_sus_cnd\\.wav",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 2.0
+ },
+ "level": {
+  "pitch": 40
+ },
+ "xfadeMs": 200,
+ "minLoop": 0.35,
+ "attack": 0.25
+}

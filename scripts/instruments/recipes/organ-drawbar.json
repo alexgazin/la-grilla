@@ -1,0 +1,65 @@
+{
+ "id": "organ-drawbar",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "looped",
+ "names": {
+  "en": "Drawbar organ",
+  "ru": "Органа с регистрами"
+ },
+ "tags": {
+  "en": [
+   "organ",
+   "drawbar",
+   "hammond",
+   "b3",
+   "gospel"
+  ],
+  "ru": [
+   "орган",
+   "хаммонд",
+   "госпел"
+  ]
+ },
+ "genres": [
+  "funk",
+  "rock",
+  "rnb",
+  "jazz"
+ ],
+ "gmProgram": 16,
+ "range": [
+  36,
+  96
+ ],
+ "comfortable": [
+  48,
+  84
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.05
+ },
+ "fallback": "organ",
+ "pack": "P03",
+ "parse": {
+  "type": "sfz",
+  "collection": "freepats-drawbar-organ",
+  "program": "DrawbarOrganEmulation-SFZ-20190712/DrawbarOrganEmulation-20190712.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "seconds": 1.4
+ },
+ "minLoop": 0.3,
+ "attack": 0.1,
+ "autoTune": false
+}

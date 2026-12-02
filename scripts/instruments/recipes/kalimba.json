@@ -1,0 +1,65 @@
+{
+ "id": "kalimba",
+ "kind": "melodic",
+ "family": "world",
+ "tier": "standard",
+ "names": {
+  "en": "Kalimba",
+  "ru": "Калимба"
+ },
+ "tags": {
+  "en": [
+   "kalimba",
+   "thumb piano",
+   "mbira",
+   "african"
+  ],
+  "ru": [
+   "калимба",
+   "африка",
+   "пальчиковое пианино"
+  ]
+ },
+ "genres": [
+  "world",
+  "afro",
+  "lofi",
+  "acoustic"
+ ],
+ "gmProgram": 108,
+ "range": [
+  56,
+  81
+ ],
+ "comfortable": [
+  56,
+  81
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "marimba",
+ "pack": "P11",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Plucked Idiophones/Kalimba, Kenya",
+  "include": "\\.wav$",
+  "pattern": "_MainSpirit_(?P<note>[A-G]#?-?\\d)_k\\d+_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "rr": 1,
+  "seconds": 1.5
+ }
+}

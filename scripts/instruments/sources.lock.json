@@ -1,0 +1,408 @@
+{
+  "collections": {
+    "freepats-accordion": {
+      "url": "https://github.com/freepats/button-accordion-HN",
+      "commit": "d70d16456fd99305d1c24c612b205ab38846eb0f",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE.txt",
+        "marker": "CC0 1.0 Universal",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+      },
+      "fileCount": 38,
+      "bytes": 5329931,
+      "listingSha256": "fec9a3911401eb23b11658b8b1549dc2c2c2e87f0194498ce0349e9312c4992b"
+    },
+    "freepats-bass-yr": {
+      "url": "https://github.com/freepats/electric-bass-YR",
+      "commit": "8dcb7ea9116f417273ef8c030d15e7b3aa654301",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE.txt",
+        "marker": "CC0 1.0 Universal",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+      },
+      "fileCount": 29,
+      "bytes": 6277261,
+      "listingSha256": "ad7cbc7ab232e383d7eb18da2e68854225a10473bfceaca9ef7a18f77db338c7"
+    },
+    "freepats-drawbar-organ": {
+      "url": "https://freepats.zenvoid.org/Organ/DrawbarOrganEmulation/DrawbarOrganEmulation-SFZ-20190712.tar.xz",
+      "commit": "20190712",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "DrawbarOrganEmulation-SFZ-20190712/readme.txt",
+        "marker": "CC0",
+        "sha256": "0cbbed3637ca38b9839674c238af09c17a115c30c2110adc7f50979c96efce8f"
+      },
+      "fileCount": 18,
+      "bytes": 6505808,
+      "listingSha256": "a3a7aaf55835dbf1a7d220760d6f11e6c5508994e464c76e6a10574ce3f68cca",
+      "archiveSha256": "e2da18b0a4d13be7020037e18e4a719387433357e7603d0773990e794dcf5d0f"
+    },
+    "freepats-guitar-clean": {
+      "url": "https://github.com/freepats/electric-guitar-FSBS-clean",
+      "commit": "192cf0d9bf2c4ba6ead8e3524ba3f78818e4fe91",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE.txt",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 140,
+      "bytes": 132591661,
+      "listingSha256": "4c48b22d3d25cb6e8e06ef34c99220ceaba5b492edaa726606032956be5a44fc"
+    },
+    "freepats-guitar-direct": {
+      "url": "https://github.com/freepats/electric-guitar-FSBS-direct",
+      "commit": "4c1d54601836c3e1a262b0bb0f3dea0c0a881ad3",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE.txt",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 126,
+      "bytes": 329760623,
+      "listingSha256": "f649a53be3a86f1a99333a7f25bb21ee7bde83582e528bf23ab73a3311715d24"
+    },
+    "freepats-guitar-dist": {
+      "url": "https://github.com/freepats/electric-guitar-FSBS-dist1",
+      "commit": "bbae17f0ad16f5edd7ec22178d181f3e3f6696fa",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE.txt",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 126,
+      "bytes": 315428237,
+      "listingSha256": "6cc092698977445818b3e13c70cf3987330ebe4868fb4b3ed03986a7b85a6a25"
+    },
+    "freepats-hang": {
+      "url": "https://github.com/freepats/hang-D-minor",
+      "commit": "fdeca2ec981ab374607f250bccb1452b531ac13a",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE.txt",
+        "marker": "CC0 1.0 Universal",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+      },
+      "fileCount": 55,
+      "bytes": 13927470,
+      "listingSha256": "85bd5f17bfa1b814133f25bee487bdb2bcc5da8ec79879a2d064c7cdac7ced1e"
+    },
+    "freepats-honky-tonk": {
+      "url": "https://github.com/freepats/old-piano-FB",
+      "commit": "9707673c65d8a52d7b374af807384005564a89f2",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE.txt",
+        "marker": "CC0 1.0 Universal",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+      },
+      "fileCount": 106,
+      "bytes": 41273779,
+      "listingSha256": "4120626fa7e1d108a89cde90efee6adb545eec5b9abcb531d19fbd9e371c3531"
+    },
+    "freepats-ukulele": {
+      "url": "https://github.com/freepats/ukulele1",
+      "commit": "86d345f6f7b79a106ace98eca0da19b087786dba",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE.txt",
+        "marker": "CC0 1.0 Universal",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+      },
+      "fileCount": 18,
+      "bytes": 2525769,
+      "listingSha256": "06f61ecf88bc8440775f1337b1858d976f655de70066cd106ac3f24d42092aa3"
+    },
+    "ganjo": {
+      "url": "https://github.com/sfzinstruments/ganjo",
+      "commit": "ccff5cd5cd3b513873a48994c07724d9d3c39e1c",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE.md",
+        "marker": "CC0 1.0 Universal",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+      },
+      "fileCount": 66,
+      "bytes": 26113135,
+      "listingSha256": "feb171155beb17acb50497e12736ff6717d6950fa83ecdd434352afd4796f04a"
+    },
+    "jrhodes3d": {
+      "url": "https://github.com/sfzinstruments/jlearman.jRhodes3d",
+      "commit": "4508215a0ec6613a2af19d6f4dc7b329e0e7bba0",
+      "licence": "CC-BY-4.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "marker": "the jRhodes samples are licensed under CC BY 4.0",
+        "sha256": "1e17d56c235f74a26f62cbde4383b4d6fecc25dd6e7e52fc890b940482298517"
+      },
+      "fileCount": 219,
+      "bytes": 97000428,
+      "listingSha256": "27a10dff75f13d63d1ab8ef50e4e602fdb053b734588d213dd9fc8c26792f7d5"
+    },
+    "karoryfer-bear-sax": {
+      "url": "https://github.com/sfzinstruments/karoryfer.bear-sax",
+      "commit": "7abb3c652525a15dfac80e1b5dfbba9964ee568f",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 831,
+      "bytes": 144985169,
+      "listingSha256": "b4b94324f02a06a820459c03e79f6385e576f621ab57f933dde39d66a17ea42e"
+    },
+    "karoryfer-big-rusty": {
+      "url": "https://github.com/sfzinstruments/karoryfer.big-rusty-drums",
+      "commit": "f07ce00df34a46b6b08375be56fe116cf15782bc",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 4872,
+      "bytes": 730881278,
+      "listingSha256": "8ecb7342dc4fdc09b18eba691444edeb11ef2c103d894d886e345a4922e595c8"
+    },
+    "karoryfer-bigcat-cello": {
+      "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello",
+      "commit": "6fd75fbfc1dbb3109bf26220ba1adea46188a18b",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 535,
+      "bytes": 145398028,
+      "listingSha256": "55bae67b38f5b872306a9fd19f11658ab99aa4bf1ac84a228f9978b1ba361f6b"
+    },
+    "karoryfer-black-and-green": {
+      "url": "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars",
+      "commit": "b3b3249d37dc977a1a297bd2dc053e6d9b6b805c",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "f4e7f373b9b996950337e8d41a4a2939c2d90b7725e9baf3d5084a22717ad328",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 1884,
+      "bytes": 583842504,
+      "listingSha256": "ce8645cf1a319f9a180d7a6ca622c5996f4082b11a7b09fd5b2cdb9d6a288186"
+    },
+    "karoryfer-emilyguitar": {
+      "url": "https://github.com/sfzinstruments/karoryfer.emilyguitar",
+      "commit": "b4920dc662fd9cad6dcaccdeecffdd91c8725d8c",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 331,
+      "bytes": 125538510,
+      "listingSha256": "7df0fb04376b34808ac1aa34e605f5919de4b4455e44c58581d0000c777eb6b4"
+    },
+    "karoryfer-fashionbass": {
+      "url": "https://github.com/sfzinstruments/karoryfer.fashionbass",
+      "commit": "0703973b300a6bacb837602be9b588ab64732a72",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 432,
+      "bytes": 345335319,
+      "listingSha256": "c36191b75d4e32340a2e454ab79bfbe2548ca68e9822ca9ec8c473248c8c1ccb"
+    },
+    "karoryfer-frankensnare": {
+      "url": "https://github.com/sfzinstruments/karoryfer.frankensnare",
+      "commit": "9151c2d79fcbb73c65d63f78918d4ba7abc91a81",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "license",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 4058,
+      "bytes": 436226685,
+      "listingSha256": "f4fecdc2bf3ebaff9c50ad717f5e60606b602b43e81a1f0ba66255a9c075ad7a"
+    },
+    "karoryfer-gogodze-1": {
+      "url": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-i",
+      "commit": "7452f62060cd3a468c78bc361d96a4dfb30879c9",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 580,
+      "bytes": 92764063,
+      "listingSha256": "02681547ca3d83eab595a0116d71182577232b827b3cdff883e72881a0544999"
+    },
+    "karoryfer-gogodze-2": {
+      "url": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii",
+      "commit": "69a0274cdc39c99c3098cde1bc3789690de86d62",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 1834,
+      "bytes": 493835820,
+      "listingSha256": "46bdb8cb3505f52157c43a378c3a1cd35faa9eb3e95bd55ef7db156cce8fe1a9"
+    },
+    "karoryfer-growlybass": {
+      "url": "https://github.com/sfzinstruments/karoryfer.growlybass",
+      "commit": "4f483268fc66b5a6d5781d421c0d11b8d08d3fc6",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 389,
+      "bytes": 190765200,
+      "listingSha256": "cefd08b6cc5a8c3eeb8ed36d7a7a39fd05500d1a96b5260fd265e0279e7d8d68"
+    },
+    "karoryfer-meatbass": {
+      "url": "https://github.com/sfzinstruments/karoryfer.meatbass",
+      "commit": "ac9e859564bda286ab5ec672d00ff1aa2fef2895",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 587,
+      "bytes": 296404944,
+      "listingSha256": "2ea35f16c44a9506b4a1fc33931c4c96456e216f0df42867e88be5d1efaf7edf"
+    },
+    "karoryfer-shinyguitar": {
+      "url": "https://github.com/sfzinstruments/karoryfer.shinyguitar",
+      "commit": "57243cca85277dbcc120ce17c6178032f93c80f3",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 871,
+      "bytes": 460397364,
+      "listingSha256": "599a053a0bc9f143521461c2e2bb6bb4fd8c23f2e6ec8668e323e0fbed9aab87"
+    },
+    "karoryfer-swagbass": {
+      "url": "https://github.com/sfzinstruments/karoryfer.swagbass",
+      "commit": "9d10fcae71af1975988ddecd5af1c95d372c7355",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 348,
+      "bytes": 174246860,
+      "listingSha256": "8bd9dcfb4a3c3b2945a57e123decb2e3cd7640ffcd16310b37308d1161a3393f"
+    },
+    "karoryfer-swirly-drums": {
+      "url": "https://github.com/sfzinstruments/karoryfer.swirly-drums",
+      "commit": "c40dafe0011cb2e54c0c220ff0fa308a11fc60f5",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "license",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 5103,
+      "bytes": 1826949043,
+      "listingSha256": "adba2336175c3eeacc4101f71de409a167d84c0bc88bd68a4bd7c076ca4df3c3"
+    },
+    "karoryfer-war-tuba": {
+      "url": "https://github.com/sfzinstruments/karoryfer.war-tuba",
+      "commit": "5b62dd6ef6b00281bb734769e44a63f5e013018a",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 1552,
+      "bytes": 139948464,
+      "listingSha256": "c94bbcbcfc2dc153cd37f38a9edd23e6b6021837cc631a7285b9c6e5ae693afc"
+    },
+    "karoryfer-weresax": {
+      "url": "https://github.com/sfzinstruments/karoryfer.weresax",
+      "commit": "a4d756b21d2a573aca0d840cce7e71ba5effd4c6",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 302,
+      "bytes": 203659361,
+      "listingSha256": "9d3fe3a2be20bd833d95f44baa2413cbf0c9c5a4569f1ca169db1c00602a7019"
+    },
+    "meta-open-sound": {
+      "url": "https://github.com/facebookincubator/Meta-open-sound",
+      "commit": "514c926efecdb3c7812bf00eedf8e5c8d61dd681",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "systems/instruments/meta-piano/LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 1092,
+      "bytes": 91401682,
+      "listingSha256": "ccba55b4ff9a055bf38a466f91fe8b38c9d285aa13494bf9cff46d2a8c0369d3"
+    },
+    "vcsl": {
+      "url": "https://github.com/sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 3853,
+      "bytes": 5769838166,
+      "listingSha256": "054572125c20b809f56757d898c1e729c2840333b36fe18c54c340502e59d4ea"
+    },
+    "virtuosity-drums": {
+      "url": "https://github.com/sfzinstruments/virtuosity_drums",
+      "commit": "9f04cf9a734527edfbb0a4eee1f674e45bbf71bc",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 5358,
+      "bytes": 1488884901,
+      "listingSha256": "31ba8cd750877954b8ce845a59359d55db2c7cdd5432d8e6fa4a5abbd1258f70"
+    },
+    "vsco2ce": {
+      "url": "https://github.com/sgossner/VSCO-2-CE",
+      "commit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "36ffd9dc085d529a7e60e1276d73ae5a030b020313e6c5408593a6ae2af39673",
+        "marker": "CC0 1.0 Universal"
+      },
+      "fileCount": 3187,
+      "bytes": 3237679771,
+      "listingSha256": "08f71df9b9d8dc1e94a2643e39128f089504c24cdccad87ecb78b0f4c8589a0c"
+    }
+  }
+}

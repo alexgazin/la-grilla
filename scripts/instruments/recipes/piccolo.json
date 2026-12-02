@@ -1,0 +1,64 @@
+{
+ "id": "piccolo",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Piccolo",
+  "ru": "Пикколо"
+ },
+ "tags": {
+  "en": [
+   "piccolo",
+   "flute",
+   "high",
+   "woodwind"
+  ],
+  "ru": [
+   "деревянные",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 72,
+ "range": [
+  75,
+  107
+ ],
+ "comfortable": [
+  75,
+  103
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "flute",
+ "pack": "P09",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Woodwinds/Piccolo/Sus",
+  "include": "\\.wav$",
+  "pattern": "piccolo_(?P<note>[A-G]#?-?\\d)_sustain(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 5,
+  "layers": 1,
+  "seconds": 1.3
+ },
+ "minLoop": 0.35,
+ "attack": 0.25
+}

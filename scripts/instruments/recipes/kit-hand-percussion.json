@@ -1,0 +1,265 @@
+{
+ "id": "kit-hand-percussion",
+ "kind": "kit",
+ "family": "percussion",
+ "tier": "percussion",
+ "names": {
+  "en": "Hand percussion",
+  "ru": "Ручная перкуссия"
+ },
+ "tags": {
+  "en": [
+   "percussion",
+   "congas",
+   "bongos",
+   "shaker",
+   "latin",
+   "hand drums"
+  ],
+  "ru": [
+   "перкуссия",
+   "конги",
+   "бонго",
+   "шейкер",
+   "латино"
+  ]
+ },
+ "genres": [
+  "afro",
+  "reggaeton",
+  "pop",
+  "world",
+  "acoustic",
+  "house"
+ ],
+ "range": [
+  0,
+  15
+ ],
+ "roles": [
+  "drums"
+ ],
+ "articulations": [
+  "roundRobin"
+ ],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "world",
+ "pack": "P14",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Membranophones/Struck Membranophones/Conga",
+   "include": "\\.wav$",
+   "pattern": "Tumba_HitFM_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 0
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Membranophones/Struck Membranophones/Conga",
+   "include": "\\.wav$",
+   "pattern": "^Conga_HitFM_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 1
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Shaker, Small",
+   "include": "\\.wav$",
+   "pattern": "Mid_ShakerDouble_Down_rr(?P<rr>\\d)",
+   "pad": 2
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Tambourine 1",
+   "include": "\\.wav$",
+   "pattern": "Tamb1_Hit_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 3
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Claps",
+   "include": "\\.wav$",
+   "pattern": "^Clap_rr(?P<rr>\\d)",
+   "pad": 4
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Woodblock",
+   "include": "\\.wav$",
+   "pattern": "wood_click_f_rr(?P<rr>\\d)",
+   "pad": 5
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Membranophones/Struck Membranophones/Bongos",
+   "include": "\\.wav$",
+   "pattern": "BongoL_Hit1_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 6
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Membranophones/Struck Membranophones/Bongos",
+   "include": "\\.wav$",
+   "pattern": "BongoH_Hit1_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 8
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Membranophones/Struck Membranophones/Conga",
+   "include": "\\.wav$",
+   "pattern": "Quinto_HitFM1_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 7
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Triangles",
+   "include": "\\.wav$",
+   "pattern": "Triangle1_HitFM_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 9
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Agogo Bells",
+   "include": "\\.wav$",
+   "pattern": "Agogo_High_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 10
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Guiro",
+   "include": "\\.wav$",
+   "pattern": "Guiro_Hit_rr(?P<rr>\\d)",
+   "pad": 11
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Cowbells",
+   "include": "\\.wav$",
+   "pattern": "Cowbell1_Hit_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 12
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Claves",
+   "include": "\\.wav$",
+   "pattern": "Claves1_Hit_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 13
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Shaker, Large",
+   "include": "\\.wav$",
+   "pattern": "LShaker_Hit_rr(?P<rr>\\d)",
+   "pad": 14
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Cabasa",
+   "include": "\\.wav$",
+   "pattern": "Cabasa1_Hit_rr(?P<rr>\\d)",
+   "pad": 15
+  }
+ ],
+ "core": {
+  "layers": 2,
+  "rr": 2,
+  "seconds": {
+   "9": 1.6,
+   "10": 0.8,
+   "default": 0.6
+  }
+ },
+ "level": {
+  "pads": [
+   0,
+   1
+  ]
+ },
+ "padLabels": {
+  "0": {
+   "en": "Tumba",
+   "ru": "Тумба"
+  },
+  "1": {
+   "en": "Conga",
+   "ru": "Конга"
+  },
+  "2": {
+   "en": "Small shaker",
+   "ru": "Малый шейкер"
+  },
+  "3": {
+   "en": "Tambourine",
+   "ru": "Тамбурин"
+  },
+  "4": {
+   "en": "Clap",
+   "ru": "Хлопок"
+  },
+  "5": {
+   "en": "Woodblock",
+   "ru": "Вудблок"
+  },
+  "6": {
+   "en": "Low bongo",
+   "ru": "Низкий бонго"
+  },
+  "7": {
+   "en": "Quinto",
+   "ru": "Кинто"
+  },
+  "8": {
+   "en": "High bongo",
+   "ru": "Высокий бонго"
+  },
+  "9": {
+   "en": "Triangle",
+   "ru": "Треугольник"
+  },
+  "10": {
+   "en": "Agogo",
+   "ru": "Агого"
+  },
+  "11": {
+   "en": "Guiro",
+   "ru": "Гуиро"
+  },
+  "12": {
+   "en": "Cowbell",
+   "ru": "Ковбелл"
+  },
+  "13": {
+   "en": "Claves",
+   "ru": "Клавес"
+  },
+  "14": {
+   "en": "Large shaker",
+   "ru": "Большой шейкер"
+  },
+  "15": {
+   "en": "Cabasa",
+   "ru": "Кабаса"
+  }
+ },
+ "autoTune": false
+}

@@ -1,0 +1,63 @@
+{
+ "id": "ocarina",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Ocarina",
+  "ru": "Окарина"
+ },
+ "tags": {
+  "en": [
+   "ocarina",
+   "vessel flute",
+   "fantasy"
+  ],
+  "ru": [
+   "деревянные",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 79,
+ "range": [
+  66,
+  81
+ ],
+ "comfortable": [
+  66,
+  79
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "flute",
+ "pack": "P09",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains",
+  "include": "\\.wav$",
+  "pattern": "StdOcarina_Sus_(?P<note>[A-G]#?-?\\d)\\.wav",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "seconds": 1.3
+ },
+ "minLoop": 0.35,
+ "attack": 0.25
+}

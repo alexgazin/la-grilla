@@ -1,0 +1,65 @@
+{
+ "id": "sax-tenor",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Tenor sax",
+  "ru": "Тенор-саксофон"
+ },
+ "tags": {
+  "en": [
+   "sax",
+   "saxophone",
+   "tenor",
+   "jazz",
+   "soul"
+  ],
+  "ru": [
+   "деревянные",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 66,
+ "range": [
+  44,
+  76
+ ],
+ "comfortable": [
+  44,
+  75
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "tenor-sax",
+ "pack": "P09",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Aerophones/Reed Aerophones/Tenor Saxophone/Non-Vibrato",
+  "include": "\\.wav$",
+  "pattern": "_NV_Main_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.4
+ },
+ "minLoop": 0.35,
+ "attack": 0.25
+}

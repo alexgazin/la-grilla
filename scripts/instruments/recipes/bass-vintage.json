@@ -1,0 +1,66 @@
+{
+ "id": "bass-vintage",
+ "kind": "melodic",
+ "family": "bass",
+ "tier": "standard",
+ "names": {
+  "en": "Vintage bass",
+  "ru": "Винтажный бас"
+ },
+ "tags": {
+  "en": [
+   "bass",
+   "electric bass",
+   "vintage",
+   "round"
+  ],
+  "ru": [
+   "бас",
+   "винтажный",
+   "бас-гитара"
+  ]
+ },
+ "genres": [
+  "funk",
+  "rock",
+  "pop",
+  "rnb"
+ ],
+ "gmProgram": 33,
+ "range": [
+  28,
+  69
+ ],
+ "comfortable": [
+  28,
+  55
+ ],
+ "roles": [
+  "bass"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.12
+ },
+ "fallback": "synth-finger-bass",
+ "pack": "P06",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-fashionbass",
+  "program": "fashionbass_clean.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 3,
+  "seconds": [
+   2.2,
+   1.4
+  ]
+ },
+ "level": {
+  "pitch": 40
+ }
+}

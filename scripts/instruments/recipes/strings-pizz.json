@@ -1,0 +1,86 @@
+{
+ "id": "strings-pizz",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "standard",
+ "names": {
+  "en": "Pizzicato strings",
+  "ru": "Струнные пиццикато"
+ },
+ "tags": {
+  "en": [
+   "strings",
+   "pizzicato",
+   "pizz",
+   "plucked"
+  ],
+  "ru": [
+   "струнные",
+   "пиццикато"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi"
+ ],
+ "gmProgram": 45,
+ "range": [
+  36,
+  89
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.15
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P07",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Cello Section/pizzT",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_RR(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 0,
+   "maxPitch": 52
+  },
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Viola Section/pizz",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 53,
+   "maxPitch": 64
+  },
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Violin Section/Pizz",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 65,
+   "maxPitch": 127
+  }
+ ],
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "rr": 1,
+  "seconds": [
+   1.0,
+   0.6
+  ]
+ }
+}

@@ -1,0 +1,10 @@
+{
+  "id": "ukulele", "kind": "melodic", "family": "plucked", "tier": "standard",
+  "names": {"en": "Ukulele", "ru": "Укулеле"},
+  "tags": {"en": ["ukulele", "uke", "plucked", "hawaiian", "strum"], "ru": ["укулеле", "гавайская", "щипковые", "бой"]},
+  "genres": ["pop", "acoustic", "world"], "gmProgram": 24, "range": [58, 86], "comfortable": [60, 84],
+  "roles": ["harmony", "melody"], "articulations": [], "bendPolicy": "vibratoOnly", "ringsOut": true,
+  "expression": {"releaseSeconds": 0.35}, "fallback": "nylon-guitar", "pack": "P11",
+  "parse": {"type": "sfz", "collection": "freepats-ukulele", "program": "Ukulele 20260811.sfz"},
+  "core": {"step": 2, "layers": 1, "seconds": [2.4, 1.6]}
+}

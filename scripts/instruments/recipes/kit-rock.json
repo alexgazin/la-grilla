@@ -1,0 +1,143 @@
+{
+ "id": "kit-rock",
+ "kind": "kit",
+ "family": "drumKit",
+ "tier": "kit",
+ "names": {
+  "en": "Big rock kit",
+  "ru": "Большая рок-установка"
+ },
+ "tags": {
+  "en": [
+   "drums",
+   "rock",
+   "big",
+   "vintage",
+   "loud"
+  ],
+  "ru": [
+   "барабаны",
+   "рок",
+   "большая установка"
+  ]
+ },
+ "genres": [
+  "rock",
+  "pop",
+  "funk",
+  "synthwave"
+ ],
+ "range": [
+  0,
+  15
+ ],
+ "roles": [
+  "drums"
+ ],
+ "articulations": [
+  "roundRobin"
+ ],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "rock",
+ "pack": "P17",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-big-rusty",
+  "program": "Programs/02-basic.sfz",
+  "stack": true,
+  "padMap": {
+   "36": 0,
+   "38": 1,
+   "42": 2,
+   "46": 3,
+   "37": 5,
+   "45": 6,
+   "47": 7,
+   "43": 8,
+   "49": 9,
+   "51": 10,
+   "53": 15
+  }
+ },
+ "core": {
+  "layers": 3,
+  "rr": 3,
+  "seconds": {
+   "0": 1.0,
+   "1": 0.9,
+   "2": 0.45,
+   "3": 1.4,
+   "4": 0.7,
+   "5": 0.6,
+   "6": 1.2,
+   "7": 1.1,
+   "8": 1.0,
+   "9": 2.4,
+   "10": 1.8,
+   "11": 0.7,
+   "12": 0.7,
+   "13": 0.5,
+   "14": 0.5,
+   "15": 0.9,
+   "default": 0.9
+  }
+ },
+ "padLabels": {
+  "0": {
+   "en": "Kick",
+   "ru": "Бочка"
+  },
+  "1": {
+   "en": "Snare",
+   "ru": "Малый"
+  },
+  "2": {
+   "en": "Closed hat",
+   "ru": "Закрытый хэт"
+  },
+  "3": {
+   "en": "Open hat",
+   "ru": "Открытый хэт"
+  },
+  "5": {
+   "en": "Cross stick",
+   "ru": "Кросс-стик"
+  },
+  "6": {
+   "en": "Low tom",
+   "ru": "Низкий том"
+  },
+  "7": {
+   "en": "Mid tom",
+   "ru": "Средний том"
+  },
+  "8": {
+   "en": "High tom",
+   "ru": "Высокий том"
+  },
+  "9": {
+   "en": "Crash",
+   "ru": "Крэш"
+  },
+  "10": {
+   "en": "Ride",
+   "ru": "Райд"
+  },
+  "15": {
+   "en": "Ride bell",
+   "ru": "Купол райда"
+  }
+ },
+ "chokeGroups": [
+  [
+   2,
+   3
+  ]
+ ],
+ "autoTune": false
+}

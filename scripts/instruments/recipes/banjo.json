@@ -1,0 +1,63 @@
+{
+ "id": "banjo",
+ "kind": "melodic",
+ "family": "plucked",
+ "tier": "standard",
+ "names": {
+  "en": "Banjo",
+  "ru": "Банджо"
+ },
+ "tags": {
+  "en": [
+   "banjo",
+   "guitjo",
+   "country",
+   "bluegrass"
+  ],
+  "ru": [
+   "банджо",
+   "кантри",
+   "блюграсс"
+  ]
+ },
+ "genres": [
+  "acoustic",
+  "world",
+  "pop"
+ ],
+ "gmProgram": 105,
+ "range": [
+  39,
+  74
+ ],
+ "comfortable": [
+  48,
+  74
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P11",
+ "parse": {
+  "type": "sfz",
+  "collection": "ganjo",
+  "program": "ganjo.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "seconds": [
+   1.8,
+   1.2
+  ]
+ }
+}

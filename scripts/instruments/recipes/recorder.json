@@ -1,0 +1,64 @@
+{
+ "id": "recorder",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Recorder",
+  "ru": "Блокфлейта"
+ },
+ "tags": {
+  "en": [
+   "recorder",
+   "baroque",
+   "flute",
+   "folk"
+  ],
+  "ru": [
+   "деревянные",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 74,
+ "range": [
+  65,
+  91
+ ],
+ "comfortable": [
+  65,
+  91
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "flute",
+ "pack": "P09",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain",
+  "include": "\\.wav$",
+  "pattern": "_Sus_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "seconds": 1.3
+ },
+ "minLoop": 0.35,
+ "attack": 0.25
+}

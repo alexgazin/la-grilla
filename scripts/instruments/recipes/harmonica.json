@@ -1,0 +1,107 @@
+{
+ "id": "harmonica",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "looped",
+ "names": {
+  "en": "Harmonica",
+  "ru": "Губная гармошка"
+ },
+ "tags": {
+  "en": [
+   "harmonica",
+   "blues",
+   "mouth organ",
+   "harp"
+  ],
+  "ru": [
+   "губная гармошка",
+   "блюз"
+  ]
+ },
+ "genres": [
+  "rock",
+  "acoustic",
+  "world"
+ ],
+ "gmProgram": 22,
+ "range": [
+  60,
+  96
+ ],
+ "comfortable": [
+  60,
+  88
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.1
+ },
+ "fallback": "organ",
+ "pack": "P03",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains",
+   "include": "\\.wav$",
+   "pattern": "_Soft_(?P<note>[A-G]#?-?\\d)\\.wav",
+   "octaveOffset": 1,
+   "layerOffset": 0
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains",
+   "include": "\\.wav$",
+   "pattern": "_Normal_(?P<note>[A-G]#?-?\\d)\\.wav",
+   "octaveOffset": 1,
+   "layerOffset": 1
+  }
+ ],
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.3
+ },
+ "minLoop": 0.3,
+ "full": {
+  "parse": [
+   {
+    "type": "folder",
+    "collection": "vcsl",
+    "root": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains",
+    "include": "\\.wav$",
+    "pattern": "_Soft_(?P<note>[A-G]#?-?\\d)\\.wav",
+    "octaveOffset": 1,
+    "layerOffset": 0
+   },
+   {
+    "type": "folder",
+    "collection": "vcsl",
+    "root": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains",
+    "include": "\\.wav$",
+    "pattern": "_Normal_(?P<note>[A-G]#?-?\\d)\\.wav",
+    "octaveOffset": 1,
+    "layerOffset": 1
+   },
+   {
+    "type": "folder",
+    "collection": "vcsl",
+    "root": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Releases/Normal",
+    "include": "\\.wav$",
+    "pattern": "_Normal_rel_(?P<note>[A-G]#?-?\\d)\\.wav",
+    "octaveOffset": 1,
+    "release": ".",
+    "layerOffset": 1
+   }
+  ]
+ }
+}

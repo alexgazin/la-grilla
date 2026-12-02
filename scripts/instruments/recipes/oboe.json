@@ -1,0 +1,63 @@
+{
+ "id": "oboe",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Oboe",
+  "ru": "Гобой"
+ },
+ "tags": {
+  "en": [
+   "oboe",
+   "woodwind",
+   "double reed"
+  ],
+  "ru": [
+   "деревянные",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 68,
+ "range": [
+  58,
+  91
+ ],
+ "comfortable": [
+  58,
+  86
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "flute",
+ "pack": "P09",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Woodwinds/Oboe/Vib",
+  "include": "\\.wav$",
+  "pattern": "_Vib_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "seconds": 1.4
+ },
+ "minLoop": 0.35,
+ "attack": 0.25
+}

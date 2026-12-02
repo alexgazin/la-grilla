@@ -1,0 +1,69 @@
+{
+ "id": "concert-harp",
+ "kind": "melodic",
+ "family": "plucked",
+ "tier": "standard",
+ "names": {
+  "en": "Concert harp",
+  "ru": "Концертная арфа"
+ },
+ "tags": {
+  "en": [
+   "harp",
+   "concert harp",
+   "orchestra",
+   "glissando"
+  ],
+  "ru": [
+   "арфа",
+   "концертная арфа"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "acoustic"
+ ],
+ "gmProgram": 46,
+ "range": [
+  25,
+  103
+ ],
+ "comfortable": [
+  36,
+  96
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P11",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Chordophones/Composite Chordophones/Concert Harp",
+  "include": "\\.wav$",
+  "pattern": "KSHarp_(?P<note>[A-G]#?-?\\d)_(?P<layer>mf|f)(?P<rr>\\d)",
+  "layers": {
+   "mf": 0,
+   "f": 1
+  }
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "rr": 1,
+  "seconds": [
+   2.4,
+   1.4
+  ]
+ }
+}

@@ -1,0 +1,63 @@
+{
+ "id": "cello-solo",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "looped",
+ "names": {
+  "en": "Solo cello",
+  "ru": "Виолончель соло"
+ },
+ "tags": {
+  "en": [
+   "cello",
+   "solo",
+   "bowed",
+   "lead"
+  ],
+  "ru": [
+   "струнные",
+   "оркестр"
+  ]
+ },
+ "genres": [
+  "pop",
+  "rnb",
+  "world"
+ ],
+ "gmProgram": 42,
+ "range": [
+  36,
+  75
+ ],
+ "comfortable": [
+  36,
+  76
+ ],
+ "roles": [
+  "melody",
+  "bass",
+  "harmony"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.4
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P07",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-bigcat-cello",
+  "program": "Programs/01- Bowed (velocity layer).sfz",
+  "maxPitch": 72
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.5
+ },
+ "minLoop": 0.4,
+ "attack": 0.3
+}

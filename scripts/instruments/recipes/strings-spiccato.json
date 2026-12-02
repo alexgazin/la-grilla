@@ -1,0 +1,84 @@
+{
+ "id": "strings-spiccato",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "standard",
+ "names": {
+  "en": "Spiccato strings",
+  "ru": "Струнные спиккато"
+ },
+ "tags": {
+  "en": [
+   "strings",
+   "spiccato",
+   "staccato",
+   "short"
+  ],
+  "ru": [
+   "струнные",
+   "спиккато",
+   "стаккато"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "trap"
+ ],
+ "gmProgram": 48,
+ "range": [
+  36,
+  89
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.1
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P07",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Cello Section/spic",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_RR(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 0,
+   "maxPitch": 54
+  },
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Viola Section/spic",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 55,
+   "maxPitch": 64
+  },
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Violin Section/Spic",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 65,
+   "maxPitch": 127
+  }
+ ],
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "rr": 2,
+  "seconds": 0.45
+ }
+}
