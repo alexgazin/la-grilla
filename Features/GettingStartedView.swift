@@ -2,9 +2,9 @@ import MusicDomain
 import SwiftUI
 
 /// I87 · A short, skippable first-session intro of real app actions. Pages
-/// swipe; Start and Skip are always reachable. On iOS 26 the cards use Liquid
-/// Glass (respecting Reduce Transparency and Increase Contrast); earlier
-/// systems use the studio surface. It can always be opened from Settings.
+/// swipe; Start and Skip are always reachable. The cards are content, so they
+/// stay matte on the studio surface: Liquid Glass belongs to floating chrome
+/// only. It can always be opened from Settings.
 struct GettingStartedView: View {
     let close: () -> Void
     /// U11 · Opens the demo song with the five-step tour.
@@ -107,8 +107,6 @@ private struct IntroCard: View {
     let detail: LocalizedStringKey
     let color: Color
     var active = false
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -121,14 +119,8 @@ private struct IntroCard: View {
         }
         .padding(22)
         .frame(maxWidth: .infinity, maxHeight: 220, alignment: .topLeading)
-        .modifier(IntroSurface(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased))
+        // Luz: content stays matte; glass is reserved for chrome.
+        .modifier(StudioSurface())
         .accessibilityElement(children: .combine)
     }
-}
-
-private struct IntroSurface: ViewModifier {
-    // Luz: content stays matte; glass is reserved for chrome.
-    let reduceTransparency: Bool
-    let increasedContrast: Bool
-    func body(content: Content) -> some View { content.modifier(StudioSurface()) }
 }

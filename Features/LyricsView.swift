@@ -54,13 +54,14 @@ struct LyricsView: View {
         }
         .tint(.mint)
         .onAppear { if loadedSection != session.section.id { text = session.section.lyrics ?? ""; loadedSection = session.section.id } }
+        // 58: the rhyme sheet sits on a partial detent, so the system glass shows through; the
+        // full-height form paints its own graphite, so neither sets presentationBackground.
         .sheet(isPresented: $showRhymes) {
             RhymeHelperView(session: session, text: $text, total: fitTarget, close: { showRhymes = false })
-                .presentationDetents([.medium, .large]).presentationBackground(Color.panel)
+                .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $showForm) {
             LyricsFormView(session: session, initialText: allLyrics, close: { showForm = false })
-                .presentationBackground(Color.panel)
         }
     }
 

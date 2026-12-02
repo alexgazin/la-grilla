@@ -124,17 +124,19 @@ Run these cases on the identified installed 23 in the night theme, portrait and 
 
 These cases supplement the existing 30-minute P1/P2/P3, voice/model, USB/BLE MIDI and two-DAW gates below; they do not replace them. Use the [blank device receipt](newdevice-receipt-template.json) with evidence IDs and SHA-256 files; all current hardware outcomes remain Pending.
 
-## Minimum iOS 18 startup and compatibility
+## Minimum iOS 26 startup and compatibility
+
+Since build 58 the oldest supported system is iOS 26.0 (it was iOS 18 up to build 57).
 
 | Required evidence | Recorded result |
 | --- | --- |
-| Oldest supported available iPhone, exact iOS 18 build, installed signed candidate/version/source and installation method | Pending |
+| Oldest supported available iPhone, exact iOS 26 build, installed signed candidate/version/source and installation method | Pending |
 | Cold launch, relaunch after kill and opening a schema 7 project; console/crash/launch trace | Pending |
 | Demo Play/Jam/Mixer/clip editing/save/export and local Commands without Claude | Pending |
-| "Connect Claude" card without a key on iOS 18; no dyld missing-framework/symbol crash | Pending |
-| Current iOS 26 iPhone comparison; matching submitted source and build | Pending |
+| "Connect Claude" card without a key on iOS 26; no dyld missing-framework/symbol crash | Pending |
+| Newest available iOS iPhone comparison; matching submitted source and build | Pending |
 
-The arm64 weak-link audit is static evidence only. Record an actual installed launch on iOS 18; do not copy the unsigned archive audit into these fields. Keep the original legacy project and compare its compiled music after migration, save and reopen.
+The arm64 binary audit is static evidence only. Record an actual installed launch on iOS 26; do not copy the unsigned archive audit into these fields. Keep the original legacy project and compare its compiled music after migration, save and reopen.
 
 ## Human voice over the shared backing loop
 

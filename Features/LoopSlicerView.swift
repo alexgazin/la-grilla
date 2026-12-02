@@ -54,14 +54,16 @@ struct LoopSlicerView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { player?.stop(); dismiss() } }
             }
-            .safeAreaInset(edge: .bottom) {
+            // 58: the one lime action floats on a bar without its own fill.
+            .safeAreaBar(edge: .bottom) {
                 Button { place() } label: {
                     Text(String(format: NSLocalizedString("Put on pads 1–%lld", comment: "Loop slicer"), Int64(min(16, markers.frames.count))))
-                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .font(StudioTypography.action).foregroundStyle(Color.ink)
+                        .frame(maxWidth: .infinity, minHeight: StudioMetrics.actionHeight)
                 }
-                .buttonStyle(StudioActionStyle(color: .drums))
+                .buttonStyle(.glassProminent).tint(Color.mint)
                 .disabled(samples.isEmpty || working)
-                .padding(16).background(Color.ink)
+                .padding(.horizontal, 16).padding(.bottom, 8)
                 .accessibilityIdentifier("slicer.apply")
             }
         }

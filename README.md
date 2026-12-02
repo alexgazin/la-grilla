@@ -8,7 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/alexgazin/la-grilla/actions/workflows/ios.yml?query=branch%3Amain"><img src="https://github.com/alexgazin/la-grilla/actions/workflows/ios.yml/badge.svg?branch=main" alt="Проверки iOS на main"></a><br>
-  iOS 18+ · SwiftUI · нативный звук · RU / EN · без аккаунта
+  iOS 26+ · SwiftUI · нативный звук · RU / EN · без аккаунта
 </p>
 
 <p align="center"><a href="#экраны">Экраны</a> · <a href="#возможности">Возможности</a> · <a href="#попробовать-на-iphone">На iPhone</a> · <a href="docs/release/CURRENT.md">Текущий статус</a> · <a href="ROADMAP.md">Роадмап</a></p>

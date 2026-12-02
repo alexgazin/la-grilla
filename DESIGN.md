@@ -30,7 +30,7 @@ Light and increased-contrast values are explicit semantic variants, rather than 
 
 Use SF semantic text styles. Reserve monospaced numerals for bar/beat, BPM, note positions, gain and other changing musical values. Explicit small text stays at least 11 pt. Spacing follows 4/8/12/16/24/32 pt. Shared hit target is 44 pt; primary action height is 48 pt. Controls use radius 12, panels 18 and navigation 22, with deliberate exceptions for instrument faces. Do not put every line of content inside another card.
 
-Surfaces have a readable fill, a restrained edge and occasional top seam. Dense musical planes stay opaque. Navigation may use native material, with a solid Reduce Transparency fallback and a stronger increased-contrast edge. No effect should make text, playhead or note boundaries harder to see.
+Surfaces have a readable fill, a restrained edge and occasional top seam. Dense musical planes stay opaque. Since build 58 the minimum system is iOS 26, and only the floating control layer uses Liquid Glass: the studio header and console, floating panels, sheet action bars and partial-height sheets. Content stays matte graphite, and instruments carry no glass above or below them. The system adapts glass itself: Reduce Transparency makes it frostier and Increase Contrast adds a strong edge, so there is no second hand-made fallback. Jam and Perform keep solid chrome. Text on glass uses hierarchical styles. No effect should make text, playhead or note boundaries harder to see. The plan is [BUILD58_LIQUID_GLASS](docs/plan/BUILD58_LIQUID_GLASS.md).
 
 ## Screen and action contract
 
@@ -49,7 +49,7 @@ Surfaces have a readable fill, a restrained edge and occasional top seam. Dense 
 - Audio scheduling and held state are immediate. Frequent instrument actions need no custom animation.
 - A held note, resize handle, fader or other direct manipulation follows input without a spring. Release may settle in about 120 ms; infrequent selection can use about 180 ms and a panel about 320 ms with no overshoot. Prefer the existing native sheet transition.
 - Changing state can interrupt the previous transition. No delayed enablement, moving target or broad animation attached to the whole grid.
-- Reduce Motion removes spatial flourishes; all final states and actions remain. Reduce Transparency supplies solid chrome. Increased Contrast strengthens necessary boundaries.
+- Reduce Motion removes spatial flourishes; all final states and actions remain. Reduce Transparency frosts the system glass, and real-time screens stay solid. Increased Contrast strengthens necessary boundaries.
 - Real meters and the engine playhead can move during playback. Stop, background, cancellation and disappearance must stop optional decorative work. No perpetual background shader was introduced.
 
 ## Source research and interpretation

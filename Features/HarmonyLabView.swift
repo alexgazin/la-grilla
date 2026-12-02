@@ -45,7 +45,8 @@ struct HarmonyLabView:View {
                     }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("harmony.arpeggiate")
                 }.padding(18)
             }.accessibilityIdentifier("harmony.options-scroll").background(Color.ink).navigationTitle("Harmony lab").navigationBarTitleDisplayMode(.inline)
-            .safeAreaInset(edge:.bottom){actionDock}
+            // 58: the dock is a floating bar; the scroll edge effect keeps it readable, only its buttons are glass.
+            .safeAreaBar(edge:.bottom){actionDock}
             .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}}}
         }.tint(.harmony).onAppear{if let index=ProcessInfo.processInfo.arguments.firstIndex(of:"--screen"),ProcessInfo.processInfo.arguments.count>index+1,ProcessInfo.processInfo.arguments[index+1]=="harmony-proposal"{generate()}}.onDisappear{session.endHarmonyPreview()}
     }
@@ -94,16 +95,39 @@ struct HarmonyLabView:View {
         VStack(spacing:8){
             if let proposal {
                 HStack(spacing:8){
-                    Button{previewB=false;session.previewHarmony(session.project,section:session.section)}label:{Label("A · Original",systemImage:"speaker.wave.2")}.buttonStyle(StudioActionStyle(color:.harmony,prominent:session.harmonyPreview && !previewB)).accessibilityIdentifier("harmony.a")
-                    Button{previewB=true;session.previewHarmony(proposal.candidate,section:session.section)}label:{Label("B · Proposal",systemImage:"speaker.wave.2.fill")}.buttonStyle(StudioActionStyle(color:.harmony,prominent:session.harmonyPreview && previewB)).accessibilityIdentifier("harmony.b")
-                    if session.harmonyPreview{IconButton(symbol:"stop.fill",label:"Stop preview",color:.harmony){session.endHarmonyPreview()}}
+                    glassPreview(active:session.harmonyPreview && !previewB,id:"harmony.a",action:{previewB=false;session.previewHarmony(session.project,section:session.section)}){
+                        Label("A · Original",systemImage:session.harmonyPreview && !previewB ? "speaker.wave.2.fill":"speaker.wave.2")
+                    }
+                    glassPreview(active:session.harmonyPreview && previewB,id:"harmony.b",action:{previewB=true;session.previewHarmony(proposal.candidate,section:session.section)}){
+                        Label("B · Proposal",systemImage:session.harmonyPreview && previewB ? "speaker.wave.2.fill":"speaker.wave.2")
+                    }
+                    if session.harmonyPreview{stopPreviewButton}
                 }
-                Text("Harmony + root bass · one Undo").font(.caption2).foregroundStyle(Color.muted)
-                Button{apply(proposal)}label:{Text(String(format:NSLocalizedString("Apply to %@",comment:"Apply harmony to section"),session.section.name))}.buttonStyle(StudioActionStyle()).accessibilityIdentifier("harmony.apply")
+                Text("Harmony + root bass · one Undo").font(.caption2).foregroundStyle(.secondary)
+                glassPrimary(id:"harmony.apply",action:{apply(proposal)}){Text(String(format:NSLocalizedString("Apply to %@",comment:"Apply harmony to section"),session.section.name))}
             }else{
-                Button{generate()}label:{Label("Generate proposal",systemImage:"sparkles")}.buttonStyle(StudioActionStyle()).accessibilityIdentifier("harmony.generate")
+                glassPrimary(id:"harmony.generate",action:{generate()}){Label("Generate proposal",systemImage:"sparkles")}
             }
-        }.padding(.horizontal,18).padding(.top,10).padding(.bottom,8).background(Color.ink).overlay(alignment:.top){Rectangle().fill(Color.outline.opacity(0.6)).frame(height:0.5)}
+        }.padding(.horizontal,18).padding(.top,10).padding(.bottom,8)
+    }
+    /// The one lime action on the dock: Generate, then Apply.
+    private func glassPrimary<Content:View>(id:String,action:@escaping ()->Void,@ViewBuilder label:()->Content)->some View {
+        Button(action:action){
+            label().font(StudioTypography.action).foregroundStyle(Color.ink).frame(maxWidth:.infinity,minHeight:StudioMetrics.actionHeight)
+        }.buttonStyle(.glassProminent).tint(Color.mint).accessibilityIdentifier(id)
+    }
+    /// A or B: regular glass; the version that is playing gets a filled symbol, harmony ink and the selected trait.
+    private func glassPreview<Content:View>(active:Bool,id:String,action:@escaping ()->Void,@ViewBuilder label:()->Content)->some View {
+        Button(action:action){
+            label().font(StudioTypography.action).contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(active ? AnyShapeStyle(Color.harmony):AnyShapeStyle(.primary))
+                .frame(maxWidth:.infinity,minHeight:StudioMetrics.hitTarget)
+        }.buttonStyle(.glass).accessibilityAddTraits(active ? .isSelected:[]).accessibilityIdentifier(id)
+    }
+    private var stopPreviewButton:some View {
+        Button{session.endHarmonyPreview()}label:{
+            Image(systemName:"stop.fill").font(StudioTypography.icon).foregroundStyle(.primary).frame(width:StudioMetrics.hitTarget,height:StudioMetrics.hitTarget)
+        }.buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("Stop preview")
     }
     func description(_ style:HarmonyStyle)->LocalizedStringKey {
         switch style{case .voiceLeading:"Keep the harmony; reduce movement between voices.";case .gentle:"Add warm sevenths with a comfortable register.";case .expressive:"Explore ninths and thirteenths with closer voices.";case .reharmonize:"Try borrowed minor IV and tritone dominant substitutions."}

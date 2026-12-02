@@ -113,6 +113,32 @@ for path in ui_paths+runtime_paths:
         key=json.loads('"'+key+'"')
         if key not in catalogs['ru']:missing.add(key)
 assert not missing,'Missing localization keys: '+repr(sorted(missing))
+# 58 · Liquid Glass (docs/plan/BUILD58_LIQUID_GLASS.md §2, §9). Glass is the floating control layer only:
+# never on real-time screens or instruments, never Clear, never a custom sheet corner, at most six shapes a file,
+# and a sheet on a partial detent shows the system glass instead of its own presentationBackground.
+realtime={'JamView.swift','PerformView.swift','PadTouchSurface.swift','JamScaleSurface.swift','BeatMachineView.swift','PianoRollView.swift','MixerView.swift'}
+glass_api=re.compile(r'glassEffect|GlassEffectContainer|\bGlass\.|\.glass\b|\.glassProminent\b|luzGlass|luzFloatingAction')
+clear_glass=re.compile(r'Glass\.clear|\.glass\(\s*\.clear|glassEffect\(\s*\.clear')
+partial_detent=re.compile(r'presentationDetents\(\s*\[[^\]]*(?:\.medium|\.height\(|\.fraction\()')
+# Files groups B and C of 58-LG still migrate. Each entry is skipped while it still violates its rule;
+# once it no longer does, the audit asks for the entry to be removed.
+pending_glass={('StudioView.swift','presentationCornerRadius'),('AIComponents.swift','presentationBackground')}
+glass_issues=[];still_pending=set()
+for path in ui_paths:
+    code=re.sub(r'//[^\n]*','',path.read_text())
+    found=[]
+    if path.name in realtime and glass_api.search(code):found.append(('realtime','no Liquid Glass on a real-time screen or instrument'))
+    if 'presentationCornerRadius' in code:found.append(('presentationCornerRadius','presentationCornerRadius breaks concentric sheet corners'))
+    if partial_detent.search(code) and 'presentationBackground(' in code:found.append(('presentationBackground','a partial-detent sheet shows system glass, not presentationBackground'))
+    if clear_glass.search(code):found.append(('clear','Clear glass needs a media backdrop the app does not have'))
+    shapes=len(re.findall(r'\bglassEffect\(|\bluzGlass\(',code))
+    if shapes>6:found.append(('budget',f'{shapes} glass shapes; the budget is six a file'))
+    for rule,message in found:
+        if (path.name,rule) in pending_glass:still_pending.add((path.name,rule))
+        else:glass_issues.append(f'{path.name}: {message}')
+assert not glass_issues,'Liquid Glass rules: '+'; '.join(sorted(glass_issues))
+for name,rule in sorted(pending_glass-still_pending):
+    print(f'Notice: {name} now passes the {rule} rule; remove it from pending_glass in scripts/audit_presentation.py.')
 def luminance(hex_value):
     values=[int(hex_value[i:i+2],16)/255 for i in (0,2,4)]
     linear=[v/12.92 if v<=0.04045 else ((v+0.055)/1.055)**2.4 for v in values]
@@ -130,4 +156,4 @@ icon=root/'Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png'
 data=icon.read_bytes();assert data[:8]==b'\x89PNG\r\n\x1a\n'
 width,height,depth,color=struct.unpack('>IIBB',data[16:26])
 assert (width,height,depth,color)==(1024,1024,8,2),'App Store icon must be opaque RGB 1024×1024'
-print(f'Presentation audit passed: {len(catalogs["ru"])} EN/RU keys, placeholder parity, 11pt font floor, AA contrast tokens and opaque 1024px icon.')
+print(f'Presentation audit passed: {len(catalogs["ru"])} EN/RU keys, placeholder parity, 11pt font floor, Liquid Glass rules ({len(still_pending)} pending), AA contrast tokens and opaque 1024px icon.')

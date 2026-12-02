@@ -1,45 +1,39 @@
 # La Grilla development
 
-Native iPhone studio: iOS 18+, Swift 6, SwiftUI, AVAudioEngine and a C++17 render kernel. The [archived product specification](PRODUCT_SPECIFICATION.md) and [DESIGN_PROMPT](../DESIGN_PROMPT.txt) preserve the original requirements; the [README](../README.md) presents the current app, and delivery plans are in [ROADMAP](../ROADMAP.md), with historical source-scoped evidence in [release QA](RELEASE_QA.md). The single current candidate/source/verification summary is [CURRENT](release/CURRENT.md). Signing and publishing are described in [release procedure](release/RELEASE.md).
+Native iPhone studio: iOS 26+, Swift 6, SwiftUI, AVAudioEngine and a C++17 render kernel. The [archived product specification](PRODUCT_SPECIFICATION.md) and [DESIGN_PROMPT](../DESIGN_PROMPT.txt) preserve the original requirements; the [README](../README.md) presents the current app, and delivery plans are in [ROADMAP](../ROADMAP.md), with historical source-scoped evidence in [release QA](RELEASE_QA.md). The single current candidate/source/verification summary is [CURRENT](release/CURRENT.md). Signing and publishing are described in [release procedure](release/RELEASE.md).
 
 
 ## Run on your own iPhone
 
 Use **Xcode 26.3 or newer** for the complete feature set and release workflow;
-the iPhone can run **iOS 18 or newer**. Local development builds are also checked
-with Xcode **16.4** and **26.0.1**. The Xcode version must support the OS installed
-on the connected phone; source compatibility does not establish device pairing.
+the iPhone must run **iOS 26 or newer** (build 58 raised the minimum from iOS 18).
+Local development builds are also checked with Xcode **26.0.1**. The Xcode version
+must support the OS installed on the connected phone; source compatibility does not
+establish device pairing.
 
 ### Xcode compatibility
 
 | Toolchain | Recorded build scope |
 | --- | --- |
 | Xcode 26.3 | Complete iPhone Debug build and optimized Release archive, including resources and binary audits. This remains the release CI baseline. |
-| Xcode 26.0.1 / SDK 26.0 | Complete unsigned iPhone Debug app, including all resources. |
-| Xcode 16.4 / SDK 18.5 | Complete unsigned iPhone Debug app, including all resources. Uses the existing StudioSurface fallback. |
-| Xcode 16.2 / Swift 6.0.3 / SDK 18.2 — historical probe | Earlier scoped checks compiled/linked the actual Swift/C++ target with the asset catalog and launch storyboard omitted. That historical PASS does **not** validate packaging, icons, launch resources or installation, and is no longer a default matrix row. |
+| Xcode 26.0.1 / SDK 26.0 | Complete unsigned iPhone Debug app, including all resources. The oldest Xcode that can build an iOS 26 app. |
 
-The current default [compatibility workflow](../.github/workflows/xcode-compatibility.yml)
-builds complete apps with all resources on **16.4 / 26.0.1**. After the earlier
-16.2 scoped PASS, [main run 43836782541](https://github.com/alexgazin/la-grilla/actions/runs/43836782541)
-failed because the hosted image could not supply a generic iOS destination:
-`iOS 18.2 is not installed`. Source `01fb8b7` adds an optional manual
-`legacy_xcode_16_2` input: it installs and verifies the iOS 18.2 runtime, then
-attempts a **full-resource** 16.2 build. This new optional path has not yet been
-executed; it does not inherit acceptance from the historical source-only check.
-
-The older SDK build retains local Commands, Claude features, audio and editing.
-Current SDK builds retain their existing Glass and
-Reduce Transparency behavior. Compatibility builds publish logs, not installable
-IPAs, and do not replace current-SDK distribution checks. The original failed
-16.2 resource attempts and successful scoped checks are recorded in the
+The [compatibility workflow](../.github/workflows/xcode-compatibility.yml) builds
+complete apps with all resources on **26.0.1 / 26.3**. Its optional manual
+`minimum_runtime` input also installs the iOS 26.0 platform and confirms that it is
+available. Xcode 16.x can no longer build the app: the deployment target is iOS 26.0,
+and the Xcode 16.4 job and the optional Xcode 16.2 / iOS 18.2 path were removed in
+build 58. Their historical results stay in the
 [implementation log](IMPLEMENTATION_LOG.md).
+
+Compatibility builds publish logs, not installable IPAs, and do not replace
+current-SDK distribution checks.
 
 ### Install and run
 
 1. Pull the latest `main` and open the committed `LaGrilla.xcodeproj` in Xcode. Select the **LaGrilla** scheme and app target.
 2. In **Xcode → Settings → Accounts**, add your Apple ID. In the app target's **Signing & Capabilities**, enable **Automatically manage signing** and select your own **Team**.
-3. Connect an iPhone running **iOS 18 or later** by USB. Complete pairing and **Trust** prompts; enable **Settings → Privacy & Security → Developer Mode** on the iPhone if Xcode requests it.
+3. Connect an iPhone running **iOS 26 or later** by USB. Complete pairing and **Trust** prompts; enable **Settings → Privacy & Security → Developer Mode** on the iPhone if Xcode requests it.
 4. Select that iPhone as the run destination and press **Run**. Xcode builds and signs a local development app. If Xcode says the bundle identifier is unavailable for your team, use a unique identifier for your local build.
 
 A free **Personal Team** can support local development installation; its provisioning normally expires after seven days and can be renewed by running from Xcode again. App Store/TestFlight distribution uses the owner's distribution certificate and provisioning profile. The unsigned CI device archive is evidence of compilation, **not an installable IPA**. Actual installed-device results belong in [device acceptance](release/DEVICE_ACCEPTANCE.md); opening the project does not fill those pending fields.

@@ -74,7 +74,7 @@ struct PadSampleLibraryView: View {
                     Section("All factory kits") {
                         ForEach(FactoryDrumKit.allCases, id: \.self) { kit in
                             DisclosureGroup {
-                                ForEach(Compiler.padNames.indices, id: \.self) { factoryRow(FactoryOneShot(kit: kit, pad: $0)) }
+                                ForEach(Compiler.padNames.indices, id: \.self) { index in factoryRow(FactoryOneShot(kit: kit, pad: index)) }
                             } label: {
                                 Text(verbatim: DrumSamplePreparation.factoryName(kit, pad: 0).components(separatedBy: " · ").first ?? kit.rawValue)
                                     .font(.headline).foregroundStyle(Color.studioText)
@@ -91,10 +91,11 @@ struct PadSampleLibraryView: View {
             .navigationTitle("Sample library").navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search, prompt: "Search samples")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
-            .safeAreaInset(edge: .bottom) {
+            // 58: the pad name rides a floating bar; the scroll edge effect replaces the solid strip.
+            .safeAreaBar(edge: .bottom) {
                 Text(LocalizedStringKey(Compiler.padNames[pad]))
                     .font(.caption.weight(.semibold)).foregroundStyle(Color.drums)
-                    .frame(maxWidth: .infinity).padding(12).background(Color.ink)
+                    .frame(maxWidth: .infinity).padding(12)
             }
         }
         .tint(.drums)
