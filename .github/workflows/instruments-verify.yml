@@ -42,7 +42,8 @@ jobs:
             -I Packages/MusicDomain/Sources/AudioDSP/include Tests/instrument_contract_test.cpp \
             Packages/MusicDomain/Sources/AudioDSP/GrillaKernel.cpp Packages/MusicDomain/Sources/AudioDSP/MIDIHub.cpp \
             Packages/MusicDomain/Sources/AudioDSP/StreamEngine.cpp Packages/MusicDomain/Sources/AudioDSP/TakeFile.cpp \
-            Packages/MusicDomain/Sources/AudioDSP/AssetHash.cpp -o "$RUNNER_TEMP/instrument_contract"
+            Packages/MusicDomain/Sources/AudioDSP/AssetHash.cpp Packages/MusicDomain/Sources/AudioDSP/HostedInstruments.cpp \
+            Packages/MusicDomain/Sources/AudioDSP/Master2.cpp -o "$RUNNER_TEMP/instrument_contract"
           "$RUNNER_TEMP/instrument_contract"
       - name: Verify the committed library (no sources needed)
         run: python3 scripts/instruments/build.py verify --render

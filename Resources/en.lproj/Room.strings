@@ -1,0 +1,138 @@
+/* 61 · Room: the room nearby — intro and local network, create and join, the code, the room strip, participants,
+   presence, shared transport, where the song plays, gentle conflicts, reconnect and merge, leaving, privacy, the room
+   panel (BUILD61_DESIGN §2, the room rows of §6–§7). Group J owns the table.
+   Keys are the English text (Localizable.strings is frozen since 60). Names, codes, sizes and counts from the design's
+   examples are %@: the app formats them. */
+
+/* §2.1 Entries */
+"Play together nearby" = "Play together nearby";
+"Invite to a room" = "Invite to a room";
+"Room nearby" = "Room nearby";
+
+/* §2.2 Intro and the local network */
+"Write together, side by side" = "Write together, side by side";
+"Up to four iPhones and iPads in one room edit one song: chords, beat, melody, lyrics." = "Up to four iPhones and iPads in one room edit one song: chords, beat, melody, lyrics.";
+"Shared Play and tempo: everyone hears the same bar." = "Shared Play and tempo: everyone hears the same bar.";
+"No internet, no accounts: devices talk directly, encrypted." = "No internet, no accounts: devices talk directly, encrypted.";
+"First, iOS will ask about the local network" = "First, iOS will ask about the local network";
+"That's how La Grilla finds devices near you on your Wi-Fi or directly. Tap Allow in the iOS prompt. Nothing goes to the internet." = "That's how La Grilla finds devices near you on your Wi-Fi or directly. Tap Allow in the iOS prompt. Nothing goes to the internet.";
+"Continue" = "Continue";
+"Not now" = "Not now";
+"No local network access" = "No local network access";
+"Turn it on: Settings › Privacy & Security › Local Network › La Grilla." = "Turn it on: Settings › Privacy & Security › Local Network › La Grilla.";
+"Open Settings" = "Open Settings";
+"Check again" = "Check again";
+
+/* §2.3 Create or join */
+"Done" = "Done";
+"What name should the room show?" = "What name should the room show?";
+"Musician" = "Musician";
+"Song: “%@” ›" = "Song: “%@” ›";
+"%@ with sounds · guests get a copy" = "%@ with sounds · guests get a copy";
+"Open a room" = "Open a room";
+"Nearby" = "Nearby";
+"%@'s room" = "%@'s room";
+"%@ · %@ of %@" = "%@ · %@ of %@";
+"Join" = "Join";
+"%@ of %@ · full" = "%@ of %@ · full";
+"closed to new people" = "closed to new people";
+"No one nearby yet" = "No one nearby yet";
+"Ask a friend to open Room nearby on their iPhone. Wi-Fi and Bluetooth must be on; a router isn't needed." = "Ask a friend to open Room nearby on their iPhone. Wi-Fi and Bluetooth must be on; a router isn't needed.";
+"Or point your iPhone camera at the QR code on the host's screen." = "Or point your iPhone camera at the QR code on the host's screen.";
+
+/* §2.4 Joining: the code and admission */
+"Join %@'s room? “%@” · %@" = "Join %@'s room? “%@” · %@";
+"Waiting for %@ to let you in" = "Waiting for %@ to let you in";
+"%@ sees the same code" = "%@ sees the same code";
+"Cancel" = "Cancel";
+"Getting the song · %@ of %@" = "Getting the song · %@ of %@";
+"%@ (%@'s room)" = "%@ (%@'s room)";
+"%@ wants to join · code %@" = "%@ wants to join · code %@";
+"Let in" = "Let in";
+"Decline" = "Decline";
+"%@ didn't let you in." = "%@ didn't let you in.";
+"Show QR code" = "Show QR code";
+"Point an iPhone camera at it; La Grilla opens" = "Point an iPhone camera at it; La Grilla opens";
+"%@ joined with the QR code" = "%@ joined with the QR code";
+
+/* §2.5 The room strip */
+"together" = "together";
+"catching up…" = "catching up…";
+"weak connection" = "weak connection";
+"offline · retrying" = "offline · retrying";
+"▶ %@" = "▶ %@";
+"%@'s room, %@ participants, %@. Open the room panel" = "%@'s room, %@ participants, %@. Open the room panel";
+
+/* §2.6–§2.7 Participants and presence */
+"you" = "you";
+"host" = "host";
+"editing chords · %@" = "editing chords · %@";
+"in Piano Roll · %@" = "in Piano Roll · %@";
+"listening" = "listening";
+"%@ is editing bars %@–%@" = "%@ is editing bars %@–%@";
+"Participants" = "Participants";
+
+/* §2.8 Shared transport and tempo */
+"Only I control the transport" = "Only I control the transport";
+"%@ controls the transport" = "%@ controls the transport";
+"%@: %@ BPM" = "%@: %@ BPM";
+"Undo undoes only your own changes." = "Undo undoes only your own changes.";
+"Couldn't undo: %@ has already changed that spot." = "Couldn't undo: %@ has already changed that spot.";
+
+/* §2.9 Where the song plays */
+"Where the song plays" = "Where the song plays";
+"Everywhere" = "Everywhere";
+"Host only" = "Host only";
+"Everywhere: each device plays the song." = "Everywhere: each device plays the song.";
+"Host only: handy when the host is on a speaker." = "Host only: handy when the host is on a speaker.";
+"Mute on my device" = "Mute on my device";
+"Stems stay on the host. Send them to guests · %@? Share only if you have the rights." = "Stems stay on the host. Send them to guests · %@? Share only if you have the rights.";
+"Send" = "Send";
+"audio on host's device" = "audio on host's device";
+
+/* §2.10 Gentle conflicts */
+"%@ changed this chord a moment earlier — now %@." = "%@ changed this chord a moment earlier — now %@.";
+"Bring mine back · %@" = "Bring mine back · %@";
+"%@ deleted this clip. Your edits in it are saved in Versions." = "%@ deleted this clip. Your edits in it are saved in Versions.";
+"Show" = "Show";
+"This part is no longer in the room. Close the editor; your notes are saved in Versions." = "This part is no longer in the room. Close the editor; your notes are saved in Versions.";
+
+/* §2.11 Reconnect and merge */
+"Lost the room. Keep editing; your changes go back to the room on their own." = "Lost the room. Keep editing; your changes go back to the room on their own.";
+"Mine before merge" = "Mine before merge";
+"You're back in the room. Your %@ changes were added. %@ spot was changed by both, the tempo: the room's %@ BPM stays; your %@ is in Versions." = "You're back in the room. Your %@ changes were added. %@ spot was changed by both, the tempo: the room's %@ BPM stays; your %@ is in Versions.";
+"Show my version" = "Show my version";
+"Got it" = "Got it";
+"You're back in the room · %@ changes added" = "You're back in the room · %@ changes added";
+"The room is closed. Your copy “%@” is saved with all your changes." = "The room is closed. Your copy “%@” is saved with all your changes.";
+"%@ left La Grilla; the room is waiting" = "%@ left La Grilla; the room is waiting";
+
+/* §2.12 Leaving and closing */
+"Leave the room" = "Leave the room";
+"Leave? You keep a copy, “%@”. You can come back while the room is open." = "Leave? You keep a copy, “%@”. You can come back while the room is open.";
+"Leave" = "Leave";
+"Close the room" = "Close the room";
+"Close the room for everyone? Everyone keeps a copy." = "Close the room for everyone? Everyone keeps a copy.";
+"Close" = "Close";
+"Remove from the room" = "Remove from the room";
+"%@ removed you from the room. You keep a copy of the song." = "%@ removed you from the room. You keep a copy of the song.";
+
+/* §2.13 Privacy */
+"Only this room: devices connect directly, with no internet or accounts. Only participants get the notes, edits and sounds. The connection is encrypted with a key from the code." = "Only this room: devices connect directly, with no internet or accounts. Only participants get the notes, edits and sounds. The connection is encrypted with a key from the code.";
+"In a room, Claude runs from the device of whoever asked and gets only notes and chords." = "In a room, Claude runs from the device of whoever asked and gets only notes and chords.";
+
+/* §2.14 The room panel */
+"Room panel" = "Room panel";
+"%@ of %@ · %@" = "%@ of %@ · %@";
+"or let them open Room nearby on their iPhone" = "or let them open Room nearby on their iPhone";
+"Let new people in" = "Let new people in";
+
+/* §2.15 States */
+"%@ has a different La Grilla version. Update to the same build." = "%@ has a different La Grilla version. Update to the same build.";
+"The room's song needs %@. %@ is free." = "The room's song needs %@. %@ is free.";
+"Turn on Wi-Fi and Bluetooth so devices can find each other." = "Turn on Wi-Fi and Bluetooth so devices can find each other.";
+
+/* §6 What's New 61 (room row), §7 Settings */
+"A room nearby" = "A room nearby";
+"Write together on iPhones side by side, with no internet or accounts." = "Write together on iPhones side by side, with no internet or accounts.";
+"Name in rooms" = "Name in rooms";

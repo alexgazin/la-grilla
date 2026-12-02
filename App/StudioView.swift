@@ -47,6 +47,7 @@ struct StudioView: View {
                 if landscape{compactHeader}
                 else{header.disabled(recordLocked).opacity(recordLocked ? 0.45:1)}
                 tourCard
+                RoomStrip(session:session)   // 61 · J: the room strip under the header (empty without a room)
             }
         }.modifier(StudioChrome(solid:solidChrome,edge:.top))
     }
@@ -70,6 +71,11 @@ struct StudioView: View {
         // 59: instruments getting ready, light versions, instruments not installed here (group D).
         LibraryNotices(session:session)
         HandsFreeNotices(session:session).padding(.horizontal,8) // 60 · G: hands-free intro and "headphones only", once a session
+        // 61: a minimized separation (T), plug-ins missing, crashed or overloaded (U), the room offline or waiting (J);
+        // each is empty until its group fills it.
+        StemsProgressNotice(session:session)
+        PluginNotices(session:session)
+        RoomNotices(session:session)
     }
     /// The studio with its notices, companions and toast (split from `body` for the type checker).
     /// Each floating bar holds its own GlassEffectContainer (see `topBar`, `bottomBar`, `trailingBar`).
@@ -109,7 +115,9 @@ struct StudioView: View {
         }
     }
     var body: some View {
-        stage
+        // 61 · I: `TabletLayout.decide` picks the tablet shell on iPad windows from 700 pt; every iPhone and narrow
+        // iPad window renders `stage`, today's view tree, unchanged.
+        TabletRoot(session:session){stage}
         .modifier(StudioTourAndPrewarm(session:session,prewarm:$prewarm,reduceMotion:reduceMotion))
         // 60: the low-latency mode follows Jam, Perform and recording (group L); off unless switched on.
         .task{LowLatencyController.shared.attach(session)}
@@ -142,7 +150,7 @@ struct StudioView: View {
             .modifier(SheetZoom(sheet:sheet,namespace:sheetZoom)).modifier(StudioQATypeSize())
             .scrollContentBackground(.hidden).tint(.mint).presentationDragIndicator(.visible)
             .luzSheet(sheet.luzSheetStyle)
-            .environment(\.luzSolidChrome,sheet == .perform)
+            .environment(\.luzSolidChrome,sheet == .perform || sheet == .karaoke)
     }
     @ViewBuilder private func sheetScreen(_ sheet:Session.Sheet)->some View {
         switch sheet {
@@ -209,6 +217,13 @@ struct StudioView: View {
         case .loops: LoopsSheet(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
+        // 61 · T: "Any song", the stems panel, chords and notes from a stem; P: karaoke (solid, like Perform); J: the room.
+        case .stems: StemsHomeView(session:session)
+        case .stemMix: StemMixSheet(session:session)
+        case .karaoke: KaraokeView(session:session)
+        case .stemNotes: StemNotesView(session:session)
+        case .room: RoomView(session:session)
+        case .roomPanel: RoomPanel(session:session)
         }
     }
     /// Grid, Jam and Mixer replace each other with a short cross-fade and settle (no blur:

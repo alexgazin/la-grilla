@@ -32,6 +32,9 @@ public struct AudioTrack: Codable, Equatable, Identifiable, Sendable {
     public var double: DoubleSettings?
     /// 60 · Voice 2.0 (group G): the vocoder or talkbox insert; nil = off.
     public var vocoder: VocoderSettings?
+    /// 61 · The stem this lane plays (source, model and kind; group T): the Grid label opens the stems panel. Nil = a
+    /// recorded track; makes the song schema 18.
+    public var stem: StemRef?
     public init(name: String) { self.name = String(name.prefix(40)) }
     /// 60: true when the track uses a build-60 field or holds more clips than a schema-16 track may
     /// (the song is then schema 17).
@@ -79,8 +82,11 @@ extension Project {
     /// 60: schema written by songs that use an audio-2.0 feature, so a build-59 app refuses them
     /// safely (as 54 did); every other song keeps 15 or 16 and writes no new key.
     public static let audio2SchemaVersion = 17
+    /// 61: schema written by songs that use a build-61 feature (stems, plug-in instruments, mastering 2.0, more than
+    /// 128 bars), so a build-60 app refuses them safely; every other song keeps 15, 16 or 17 and writes no 61 key.
+    public static let build61SchemaVersion = 18
     /// The newest schema this app reads.
-    public static let newestSchemaVersion = audio2SchemaVersion
+    public static let newestSchemaVersion = build61SchemaVersion
     public var hasAudioTracks: Bool { !(audioTracks ?? []).isEmpty }
     /// 60: a track field of build 60, a recording that is not a 54 mono Float32 take, sung-note data,
     /// more audio tracks, clips or recordings than a schema-16 song may hold, or an audio track in
@@ -92,10 +98,22 @@ extension Project {
             || assets.contains(where: \.isAudio2) || tracks.contains(where: \.usesAudio2)
             || (recentlyDeleted ?? []).contains { $0.audioTrack != nil }
     }
-    /// The schema this song must carry: 17 with audio 2.0, 16 with audio tracks, else the current one.
-    public var requiredSchemaVersion: Int {
-        usesAudio2 ? Project.audio2SchemaVersion : hasAudioTracks ? Project.audioSchemaVersion : Project.currentSchemaVersion
+    /// 61: a stem lane or recording, a plug-in instrument or its frozen sound, mastering 2.0, or a song longer than
+    /// the 128 bars of builds 38–60 (BUILD61 §3: `maximumSongBars` is 256; the old limit decides the schema).
+    public var uses61: Bool {
+        if mastering != nil || length > classicSongTickLimit { return true }
+        if tracks.contains(where: { $0.instrumentPlugin != nil || $0.pluginFreeze != nil }) { return true }
+        return (audioTracks ?? []).contains { $0.stem != nil } || (audioAssets ?? []).contains { $0.origin == .stem || $0.stem != nil }
     }
+    /// The schema this song must carry: 18 with a build-61 feature, 17 with audio 2.0, 16 with audio tracks, else the
+    /// current one.
+    public var requiredSchemaVersion: Int {
+        if uses61 { return Project.build61SchemaVersion }
+        return usesAudio2 ? Project.audio2SchemaVersion : hasAudioTracks ? Project.audioSchemaVersion : Project.currentSchemaVersion
+    }
+    /// 61 · Keeps the schema in step with the content after an edit that adds or removes a build-61 field (the same
+    /// rule as `AudioTrackEditing.normalize`, without touching the audio tracks).
+    public mutating func normalizeSchema() { schemaVersion = requiredSchemaVersion }
 }
 
 public enum AudioTrackError: Error, LocalizedError, Equatable {
@@ -215,8 +233,8 @@ public enum AudioTrackEditing {
     static func exactTicks(seconds: Double, bpm: Double) -> Double { seconds * bpm / 60 * Double(ppq) }
     static func exactSeconds(ticks: Double, bpm: Double) -> Double { ticks / Double(ppq) * 60 / bpm }
 
-    /// Keeps the schema in step with the content: 17 with audio 2.0, 16 with audio tracks, the
-    /// current one without.
+    /// Keeps the schema in step with the content: 18 with a build-61 feature, 17 with audio 2.0, 16 with audio
+    /// tracks, the current one without.
     public static func normalize(_ project: inout Project) {
         if project.audioTracks?.isEmpty == true { project.audioTracks = nil }
         project.schemaVersion = project.requiredSchemaVersion
@@ -345,13 +363,15 @@ public enum AudioTrackEditing {
         normalize(&project)
     }
 
-    /// Recordings that no audio clip, take group, melody (voice-to-MIDI source) or frozen
-    /// performance refers to are dropped, with their sung-note data.
+    /// Recordings that no audio clip, take group, melody (voice-to-MIDI source), frozen performance or (61) frozen
+    /// plug-in sound refers to are dropped, with their sung-note data.
     public static func removeUnusedTakes(_ project: inout Project) {
         var used = Set((project.audioTracks ?? []).flatMap { $0.clips.map(\.assetID) })
         for track in project.audioTracks ?? [] { for group in track.takeGroups ?? [] { used.formUnion(group.takes.map(\.assetID)) } }
         for track in project.tracks { for clip in track.clips { if let source = clip.sourceAssetID { used.insert(source) } } }
         for take in project.performanceTakes ?? [] { used.formUnion((take.source.audioAssets ?? []).map(\.id)) }
+        // 61: a frozen plug-in track keeps its rendered sound (group U).
+        for track in project.tracks { if let frozen = track.pluginFreeze { used.insert(frozen.assetID) } }
         project.audioAssets = project.audioAssets?.filter { used.contains($0.id) }
         if project.audioAssets?.isEmpty == true { project.audioAssets = nil }
         if project.voiceTakes != nil {
@@ -483,6 +503,8 @@ public enum AudioTrackEditing {
             guard !track.name.isEmpty, track.name.count <= 40, track.gain.isFinite, (-61...6).contains(track.gain), track.pan.isFinite, (-1...1).contains(track.pan),
                   track.clips.count <= clipLimit, Set(track.clips.map(\.id)).count == track.clips.count, track.color.map({ (0..<6).contains($0) }) ?? true else { throw MusicError.invalidProject }
             try validate60(track, in: project, assets: assets)
+            // 61: a stem lane names a stem of a set (group T resolves the file through the stem library).
+            try track.stem?.validate()
             if let bounce = track.bounce {
                 try bounce.plugin.validate()
                 guard bounce.plugin.kind == .instrument, project.tracks.contains(where: { $0.id == bounce.sourceTrack }) else { throw MusicError.invalidProject }

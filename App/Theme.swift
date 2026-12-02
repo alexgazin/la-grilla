@@ -549,6 +549,8 @@ extension Session.Sheet {
     var luzSheetStyle: LuzSheetStyle {
         switch self {
         case .backing, .studioMix, .bass, .commands, .continueIdea, .partVariants, .phraseBacking, .melodyWriter: .glass
+        // 61: the stems panel and the room panel open on a partial detent (design §0).
+        case .stemMix, .roomPanel: .glass
         default: .content
         }
     }

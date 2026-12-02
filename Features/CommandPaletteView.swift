@@ -75,7 +75,7 @@ struct CommandPaletteView: View {
         return Button { run(match) } label: {
             HStack(spacing: 12) {
                 Image(systemName: descriptor.symbol).frame(width: 28).foregroundStyle(index == 0 ? Color.mint : Color.muted).accessibilityHidden(true)
-                Text(LocalizedStringKey(descriptor.title)).font(.body.weight(index == 0 ? .semibold : .regular))
+                Text(LocalizedStringKey(descriptor.title), tableName: descriptor.table).font(.body.weight(index == 0 ? .semibold : .regular))
                 if let detail = detail(match.argument) {
                     Text(verbatim: detail).font(.body.monospacedDigit()).foregroundStyle(Color.mint)
                 }
@@ -120,7 +120,7 @@ struct QuickBar: View {
     private func action(_ id: CommandID, index: Int) -> some View {
         let descriptor = CommandCatalog.descriptor(id)
         return Button { session.run(id) } label: {
-            Label(LocalizedStringKey(descriptor.title), systemImage: descriptor.symbol)
+            Label { Text(LocalizedStringKey(descriptor.title), tableName: descriptor.table) } icon: { Image(systemName: descriptor.symbol) }
                 .font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 8)

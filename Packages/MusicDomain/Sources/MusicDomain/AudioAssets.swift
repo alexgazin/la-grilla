@@ -2,7 +2,9 @@ import Foundation
 import AudioDSP
 
 public struct AudioAssetRecord:Codable,Equatable,Identifiable,Sendable {
-    public enum Origin:String,Codable,Sendable{case microphone,syntheticFixture,plugin}
+    /// 61: `.stem` = a stem the iPhone separated (group T): its file lives in the stem library, not the project folder,
+    /// and portable files leave it out unless the musician includes stems.
+    public enum Origin:String,Codable,Sendable{case microphone,syntheticFixture,plugin,stem}
     public var origin:Origin;public var recordedAt:Date?;public var inputLatencySeconds:Double?;public var tempoBPM:Double?
     public var id:UUID
     public var sha256:String;public var byteCount:Int;public var sampleRate:Double;public var duration:Double
@@ -10,6 +12,8 @@ public struct AudioAssetRecord:Codable,Equatable,Identifiable,Sendable {
     public var channels:Int?
     /// 60: the sample format; nil = Float32 (54/59 CAF), `.pcm24` for build-60 takes.
     public var encoding:AudioEncoding?
+    /// 61: which stem a `.stem` record is (source sha256, model, kind); nil for every other record.
+    public var stem:StemRef?
     public var relativePath:String{"Assets/"+id.uuidString+".caf"}
     /// 60: a build-60 take (stereo, Int24 or long): it streams from disk and makes the song schema 17.
     public var isAudio2:Bool{channels != nil || encoding != nil}
@@ -20,15 +24,21 @@ public struct AudioAssetRecord:Codable,Equatable,Identifiable,Sendable {
     /// 60: build-60 takes: up to 10 minutes and 180 MB each (architect A1.1).
     public static let audio2MaximumDuration=600.25
     public static let audio2MaximumBytes=180_000_000
+    /// 61: a stem (Int16 stereo 48 kHz CAF): 10 minutes is 115 MB (architect A1.2).
+    public static let stemMaximumBytes=128_000_000
     public func validate()throws {
         guard recordedAt==nil || recordedAt!.timeIntervalSinceReferenceDate.isFinite,inputLatencySeconds==nil || (inputLatencySeconds!.isFinite && (0...2).contains(inputLatencySeconds!)),tempoBPM==nil || (tempoBPM!.isFinite && (40...240).contains(tempoBPM!))else{throw MusicError.invalidProject}
-        let maximumBytes=isAudio2 ? Self.audio2MaximumBytes:32_000_000,longest=isAudio2 ? Self.audio2MaximumDuration:Self.maximumDuration
+        let isStem=origin == .stem || stem != nil
+        let maximumBytes=isStem ? Self.stemMaximumBytes:isAudio2 ? Self.audio2MaximumBytes:32_000_000,longest=isAudio2 || isStem ? Self.audio2MaximumDuration:Self.maximumDuration
+        // 61: a stem record names its stem, and only a stem record does.
+        if isStem{guard origin == .stem,let stem else{throw MusicError.invalidProject};try stem.validate()}
         guard sha256.utf8.count==64,sha256.utf8.allSatisfy({(48...57).contains($0)||(97...102).contains($0)}),(64...maximumBytes).contains(byteCount),sampleRate.isFinite,[44100.0,48000.0].contains(sampleRate),duration.isFinite,(0.05...longest).contains(duration)else{throw MusicError.invalidProject}
         if let channels{guard (1...2).contains(channels)else{throw MusicError.invalidProject}}
     }
 }
 /// 60 · The sample format of a stored take (`AudioAssetRecord.encoding`).
-public enum AudioEncoding:String,Codable,CaseIterable,Sendable{case float32,pcm24}
+/// 61: `.pcm16` for stems (Int16 CAF, group T).
+public enum AudioEncoding:String,Codable,CaseIterable,Sendable{case float32,pcm24,pcm16}
 public enum AssetIntegrity {
     public static func sha256(_ data:Data)throws->String {
         guard data.count<=40_000_000 else{throw ExportError.archiveTooLarge}
@@ -91,9 +101,10 @@ public extension AssetIntegrity {
         var info = LGTakeInfo()
         guard lg_take_check(url.path, &info) == 1 else { throw ExportError.invalidArchive }
         let channels = record.channels ?? 1
-        let pcm24 = (record.encoding ?? .float32) == .pcm24
+        let encoding = record.encoding ?? .float32
+        let bits: Int32 = encoding == .pcm24 ? 24 : encoding == .pcm16 ? 16 : 32
         guard Double(info.rate) == record.sampleRate, Int(info.channels) == channels,
-              pcm24 ? (info.bits == 24 && info.isFloat == 0) : (info.bits == 32 && info.isFloat == 1),
+              info.bits == bits, (info.isFloat == 1) == (encoding == .float32),
               abs(Double(info.frames) / record.sampleRate - record.duration) < 0.1 else { throw ExportError.invalidArchive }
         guard try sha256(fileAt: url) == record.sha256 else { throw ExportError.invalidArchive }
     }
