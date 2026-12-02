@@ -6,6 +6,8 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     case tempo, key, transpose, addSection, duplicateSection, addMelody, deleteLastTake
     case grid, jam, mixer, notes, voice, assistant, harmony, palettes, sections, bass, perform
     case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scale, restyle, transitions, melodyWriter, phraseBacking, partVariants, rhythmTrainer, teacher, bandSheet, explainSong, mixWords, publishText, lyricsForm
+    /// 58 · The studio mix sheet, and the Backing sheet at the feel row.
+    case studioMix, backingFeel
 }
 
 /// What a command needs from the query.
@@ -172,6 +174,10 @@ public enum CommandCatalog {
               synonyms: ["title", "description", "hashtags", "caption", "name the song", "название", "описание", "хэштеги", "подпись", "придумай название"]),
         .init(id: .lyricsForm, title: "Song form from lyrics", symbol: "text.append", parameter: nil,
               synonyms: ["form from lyrics", "lyrics to song", "verse chorus from lyrics", "форма из текста", "песня из текста", "куплеты из текста", "по тексту"]),
+        .init(id: .studioMix, title: "Studio mix", symbol: "music.note.house", parameter: nil,
+              synonyms: ["studio mix", "studio sound", "like a studio", "glue", "polish the mix", "sound finished", "сведение как в студии", "как в студии", "студийный звук", "студийное сведение", "склейка", "сделать законченно"]),
+        .init(id: .backingFeel, title: "Human feel", symbol: "hand.raised", parameter: nil,
+              synonyms: ["human feel", "humanize", "feel", "swing it", "not on the grid", "loose timing", "исполнение", "живое исполнение песни", "гуманизация", "не по сетке", "живо", "по сетке"]),
         .init(id: .course, title: "Harmony course", symbol: "graduationcap", parameter: nil,
               synonyms: ["course", "lessons", "learn harmony", "theory", "assignment", "teacher", "курс", "уроки", "теория", "гармония", "задание", "учитель", "научиться"]),
         .init(id: .tuner, title: "Tuner", symbol: "tuningfork", parameter: nil,
