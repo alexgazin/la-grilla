@@ -58,11 +58,16 @@ final class Build58SoundUITests: XCTestCase {
     }
 
     /// 59: a family page of the instrument browser, from its home or from another family page.
+    /// The home is the only browser page with the search field. Its family grid is lazy (a tile exists
+    /// only near the screen) and keeps its scroll position, so look below first, then above.
     @MainActor private func openFamily(_ app: XCUIApplication, _ family: String) {
+        let search = app.searchFields.firstMatch
+        if !search.exists, app.navigationBars.buttons.count > 0 { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "The browser's home")
         let tile = app.buttons["sound-bank.family.\(family)"]
-        if !tile.exists, app.navigationBars.buttons.count > 0 { app.navigationBars.buttons.element(boundBy: 0).tap() }
-        XCTAssertTrue(tile.waitForExistence(timeout: 10), "The \(family) family")
-        reveal(tile, in: app)
+        for _ in 0..<8 where !(tile.exists && tile.isHittable) { app.swipeUp() }
+        for _ in 0..<8 where !(tile.exists && tile.isHittable) { app.swipeDown() }
+        XCTAssertTrue(tile.waitForExistence(timeout: 5), "The \(family) family")
         tile.tap()
     }
 

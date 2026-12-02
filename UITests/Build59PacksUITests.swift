@@ -47,6 +47,20 @@ final class Build59PacksUITests: XCTestCase {
         for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
     }
 
+    /// A button of a system dialog (action sheet or alert): by its identifier, else by its title, since
+    /// SwiftUI may not hand a dialog button its identifier. The row behind the dialog can carry the
+    /// same title or identifier (`packs.cellular.allow`, "Remove pack"), so take the one that is hittable.
+    @MainActor private func dialogButton(_ app: XCUIApplication, _ identifier: String, _ title: String, timeout: TimeInterval = 10) -> XCUIElement {
+        let byID = app.buttons.matching(NSPredicate(format: "identifier == %@", identifier))
+        let byTitle = app.buttons.matching(NSPredicate(format: "label == %@", title))
+        var found: XCUIElement?
+        _ = eventually(timeout) {
+            found = (byID.allElementsBoundByIndex + byTitle.allElementsBoundByIndex).last { button in button.exists && button.isHittable }
+            return found != nil
+        }
+        return found ?? byID.firstMatch
+    }
+
     @MainActor private func shoot(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
@@ -91,8 +105,8 @@ final class Build59PacksUITests: XCTestCase {
         reveal(remove, in: app)
         XCTAssertTrue(remove.exists)
         remove.tap()
-        let confirm = app.buttons["packs.remove.confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Remove asks first")
+        let confirm = dialogButton(app, "packs.remove.confirm", "Remove pack", timeout: 5)
+        XCTAssertTrue(confirm.exists, "Remove asks first")
         confirm.tap()
         XCTAssertTrue(app.buttons["packs.download.fixture"].waitForExistence(timeout: 10), "Removed: it can be downloaded again")
     }
@@ -148,10 +162,10 @@ final class Build59PacksUITests: XCTestCase {
     @MainActor func testNeedsStorage() {
         let app = launch(source: "fixture", fixture: "low-storage")
         startDownload(app)
-        let removeOthers = app.buttons["packs.storage.need"]
-        XCTAssertTrue(removeOthers.waitForExistence(timeout: 10), "The no-room dialog shows")
+        let removeOthers = dialogButton(app, "packs.storage.need", "Remove other packs")
+        XCTAssertTrue(removeOthers.exists, "The no-room dialog shows")
         shoot("59-packs-storage")
-        app.buttons["Cancel"].firstMatch.tap()
+        dialogButton(app, "packs.storage.cancel", "Cancel").tap()
         XCTAssertTrue(eventually { self.row(app).contains("Not enough space") }, row(app))
         XCTAssertTrue(app.buttons["packs.retry.fixture"].exists, "Check again")
     }
@@ -160,14 +174,14 @@ final class Build59PacksUITests: XCTestCase {
     @MainActor func testCellularPrompt() {
         let app = launch(source: "fixture", fixture: "cellular")
         startDownload(app)
-        let wait = app.buttons["packs.cellular.wait"]
-        XCTAssertTrue(wait.waitForExistence(timeout: 10), "The cellular dialog shows")
+        let wait = dialogButton(app, "packs.cellular.wait", "Wait for Wi-Fi")
+        XCTAssertTrue(wait.exists, "The cellular dialog shows")
         shoot("59-packs-cellular")
         wait.tap()
         XCTAssertTrue(eventually { self.row(app).contains("Waiting for Wi-Fi") }, row(app))
         app.buttons["packs.cellular.allow"].firstMatch.tap()
-        XCTAssertTrue(wait.waitForExistence(timeout: 10), "The row's button opens the dialog again")
-        app.buttons["Use cellular"].firstMatch.tap()
+        XCTAssertTrue(dialogButton(app, "packs.cellular.wait", "Wait for Wi-Fi").exists, "The row's button opens the dialog again")
+        dialogButton(app, "packs.cellular.allow.dialog", "Use cellular").tap()
         XCTAssertTrue(eventually(60) { self.row(app).contains("Downloaded") }, row(app))
     }
 
