@@ -31,6 +31,8 @@ struct TeacherPanel: View {
     @State private var report: TeacherReport?
     @State private var listening: Int?
     @State private var settings = ClaudeSettings.load()
+    /// Claude's price for the notes when it is connected; the rules alone are free.
+    @State private var checkCost: String?
 
     private var teacherLevel: TeacherLevel { TeacherLevel.level(level) }
     private var lesson: Lesson? {
@@ -42,33 +44,34 @@ struct TeacherPanel: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                 if session.project.harmonyAssignment != nil {
-                    Toggle("Check the assignment in this song", isOn: $useAssignment).tint(.mint).frame(minHeight: 44)
+                    Toggle("Check the assignment in this song", isOn: $useAssignment).tint(.mint).frame(minHeight: StudioMetrics.hitTarget)
                         .accessibilityIdentifier("teacher.assignment")
                 }
                 if !useAssignment { levelPicker; lessonPicker }
                 rulesList
-                checkButton
-                if request.phase == .working || isFailed {
+                AIRunControls(request: request, prefix: "teacher", makeIdentifier: "teacher.check", makeTitle: "Check my song", makeSymbol: "graduationcap",
+                              makeCost: checkCost, makeNote: canUseClaude ? "The rules are checked on this iPhone; Claude writes the notes." : nil,
+                              disabled: rules.isEmpty, make: { check() })
+                if request.phase == .working || request.isFailed {
                     AIResultPanel(session: session, request: request, offline: { runOffline() }, apply: { _ in false })
                 }
                 if request.phase == .ready, let report { TeacherReportCard(session: session, request: request, report: report, listening: $listening) }
             }
-            .padding(16)
+            .padding(StudioMetrics.standard)
         }
         .background(Color.ink)
         .aiConsent(request)
+        .onAppear { checkCost = canUseClaude ? AICost.estimate(TeacherTask.profile) : nil }
         .onDisappear { session.endHarmonyPreview() }
         .onChange(of: level) { _, _ in lessonID = nil; request.reset(); report = nil }
     }
 
-    private var isFailed: Bool { if case .failed = request.phase { return true }; return false }
-
     private var levelPicker: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
             SmallHeading(text: "LEVEL")
-            HStack(spacing: 6) {
+            HStack(spacing: StudioMetrics.tight) {
                 ForEach(TeacherLevel.all) { item in levelButton(item.number) }
             }
             Text(LocalizedStringKey(teacherLevel.title)).font(.subheadline.weight(.semibold))
@@ -116,18 +119,6 @@ struct TeacherPanel: View {
                     .accessibilityIdentifier("teacher.rule.\(index)")
             }
             if let hint = assignment?.hint ?? lesson?.hint { Text(LocalizedStringKey(hint)).font(.caption).foregroundStyle(Color.muted) }
-        }
-    }
-
-    private var checkButton: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Button { check() } label: {
-                Label("Check my song", systemImage: "graduationcap").frame(maxWidth: .infinity, minHeight: 48)
-            }
-            .buttonStyle(StudioActionStyle()).disabled(rules.isEmpty || request.isWorking)
-            .accessibilityIdentifier("teacher.check")
-            Text(LocalizedStringKey(canUseClaude ? "The rules are checked on this iPhone; Claude writes the notes." : "On this iPhone · free"))
-                .font(.caption).foregroundStyle(Color.muted)
         }
     }
 
@@ -232,21 +223,17 @@ private struct TeacherReportCard: View {
     }
 
     private var footer: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
             if let preview = request.preview {
-                if !preview.repairs.isEmpty {
-                    DisclosureGroup(String(format: NSLocalizedString("%d corrections to the answer", comment: "AI composer"), preview.repairs.count)) {
-                        ForEach(preview.repairs, id: \.self) { Text(verbatim: $0).font(.caption) }
-                    }.font(.caption).accessibilityIdentifier("ai.repairs")
-                }
-                Text(verbatim: preview.costLine).font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
+                WordsRepairs(repairs: preview.repairs)
+                WordsCostLine(text: preview.costLine)
             }
             HStack {
-                Button { session.endHarmonyPreview(); request.retry(newVariation: true) } label: { Label("Ask again", systemImage: "arrow.clockwise") }
-                    .frame(minHeight: 44).accessibilityIdentifier("ai.again")
-                Spacer()
-                Button("Close") { session.endHarmonyPreview(); request.reset() }.frame(minHeight: 44).accessibilityIdentifier("ai.discard")
-            }.font(.subheadline.weight(.semibold))
+                Button { session.endHarmonyPreview(); request.retry(newVariation: true) } label: { Label("Try again", systemImage: "arrow.clockwise") }
+                    .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.again")
+                Spacer(minLength: StudioMetrics.tight)
+                Button("Close") { session.endHarmonyPreview(); request.reset() }.frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.discard")
+            }.font(StudioTypography.action)
         }
     }
 
@@ -282,18 +269,21 @@ private struct TeacherHintRow: View {
     let apply: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
             Text(verbatim: title).font(.footnote.weight(.medium)).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 8) {
+            // Several suggestions sit side by side, so none of them shouts: both buttons are secondary.
+            HStack(spacing: StudioMetrics.tight) {
                 Button(action: listen) {
-                    Label(playing ? "Stop" : "Listen", systemImage: playing ? "stop.fill" : "play.fill").frame(maxWidth: .infinity, minHeight: 44)
+                    Label(LocalizedStringKey(playing ? "Stop" : "Listen"), systemImage: playing ? "stop.fill" : "play.fill")
+                        .frame(maxWidth: .infinity, minHeight: StudioMetrics.hitTarget)
                 }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("teacher.hint.\(index).listen")
                 Button(action: apply) {
-                    Label("Apply", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44)
-                }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("teacher.hint.\(index).apply")
+                    Label("Apply", systemImage: "checkmark")
+                }.buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("teacher.hint.\(index).apply")
             }
+            .font(StudioTypography.action)
         }
-        .padding(10)
-        .background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
+        .padding(StudioMetrics.compact)
+        .background(Color.ink, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
     }
 }

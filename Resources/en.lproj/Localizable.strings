@@ -3174,6 +3174,7 @@
 "Variant %@ had no usable notes and was left out." = "Variant %@ had no usable notes and was left out.";
 "Variant %@ had nothing for this lane and was left out." = "Variant %@ had nothing for this lane and was left out.";
 "Variant %@ kept · Undo brings the part back" = "Variant %@ kept · Undo brings the part back";
+"Variant %@ applied · Undo brings the part back" = "Variant %@ applied · Undo brings the part back";
 "Variant %@ would change music outside this part and was left out." = "Variant %@ would change music outside this part and was left out.";
 "Variant %@: unknown character \"%@\", shown as %@." = "Variant %@: unknown character \"%@\", shown as %@.";
 "Write in %@ · %@" = "Write in %@ · %@";
@@ -3199,8 +3200,8 @@
 "12/8 bell" = "12/8 bell";
 "Handpan groove A" = "Handpan groove A";
 "Handpan groove B" = "Handpan groove B";
-"Early" = "Early";
-"Late" = "Late";
+"Early" = "Rushing";
+"Late" = "Dragging";
 "Steady" = "Steady";
 "Nothing was heard. Tap the ding for dum and the fields for tak." = "Nothing was heard. Tap the ding for dum and the fields for tak.";
 "Some strokes were missed. Try it slower and count the steps aloud." = "Some strokes were missed. Try it slower and count the steps aloud.";
@@ -3327,7 +3328,7 @@
 "Use these notes" = "Use these notes";
 "Page %d · La Grilla" = "Page %d · La Grilla";
 "Write in the scale…" = "Write in the scale…";
-"New versions of this part" = "New versions of this part";
+"New versions of this part" = "New variants of this part";
 "Learn" = "Learn";
 "Band sheet: chords, lyrics and notes as PDF or MusicXML" = "Band sheet: chords, lyrics and notes as PDF or MusicXML";
 "Play or hum a phrase; chords and a beat follow it." = "Play or hum a phrase; chords and a beat follow it.";
@@ -3512,3 +3513,13 @@
 "Rhythm exercises on the handpan map with timing in milliseconds, and a harmony teacher that checks your chords." = "Rhythm exercises on the handpan map with timing in milliseconds, and a harmony teacher that checks your chords.";
 "Band sheet and chords from a photo" = "Band sheet and chords from a photo";
 "Chords, lyrics and notes for the band as PDF or MusicXML; Claude reads a chord sheet from a photo." = "Chords, lyrics and notes for the band as PDF or MusicXML; Claude reads a chord sheet from a photo.";
+"%lld bars" = "%lld bars";
+"Otherwise: %@" = "Otherwise: %@";
+"Start the exercise" = "Start the exercise";
+"Use the song’s tempo: %d BPM" = "Use the song’s tempo: %d BPM";
+"What to change" = "What to change";
+"Working on this iPhone…" = "Working on this iPhone…";
+"Make a backing" = "Make a backing";
+"In plain words" = "In plain words";
+"For musicians" = "For musicians";
+"Claude reads the lyrics only after you allow it." = "Claude reads the lyrics only after you allow it.";

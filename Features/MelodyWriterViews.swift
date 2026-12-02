@@ -3,7 +3,7 @@ import MusicDomain
 
 // MARK: - 57 · Shared pieces of the generator sheets (melody, phrase, part variants, continue)
 
-/// A 44 pt capsule that selects one option.
+/// A 44 pt capsule that selects one option (the same capsule as the word tools' chips).
 struct GeneratorChip: View {
     let title: LocalizedStringKey
     let selected: Bool
@@ -11,44 +11,33 @@ struct GeneratorChip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.system(.subheadline, weight: .semibold))
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .foregroundStyle(selected ? Color.ink : Color.studioText)
-                .background(selected ? Color.mint : Color.raised, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier(identifier)
+        WordsChip(title: title, selected: selected, identifier: identifier, action: action)
     }
 }
 
-/// "Make 3 variants" (rules on this iPhone, instant) and "More ideas with Claude".
-struct GeneratorRunButtons: View {
-    let makeTitle: LocalizedStringKey
+/// Options of one kind as chips that wrap, under a section heading.
+struct GeneratorChoice<Value: Hashable>: View {
+    let heading: LocalizedStringKey
+    let options: [Value]
+    let title: (Value) -> String
+    let selection: Value
+    /// Chip N gets "<prefix>.<N>".
     let prefix: String
-    let disabled: Bool
-    let working: Bool
-    let offline: () -> Void
-    let claude: () -> Void
+    let choose: (Value) -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
-            Button(action: offline) {
-                Label(makeTitle, systemImage: "iphone").frame(maxWidth: .infinity, minHeight: 44)
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            SmallHeading(text: heading)
+            ChipFlow {
+                ForEach(Array(options.enumerated()), id: \.element) { index, value in
+                    GeneratorChip(title: LocalizedStringKey(title(value)), selected: selection == value, identifier: "\(prefix).\(index)") {
+                        Luz.Haptics.selection()
+                        choose(value)
+                    }
+                }
             }
-            .buttonStyle(StudioActionStyle())
-            .disabled(disabled || working)
-            .accessibilityIdentifier("\(prefix).make")
-            Button(action: claude) {
-                Label("More ideas with Claude", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44)
-            }
-            .buttonStyle(StudioQuietButtonStyle())
-            .disabled(disabled || working)
-            .accessibilityIdentifier("\(prefix).claude")
         }
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -63,9 +52,9 @@ struct GeneratorRunButtons: View {
         (section.start / barTicks)...max(section.start / barTicks, (section.start + section.length) / barTicks - 1)
     }
 
-    /// Plays a candidate over song bars (looping), from the part they start in.
+    /// Plays a candidate over song bars (looping), from the part they start in. Switches what
+    /// plays when a preview already runs; the result panel's Listen stops it.
     static func play(_ candidate: Project, bars: ClosedRange<Int>, session: Session) {
-        if session.harmonyPreview { session.endHarmonyPreview(); return }
         let start = bars.lowerBound * barTicks, end = min(candidate.length, (bars.upperBound + 1) * barTicks)
         guard end > start, let part = candidate.sections.first(where: { $0.start <= start && start < $0.start + $0.length }) else { return }
         session.previewAssistant(candidate, wholeSong: false, sectionID: part.id, rangeOverride: start..<end)
@@ -112,19 +101,19 @@ struct MelodyWriterView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                     heading
                     StudioSegments(title: "Where", selection: $target, options: targetOptions, identifier: "melody.target")
                     StudioSegments(title: "Kind", selection: $kind, options: [(.melody, "Melody"), (.ostinato, "Ostinato")], identifier: "melody.kind")
-                    characterRow
+                    GeneratorChoice(heading: "Character", options: MelodyCharacter.allCases, title: { value in value.title }, selection: character,
+                                    prefix: "melody.character") { value in character = value }
                     if let track = melodyTrack, track.locked != true { trackToggle(track) }
-                    GeneratorRunButtons(makeTitle: "Make 3 variants", prefix: "melody", disabled: false, working: request.isWorking,
-                                        offline: { run(claude: false) }, claude: { run(claude: true) })
-                    AIResultPanel(session: session, request: request, offline: { run(claude: false) }, apply: apply, applyTitle: "Keep")
-                    if request.phase == .ready, target != .part { listenBars }
-                    Text("Nothing changes until you apply. One Undo brings it back.").font(.caption).foregroundStyle(Color.muted)
+                    AIRunControls(request: request, prefix: "melody", makeTitle: "Make 3 variants", claudeProfile: MelodyTask.profile,
+                                  hidesMakeWithPreview: true, make: { run(claude: false) }, claude: { run(claude: true) })
+                    AIResultPanel(session: session, request: request, offline: { run(claude: false) }, apply: apply, listen: listen)
+                    AIUndoNote()
                 }
-                .padding(16)
+                .padding(StudioMetrics.standard)
             }
             .background(Color.ink)
             .navigationTitle("Write in the scale").navigationBarTitleDisplayMode(.inline)
@@ -151,29 +140,13 @@ struct MelodyWriterView: View {
     }
 
     @ViewBuilder private var heading: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: String(format: NSLocalizedString("Write in %@ · %@", comment: "Melody writer"), project.scaleName, MelodyWriting.title(bars)))
-                .font(.subheadline.weight(.semibold))
+        VStack(alignment: .leading, spacing: StudioMetrics.micro) {
+            AIScopeLine(text: String(format: NSLocalizedString("Write in %@ · %@", comment: "Melody writer"), project.scaleName, MelodyWriting.title(bars)))
                 .accessibilityIdentifier("melody.scope")
             if project.scale == nil {
                 Text("Choose a scale, or write in the key.").font(.caption).foregroundStyle(Color.muted)
             }
         }
-    }
-
-    private var characterRow: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Array(MelodyCharacter.allCases.enumerated()), id: \.element) { index, value in
-                    GeneratorChip(title: LocalizedStringKey(value.title), selected: character == value, identifier: "melody.character.\(index)") {
-                        Luz.Haptics.selection()
-                        character = value
-                    }
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Character"))
     }
 
     private func trackToggle(_ track: Track) -> some View {
@@ -184,15 +157,6 @@ struct MelodyWriterView: View {
         .tint(.mint)
         .frame(minHeight: 44)
         .accessibilityIdentifier("melody.into-track")
-    }
-
-    private var listenBars: some View {
-        Button { listenToBars() } label: {
-            Label(session.harmonyPreview ? "Stop" : "Play these bars", systemImage: session.harmonyPreview ? "stop.fill" : "play.circle")
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(StudioQuietButtonStyle())
-        .accessibilityIdentifier("melody.listen-bars")
     }
 
     // MARK: Actions
@@ -208,7 +172,7 @@ struct MelodyWriterView: View {
         let input = MelodyTask.Input(project: session.project, bars: bars, trackID: intoTrack ? melodyTrack?.id : nil, kind: kind, character: character,
                                      language: ClaudeRunner.language, variation: 0, styleMemory: StyleMemoryStore.shared.summaryForRequests)
         let title = NSLocalizedString("Write in the scale", comment: "Melody writer")
-        request.start {
+        request.start(onDevice: !claude) {
             var current = input
             current.variation = request.variation
             let outcome = try await Self.outcome(current, claude: claude)
@@ -225,8 +189,9 @@ struct MelodyWriterView: View {
         return outcome
     }
 
-    private func listenToBars() {
-        guard let preview = request.preview, preview.variants.indices.contains(request.selected), let candidate = preview.variants[request.selected].candidate else { return }
+    /// Listen plays the bars the melody is written on.
+    private func listen(_ variant: AIVariant) {
+        guard let candidate = variant.candidate else { return }
         GeneratorPreview.play(candidate, bars: bars, session: session)
     }
 

@@ -25,8 +25,13 @@ struct JamScaleSurface: View {
                     .frame(maxWidth: .infinity, maxHeight: height)
                 footer(track)
             } else {
-                Text("Pick a handpan scale to play it here.").font(.footnote).foregroundStyle(Color.muted)
-                    .frame(maxWidth: .infinity, minHeight: 120)
+                VStack(spacing: StudioMetrics.tight) {
+                    Text("Pick a handpan scale to play it here.").font(.footnote).foregroundStyle(Color.muted).multilineTextAlignment(.center)
+                    Button { session.presentEditor(.scalePicker) } label: { Label("Scale or handpan", systemImage: "circle.hexagongrid") }
+                        .font(StudioTypography.action).frame(minHeight: StudioMetrics.hitTarget)
+                        .accessibilityIdentifier("jam.scale.pick")
+                }
+                .frame(maxWidth: .infinity, minHeight: 120)
             }
         }
         .background { ChordTonesTracker(session: session, enabled: chordTones, highlight: $highlight) }
@@ -35,11 +40,11 @@ struct JamScaleSurface: View {
     }
 
     private func footer(_ track: Track) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: StudioMetrics.tight) {
             Text(verbatim: session.project.scaleName).font(.caption.weight(.semibold))
             Text(verbatim: "·").foregroundStyle(Color.muted).accessibilityHidden(true)
             Text(verbatim: track.displayName).font(.caption).foregroundStyle(Color.muted)
-            Spacer(minLength: 4)
+            Spacer(minLength: StudioMetrics.micro)
             Toggle("Chord tones", isOn: $chordTones).toggleStyle(.button).font(.caption.weight(.semibold))
                 .frame(minHeight: 44).accessibilityIdentifier("jam.scale.chord-tones")
         }

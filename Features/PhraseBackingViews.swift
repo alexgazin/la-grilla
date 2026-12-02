@@ -38,20 +38,19 @@ struct PhraseBackingView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                     Text("Chords and a backing under the melody you played or hummed. Only its notes are used; audio stays on this iPhone.")
                         .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                     sourceRow
                     StudioSegments(title: "Bars", selection: $scope, options: scopeOptions, identifier: "phrase.scope")
                     heardCard
-                    Toggle("A chord every half bar", isOn: $halfBars).tint(.mint).frame(minHeight: 44).accessibilityIdentifier("phrase.half")
-                    GeneratorRunButtons(makeTitle: "Make backing", prefix: "phrase", disabled: phrase.isEmpty, working: request.isWorking,
-                                        offline: { run(claude: false) }, claude: { run(claude: true) })
-                    AIResultPanel(session: session, request: request, offline: { run(claude: false) }, apply: apply, applyTitle: "Keep")
-                    if request.phase == .ready, scope != .part { listenBars }
-                    Text("Nothing changes until you apply. One Undo brings it back.").font(.caption).foregroundStyle(Color.muted)
+                    Toggle("A chord every half bar", isOn: $halfBars).tint(.mint).frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("phrase.half")
+                    AIRunControls(request: request, prefix: "phrase", makeTitle: "Make a backing", claudeProfile: PhraseBackingTask.profile,
+                                  disabled: phrase.isEmpty, hidesMakeWithPreview: true, make: { run(claude: false) }, claude: { run(claude: true) })
+                    AIResultPanel(session: session, request: request, offline: { run(claude: false) }, apply: apply, listen: listen)
+                    AIUndoNote()
                 }
-                .padding(16)
+                .padding(StudioMetrics.standard)
             }
             .background(Color.ink)
             .navigationTitle("Backing under my phrase").navigationBarTitleDisplayMode(.inline)
@@ -75,19 +74,25 @@ struct PhraseBackingView: View {
 
     @ViewBuilder private var sourceRow: some View {
         if melodyTracks.count > 1 {
-            Picker("Melody", selection: $track) {
-                ForEach(melodyTracks) { item in Text(verbatim: item.displayName).tag(Optional(item.id)) }
+            // A menu picker alone shows only its value: the heading says what it picks.
+            HStack {
+                SmallHeading(text: "Melody")
+                Spacer(minLength: StudioMetrics.tight)
+                Picker("Melody", selection: $track) {
+                    ForEach(melodyTracks) { item in Text(verbatim: item.displayName).tag(Optional(item.id)) }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .frame(minHeight: StudioMetrics.hitTarget)
+                .accessibilityIdentifier("phrase.track")
             }
-            .pickerStyle(.menu)
-            .frame(minHeight: 44)
-            .accessibilityIdentifier("phrase.track")
         }
     }
 
     private var heardCard: some View {
         let notes = phrase
         let key = PhraseKeyFinder.key(for: notes, project: project)
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: StudioMetrics.micro) {
             SmallHeading(text: "Heard")
             if notes.isEmpty {
                 Text(verbatim: GeneratorError.noMelody.localizedDescription).font(.subheadline).foregroundStyle(Color.muted)
@@ -102,17 +107,8 @@ struct PhraseBackingView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
+        .padding(StudioMetrics.compact)
         .modifier(StudioSurface())
-    }
-
-    private var listenBars: some View {
-        Button { listenToBars() } label: {
-            Label(session.harmonyPreview ? "Stop" : "Play these bars", systemImage: session.harmonyPreview ? "stop.fill" : "play.circle")
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(StudioQuietButtonStyle())
-        .accessibilityIdentifier("phrase.listen-bars")
     }
 
     // MARK: Actions
@@ -144,7 +140,7 @@ struct PhraseBackingView: View {
         let input = PhraseBackingTask.Input(project: session.project, trackID: id, bars: bars, halfBars: halfBars, language: ClaudeRunner.language,
                                             variation: 0, styleMemory: StyleMemoryStore.shared.summaryForRequests)
         let title = NSLocalizedString("Backing under my phrase", comment: "Phrase backing")
-        request.start {
+        request.start(onDevice: !claude) {
             var current = input
             current.variation = request.variation
             let outcome = try await Self.outcome(current, claude: claude)
@@ -161,8 +157,9 @@ struct PhraseBackingView: View {
         return outcome
     }
 
-    private func listenToBars() {
-        guard let preview = request.preview, preview.variants.indices.contains(request.selected), let candidate = preview.variants[request.selected].candidate else { return }
+    /// Listen plays the phrase's bars with the new backing.
+    private func listen(_ variant: AIVariant) {
+        guard let candidate = variant.candidate else { return }
         GeneratorPreview.play(candidate, bars: bars, session: session)
     }
 

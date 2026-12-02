@@ -18,7 +18,8 @@ struct HandpanMapView: View {
     var body: some View {
         GeometryReader { geometry in
             let side = min(geometry.size.width, geometry.size.height)
-            let fieldSize = max(44, side * 0.2)
+            // Played fields are at least 44 pt; a thumbnail (not played) keeps its fields apart instead.
+            let fieldSize = interactive ? max(44, side * 0.2) : side * 0.2
             ZStack {
                 Circle().fill(LinearGradient(colors: [Color.raised, Color.panel], startPoint: .top, endPoint: .bottom))
                     .overlay(Circle().strokeBorder(Color.outline.opacity(0.7), lineWidth: 1))
@@ -53,10 +54,12 @@ struct HandpanMapView: View {
         return ZStack {
             Ellipse().fill(isHeld ? Color.mint : Color.lifted)
             Ellipse().strokeBorder(inChord ? Color.harmony : Color.outline.opacity(0.6), lineWidth: inChord ? 2.5 : 1)
-            VStack(spacing: 1) {
-                Text(verbatim: name).font(.system(.caption, design: .rounded, weight: .bold))
-                if isRoot { Circle().fill(Color.mint).frame(width: 6, height: 6).accessibilityHidden(true) }
-            }.foregroundStyle(isHeld ? Color.ink : Color.studioText)
+            if interactive {
+                VStack(spacing: 1) {
+                    Text(verbatim: name).font(.system(.caption, design: .rounded, weight: .bold))
+                    if isRoot { Circle().fill(Color.mint).frame(width: 6, height: 6).accessibilityHidden(true) }
+                }.foregroundStyle(isHeld ? Color.ink : Color.studioText)
+            }
         }
         .frame(width: size, height: size * (index == 0 ? 1 : 0.86))
         .contentShape(Ellipse())
@@ -98,21 +101,16 @@ struct ScalePickerView: View {
                     Picker("Root", selection: $root) {
                         ForEach(0..<12, id: \.self) { value in Text(verbatim: Chord.roots[value]).tag(value) }
                     }.accessibilityIdentifier("scale.root")
-                    Button { choose(nil) } label: {
-                        row(title: NSLocalizedString("Major or minor key (no scale)", comment: "Scale picker"), detail: session.project.keyName, on: session.project.scale == nil)
-                    }.accessibilityIdentifier("scale.none")
+                    noScaleRow
                 } footer: { Text("Notes already written stay as they are. Chords, hints, generators and the AI follow the scale.") }
                 SwiftUI.Section("Handpan") {
                     ForEach(ScaleCatalog.handpans) { kind in handpanRow(kind) }
                 }
                 SwiftUI.Section("Scales") {
-                    ForEach(ScaleCatalog.all.filter { !$0.isHandpan }) { kind in
-                        Button { choose(kind) } label: {
-                            row(title: Chord.roots[root] + " " + NSLocalizedString(kind.name, comment: "Scale"), detail: names(kind), on: session.project.scale?.kind == kind.id && session.project.keyRoot == root)
-                        }.accessibilityIdentifier("scale.kind.\(kind.id)")
-                    }
+                    ForEach(ScaleCatalog.all.filter { kind in !kind.isHandpan }) { kind in scaleRow(kind) }
                 }
             }
+            .luzForm()
             .navigationTitle("Scale or handpan").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("scale.done") } }
             .onAppear { root = session.project.keyRoot }
@@ -124,6 +122,24 @@ struct ScalePickerView: View {
         kind.intervals.map { Chord.roots[($0 + root) % 12] }.joined(separator: " ")
     }
 
+    private var noScaleRow: some View {
+        let on = session.project.scale == nil
+        return Button { choose(nil) } label: {
+            row(title: NSLocalizedString("Major or minor key (no scale)", comment: "Scale picker"), detail: session.project.keyName, on: on)
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("scale.none")
+    }
+
+    private func scaleRow(_ kind: ScaleKind) -> some View {
+        let on = session.project.scale?.kind == kind.id && session.project.keyRoot == root
+        return Button { choose(kind) } label: {
+            row(title: Chord.roots[root] + " " + NSLocalizedString(kind.name, comment: "Scale"), detail: names(kind), on: on)
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("scale.kind.\(kind.id)")
+    }
+
     private func row(title: String, detail: String, on: Bool) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
@@ -131,26 +147,35 @@ struct ScalePickerView: View {
                 Text(verbatim: detail).font(.caption).foregroundStyle(Color.muted)
             }
             Spacer()
-            if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.mint) }
-        }.frame(minHeight: 44).contentShape(Rectangle())
+            checkmark(on)
+        }.frame(minHeight: StudioMetrics.hitTarget).contentShape(Rectangle())
+    }
+
+    /// The chosen row's mark; VoiceOver hears "Selected" from the row instead.
+    private func checkmark(_ on: Bool) -> some View {
+        Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.mint : Color.outline).accessibilityHidden(true)
     }
 
     private func handpanRow(_ kind: ScaleKind) -> some View {
         let ding = 12 * ((kind.dingOctave ?? 3) + 1) + root
-        let notes = (kind.layout ?? []).map { ding + $0 }
+        let notes = (kind.layout ?? []).map { offset in ding + offset }
+        let minor = kind.pitchSet().isMinor
         let on = session.project.scale?.kind == kind.id && session.project.keyRoot == root
         return Button { choose(kind) } label: {
-            HStack(spacing: 12) {
-                HandpanMapView(notes: notes, keyRoot: root, minor: kind.pitchSet().isMinor, interactive: false) { _, _ in }
-                    .frame(width: 84, height: 84).allowsHitTesting(false)
+            HStack(spacing: StudioMetrics.compact) {
+                HandpanMapView(notes: notes, keyRoot: root, minor: minor, interactive: false) { _, _ in }
+                    .frame(width: 72, height: 72).allowsHitTesting(false).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: Chord.roots[root] + " " + NSLocalizedString(kind.name, comment: "Scale") + " \(notes.count)").font(.subheadline.weight(.semibold)).foregroundStyle(Color.studioText)
-                    Text(verbatim: notes.map { MusicalNotation.noteName($0, keyRoot: root, minor: kind.pitchSet().isMinor) }.joined(separator: " ")).font(.caption.monospaced()).foregroundStyle(Color.muted)
+                    Text(verbatim: notes.map { pitch in MusicalNotation.noteName(pitch, keyRoot: root, minor: minor) }.joined(separator: " "))
+                        .font(.caption.monospaced()).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
-                if on { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.mint) }
+                Spacer(minLength: StudioMetrics.tight)
+                checkmark(on)
             }.contentShape(Rectangle())
-        }.accessibilityIdentifier("scale.kind.\(kind.id)")
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("scale.kind.\(kind.id)")
     }
 
     private func choose(_ kind: ScaleKind?) {
@@ -173,21 +198,22 @@ struct RestyleView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                     Text("Your chords stay; the beat, bass and texture change in every part.").font(.subheadline).foregroundStyle(Color.muted)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], spacing: 8) {
+                        .fixedSize(horizontal: false, vertical: true)
+                    // Each style is a Make: a tap previews it at once, on this iPhone.
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: StudioMetrics.tight)], spacing: StudioMetrics.tight) {
                         ForEach(BeatPreset.Genre.allCases.reversed()) { item in genreButton(item) }
                     }
-                    if genre != nil, ClaudeTransport.isConfigured(ClaudeSettings.load()) || ClaudeRunner.fixture {
-                        Button { improve() } label: { Label("A finer version with Claude", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44) }
-                            .buttonStyle(StudioQuietButtonStyle()).disabled(request.isWorking).accessibilityIdentifier("restyle.claude")
+                    if genre != nil {
+                        AIRunControls(request: request, prefix: "restyle", claudeTitle: "A finer version with Claude", claudeProfile: BackingTask.profile,
+                                      claude: { improve() })
                     }
-                    AIResultPanel(session: session, request: request, offline: { if let genre { preview(genre) } }) { variant in
-                        guard let candidate = variant.candidate, let preview = request.preview else { return false }
-                        return session.applyAI(candidate, base: preview.baseRevision, toast: NSLocalizedString("New style applied", comment: "Restyle"))
-                    }
-                }.padding(16)
+                    AIResultPanel(session: session, request: request, offline: { if let genre { preview(genre) } }, apply: { variant in apply(variant) })
+                    AIUndoNote()
+                }.padding(StudioMetrics.standard)
             }
+            .background(Color.ink)
             .navigationTitle("Restyle").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.endHarmonyPreview(); session.sheet = nil }.accessibilityIdentifier("restyle.done") } }
         }
@@ -200,12 +226,19 @@ struct RestyleView: View {
         let on = genre == item
         return Button { genre = item; preview(item) } label: {
             VStack(spacing: 6) {
-                Image(systemName: item.symbol).font(.title3)
+                Image(systemName: item.symbol).font(.title3).accessibilityHidden(true)
                 Text(LocalizedStringKey(item.title)).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
-            }.frame(maxWidth: .infinity, minHeight: 72)
-                .foregroundStyle(on ? Color.ink : Color.studioText)
-                .background(RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).fill(on ? Color.mint : Color.raised))
+            }
+            .padding(.horizontal, StudioMetrics.micro)
+            .frame(maxWidth: .infinity, minHeight: 72)
+            .foregroundStyle(on ? Color.ink : Color.studioText)
+            .background(RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).fill(on ? Color.mint : Color.raised))
         }.buttonStyle(.plain).accessibilityIdentifier("restyle.genre.\(item.rawValue)").accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func apply(_ variant: AIVariant) -> Bool {
+        guard let candidate = variant.candidate, let preview = request.preview else { return false }
+        return session.applyAI(candidate, base: preview.baseRevision, toast: NSLocalizedString("New style applied", comment: "Restyle"))
     }
 
     private var brief: BackingBrief {
@@ -293,6 +326,7 @@ struct StyleMemoryView: View {
                     .accessibilityIdentifier("style.clear")
             }
         }
+        .luzForm()
         .navigationTitle("Your style")
     }
 }
@@ -311,8 +345,9 @@ struct ArtPlate: View {
     var body: some View {
         Image(asset).resizable().aspectRatio(contentMode: .fill)
             .frame(maxWidth: .infinity).frame(height: height).clipped()
+            // The art is drawn on graphite: the plate keeps that graphite in Light too.
             .background(Color(red: 0.055, green: 0.059, blue: 0.071))
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: Luz.Radius.surface, style: .continuous))
             .accessibilityHidden(true)
     }
 }

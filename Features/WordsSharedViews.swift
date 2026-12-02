@@ -20,8 +20,9 @@ struct WordsChip: View {
 
     var body: some View {
         Button(action: action) {
-            label.font(.system(.footnote, weight: .semibold)).lineLimit(1)
-                .padding(.horizontal, 12).frame(minHeight: 44)
+            label.font(.system(.footnote, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                .padding(.horizontal, StudioMetrics.compact).padding(.vertical, StudioMetrics.micro)
+                .frame(minHeight: StudioMetrics.hitTarget)
                 .foregroundStyle(selected ? Color.ink : Color.studioText)
                 .background(selected ? Color.mint : Color.raised, in: Capsule())
         }
@@ -29,7 +30,7 @@ struct WordsChip: View {
     }
 }
 
-/// A row of chips that scrolls sideways.
+/// Phrase chips that wrap onto the next line.
 struct WordsChipRow: View {
     /// English keys; the app localizes them (and inserts the localized phrase).
     let phrases: [String]
@@ -37,11 +38,9 @@ struct WordsChipRow: View {
     let pick: (String) -> Void
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Array(phrases.enumerated()), id: \.offset) { index, phrase in
-                    WordsChip(title: LocalizedStringKey(phrase), identifier: "\(prefix).\(index)") { pick(NSLocalizedString(phrase, comment: "Word tools hint")) }
-                }
+        ChipFlow {
+            ForEach(Array(phrases.enumerated()), id: \.offset) { index, phrase in
+                WordsChip(title: LocalizedStringKey(phrase), identifier: "\(prefix).\(index)") { pick(NSLocalizedString(phrase, comment: "Word tools hint")) }
             }
         }
     }
@@ -54,32 +53,10 @@ struct WordsStatusCard: View {
 
     var body: some View {
         switch request.phase {
-        case .working: working
-        case .failed(let message): failure(message)
+        case .working: AIWorkingCard(request: request, offline: offline)
+        case .failed(let message): AIFailureCard(message: message, retry: { request.retry() }, offline: offline)
         default: EmptyView()
         }
-    }
-
-    private var working: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) { ProgressView(); Text("Claude is thinking…").font(.subheadline) }.accessibilityIdentifier("ai.working")
-            HStack {
-                Button("Cancel", role: .cancel) { request.cancel() }.frame(minHeight: 44).accessibilityIdentifier("ai.cancel")
-                Spacer()
-                if let offline { Button { request.cancel(); offline() } label: { Label("Do it on this iPhone", systemImage: "iphone") }.frame(minHeight: 44).accessibilityIdentifier("ai.offline") }
-            }.font(.subheadline.weight(.semibold))
-        }.padding(12).modifier(StudioSurface())
-    }
-
-    private func failure(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: message).font(.footnote).foregroundStyle(Color.record).accessibilityIdentifier("ai.error")
-            HStack {
-                Button { request.retry() } label: { Label("Try again", systemImage: "arrow.clockwise") }.frame(minHeight: 44).accessibilityIdentifier("ai.again")
-                Spacer()
-                if let offline { Button { offline() } label: { Label("Do it on this iPhone", systemImage: "iphone") }.frame(minHeight: 44).accessibilityIdentifier("ai.offline") }
-            }.font(.subheadline.weight(.semibold))
-        }.padding(12).modifier(StudioSurface())
     }
 }
 
@@ -99,7 +76,9 @@ struct WordsRepairs: View {
 struct WordsCostLine: View {
     let text: String
     var body: some View {
-        Text(verbatim: text).font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
+        if !text.isEmpty {
+            Text(verbatim: text).font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
+        }
     }
 }
 
@@ -111,8 +90,9 @@ struct WordsListenButton: View {
 
     var body: some View {
         Button { if session.harmonyPreview { session.endHarmonyPreview() } else { play() } } label: {
-            Label(session.harmonyPreview ? "Stop" : "Listen", systemImage: session.harmonyPreview ? "stop.fill" : "play.fill").font(.footnote.weight(.semibold))
-                .padding(.horizontal, 12).frame(minHeight: 44)
+            Label(LocalizedStringKey(session.harmonyPreview ? "Stop" : "Listen"), systemImage: session.harmonyPreview ? "stop.fill" : "play.fill")
+                .font(.footnote.weight(.semibold))
+                .padding(.horizontal, StudioMetrics.compact).frame(minHeight: StudioMetrics.hitTarget)
         }
         .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier(identifier)
     }

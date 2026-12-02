@@ -71,14 +71,15 @@ private struct RhythmExerciseRow: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(LocalizedStringKey(exercise.title)).font(.body.weight(.semibold)).foregroundStyle(Color.studioText)
-                    Text(verbatim: exercise.lane).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
+                    // Caption is 12 pt: scaling stops at 11 pt (the house floor).
+                    Text(verbatim: exercise.lane).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.92)
                     Text(verbatim: String(format: NSLocalizedString("Level %d · %d BPM", comment: "Rhythm trainer"), exercise.level, tempo))
                         .font(.caption2).foregroundStyle(Color.muted)
                 }
                 Spacer(minLength: 8)
                 RhythmStars(count: stars)
             }
-            .padding(12).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+            .padding(StudioMetrics.compact).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .modifier(StudioSurface())
         }
         .buttonStyle(.plain)
@@ -111,17 +112,18 @@ private struct RhythmExerciseScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                 header
                 RhythmPatternLane(exercise: exercise, current: trainer.currentStep)
                 tempoRow
                 status
                 RhythmHandpanMap(target: target, enabled: true) { kind, time in trainer.tap(kind, at: time) }
                     .frame(maxWidth: .infinity)
-                startButton
+                // After a take the result card offers Again, so Start steps aside: one prominent action.
+                if trainer.phase != .finished || trainer.score == nil { startButton }
                 if trainer.phase == .playing || trainer.phase == .finished { strip }
                 if let score = trainer.score, trainer.phase == .finished { result(score) }
-            }.padding(16)
+            }.padding(StudioMetrics.standard)
         }
     }
 
@@ -172,7 +174,7 @@ private struct RhythmExerciseScreen: View {
         Button {
             if trainer.isRunning { trainer.stop() } else { trainer.start(exercise, bpm: tempo, guide: guide, session: session) }
         } label: {
-            Label(trainer.isRunning ? "Stop" : "Start", systemImage: trainer.isRunning ? "stop.fill" : "play.fill").frame(maxWidth: .infinity, minHeight: 48)
+            Label(LocalizedStringKey(trainer.isRunning ? "Stop" : "Start the exercise"), systemImage: trainer.isRunning ? "stop.fill" : "play.fill")
         }
         .buttonStyle(StudioActionStyle(color: trainer.isRunning ? .record : .mint))
         .disabled(session.recording || session.armed)
@@ -478,14 +480,15 @@ private struct RhythmResultCard: View {
             Text(verbatim: counts).font(.subheadline.monospacedDigit())
             Text(verbatim: offsetLine).font(.subheadline).foregroundStyle(Color.muted)
             Text(verbatim: RhythmCoach.tip(score)).font(.callout).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("trainer.tip")
-            HStack(spacing: 8) {
-                Button(action: again) { Text("Again").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("trainer.again")
-                Button(action: slower) { Text("Slower").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("trainer.slower")
-                Button(action: faster) { Text("Faster").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("trainer.faster")
+            // One prominent action (Again), then the tempo choices side by side.
+            Button(action: again) { Label("Again", systemImage: "arrow.counterclockwise") }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("trainer.again")
+            HStack(spacing: StudioMetrics.tight) {
+                Button(action: slower) { Label("Slower", systemImage: "tortoise") }.buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("trainer.slower")
+                Button(action: faster) { Label("Faster", systemImage: "hare") }.buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("trainer.faster")
             }
             if hasNext {
-                Button(action: nextExercise) { Label("Next exercise", systemImage: "chevron.right").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("trainer.next")
+                Button(action: nextExercise) { Label("Next exercise", systemImage: "chevron.right").frame(maxWidth: .infinity, minHeight: StudioMetrics.hitTarget) }
+                    .buttonStyle(StudioQuietButtonStyle()).font(StudioTypography.action).accessibilityIdentifier("trainer.next")
             }
             DisclosureGroup("Every hit") {
                 VStack(alignment: .leading, spacing: 2) {
@@ -499,7 +502,7 @@ private struct RhythmResultCard: View {
                 }
             }.font(.caption).accessibilityIdentifier("trainer.hits")
         }
-        .padding(14)
+        .padding(StudioMetrics.compact)
         .modifier(StudioSurface())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("trainer.score")

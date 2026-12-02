@@ -23,7 +23,7 @@ struct AIPreviewModel {
 
     static func cost(_ source: ClaudeSource, usage: ClaudeUsage?) -> String {
         switch source {
-        case .offline: return NSLocalizedString("On this iPhone · free", comment: "AI cost")
+        case .offline: return AICost.free
         case .fixture: return NSLocalizedString("Test answer", comment: "AI cost")
         case .claude(let model):
             let dollars = usage?.dollars ?? 0
@@ -32,23 +32,47 @@ struct AIPreviewModel {
     }
 }
 
+/// 57 · What a request costs, said before it is sent: free on this iPhone, or Claude's price.
+enum AICost {
+    static var free: String { NSLocalizedString("On this iPhone · free", comment: "AI cost") }
+
+    /// "Claude · Best (Opus) · about $0.068" for one request of this kind; nil when Claude isn't connected.
+    static func estimate(_ profile: ClaudeTaskProfile) -> String? {
+        let settings = ClaudeSettings.load()
+        guard ClaudeRunner.fixture || ClaudeTransport.isConfigured(settings) else { return nil }
+        let model = ClaudePipeline.model(for: profile, chosen: settings.model, everyTask: UserDefaults.standard.bool(forKey: ClaudeRunner.everyTaskKey))
+        let price = model.pricePerMillion
+        // A typical request, as in the composer: about 4 500 tokens in and half the answer budget out.
+        let output = Double(min(2500, profile.maxTokens / 2))
+        let dollars = (4500 * price.input + output * price.output) / 1_000_000
+        return String(format: NSLocalizedString("Claude · %@ · about $%.3f", comment: "AI cost"), NSLocalizedString(model.title, comment: "AI model"), dollars)
+    }
+}
+
 /// 57 · Runs one AI request for a view: working, failed (with an offline way out), or a preview.
 @MainActor @Observable final class AIRequest {
     enum Phase: Equatable { case idle, working, failed(String), ready }
     private(set) var phase: Phase = .idle
     private(set) var preview: AIPreviewModel?
+    /// True while the rules on this iPhone work (rather than Claude).
+    private(set) var onDevice = false
     /// The kinds of data the request still needs consent for.
     var consentNeeded: ClaudeDataScope?
     var selected = 0
     var variation = 0
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var last: (@MainActor () async throws -> AIPreviewModel)?
+    @ObservationIgnored private var lastOnDevice = false
 
     var isWorking: Bool { phase == .working }
+    var isFailed: Bool { if case .failed = phase { return true }; return false }
 
-    func start(_ work: @escaping @MainActor () async throws -> AIPreviewModel) {
+    /// Starts a request; `onDevice` marks the rules on this iPhone (no Claude, nothing to fall back to).
+    func start(onDevice: Bool = false, _ work: @escaping @MainActor () async throws -> AIPreviewModel) {
         task?.cancel()
         last = work
+        lastOnDevice = onDevice
+        self.onDevice = onDevice
         phase = .working
         task = Task { @MainActor in
             do {
@@ -67,91 +91,272 @@ struct AIPreviewModel {
     /// Runs the last request again (after consent, or "Try again" with a new variation).
     func retry(newVariation: Bool = false) {
         if newVariation { variation += 1 }
-        if let last { start(last) }
+        if let last { start(onDevice: lastOnDevice, last) }
     }
     func cancel() { task?.cancel(); phase = .idle }
     func reset() { task?.cancel(); preview = nil; phase = .idle; selected = 0 }
     func show(_ model: AIPreviewModel) { preview = model; selected = 0; phase = .ready }
 }
 
+// MARK: - The request block
+
+/// 57 · The request block of every AI sheet, right under its parameters: the primary Make (on
+/// this iPhone, free) and the Claude alternative, each with its price. Make is the screen's one
+/// prominent action until a preview is on screen; then Apply is. While a request runs or after
+/// it failed the result panel takes over (Cancel, Retry, "Do it on this iPhone").
+struct AIRunControls: View {
+    @Bindable var request: AIRequest
+    /// Identifiers: "<prefix>.make" and "<prefix>.claude".
+    let prefix: String
+    /// Make's identifier when the screen had its own before (default "<prefix>.make").
+    var makeIdentifier: String? = nil
+    var makeTitle: LocalizedStringKey? = nil
+    var makeSymbol = "iphone"
+    /// The price under Make (default: "On this iPhone · free").
+    var makeCost: String? = nil
+    /// One more line under Make's price (what it checks or sends).
+    var makeNote: LocalizedStringKey? = nil
+    var claudeTitle: LocalizedStringKey = "More ideas with Claude"
+    /// The Claude task behind the second button, for the price shown before asking.
+    var claudeProfile: ClaudeTaskProfile? = nil
+    /// Said instead of a price when Claude isn't connected (default: how to connect it).
+    var claudeFallback: String? = nil
+    /// One more line under Claude's price (what is sent).
+    var claudeNote: LocalizedStringKey? = nil
+    var disabled = false
+    /// Generators remake on every change: once variants are on screen, Make steps aside.
+    var hidesMakeWithPreview = false
+    /// For screens that keep their own result: whether one is on screen (default: the request's preview).
+    var showsPreview: Bool? = nil
+    var make: (() -> Void)? = nil
+    var claude: (() -> Void)? = nil
+    @State private var estimate: String?
+
+    private var previewShown: Bool { showsPreview ?? (request.phase == .ready) }
+    private var visible: Bool { request.phase == .idle || request.phase == .ready }
+
+    var body: some View {
+        if visible {
+            VStack(spacing: StudioMetrics.compact) {
+                if let make, let makeTitle, !(hidesMakeWithPreview && previewShown) { makeBlock(make, title: makeTitle) }
+                if let claude { claudeBlock(claude) }
+            }
+            .frame(maxWidth: .infinity)
+            .onAppear { if let claudeProfile { estimate = AICost.estimate(claudeProfile) } }
+        }
+    }
+
+    private func makeBlock(_ action: @escaping () -> Void, title: LocalizedStringKey) -> some View {
+        VStack(spacing: StudioMetrics.micro) {
+            Button(action: action) { Label(title, systemImage: makeSymbol) }
+                .buttonStyle(StudioActionStyle(prominent: !previewShown))
+                .disabled(disabled)
+                .accessibilityIdentifier(makeIdentifier ?? "\(prefix).make")
+            AICostCaption(text: makeCost ?? AICost.free, note: makeNote)
+        }
+    }
+
+    private func claudeBlock(_ action: @escaping () -> Void) -> some View {
+        let connect = NSLocalizedString("Connect Claude: add your key or the server", comment: "AI cost")
+        return VStack(spacing: StudioMetrics.micro) {
+            Button(action: action) { Label(claudeTitle, systemImage: "sparkles") }
+                .buttonStyle(StudioActionStyle(prominent: false))
+                .disabled(disabled)
+                .accessibilityIdentifier("\(prefix).claude")
+            AICostCaption(text: estimate ?? claudeFallback ?? connect, note: claudeNote)
+        }
+    }
+}
+
+/// 57 · The price of an action, centred under its button, with an optional note.
+struct AICostCaption: View {
+    let text: String
+    var note: LocalizedStringKey? = nil
+
+    var body: some View {
+        VStack(spacing: StudioMetrics.micro) {
+            Text(verbatim: text).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
+            if let note { Text(note).font(.caption).foregroundStyle(Color.muted) }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("ai.estimate")
+    }
+}
+
+/// 57 · What an AI sheet works on, first on the sheet: "Bars 5–8 · Verse".
+struct AIScopeLine: View {
+    let text: String
+
+    var body: some View {
+        Label {
+            Text(verbatim: text).font(.subheadline.weight(.semibold)).foregroundStyle(Color.studioText)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "rectangle.dashed").foregroundStyle(Color.mint).accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// 57 · The promise at the foot of every AI sheet.
+struct AIUndoNote: View {
+    var text: LocalizedStringKey = "Nothing changes until you apply. One Undo brings it back."
+
+    var body: some View {
+        Text(text).font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// 57 · After Claude answered on a screen that also works on this iPhone: another answer, or
+/// back to the free version.
+struct AIAgainRow: View {
+    let again: () -> Void
+    let offline: () -> Void
+
+    var body: some View {
+        HStack {
+            Button(action: again) { Label("Try again", systemImage: "arrow.clockwise") }
+                .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.again")
+            Spacer(minLength: StudioMetrics.tight)
+            Button(action: offline) { Label("Do it on this iPhone", systemImage: "iphone") }
+                .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.offline")
+        }
+        .font(StudioTypography.action)
+    }
+}
+
+// MARK: - Working, failed, preview
+
+/// 57 · A request in progress: who works on it, Cancel and, for Claude, the version on this iPhone.
+struct AIWorkingCard: View {
+    @Bindable var request: AIRequest
+    var offline: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            HStack(spacing: StudioMetrics.compact) {
+                ProgressView()
+                Text(LocalizedStringKey(request.onDevice ? "Working on this iPhone…" : "Claude is thinking…")).font(.subheadline)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("ai.working")
+            HStack {
+                Button("Cancel", role: .cancel) { request.cancel() }
+                    .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.cancel")
+                Spacer(minLength: StudioMetrics.tight)
+                if let offline, !request.onDevice {
+                    Button { request.cancel(); offline() } label: { Label("Do it on this iPhone", systemImage: "iphone") }
+                        .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.offline")
+                }
+            }
+            .font(StudioTypography.action)
+        }
+        .padding(StudioMetrics.compact)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(StudioSurface())
+    }
+}
+
+/// 57 · A request that failed: what happened, Retry and the version on this iPhone.
+struct AIFailureCard: View {
+    let message: String
+    let retry: () -> Void
+    var offline: (() -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            Text(verbatim: message).font(.footnote).foregroundStyle(Color.record)
+                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("ai.error")
+            HStack {
+                Button(action: retry) { Label("Retry", systemImage: "arrow.clockwise") }
+                    .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.again")
+                Spacer(minLength: StudioMetrics.tight)
+                if let offline {
+                    Button(action: offline) { Label("Do it on this iPhone", systemImage: "iphone") }
+                        .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.offline")
+                }
+            }
+            .font(StudioTypography.action)
+        }
+        .padding(StudioMetrics.compact)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(StudioSurface())
+    }
+}
+
 /// 57 · Request → working → preview → apply, the same for every AI feature.
 struct AIResultPanel: View {
     @Bindable var session: Session
     @Bindable var request: AIRequest
-    /// Runs the version on this iPhone (shown on failure, and as a choice while working).
+    /// Runs the version on this iPhone (shown on failure, and as a choice while Claude works).
     var offline: (() -> Void)?
     /// Applies the selected variant; returns false to keep the preview open.
     var apply: (AIVariant) -> Bool
     var applyTitle: LocalizedStringKey = "Apply"
+    /// Plays a variant over the bars it changes (default: the part being worked on). Called to
+    /// start or switch playback, never to stop it.
+    var listen: ((AIVariant) -> Void)? = nil
 
     var body: some View {
         switch request.phase {
-        case .working: working
-        case .failed(let message): failure(message)
+        case .working: AIWorkingCard(request: request, offline: offline)
+        case .failed(let message): AIFailureCard(message: message, retry: { request.retry() }, offline: offline)
         case .ready: if let preview = request.preview { previewView(preview) }
         case .idle: EmptyView()
         }
     }
 
-    private var working: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) { ProgressView(); Text("Claude is thinking…").font(.subheadline) }.accessibilityIdentifier("ai.working")
-            HStack {
-                Button("Cancel", role: .cancel) { request.cancel() }.frame(minHeight: 44)
-                Spacer()
-                if let offline { Button { request.cancel(); offline() } label: { Label("Do it on this iPhone", systemImage: "iphone") }.frame(minHeight: 44).accessibilityIdentifier("ai.offline") }
-            }.font(.subheadline.weight(.semibold))
-        }.padding(12).modifier(StudioSurface())
-    }
-
-    private func failure(_ message: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: message).font(.footnote).foregroundStyle(Color.record).accessibilityIdentifier("ai.error")
-            HStack {
-                Button { request.retry() } label: { Label("Try again", systemImage: "arrow.clockwise") }.frame(minHeight: 44)
-                Spacer()
-                if let offline { Button { offline() } label: { Label("Do it on this iPhone", systemImage: "iphone") }.frame(minHeight: 44).accessibilityIdentifier("ai.offline") }
-            }.font(.subheadline.weight(.semibold))
-        }.padding(12).modifier(StudioSurface())
-    }
-
     private func previewView(_ preview: AIPreviewModel) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: StudioMetrics.compact) {
             if !preview.explanation.isEmpty {
-                Text(verbatim: preview.explanation).font(.subheadline).accessibilityIdentifier("ai.explanation")
+                Text(verbatim: preview.explanation).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ai.explanation")
             }
             if preview.variants.count > 1 { variantChips(preview) }
             changeRows(preview)
-            if !preview.repairs.isEmpty {
-                DisclosureGroup(String(format: NSLocalizedString("%d corrections to the answer", comment: "AI composer"), preview.repairs.count)) {
-                    ForEach(preview.repairs, id: \.self) { Text(verbatim: $0).font(.caption) }
-                }.font(.caption).accessibilityIdentifier("ai.repairs")
-            }
+            WordsRepairs(repairs: preview.repairs)
             Text(verbatim: preview.costLine).font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
             buttons(preview)
-        }.padding(12).modifier(StudioSurface())
+        }
+        .padding(StudioMetrics.compact)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(StudioSurface())
     }
 
     private func variantChips(_ preview: AIPreviewModel) -> some View {
-        HStack(spacing: 6) {
+        ChipFlow {
             ForEach(Array(preview.variants.enumerated()), id: \.element.id) { index, variant in
-                let on = request.selected == index
-                Button { request.selected = index; if session.harmonyPreview { play(preview) } } label: {
-                    Text(verbatim: variant.label).font(.system(.subheadline, weight: .bold)).frame(minWidth: 44, minHeight: 44)
-                        .foregroundStyle(on ? Color.ink : Color.studioText)
-                        .background(RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous).fill(on ? Color.mint : Color.raised))
-                }.buttonStyle(.plain).accessibilityIdentifier("ai.variant.\(index)").accessibilityAddTraits(on ? .isSelected : [])
+                variantChip(variant, index: index, preview: preview)
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Variants"))
+    }
+
+    private func variantChip(_ variant: AIVariant, index: Int, preview: AIPreviewModel) -> some View {
+        let on = request.selected == index
+        return Button { select(index, in: preview) } label: {
+            Text(verbatim: variant.label).font(.system(.subheadline, design: .rounded, weight: .bold))
+                .padding(.horizontal, StudioMetrics.compact)
+                .frame(minWidth: StudioMetrics.hitTarget, minHeight: StudioMetrics.hitTarget)
+                .foregroundStyle(on ? Color.ink : Color.studioText)
+                .background(RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous).fill(on ? Color.mint : Color.raised))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("ai.variant.\(index)")
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     @ViewBuilder private func changeRows(_ preview: AIPreviewModel) -> some View {
         if preview.variants.indices.contains(request.selected) {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: StudioMetrics.micro) {
                 ForEach(Array(preview.variants[request.selected].rows.enumerated()), id: \.offset) { index, row in
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Circle().fill(Color.mint).frame(width: 5, height: 5).accessibilityHidden(true)
-                        Text(verbatim: row).font(.footnote)
+                        Text(verbatim: row).font(.footnote).fixedSize(horizontal: false, vertical: true)
                     }.accessibilityIdentifier("ai.row.\(index)")
                 }
             }
@@ -160,42 +365,115 @@ struct AIResultPanel: View {
 
     private func buttons(_ preview: AIPreviewModel) -> some View {
         let variant = preview.variants.indices.contains(request.selected) ? preview.variants[request.selected] : nil
-        return VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                if variant?.candidate != nil {
-                    Button { listen(preview) } label: {
-                        Label(session.harmonyPreview ? "Stop" : "Listen", systemImage: session.harmonyPreview ? "stop.fill" : "play.fill").frame(maxWidth: .infinity, minHeight: 44)
-                    }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("ai.listen")
-                }
-                Button {
-                    guard let variant else { return }
-                    session.endHarmonyPreview()
-                    if apply(variant) { request.reset() }
-                } label: { Label(applyTitle, systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(StudioActionStyle()).disabled(variant == nil).accessibilityIdentifier("ai.apply")
+        return VStack(spacing: StudioMetrics.tight) {
+            HStack(spacing: StudioMetrics.tight) {
+                if variant?.candidate != nil { listenButton(preview) }
+                applyButton(variant)
             }
             HStack {
                 Button { session.endHarmonyPreview(); request.retry(newVariation: true) } label: { Label("Try again", systemImage: "arrow.clockwise") }
-                    .frame(minHeight: 44).accessibilityIdentifier("ai.again")
-                Spacer()
-                Button("Discard") { session.endHarmonyPreview(); request.reset() }.frame(minHeight: 44).accessibilityIdentifier("ai.discard")
-            }.font(.subheadline.weight(.semibold))
+                    .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.again")
+                Spacer(minLength: StudioMetrics.tight)
+                Button("Discard") { session.endHarmonyPreview(); request.reset() }
+                    .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.discard")
+            }
+            .font(StudioTypography.action)
         }
     }
 
-    private func listen(_ preview: AIPreviewModel) {
+    private func listenButton(_ preview: AIPreviewModel) -> some View {
+        let playing = session.harmonyPreview
+        return Button { toggleListening(preview) } label: {
+            Label(LocalizedStringKey(playing ? "Stop" : "Listen"), systemImage: playing ? "stop.fill" : "play.fill")
+        }
+        .buttonStyle(StudioActionStyle(prominent: false))
+        .accessibilityIdentifier("ai.listen")
+    }
+
+    private func applyButton(_ variant: AIVariant?) -> some View {
+        Button {
+            guard let variant else { return }
+            session.endHarmonyPreview()
+            if apply(variant) { request.reset() }
+        } label: { Label(applyTitle, systemImage: "checkmark") }
+            .buttonStyle(StudioActionStyle())
+            .disabled(variant == nil)
+            .accessibilityIdentifier("ai.apply")
+    }
+
+    private func select(_ index: Int, in preview: AIPreviewModel) {
+        request.selected = index
+        Luz.Haptics.selection()
+        // While one variant plays, choosing another plays that one instead.
+        if session.harmonyPreview { play(preview) }
+    }
+
+    private func toggleListening(_ preview: AIPreviewModel) {
         if session.harmonyPreview { session.endHarmonyPreview(); return }
         play(preview)
     }
 
-    /// Plays the selected variant from the part being worked on.
+    /// Plays the selected variant: over its own bars when the screen says which, else from the part being worked on.
     private func play(_ preview: AIPreviewModel) {
-        guard preview.variants.indices.contains(request.selected), let candidate = preview.variants[request.selected].candidate else { return }
+        guard preview.variants.indices.contains(request.selected) else { return }
+        let variant = preview.variants[request.selected]
+        if let listen { listen(variant); return }
+        guard let candidate = variant.candidate else { return }
         let target = session.section.id
-        let part = candidate.sections.contains { $0.id == target } ? target : (candidate.sections.first?.id ?? target)
+        let part = candidate.sections.contains { section in section.id == target } ? target : (candidate.sections.first?.id ?? target)
         session.previewAssistant(candidate, wholeSong: false, sectionID: part)
     }
 }
+
+// MARK: - Chips that wrap
+
+/// 57 · Lays chips out in rows that wrap, so long Russian labels never scroll away or truncate.
+struct ChipFlow: Layout {
+    var spacing: CGFloat = StudioMetrics.tight
+
+    private struct Row {
+        var items: [(index: Int, size: CGSize)] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let limit = proposal.width ?? .infinity
+        let rows = arrange(width: limit, subviews: subviews)
+        let used = rows.map(\.width).max() ?? 0
+        let height = rows.reduce(CGFloat(0)) { total, row in total + row.height } + spacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: limit.isFinite ? limit : used, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for item in row.items {
+                subviews[item.index].place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(item.size))
+                x += item.size.width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows = [Row()]
+        for index in subviews.indices {
+            var size = subviews[index].sizeThatFits(.unspecified)
+            // A chip wider than the line wraps its own text instead.
+            if size.width > width { size = subviews[index].sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            if !rows[rows.count - 1].items.isEmpty, rows[rows.count - 1].width + spacing + size.width > width { rows.append(Row()) }
+            let last = rows.count - 1
+            rows[last].width += (rows[last].items.isEmpty ? 0 : spacing) + size.width
+            rows[last].height = max(rows[last].height, size.height)
+            rows[last].items.append((index: index, size: size))
+        }
+        return rows.filter { row in !row.items.isEmpty }
+    }
+}
+
+// MARK: - Consent
 
 /// 57 · Asks once for a new kind of data (notes, lyrics, a photo, style memory) before it is sent.
 struct AIConsentSheet: View {
@@ -205,19 +483,36 @@ struct AIConsentSheet: View {
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 14) {
-                Image(systemName: "hand.raised.circle").font(.largeTitle).foregroundStyle(Color.mint)
-                Text("Send this to Claude?").font(.title3.weight(.semibold))
-                Text("This feature sends the following to Claude, an AI by Anthropic:").font(.subheadline)
-                ForEach(scope.titles, id: \.self) { title in Label(LocalizedStringKey(title), systemImage: "arrow.up.circle").font(.footnote) }
-                Text("Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in AI settings.").font(.caption).foregroundStyle(Color.muted)
-                Spacer()
-                Button { AIConsent.grant(scope); allow() } label: { Text("Allow and continue").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.scope.allow")
-                Button { cancel() } label: { Text("Not now").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("ai.scope.later")
-            }.padding(20)
-        }.presentationDetents([.medium])
+            ScrollView {
+                VStack(alignment: .leading, spacing: StudioMetrics.compact) {
+                    Image(systemName: "hand.raised.circle").font(.largeTitle).foregroundStyle(Color.mint).accessibilityHidden(true)
+                    Text("Send this to Claude?").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                    Text("This feature sends the following to Claude, an AI by Anthropic:").font(.subheadline)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(scope.titles, id: \.self) { title in Label(LocalizedStringKey(title), systemImage: "arrow.up.circle").font(.footnote) }
+                    Text("Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in AI settings.")
+                        .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(StudioMetrics.section)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(Color.ink)
+            .safeAreaInset(edge: .bottom) { buttons }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Color.panel)
+    }
+
+    private var buttons: some View {
+        VStack(spacing: StudioMetrics.tight) {
+            Button { AIConsent.grant(scope); allow() } label: { Text("Allow and continue") }
+                .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.scope.allow")
+            Button { cancel() } label: { Text("Not now").frame(maxWidth: .infinity, minHeight: StudioMetrics.hitTarget) }
+                .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("ai.scope.later")
+        }
+        .padding(.horizontal, StudioMetrics.section)
+        .padding(.vertical, StudioMetrics.compact)
+        .background(Color.ink)
     }
 }
 

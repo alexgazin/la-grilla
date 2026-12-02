@@ -17,12 +17,19 @@ struct ExplainSongView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    StudioSegments(title: "Level", selection: $level, options: [(ExplainLevel.simple, "Simple"), (ExplainLevel.musician, "Musician")], identifier: "explain.level")
-                    if let explanation { content(explanation) }
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
+                    StudioSegments(title: "Level", selection: $level, options: [(ExplainLevel.simple, "In plain words"), (ExplainLevel.musician, "For musicians")], identifier: "explain.level")
+                    if fromClaude {
+                        // While Claude works again (or failed), the status card below has the way out.
+                        if !request.isWorking && !request.isFailed {
+                            AIAgainRow(again: { askClaude() }, offline: { request.reset(); explainHere() })
+                        }
+                    } else {
+                        AIRunControls(request: request, prefix: "explain", claudeTitle: "More detail (Claude)", claudeProfile: ExplainTask.profile, claude: { askClaude() })
+                    }
                     WordsStatusCard(request: request, offline: { request.cancel(); explainHere() })
-                    if request.phase != .working { claudeButton }
-                }.padding(18)
+                    if let explanation { content(explanation) }
+                }.padding(StudioMetrics.standard)
             }
             .background(Color.ink)
             .navigationTitle("Explain my song").navigationBarTitleDisplayMode(.inline)
@@ -43,9 +50,9 @@ struct ExplainSongView: View {
     }
 
     @ViewBuilder private func content(_ explanation: SongExplanation) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
             SmallHeading(text: "In one line")
-            Text(verbatim: explanation.summary).font(.subheadline).accessibilityIdentifier("explain.summary")
+            Text(verbatim: explanation.summary).font(.subheadline).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("explain.summary")
         }
         if !explanation.parts.isEmpty {
             SmallHeading(text: "Parts")
@@ -65,11 +72,11 @@ struct ExplainSongView: View {
 
     private func partCard(_ part: SongExplanation.Part) -> some View {
         Button { if session.project.sections.indices.contains(part.id) { session.select(session.project.sections[part.id]) } } label: {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: StudioMetrics.micro) {
                 Text(verbatim: part.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.studioText)
                 Text(verbatim: part.text).font(.footnote).foregroundStyle(Color.studioText).multilineTextAlignment(.leading)
             }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading).modifier(StudioSurface())
+            .padding(StudioMetrics.compact).frame(maxWidth: .infinity, alignment: .leading).modifier(StudioSurface())
         }
         .buttonStyle(StudioQuietButtonStyle(radius: Luz.Radius.card)).accessibilityIdentifier("explain.part.\(part.id)")
     }
@@ -86,23 +93,20 @@ struct ExplainSongView: View {
     }
 
     private func suggestionRow(_ suggestion: SongExplanation.Suggestion) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: suggestion.text).font(.footnote)
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            Text(verbatim: suggestion.text).font(.footnote).fixedSize(horizontal: false, vertical: true)
             Text(verbatim: suggestion.row).font(.caption).foregroundStyle(Color.muted)
-            HStack(spacing: 8) {
+            HStack(spacing: StudioMetrics.tight) {
                 WordsListenButton(session: session, identifier: "explain.listen.\(suggestion.id)") {
                     WordsTools.listen(suggestion.candidate, bar: barOf(suggestion.action), session: session)
                 }
                 Spacer()
-                Button { apply(suggestion) } label: { Label("Apply", systemImage: "checkmark").font(.footnote.weight(.semibold)).frame(minHeight: 44) }
+                Button { apply(suggestion) } label: { Label("Apply", systemImage: "checkmark").font(.footnote.weight(.semibold)).frame(minHeight: StudioMetrics.hitTarget) }
                     .accessibilityIdentifier("explain.apply.\(suggestion.id)")
             }
-        }.padding(12).modifier(StudioSurface()).accessibilityIdentifier("explain.try.\(suggestion.id)")
-    }
-
-    private var claudeButton: some View {
-        Button { askClaude() } label: { Label(fromClaude ? "Ask Claude again" : "More detail (Claude)", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44) }
-            .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("explain.claude")
+        }
+        .padding(StudioMetrics.compact).frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(StudioSurface()).accessibilityIdentifier("explain.try.\(suggestion.id)")
     }
 
     // MARK: Actions

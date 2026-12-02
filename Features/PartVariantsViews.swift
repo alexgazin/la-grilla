@@ -35,20 +35,22 @@ struct PartVariantsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(verbatim: String(format: NSLocalizedString("New variants · %@", comment: "Part variants"), part.name))
-                        .font(.subheadline.weight(.semibold)).accessibilityIdentifier("variants.part")
-                    roleRow
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
+                    AIScopeLine(text: part.name + " · " + MelodyWriting.title(GeneratorPreview.bars(of: part)))
+                        .accessibilityIdentifier("variants.part")
+                    GeneratorChoice(heading: "Lane to change", options: PartRole.allCases, title: { value in value.title }, selection: role,
+                                    prefix: "variants.role") { value in role = value }
                     if partIsEmpty && role != .melody {
-                        Text("This part is empty. Add chords or a beat first.").font(.caption).foregroundStyle(Color.muted)
+                        LuzNotice(kind: .caution, text: "This part is empty. Add chords or a beat first.")
                     }
-                    GeneratorRunButtons(makeTitle: "Make 3 variants", prefix: "variants", disabled: false, working: request.isWorking,
-                                        offline: { run(claude: false) }, claude: { run(claude: true) })
-                    AIResultPanel(session: session, request: request, offline: { run(claude: false) }, apply: apply, applyTitle: "Keep")
+                    AIRunControls(request: request, prefix: "variants", makeTitle: "Make 3 variants",
+                                  claudeProfile: role == .melody ? PartMelodyVariantsTask.profile : PartVariantsTask.profile,
+                                  hidesMakeWithPreview: true, make: { run(claude: false) }, claude: { run(claude: true) })
+                    AIResultPanel(session: session, request: request, offline: { run(claude: false) }, apply: apply)
                     if request.phase == .ready, let result = lastResult, PartRegeneration.canKeepAll(result) { keepAllButton }
-                    Text("Only this part's lane changes. One Undo brings it back.").font(.caption).foregroundStyle(Color.muted)
+                    AIUndoNote(text: "Only this part's lane changes. One Undo brings it back.")
                 }
-                .padding(16)
+                .padding(StudioMetrics.standard)
             }
             .background(Color.ink)
             .navigationTitle("New variants").navigationBarTitleDisplayMode(.inline)
@@ -67,25 +69,12 @@ struct PartVariantsView: View {
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }
 
-    private var roleRow: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SmallHeading(text: "Lane to change")
-            HStack(spacing: 6) {
-                ForEach(Array(PartRole.allCases.enumerated()), id: \.element) { index, value in
-                    GeneratorChip(title: LocalizedStringKey(value.title), selected: role == value, identifier: "variants.role.\(index)") {
-                        Luz.Haptics.selection()
-                        role = value
-                    }
-                }
-            }
-        }
-    }
-
     private var keepAllButton: some View {
         Button { keepAll() } label: {
-            Label("Keep all as clip variants", systemImage: "square.stack.3d.up").frame(maxWidth: .infinity, minHeight: 44)
+            Label("Keep all as clip variants", systemImage: "square.stack.3d.up").frame(maxWidth: .infinity, minHeight: StudioMetrics.hitTarget)
         }
         .buttonStyle(StudioQuietButtonStyle())
+        .font(StudioTypography.action)
         .accessibilityIdentifier("variants.keep-all")
     }
 
@@ -100,7 +89,7 @@ struct PartVariantsView: View {
                                            variation: 0, styleMemory: StyleMemoryStore.shared.summaryForRequests)
         let title = String(format: NSLocalizedString("New variants · %@", comment: "Part variants"), part.name)
         lastBase = base
-        request.start {
+        request.start(onDevice: !claude) {
             var current = input
             current.variation = request.variation
             let outcome = try await Self.outcome(current, claude: claude)
@@ -130,7 +119,7 @@ struct PartVariantsView: View {
         guard let candidate = variant.candidate, let base = request.preview?.baseRevision else { return false }
         // "As is" (the song as it was when the variants were made) keeps everything.
         if let original = lastBase, candidate == original { session.sheet = nil; return true }
-        let toast = String(format: NSLocalizedString("Variant %@ kept · Undo brings the part back", comment: "Part variants"), variant.label)
+        let toast = String(format: NSLocalizedString("Variant %@ applied · Undo brings the part back", comment: "Part variants"), variant.label)
         guard session.applyAI(candidate, base: base, toast: toast) else { return false }
         session.sheet = nil
         return true
