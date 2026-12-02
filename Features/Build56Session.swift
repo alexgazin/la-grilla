@@ -185,17 +185,16 @@ struct HintRail: View {
     }
 
     private func optionButton(_ option: HintChip.Option, index: Int, chip: HintChip) -> some View {
-        // The first option is the hint's own action: a lime fill with ink. The rest are light fills.
-        let primary = index == 0
-        let ink = primary ? AnyShapeStyle(Color.ink) : AnyShapeStyle(.primary)
-        let fill: Color = primary ? Color.mint : Color.studioText.opacity(0.10)
+        // The first option is the hint's own action: a stronger light fill. Lime stays on Play, the
+        // Grid's one prominent action (58-LG §2.3), so no option here is lime.
+        let fill: Color = Color.studioText.opacity(index == 0 ? 0.18 : 0.10)
         return Button { act(option.action, chip: chip) } label: {
             Text(verbatim: option.title)
                 .font(.system(.caption, weight: .semibold))
                 .lineLimit(1)
                 .padding(.horizontal, 10)
                 .frame(minHeight: 44)
-                .foregroundStyle(ink)
+                .foregroundStyle(.primary)
                 .background(Capsule().fill(fill))
         }
         .buttonStyle(.plain)

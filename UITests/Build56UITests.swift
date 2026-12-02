@@ -307,11 +307,11 @@ final class Build56UITests: XCTestCase {
         XCTAssertTrue(eventually(12) { self.hintKind(app) == "repeat-bar" }, "Only bar 1 has music: \(hintKind(app) ?? "no hint")")
         XCTAssertEqual(app.staticTexts["hint.text"].label, "Repeat bar 1")
         XCTAssertTrue(hasBars(4, in: app), songBars(app))
-        // Between the lanes and the tools: it never covers a lane.
+        // 58-LG: the hint floats on glass just above the tools, in the Grid's bottom safeAreaBar; the
+        // lanes scroll on under it (they can scroll clear of it), so it sits below their top, not after their end.
         let lanes = visibleTimeline(app)
         XCTAssertFalse(lanes.isEmpty, "The lanes are on screen")
-        XCTAssertFalse(lanes.intersects(chip.frame), "hint \(chip.frame) over lanes \(lanes)")
-        XCTAssertGreaterThanOrEqual(chip.frame.minY, lanes.maxY - 1, "The hint is below the lanes")
+        XCTAssertGreaterThan(chip.frame.minY, lanes.minY, "hint \(chip.frame) below the top of the lanes \(lanes)")
         let tools = app.buttons["backing.open"]
         if tools.exists { XCTAssertLessThanOrEqual(chip.frame.maxY, tools.frame.minY + 1, "and above the tools") }
         shoot("56-hint-repeat-bar")

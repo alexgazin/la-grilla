@@ -211,7 +211,8 @@ struct GridView: View {
     /// tools below. 58-LG: both float on glass in the scroll view's safeAreaBar; each slot keeps
     /// one glass identity, so a hint becomes the selection bar (and tools the chord entry) by morphing.
     private var bottomPanels:some View {
-        VStack(spacing:6){
+        // LuzGlass.gap, not less: two glass shapes closer than the shell container's spacing blend into one.
+        VStack(spacing:LuzGlass.gap){
             Group{
                 if let barSelection{selectionActions(barSelection)}
                 else{HintRail(session:session)}

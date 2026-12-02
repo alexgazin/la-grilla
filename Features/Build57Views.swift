@@ -396,7 +396,9 @@ struct RestyleView: View {
                         AIRunControls(request: request, prefix: "restyle", claudeTitle: "A finer version with Claude", claudeProfile: BackingTask.profile,
                                       claude: { improve() })
                     }
-                    AIResultPanel(session: session, request: request, offline: { if let genre { preview(genre) } }, apply: { variant in apply(variant) })
+                    // 58-LG §3а: a new style replaces every part, so it slides to confirm.
+                    AIResultPanel(session: session, request: request, offline: { if let genre { preview(genre) } }, apply: { variant in apply(variant) },
+                                  applyTitle: "Apply to the song", slideToApply: true)
                     AIUndoNote()
                 }.padding(StudioMetrics.standard)
             }
