@@ -83,7 +83,7 @@ def put(base: str, name: str, path: Path, auth: str, content_type: str) -> None:
                 time.sleep(5 * (attempt + 1))
 
 
-STEMS_MODEL_CREDIT = ("HTDemucs v4 (Demucs, Meta AI researchers) and the demucs.cpp port, MIT. "
+STEMS_MODEL_CREDIT = ("HTDemucs v4 (Demucs, Meta AI researchers), MIT, in our own C++ port. "
                       "Trained on MUSDB18-HQ and about 800 further songs its authors did not disclose.")
 
 
@@ -99,7 +99,7 @@ def add_stems_model(directory: Path, lgdm: Path) -> dict:
         "bytes": size, "installBytes": size, "sha256": digest, "file": "stems-model-v1.lgdm", "instruments": [],
         "licences": ["MIT"], "credits": [STEMS_MODEL_CREDIT], "minAppBuild": 61,
         "model": {"engine": "StemsDSP", "engineVersion": "1", "file": "htdemucs-4s.lgdm", "sha256": digest, "bytes": size, "languages": [],
-                  "parameters": 41000000, "quantization": "f16", "licence": "MIT", "memoryBytes": 350000000},
+                  "parameters": 41984456, "quantization": "f16", "licence": "MIT", "memoryBytes": 200000000},
     }
     catalog_path = directory / "packs.json"
     catalog = json.loads(catalog_path.read_text())
