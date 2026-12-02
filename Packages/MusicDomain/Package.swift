@@ -7,7 +7,13 @@ let package = Package(
     platforms: [.iOS("26.0"), .macOS(.v13)],
     products: [.library(name: "MusicDomain", targets: ["MusicDomain"]), .library(name: "AudioDSP", targets: ["AudioDSP"])],
     targets: [
-        .target(name: "AudioDSP", publicHeadersPath: "include"),
+        // 60: WORLD (modified BSD) and Signalsmith Stretch (MIT) are vendored in ThirdParty and compiled
+        // with the kernel (group T); their pinned commits and local patches are in the READMEs there.
+        .target(name: "AudioDSP",
+                exclude: ["ThirdParty/world/README.md", "ThirdParty/world/LICENSE.txt", "ThirdParty/signalsmith/README.md",
+                          "ThirdParty/signalsmith/LICENSE.txt", "ThirdParty/signalsmith/signalsmith-linear/LICENSE.txt"],
+                publicHeadersPath: "include",
+                cxxSettings: [.headerSearchPath("ThirdParty/world/src")]),
         .target(name: "MusicDomain", dependencies: ["AudioDSP"]),
         // 59: the synthetic voice corpus (group E) is test-only: not a product, so it never ships.
         .target(name: "VoiceCorpus", dependencies: ["AudioDSP"], publicHeadersPath: "include"),

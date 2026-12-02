@@ -5,23 +5,42 @@ import SwiftUI
 /// Apache 2.0 §4 asks for the licence and the NOTICE's attribution where third-party notices
 /// appear, so the whole text ships in the app (`Resources/Acknowledgements/BasicPitch-NOTICE.txt`,
 /// a copy of `scripts/voice/BASIC_PITCH_NOTICE.txt`) and opens here.
+///
+/// 60 · The vocal studio's renderers are vendored code too: WORLD (modified BSD, "studio quality"
+/// pitch and formants) and Signalsmith Stretch with signalsmith-linear (MIT, note lengths). Both
+/// licences ask for their notice in the binary's documentation, so `WORLD-NOTICE.txt` and
+/// `SignalsmithStretch-NOTICE.txt` ship next to Basic Pitch's and open on the same page (group T).
 enum ThirdPartyNotice {
     /// The attribution line under the recordings' credits.
     static let basicPitchCredit = "Basic Pitch © 2022 Spotify AB, Apache License 2.0 · nnAudio, MIT License"
+    /// 60: the attribution lines of the vocal studio's renderers.
+    static let worldCredit = "WORLD © 2010 M. Morise, modified BSD License"
+    static let signalsmithCredit = "Signalsmith Stretch © 2022 Geraint Luff / Signalsmith Audio Ltd., MIT License"
 
     /// The bundled notice from its "Basic Pitch" heading on (the file's first lines are a note to
     /// developers); the credit line when the file is missing.
-    static var basicPitchText: String {
-        guard let url = Bundle.main.url(forResource: "BasicPitch-NOTICE", withExtension: "txt", subdirectory: "Acknowledgements"),
-              let text = try? String(contentsOf: url, encoding: .utf8) else { return basicPitchCredit }
-        guard let start = text.range(of: "\nBasic Pitch\n") else { return text }
+    static var basicPitchText: String { notice("BasicPitch-NOTICE", heading: "Basic Pitch", fallback: basicPitchCredit) }
+
+    /// 60: every notice, in order, separated by a rule.
+    static var allText: String {
+        [basicPitchText,
+         notice("WORLD-NOTICE", heading: "WORLD", fallback: worldCredit),
+         notice("SignalsmithStretch-NOTICE", heading: "Signalsmith Stretch", fallback: signalsmithCredit)]
+            .joined(separator: "\n\n" + String(repeating: "=", count: 80) + "\n\n")
+    }
+
+    /// A bundled notice from the line `heading` on, or `fallback` when the file is missing.
+    static func notice(_ name: String, heading: String, fallback: String) -> String {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "txt", subdirectory: "Acknowledgements"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return fallback }
+        guard let start = text.range(of: "\n" + heading + "\n") else { return text }
         return String(text[text.index(after: start.lowerBound)...])
     }
 }
 
-/// The full notice, scrollable and selectable.
+/// The full notices, scrollable and selectable.
 struct ThirdPartyNoticeView: View {
-    private let text = ThirdPartyNotice.basicPitchText
+    private let text = ThirdPartyNotice.allText
 
     var body: some View {
         ScrollView {

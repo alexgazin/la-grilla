@@ -1605,7 +1605,8 @@ struct LibraryStorageRows: View {
 
 /// 59 · The credit lines recordings ask for (group C's `InstrumentCatalog.acknowledgements`: the
 /// jRhodes3d line), under About La Grilla, then Basic Pitch's attribution (the voice chords engine)
-/// and its full notice.
+/// and its full notice. 60: WORLD's and Signalsmith Stretch's attributions (the vocal studio's
+/// renderers) follow Basic Pitch's; their notices open on the same page.
 struct LibraryCreditRows: View {
     var body: some View {
         ForEach(InstrumentCatalog.acknowledgements, id: \.self) { line in
@@ -1613,6 +1614,10 @@ struct LibraryCreditRows: View {
         }
         Text(verbatim: ThirdPartyNotice.basicPitchCredit).font(.caption).foregroundStyle(.secondary)
             .accessibilityIdentifier("settings.credits.basic-pitch")
+        Text(verbatim: ThirdPartyNotice.worldCredit).font(.caption).foregroundStyle(.secondary)
+            .accessibilityIdentifier("settings.credits.world")
+        Text(verbatim: ThirdPartyNotice.signalsmithCredit).font(.caption).foregroundStyle(.secondary)
+            .accessibilityIdentifier("settings.credits.signalsmith")
         NavigationLink { ThirdPartyNoticeView() } label: { Text("Open-source notices") }
             .accessibilityIdentifier("settings.notices")
     }
