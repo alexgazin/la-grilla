@@ -7,6 +7,14 @@ import MusicDomain
     @Environment(\.scenePhase) private var phase
     init(){
         LaunchClock.mark();InterfacePreferences.prepareForTesting();StudioInstruments.register()
+        // 59: UI tests that tried a tester link leave Claude as they found it: nothing stored, so the
+        // route falls back to its default (the server only with `--builtin-claude`, else My Claude key).
+        // Here, before the scene exists: XCTest opens a link by launching the app again with the same
+        // arguments, and the link's code (onOpenURL) must outlive this reset. After bootstrap it came
+        // too late and wiped the code the link had just saved.
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),ProcessInfo.processInfo.arguments.contains("--reset-claude-access"){
+            for key in [ClaudeSettings.routeKey,ClaudeSettings.codeKey,ClaudeSettings.serverKey]{UserDefaults.standard.removeObject(forKey:key)}
+        }
         // 59: the pack install task, the launch's pack source for the library (`InstrumentLibrary.makePacks`)
         // and the launch check. BackgroundTasks needs it before launch ends; nothing under `--pack-source=none`.
         PackManager.registerBackgroundTasks()
@@ -32,11 +40,6 @@ import MusicDomain
         let lastShown = UserDefaults.standard.string(forKey: "whatsNew.lastBuild")
         if !ProcessInfo.processInfo.arguments.contains("--uitesting"), WhatsNew.shouldShow(lastShownBuild: lastShown, currentBuild: build), session.sheet == nil { session.sheet = .whatsNew }
         UserDefaults.standard.set(build, forKey: "whatsNew.lastBuild")
-        // 59: UI tests that tried a tester link leave Claude as they found it: nothing stored, so the
-        // route falls back to its default (the server only with `--builtin-claude`, else My Claude key).
-        if ProcessInfo.processInfo.arguments.contains("--uitesting"),ProcessInfo.processInfo.arguments.contains("--reset-claude-access"){
-            for key in [ClaudeSettings.routeKey,ClaudeSettings.codeKey,ClaudeSettings.serverKey]{UserDefaults.standard.removeObject(forKey:key)}
-        }
         // 58: UI tests open any sheet by name (`--sheet studioMix`) for the redesign screenshots.
         let launchArguments=ProcessInfo.processInfo.arguments
         if launchArguments.contains("--uitesting"),let index=launchArguments.firstIndex(of:"--sheet"),launchArguments.count>index+1,let sheet=Session.Sheet(rawValue:launchArguments[index+1]) {
