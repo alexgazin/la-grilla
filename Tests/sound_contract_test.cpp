@@ -3,6 +3,7 @@
 // change the sound, invalid arguments are refused, and a valid LGS2 bank is built and released.
 #include "GrillaKernel.h"
 #include "GrillaStream.h"
+#include "GrillaTake.h"
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -110,6 +111,46 @@ int main(){
         lg_sample_release(v3);
     }
     lg_destroy(k);
-    std::puts("sound_contract_test: zero feel and glue off are bit-identical, feel and glue on change the sound; the 58 API validates its arguments and builds LGS2 banks; the 59 API (expression, curves, streams, LGS3) is bit-identical when idle and validates its arguments");
+
+    // 60 · The audio-2.0 API (group K) unused, zero or disabled is bit-identical: a tempo delay nobody
+    // sends to, no vocoder, no tune, chord masks, a monitor ring without a route (even with input
+    // pushed), take streams, the low-latency flag, a probe with no repeats, an empty lane layout, the
+    // render-load counters; arguments are validated.
+    assert(same(base,run([](LGKernel*k){
+        assert(lg_send_delay(k,1,0.6f,4000)==1);
+        assert(lg_audio_vocoder(k,0,nullptr)==1);LGVocoder off{};assert(lg_audio_vocoder(k,3,&off)==1);
+        assert(lg_audio_tune(k,0,nullptr)==1);LGLiveTune quiet{};assert(lg_audio_tune(k,7,&quiet)==1);
+        const LGTuneChord chords[2]={{0,1920,0x091},{1920,1920,0x0A4}};assert(lg_tune_chords(k,chords,2,1)==1);
+        assert(lg_monitor_config(k,2,8192)==1);LGMonitorRoute route{};route.lane=0;route.punchIn=route.punchOut=-1;route.crossfadeMs=10;assert(lg_monitor_route(k,&route)==1);
+        std::array<float,512> noise{};for(size_t i=0;i<noise.size();i++)noise[i]=float(std::sin(double(i)))*0.5f;const float*channels[2]={noise.data(),noise.data()};
+        assert(lg_monitor_push(k,channels,2,512,1000)==512);
+        assert(lg_take_stream_config(k,48,16384,4096)==1&&lg_stream_start(k,0)==1);
+        assert(lg_low_latency(k,1)==1);
+        assert(lg_latency_probe(k,LG_PROBE_CHIRP,-12,0,0)==1);
+        assert(lg_audio_submit2(k,nullptr,nullptr,nullptr,0,nullptr,0)==1);
+        LGRenderLoad load{};assert(lg_render_load(k,&load,1)==1);
+    })));
+    k=lg_create(rate);assert(k);
+    {
+        LGMonitorRoute route{};route.lane=8;route.enabled=1;route.crossfadeMs=10;route.punchIn=route.punchOut=-1;
+        assert(lg_monitor_config(k,3,8192)==0&&lg_monitor_config(k,1,1000)==0&&lg_monitor_route(k,&route)==0);
+        route.lane=0;route.punchIn=960;route.punchOut=480;assert(lg_monitor_route(k,&route)==0);
+        route.punchOut=-1;route.crossfadeMs=0;assert(lg_monitor_route(k,&route)==0);
+        LGVocoder bad{};bad.enabled=1;bad.bands=40;assert(lg_audio_vocoder(k,0,&bad)==0&&lg_audio_vocoder(k,8,nullptr)==0);
+        LGLiveTune tune{};tune.enabled=1;tune.pitchClassMask=0xAB5;tune.retuneMs=40;tune.minHz=100;tune.maxHz=800;tune.mix=1;tune.referenceHz=440;
+#if __has_include("LiveTune.hpp")
+        assert(lg_audio_tune(k,0,&tune)==1&&lg_tune_latency(k,0)==480&&lg_tune_latency(k,1)==0);   // ceil(48000 / 100)
+#else
+        assert(lg_audio_tune(k,0,&tune)==0&&lg_tune_latency(k,0)==0);   // the insert is group T's LiveTune.hpp: not merged yet
+#endif
+        tune.pitchClassMask=5000;assert(lg_audio_tune(k,1,&tune)==0&&lg_tune_latency(k,1)==0);
+        tune.pitchClassMask=0xAB5;tune.minHz=30;assert(lg_audio_tune(k,1,&tune)==0);
+        const LGTuneChord unsorted[2]={{1920,960,1},{0,960,1}};assert(lg_tune_chords(k,unsorted,2,1)==0&&lg_tune_chords(k,nullptr,0,-1)==0);
+        assert(lg_latency_probe(k,2,-12,1,48000)==0&&lg_latency_probe(k,LG_PROBE_CLICK,6,1,48000)==0&&lg_latency_probe(k,LG_PROBE_CHIRP,-12,33,48000)==0&&lg_latency_probe(k,LG_PROBE_CHIRP,-12,2,100)==0);
+        assert(lg_take_stream_config(k,0,16384,4096)==0&&lg_take_stream_config(k,48,10000,4096)==0&&lg_take_stream_config(k,48,16384,16384)==0);
+        assert(lg_low_latency(k,2)==0&&lg_render_load(k,nullptr,0)==0&&lg_touch_stamps(k,nullptr,4)==0);
+    }
+    lg_destroy(k);
+    std::puts("sound_contract_test: zero feel and glue off are bit-identical, feel and glue on change the sound; the 58 API validates its arguments and builds LGS2 banks; the 59 API (expression, curves, streams, LGS3) is bit-identical when idle and validates its arguments; the 60 API (sends, vocoder, tune, chords, monitor ring, take streams, low latency, probe, render load) is bit-identical when idle and validates its arguments");
     return 0;
 }

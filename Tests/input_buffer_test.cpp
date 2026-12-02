@@ -64,5 +64,30 @@ int main(){
     float values[127];uint32_t next=0;
     while(next<total){if(lg_input_state(concurrent).queuedFrames>3500){std::this_thread::yield();continue;}const auto count=std::min(127u,total-next);for(uint32_t i=0;i<count;++i)values[i]=float(next+i);const float *channel[1]={values};assert(lg_input_push(concurrent,channel,1,count,0,next+1)==count);next+=count;}
     consumer.join();assert(good&&lg_input_state(concurrent).frames==total&&!lg_input_state(concurrent).overflow);lg_input_destroy(concurrent);
-    std::cout<<"Shared input: timed frame gating, mono downmix, finite capture, explicit overflow, invalid PCM, ordered concurrent SPSC and zero callback allocations passed\n";
+    // 60 · Stereo rings and takes up to 600.25 s (lg_input_create2): channels 1 is lg_input_create with the
+    // longer limit; channels 2 keeps L R pairs (a mono push fills both), pops frames, and never allocates.
+    assert(!lg_input_create2(48000,3,256,0,1e9,100)&&!lg_input_create2(48000,0,256,0,1e9,100)&&!lg_input_create2(48000,2,256,0,1e9,uint64_t(48000*600.25)+1));
+    {auto *tenMinutes=lg_input_create2(48000,2,4096,0,1e9,uint64_t(48000*600.25));assert(tenMinutes);lg_input_destroy(tenMinutes);}
+    {auto *mono=lg_input_create2(48000,1,256,0,1e9,48000*600);assert(mono);
+     float a[4]={1,2,3,4},b[4]={3,2,1,0};const float *pair[2]={a,b};assert(lg_input_push(mono,pair,2,4,0,10)==4);
+     assert(lg_input_pop(mono,out,256)==4&&out[0]==2&&out[3]==2);lg_input_destroy(mono);}
+    {
+        auto *stereo=lg_input_create2(48000,2,64,0,1e9,1000);assert(stereo);
+        float a[8],b[8];for(int i=0;i<8;++i){a[i]=float(i)*0.1f;b[i]=-float(i)*0.2f;}
+        const float *planes[2]={a,b};
+        countAllocations=true;assert(lg_input_push(stereo,planes,2,8,0,100)==8);countAllocations=false;
+        assert(lg_input_state(stereo).frames==8&&std::fabs(lg_input_state(stereo).peak-1.4f)<1e-6f&&lg_input_state(stereo).queuedFrames==8);
+        float pairs[32]={};
+        assert(lg_input_pop(stereo,pairs,3)==3);
+        for(int i=0;i<3;++i)assert(pairs[2*i]==a[i]&&pairs[2*i+1]==b[i]);
+        assert(lg_input_pop(stereo,pairs,16)==5&&pairs[0]==a[3]&&pairs[9]==b[7]);
+        const float *one[1]={a};assert(lg_input_push(stereo,one,1,4,0,200)==4);
+        assert(lg_input_pop(stereo,pairs,16)==4);for(int i=0;i<4;++i)assert(pairs[2*i]==a[i]&&pairs[2*i+1]==a[i]);
+        float packed[6]={0.5f,-0.5f,0.25f,-0.25f,1,2};const float *interleavedPair[1]={packed};assert(lg_input_push(stereo,interleavedPair,2,3,1,300)==3);
+        assert(lg_input_pop(stereo,pairs,16)==3&&pairs[0]==0.5f&&pairs[1]==-0.5f&&pairs[4]==1&&pairs[5]==2);
+        a[2]=std::numeric_limits<float>::quiet_NaN();assert(lg_input_push(stereo,planes,2,4,0,400)==4);
+        assert(lg_input_state(stereo).invalidInput&&lg_input_pop(stereo,pairs,16)==4&&pairs[4]==0&&pairs[5]==b[2]);
+        assert(allocations==0);lg_input_destroy(stereo);
+    }
+    std::cout<<"Shared input: timed frame gating, mono downmix, finite capture, explicit overflow, invalid PCM, ordered concurrent SPSC and zero callback allocations passed; 60: stereo pairs (mono push fills both, interleaved, NaN as 0), 600.25 s limit\n";
 }
