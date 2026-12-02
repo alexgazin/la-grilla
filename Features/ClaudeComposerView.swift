@@ -323,6 +323,11 @@ struct ClaudeSettingsSection: View {
             Label("Claude composes tracks, melodies and backings from your words, with your own Claude key or the La Grilla server.", systemImage: "sparkles")
                 .font(.footnote).foregroundStyle(Color.studioText).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("ai.claude-intro")
+            // 59: the build's tester code or a linked one is in use (the code itself is never shown).
+            if testAccess {
+                Label("Test access is on: Claude works without your own key.", systemImage: "checkmark.seal")
+                    .font(.footnote).foregroundStyle(Color.mint).accessibilityIdentifier("ai.test-access")
+            }
             Picker("Connection", selection: $settings.route) {
                 ForEach(ClaudeRoute.allCases) { route in Text(LocalizedStringKey(route.title)).tag(route) }
             }.pickerStyle(.segmented).accessibilityIdentifier("ai.route")
@@ -337,10 +342,6 @@ struct ClaudeSettingsSection: View {
                 }
                 Text("Kept only in this iPhone's Keychain: never in projects, exports or backups of the song.").font(.caption).foregroundStyle(.secondary)
             } else {
-                if !settings.accessCode.isEmpty, settings.serverURL.isEmpty, !ClaudeTransport.defaultServer.isEmpty {
-                    Label("Test access is on: Claude works without your own key.", systemImage: "checkmark.seal")
-                        .font(.footnote).foregroundStyle(Color.mint).accessibilityIdentifier("ai.test-access")
-                }
                 TextField(ClaudeTransport.defaultServer.isEmpty ? "Server address (https://…)" : "Server address (built in)", text: $settings.serverURL).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).accessibilityIdentifier("ai.server")
                 TextField("Access code", text: $settings.accessCode).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("ai.code")
                 Text("The server holds the Claude key and counts requests per code. Requests pass through it and are not stored.").font(.caption).foregroundStyle(.secondary)
@@ -365,6 +366,13 @@ struct ClaudeSettingsSection: View {
             Text("Prices are per generation, about 4,500 tokens in and 2,500 out. Templates and the offline composer are free.")
         }
         .onChange(of: settings) { _, value in value.save() }
+    }
+
+    /// Whether the effective connection is a tester code; a key saved here wins at once.
+    private var testAccess: Bool {
+        let server = ClaudeTransport.defaultServer
+        let effective = settings.resolved(hasKey: savedKey != nil, builtInCode: ClaudeTransport.builtInCode, builtInServer: server)
+        return effective.usesTestAccess(builtInServer: server)
     }
 
     private func spend(_ day: ClaudeLedger.Day) -> String {

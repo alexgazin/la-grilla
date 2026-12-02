@@ -108,7 +108,8 @@ enum ClaudeRunner {
         guard missing.isEmpty else { throw ClaudeTaskError.consent(missing.rawValue) }
         guard ClaudeTransport.isConfigured(settings) else { throw ClaudeTaskError.notConfigured }
         let cap = defaults.object(forKey: dailyCapKey) == nil ? 2.0 : defaults.double(forKey: dailyCapKey)
-        if settings.route == .direct, cap > 0, ClaudeLedger.today(defaults).dollars >= cap { throw ClaudeTaskError.dailyCap }
+        // The spending cap is for the musician's own key; the server counts its own codes.
+        if settings.effective.route == .direct, cap > 0, ClaudeLedger.today(defaults).dollars >= cap { throw ClaudeTaskError.dailyCap }
         let model = ClaudePipeline.model(for: T.profile, chosen: settings.model, everyTask: defaults.bool(forKey: everyTaskKey))
         let body = try ClaudePipeline.body(T.self, input: input, model: model)
         let data: Data

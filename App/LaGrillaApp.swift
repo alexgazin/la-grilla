@@ -25,9 +25,10 @@ import MusicDomain
         let lastShown = UserDefaults.standard.string(forKey: "whatsNew.lastBuild")
         if !ProcessInfo.processInfo.arguments.contains("--uitesting"), WhatsNew.shouldShow(lastShownBuild: lastShown, currentBuild: build), session.sheet == nil { session.sheet = .whatsNew }
         UserDefaults.standard.set(build, forKey: "whatsNew.lastBuild")
-        // 59: UI tests that tried a tester link leave Claude as they found it.
+        // 59: UI tests that tried a tester link leave Claude as they found it: nothing stored, so the
+        // route falls back to its default (the server only with `--builtin-claude`, else My Claude key).
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),ProcessInfo.processInfo.arguments.contains("--reset-claude-access"){
-            var claude=ClaudeSettings.load();claude.route = .direct;claude.accessCode="";claude.serverURL="";claude.save()
+            for key in [ClaudeSettings.routeKey,ClaudeSettings.codeKey,ClaudeSettings.serverKey]{UserDefaults.standard.removeObject(forKey:key)}
         }
         // 58: UI tests open any sheet by name (`--sheet studioMix`) for the redesign screenshots.
         let launchArguments=ProcessInfo.processInfo.arguments

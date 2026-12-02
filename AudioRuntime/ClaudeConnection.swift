@@ -5,6 +5,8 @@ import MusicDomain
 /// 56 · How the app reaches Claude. Test builds can call the Claude API directly with the owner's
 /// own key (kept in the Keychain, never in the project or the IPA); production goes through the
 /// La Grilla server, which holds the key, checks an access code and a daily limit.
+/// 59 · A test IPA can carry a tester access code for that server (`GrillaClaudeAccessCode`), so
+/// Claude works straight from the IPA with no key and no link; see `ClaudeSettings.resolved`.
 enum ClaudeRoute: String, CaseIterable, Identifiable, Sendable {
     case direct, server
     var id: String { rawValue }
@@ -24,8 +26,9 @@ struct ClaudeSettings: Sendable, Equatable {
 
     static let routeKey = "ai.claude.route", modelKey = "ai.claude.model", serverKey = "ai.claude.server", codeKey = "ai.claude.code"
 
+    /// What the musician chose (Settings › Claude shows this). Requests use `effective`.
     static func load(_ defaults: UserDefaults = .standard) -> ClaudeSettings {
-        ClaudeSettings(route: ClaudeRoute(rawValue: defaults.string(forKey: routeKey) ?? "") ?? .direct,
+        ClaudeSettings(route: ClaudeRoute(rawValue: defaults.string(forKey: routeKey) ?? "") ?? defaultRoute(builtInCode: ClaudeTransport.builtInCode),
                        model: ClaudeModelChoice(rawValue: defaults.string(forKey: modelKey) ?? "") ?? .best,
                        serverURL: defaults.string(forKey: serverKey) ?? "",
                        accessCode: defaults.string(forKey: codeKey) ?? "")
@@ -43,6 +46,41 @@ struct ClaudeSettings: Sendable, Equatable {
         settings.serverURL = ""
         settings.save(defaults)
         return true
+    }
+
+    /// 59 · With nothing chosen yet, a build with a tester code starts on the La Grilla server.
+    static func defaultRoute(builtInCode: String) -> ClaudeRoute { builtInCode.isEmpty ? .direct : .server }
+
+    /// 59 · The connection a request really uses:
+    /// 1. the musician's own key ("My Claude key" with a key in the Keychain) or their own access
+    ///    code (typed, or from a tester link) wins;
+    /// 2. otherwise the tester code built into this build, sent only to the built-in server;
+    /// 3. otherwise what was chosen, which is not configured.
+    func resolved(hasKey: @autoclosure () -> Bool, builtInCode: String, builtInServer: String) -> ClaudeSettings {
+        if route == .direct, hasKey() { return self }
+        var settings = self
+        let ownCode = accessCode.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !ownCode.isEmpty, route == .server || ClaudeTransport.endpoint(serverURL, builtIn: builtInServer) != nil {
+            settings.route = .server
+            return settings
+        }
+        guard !builtInCode.isEmpty, !builtInServer.isEmpty else { return self }
+        settings.route = .server
+        settings.serverURL = ""
+        settings.accessCode = builtInCode
+        return settings
+    }
+
+    /// The settings a request uses: `resolved` with this device's Keychain and this build's code.
+    var effective: ClaudeSettings {
+        resolved(hasKey: ClaudeKeychain.hasKey, builtInCode: ClaudeTransport.builtInCode, builtInServer: ClaudeTransport.defaultServer)
+    }
+
+    /// 59 · A tester code (built in or from a link) on the built-in server: Settings say
+    /// "Test access is on". Ask it of the effective settings.
+    func usesTestAccess(builtInServer: String) -> Bool {
+        route == .server && !accessCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !builtInServer.isEmpty
     }
 
     static func isAccessCode(_ code: String) -> Bool {
@@ -103,9 +141,11 @@ enum ClaudeConnectionError: Error, LocalizedError, Equatable {
 enum ClaudeTransport {
     static let apiURL = URL(string: "https://api.anthropic.com/v1/messages")!
 
-    /// True when a request can be sent with these settings.
-    static func isConfigured(_ settings: ClaudeSettings) -> Bool {
-        switch settings.route {
+    /// True when a request can be sent with these settings (resolved: own key, own code or the
+    /// built-in tester code).
+    static func isConfigured(_ chosen: ClaudeSettings) -> Bool {
+        let settings = chosen.effective
+        return switch settings.route {
         case .direct: ClaudeKeychain.hasKey
         case .server: serverEndpoint(settings) != nil && !settings.accessCode.isEmpty
         }
@@ -117,9 +157,24 @@ enum ClaudeTransport {
         (Bundle.main.object(forInfoDictionaryKey: "GrillaClaudeServerURL") as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
+    /// 59 · The tester access code built into a test IPA (Info.plist `GrillaClaudeAccessCode`). The
+    /// server can revoke it and caps it per day; the owner's Claude key never leaves the server.
+    /// UI tests ignore it unless launched with `--builtin-claude`, so they still see "not connected".
+    static var builtInCode: String {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("--uitesting"), !arguments.contains("--builtin-claude") { return "" }
+        let code = (Bundle.main.object(forInfoDictionaryKey: "GrillaClaudeAccessCode") as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return ClaudeSettings.isAccessCode(code) ? code : ""
+    }
+
     static func serverEndpoint(_ settings: ClaudeSettings) -> URL? {
-        var text = settings.serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.isEmpty { text = defaultServer }
+        endpoint(settings.serverURL, builtIn: defaultServer)
+    }
+
+    /// The Messages endpoint for a server address, or the built-in server when it is empty.
+    static func endpoint(_ serverURL: String, builtIn: String) -> URL? {
+        var text = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { text = builtIn.trimmingCharacters(in: .whitespacesAndNewlines) }
         guard !text.isEmpty else { return nil }
         if !text.hasPrefix("https://") { text = "https://" + text.replacingOccurrences(of: "http://", with: "") }
         if text.hasSuffix("/") { text.removeLast() }
@@ -128,7 +183,8 @@ enum ClaudeTransport {
     }
 
     /// Sends one Messages request body and returns the response body.
-    static func send(_ body: Data, settings: ClaudeSettings) async throws -> Data {
+    static func send(_ body: Data, settings chosen: ClaudeSettings) async throws -> Data {
+        let settings = chosen.effective
         var request: URLRequest
         switch settings.route {
         case .direct:

@@ -1,8 +1,8 @@
 import XCTest
 
-/// 59 · Test access: a tester's link (`lagrilla://claude?code=…`, opened from the server's
-/// /join page) turns Claude on through the La Grilla server, so musicians never type a key.
-/// No request is sent here; the test checks the settings the link leaves behind.
+/// 59 · Test access: the test IPA's built-in code, or a tester's link (`lagrilla://claude?code=…`,
+/// opened from the server's /join page), turns Claude on through the La Grilla server, so musicians
+/// never type a key. No request is sent here; the tests check what Settings show.
 final class ClaudeTestAccessUITests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
 
@@ -50,5 +50,20 @@ final class ClaudeTestAccessUITests: XCTestCase {
         let settings = launch(["--screen", "settings"])
         for _ in 0..<12 where !settings.descendants(matching: .any)["ai.route"].firstMatch.exists { settings.swipeUp() }
         XCTAssertFalse(settings.descendants(matching: .any)["ai.test-access"].firstMatch.exists, "An invalid code is ignored")
+    }
+
+    /// The IPA's own tester code: with nothing stored, Claude is on through the La Grilla server
+    /// with no key and no link. Settings say so, and the code itself is never shown.
+    @MainActor func testTheBuiltInCodeTurnsOnClaudeWithoutAKeyOrALink() {
+        let settings = launch(["--reset-claude-access", "--builtin-claude", "--screen", "settings"])
+        let badge = settings.descendants(matching: .any)["ai.test-access"].firstMatch
+        for _ in 0..<12 where !badge.exists { settings.swipeUp() }
+        XCTAssertTrue(badge.waitForExistence(timeout: 5), "Settings say test access is on")
+        let code = settings.textFields["ai.code"]
+        for _ in 0..<6 where !code.exists { settings.swipeUp() }
+        XCTAssertTrue(code.exists, "The connection is the La Grilla server")
+        let value = code.value as? String ?? ""
+        XCTAssertTrue(value.isEmpty || value == code.placeholderValue, "The built-in code stays out of the field: \(value.count) characters")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "59-claude-built-in-access"; shot.lifetime = .keepAlways; add(shot)
     }
 }
