@@ -92,8 +92,11 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     public var feel: FeelLevel?
     /// 58: the strumming hand of the strum texture; nil = normal.
     public var strumHand: StrumHand?
-    public init(texture: ChordTexture? = nil, bass: BassStyle? = nil, energy: SectionEnergy? = nil, rhythm: String? = nil, feel: FeelLevel? = nil, strumHand: StrumHand? = nil) {
-        self.texture = texture; self.bass = bass; self.energy = energy; self.rhythm = rhythm; self.feel = feel; self.strumHand = strumHand
+    /// 60: the session players of this part (`SessionPlayers`); nil = classic backing.
+    public var players: SessionPlayers?
+    public init(texture: ChordTexture? = nil, bass: BassStyle? = nil, energy: SectionEnergy? = nil, rhythm: String? = nil, feel: FeelLevel? = nil, strumHand: StrumHand? = nil,
+                players: SessionPlayers? = nil) {
+        self.texture = texture; self.bass = bass; self.energy = energy; self.rhythm = rhythm; self.feel = feel; self.strumHand = strumHand; self.players = players
     }
     public var resolvedTexture: ChordTexture { texture ?? .sustain }
     public var resolvedEnergy: SectionEnergy { energy ?? .normal }
@@ -105,7 +108,7 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     public var stored: SectionBacking? {
         let chosen56 = texture != nil || bass != nil || energy != nil || rhythm != nil
         let chosen58 = feel != nil || strumHand != nil
-        return chosen56 || chosen58 ? self : nil
+        return chosen56 || chosen58 || players != nil ? self : nil
     }
 }
 
