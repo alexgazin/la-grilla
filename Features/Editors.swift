@@ -187,6 +187,10 @@ struct SettingsView: View {
     }
     @AppStorage("studio.pitchSpelling") private var spellingValue = PitchSpelling.automatic.rawValue
     @AppStorage("studio.showDegrees") private var showDegrees = false
+    /// 58 · Sound for new songs (`SoundDefaults`): what a new song starts with; older songs keep their sound.
+    @AppStorage(SoundDefaults.Key.studioMix) private var newStudioMix = SoundDefaults().studioMix
+    @AppStorage(SoundDefaults.Key.feel) private var newFeel = SoundDefaults().feel.rawValue
+    @AppStorage(SoundDefaults.Key.touchStrength) private var newTouchStrength = SoundDefaults().touchStrength
     @Bindable var session: Session
     private func makeAssignment(){
         let section=session.section
@@ -254,6 +258,7 @@ struct SettingsView: View {
             Toggle("High-contrast grid",isOn:$gridContrast).accessibilityIdentifier("settings.grid-contrast")
             Button("Show gesture tips again"){UserDefaults.standard.removeObject(forKey:CoachTip.storageKey);session.showToast("Tips will show again")}.accessibilityIdentifier("settings.tips-reset")
         }
+        soundForNewSongs
         audioSettings
         if advanced{backupSection}
         // U62: how much room songs and temporary files take, and clearing the temporary ones.
@@ -319,6 +324,18 @@ struct SettingsView: View {
         .fileImporter(isPresented:$importingSettings,allowedContentTypes:[.json]){result in
             if case .success(let url)=result{do{let count=try SettingsTransfer.importFile(url);session.showToast(String(format:NSLocalizedString("%lld settings imported",comment:"Settings transfer"),count))}catch{session.message="This file is not a La Grilla settings file."}}
         }
+    }
+    /// 58 · New songs start with the studio mix, the feel (or their genre's) and touch strength on
+    /// the handpan map. The last row opens this song's studio mix sheet.
+    private var soundForNewSongs:some View {
+        Section{
+            Toggle("Studio mix",isOn:$newStudioMix).accessibilityIdentifier("settings.sound.studio-mix")
+            Picker("Feel",selection:$newFeel){
+                ForEach(FeelLevel.allCases){level in Text(LocalizedStringKey(level.titleKey)).tag(level.rawValue)}
+            }.pickerStyle(.menu).accessibilityIdentifier("settings.sound.feel")
+            Toggle("Touch strength",isOn:$newTouchStrength).accessibilityIdentifier("settings.sound.touch")
+            Button{session.openStudioMix()}label:{Label("Studio mix for this song…",systemImage:"music.note.house")}.accessibilityIdentifier("settings.sound.this-song")
+        }header:{Text("Sound for new songs")}footer:{Text("Older songs keep their sound: turn the new options on in their Mixer and Backing.")}
     }
     private var audioSettings:some View {
         Section("Audio"){

@@ -137,6 +137,7 @@ struct StudioView: View {
         case .explainSong: ExplainSongView(session:session)
         case .mixWords: MixWordsView(session:session)
         case .publishText: PublishTextView(session:session)
+        case .studioMix: StudioMixSheet(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
         }}.frame(maxHeight:.infinity);if [.bass,.palettes,.lyrics,.harmony].contains(sheet){SheetMiniTransport(session:session)}}

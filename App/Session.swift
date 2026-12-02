@@ -94,7 +94,7 @@ import Observation
     private let runtimeTraceStart=ProcessInfo.processInfo.systemUptime
     let personalKits: PersonalKitStore
     let store: ProjectStore
-    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText; var id: String { rawValue }}
+    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix; var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
         guard arguments.contains("--uitesting"),let index=arguments.firstIndex(of:"--project-store-id"),arguments.indices.contains(index+1)else{return nil}
@@ -212,6 +212,8 @@ import Observation
             catch{audio.error=error.localizedDescription;runtimeTrace("bootstrap.audio.failure \(error.localizedDescription)")}
             runtimeTrace("bootstrap.prepare.after")
             launchMilliseconds=LaunchClock.elapsedMilliseconds()
+            // 58 UI-test fixture: What's New as after an update (it never shows itself under --uitesting).
+            if Luz.uiTesting,ProcessInfo.processInfo.arguments.contains("--whats-new"){sheet = .whatsNew}
             ready=true
             runtimeTrace("bootstrap.ready")
         }
@@ -636,6 +638,9 @@ import Observation
         case .aiComposer: presentEditor(.aiComposer)
         case .scale: presentEditor(.scalePicker)
         case .restyle: presentEditor(.restyle)
+        // 58: the studio mix sheet, and the Backing sheet whose feel row sits under Version.
+        case .studioMix: openStudioMix()
+        case .backingFeel: openBacking()
         case .transitions:
             let before=project.revision
             edit{try TransitionAdvisor.addAll(in:&$0)}
@@ -1026,6 +1031,8 @@ import Observation
         sheet = .trackBuilder
     }
     func presentEditor(_ sheet:Sheet){if performance.contextActive{Task{await leavePerformance();self.sheet=sheet}}else{finishTake();self.sheet=sheet}}
+    /// 58 · The studio mix sheet (from the Mixer, Settings, the palette and What's New).
+    func openStudioMix(){endHarmonyPreview();presentEditor(.studioMix)}
     /// 55 · The track the arpeggiator opens on (nil = the first harmony or melody track).
     var arpeggiatorTrackID:UUID?
     /// 56 · The part, page and bars the backing sheet opens on.
@@ -1205,11 +1212,14 @@ import Observation
         guard !restoringWorkspace,let id=selectedSection else{return}
         UserDefaults.standard.set("\(tab)|\(id.uuidString)",forKey:"workspace."+project.id.uuidString)
     }
-    @discardableResult func create(name: String,bpm: Double,root: Int,minor: Bool,bars: Int,template:ProjectTemplate = .empty) async -> Bool {
+    /// 58: a new song starts with Settings › "Sound for new songs" (the studio mix and the feel,
+    /// by `genre` when it is known). Older songs, remixes and lessons never pass through here.
+    @discardableResult func create(name: String,bpm: Double,root: Int,minor: Bool,bars: Int,template:ProjectTemplate = .empty,genre:BeatPreset.Genre?=nil) async -> Bool {
         do {
             // U35: an empty name becomes "A minor · 92 · Tuesday".
             let title=name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? ProjectNaming.suggest(keyRoot:root,minor:minor,bpm:bpm):name
-            let project = try ProjectTemplates.make(name:title,bpm:bpm,root:root,minor:minor,bars:bars,template:template)
+            var project = try ProjectTemplates.make(name:title,bpm:bpm,root:root,minor:minor,bars:bars,template:template)
+            SoundDefaults.load().apply(to:&project,genre:genre)
             return await saveNewProject(project)
         } catch { message=error.localizedDescription; return false }
     }
@@ -1221,7 +1231,7 @@ import Observation
     var quickTrackFresh:Bool{guard let quickTrack else{return false};return quickTrack.projectID==project.id && quickTrack.revision==project.revision}
     @discardableResult func createQuickTrack(_ genre:BeatPreset.Genre,name:String,root:Int,minor:Bool,seed:UInt32=0) async -> Bool {
         let title=name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? NSLocalizedString(genre.title,comment:"Genre") : name
-        guard await create(name:title,bpm:QuickTrack.tempo(for:genre,seed:seed),root:root,minor:minor,bars:QuickTrack.sectionBars) else { return false }
+        guard await create(name:title,bpm:QuickTrack.tempo(for:genre,seed:seed),root:root,minor:minor,bars:QuickTrack.sectionBars,genre:genre) else { return false }
         return await fillQuickTrack(genre,seed:seed)
     }
     /// 54 · "Another one": back to the empty project, then a different beat and melody.

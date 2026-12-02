@@ -124,16 +124,29 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
     }
 
     /// The song-level feel of a new song: the genre's preset when the genre is known, else
-    /// `feel`. Nil stands for on the grid (a song never stores `.none`).
-    /// Step 0: the genre table is not here yet (group B: `RulesBackingComposer.feel(for:)`).
+    /// `feel`. Nil stands for on the grid (a song never stores `.none`). "On the grid" in
+    /// Settings opts out: no genre preset brings a feel back then.
     public func feel(for genre: BeatPreset.Genre?) -> FeelLevel? {
-        feel == FeelLevel.none ? nil : feel
+        guard feel != FeelLevel.none else { return nil }
+        let level = genre.map(Self.feel(of:)) ?? feel
+        return level == FeelLevel.none ? nil : level
     }
 
-    /// The studio mix of a new song (room by genre), or nil when the setting is off.
-    /// Step 0: every genre gets "A little" (group C: the genre table in `StudioMix.swift`).
+    /// The designer's feel per genre (every genre has one): techno and chiptune stay on the
+    /// grid, club and trap styles play light, band styles natural, and lo-fi, jazz, acoustic
+    /// and world loose. `RulesBackingComposer.feel(for:)` (offline Claude) reads the same table.
+    public static func feel(of genre: BeatPreset.Genre) -> FeelLevel {
+        switch genre {
+        case .techno, .chiptune: .none
+        case .trap, .drill, .house, .garage, .dnb, .phonk, .synthwave, .bass, .electro: .light
+        case .pop, .rnb, .rock, .funk, .reggaeton, .afro, .boomBap, .westCoast, .jersey: .natural
+        case .lofi, .jazz, .acoustic, .world: .loose
+        }
+    }
+
+    /// The studio mix of a new song (room by genre, glue on), or nil when the setting is off.
     public func studioMix(for genre: BeatPreset.Genre?) -> StudioMix? {
-        studioMix ? StudioMix() : nil
+        studioMix ? StudioMix.preset(for: genre) : nil
     }
 
     /// Fills in a freshly made song (`Session.create`, "a track in a minute"). Remixes and lessons
@@ -141,12 +154,7 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
     /// the studio sounds (`Track.studioSound`) it picks.
     public func apply(to project: inout Project, genre: BeatPreset.Genre?) {
         project.feel = feel(for: genre)
-        project.studioMix = studioMix(for: genre)
-        if project.studioMix != nil {
-            var fx = project.masterFX ?? MasterFX()
-            fx.limiter = true
-            project.masterFX = fx
-        }
+        project.setStudioMix(studioMix(for: genre))
     }
 }
 

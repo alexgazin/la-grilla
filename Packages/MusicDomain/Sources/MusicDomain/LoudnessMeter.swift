@@ -81,6 +81,58 @@ public enum LoudnessMeter {
         return Measurement(integratedLUFS: loudness(gated.reduce(0, +) / Double(gated.count)), samplePeak: peak)
     }
 
+    // MARK: 58 · True peak
+
+    /// The three in-between phases (¼, ½, ¾ of a sample) of a 4× oversampler: a Hann-windowed
+    /// sinc over 16 neighbours (7 before the left sample, 8 from it on), each phase normalised to
+    /// unity gain at DC.
+    static let truePeakPhases: [[Double]] = (1...3).map { phase in
+        let fraction = Double(phase) / 4
+        let raw = (0..<16).map { tap -> Double in
+            let x = Double(tap - 7) - fraction
+            let sinc = sin(Double.pi * x) / (Double.pi * x)
+            let window = 0.5 + 0.5 * cos(Double.pi * x / 8.5)
+            return sinc * window
+        }
+        let sum = raw.reduce(0, +)
+        return raw.map { $0 / sum }
+    }
+
+    /// True peak in the manner of ITU-R BS.1770-4 Annex 2: the largest absolute value of every
+    /// channel oversampled 4× (the samples themselves and three interpolated points between each
+    /// pair), linear (1 = 0 dBTP). It catches the peaks between samples that a sample-peak meter
+    /// and the look-ahead limiter miss.
+    public static func truePeak(channels: [[Float]]) -> Double {
+        var peak = 0.0
+        let taps = truePeakPhases.flatMap { $0 }
+        for channel in channels {
+            // Silence pads both ends, so a song that starts or stops abruptly shows its overshoot.
+            let padded = [Float](repeating: 0, count: 7) + channel + [Float](repeating: 0, count: 8)
+            taps.withUnsafeBufferPointer { filter in
+                padded.withUnsafeBufferPointer { samples in
+                    for index in 0..<channel.count {
+                        let window = samples.baseAddress! + index
+                        var top = abs(Double(window[7]))
+                        for phase in 0..<3 {
+                            let row = filter.baseAddress! + phase * 16
+                            var sum = 0.0
+                            for tap in 0..<16 { sum += row[tap] * Double(window[tap]) }
+                            top = max(top, abs(sum))
+                        }
+                        peak = max(peak, top)
+                    }
+                }
+            }
+        }
+        return peak
+    }
+
+    /// `truePeak` in dBTP (−200 for silence).
+    public static func truePeakDBTP(channels: [[Float]]) -> Double {
+        let peak = truePeak(channels: channels)
+        return peak > 0 ? 20 * log10(peak) : -200
+    }
+
     /// Stereo PCM of a 16/24-bit WAV written by OfflineRenderer.
     public static func readWAV(_ url: URL) throws -> (channels: [[Float]], rate: Int) {
         let data = try Data(contentsOf: url)
