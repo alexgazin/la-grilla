@@ -747,8 +747,8 @@ public struct PackCacheInfo: Equatable, Sendable {
     }
 }
 
-/// Writes and checks `.lgs3` caches: the kernel (`KernelPackCache`), or a stand-in while the
-/// kernel's writer is a step-0 stub.
+/// Writes and checks `.lgs3` caches: the kernel (`KernelPackCache`, what the app uses), or the
+/// stand-in the domain tests use.
 public protocol PackCacheBackend: Sendable {
     /// FLAC plus its zone JSON → cache; the decoded PCM's sha256, or nil on failure (no file left).
     func decodeFLAC(_ flac: URL, zones: URL, to out: URL, headMs: Int) -> String?
@@ -770,7 +770,7 @@ public protocol PackCacheSink: AnyObject {
 public struct KernelPackCache: PackCacheBackend {
     public init() {}
 
-    /// The kernel can write caches (false only while GrillaPack.h was the step-0 stub).
+    /// The kernel can write caches (always since group A's writer merged; a probe for tests).
     public static let isAvailable: Bool = {
         let probe = FileManager.default.temporaryDirectory.appendingPathComponent("lgs3-probe-\(UUID().uuidString).lgs3")
         guard let writer = PackCacheWriter(output: probe, rate: 44_100, channels: 1, zoneCount: 1) else { return false }
@@ -818,7 +818,7 @@ final class KernelPackWriter: PackCacheSink {
     func cancel() { writer.cancel() }
 }
 
-/// A stand-in cache for tests and UI fixtures while the kernel's writer is a stub: magic "LGSX",
+/// A stand-in cache for the domain tests (the app always uses the kernel's): magic "LGSX",
 /// a JSON header, then the PCM. Same PCM hash rule as the kernel; `lg_pack_load` never opens it,
 /// so a song falls back to core. FLAC is not supported.
 public struct StandInPackCache: PackCacheBackend {
@@ -912,7 +912,7 @@ public enum PackInstallError: Error, Equatable, Sendable {
     case storage(needed: Int64)
     case unsupportedCodec(String)
     case decode(String)
-    /// The kernel cannot write caches (GrillaPack.h is still the step-0 stub).
+    /// The cache writer could not start (the kernel refused the header or the folder).
     case cacheUnavailable
     case cancelled
 

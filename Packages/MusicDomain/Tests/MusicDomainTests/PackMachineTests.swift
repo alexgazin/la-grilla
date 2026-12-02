@@ -587,11 +587,15 @@ struct PackMachineTests {
         #expect(CellularPolicy.allCases.map(\.titleKey) == ["Ask for large packs", "Wi-Fi only", "Allow"])
     }
 
-    @Test func aSongNeedsOnlyPacksOfItsInstruments() {
+    @Test func aSongNeedsOnlyPacksOfItsInstruments() throws {
         var project = Project.demo()
         #expect(SoundPackNeeds.packIDs(for: project).isEmpty)
         project.tracks[0].studioSound = "piano-v2"
-        #expect(SoundPackNeeds.packIDs(for: project).isEmpty, "The 58 piano has no full pack")
+        // The 58 piano's full version lives in the pianos pack (the light 58 bank stays its core).
+        let pianos = try #require(InstrumentCatalog.entry("piano-v2")?.full?.packID)
+        #expect(SoundPackNeeds.packIDs(for: project) == [pianos])
+        project.tracks[2].studioSound = "piano-v2"
+        #expect(SoundPackNeeds.packIDs(for: project) == [pianos], "Once each")
     }
 }
 
