@@ -101,6 +101,8 @@ public enum MusicXMLExporter {
                 }
             }
         }
+        // 60: without a melody track, the sung line of a vocal track is the lead sheet's line.
+        if melodyTrack == nil { notes = MIDISungLine.leadSheetNotes(project).filter { $0.tick < length } }
         // Monophonic line: the highest note wins where notes overlap.
         notes.sort { $0.tick == $1.tick ? $0.pitch > $1.pitch : $0.tick < $1.tick }
         var line: [NoteEvent] = []
@@ -108,6 +110,8 @@ public enum MusicXMLExporter {
             if let last = line.last, note.tick < last.tick + last.duration { if note.tick == last.tick { continue }; line[line.count - 1].duration = note.tick - last.tick }
             line.append(note)
         }
+        // 60: begin, middle, end or single across the line, and <extend/> over a melisma ("_").
+        let lyricMarks = LyricSyllabic.marks(line.map(\.syllable))
         let fifths = (project.minor ? minorFifths : majorFifths)[project.keyRoot % 12]
         var xml = """
         <?xml version="1.0" encoding="UTF-8" standalone="no"?>
@@ -144,13 +148,12 @@ public enum MusicXMLExporter {
                     xml += chordSymbol(BandSheet.transposed(event.chord, by: shift), keyRoot: key, minor: project.minor); chordIndex += 1
                 }
             }
-            for note in line where note.tick >= start && note.tick < end {
+            for (index, note) in line.enumerated() where note.tick >= start && note.tick < end {
                 writeChords(upTo: note.tick)
                 if note.tick > cursor { xml += rest(note.tick - cursor) }
                 let duration = max(1, min(note.duration, end - note.tick))
-                let lyric = note.syllable.map { syllable -> String in
-                    let hyphen = syllable.hasSuffix("-")
-                    return "<lyric><syllabic>\(hyphen ? "begin" : "single")</syllabic><text>\(escape(hyphen ? String(syllable.dropLast()) : syllable))</text></lyric>"
+                let lyric = lyricMarks[index].map { mark -> String in
+                    "<lyric><syllabic>\(mark.syllabic)</syllabic><text>\(escape(mark.text))</text>\(mark.extend ? "<extend/>" : "")</lyric>"
                 } ?? ""
                 xml += "<note>\(pitch(min(127, max(0, note.pitch + shift)), keyRoot: key, minor: project.minor))<duration>\(duration)</duration><type>\(noteType(duration))</type>\(lyric)</note>"
                 cursor = note.tick + duration
