@@ -1,0 +1,55 @@
+{
+ "id": "saxello",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Saxello",
+  "ru": "Саксэлло"
+ },
+ "tags": {
+  "en": [
+   "saxello",
+   "soprano sax",
+   "curved soprano",
+   "jazz"
+  ],
+  "ru": [
+   "саксэлло",
+   "сопрано",
+   "саксофон"
+  ]
+ },
+ "genres": [
+  "jazz",
+  "world"
+ ],
+ "gmProgram": 64,
+ "range": [
+  56,
+  89
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "soprano-sax",
+ "pack": "P09",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Aerophones/Reed Aerophones/Saxello/Non-Vibrato",
+  "include": "\\.wav$",
+  "pattern": "_SusNV_MainSpirit_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "packOnly": true,
+ "minLoop": 0.35,
+ "attack": 0.25
+}

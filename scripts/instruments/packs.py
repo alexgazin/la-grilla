@@ -84,15 +84,27 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
     # The same level as the core bank (pipeline-matched: the core's gain applies to the pack).
     core_table_path = core.CORE / f"{rid}.json"
     core_level = json.loads(core_table_path.read_text())["level"] if core_table_path.exists() else None
-    if core_level:
-        reference = core.reference_level()["lufs"]
-        level_top = min((t for _, t, _ in chosen if t >= 100), default=127)
-        level_pitch = core_level["levelZones"][0] if core_level.get("levelZones") else 60
-        candidates = [i for i, (r, t, v) in enumerate(chosen) if r.kind == 0 and t == level_top and v == 0] or [0]
-        best = min(candidates, key=lambda i: abs(chosen[i][0].pitch - level_pitch))
-        wanted = reference - (stats[best]["lufs"] + chosen[best][0].volume) + float(recipe.get("level", {}).get("trimDB", 0))
+    # Same level rule as the core (velocity 100 on the level note = piano-v2), so a pack and its
+    # core bank are level-matched; pack-only instruments use their comfortable centre (kits: kick
+    # and snare).
+    reference = core.reference_level()["lufs"]
+    level_top = min((t for _, t, _ in chosen if t >= 100), default=127)
+    if kit:
+        pads = recipe.get("level", {}).get("pads", [0, 1])
+        candidates = [i for i, (r, t, v) in enumerate(chosen) if r.kind == 0 and t == level_top and v == 0 and r.pitch in pads]
     else:
-        wanted = 0.0
+        if core_level and core_level.get("levelZones"):
+            level_pitch = core_level["levelZones"][0]
+        elif recipe.get("level", {}).get("pitch") is not None:
+            level_pitch = recipe["level"]["pitch"]
+        else:
+            lo, hi = recipe.get("comfortable") or recipe["range"]
+            level_pitch = (lo + hi) // 2
+        notes = [i for i, (r, t, v) in enumerate(chosen) if r.kind == 0 and t == level_top and v == 0]
+        candidates = [min(notes, key=lambda i: abs(chosen[i][0].pitch - level_pitch))] if notes else []
+    candidates = candidates or [0]
+    measured = 10 * math.log10(sum(10 ** ((stats[i]["lufs"] + chosen[i][0].volume) / 10) for i in candidates) / len(candidates))
+    wanted = reference - measured + float(recipe.get("level", {}).get("trimDB", 0))
     peak = max(s["peakDB"] + r.volume for s, (r, _, _) in zip(stats, chosen))
     applied = min(wanted, core.PEAK_CEILING_DB - peak)
     makeup = round(min(core.MAKEUP_LIMIT_DB, max(0.0, wanted - applied)), 2)
@@ -126,7 +138,7 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
         bytes_=target.stat().st_size, sha256=audio.sha256(target), pcm_sha256=audio.sha256(stream), flags=flags, layers=tops,
         zones=zones, tier="full", kind=recipe["kind"],
         level={"reference": "piano-v2", "gainDB": round(applied, 2), "makeupDB": makeup, "offsetDB": round(applied + makeup - wanted, 2),
-               "matchedTo": "core" if core_level else "none"},
+               "matchedTo": "piano-v2 (as the core)"},
         digest={"worstErrorDB": worst, "clipped": concat["clipped"]})
     formats.write_json(out_dir / f"{rid}.json", table)
     for path in work.glob("*.raw"):

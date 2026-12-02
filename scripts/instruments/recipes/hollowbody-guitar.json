@@ -1,0 +1,54 @@
+{
+ "id": "hollowbody-guitar",
+ "kind": "melodic",
+ "family": "guitar",
+ "tier": "standard",
+ "names": {
+  "en": "Hollowbody guitar",
+  "ru": "Полуакустическая гитара"
+ },
+ "tags": {
+  "en": [
+   "guitar",
+   "hollowbody",
+   "twang",
+   "surf",
+   "electric"
+  ],
+  "ru": [
+   "гитара",
+   "полуакустика",
+   "твэнг",
+   "сёрф"
+  ]
+ },
+ "genres": [
+  "rock",
+  "jazz",
+  "pop"
+ ],
+ "gmProgram": 26,
+ "range": [
+  40,
+  86
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.25
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P05",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-black-and-green",
+  "program": "Programs/04-green_twang.sfz"
+ },
+ "packOnly": true
+}

@@ -50,6 +50,14 @@ def core_zones(regions: list[Region], spec: dict, range_: tuple[int, int], kit: 
             own_tops = tops[-len(own):] if len(own) < len(tops) else tops
             for layer, top in zip(own, own_tops):
                 variants = sorted((r for r in pad_regions if r.layer == layer), key=lambda r: r.rr)[:rr_max]
+                # A pad recorded in many fine velocity steps but without round robins (Virtuosity's
+                # snare: 36 layers × 1) lends its neighbouring, unused steps as variants, so repeated
+                # hits never machine-gun.
+                spare = sorted((l for l in pad_layers if l not in own), key=lambda l: (abs(l - layer), l))
+                for neighbour in spare:
+                    if len(variants) >= rr_max:
+                        break
+                    variants += sorted((r for r in pad_regions if r.layer == neighbour), key=lambda r: r.rr)[:rr_max - len(variants)]
                 chosen += [(r, top) for r in variants]
     else:
         lo, hi = range_

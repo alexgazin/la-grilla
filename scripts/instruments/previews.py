@@ -95,17 +95,25 @@ def _render(table: dict, bank: Path, notes, seconds: float, gain: float, folder:
 
 def render(rid: str) -> dict:
     recipe = recipes.load(rid)
-    table = json.loads((CORE / f"{rid}.json").read_text())
-    notes = phrase(recipe, table)
     PREVIEWS.mkdir(parents=True, exist_ok=True)
     target = PREVIEWS / f"{rid}.m4a"
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name)
+        if recipe.get("packOnly"):
+            # Pack-only instruments have no core bank: their preview comes from the same sources,
+            # built the core way into a temporary folder (needs the source cache).
+            import core
+            table = core.build(recipe, folder / "bank")
+            bank = folder / "bank" / table["file"]
+        else:
+            table = json.loads((CORE / f"{rid}.json").read_text())
+            bank = CORE / table["file"]
+        notes = phrase(recipe, table)
         out = folder / "render.raw"
-        first = _render(table, CORE / table["file"], notes, SECONDS, 1.0, folder, out)
+        first = _render(table, bank, notes, SECONDS, 1.0, folder, out)
         gain_db = TARGET_LUFS - first["lufs"]
         gain_db = min(gain_db, -1.0 - first["peakDB"])
-        final = _render(table, CORE / table["file"], notes, SECONDS, 10 ** (gain_db / 20), folder, out)
+        final = _render(table, bank, notes, SECONDS, 10 ** (gain_db / 20), folder, out)
         subprocess.check_call(["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", str(out),
                                "-af", "afade=t=out:st=3.7:d=0.3", "-ac", "1", "-ar", "32000", "-c:a", "aac", "-b:a", "64k",
                                "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-movflags", "+faststart",

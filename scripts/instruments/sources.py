@@ -79,7 +79,12 @@ def _fetch_git(source: dict, partial: Path) -> None:
         (partial / ".git" / "info" / "sparse-checkout").write_text("\n".join(source["sparse"]) + "\n")
         fetch += ["--filter=blob:none"]
     _git(*fetch, "origin", source["commit"])
-    _git("-C", str(partial), "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD")
+    # Check out the blobs byte for byte: a collection's own .gitattributes must never rewrite
+    # line endings (Black And Green ships "* text eol=crlf", which turns every LF byte of a WAV
+    # into CR LF). info/attributes takes precedence over .gitattributes.
+    (partial / ".git" / "info").mkdir(parents=True, exist_ok=True)
+    (partial / ".git" / "info" / "attributes").write_text("* -text -eol -filter -diff\n")
+    _git("-C", str(partial), "-c", "core.autocrlf=false", "-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD")
     head = _git("-C", str(partial), "rev-parse", "HEAD")
     if head != source["commit"]:
         raise SystemExit(f"{source['id']}: fetched {head}, expected {source['commit']}")

@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import math
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -134,8 +135,15 @@ def _prep_zone(work: Path, index: int, region, recipe: dict, seconds: float, rat
     known = sources.load_sources()
     source = known[region.extra["collection"]]
     path = sources.source_dir(source) / region.file
-    info = audio.probe(path)
     raw = work / f"src{index}.raw"
+    try:
+        info = audio.probe(path if not region.extra.get("stack") else sources.source_dir(source) / region.extra["stack"][0]["file"])
+    except subprocess.CalledProcessError:
+        # A broken source file (the B&G set has one) is reported and treated as silent: the
+        # build excludes it and picks another zone.
+        print(f"  unreadable source file {region.file}")
+        return {"path": None, "frames": 0, "sourcePeakDB": -200.0, "peakDB": -200.0, "lufs": -120.0, "f0": 0.0,
+                "loopStart": 0, "loopEnd": 0, "seam": -1, "sourceRate": 0}
     loop_mode = recipe.get("loop", False) and region.kind == 0
     window = seconds + (0.6 if loop_mode else 0.25)
     if region.extra.get("stack"):

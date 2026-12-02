@@ -23,9 +23,10 @@
   "instruments": 66,
   "kits": 8,
   "textures": 10,
-  "coreBytes": 40389130,
-  "previewBytes": 2654633,
-  "ramBytes": 193521892
+  "packOnly": 17,
+  "coreBytes": 40678144,
+  "previewBytes": 3217049,
+  "ramBytes": 195191690
  },
  "instruments": {
   "accordion": {
@@ -3483,12 +3484,12 @@
   "electric-muted": {
    "file": "core/electric-muted.m4a",
    "zones": "core/electric-muted.json",
-   "bytes": 207264,
-   "sha256": "41554d3803c130f4dc1128c88d7156af25a51d34f17de630d6eef97383e76755",
-   "zonesBytes": 10804,
-   "zonesSha256": "f0cbb6098456b340b8f5d0077aa7006976a5688e306f1af9cad64eab81292c16",
-   "pcmSha256": "6073a18b6869adc89f6a0421eaed13f0fdfa89dc037e59db2e107cfd6fab8f6f",
-   "ramBytes": 640950,
+   "bytes": 138039,
+   "sha256": "c611d1dc72ef8ffa81bffcb56cea866f093382e09deb31fea347cc7a9925a685",
+   "zonesBytes": 10863,
+   "zonesSha256": "6ff777744d1dfc196944953377a81cc3e1b2bce25b119ae161f258bbc1d9c874",
+   "pcmSha256": "a8608dfc8183887787e1c2515f3cfe38db6b7bc247cb1a7bc5dea2ce99881b81",
+   "ramBytes": 633948,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
@@ -3504,7 +3505,7 @@
     "referenceTop": 104,
     "referenceLUFS": -33.0,
     "measuredLUFS": -33.0,
-    "gainDB": -24.22,
+    "gainDB": -3.48,
     "makeupDB": 0.0,
     "offsetDB": 0.0,
     "levelTop": 127,
@@ -3526,87 +3527,87 @@
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_ab3_rr1.wav",
-     "sha256": "8ee3466be5b562dd83e82e94bb04834510a912d98ebdb09b744749f16d0f1412"
+     "sha256": "2d7b02edeb5ec303f9d9222d4778361e6394573e231a3596e1a0222c246c7ca3"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_ab4_rr1.wav",
-     "sha256": "463f97b28eebdcd2360c32e6e4715a84fd31a67dd374ccd0d5573da92afbc541"
+     "sha256": "3300aba40ef8d00ac9d9482de0f75d7ae442e00bab23ce8f652d3d413bde33b9"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_ab5_rr1.wav",
-     "sha256": "b3c0d2d21ab698efc4f14479c810bf8690b098be7b579ac444861070d3b1fd7d"
+     "sha256": "23a3dce2c3ad6b42115ede7f3f8254815324c1787d5a25f606b35f81d0a15714"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_ab6_rr1.wav",
-     "sha256": "a6cbc9eeb4f2a10dd60775a0aa9da34ea4996f7185481128960575d5560164e3"
+     "sha256": "19e10b4b0cdbaf7ea2ab0a18ab84a76063887e0eba50e0b38f22010f25e0de8e"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_b3_rr1.wav",
-     "sha256": "7322b2215a0f22d877b7e974b634dc992a4abf4b1954551c5cde4a418e3fcbc5"
+     "sha256": "684ad27b649a7a1c5076237cac6c45ba883f089213eaeacfe5bb1c6e0ef276a3"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_b4_rr1.wav",
-     "sha256": "ddbbb74c4a4ebf047ec2dc5a195ccb8b8fa2963012b26528e3f636a23affa2c1"
+     "sha256": "dd57ab3865544df5470341440061ae997a90a5776afad2ce4e0db99f3098e4bc"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_b5_rr1.wav",
-     "sha256": "458bb05c2bcd52369db7d5dba85af5e066abc131678faead17117f7b7b0bf50d"
+     "sha256": "9a41715cb17a3179dbcea18f4735b21536e930babe0200c179ce531730c3d1a6"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_b6_rr1.wav",
-     "sha256": "a5ea11ae7420bbbadae5e1e8791e9b3e7ddcd26c584cd1ad594cb84cbc1b67bc"
+     "sha256": "9a580bceb1095ffbd9ccb5c12ff62e6f71c025c045df7d819debe0b616944944"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_d4_rr1.wav",
-     "sha256": "da534fd8ef985f1e1241ab4adbde2c2fc227165f46913312f78dac3b7103359a"
+     "sha256": "1d9680a0b3e9e60652ec45799505d4d3811b7da52b39dd77998a71f7b2b38884"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_d5_rr1.wav",
-     "sha256": "e780ba816cfc148aeb52ecd51742c5e11376720d22aec5d797f1d2c208a11f52"
+     "sha256": "a2c1937f6c4b00fe5b2dad942ba362e4a1f2c2ec043e487d12a9fb8fa1fde788"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_d6_rr1.wav",
-     "sha256": "ff9cd4bdfc18433ce38f0c32f3ebcdd32a156c39427453ab67a43df9dbc6589a"
+     "sha256": "f38859e94eeb6a6861bb288ebb6caa77db250a5b0c2d3f5e0b3de5b38bb9d432"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_d7_rr1.wav",
-     "sha256": "63b2fa1494d4ede42f22c886afa522384b90de38cb5ac60968653099e0910e61"
+     "sha256": "245826c66e3fdfa2b3c8266ed434702662769aa0a94adfb38566dc95b92dbbd5"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_e3_rr1.wav",
-     "sha256": "92c183cd8e6e678cbec61c0c9fbc7e78f177c160543508834da3ddf46ae72519"
+     "sha256": "41fc0bb4e913021b8c418dfde0a76bdf2fab81e936b957cc90d3826219eaf2b7"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_f3_rr1.wav",
-     "sha256": "abc3fd14dc37c94fda2809cc7f34ada7b44789ee1e4a00fe6bcf44c5e4f0f5d6"
+     "sha256": "95a6cfc5b60ea514673937bd5e11a4d2e3abc2210a0866672e84b86301a3397e"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_f4_rr1.wav",
-     "sha256": "4380eae7210611ddb78eba5b019423244e0c60bf7d73b8d5db92fe32c89a656e"
+     "sha256": "8d5f7859f109cb9e0aa8d52959ba1b25172ed8fcb98e58c340df4a1c8ff790b5"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_f5_rr1.wav",
-     "sha256": "aee00679f44a2ec8a33e2beb7646da0bc6b0a069e2fb66c89b8b3f8605a6ca88"
+     "sha256": "233a6542e4b4465f82312d7aa4cd891ac5d7db230b64ed4b0a80d1ec3f4f32e8"
     },
     {
      "collection": "karoryfer-black-and-green",
      "path": "Samples/green/stac/staccato_f6_rr1.wav",
-     "sha256": "2c885522a84d9c5f448af426b35405dc09361cbf0cc065c4849a9966cf608072"
+     "sha256": "2c1541343f199af0c4d4f6b3d3e41565a10fc3928ba71a32287bf39dd74a347d"
     }
    ],
    "collections": [
@@ -3614,8 +3615,8 @@
    ],
    "preview": {
     "file": "previews/electric-muted.m4a",
-    "bytes": 19294,
-    "sha256": "c599b8a1a97b6a819b6f1972893ef25e6f5a554f5a775f1690c4ee7ab1007e9e"
+    "bytes": 18815,
+    "sha256": "dcfdc210f1355b13cb9e43e9be4a82eaff50e3e354cb5a54c3e4f30b1d247925"
    }
   },
   "electric-overdrive": {
@@ -6663,19 +6664,19 @@
   "kit-hand-percussion": {
    "file": "core/kit-hand-percussion.m4a",
    "zones": "core/kit-hand-percussion.json",
-   "bytes": 330286,
-   "sha256": "649ee2c9bc014cf34280a1fa7e47fff92f8318b9579693764f3a99135addb9d1",
-   "zonesBytes": 25678,
-   "zonesSha256": "1c1b36726b4f6539fc6d262cbde74db21a288dfb1e5fa6d64fa5cbe404e8b3df",
-   "pcmSha256": "a7854d6dd2ed0b66a2085afd9989521eb360a55c43b6cb19212d98aeebd96ddf",
-   "ramBytes": 1588358,
+   "bytes": 384348,
+   "sha256": "9476e1d2a7fc20bc14062298b8d5eb6973b5bf983226e0c870cac1d8063bb3c7",
+   "zonesBytes": 29213,
+   "zonesSha256": "32483e263448a609e4fcd3394f06981990fa343e560a3e255b52f3bf92f5f41a",
+   "pcmSha256": "ea487e3dd852e6a137b7aad965d560fef20c1bf04888ba62618eb4e53512b774",
+   "ramBytes": 1844358,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
    "encoder": "ffmpeg version 6.1.1-3ubuntu5",
    "kind": "kit",
    "tier": "percussion",
-   "zoneCount": 42,
+   "zoneCount": 48,
    "layers": 2,
    "variants": 2,
    "level": {
@@ -6711,6 +6712,11 @@
     },
     {
      "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Agogo Bells/Agogo_High_v2_rr1_Mid.wav",
+     "sha256": "f74a3100634a4372f2e2f81adf2f6a7839861ec4dcf13291001a3268e37806de"
+    },
+    {
+     "collection": "vcsl",
      "path": "Idiophones/Struck Idiophones/Agogo Bells/Agogo_High_v3_rr1_Mid.wav",
      "sha256": "c7f0d2b70c6cee34beea62d7566227da2687ca5c87d72d1245f444fbe2c76b43"
     },
@@ -6741,6 +6747,11 @@
     },
     {
      "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Claves/Claves1_Hit_v2_rr1_Mid.wav",
+     "sha256": "bcabe27330761309eb4b4f6207e6e3b4be59815df86449ac05bfb9b81f19efc9"
+    },
+    {
+     "collection": "vcsl",
      "path": "Idiophones/Struck Idiophones/Claves/Claves1_Hit_v3_rr1_Mid.wav",
      "sha256": "12285f65ed125f4140d1e8a86b2d6a08bf3283b7bf30c10d68290b8e8230a927"
     },
@@ -6748,6 +6759,11 @@
      "collection": "vcsl",
      "path": "Idiophones/Struck Idiophones/Cowbells/Cowbell1_Hit_v2_rr1_Mid.wav",
      "sha256": "6820d8f2abebe1d3e4dba262ad628d833ab04ade72dd2711b0cf4d2a58fa780d"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Cowbells/Cowbell1_Hit_v3_rr1_Mid.wav",
+     "sha256": "36e9243e18b299bde0ebbb108c65846ddb5d46b35a61655fa18a0327e3390e87"
     },
     {
      "collection": "vcsl",
@@ -8064,19 +8080,19 @@
   "kit-studio": {
    "file": "core/kit-studio.m4a",
    "zones": "core/kit-studio.json",
-   "bytes": 1303876,
-   "sha256": "8b26d78a585347755efe83e7b3e53937c3d8606a6d7401ee40978e11bda37ae8",
-   "zonesBytes": 53779,
-   "zonesSha256": "00438677a05d8f9089f92244c13407f00932c47f8df119274b57507e96e6197f",
-   "pcmSha256": "5bfe1d433e94bcf304d3e347c92bc8e8735b990e54c44306c271fa0b99c5142f",
-   "ramBytes": 6058180,
+   "bytes": 1590381,
+   "sha256": "c0c9bbda97d8565cbc494cc06c5853b53a8804034644ca3816181c628a01594a",
+   "zonesBytes": 67857,
+   "zonesSha256": "28dd774e5551d39dfe125dc9da43f93da037170892784bdd09f0258031a61109",
+   "pcmSha256": "af9b7499d67a6022720cbb45d1ef5d71bd532137d6cfdb0cc0773cb6059fe3c3",
+   "ramBytes": 7478980,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
    "encoder": "ffmpeg version 6.1.1-3ubuntu5",
    "kind": "kit",
    "tier": "kit",
-   "zoneCount": 90,
+   "zoneCount": 114,
    "layers": 3,
    "variants": 3,
    "level": {
@@ -8085,7 +8101,7 @@
     "referenceTop": 104,
     "referenceLUFS": -33.0,
     "measuredLUFS": -33.0,
-    "gainDB": -2.91,
+    "gainDB": -2.96,
     "makeupDB": 0.0,
     "offsetDB": 0.0,
     "levelTop": 104,
@@ -8247,8 +8263,38 @@
     },
     {
      "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/htom/kickmic_htom_center_vl10.flac",
+     "sha256": "ea6e01107d2da24d0f377f976c3f63238289b1c6e076fe8f93f94ca130ef2a1d"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/htom/kickmic_htom_center_vl14.flac",
+     "sha256": "1f1fc07802b067a5b59b1c93a1826d6a87fdd443b107f77aa93c031d02664a68"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/htom/kickmic_htom_center_vl15.flac",
+     "sha256": "2dd3d009396c5567c3609a0756354225a7773d513aed08e2b3b42e85da6cd2dc"
+    },
+    {
+     "collection": "virtuosity-drums",
      "path": "Samples/kickmic/htom/kickmic_htom_center_vl16.flac",
      "sha256": "e2e48d09a46f9502bb64a042dd21a651f910ad81204a9c254d04221f6394f507"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/htom/kickmic_htom_center_vl2.flac",
+     "sha256": "c16335b0a768ee9008245a0049b7ad23a94caffff8612e5deaacdfc677b9e930"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/htom/kickmic_htom_center_vl3.flac",
+     "sha256": "56f08f0785d0647e6f41b5a9e79e53fc7ca9398f25a73398ae8c4fac44724b34"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/htom/kickmic_htom_center_vl8.flac",
+     "sha256": "dd8349d4ceb0fa9019fdabf275360080f27e53d16f4a183c5f7a741c4424cd9a"
     },
     {
      "collection": "virtuosity-drums",
@@ -8307,8 +8353,38 @@
     },
     {
      "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/ltom/kickmic_ltom_center_vl10.flac",
+     "sha256": "5c8e1425a3161a38489b83b97667255458b1b53335315ba9979a9f944e3292dd"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/ltom/kickmic_ltom_center_vl14.flac",
+     "sha256": "0d47725e66686a5b6a3293cae2f2949422f23b351306edfd19b57089772cf139"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/ltom/kickmic_ltom_center_vl15.flac",
+     "sha256": "f4d01ffcf447828c3150a7e8fedfbf95493efdefb18e1418259df164a48cf6e7"
+    },
+    {
+     "collection": "virtuosity-drums",
      "path": "Samples/kickmic/ltom/kickmic_ltom_center_vl16.flac",
      "sha256": "74a4416645051c39861a33f3265d665025a4cbbb1f7acac0062338e7721399ad"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/ltom/kickmic_ltom_center_vl2.flac",
+     "sha256": "a0bd2b5af0de183221d56165187b81176a2383601260ec027280547e22afb8d9"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/ltom/kickmic_ltom_center_vl3.flac",
+     "sha256": "f696f96ef82b2fbc851f23f183dfe50c0b7691f8fdfa86cc24ab9d04075e31a4"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/ltom/kickmic_ltom_center_vl8.flac",
+     "sha256": "179166eced32abd49ba3c002e8428beac814df2648c626e6c711e42798fa4d34"
     },
     {
      "collection": "virtuosity-drums",
@@ -8412,8 +8488,38 @@
     },
     {
      "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_center_vl18.flac",
+     "sha256": "486ce136609891666e2b363ba5b2900780d410e023d40a906554eccabd16f2f2"
+    },
+    {
+     "collection": "virtuosity-drums",
      "path": "Samples/kickmic/snare/kickmic_snare_center_vl19.flac",
      "sha256": "f8865f5ea1417771246d1c8ab230d2be69bb7bf5d50b7ba59e4c1c3075daac7d"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_center_vl2.flac",
+     "sha256": "7530034872435e90373f90826c1a6379695b06298b00d7248fce2b1ee0631884"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_center_vl20.flac",
+     "sha256": "57d039cb0b76ddb0d71e35b39b5a467f62eae0476337a96dc13c5aae6ec9fd2a"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_center_vl3.flac",
+     "sha256": "2ff9ca47785d2982d06c91678e3a1d61eda9621d986e15988afebe10b0afacde"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_center_vl34.flac",
+     "sha256": "46103558ae44b6850898f181961898321e3ef7974c705f371338536f4176b316"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_center_vl35.flac",
+     "sha256": "293c427d155d2ba3b1d2b3157d8f422ef48c09ea50d3b7e336a463a72d7be7ad"
     },
     {
      "collection": "virtuosity-drums",
@@ -8427,8 +8533,33 @@
     },
     {
      "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_stickshot1_vl2.flac",
+     "sha256": "438ff70fd101c521471bc5aebb471c302cb0b9db44567237612a821f735c4689"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_stickshot1_vl3.flac",
+     "sha256": "0a3e8f5a5582745e55a22389cdefa78393efb08be1340b435723cf6eb0c440b0"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_stickshot1_vl4.flac",
+     "sha256": "9c722f422b3eeb40334937d64096d569c203787066b47b45a400375001b9ed17"
+    },
+    {
+     "collection": "virtuosity-drums",
      "path": "Samples/kickmic/snare/kickmic_snare_stickshot1_vl5.flac",
      "sha256": "afee98fa740fba23476f05acf2240b9d5ce82f622fa879f06431989b1f9a0153"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_stickshot1_vl6.flac",
+     "sha256": "cd3d20c6749fabf2e2c7e83a8b4d0d59ac80f8d37f81cb9c69fec858e0b0958b"
+    },
+    {
+     "collection": "virtuosity-drums",
+     "path": "Samples/kickmic/snare/kickmic_snare_stickshot1_vl7.flac",
+     "sha256": "35e1be06c5c46536f4f01ba2aa6fb5db0a18a00f99bf4f2618f5cbe6a9a4163a"
     },
     {
      "collection": "virtuosity-drums",
@@ -8561,8 +8692,8 @@
    ],
    "preview": {
     "file": "previews/kit-studio.m4a",
-    "bytes": 33710,
-    "sha256": "17be6adbbff83b3b3ff4b883c7dd7e3136ad6f9cb7c38fbb138906a26d3db4f4"
+    "bytes": 33770,
+    "sha256": "e4c549b8f2cf005b3d26264ee0d83ebfecb0258445926a28754c4dd4c11e957d"
    }
   },
   "mbira": {
@@ -15081,6 +15212,195 @@
    }
   }
  },
+ "packOnly": {
+  "clavisynth-tx81z": {
+   "pack": "P03",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/clavisynth-tx81z.m4a",
+    "bytes": 29843,
+    "sha256": "30dc7b391ac7b6367ad38f0bc6fb91893cf583b7a924ee205556ba0d2639ea58"
+   }
+  },
+  "electric-di": {
+   "pack": "P05",
+   "collections": [
+    "freepats-guitar-direct"
+   ],
+   "preview": {
+    "file": "previews/electric-di.m4a",
+    "bytes": 33637,
+    "sha256": "408f41856750e33752179985ae6f466f9d4e4c5e461e93e75d0f4e6c9fa11e2c"
+   }
+  },
+  "fm-piano-tx81z": {
+   "pack": "P03",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/fm-piano-tx81z.m4a",
+    "bytes": 32596,
+    "sha256": "cd087501e8c7400c9a00826764ca7f70ef31961055fad73a322c08e3b3dd6c98"
+   }
+  },
+  "grand-kawai": {
+   "pack": "P02",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/grand-kawai.m4a",
+    "bytes": 31504,
+    "sha256": "7d8c3d774a96d2ef61888cb54c61643d8c883b5662d17e64b98d4032b24a8b4a"
+   }
+  },
+  "harpsichord-english": {
+   "pack": "P03",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/harpsichord-english.m4a",
+    "bytes": 33675,
+    "sha256": "fe98c59dfeb5c619b527f47aa28e9c9b385a7a53324c19ded965fa964ecffdc3"
+   }
+  },
+  "harpsichord-flemish": {
+   "pack": "P03",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/harpsichord-flemish.m4a",
+    "bytes": 33684,
+    "sha256": "d949cd1fc0480685ac8b01d20140b1855ab67d1966306a75e0b0715f7a0cb18a"
+   }
+  },
+  "harpsichord-italian": {
+   "pack": "P03",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/harpsichord-italian.m4a",
+    "bytes": 33686,
+    "sha256": "81c800cbebbf75b620283c59d4ebdeafb742d354b58064620b6b89270165f6a1"
+   }
+  },
+  "hollowbody-guitar": {
+   "pack": "P05",
+   "collections": [
+    "karoryfer-black-and-green"
+   ],
+   "preview": {
+    "file": "previews/hollowbody-guitar.m4a",
+    "bytes": 33656,
+    "sha256": "59e52e6590157d0f022e69c708ca6390fe960be3eae122d87858106612d10e81"
+   }
+  },
+  "kalimba-tanzania": {
+   "pack": "P11",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/kalimba-tanzania.m4a",
+    "bytes": 33679,
+    "sha256": "49482b199a4adc1840756426678adb8041e87f5b6293db3808768a5b45793718"
+   }
+  },
+  "nyunga-nyunga": {
+   "pack": "P11",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/nyunga-nyunga.m4a",
+    "bytes": 33716,
+    "sha256": "4a3b457afc8ebc0058ea6f8e2e7f94ec9eea0d2539f14382e715e058d1ae7a1e"
+   }
+  },
+  "organ-renaissance": {
+   "pack": "P03",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/organ-renaissance.m4a",
+    "bytes": 33648,
+    "sha256": "5e5307022b00454cc6560e344a1945b459facfadb8ad79dcd2f29946dae951cf"
+   }
+  },
+  "psaltery-bowed": {
+   "pack": "P11",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/psaltery-bowed.m4a",
+    "bytes": 33658,
+    "sha256": "6d0c611469d9a92a6b50d093a18b95507220fe495a610a61c51981d9615b17a9"
+   }
+  },
+  "recorder-bass": {
+   "pack": "P09",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/recorder-bass.m4a",
+    "bytes": 33602,
+    "sha256": "cd1ddb2887ead05e454d9a3ee51f81c938db6314df34aa6c0948640da9c0f462"
+   }
+  },
+  "recorder-soprano": {
+   "pack": "P09",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/recorder-soprano.m4a",
+    "bytes": 33724,
+    "sha256": "ef046b9b2f8189f1714e9682edebc4865a3cdea493f4d904b16c0704845b1286"
+   }
+  },
+  "recorder-tenor": {
+   "pack": "P09",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/recorder-tenor.m4a",
+    "bytes": 33697,
+    "sha256": "dbd5a1a026eb04ae145224f1607f063d8e2d0c5b650a415119fa006766dd0f3b"
+   }
+  },
+  "saxello": {
+   "pack": "P09",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/saxello.m4a",
+    "bytes": 33632,
+    "sha256": "c7dd37e6b988f1a564b33b5c753c2beec9747f8f6e1cd1b21841578e734061d6"
+   }
+  },
+  "upright-yamaha": {
+   "pack": "P02",
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/upright-yamaha.m4a",
+    "bytes": 31198,
+    "sha256": "3de16a9363f6ad573fcfb3e485c20dd64456d8ec2d6e705e939217da1da31c56"
+   }
+  }
+ },
  "licences": {
   "freepats-accordion": {
    "file": "LICENSES/freepats-accordion.txt",
@@ -15188,7 +15508,7 @@
    "commit": "b3b3249d37dc977a1a297bd2dc053e6d9b6b805c",
    "credit": "Black And Green Guitars by Karoryfer Samples, CC0 1.0",
    "creditRequired": false,
-   "sha256": "f4e7f373b9b996950337e8d41a4a2939c2d90b7725e9baf3d5084a22717ad328"
+   "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
   },
   "karoryfer-emilyguitar": {
    "file": "LICENSES/karoryfer-emilyguitar.txt",

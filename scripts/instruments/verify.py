@@ -80,8 +80,17 @@ def write_manifest() -> dict:
                                 "commit": source["commit"], "credit": source["credit"],
                                 "creditRequired": bool(source.get("creditRequired")),
                                 "sha256": audio.sha256(target) if target.exists() else None}
+    pack_only = {}
+    for recipe in recipes.catalog_recipes():
+        if not recipe.get("packOnly"):
+            continue
+        preview = PREVIEWS / f"{recipe['id']}.m4a"
+        pack_only[recipe["id"]] = {"pack": recipe["pack"], "collections": _collections(recipe),
+                                   "preview": {"file": f"previews/{recipe['id']}.m4a", "bytes": preview.stat().st_size,
+                                               "sha256": audio.sha256(preview)} if preview.exists() else None}
     core_bytes = sum(e["bytes"] + e["zonesBytes"] for e in entries.values())
-    preview_bytes = sum(e.get("preview", {}).get("bytes", 0) for e in entries.values())
+    preview_bytes = sum(e.get("preview", {}).get("bytes", 0) for e in entries.values()) + \
+        sum((e["preview"] or {}).get("bytes", 0) for e in pack_only.values())
     kinds = [recipes.load(rid)["kind"] for rid in entries]
     manifest = {
         "format": "LGINSTRUMENTS", "formatVersion": 1, "generator": "scripts/instruments/build.py",
@@ -89,8 +98,9 @@ def write_manifest() -> dict:
         "core": {"rate": 32000, "channels": 1, "codec": "aac-lc 128k mono", "gapFrames": formats.GAP_FRAMES, "zoneFormat": formats.ZONE_FORMAT},
         "reference": {key: reference[key] for key in ("id", "pitch", "velocityTop", "window", "lufs", "sha256")},
         "totals": {"instruments": kinds.count("melodic"), "kits": kinds.count("kit"), "textures": kinds.count("texture"),
+                   "packOnly": len(pack_only),
                    "coreBytes": core_bytes, "previewBytes": preview_bytes, "ramBytes": sum(e["ramBytes"] for e in entries.values())},
-        "instruments": entries, "licences": licences,
+        "instruments": entries, "packOnly": pack_only, "licences": licences,
     }
     MANIFEST.write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
     return manifest
@@ -252,6 +262,14 @@ def run(rebuild=None, render=False, strict=False) -> int:
         if render:
             check_render(rid, recipe, table, reference_lufs, f)
         total += table["bytes"] + table_path.stat().st_size + (preview.stat().st_size if preview.exists() else 0)
+    for recipe in recipes.catalog_recipes():
+        if recipe.get("packOnly"):
+            preview = PREVIEWS / f"{recipe['id']}.m4a"
+            known_preview = (manifest.get("packOnly", {}).get(recipe["id"]) or {}).get("preview") or {}
+            if not preview.exists() or known_preview.get("sha256") != audio.sha256(preview):
+                f.fail(f"{recipe['id']} (pack-only): preview missing or not in the manifest")
+            else:
+                total += preview.stat().st_size
     if total > CORE_BUDGET_BYTES:
         f.fail(f"core + previews = {total / 1e6:.1f} MB, over the {CORE_BUDGET_BYTES / 1e6:.0f} MB budget")
     import catalog

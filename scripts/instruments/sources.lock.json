@@ -189,12 +189,12 @@
       "licence": "CC0-1.0",
       "licenceEvidence": {
         "file": "LICENSE",
-        "sha256": "f4e7f373b9b996950337e8d41a4a2939c2d90b7725e9baf3d5084a22717ad328",
+        "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
         "marker": "CC0 1.0 Universal"
       },
       "fileCount": 1884,
-      "bytes": 583842504,
-      "listingSha256": "ce8645cf1a319f9a180d7a6ca622c5996f4082b11a7b09fd5b2cdb9d6a288186"
+      "bytes": 581416350,
+      "listingSha256": "b22e23ee1742e283a7bdd1b5e331cb58e69b617a32580ca2ad98b7e4dbae516d"
     },
     "karoryfer-emilyguitar": {
       "url": "https://github.com/sfzinstruments/karoryfer.emilyguitar",
