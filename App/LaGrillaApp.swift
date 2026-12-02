@@ -10,6 +10,8 @@ import MusicDomain
         if ProcessInfo.processInfo.arguments.contains("--uitesting") && !ProcessInfo.processInfo.arguments.contains("--respect-appearance"){appearance=2}
         if let index=ProcessInfo.processInfo.arguments.firstIndex(of:"--appearance"),ProcessInfo.processInfo.arguments.count>index+1{appearance=ProcessInfo.processInfo.arguments[index+1]=="light" ? 1:2}
         await session.bootstrap()
+        // 59: sound packs, when this launch has a source (never under --pack-source=none).
+        InstrumentLibrary.shared.attachLaunchPacks()
         if !ProcessInfo.processInfo.arguments.contains("--uitesting") { LocalDiagnostics.shared.start() }
         // UI fixture: behave as if Siri or Shortcuts had just run an intent.
         if ProcessInfo.processInfo.arguments.contains("--uitesting"), let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--launch-intent"),

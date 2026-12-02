@@ -5,7 +5,8 @@ import MusicDomain
 enum TrackSoundNames {
     static func current(_ track: Track) -> String {
         // 58: a known studio sound names the track's sound; its v1 recording is only the fallback.
-        if let studio = track.studioSound.flatMap(StudioSound.init(rawValue:)) { return NSLocalizedString(studio.title, comment: "Studio instrument") }
+        // 59: so does every catalog instrument and recorded kit (generated names, RU and EN).
+        if let name = InstrumentNames.title(track.studioSound) { return name }
         if let sound = track.instrumentSample { return sound.name }
         if track.role == .drums, let pads = track.padSamples, !pads.isEmpty {
             return NSLocalizedString("Custom kit", comment: "Drum kit with assigned samples")
@@ -59,7 +60,8 @@ struct TrackSoundButton:View {
                             .background(Color.track(track).opacity(0.1),in:RoundedRectangle(cornerRadius:8,style:.continuous))
                     }
                     VStack(alignment:.leading,spacing:3){
-                        Text("Sound").font(compact ? .system(.caption2, weight: .medium):.caption).foregroundStyle(Color.muted)
+                        Text(verbatim:TrackVersionChip.line(track,session:session) ?? NSLocalizedString("Sound",comment:"Track sound"))
+                            .font(compact ? .system(.caption2, weight: .medium):.caption).foregroundStyle(Color.muted)
                         Text(TrackSoundNames.current(track))
                             .font(compact ? .system(.caption2, weight: .semibold):.subheadline.weight(.semibold))
                             .lineLimit(2).fixedSize(horizontal:false,vertical:true)
@@ -74,6 +76,8 @@ struct TrackSoundButton:View {
                 .disabled(locked)
                 .accessibilityLabel(String(format:NSLocalizedString("Sound for %@",comment:"Track sound"),track.displayName))
                 .accessibilityValue(TrackSoundNames.current(track))
+                // 59: the version is read as custom content; the value stays the name (58 tests compare it).
+                .accessibilityCustomContent(Text("Version"),Text(verbatim:TrackVersionChip.spoken(track,session:session) ?? ""))
                 .accessibilityIdentifier("sound.track.\(track.role.rawValue).\(trackID.uuidString)")
                 .sheet(isPresented:$presented){TrackSoundPicker(session:session,trackID:trackID)}
         }
@@ -91,7 +95,8 @@ struct TrackSoundPicker:View {
     @State private var previewing=false
     @State private var previewAlongsideTrack=false
     @State private var error:String?
-    @State private var showBanks = false
+    /// 59: the browser is pushed inside this navigation (no sheet on a sheet).
+    @State private var path = NavigationPath()
     @State private var showSamples = false
     /// U29: a held row plays its sound; its release is not a tap.
     @State private var heldRow = false
@@ -115,7 +120,7 @@ struct TrackSoundPicker:View {
     private var choices:[SoundPalette]{track?.presetVersion==1 ? [.legacy]+SoundPalette.selectable:SoundPalette.selectable}
 
     var body:some View {
-        NavigationStack {
+        NavigationStack(path:$path) {
             ScrollView {VStack(alignment:.leading,spacing:18){
                 if let track {
                     HStack(alignment:.center,spacing:14){
@@ -126,13 +131,13 @@ struct TrackSoundPicker:View {
                             Text(track.displayName).font(.title2.weight(.semibold)).foregroundStyle(Color.studioText)
                             Text(TrackSoundNames.current(track))
                                 .font(.caption).foregroundStyle(Color.muted)
-                            if let instrument = FactoryInstrument.current(on: track) {
-                                CapsuleLabel(text: instrument.badge).accessibilityIdentifier("sound.badge")
-                            }
+                            TrackTierBadge(session: session, track: track).accessibilityIdentifier("sound.badge")
                         }
                         Spacer(minLength:0)
                     }.padding(.vertical,8)
                     if let offer = upgradeOffer(track) { upgradeNotice(offer) }
+                    // 59: the light version plays and a full one exists: say what the full adds.
+                    TrackFullOffer(session: session, track: track)
                     VStack(spacing:0){
                         ForEach(Array(choices.enumerated()),id:\.element.rawValue){index,palette in
                             paletteRow(palette,track:track)
@@ -170,14 +175,15 @@ struct TrackSoundPicker:View {
                     }.padding(.top,2)
                 }else{ContentUnavailableView("Track unavailable",systemImage:"waveform")}
                 if !contextMatches{Text("The project changed. Close this picker and open it again.").font(.caption).foregroundStyle(Color.record)}
-                if track?.role == .drums {
+                if let track, track.role == .drums {
+                    // 59: the kit card opens the kit browser; the pads stay under it.
+                    RecordedKitCard(session: session, track: track, enabled: canChange) { stopPreview(); path.append(SoundRoute.kits) }
                     Button { stopPreview(); showSamples = true } label: { Label("Pad samples", systemImage: "waveform") }
                         .buttonStyle(StudioActionStyle(prominent: false)).disabled(!canChange)
                         .accessibilityIdentifier("sound.samples")
-                } else {
-                    Button { stopPreview(); showBanks = true } label: { Label("Sound banks", systemImage: "pianokeys") }
-                        .buttonStyle(StudioActionStyle(prominent: false)).disabled(!canChange)
-                        .accessibilityIdentifier("sound.banks")
+                } else if let track {
+                    // 59: the card of the track's instrument opens the browser (id kept from 58).
+                    instrumentCard(track)
                 }
             }.padding(18)}.background(Color.ink)
                 // 58: Apply floats on a bar without its own fill or seam; the scroll edge effect keeps it readable.
@@ -190,10 +196,12 @@ struct TrackSoundPicker:View {
                 }
                 .navigationTitle("Sound").navigationBarTitleDisplayMode(.inline)
                 .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){stopPreview();dismiss()}.accessibilityIdentifier("sound.cancel")}}
+                .navigationDestination(for: SoundRoute.self) { route in
+                    InstrumentBrowser(session: session, mode: route == .kits ? .kits(trackID) : .assign(trackID),
+                                      onFinish: { path = NavigationPath(); refreshContext() })
+                }
         }.presentationDetents([.large]).presentationDragIndicator(.visible).tint(.mint)
-            .sheet(isPresented: $showBanks, onDismiss: refreshContext) {
-                SoundBankView(session: session, trackID: trackID, projectID: sourceID, revision: sourceRevision)
-            }
+            .onChange(of: path.count) { _, count in if count == 0 { refreshContext() } }
             .sheet(isPresented: $showSamples, onDismiss: refreshContext) {
                 DrumSamplePicker(session: session, trackID: trackID, sourceID: sourceID)
             }
@@ -201,6 +209,29 @@ struct TrackSoundPicker:View {
             .onChange(of:session.project.id){_,_ in stopPreview()}
             .onChange(of:session.project.revision){_,_ in stopPreview()}
             .onChange(of:scenePhase){_,value in if value != .active{stopPreview()}}
+    }
+
+    /// 59 · "Instrument": the cover, the name and the tier badge of what the track plays (§1.1).
+    private func instrumentCard(_ track: Track) -> some View {
+        let entry = InstrumentCatalog.entry(track.studioSound)
+        let cover = entry.map { BrowserItem.catalog($0.id).artwork } ?? FactoryInstrument.current(on: track).map { BrowserItem.factory($0).artwork } ?? InstrumentFamily.keys.artwork
+        return Button { stopPreview(); path.append(SoundRoute.browser) } label: {
+            HStack(spacing: 12) {
+                InstrumentThumbnail(asset: cover, symbol: "pianokeys")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Instrument").font(.caption).foregroundStyle(Color.muted)
+                    Text(verbatim: TrackSoundNames.current(track)).font(.headline).foregroundStyle(Color.studioText).lineLimit(2)
+                    TrackTierBadge(session: session, track: track)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
+            }
+            .padding(12).frame(minHeight: 76)
+            .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(Color.outline.opacity(0.75), lineWidth: 0.5) }
+        }
+        .buttonStyle(StudioQuietButtonStyle(radius: Luz.Radius.card)).disabled(!canChange)
+        .accessibilityIdentifier("sound.banks")
     }
 
     private func refreshContext() {
@@ -376,5 +407,89 @@ struct TrackSoundPicker:View {
         for file in files { try? FileManager.default.removeItem(at: file) }
         files = []
         playing = false
+    }
+}
+
+// MARK: - 59 · Versions on the track
+
+/// Pushes inside the Sound sheet: the instrument browser, or its kits mode for the drum track.
+enum SoundRoute: Hashable { case browser, kits }
+
+/// The mixer's version chip (BUILD59_DESIGN §4.2): "Sound · light", "Sound · full", "Sound · 42%"
+/// or "Sound · stand-in" in the compact button's top line. Nil keeps "Sound": classic sounds, and
+/// every light version while there is no pack source (UI tests see nothing new).
+enum TrackVersionChip {
+    @MainActor static func line(_ track: Track, session: Session) -> String? {
+        guard let state = state(track, session: session) else { return nil }
+        switch state {
+        case .standIn: return NSLocalizedString("Sound · stand-in", comment: "Mixer version chip")
+        case .light: return NSLocalizedString("Sound · light", comment: "Mixer version chip")
+        case .full: return NSLocalizedString("Sound · full", comment: "Mixer version chip")
+        case .downloading(let fraction): return String(format: NSLocalizedString("Sound · %lld%%", comment: "Mixer version chip"), Int64((fraction * 100).rounded()))
+        }
+    }
+
+    /// VoiceOver's "Version": "light, full: 240 MB" (custom content, so the value stays the name).
+    @MainActor static func spoken(_ track: Track, session: Session) -> String? {
+        guard let state = state(track, session: session), let entry = InstrumentCatalog.entry(track.studioSound) else { return nil }
+        switch state {
+        case .light:
+            let bytes = entry.full.flatMap { full in InstrumentLibrary.shared.downloadBytes(full.packID) } ?? 0
+            return bytes > 0 ? String(format: NSLocalizedString("light, full: %@", comment: "Version"), InstrumentNames.bytes(bytes))
+                : NSLocalizedString("tier.core", comment: "Version")
+        case .full: return NSLocalizedString("tier.full", comment: "Version")
+        case .standIn: return NSLocalizedString("tier.fallback", comment: "Version")
+        case .downloading: return line(track, session: session)
+        }
+    }
+
+    enum State: Equatable { case standIn, light, full, downloading(Double) }
+
+    @MainActor static func state(_ track: Track, session: Session) -> State? {
+        guard let entry = InstrumentCatalog.entry(track.studioSound) else { return nil }
+        let library = InstrumentLibrary.shared
+        let loaded = session.audio.samples.studioSounds.contains(entry.id)
+        if !loaded {
+            // Still decoding is not a stand-in yet; a pack-only instrument or a failed bank is.
+            return library.songLoading.contains(entry.id) ? nil : .standIn
+        }
+        guard library.hasPackSource, let full = entry.full else { return nil }
+        if case .downloading(let fraction)? = library.state(full.packID) { return .downloading(fraction) }
+        return InstrumentBankCache.shared.tier(of: entry.id) == .full ? .full : .light
+    }
+}
+
+/// "The light version plays… Full: every note, 5 layers, release and the room, 240 MB." with
+/// Download in the track's Sound sheet (§4.2), or the download's progress.
+struct TrackFullOffer: View {
+    let session: Session
+    let track: Track
+
+    var body: some View {
+        let library = InstrumentLibrary.shared
+        if library.hasPackSource, let entry = InstrumentCatalog.entry(track.studioSound), let core = entry.core, let full = entry.full,
+           let bytes = library.downloadBytes(full.packID) {
+            let state = library.state(full.packID) ?? .available
+            if case .downloading(let fraction) = state {
+                LuzNotice(kind: .info, symbol: "arrow.down.circle", text: LocalizedStringKey(Self.downloading(fraction)))
+                    .accessibilityIdentifier("sound.full-offer")
+            } else if !state.isPlayable, !state.isActive {
+                LibraryNoticeCard(kind: .info, symbol: "circle.lefthalf.filled", text: offer(entry, core: core, full: full, bytes: bytes),
+                                  identifier: "sound.full-offer",
+                                  actions: [(NSLocalizedString("Download", comment: "Sound sheet"), "sound.full-offer.download", { library.download([full.packID]) })])
+            }
+        }
+    }
+
+    static func downloading(_ fraction: Double) -> String {
+        String(format: NSLocalizedString("Full version downloading · %lld%%. It switches in from the next bar.", comment: "Sound sheet"), Int64((fraction * 100).rounded()))
+    }
+
+    private func offer(_ entry: InstrumentEntry, core: CoreAsset, full: PackRef, bytes: Int64) -> String {
+        let light = String.localizedStringWithFormat(NSLocalizedString("The light version plays: %lld velocity layers, a note every %@ semitones.", comment: "Sound sheet"),
+                                                     Int64(core.layers), entry.tier == .hero ? "2" : "2–3")
+        let rich = String.localizedStringWithFormat(NSLocalizedString("Full: every note, %lld layers, release and the room, %@.", comment: "Sound sheet"),
+                                                    Int64(full.layers), InstrumentNames.bytes(bytes))
+        return light + " " + rich
     }
 }

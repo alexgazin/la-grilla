@@ -262,11 +262,13 @@ struct SettingsView: View {
         audioSettings
         if advanced{backupSection}
         // U62: how much room songs and temporary files take, and clearing the temporary ones.
-        Section("Storage"){
+        Section{
             LabeledContent("Songs and versions",value:ByteCountFormatter.string(fromByteCount:StorageUsage.bytes(of:session.store.root),countStyle:.file))
             LabeledContent("Temporary files",value:ByteCountFormatter.string(fromByteCount:temporaryBytes,countStyle:.file))
             Button("Clear temporary files"){clearTemporary()}.accessibilityIdentifier("settings.clear-temporary").disabled(session.exportInProgress)
-        }
+            // 59: sound packs, the built-in sounds and the instrument cache (group D).
+            LibraryStorageRows(session:session)
+        }header:{Text("Storage")}footer:{Text("You can remove packs and download them again. Songs don't change; they play light versions.")}
         Section("This project"){
             Button{session.sheet = .history}label:{Label("Edit history",systemImage:"clock.arrow.circlepath")}.accessibilityIdentifier("settings.history")
             Button{session.sheet = .versions}label:{Label("Song versions",systemImage:"bookmark")}.accessibilityIdentifier("settings.versions")
@@ -303,6 +305,8 @@ struct SettingsView: View {
             LabeledContent("Launch time",value:String(format:NSLocalizedString("%lld ms",comment:"Launch time"),Int64(session.launchMilliseconds))).accessibilityIdentifier("settings.launch-time")
             Link("Privacy policy",destination:URL(string:"https://github.com/alexgazin/la-grilla/blob/main/docs/privacy/"+(Locale.current.language.languageCode?.identifier=="ru" ? "ru":"en")+".md")!)
             Link("Support",destination:URL(string:"https://github.com/alexgazin/la-grilla/issues")!)
+            // 59: credit lines the recordings ask for (jRhodes3d), group D.
+            LibraryCreditRows()
             Text("Projects and recordings stay on your iPhone. Portable project exports include their original voice recordings.").font(.caption).foregroundStyle(.secondary)
         }
 

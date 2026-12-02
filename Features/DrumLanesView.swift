@@ -17,6 +17,9 @@ struct DrumLanesView: View {
     var adjust: ((_ pad: Int, _ tick: Int, _ change: StepAdjust) -> Void)? = nil
     /// I24: straight or triplet steps.
     var division: StepDivision = .sixteenth
+    /// 59: a recorded kit's pad names ("Cajón · bass") and the pads that keep their own sample.
+    var padLabels: [Int: String] = [:]
+    var ownPads: Set<Int> = []
     enum StepAdjust { case chance(Int?), ratchet(Int?) }
 
     static let corePads = [0, 1, 2, 3]
@@ -55,7 +58,7 @@ struct DrumLanesView: View {
             Button { selectedPad = pad; Luz.Haptics.selection() } label: {
                 HStack(spacing: 2) {
                     if muted { Image(systemName: "speaker.slash.fill").font(.caption2).foregroundStyle(Color.record).accessibilityLabel("Muted") }
-                    Text(LocalizedStringKey(Compiler.padNames[pad]))
+                    Text(verbatim: KitPads.name(pad, labels: padLabels))
                 }
                     .font(.caption.weight(selected ? .bold : .medium))
                     .foregroundStyle(selected ? Color.drums : Color.muted)
@@ -65,6 +68,14 @@ struct DrumLanesView: View {
             }.buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityIdentifier("jam.lane.\(pad)")
+                // 59: a pad that keeps the musician's own sample over the recorded kit (outside the
+                // button, so it is its own element).
+                .overlay(alignment: .bottomLeading) {
+                    if ownPads.contains(pad) {
+                        Text("own").font(.caption2).foregroundStyle(Color.muted).allowsHitTesting(false)
+                            .accessibilityIdentifier("drum.lane.\(pad).own")
+                    }
+                }
             Spacer(minLength: 4).frame(maxWidth: 4)
             HStack(spacing: division.steps > 16 ? 1 : 2) {
                 ForEach(0..<division.steps, id: \.self) { step in
@@ -112,7 +123,7 @@ struct DrumLanesView: View {
                 }
             }
         }
-        .accessibilityLabel(Text("\(Text(LocalizedStringKey(Compiler.padNames[pad]))), step \(step + 1)"))
+        .accessibilityLabel(Text("\(Text(verbatim: KitPads.name(pad, labels: padLabels))), step \(step + 1)"))
         .accessibilityValue(LocalizedStringKey(on ? "On" : "Off"))
         .accessibilityIdentifier(selected ? "jam.step.\(step)" : "jam.lane.\(pad).\(step)")
     }
@@ -138,5 +149,30 @@ private struct LaneTicker: View {
         }
         .transaction { $0.animation = nil }
         .accessibilityHidden(true)
+    }
+}
+
+/// 59 · A recorded kit's pad names and own pads for the drum lanes and beat steps
+/// (BUILD59_DESIGN §2.3–2.4): percussion kits say "Cajón · bass" instead of "Kick".
+enum KitPads {
+    /// The drum track's recorded kit, if it plays one.
+    static func kit(of track: Track?) -> InstrumentEntry? {
+        InstrumentCatalog.entry(track?.studioSound).flatMap { entry in entry.isKit ? entry : nil }
+    }
+
+    static func labels(for track: Track?) -> [Int: String] { labels(of: kit(of: track)) }
+
+    static func labels(of kit: InstrumentEntry?) -> [Int: String] {
+        guard let kit else { return [:] }
+        var result: [Int: String] = [:]
+        for pad in 0..<16 { if let name = InstrumentNames.pad(pad, of: kit) { result[pad] = name } }
+        return result
+    }
+
+    static func own(for track: Track?) -> Set<Int> { kit(of: track) == nil ? [] : Set(track?.studioKitOwnPads ?? []) }
+
+    /// The kit's name for `pad`, else the classic localized pad name.
+    static func name(_ pad: Int, labels: [Int: String]) -> String {
+        labels[pad] ?? NSLocalizedString(Compiler.padNames[pad], comment: "Pad")
     }
 }
