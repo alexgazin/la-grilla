@@ -238,6 +238,10 @@ struct GridView: View {
     private var emptyProjectGuide:some View {
         VStack(alignment:.leading,spacing:8){
             Text("No notes yet. Add a chord or play a beat to hear your idea.").font(.callout).foregroundStyle(Color.muted).accessibilityIdentifier("grid.empty-state")
+            // 60: "Whole song" first and lime (a new project); Claude and the builder go quiet below it.
+            Button { session.openWholeSong() } label: {
+                Label(WS.t("Whole song"), systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44)
+            }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("grid.empty-whole-song")
             // 59: describe the song to Claude (genre, mood, parts), beside the offline builder;
             // one row, so the first chord and the beat stay where they were.
             if dynamicType.isAccessibilitySize {
@@ -256,7 +260,7 @@ struct GridView: View {
     private var emptyClaudeButton:some View {
         Button { session.openComposer() } label: {
             Label("Compose with Claude", systemImage: "sparkles").lineLimit(2).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
-        }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("grid.empty-claude")
+        }.buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("grid.empty-claude")
     }
     private var emptyBuilderButton:some View {
         Button { session.openTrackBuilder() } label: {
@@ -684,6 +688,8 @@ struct GridView: View {
                 // 59: Claude by name: edits and new songs in words (exact commands stay on this iPhone).
                 Button{session.presentEditor(.assistant)}label:{Label("Claude",systemImage:"sparkles").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Claude: compose in words").accessibilityIdentifier("assistant.open")
                 Menu{
+                    // 60: a whole song from a description (always a new project).
+                    Button(WS.t("Whole song…"), systemImage:"sparkles") { session.openWholeSong() }.accessibilityIdentifier("tools.whole-song")
                     Button("New track from a description", systemImage:"music.note.list") { session.openTrackBuilder() }
                     // 57: the same chords in another style; transitions between every part; the song's scale.
                     Button("Restyle", systemImage:"paintpalette") { session.presentEditor(.restyle) }.accessibilityIdentifier("tools.restyle")

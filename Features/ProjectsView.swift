@@ -45,6 +45,8 @@ struct ProjectsView: View {
     }
     var body: some View {NavigationStack{ScrollView{VStack(alignment:.leading,spacing:22){
         HStack{VStack(alignment:.leading,spacing:7){Text("Your next idea\nstarts here.").font(StudioTypography.display);Text("A little studio. A world of possibilities.").font(.system(.caption)).foregroundStyle(Color.muted)};Spacer();Image(systemName:"square.grid.3x3").font(.system(size:42,weight:.ultraLight)).foregroundStyle(Color.mint)}.padding(.vertical,15)
+        // 60: "Whole song", a quiet card above New project (the lime stays on New project).
+        Button{session.openWholeSong()}label:{WholeSongEntryCard()}.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("project.whole-song")
         Button{session.sheet = .newProject}label:{Label("New project",systemImage:"plus")}.buttonStyle(StudioActionStyle()).accessibilityIdentifier("project.new")
         if !Luz.uiTesting || ProcessInfo.processInfo.arguments.contains("--daily"){DailyIdeaCard(session:session)}
         // 54: a remix link that a messenger did not make tappable is pasted here.
@@ -110,6 +112,12 @@ struct NewProjectView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // 60: "Whole song": describe it, Claude builds it, you sing it (always a new project).
+                Section {
+                    Button { session.openWholeSong() } label: { WholeSongEntryCard() }
+                        .buttonStyle(.plain).disabled(creating)
+                        .accessibilityIdentifier("project.whole-song")
+                }
                 // 59: Claude first: describe the song in words, the composer writes it.
                 Section {
                     Button { startWithClaude() } label: { NewProjectClaudeCard() }

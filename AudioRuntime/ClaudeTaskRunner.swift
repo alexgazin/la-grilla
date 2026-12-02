@@ -91,8 +91,10 @@ enum ClaudeRunner {
     /// Soft daily cap in dollars for the direct route (0 = none).
     static let dailyCapKey = "ai.claude.dailyCap"
 
-    static func run<T: ClaudeTask>(_ task: T.Type, input: T.Input, settings: ClaudeSettings, defaults: UserDefaults = .standard) async throws -> ClaudeOutcome<T.Output> {
-        if fixture {
+    /// `canned`: answer from the task's fixture plan instead of the network (default: `--ai-fixture`;
+    /// "Whole song" also takes `--claude-fixture` and 59's `--claude-stub`, `WholeSongClaude.fixture`).
+    static func run<T: ClaudeTask>(_ task: T.Type, input: T.Input, settings: ClaudeSettings, defaults: UserDefaults = .standard, canned: Bool = fixture) async throws -> ClaudeOutcome<T.Output> {
+        if canned {
             if let failure = fixtureFailure {
                 switch failure {
                 case "offline": throw ClaudeConnectionError.offline
@@ -132,4 +134,50 @@ enum ClaudeRunner {
 
     /// The request language: Russian when the app runs in Russian.
     static var language: String { (Locale.preferredLanguages.first ?? "en").hasPrefix("ru") ? "ru" : "en" }
+}
+
+/// 60 · "Whole song" through the same runner and relay (built-in tester code, the musician's key or
+/// their code; never a key in the repository). UI tests get canned answers with `--claude-fixture`
+/// (or 59's `--claude-stub`, or `--ai-fixture`); `--claude-stub-fail=<lyrics|step-N>` makes the
+/// step behind that row fail; `--network-fixture=offline` behaves as if there were no network.
+enum WholeSongClaude {
+    static var fixture: Bool { ClaudeRunner.fixture || Build60Launch.current.claudeFixture }
+    static var offlineFixture: Bool { Build60Launch.current.offline }
+
+    /// True when the fixture says this step fails ("lyrics", or "step-N": the step of row N).
+    static func fixtureFails(_ step: WholeSongStep) -> Bool {
+        guard fixture, let failure = Build60Launch.current.claudeFailure else { return false }
+        if failure == "lyrics" { return step == .lyrics }
+        guard failure.hasPrefix("step-"), let row = Int(failure.dropFirst(5)).flatMap(WholeSongRow.init(rawValue:)) else { return false }
+        return row.step == step
+    }
+
+    /// Claude can be asked: connected (or canned) and not offline.
+    static var connected: Bool { fixture || ClaudeAccess.ready }
+
+    /// One Claude step of a whole song: the request through `ClaudeRunner` (consent, model, retry
+    /// when busy, ledger), or the canned answer in UI tests. The answer is checked and repaired by
+    /// the task's `result`.
+    static func step(_ step: WholeSongStep, run: WholeSongRun, language: String) async throws -> (WholeSongDraft, ClaudeUsage?) {
+        // Canned answers take a moment, as requests do, so UI tests see a step working and can stop it.
+        if fixture { try await Task.sleep(for: .milliseconds(1200)) }
+        if fixtureFails(step) { throw ClaudeConnectionError.offline }
+        let settings = ClaudeSettings.load()
+        let brief = run.brief
+        switch step {
+        case .plan:
+            let outcome = try await ClaudeRunner.run(SongPlanTask.self, input: .init(brief: brief, language: language), settings: settings, canned: fixture)
+            return (outcome.result.output, outcome.usage)
+        case .melody:
+            guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
+            let outcome = try await ClaudeRunner.run(GuideMelodyTask.self, input: .init(brief: brief, draft: draft, language: language), settings: settings, canned: fixture)
+            return (outcome.result.output, outcome.usage)
+        case .lyrics:
+            guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
+            let outcome = try await ClaudeRunner.run(LyricsDraftTask.self, input: .init(brief: brief, draft: draft, language: language), settings: settings, canned: fixture)
+            return (outcome.result.output, outcome.usage)
+        case .sound, .guide:
+            throw GeneratorError.emptyAnswer
+        }
+    }
 }

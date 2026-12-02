@@ -26,7 +26,6 @@
 "Guide melody on the “oo” choir" = "Направляющая мелодия хором «у»";
 "So there's something to sing to." = "Чтобы было что петь.";
 "Who writes it" = "Кто пишет";
-"Claude · %@ · %@–%@ requests · about %@ a song" = "Claude · %@ · %@–%@ запросов · около %@ за песню";
 "Everything, lyrics included. Needs the internet." = "Всё, включая текст. Нужен интернет.";
 "On this iPhone · free" = "На этом iPhone · бесплатно";
 "Form, chords, beat, bass and melody by rules. No lyrics, no internet." = "Форма, аккорды, бит, бас и мелодия по правилам. Без текста, без сети.";
@@ -38,27 +37,20 @@
 "Chords" = "Аккорды";
 "Instruments" = "Инструменты";
 "Melody" = "Мелодия";
-"%@: %@ notes, %@–%@" = "%@: %@ ноты, %@–%@";
-"%@ verses and a chorus · %@ lines" = "%@ куплета и припев · %@ строк";
 "Mix" = "Сведение";
-"Studio: a little room · %@ LUFS" = "Студия: немного комнаты · %@ LUFS";
 "Usually %@–%@ seconds" = "Обычно %@–%@ секунд";
 "Claude · about %@ spent so far" = "Claude · потрачено около %@";
-"Chords ready" = "Аккорды готовы";
 "Stopped. About %@ spent." = "Остановлено. Потрачено около %@.";
 "Sing over it" = "Спеть поверх";
 "Just keep it" = "Только взять";
-"%@ · %@ BPM · %@ · %@ parts" = "%@ · %@ BPM · %@ · %@ частей";
 "Listen" = "Послушать";
 "Change ›" = "Сменить ›";
 "A draft by Claude: change it however you like; the words are yours." = "Черновик Claude — правьте как хотите: слова ваши.";
 "Different lyrics · about %@" = "Другой текст · около %@";
 "The “oo” choir sings the melody; turn it off once you've recorded your voice." = "Хор «у» поёт мелодию — выключите, когда запишете голос.";
-"Claude · %@ · %@ requests · %@ (≈ %@ tokens)" = "Claude · %@ · %@ запросов · %@ (≈ %@ токенов)";
 "Another version · about %@" = "Ещё вариант · около %@";
 "Discard" = "Отбросить";
 "The song opens as a new project. The current one is saved." = "Песня откроется новым проектом. Текущая сохранится.";
-"Fills this empty song. One Undo brings the empty one back." = "Заполнит эту пустую песню. Одна отмена вернёт пустую.";
 "Voice" = "Голос";
 "Connect Claude: key or server ›" = "Подключите Claude: ключ или сервер ›";
 "Offline. I'll build the song on this iPhone without lyrics; Claude when you're back online." = "Нет интернета. На этом iPhone соберу песню без текста; Claude — когда появится сеть.";
@@ -92,3 +84,81 @@
 "Vocal studio: processing, in-key tuning and harmonies from your own notes" = "Вокальная студия: обработка, тюнинг в ладу и гармонии из ваших нот";
 "Whole song: describe it, Claude builds it, you sing it" = "Песня целиком: опишите словами — Claude соберёт, вы споёте";
 "Loops, session players and a latency check" = "Лупы, сессионные музыканты и замер задержки";
+
+/* §5 Whole song: the request, steps and preview (build 60, group C) */
+
+/* Who writes it: the price before a run */
+"Claude · %@ · requests: %@–%@ · about %@ a song" = "Claude · %@ · запросов: %@–%@ · около %@ за песню";
+"Claude · %@ · requests: %@ · %@ (≈ %@ tokens)" = "Claude · %@ · запросов: %@ · %@ (токенов ≈ %@)";
+"Another version · free" = "Ещё вариант · бесплатно";
+"Retry lyrics · about %@" = "Повторить текст · около %@";
+"Claude settings" = "Настройки Claude";
+"Genre" = "Жанр";
+"Mood" = "Настроение";
+"Lyrics language" = "Язык текста";
+"Name" = "Название";
+"The song is ready: one Undo brings the empty song back" = "Песня готова: одна отмена вернёт пустую";
+
+/* Steps and what each made */
+"%@ ready" = "%@: готово";
+"done" = "готово";
+"failed" = "не получилось";
+"waiting" = "ждёт";
+"playing" = "играет";
+"%@ · %@ BPM · %@ · parts: %@" = "%@ · %@ BPM · %@ · частей: %@";
+"%@: notes %@, %@–%@" = "%@: нот %@, %@–%@";
+"Parts with words: %@ · lines: %@" = "Частей со словами: %@ · строк: %@";
+"Studio, room: %@ · %@ LUFS" = "Студия, комната: %@ · %@ LUFS";
+"Guide melody" = "Мелодия-подсказка";
+"A %@ song by rules on this iPhone: two verses, a chorus three times and a bridge." = "Песня в стиле %@ по правилам на этом iPhone: два куплета, трижды припев и бридж.";
+"Melodies by rules: chord tones on the strong beats, the chorus higher." = "Мелодии по правилам: ноты аккорда на сильных долях, припев выше.";
+
+/* Repairs: what the app fixed in Claude's answer (Claude's words are never rewritten) */
+"%@ did not fit in 64 bars and was left out." = "«%@» не уместилась в 64 такта и не вошла в песню.";
+"%@ had no melody, so it has none." = "У части «%@» нет мелодии.";
+"%@: fills “%@” are unknown; a few fills play." = "%@: сбивки «%@» неизвестны, звучат редкие сбивки.";
+"%@: room for the voice “%@” is unknown." = "%@: место для голоса «%@» неизвестно.";
+"%@: the players were moved into 0–4." = "%@: значения музыкантов приведены к 0–4.";
+"%@: the role “%@” is unknown and became %@." = "%@: роль «%@» неизвестна и стала «%@».";
+"No part was marked as sung, so the verses and choruses are." = "Ни одна часть не отмечена как спетая, поэтому поются куплеты и припевы.";
+"Notes of your melody outside %@ were left out." = "Ноты вашей мелодии за пределами части «%@» не вошли.";
+"Part %@ is not one the melody was asked for; it was skipped." = "Для части %@ мелодию не просили, она пропущена.";
+"Part %@ was written twice; the first melody was kept." = "Часть %@ написана дважды, оставлена первая мелодия.";
+"Some notes were moved by an octave into the singer's range." = "Некоторые ноты сдвинуты на октаву в диапазон голоса.";
+"The guide sound “%@” is unknown; the choir sings it." = "Звук подсказки «%@» неизвестен, поёт хор.";
+"The key %@ is unknown; the song is in A." = "Тональность %@ неизвестна, песня в ля.";
+"The scale “%@” is unknown; the song stays in its key." = "Лад «%@» неизвестен, песня остаётся в своей тональности.";
+"The vocal range was moved into E3–D6." = "Диапазон голоса приведён к E3–D6.";
+"The vocal range was unclear; the guide sits in A3–E5." = "Диапазон голоса неясен, подсказка поёт в A3–E5.";
+"Words for part %@ were left out: nobody sings there." = "Слова для части %@ не вошли: там никто не поёт.";
+"Your melody has no %@ here, so it goes to the first sung part." = "В песне нет части «%@» для вашей мелодии, она встала в первую спетую часть.";
+"Lines longer than their phrase: %@" = "Строк длиннее фразы: %@";
+"Lines shorter than their phrase: %@" = "Строк короче фразы: %@";
+
+/* Consent: the new kind “Words” (manager D4) and the honest line about your own lyrics */
+"Words: Claude writes a lyrics draft from your description; your own lyrics are not sent" = "Слова: Claude пишет черновик текста по вашему описанию; ваш собственный текст не отправляется";
+"Your lyrics, only for the feature you ask" = "Ваш текст — только для функции, которую вы попросили";
+"Claude writes a lyrics draft from your description, genre and mood. Your own lyrics go to Claude only when you ask a feature that reads them. The draft is yours to change." = "Claude пишет черновик текста по вашему описанию, жанру и настроению. Ваши собственные слова уходят к Claude, только когда вы просите функцию, которая их читает. Черновик ваш: меняйте как хотите.";
+
+/* Mixing a voice in words, and the session players in the edit review */
+"No vocal track in this song." = "В этой песне нет вокальной дорожки.";
+"Voice processing: %@" = "Обработка голоса: %@";
+"Players · %@: %@" = "Музыканты · %@: %@";
+"every part" = "все части";
+"%@ complexity %@" = "%@: сложность %@";
+"%@ intensity %@" = "%@: сила %@";
+"Drums" = "Барабаны";
+"Bass" = "Бас";
+"Keys" = "Клавиши";
+"Every player" = "Все музыканты";
+"no fills" = "без сбивок";
+"a few fills" = "редкие сбивки";
+"some fills" = "сбивки";
+"many fills" = "много сбивок";
+"no room for the voice" = "без места для голоса";
+"some room for the voice" = "немного места для голоса";
+"plenty of room for the voice" = "много места для голоса";
+
+/* §9 First screen */
+"30 s" = "30 с";
+"Plays in 30 seconds" = "Звучит через 30 секунд";

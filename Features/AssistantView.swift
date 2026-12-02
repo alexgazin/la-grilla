@@ -71,7 +71,7 @@ struct AssistantView:View {
             .sheet(isPresented:$showClaudeSetup,onDismiss:{claude.refresh();if claude.ready{claude.needsConnection=false}}){ClaudeSetupSheet{showClaudeSetup=false}}
         }.tint(.mint)
         .aiConsent(claude.request)
-        .sheet(isPresented:$showExamples){AssistantExamplesView(language:language){text,claudeExample in input=text;if claudeExample{mode = .claude};showExamples=false}}
+        .sheet(isPresented:$showExamples){AssistantExamplesView(language:language,wholeSong:{text in showExamples=false;Task{@MainActor in try? await Task.sleep(for:.milliseconds(450));session.openWholeSong(text)}}){text,claudeExample in input=text;if claudeExample{mode = .claude};showExamples=false}}
         .modifier(SheetMessageAlert(session:session))
         .onChange(of:error){_,value in if value != nil{Luz.Haptics.error()}}
         .onChange(of:mode){_,_ in resetReview()}
@@ -590,9 +590,15 @@ private struct AssistantHarmonyColumn:View {
 /// A sheet also lets VoiceOver and larger type browse the complete commands.
 private struct AssistantExamplesView:View {
     let language:String
+    /// 60 · Opens "Whole song" with the example's words.
+    var wholeSong:((String)->Void)? = nil
     let choose:(String,Bool)->Void
     @Environment(\.dismiss) private var dismiss
     var body:some View {NavigationStack{List{
+        if let wholeSong {
+            let example=language.hasPrefix("ru") ? "Целая песня: грустный инди-поп про море":"A whole song: sad indie pop about the sea"
+            Button{wholeSong(example)}label:{Label(WS.t("A whole song: sad indie pop about the sea"),systemImage:"sparkles")}.accessibilityIdentifier("assistant.example.whole-song")
+        }
         ForEach(ArrangementExample.allCases) { example in
             Button(LocalizedStringKey(example.title)) { choose(example.prompt(language:language),false) }
                 .accessibilityIdentifier("assistant.example."+example.rawValue)

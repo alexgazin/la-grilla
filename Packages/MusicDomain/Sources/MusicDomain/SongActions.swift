@@ -17,12 +17,17 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
 
     public static let kinds = ["setEnergy", "setTexture", "setBass", "setRhythm", "setChords", "addTransition", "removeTransition", "repeatBars",
                                "addOutro", "setTempo", "setScale", "trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter", "setStudioMix",
-                               "setInstrument", "setKit"]
+                               "setInstrument", "setKit", "setComplexity", "setIntensity", "setFills", "setVocalSpace", "setVocalChain"]
     /// 59: the actions that choose a recorded instrument (whole tracks, any part).
     public static let instrumentKinds: Set<String> = ["setInstrument", "setKit"]
+    /// 60: the session players of a part (part 0 = every part): complexity and intensity per role
+    /// (value drums|bass|keys|all, amount 0…1), fills (value none|few|some|many, amount the fills'
+    /// complexity 0…1) and room for the voice (value off|gentle|strong).
+    public static let playerKinds: Set<String> = ["setComplexity", "setIntensity", "setFills", "setVocalSpace"]
     /// 58: `setStudioMix` (value dry|little|spacious turns the studio mix on with that room, off
-    /// turns it off) is a mix change like the limiter.
-    public static let mixKinds: Set<String> = ["trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter", "setStudioMix"]
+    /// turns it off) is a mix change like the limiter. 60: `setVocalChain` (value a
+    /// `VocalChainPreset`) processes the song's vocal audio track: mixing a voice in words.
+    public static let mixKinds: Set<String> = ["trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter", "setStudioMix", "setVocalChain"]
     /// The values `setStudioMix` takes.
     public static let studioMixValues = StudioRoom.allCases.map(\.rawValue) + ["off"]
 
@@ -93,7 +98,54 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
         case "setKit":
             let title = InstrumentCatalog.repair(value, role: .drums)?.entry.localizedTitle ?? value
             return String(format: "%@ → %@", NSLocalizedString("Kit", comment: "Drum kit"), title)
+        case "setComplexity", "setIntensity", "setFills", "setVocalSpace": return playersLine(partName)
+        case "setVocalChain":
+            // 60: "Voice processing: Radio" (the preset's name from the vocal table).
+            let title = VocalChainPreset(rawValue: value).map { NSLocalizedString($0.title, tableName: "Vocal", comment: "Vocal preset") } ?? value
+            return WholeSongStrings.t("Voice processing: %@", title)
         default: return kind
+        }
+    }
+
+    /// 60 · "Players · Verse: Drums complexity 75%" for the edit review (`assistant.edit.players`).
+    func playersLine(_ partName: String) -> String {
+        let scope = part == 0 ? WholeSongStrings.t("every part") : partName
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .percent
+        let percent = formatter.string(from: NSNumber(value: min(1, max(0, amount)))) ?? ""
+        let detail: String
+        switch kind {
+        case "setComplexity": detail = WholeSongStrings.t("%@ complexity %@", Self.playerRole(value), percent)
+        case "setIntensity": detail = WholeSongStrings.t("%@ intensity %@", Self.playerRole(value), percent)
+        case "setFills": detail = Self.fills(value)
+        default: detail = Self.vocalSpace(value)
+        }
+        return WholeSongStrings.t("Players · %@: %@", scope, detail)
+    }
+
+    static func playerRole(_ value: String) -> String {
+        switch value {
+        case "drums": WholeSongStrings.t("Drums")
+        case "bass": WholeSongStrings.t("Bass")
+        case "keys": WholeSongStrings.t("Keys")
+        default: WholeSongStrings.t("Every player")
+        }
+    }
+
+    static func fills(_ value: String) -> String {
+        switch value {
+        case "none": WholeSongStrings.t("no fills")
+        case "few": WholeSongStrings.t("a few fills")
+        case "some": WholeSongStrings.t("some fills")
+        default: WholeSongStrings.t("many fills")
+        }
+    }
+
+    static func vocalSpace(_ value: String) -> String {
+        switch value {
+        case "off": WholeSongStrings.t("no room for the voice")
+        case "strong": WholeSongStrings.t("plenty of room for the voice")
+        default: WholeSongStrings.t("some room for the voice")
         }
     }
 }
@@ -244,10 +296,55 @@ public enum SongActionResolver {
         case "setKit":
             guard let kit = InstrumentCatalog.repair(action.value, role: .drums) else { throw MusicError.invalidProject }
             try project.setKit(kit.entry.id)
+        case "setComplexity", "setIntensity", "setFills", "setVocalSpace":
+            try applyPlayers(action, to: &project)
+        case "setVocalChain":
+            // 60: the vocal audio track (else the first audio track) takes the preset's chain and sends.
+            guard let preset = VocalChainPreset(rawValue: action.value), let index = vocalTrack(in: project) else { throw MusicError.invalidProject }
+            project.audioTracks?[index].inserts = preset.chain
+            project.audioTracks?[index].sends = preset.sends
+            AudioTrackEditing.normalize(&project)
         default:
             throw MusicError.invalidProject
         }
         try project.validate()
+    }
+
+    /// 60 · The audio track a vocal mix change goes to: the first vocal track, else the first audio track.
+    public static func vocalTrack(in project: Project) -> Int? {
+        let tracks = project.audioTracks ?? []
+        return tracks.firstIndex { $0.kind == .vocal } ?? tracks.indices.first
+    }
+
+    /// 60 · Session players of one part (part 0 = every part): turns them on where they were classic.
+    static func applyPlayers(_ action: SongAction, to project: inout Project) throws {
+        let ids = action.part == 0 ? project.sections.map(\.id) : [try section(action, in: project).id]
+        let amount = min(1, max(0, action.amount))
+        let change: (inout SessionPlayers) -> Void
+        switch action.kind {
+        case "setComplexity", "setIntensity":
+            let complexity = action.kind == "setComplexity"
+            let roles = action.value == "all" ? ["drums", "bass", "keys"] : [action.value]
+            guard roles.allSatisfy({ ["drums", "bass", "keys"].contains($0) }) else { throw MusicError.invalidProject }
+            change = { players in
+                for role in roles {
+                    var axes = (role == "drums" ? players.drums : role == "bass" ? players.bass : players.keys) ?? PlayerAxes()
+                    if complexity { axes.complexity = amount } else { axes.intensity = amount }
+                    if role == "drums" { players.drums = axes } else if role == "bass" { players.bass = axes } else { players.keys = axes }
+                }
+            }
+        case "setFills":
+            guard let fills = FillAmount(rawValue: action.value) else { throw MusicError.invalidProject }
+            change = { players in players.fills = FillSettings(amount: fills, complexity: action.amount > 0 ? amount : nil) }
+        default:
+            guard let space = VocalSpace(rawValue: action.value) else { throw MusicError.invalidProject }
+            change = { players in players.vocalSpace = space }
+        }
+        try BackingEditor.update(ids, in: &project) { backing in
+            var players = backing.players ?? SessionPlayers()
+            change(&players)
+            backing.players = players
+        }
     }
 
     /// 59 · The repair lines for instrument actions whose id the catalog does not have ("Claude

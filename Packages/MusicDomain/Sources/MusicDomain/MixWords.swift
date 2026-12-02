@@ -88,7 +88,11 @@ public enum MixWords {
             }
             let drier = has(clause, Lexicon.drier) || (has(clause, Lexicon.space) && has(clause, Lexicon.less))
             let roomier = !drier && has(clause, Lexicon.space) && !Lexicon.spaces.contains(where: { has(clause, $0.1) })
-            if has(clause, Lexicon.studio) {
+            if VocalMixWords.mentionsVoice(clause), let preset = VocalMixWords.preset(for: clause.joined(separator: " ")) {
+                // 60: «голос как на радио», "warmer vocal", "lo-fi vocal": the vocal track's chain preset.
+                if SongActionResolver.vocalTrack(in: project) != nil { actions.append(SongAction(kind: "setVocalChain", value: preset.rawValue)) }
+                else { unknown.append(WholeSongStrings.t("No vocal track in this song.")) }
+            } else if has(clause, Lexicon.studio) {
                 // 58: the studio mix on (the song's room, or its genre's; "drier"/"more space" in
                 // the same words pick Dry/Spacious) or off ("studio off", «без студии»).
                 let room: StudioRoom = drier ? .dry : roomier ? .spacious : project.proposedStudioMix.room
@@ -163,6 +167,39 @@ public enum MixWords {
     }
 }
 
+// MARK: - 60 · Mixing a voice in words
+
+/// "Как на радио", "теплее", "lo-fi vocal": the vocal chain preset a phrase about a voice names
+/// (architect A1.6). `VocalChainPreset.named(_:)` (group V) answers first; this RU/EN table covers
+/// what it leaves. In the vocal inspector every phrase is about the voice; in the song's "Mix in
+/// words" a clause needs a word for the voice («голос», "vocal") so "warmer" alone stays the master's.
+public enum VocalMixWords {
+    /// Stems that name the voice.
+    static let voice = ["vocal", "voice", "singer", "вокал", "голос", "пени", "певц", "певиц"]
+    /// Stems per preset, most specific first (a phrase naming two takes the first in this list).
+    static let table: [(VocalChainPreset, [String])] = [
+        (.lofi, ["lofi", "lo-fi", "лофи", "лоу-фай", "винтаж", "vintage", "кассет", "tape", "грязн", "dirty", "old-school"]),
+        (.radio, ["radio", "радио", "телефон", "phone", "megaphone", "мегафон", "рупор"]),
+        (.rap, ["rap", "рэп", "реп", "hip-hop", "хип-хоп", "читк", "punchy", "напорист", "агрессив", "aggressive", "upfront"]),
+        (.pop, ["pop", "поп", "brighter", "bright", "ярче", "ярк", "блестящ", "glossy", "shiny", "airy", "воздушн"]),
+        (.warm, ["warm", "тепл", "мягч", "мягк", "smooth", "бархат", "velvet", "уютн", "cozy"]),
+        (.clean, ["clean", "чист", "чище", "natural", "естествен", "прозрачн", "transparent"]),
+    ]
+
+    static func words(_ phrase: String) -> [String] { MixWords.words(phrase) }
+
+    /// True when the words name the voice.
+    public static func mentionsVoice(_ words: [String]) -> Bool { MixWords.has(words, voice) }
+
+    /// The preset a phrase names, or nil.
+    public static func preset(for phrase: String) -> VocalChainPreset? {
+        if let named = VocalChainPreset.named(phrase) { return named }
+        let tokens = words(phrase)
+        // «как на радио» before «ярче»: the most specific preset wins.
+        return table.first { MixWords.has(tokens, $0.1) }?.0
+    }
+}
+
 // MARK: - 57 · Mixing in words with Claude
 
 public struct MixWordsPlan: Codable, Equatable, Sendable {
@@ -195,9 +232,11 @@ public enum MixWordsTask: ClaudeTask {
     public static let instructions = """
     TASK: MIX CHANGES FROM WORDS
     Turn the musician's words about the mix into song actions of mix kinds only: trackGain (a change in dB, −6…6), \
-    trackPan (the new pan, −1 left … 1 right), masterTweak, setSpace, setLimiter, setStudioMix.
+    trackPan (the new pan, −1 left … 1 right), masterTweak, setSpace, setLimiter, setStudioMix, setVocalChain.
     - setStudioMix: value dry|little|spacious turns the studio mix on with that shared room (glue and the limiter come with it); \
     value off turns it off. "Like a studio", "finished", "polished" → the room in the Studio line; "drier"/"more space" with the studio on → one room step.
+    - setVocalChain: only when there is a Vocal line and the words are about the voice: clean, pop (bright, airy), rap (upfront, \
+    punchy), warm, radio (narrow, like a phone) or lofi (dark, saturated).
     - Small steps: 1.5–3 dB for "a bit" or a plain "louder", up to 6 dB for "much".
     - Tracks are named chords, drums, bass or melody N, exactly as in the Mix line; a name in brackets is what the musician calls that track ("the flute" → the track named Flute). Answer with the id before the bracket.
     - explanation: one short sentence.
@@ -216,6 +255,10 @@ public enum MixWordsTask: ClaudeTask {
         lines.append("Master: space \(fx.space?.title.lowercased() ?? "room"), echo \(String(format: "%.2f", fx.delayWet)), limiter \(fx.limiter == true ? "on" : "off")")
         let studio = project.studioMix.map { "on, room \($0.room.rawValue)" } ?? "off (its room would be \(project.proposedStudioMix.room.rawValue))"
         lines.append("Studio: " + studio)
+        // 60: the vocal track's processing, only when the song has a recorded voice (never its audio).
+        if let index = SongActionResolver.vocalTrack(in: project), let track = project.audioTracks?[index] {
+            lines.append("Vocal: processing \(track.inserts?.preset?.rawValue ?? (track.inserts == nil ? "none" : "custom"))")
+        }
         return [.text(lines.joined(separator: "\n"))]
     }
 

@@ -31,6 +31,8 @@ Before the first request, a consent screen explains what goes to Claude (Anthrop
 
 Consent can be withdrawn in Settings → AI composer (Claude).
 
+**Build 60: "Whole song" and the "Words" consent.** "Whole song" makes three heavy requests: a song plan, guide melodies and a lyrics draft. Sound, mix, master and the guide are rules on the iPhone. Claude now also *writes* words, so consent has a separate kind, **Words**: Claude writes a lyrics draft from your description, genre, mood and language. Your own lyrics are a different kind. They go to Claude only when you ask a feature that reads them (form from lyrics, rhymes, publishing). The draft is yours to change. "Whole song" asks once for music, melody notes and Words. It never sends audio, recordings, take ids, other projects or the project's name; a sung idea goes only as notes. A domain test checks the request bodies for this. The price is shown before the run (≈ $0.08–0.14 a song with the best model, under $0.30 with one retry), summed from `ClaudeUsage` while it runs, and shown after. A free "On this iPhone" version (rules, no words) sits next to it.
+
 ## Two ways to reach Claude
 - **My Claude key** (for testing): paste a Console key in Settings → AI composer. It is stored only in this iPhone's Keychain and never in a project, export or IPA. Requests go straight to `api.anthropic.com`.
 - **La Grilla server** (for production): `server/claude-proxy` is a Cloudflare Worker.
