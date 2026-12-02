@@ -109,7 +109,18 @@ public extension Project {
                 _ = lg_audio_tune(kernel, Int32(lane), nil)
             }
         }
-        if tracks.contains(where: { $0.tune?.enabled == true && $0.tune?.scale == .chordTones }) {
+        // 60 · Voice 2.0 (group G's settings, group K's insert): each lane's vocoder or talkbox, NULL when off
+        // (bit-identical). Its "song's chords" carrier plays the chord tones sent below.
+        for lane in 0..<AudioTrackEditing.kernelLanes {
+            if lane < tracks.count, let vocoder = tracks[lane].vocoder, vocoder.enabled {
+                var value = vocoder.kernel(sourceTrack: vocoderSourceTrack(vocoder.carrier) ?? 0, keyRoot: keyRoot)
+                _ = lg_audio_vocoder(kernel, Int32(lane), &value)
+            } else {
+                _ = lg_audio_vocoder(kernel, Int32(lane), nil)
+            }
+        }
+        let vocoderChords = tracks.contains { $0.vocoder?.enabled == true && $0.vocoder?.carrier == .chords }
+        if vocoderChords || tracks.contains(where: { $0.tune?.enabled == true && $0.tune?.scale == .chordTones }) {
             let chords = tuneChords(rangeStart: rangeStart)
             _ = chords.withUnsafeBufferPointer { lg_tune_chords(kernel, $0.baseAddress, Int32($0.count), Int32(clamping: revision)) }
         }

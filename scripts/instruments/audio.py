@@ -30,7 +30,8 @@ def lab_binary() -> Path:
     digest = hashlib.sha256()
     # 59: the kernel streams full packs through StreamEngine.cpp (group S), so it links too.
     for path in [LAB_SOURCE, LAB_SOURCE.with_name("InstrumentMetrics.hpp"), DSP / "GrillaKernel.cpp", DSP / "MIDIHub.cpp",
-                 DSP / "StreamEngine.cpp", DSP / "StreamEngine.hpp", DSP / "include" / "GrillaKernel.h"]:
+                 DSP / "StreamEngine.cpp", DSP / "StreamEngine.hpp", DSP / "TakeFile.cpp", DSP / "AssetHash.cpp",
+                 DSP / "include" / "GrillaKernel.h"]:
         digest.update(path.read_bytes())
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "la-grilla" / "lgs_lab"
     binary = cache / f"lgs_lab-{digest.hexdigest()[:16]}"
@@ -40,7 +41,8 @@ def lab_binary() -> Path:
         temporary = f"{binary}.{os.getpid()}.tmp"
         subprocess.check_call([compiler, "-std=c++17", "-O2", "-pthread", "-I", str(DSP), "-I", str(DSP / "include"),
                                str(LAB_SOURCE), str(DSP / "GrillaKernel.cpp"), str(DSP / "MIDIHub.cpp"), str(DSP / "StreamEngine.cpp"),
-                               "-o", temporary])
+                               # 60: take streaming (group K) links the take file reader and the streaming SHA-256.
+                               str(DSP / "TakeFile.cpp"), str(DSP / "AssetHash.cpp"), "-o", temporary])
         os.replace(temporary, binary)
     return binary
 
