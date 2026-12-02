@@ -306,7 +306,8 @@ private final class InputResources:@unchecked Sendable {
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) throws {
         guard delay.isFinite,(0...30).contains(delay),duration.isFinite,duration>0,maximum.isFinite,(1...120).contains(maximum) else{throw LiveInputError.invalidSamples}
-        // 54: voice-to-MIDI keeps 30 s; audio-track takes may run to two minutes.
+        // 54: audio-track takes may run to two minutes; 59: so do voice takes
+        // (`VoiceTake.maximumSeconds`). Other callers keep the 30 s default.
         let limit=maximum
         guard let engine=audio.captureEngine,engine.isRunning else{throw LiveInputError.outputUnavailable}
         let session=AVAudioSession.sharedInstance()

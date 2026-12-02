@@ -214,7 +214,7 @@ struct PianoRollView: View {
                                 .frame(width:barWidth,alignment:.leading)
                         }}.foregroundStyle(Color.muted).frame(height:24).background(Color.raised)
                             .overlay(alignment:.bottom){Rectangle().fill(Color.outline).frame(height:0.5)}
-                        RollCanvas(chordTones:chordTones(for:p),ghost:ghostNotes(for:p),scale:keyScale,pattern:p,projectID:session.project.id,revision:session.project.revision,clipID:clip?.id,sectionID:session.section.id,selected:selected,lowPitch:lowPitch,barWidth:barWidth,snap:snap,tick:sourcePlayhead,editingChanged:{noteDragging=$0},select:{id in selected=id},insert:{tick,pitch in add(p,tick:tick,pitch:pitch)},move:{id,tick,pitch in change(p.id){NoteEditing.move(id,in:&$0,tick:tick,pitch:pitch,step:snap)}},resize:{id,duration in change(p.id){NoteEditing.resize(id,in:&$0,duration:duration,step:snap)}},hold:{pitch in if let pitch,let id=track?.id{session.previewHold(pitches:[pitch],trackID:id)}else{session.endHold()}})
+                        RollCanvas(chordTones:chordTones(for:p),ghost:ghostNotes(for:p),scale:keyScale,pattern:p,projectID:session.project.id,revision:session.project.revision,clipID:clip?.id,sectionID:session.section.id,selected:selected,lowPitch:lowPitch,barWidth:barWidth,snap:snap,tick:sourcePlayhead,editingChanged:{noteDragging=$0},select:{id in selected=id},insert:{tick,pitch in add(p,tick:tick,pitch:pitch)},move:{id,tick,pitch in change(p.id){NoteEditing.move(id,in:&$0,tick:tick,pitch:pitch,step:snap)}},resize:{id,duration in change(p.id){NoteEditing.resize(id,in:&$0,duration:duration,step:snap)}},hold:{pitch in if let pitch,let id=track?.id{session.previewHold(pitches:[pitch],trackID:id)}else{session.endHold()}},bpm:session.project.bpm)
                             .frame(width:CGFloat(p.length)/CGFloat(barTicks)*barWidth,height:576)
                     }
                 }
@@ -521,6 +521,8 @@ private struct RollCanvas:View {
     let select:(UUID?)->Void;let insert:(Int,Int)->Void;let move:(UUID,Int,Int)->Void;let resize:(UUID,Int)->Void
     /// U29: the pitch a held note sounds at while it is moved (nil when the finger lifts).
     var hold:(Int?)->Void={_ in}
+    /// 59: the song tempo, for drawing a note's vibrato in time.
+    var bpm:Double=120
     @Environment(\.scenePhase) private var scenePhase
     @State private var interaction:Interaction?
     @State private var gestureAnchor:Anchor?
@@ -564,7 +566,7 @@ private struct RollCanvas:View {
                 finish(.move, translation: translation)
             }, cancel: cancel)
             .accessibilityLabel("Piano roll")
-            .accessibilityValue(Text(verbatim:selectedNote.map{MusicalNotation.noteName($0.pitch,keyRoot:0,minor:false)+" · "+MusicalPosition(tick:$0.tick).description} ?? NSLocalizedString("No note selected",comment:"Piano roll")))
+            .accessibilityValue(Text(verbatim:selectedNote.map{MusicalNotation.noteName($0.pitch,keyRoot:0,minor:false)+" · "+MusicalPosition(tick:$0.tick).description+expressionWords($0)} ?? NSLocalizedString("No note selected",comment:"Piano roll")))
             .accessibilityHint("Swipe up or down to move between notes. The Actions rotor moves the selected note.")
             // I91: VoiceOver walks notes in time order and moves the selected one.
             .accessibilityAdjustableAction{direction in
@@ -644,6 +646,10 @@ private struct RollCanvas:View {
                 if note.id==drag?.original.id {
                     context.stroke(Path(roundedRect:rect(original),cornerRadius:4),with:.color(.mint.opacity(0.35)),style:StrokeStyle(lineWidth:1,dash:[3,3]))
                 }
+                // 59: a sung bend and vibrato drawn over the note as a 1 pt ivory line.
+                if let expression=note.expression,!expression.isEmpty {
+                    context.stroke(expressionPath(note,expression:expression,in:r),with:.color(.studioText.opacity(0.9)),lineWidth:1)
+                }
                 // I29: a note outside the chord sounding under it gets a harmony-coloured mark.
                 if let span=chordTones.first(where:{$0.range.contains(note.tick)}),!span.tones.contains(note.pitch%12) {
                     context.fill(Path(ellipseIn:CGRect(x:r.minX+2,y:r.midY-3,width:6,height:6)),with:.color(.harmony))
@@ -651,6 +657,27 @@ private struct RollCanvas:View {
             }
             if tick>=0 && tick<Double(pattern.length){let x=CGFloat(tick)/CGFloat(barTicks)*barWidth;var line=Path();line.move(to:CGPoint(x:x,y:0));line.addLine(to:CGPoint(x:x,y:size.height));context.stroke(line,with:.color(.mint),lineWidth:1.5)}
         }
+    }
+    /// 59 · A note's pitch curve: bends and vibrato in cents around its row (24 pt a semitone),
+    /// sampled every 3 pt across the note.
+    private func expressionPath(_ note:NoteEvent,expression:NoteExpression,in r:CGRect)->Path {
+        var path=Path()
+        let ticksPerSecond=max(1,bpm)/60*Double(ppq)
+        let step:CGFloat=3
+        var x=r.minX
+        while x<=r.maxX {
+            let tick=Double(x-r.minX)/Double(barWidth)*Double(barTicks)
+            let cents=expression.curve(atSeconds:tick/ticksPerSecond,bpm:bpm)
+            let y=min(r.midY+60,max(r.midY-60,r.midY-CGFloat(cents/100)*24))
+            if x==r.minX{path.move(to:CGPoint(x:x,y:y))}else{path.addLine(to:CGPoint(x:x,y:y))}
+            x+=step
+        }
+        return path
+    }
+    /// 59 · ", bend up, vibrato" for VoiceOver (empty without expression).
+    private func expressionWords(_ note:NoteEvent)->String {
+        let words=VoiceNotes.descriptionKeys(note).map{NSLocalizedString($0,comment:"Note expression")}
+        return words.isEmpty ? "":", "+words.joined(separator:", ")
     }
     /// F9: rows to sketch a melody on. Scale tones of the song key get a faint tint
     /// everywhere; inside each chord its tones are tinted, the root strongest.

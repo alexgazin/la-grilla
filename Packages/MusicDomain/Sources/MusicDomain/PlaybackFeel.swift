@@ -196,6 +196,7 @@ public enum PlaybackFeel {
             guard end > start else { return nil }
             var kept = note
             kept.tick = start - range.lowerBound; kept.duration = end - start
+            kept.cropExpression(by: start - note.tick)
             return kept
         }
         // Notes cut at the range start move to tick 0; keep the order stable otherwise.
