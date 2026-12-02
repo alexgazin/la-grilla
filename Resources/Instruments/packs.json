@@ -1246,9 +1246,9 @@
    },
    "file": "percussion-full-v1.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/percussion-full-v1.tar",
-   "bytes": 9768960,
-   "sha256": "42153e6848a03bb2a294fb258bfd4d1888aff249424dc8bcee16647d4a0f1b6e",
-   "manifestSha256": "eb5e25758d6fb6f3a382551c9fffb18439f2c6adb085d9f014f9e7cce7742cc3",
+   "bytes": 9758720,
+   "sha256": "9baa68dc27ef6c404df035f4d2736f370d772b1f2c9ce39848ce78b6500a2a63",
+   "manifestSha256": "3c22e7e1bc0fc33896df003c3ea14a90eda29ee002c93e720a7e7d6450e1bf99",
    "installBytes": 58490372,
    "minAppBuild": 59,
    "instruments": [
@@ -1336,8 +1336,8 @@
    "file": "kit-brushes-full-v1.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/kit-brushes-full-v1.tar",
    "bytes": 35952640,
-   "sha256": "835ce0206124720763b79ddaa02c18e4db9ee87cfe6b44344bb8797a8b548f6a",
-   "manifestSha256": "057454082c0f5531a97460dcbbc6f8e521e45d3354b40695ef8058aa2b96c612",
+   "sha256": "d551684f4d48f79c3da3442f6674685387b51ff8398333f9b6d1b71ecfff13bb",
+   "manifestSha256": "420531f979ce783a34358ede43ed26cab91a7c39a4e9af89d78b4e27e15801be",
    "installBytes": 227251920,
    "minAppBuild": 59,
    "instruments": [
@@ -1404,8 +1404,8 @@
    "file": "kit-lofi-full-v1.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/kit-lofi-full-v1.tar",
    "bytes": 6881280,
-   "sha256": "632affbe70d8f9ec6f7cb3e5aaca00b74d0ce8887dfc727b518416531a13b346",
-   "manifestSha256": "6759f184d00cd3d8d443e96b36298a0af790286ccad2b1e570dc58a711d8b933",
+   "sha256": "ae4a0ff61f4ba084faf60b2e048628f56eb3ff62cf04fe4d8ce996fff15d5adc",
+   "manifestSha256": "76753ff2f133f9964ec2819fdf605a424e08fe70be6dc15f05b9f9f47ca231b6",
    "installBytes": 40685172,
    "minAppBuild": 59,
    "instruments": [
@@ -1539,7 +1539,7 @@
  ],
  "totals": {
   "packs": 20,
-  "bytes": 1109319680,
+  "bytes": 1109309440,
   "installBytes": 6448542388
  }
 }
