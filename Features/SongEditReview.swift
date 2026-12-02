@@ -239,7 +239,7 @@ struct InstrumentChangeChips: View {
     /// Every action of the edit, in order; only the instrument ones get a chip.
     let actions: [SongAction]
     let revise: ([SongAction]) -> Void
-    @State private var swapping: Int?
+    @State private var swapping: Int? = nil
 
     private var chips: [(index: Int, action: SongAction)] {
         actions.enumerated().filter { $0.element.isInstrument }.map { ($0.offset, $0.element) }
