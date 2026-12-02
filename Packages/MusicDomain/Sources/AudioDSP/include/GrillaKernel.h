@@ -326,6 +326,76 @@ LGAudioBuffer *lg_audio_create(const float *mono, int32_t frames, int32_t sample
 void lg_audio_release(LGAudioBuffer *buffer);
 int lg_audio_submit(LGKernel *k, const LGAudioClip *clips, LGAudioBuffer *const *buffers, int32_t count, const LGTrackMix *lanes, int32_t laneCount);
 float lg_audio_meter(LGKernel *k, int lane);
+// 60 · Audio tracks 2.0 (implementation group K; step-0 stubs at the end of GrillaKernel.cpp).
+// Up to LG_MAX_AUDIO_LANES lanes and LG_MAX_AUDIO_CLIPS clips for lg_audio_submit as well (54 kept
+// 4 and 128; a layout within those limits renders exactly as before). Each lane becomes a stereo
+// strip: clips -> [live tune] -> high-pass -> 4-band EQ -> de-esser -> compressor -> saturation ->
+// fader and pan, with post-fader sends to the shared room (lg_space) and a tempo delay
+// (lg_send_delay). A lane whose LGAudioLane is zero except gain/pan/audible, with only
+// LGAudioBuffer clips and zero 60 clip fields, renders the 54 path bit-identically
+// (lg_audio_submit maps here). Coefficients are designed on the control thread and published
+// through a triple slot; the render thread never allocates, locks or does I/O.
+enum { LG_MAX_AUDIO_LANES = 8, LG_MAX_AUDIO_CLIPS = 1024 };
+typedef struct LGTakeFile LGTakeFile;                                     // GrillaTake.h
+typedef struct { int32_t lane; double startTick, endTick, offsetSeconds; float gainDB, fadeInSeconds, fadeOutSeconds;
+                 float pan; int32_t fadeShape;                            // 0 linear (54), 1 equal power
+                 float adtCents, adtDelayMs; uint64_t seed; } LGAudioClip2; // ADT 0 = off; seed = the clip's identity
+typedef struct { float gainDB, pan; int32_t audible, stereo; float highPassHz; LGEQBand eq[4];
+                 float deessHz, deessThresholdDB, deessMaxDB;             // deessMaxDB 0 = off
+                 float compThresholdDB, compRatio, compAttackMs, compReleaseMs, compKneeDB, compMakeupDB; // ratio <= 1 = off
+                 float saturation, sendRoom, sendDelay; } LGAudioLane;
+// Per clip a buffer or a take (the other NULL). Control thread; the audio thread adopts the layout
+// at the next block. Returns 0 if invalid. Step 0: only layouts the 54 path can play (buffers, zero
+// 60 fields) are accepted, and they go through lg_audio_submit; anything else returns 0.
+int lg_audio_submit2(LGKernel *k, const LGAudioClip2 *clips, LGAudioBuffer *const *buffers, LGTakeFile *const *takes,
+                     int32_t count, const LGAudioLane *lanes, int32_t laneCount);
+// The tempo delay the lanes' sendDelay feeds: division 0 dotted eighth, 1 quarter; feedback
+// 0...0.7; highCutHz on the repeats. Returned to the master before the master FX.
+int lg_send_delay(LGKernel *k, int division, float feedback, float highCutHz);
+// Peak L/R of the lane after its fader and the gain the compressor and de-esser take (dB <= 0),
+// for the strip UI. Lock-free; returns 0 and zeros for an unknown lane.
+typedef struct { float peakL, peakR, compGainDB, deessGainDB; } LGLaneMeter;
+int lg_audio_lane_meter(LGKernel *k, int lane, LGLaneMeter *out);
+// Live input (monitor ring): push from the input real-time callback; atomics and a bounded copy only.
+// The monitored input enters the armed lane's strip ahead of the high-pass, so the musician hears
+// the chain and the tune; punchIn/punchOut (ticks, -1 = none) crossfade the lane's playback to the
+// input over crossfadeMs, sample-exact at those ticks.
+int lg_monitor_config(LGKernel *k, int channels, int ringFrames);                     // control thread, while stopped
+uint32_t lg_monitor_push(LGKernel *k, const float *const *channels, uint32_t channelCount, uint32_t frames, uint64_t hostTime);
+typedef struct { int32_t lane, enabled; float gainDB; int32_t punchIn, punchOut; float crossfadeMs; int32_t hearLane; } LGMonitorRoute;
+int lg_monitor_route(LGKernel *k, const LGMonitorRoute *route);
+typedef struct { uint32_t cushionFrames, underruns, overruns; float latencyMs; } LGMonitorStats;
+int lg_monitor_stats(LGKernel *k, LGMonitorStats *out);
+// Live tune insert (implementation LiveTune.hpp, group T; wired by group K). NULL turns it off;
+// disabled = bit-identical. pitchClassMask: bit n = pitch class n allowed (C = bit 0); followChords
+// snaps to the chord tones of lg_tune_chords instead. retuneMs 0 = robot ... 400 = natural.
+typedef struct { int32_t enabled, applyOnPlayback, applyOnMonitor, pitchClassMask, followChords;
+                 float retuneMs, keepVibrato, minHz, maxHz, formantSemitones, mix, referenceHz; } LGLiveTune;
+int lg_audio_tune(LGKernel *k, int lane, const LGLiveTune *tune);
+typedef struct { int32_t tick, duration, pitchClassMask; } LGTuneChord;
+int lg_tune_chords(LGKernel *k, const LGTuneChord *chords, int count, int revision); // staged like lg_note_curves
+int lg_tune_latency(LGKernel *k, int lane);                                          // frames (= ceil(rate / minHz))
+// Latency lab, touch stamps, render load, low-latency mode.
+// lg_latency_probe plays `repeats` probes (LG_PROBE_*) `intervalFrames` apart at levelDB and stamps
+// the host time and frame of each one's first sample; lg_probe_signal writes the exact probe.
+enum { LG_PROBE_CHIRP = 0, LG_PROBE_CLICK = 1 };
+int lg_latency_probe(LGKernel *k, int kind, float levelDB, int repeats, int intervalFrames);
+typedef struct { int32_t count, done; uint64_t frame[32], hostTime[32]; } LGProbeStamps;
+int lg_latency_probe_read(LGKernel *k, LGProbeStamps *out);
+int lg_probe_signal(int kind, double rate, float *out, int capacity);                // the exact probe, for matching
+// lg_pad with the touch's host time: the kernel stamps the host time and frame the hit sounds at
+// (lg_touch_stamps, newest first). Scheduling is the same as lg_pad.
+int lg_pad_at(LGKernel *k, int pad, int velocity, uint64_t touchHostTime);
+typedef struct { uint64_t touchHostTime, triggerHostTime, triggerFrame; int32_t pad; } LGTouchStamp;
+int lg_touch_stamps(LGKernel *k, LGTouchStamp *out, int capacity);
+// Block duration against buffer duration (steady clock inside render): blocks rendered, blocks over
+// budget and near misses (> 80 %), worst and mean ratio, the last block's frames. reset 1 clears the
+// counters after the read. Returns 1 and fills *out.
+typedef struct { uint64_t blocks, overBudget, nearMiss; float worstRatio, meanRatio; uint32_t lastFrames; } LGRenderLoad;
+int lg_render_load(LGKernel *k, LGRenderLoad *out, int reset);
+// 1 while the I/O buffer is 64 or 128 frames: only the stream poll and the meters change (the room
+// keeps its 512-frame partitions, so exports still equal live). 0 is bit-identical.
+int lg_low_latency(LGKernel *k, int enabled);
 // I63: copy the latest `count` (<= 4096) mono master samples for a spectrum
 // view. Lock-free; a concurrent block may tear the copy, which only affects
 // the picture. Returns the number of samples written.
