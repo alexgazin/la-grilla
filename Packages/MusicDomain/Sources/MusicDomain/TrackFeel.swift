@@ -74,9 +74,14 @@ public enum TrackFeel {
         return value == 0 ? 1 : value
     }
 
-    /// The release of a track's sampled sound, from its studio sound id or its sample's name
-    /// (the factory names in English or Russian, or an imported file's name).
+    /// The release of a track's sampled sound: 59, its catalog instrument's (piano-v2 0.6 s and
+    /// steel-guitar 0.25 s, exactly the 58 values); else from its studio sound id or its sample's
+    /// name (the factory names in English or Russian, or an imported file's name).
     static func release(for track: Track) -> Float {
+        if let entry = InstrumentCatalog.entry(track.studioSound), !entry.isKit, entry.expression.releaseSeconds > 0,
+           entry.expression.releaseSeconds.isFinite {
+            return Float(min(4, entry.expression.releaseSeconds))
+        }
         let name = (track.studioSound ?? track.instrumentSample?.name ?? "").lowercased()
         if ["guitar", "гитар"].contains(where: { word in name.contains(word) }) { return guitarRelease }
         if ["piano", "пианино", "рояль", "фортепиано"].contains(where: { word in name.contains(word) }) { return pianoRelease }

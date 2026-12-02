@@ -13,6 +13,9 @@ public enum SongEditParser {
 
     public static func intent(_ text: String, project: Project?) -> SongEditIntent {
         if SongFormBrief.recognizes(text) { return .create }
+        // 59: "chorus strings and brass" chooses instruments, a song action (`instrumentActions`,
+        // applied by the bar edit's words on this iPhone or by Claude), not this parser's note edit.
+        if let project, !instrumentActions(text, project: project).isEmpty { return .unknown }
         let clauses = Self.clauses(Self.tokens(text))
         let edits = clauses.map { analyse($0, project: project) }
         let hasAction = edits.contains { ($0.action != nil && $0.action != .make) || $0.kind != nil }
@@ -843,4 +846,208 @@ enum Lexicon {
     ]
     static let numbers: [(Int, [String])] = cardinals + ordinals
     static let stopwords: Set<String> = ["и", "в", "во", "на", "с", "по", "к", "у", "о", "а", "но", "the", "a", "an", "in", "on", "of", "and", "to", "for", "with", "это", "этот", "эту", "там", "тут", "please", "пожалуйста", "bars", "тактах", "такта", "такт", "bar"]
+}
+
+// MARK: - 59 · Instruments in words
+
+public extension SongEditParser {
+    /// "Chorus strings and brass", «припев струнными и медью», "chords on piano, melody trumpet",
+    /// «щётки на ударных»: setInstrument / setKit song actions for the tracks the words name
+    /// (instruments apply to whole tracks; a named part only says where the musician listens).
+    /// An instrument without a track word goes to the track that suits it: a kit to the drums, a
+    /// bass to the bass, then the chords, then the melodies in order. Empty when the words name no
+    /// instrument this catalog has, or ask for another edit (remove, fill, denser…).
+    static func instrumentActions(_ text: String, project: Project) -> [SongAction] {
+        let clauseList = clauses(tokens(text))
+        var assigned: [Int: String] = [:], order: [Int] = [], loose: [InstrumentEntry] = []
+        for clause in clauseList {
+            // The edit words are read without the instrument words ("strings" is not "strip").
+            let edit = analyse(withoutInstruments(clause), project: project)
+            // Removing or keeping a part names it; it does not choose its sound.
+            if edit.action == .remove || edit.action == .keep { return [] }
+            if let kind = edit.kind, kind != .hook { return [] }
+            let words = clause.map(\.text).filter { !Token(text: $0, offset: 0, length: 0).isPunctuation }
+            let found = instrumentWords(words, project: project)
+            // "Make the melody a trumpet" chooses a sound; "add a melody" writes one.
+            if edit.kind == .hook, edit.action != .make || found.isEmpty || found.contains(where: { $0.track == nil }) { return [] }
+            for item in found {
+                guard let track = item.track else { loose.append(item.entry); continue }
+                if assigned[track] == nil { order.append(track) }
+                assigned[track] = item.entry.id
+            }
+        }
+        for entry in loose {
+            guard let track = suitedTrack(for: entry, project: project, taken: Set(assigned.keys)) else { continue }
+            order.append(track)
+            assigned[track] = entry.id
+        }
+        return order.compactMap { index -> SongAction? in
+            guard let id = assigned[index], let entry = InstrumentCatalog.entry(id) else { return nil }
+            if project.tracks[index].role == .drums { return entry.isKit ? SongAction(kind: "setKit", value: entry.id) : nil }
+            guard !entry.isKit, let name = InstrumentTargets.actionID(of: index, in: project) else { return nil }
+            return SongAction(kind: "setInstrument", value: name + " " + entry.id)
+        }
+    }
+}
+
+extension SongEditParser {
+    /// The clause without its instrument words, for reading the edit words around them.
+    static func withoutInstruments(_ clause: [Token]) -> [Token] {
+        var kept: [Token] = []
+        var index = 0
+        while index < clause.count {
+            let next = index + 1 < clause.count ? clause[index + 1].text : ""
+            if let match = InstrumentWords.match(clause[index].text, next: next) { index += match.length; continue }
+            kept.append(clause[index])
+            index += 1
+        }
+        return kept
+    }
+
+    /// One instrument a clause names and the track a word next to it names (nil: none).
+    struct InstrumentWord: Equatable {
+        var entry: InstrumentEntry
+        var track: Int?
+    }
+
+    /// The instruments of one clause in order, each tied to the track word before it ("chords
+    /// strings") or right after it ("strings on the chords"). A project track named like an
+    /// instrument ("Flute") is a track, not an instrument.
+    static func instrumentWords(_ words: [String], project: Project) -> [InstrumentWord] {
+        var result: [InstrumentWord] = []
+        var pending: Int? = nil
+        var index = 0
+        while index < words.count {
+            let next = index + 1 < words.count ? words[index + 1] : ""
+            // Two-word names first ("bass guitar" is an instrument, not the bass track).
+            if let match = InstrumentWords.phrase(words[index], next: next) {
+                result.append(InstrumentWord(entry: match.entry, track: pending))
+                pending = nil
+                index += match.length
+                continue
+            }
+            if let track = instrumentTrackWord(words, at: index, project: project) {
+                if pending == nil, let last = result.indices.last, result[last].track == nil {
+                    result[last].track = track.index
+                } else {
+                    pending = track.index
+                }
+                index += track.length
+                continue
+            }
+            if let match = InstrumentWords.match(words[index], next: next) {
+                result.append(InstrumentWord(entry: match.entry, track: pending))
+                pending = nil
+                index += match.length
+                continue
+            }
+            index += 1
+        }
+        return result
+    }
+
+    /// A word naming a track for an instrument: a track's own name, the chords, the melody (with
+    /// its number), the bass or the drums.
+    static func instrumentTrackWord(_ words: [String], at index: Int, project: Project) -> (index: Int, length: Int)? {
+        let word = words[index], next = index + 1 < words.count ? words[index + 1] : ""
+        if let id = trackNameMatch(word, next: next, project: project), let found = project.tracks.firstIndex(where: { $0.id == id }) {
+            return (found, trackNameIsTwoWords(word, next, project) ? 2 : 1)
+        }
+        // Section words never name a track ("chorus" is not "chord").
+        if Lexicon.sectionKinds.joined().contains(where: { word.hasPrefix($0) }) { return nil }
+        if any(word, Lexicon.harmony) || any(word, ["клавиш", "keys"]) {
+            return InstrumentTargets.track(for: .harmony, in: project).map { ($0, 1) }
+        }
+        if any(word, ["мелоди", "лид", "соло", "melody", "melodies", "lead", "solo", "topline"]) {
+            let melodies = InstrumentTargets.melodies(project)
+            let previous = index > 0 ? words[index - 1] : ""
+            if let number = Int(next), melodies.indices.contains(number - 1) { return (melodies[number - 1], 2) }
+            if let place = ordinal(previous), place > 0, melodies.indices.contains(place - 1) { return (melodies[place - 1], 1) }
+            return melodies.first.map { ($0, 1) }
+        }
+        if exact(word, Lexicon.bassWords) || any(word, ["басов", "bassline"]) {
+            return InstrumentTargets.track(for: .bass, in: project).map { ($0, 1) }
+        }
+        if any(word, ["ударн", "барабан", "drum", "drums"]) || exact(word, ["бит", "бита", "биту", "битом", "бите", "beat", "beats"]) {
+            return InstrumentTargets.track(for: .drums, in: project).map { ($0, 1) }
+        }
+        return nil
+    }
+
+    /// The track a loose instrument suits: a kit the drums, a bass-only instrument the bass, else
+    /// the chords, else the next free melody (the chords again when there is none).
+    static func suitedTrack(for entry: InstrumentEntry, project: Project, taken: Set<Int>) -> Int? {
+        func free(_ index: Int?) -> Int? { index.flatMap { taken.contains($0) ? nil : $0 } }
+        if entry.isKit { return free(InstrumentTargets.track(for: .drums, in: project)) }
+        if entry.roles == [.bass] || entry.family == .bass { return free(InstrumentTargets.track(for: .bass, in: project)) }
+        let chords = free(InstrumentTargets.track(for: .harmony, in: project))
+        let melody = InstrumentTargets.melodies(project).first { !taken.contains($0) }
+        if entry.roles.contains(.harmony), let chords { return chords }
+        if entry.roles.contains(.melody), let melody { return melody }
+        return chords ?? melody
+    }
+}
+
+/// RU/EN instrument words: stems that name a catalog instrument in any case form ("струнными",
+/// "медью", "трубой"), two-word names first. Only ids the catalog has count; a word the stems do
+/// not know may still name an instrument by its exact English or Russian title.
+enum InstrumentWords {
+    /// (stems, catalog id), most specific first. A stem matches the start of a word.
+    static let stems: [([String], String)] = [
+        (["трубчат", "tubular"], "tubular-bells"),
+        (["пиццикато", "pizzicato", "pizz"], "strings-pizz"), (["тремоло", "tremolo"], "strings-tremolo"), (["спиккато", "spiccato"], "strings-spiccato"),
+        (["струнн", "strings", "string", "оркестр", "orchestra"], "strings-ensemble"),
+        (["скрипк", "скрипок", "violin", "fiddle"], "violins"), (["виолончел", "cello"], "cellos"), (["контрабас", "upright"], "upright-pizz"),
+        (["медь", "медью", "медн", "brass", "horns"], "brass-section"),
+        (["валторн", "horn"], "french-horn"), (["тромбон", "trombone"], "trombone"), (["труб", "trumpet"], "trumpet"),
+        (["альт-сакс", "alto-sax"], "sax-alto"), (["тенор-сакс", "tenor-sax"], "sax-tenor"), (["баритон-сакс", "baritone-sax"], "sax-baritone"),
+        (["саксофон", "сакс", "sax"], "sax-alto"),
+        (["блокфлейт", "recorder"], "recorder"), (["пикколо", "piccolo"], "piccolo"), (["флейт", "flute"], "concert-flute"),
+        (["кларнет", "clarinet"], "clarinet"), (["гобо", "oboe"], "oboe"), (["фагот", "bassoon"], "bassoon"), (["окарин", "ocarina"], "ocarina"),
+        (["электропиан", "rhodes", "родес"], "rhodes"), (["рояль", "рояле", "роялем", "роялю", "рояля"], "grand-steinway"),
+        (["пианино", "фортепиан", "piano"], "piano-v2"), (["клавесин", "harpsichord"], "harpsichord"),
+        (["орган", "organ"], "organ-drawbar"), (["аккордеон", "accordion", "баян"], "accordion"), (["гармошк", "harmonica"], "harmonica"),
+        (["электрогитар"], "electric-clean"), (["нейлон", "nylon"], "nylon-guitar-v2"), (["гитар", "guitar"], "steel-guitar"),
+        (["банджо", "banjo"], "banjo"), (["укулеле", "ukulele"], "ukulele"), (["арф", "harp"], "concert-harp"),
+        (["маримб", "marimba"], "concert-marimba"), (["вибрафон", "vibraphone", "vibes"], "vibes"), (["ксилофон", "xylophone"], "xylophone"),
+        (["глокеншпил", "glockenspiel", "колокольчик", "челест", "celesta"], "glockenspiel"), (["колокол", "bells"], "tubular-bells"),
+        (["литавр", "timpani"], "timpani"), (["калимб", "kalimba"], "kalimba"), (["мбир", "mbira"], "mbira"),
+        (["ханг", "хэндпан", "handpan"], "hang"), (["диджериду", "didgeridoo"], "didgeridoo"), (["балафон", "balafon"], "balafon"),
+        (["щетк", "щётк", "brushes"], "kit-brushes"), (["кахон", "cajon"], "kit-cajon"), (["джембе", "djembe"], "kit-african"),
+    ]
+
+    /// Two-word names; an empty second stem means the first word alone.
+    static let phrases: [(String, String, String)] = [
+        ("electric", "piano", "rhodes"), ("электро", "пиан", "rhodes"), ("electric", "guitar", "electric-clean"), ("church", "organ", "organ-church"), ("upright", "piano", "upright-piano"),
+        ("церковн", "орган", "organ-church"), ("double", "bass", "upright-pizz"), ("upright", "bass", "upright-pizz"), ("bass", "guitar", "bass-finger"),
+        ("бас-гитар", "", "bass-finger"), ("french", "horn", "french-horn"), ("grand", "piano", "grand-steinway"), ("acoustic", "guitar", "steel-guitar"),
+        ("акустическ", "гитар", "steel-guitar"), ("классическ", "гитар", "nylon-guitar-v2"), ("alto", "sax", "sax-alto"), ("tenor", "sax", "sax-tenor"),
+        ("baritone", "sax", "sax-baritone"), ("live", "drums", "kit-studio"), ("acoustic", "drums", "kit-studio"), ("живые", "барабан", "kit-studio"),
+        ("живые", "ударн", "kit-studio"), ("rock", "kit", "kit-rock"), ("рок", "установк", "kit-rock"),
+    ]
+
+    /// A two-word name at this word (or a one-word phrase such as «бас-гитара»), or nil.
+    static func phrase(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
+        for (first, second, id) in phrases where word.hasPrefix(first) && (second.isEmpty || next.hasPrefix(second)) {
+            if let entry = InstrumentCatalog.entry(id) { return (entry, second.isEmpty ? 1 : 2) }
+        }
+        return nil
+    }
+
+    /// The instrument at this word (and how many words it takes), or nil.
+    static func match(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
+        if let found = phrase(word, next: next) { return found }
+        if let entry = InstrumentCatalog.entry(word) { return (entry, 1) }
+        if let pair = stems.first(where: { pair in pair.0.contains { word.hasPrefix($0) } }) {
+            return InstrumentCatalog.entry(pair.1).map { ($0, 1) }
+        }
+        // An exact title of one or two words ("marimba", «банджо», "concert grand").
+        let two = InstrumentCatalog.normalize(word + " " + next), one = InstrumentCatalog.normalize(word)
+        for entry in InstrumentCatalog.current.all {
+            let titles = [entry.title, entry.localizedTitle].map(InstrumentCatalog.normalize)
+            if !next.isEmpty, titles.contains(two) { return (entry, 2) }
+            if titles.contains(one) { return (entry, 1) }
+        }
+        return nil
+    }
 }

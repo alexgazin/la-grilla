@@ -147,7 +147,7 @@ public struct BackingFeel: Sendable {
 
     /// True when a track sounds like an 808 (a glide, or an 808 recording).
     public static func is808(_ track: Track) -> Bool {
-        track.glide != nil || track.instrumentSample?.name.contains("808") == true
+        track.glide != nil || track.instrumentSample?.name.contains("808") == true || InstrumentCatalog.entry(track.studioSound)?.tags.contains("808") == true
     }
 }
 

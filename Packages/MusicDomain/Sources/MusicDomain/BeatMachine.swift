@@ -132,6 +132,22 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
 
     public static func preset(_ id: String) -> BeatPreset? { library.first { $0.id == id } }
     public static func presets(_ genre: Genre) -> [BeatPreset] { library.filter { $0.genre == genre } }
+
+    /// 59 · The recorded kit this beat plays (architect A5): band styles (rock, funk, jazz, pop, R&B,
+    /// acoustic) and brush beats get an acoustic, brush or cajón kit; electronic styles keep their
+    /// synthesized machine (nil). Nil too when the catalog has no such kit. `kit` stays the
+    /// synthesized fallback the pads keep under it.
+    public var recordedKit: String? {
+        let id: String?
+        switch (genre, kit) {
+        case (_, .brushes), (.jazz, _): id = "kit-brushes"
+        case (.rock, _): id = "kit-rock"
+        case (.funk, _), (.pop, _), (.rnb, _): id = "kit-studio"
+        case (.acoustic, _): id = "kit-cajon"
+        default: id = nil
+        }
+        return id.flatMap { InstrumentCatalog.entry($0)?.isKit == true ? $0 : nil }
+    }
 }
 
 // Pads: 0 kick, 1 snare, 2 closed hat, 3 open hat, 4 clap, 5 rim, 6–8 toms, 9 crash, 10 ride,
@@ -454,8 +470,14 @@ public struct BeatDraft: Equatable, Sendable {
     public private(set) var grid: [Int: [StepHit]]
     public private(set) var bassNotes: [BassStep]
     public let minor: Bool
+    /// 59: the recorded kit the drum track takes with this beat (a catalog kit id); nil keeps the
+    /// synthesized `kit` alone. The beat machine's "Recorded / Synth" choice sets it.
+    public var recordedKit: String?
 
-    public init(_ preset: BeatPreset) {
+    /// `recordedKits`: whether beats bring their recorded kit (off under UI tests unless
+    /// `--sound-defaults=59`, so older tests see nothing new).
+    public init(_ preset: BeatPreset, recordedKits: Bool = Build59Launch.current.genreInstruments) {
+        recordedKit = recordedKits ? preset.recordedKit : nil
         presetID = preset.id; bpm = preset.bpm; swing = preset.swing; kit = preset.kit; bass = preset.bass; minor = preset.minor
         steps = preset.steps
         var grid: [Int: [StepHit]] = [:]
@@ -693,6 +715,14 @@ public enum BeatMachine {
             result.tracks[1].padSamples = kit
             result.tracks[1].padEdits = nil
             result.tracks[1].mutedPads = nil
+            // 59: a recorded kit plays over the beat's synthesized pads (they stay its fallback);
+            // a synthesized beat takes the recorded kit away. Songs without one stay as they were.
+            result.tracks[1].studioKitOwnPads = nil
+            if let recorded = draft.recordedKit, InstrumentCatalog.entry(recorded)?.isKit == true {
+                try result.setKit(recorded)
+            } else {
+                result.tracks[1].studioSound = nil
+            }
         }
         if let bass, draft.bass != nil, !draft.bassNotes.isEmpty {
             var index = bassTrack(in: result)

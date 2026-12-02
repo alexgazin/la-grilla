@@ -92,6 +92,9 @@ public enum ClaudeBacking {
     syncopated, offbeat; house: pulse or offbeat with octaves; ballads: broken or held with held or rootFifth).
     - feel: from the FEEL list for every part (electronic styles light or none, bands natural, lo-fi, jazz and \
     acoustic loose); strumHand matters only with the strum texture.
+    - instruments: ids from INSTRUMENTS for the chords, bass and melody tracks and a drumKit or percussion id for \
+    drums, only when the style or the musician asks for a sound ("strings and brass", "brushes", "a band"); "" keeps \
+    a track's sound. Electronic styles usually keep their synths and drum machines: answer "" there.
     - explanation: one or two short sentences on the main idea.
     """
 
@@ -111,11 +114,18 @@ public enum ClaudeBacking {
             "feel": Schema.oneOf(FeelLevel.allCases.map(\.rawValue), description: "How freely the part is played; none is exactly on the grid"),
             "strumHand": Schema.oneOf(StrumHand.allCases.map(\.rawValue), description: "The strumming hand; only the strum texture uses it"),
         ])
+        // 59: plain strings, not a 100-value enum, to keep the schema small; the app checks them
+        // against the catalog and repairs or drops unknown ids.
+        let instrument = "An id from INSTRUMENTS, or \"\" to keep the track's sound"
+        let instruments = Schema.object(["chords": Schema.string(instrument), "bass": Schema.string(instrument),
+                                         "melody": Schema.string(instrument), "drums": Schema.string("A drumKit or percussion id from INSTRUMENTS, or \"\"")],
+                                        description: "Recorded instruments for the song's tracks")
         return Schema.object([
             "title": Schema.string(), "tempo": Schema.int(),
             "key": Schema.object(["root": Schema.oneOf(roots), "mode": Schema.oneOf(["major", "minor"])]),
             "sections": Schema.array(part),
             "explanation": Schema.string("One or two sentences in the musician's language"),
+            "instruments": instruments,
         ])
     }
 
@@ -132,6 +142,7 @@ public enum ClaudeBacking {
             lines.append("Scale: \(roots[project.keyRoot]) \(kind.name) (\(scale.kind)); use only chords made of these notes: \(notes)\(project.instrumentPitches != nil ? " (a handpan: every note must be playable)" : "").")
         }
         if let usual = brief.styleSummary { lines.append("Musician usually: " + usual) }
+        if let now = instrumentsLine(project) { lines.append(now) }
         switch brief.form {
         case .keep: lines.append("Keep these parts in this order with these bars (answer with exactly \(project.sections.count) parts):")
         case .append: lines.append("These parts stay as they are. Answer with only NEW parts to add after them (1–\(max(1, min(maxParts, maximumSections - project.sections.count))) parts, at most \(max(1, maxBars - project.length / barTicks)) bars in total):")
@@ -194,11 +205,23 @@ public enum ClaudeBacking {
         }
     }
 
+    /// 59 · An instrument the plan put on a track ("Chords → String ensemble"), for the preview.
+    public struct InstrumentChange: Equatable, Sendable {
+        public var trackID: UUID
+        public var role: TrackRole
+        /// The catalog id the track plays now.
+        public var id: String
+        /// What Claude asked for when it had to be repaired ("celesta"); nil when it named the id.
+        public var asked: String?
+    }
+
     public struct Result: Sendable {
         public var project: Project
         public var changes: [Change]
         /// Every correction made to the answer, for the preview (English; the app localizes).
         public var repairs: [String]
+        /// 59: the instruments the plan chose, one per track.
+        public var instruments: [InstrumentChange] = []
     }
 
     /// The song with the plan applied. Chords the musician keeps are never replaced, whatever
@@ -308,9 +331,51 @@ public enum ClaudeBacking {
             changes[index].feel = result.resolvedFeel(for: section)
             changes[index].strumHand = changes[index].texture == .strum ? section.backing?.strumHand : nil
         }
+        // 59: the instruments the plan picked (ids only), checked against the catalog.
+        let instruments = plan.instruments.map { applyInstruments($0, to: &result, repairs: &repairs) } ?? []
         result.removeUnusedPatterns()
         try result.validate()
-        return Result(project: result, changes: changes, repairs: repairs)
+        return Result(project: result, changes: changes, repairs: repairs, instruments: instruments)
+    }
+
+    // MARK: 59 · Instruments
+
+    /// "Instruments now: chords piano-v2; drums kit-brushes" for a song whose tracks play catalog
+    /// instruments; nil for a classic song (its request stays as before).
+    static func instrumentsLine(_ project: Project) -> String? {
+        let named = InstrumentTargets.roleNames(project).compactMap { name, index -> String? in
+            guard let id = project.tracks[index].studioSound, InstrumentCatalog.entry(id) != nil else { return nil }
+            return name + " " + id
+        }
+        return named.isEmpty ? nil : "Instruments now: " + named.joined(separator: "; ")
+    }
+
+    /// Puts the plan's instruments on the song's tracks. An id the catalog lacks is repaired to the
+    /// closest instrument the track can play (and listed), or dropped (and listed); locked tracks
+    /// and roles the song has no track for are left alone.
+    static func applyInstruments(_ wanted: BackingPlan.Instruments, to project: inout Project, repairs: inout [String]) -> [InstrumentChange] {
+        let slots: [(String?, TrackRole)] = [(wanted.chords, .harmony), (wanted.bass, .bass), (wanted.melody, .melody), (wanted.drums, .drums)]
+        var changes: [InstrumentChange] = []
+        for (value, role) in slots {
+            let asked = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !asked.isEmpty, asked.lowercased() != "none", let index = InstrumentTargets.track(for: role, in: project) else { continue }
+            guard let found = InstrumentCatalog.repair(asked, role: role) else {
+                repairs.append(String(format: NSLocalizedString("Claude suggested “%@”; there isn’t one, so the track keeps its sound.", comment: "AI repair"), asked))
+                continue
+            }
+            if project.tracks[index].studioSound == found.entry.id { continue }
+            do {
+                if role == .drums { try project.setKit(found.entry.id) } else { try project.setInstrument(found.entry.id, track: index) }
+            } catch {
+                repairs.append(String(format: NSLocalizedString("Skipped: %@", comment: "AI repair"), found.entry.localizedTitle))
+                continue
+            }
+            if found.repaired {
+                repairs.append(String(format: NSLocalizedString("Claude suggested “%@”; there isn’t one, so it used %@.", comment: "AI repair"), asked, found.entry.localizedTitle))
+            }
+            changes.append(InstrumentChange(trackID: project.tracks[index].id, role: role, id: found.entry.id, asked: found.repaired ? asked : nil))
+        }
+        return changes
     }
 
     // MARK: 58 · Feel
@@ -384,5 +449,52 @@ public enum ClaudeBacking {
         kept.sections = fresh.sections; kept.patterns = fresh.patterns; kept.tracks = fresh.tracks
         kept.markers = nil
         project = kept
+    }
+}
+
+
+/// 59 · Which track a role's instrument goes to, and the ids song actions use for them
+/// ("chords", "bass", "drums", "melody", "melody 2"…), shared by Claude's plans, song actions and
+/// typed edits.
+public enum InstrumentTargets {
+    /// The chord track, the bass (the derived bass, else the 808 or a melody track named bass), the
+    /// first melody that is not a bass, or the drum track.
+    public static func track(for role: TrackRole, in project: Project) -> Int? {
+        switch role {
+        case .harmony: return project.tracks.firstIndex { $0.role == .harmony }
+        case .drums: return project.tracks.firstIndex { $0.role == .drums }
+        case .bass:
+            return project.tracks.firstIndex { $0.role == .bass } ?? BeatMachine.bassTrack(in: project)
+                ?? project.tracks.firstIndex { $0.role == .melody && SongEditParser.isBassName($0.name) }
+        case .melody: return melodies(project).first
+        }
+    }
+
+    /// Melody tracks that are not a bass line, in track order.
+    public static func melodies(_ project: Project) -> [Int] {
+        project.tracks.indices.filter { index in
+            let track = project.tracks[index]
+            return track.role == .melody && track.name != BeatMachine.bassTrackName && !SongEditParser.isBassName(track.name)
+        }
+    }
+
+    /// The song-action id of a track ("chords", "bass", "drums", "melody 2"); nil for a track the
+    /// ids cannot name.
+    public static func actionID(of index: Int, in project: Project) -> String? {
+        guard project.tracks.indices.contains(index) else { return nil }
+        switch project.tracks[index].role {
+        case .harmony: return index == track(for: .harmony, in: project) ? "chords" : nil
+        case .drums: return index == track(for: .drums, in: project) ? "drums" : nil
+        case .bass: return index == track(for: .bass, in: project) ? "bass" : nil
+        case .melody:
+            if index == track(for: .bass, in: project) { return "bass" }
+            let all = project.tracks.indices.filter { project.tracks[$0].role == .melody }
+            return all.firstIndex(of: index).map { "melody \($0 + 1)" }
+        }
+    }
+
+    /// Every nameable track as (id, index), chords first.
+    static func roleNames(_ project: Project) -> [(String, Int)] {
+        project.tracks.indices.compactMap { index in actionID(of: index, in: project).map { ($0, index) } }
     }
 }

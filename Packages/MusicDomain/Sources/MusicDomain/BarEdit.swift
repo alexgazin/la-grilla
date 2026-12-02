@@ -313,6 +313,9 @@ public enum BarScope {
         case "repeatBars":
             guard action.fromBar >= 1, action.toBar >= action.fromBar, scope.contains(action.fromBar - 1), scope.contains(action.toBar - 1) else { throw refuse("Outside the selected bars, left out: %@") }
             try SongActionResolver.apply(action, to: &project)
+        case "setInstrument", "setKit":
+            // 59: an instrument is a whole track's sound; no note moves, inside or outside the bars.
+            try SongActionResolver.apply(action, to: &project)
         default:
             throw refuse("Not a change to the selected bars, left out: %@")
         }
@@ -384,6 +387,8 @@ public enum BarWords {
         if let genre = RulesBackingComposer.genre(for: text), let preset = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm), let first = parts.first {
             actions.append(SongAction(kind: "setRhythm", part: first.offset + 1, fromBar: scope.lowerBound + 1, toBar: scope.upperBound, value: preset.id))
         }
+        // 59: "chorus strings and brass" chooses the tracks' instruments.
+        actions += SongEditParser.instrumentActions(text, project: project)
         guard !actions.isEmpty else { return nil }
         return BarEditPlan(explanation: NSLocalizedString("Made on this iPhone from the words it knows.", comment: "Bar edit"), actions: actions)
     }
@@ -418,6 +423,8 @@ public enum BarEditTask: ClaudeTask {
     - setEnergy, setTexture, setBass change a whole part: use them only for a part that lies completely inside the selection.
     - addTransition, removeTransition: only for a part whose last bar is selected.
     - repeatBars: only bars inside the selection.
+    - setInstrument, setKit: only when the musician names instruments ("strings and brass", "brushes"); they \
+    change a whole track's sound, ids from INSTRUMENTS only.
     - Never change tempo, scale, mix or other parts. Keep chords in the key or scale unless asked otherwise.
     - Use as few actions as the request needs.
     - explanation: one short sentence on what you changed and why.

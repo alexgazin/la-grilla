@@ -11,6 +11,8 @@ import Foundation
 /// Sounds (imported samples, pad edits) and voice recordings are not merged:
 /// they stay as in `mine`, because their files belong to the other device.
 /// Without a base, nothing is deleted and differing elements keep `mine`.
+/// 59: a recorded instrument or kit (`studioSound`) is an id and merges like a setting; a note's
+/// bends and vibrato travel with the note; the kit's own pads follow the pad samples.
 public enum ProjectMerge {
     public struct Report: Equatable, Sendable {
         public var conflicts = 0
@@ -61,6 +63,10 @@ public enum ProjectMerge {
             track.dynamics = pick(original.dynamics, m.dynamics, t.dynamics, two, &r)
             track.equalizer = pick(original.equalizer, m.equalizer, t.equalizer, two, &r)
             track.studioSound = pick(original.studioSound, m.studioSound, t.studioSound, two, &r)
+            // 59: the pads that keep their own sample over a recorded kit belong with the pad
+            // samples: merged only while their side left the samples alone, else mine stay.
+            let theirSamplesKept = t.padSamples == original.padSamples && t.padEdits == original.padEdits
+            if theirSamplesKept { track.studioKitOwnPads = pick(original.studioKitOwnPads, m.studioKitOwnPads, t.studioKitOwnPads, two, &r) }
             if t.instrumentSample != original.instrumentSample || t.padSamples != original.padSamples || t.padEdits != original.padEdits { r.keptSounds += 1 }
             track.clips = list(o?.clips, m.clips, t.clips, &r, combine: nil).filter { $0.sourceAssetID.map(assets.contains) ?? true }
             return track
@@ -69,6 +75,8 @@ public enum ProjectMerge {
         for i in result.tracks.indices where !mine.tracks.contains(where: { $0.id == result.tracks[i].id }) {
             if result.tracks[i].instrumentSample != nil || result.tracks[i].padSamples != nil { report.keptSounds += 1 }
             result.tracks[i].instrumentSample = nil; result.tracks[i].padSamples = nil; result.tracks[i].padEdits = nil
+            // 59: its recorded instrument or kit is only an id and travels; own pads without their samples do not.
+            result.tracks[i].studioKitOwnPads = nil
         }
         // Patterns no clip uses any more are dropped.
         // Variant lists may point at patterns the other side removed.
