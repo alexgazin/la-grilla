@@ -75,6 +75,9 @@ final class Build58FeelUITests: XCTestCase {
             let above = element.exists && element.frame.maxY < page.frame.minY + 20
             if above { page.swipeDown() } else { page.swipeUp() }
         }
+        // 58-LG: the sheet's rows run on to the bottom edge, where XCTest still calls a row hittable
+        // but its tap in the home-indicator strip is lost.
+        app.reach(element, in: app.sheetBand())
     }
 
     /// Stops playback started by a choice, so the next step starts from silence.
@@ -158,8 +161,11 @@ final class Build58FeelUITests: XCTestCase {
         XCTAssertTrue(song.exists, "The Song page has the song's feel")
         XCTAssertTrue(song.label.contains("On the grid"), song.label)
         song.tap()
-        let loose = app.buttons["Loose"]
+        // The part's Feel segments ("backing.feel.3" is also "Loose") stay in the tree while the menu
+        // is open, so the menu's item is found by its own identifier.
+        let loose = app.buttons["backing.song-feel.loose"]
         XCTAssertTrue(loose.waitForExistence(timeout: 5), "The four feels are offered")
+        XCTAssertEqual(loose.label, "Loose")
         loose.tap()
         XCTAssertTrue(eventually { song.label.contains("Loose") }, song.label)
         XCTAssertFalse(app.buttons["backing.card.0.feel"].exists, "Parts follow the song: no own feel")
@@ -242,6 +248,9 @@ final class Build58FeelUITests: XCTestCase {
         let link = app.buttons["ai.style-memory"]
         reveal(link, in: app)
         XCTAssertTrue(link.waitForExistence(timeout: 10))
+        // 58-LG: Settings runs on to the bottom edge; the row sat in the home-indicator strip (y 940),
+        // hittable for XCTest but deaf to its tap.
+        app.reach(link, in: app.sheetBand())
         link.tap()
         let feel = any(app, "style.feel")
         reveal(feel, in: app)

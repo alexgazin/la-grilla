@@ -99,6 +99,9 @@ final class Build56UITests: XCTestCase {
             let above = element.exists && element.frame.maxY < page.frame.minY + 20
             if above { page.swipeDown() } else { page.swipeUp() }
         }
+        // 58-LG: the sheet's rows run on to the bottom edge, where XCTest still calls a row hittable
+        // but its tap in the home-indicator strip is lost (the Handpan Pulse row at y 951).
+        app.reach(element, in: app.sheetBand())
     }
 
     /// The part of the timeline on screen: the horizontal lanes clipped by the vertical page that

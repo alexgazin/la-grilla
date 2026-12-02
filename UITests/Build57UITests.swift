@@ -177,6 +177,9 @@ final class Build57UITests: XCTestCase {
         let link = app.buttons["ai.style-memory"]
         reveal(link, in: app)
         XCTAssertTrue(link.waitForExistence(timeout: 10), "AI settings link to Your style")
+        // 58-LG: Settings runs on to the bottom edge; the row sat in the home-indicator strip (y 940),
+        // hittable for XCTest but deaf to its tap.
+        app.reach(link, in: app.sheetBand())
         link.tap()
         let learning = any(app, "style.learning")
         XCTAssertTrue(learning.waitForExistence(timeout: 5), "Learning can be paused")

@@ -1,0 +1,88 @@
+import XCTest
+
+/// 58-LG · Liquid Glass lets content run on under the floating layer: the studio's header and
+/// console float over Grid, Jam and Mixer, and a sheet's rows scroll on to the bottom edge of the
+/// screen. XCTest calls an element hittable as soon as its centre is inside the window and does
+/// not scroll it any further, so a tap can land on a floating bar (a Jam control under the console
+/// taps the console) or in the home-indicator strip, where it never reaches the row. `reach`
+/// drags the content slowly, with no fling, until the element sits in the clear band.
+extension XCUIApplication {
+    /// The strip along the bottom edge of the screen (the home indicator) that a tap stays out of.
+    /// Floating bars sit just above it, so their buttons count as clear.
+    static let homeIndicatorStrip: CGFloat = 34
+
+    /// Portrait studio: the band between the floating header and the floating console.
+    @MainActor func studioBand() -> ClosedRange<CGFloat> {
+        let window = windows.firstMatch.frame
+        var top = window.minY + 60, bottom = window.maxY - XCUIApplication.homeIndicatorStrip
+        // The tempo and key line is the header's lowest row.
+        let tempo = buttons["studio.tempo"].firstMatch
+        if tempo.exists, tempo.frame.maxY < window.midY { top = max(top, tempo.frame.maxY + 6) }
+        // The console: the quick bar (when something is pinned), then the transport and the tabs.
+        for bar in [otherElements["quickbar"].firstMatch, buttons["perform.transport"].firstMatch] where bar.exists {
+            let frame = bar.frame
+            if frame.minY > window.midY { bottom = min(bottom, frame.minY - 12) }
+        }
+        return top...max(top + 1, bottom)
+    }
+
+    /// An open sheet: below the front sheet's navigation bar, above the home-indicator strip.
+    @MainActor func sheetBand() -> ClosedRange<CGFloat> {
+        let window = windows.firstMatch.frame
+        var top = window.minY + 100
+        // Stacked sheets: the front one's bar is the lowest.
+        for bar in navigationBars.allElementsBoundByIndex where bar.exists {
+            let frame = bar.frame
+            if frame.height > 0, frame.maxY < window.maxY - 120 { top = max(top, frame.maxY + 4) }
+        }
+        let bottom = window.maxY - XCUIApplication.homeIndicatorStrip
+        return top...max(top + 1, bottom)
+    }
+
+    /// Whether `element` can be tapped inside `band` (its centre, and up to 22 pt around it).
+    @MainActor func isClear(_ element: XCUIElement, in band: ClosedRange<CGFloat>) -> Bool {
+        guard element.exists else { return false }
+        let frame = element.frame
+        guard !frame.isEmpty else { return false }
+        let half = min(frame.height / 2, 22)
+        return frame.midY - half >= band.lowerBound && frame.midY + half <= band.upperBound && element.isHittable
+    }
+
+    /// Drags the content under `band` slowly (a hold at the end, so nothing flings) until
+    /// `element` is clear in it. A missing element is looked for further down. `x` is where the
+    /// drag runs: a side margin, away from pads and cards that answer a press.
+    @MainActor @discardableResult
+    func reach(_ element: XCUIElement, in band: ClosedRange<CGFloat>, x: CGFloat = 12, attempts: Int = 12) -> Bool {
+        var dragged: CGFloat?
+        for _ in 0..<attempts {
+            if isClear(element, in: band) { return true }
+            let height = band.upperBound - band.lowerBound
+            guard height > 80 else { return false }
+            let middle = (band.lowerBound + band.upperBound) / 2
+            // How far the content moves: the element's centre to the middle of the band (positive:
+            // it is below, so the content moves up). A missing element lies further down.
+            var distance = height * 0.6
+            var current: CGFloat?
+            if element.exists {
+                let frame = element.frame
+                if !frame.isEmpty { current = frame.midY; distance = frame.midY - middle }
+            }
+            // A control on a bar that does not scroll (a toolbar, a floating action) stays put after a
+            // drag: moving the content will not move it, so leave it where it is.
+            if let current, let dragged, abs(current - dragged) < 2 { return false }
+            let limit = height * 0.8
+            distance = max(-limit, min(limit, distance))
+            guard abs(distance) >= 4 else {
+                // In the band but not hittable yet (an animation): give it a moment.
+                RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+                continue
+            }
+            dragged = current
+            let origin = coordinate(withNormalizedOffset: .zero)
+            let start = origin.withOffset(CGVector(dx: x, dy: middle + distance / 2))
+            let end = origin.withOffset(CGVector(dx: x, dy: middle - distance / 2))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        return isClear(element, in: band)
+    }
+}

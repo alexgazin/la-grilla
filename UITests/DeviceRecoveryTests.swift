@@ -166,6 +166,10 @@ final class DeviceRecoveryTests: XCTestCase {
         let chord = firstChord(in: app)
         wait(chord) { chord.exists && chord.isHittable }
         chord.tap()
+        // 57: an empty bar opens quick chord entry on the Grid; its "More chords" opens the full editor.
+        let more = app.buttons["grid.quick.more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5), "The new project's empty bar opens quick chord entry")
+        more.tap()
         let symbol = app.textFields["chord.symbol"]
         XCTAssertTrue(symbol.waitForExistence(timeout: 5))
         replaceText(symbol, with: "Cmaj7")
