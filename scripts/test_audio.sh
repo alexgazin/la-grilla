@@ -13,14 +13,20 @@ DSP=Packages/MusicDomain/Sources/AudioDSP
 # analysis (group L) join them: the tune analysis (PSOLA.cpp: lg_pitch_marks, lg_formants) links with
 # every kernel test; the engines (TuneRender.cpp) with WORLD and Signalsmith Stretch (vendored, group T)
 # link only into the tune tests.
+# 61: the hosted instrument slots (group A) and the mastering 2.0 stage (group M) are called by the kernel, so they
+# link with every kernel test; the render front (group P) only into its own test; the stems engine (group S) is its
+# own target (Sources/StemsDSP) and links only into the stems tests.
 KERNEL=("$DSP/GrillaKernel.cpp" "$DSP/MIDIHub.cpp" "$DSP/StreamEngine.cpp" "$DSP/PackDecode.cpp" "$DSP/VoiceDSP.cpp" "$DSP/BasicPitch.cpp"
-        "$DSP/AssetHash.cpp" "$DSP/TakeFile.cpp" "$DSP/PSOLA.cpp" "$DSP/LatencyLab.cpp")
+        "$DSP/AssetHash.cpp" "$DSP/TakeFile.cpp" "$DSP/PSOLA.cpp" "$DSP/LatencyLab.cpp" "$DSP/HostedInstruments.cpp" "$DSP/Master2.cpp")
+STEMS=Packages/MusicDomain/Sources/StemsDSP
 THIRD_PARTY=("$DSP/TuneRender.cpp" "$DSP"/ThirdParty/world/src/*.cpp "$DSP/ThirdParty/signalsmith/signalsmith-stretch.cpp")
 for TEST in kernel kernel_allocation_failure performance_control performance_fx midi_hub midi_kernel midi_output midi_layout repeat_freeze mix_snapshot live_snapshot output_timing input_buffer instrument_version sound_palette voice_retirement keyboard_level studio_dynamics note_repeat midi_clock live_arp synth glide pad_layers automation mpe convolution sampler_pitch voice_chain pad_activity audio_tracks render_stress sound_contract sampler_release track_feel velocity_layers \
   sampler_v3 release_samples expression kit_choke note_curves stream stream_underrun pack_decode instrument_contract \
   voice_dsp voice_accuracy voice_live basic_pitch \
   audio_lanes audio_strip vocal_presets take_file take_stream monitor adt tune_live tune_render harmony_render latency_lab render_load vocoder \
-  singing_synth; do
+  singing_synth \
+  hosted_instrument hosted_pdc hosted_parity hosted_rt tempo_trim render_front master2 \
+  stems_lgdm stems_stft stems_layers stems_tiny stems_gemm stems_memory stems_resume stems_resample; do
   SOURCES=("Tests/${TEST}_test.cpp")
   case "$TEST" in
     performance_fx|repeat_freeze) ;;
@@ -33,6 +39,10 @@ for TEST in kernel kernel_allocation_failure performance_control performance_fx 
     latency_lab) SOURCES+=("${KERNEL[@]}" Packages/MusicDomain/Sources/VoiceCorpus/*.cpp);;
     # 60 · Voice 2.0 (group G): the guide singer is standalone DSP.
     singing_synth) SOURCES+=("$DSP/SingingSynth.cpp");;
+    # 61 · the render front (group P) wraps the kernel; the stems engine (group S) stands alone.
+    render_front) SOURCES+=("${KERNEL[@]}" "$DSP/RenderFront.cpp");;
+    stems_*) SOURCES+=("$STEMS"/*.cpp -I "$STEMS/include");;
+    hosted_parity|hosted_rt) ;;
     *) SOURCES+=("${KERNEL[@]}");;
   esac
   "$GRILLA_AUDIO_CXX" "${FLAGS[@]}" "${SOURCES[@]}" -o "$GRILLA_AUDIO_TMP/$TEST"
