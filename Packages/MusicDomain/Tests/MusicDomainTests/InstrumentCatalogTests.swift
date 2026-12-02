@@ -15,9 +15,11 @@ struct InstrumentCatalogTests {
         #expect(piano.full?.packID == "P02", "B lists the 58 piano as a pack-only full version")
         #expect(merged.filter { $0.id == "piano-v2" }.count == 1 && merged.first?.id == "piano-v2" && merged[1].id == "steel-guitar")
         #expect(Set(merged.map(\.id)).count == merged.count)
-        // The shipped catalog: still only the two 58 entries, unchanged.
-        #expect(InstrumentCatalog.all.map(\.id) == ["piano-v2", "steel-guitar"])
-        #expect(InstrumentCatalog.all == InstrumentCatalog.legacy)
+        // The shipped catalog: the two 58 entries first, unchanged except the full version B's
+        // table hands them, then B's instruments.
+        #expect(Array(InstrumentCatalog.all.prefix(2).map(\.id)) == ["piano-v2", "steel-guitar"])
+        #expect(zip(InstrumentCatalog.all.prefix(2), InstrumentCatalog.legacy).allSatisfy { shipped, frozen in shipped.withFull(nil) == frozen.withFull(nil) })
+        #expect(InstrumentCatalog.all[0].full?.packID == "pianos-full" && InstrumentCatalog.all[1].full?.packID == "acoustic-guitars-full")
         #expect(StudioSound.pianoV2.entry?.id == "piano-v2" && StudioSound.steelGuitar.title == "Acoustic guitar" && StudioSound.pianoV2.file == "piano-v2.m4a")
     }
 
@@ -45,7 +47,8 @@ struct InstrumentCatalogTests {
     }
 
     @Test func searchFindsRussianAndEnglishWordsFamiliesAndGenres() throws {
-        #expect(InstrumentCatalog.search("рояль").map(\.id) == ["piano-v2"], "The shipped catalog")
+        let grands = InstrumentCatalog.search("рояль").map(\.id)
+        #expect(grands.first == "piano-v2" && grands.contains("grand-steinway"), "The shipped catalog")
         #expect(InstrumentCatalog.search("  ").isEmpty)
         InstrumentFixtures.with {
             #expect(InstrumentCatalog.search("Trumpet").first?.id == "trumpet", "A name match comes first")
@@ -65,7 +68,9 @@ struct InstrumentCatalogTests {
     }
 
     @Test func theGenreTableUsesOnlyInstrumentsTheCatalogHas() throws {
-        #expect(InstrumentCatalog.defaults(for: .jazz) == GenreInstruments(), "No recorded kit or bass ships yet: today's sound")
+        let shipped = InstrumentCatalog.defaults(for: .jazz)
+        #expect([shipped.chords, shipped.bass, shipped.lead, shipped.kit].compactMap { $0 }.allSatisfy { InstrumentCatalog.entry($0) != nil },
+                "Only ids the shipped catalog has")
         InstrumentFixtures.with {
             let jazz = InstrumentCatalog.defaults(for: .jazz)
             #expect(jazz.kit == "kit-brushes" && jazz.bass == "upright-pizz" && jazz.lead == "sax-tenor" && jazz.chords == nil)
@@ -113,7 +118,7 @@ struct InstrumentCatalogTests {
     }
 
     @Test func onlyTheRhodesNeedsACreditAndMusicMadeWithItIsCC0() throws {
-        #expect(InstrumentCatalog.acknowledgements.isEmpty, "The shipped 58 recordings are CC0")
+        #expect(InstrumentCatalog.acknowledgements == [SourceCredit.jRhodesCredit], "Of the shipped recordings only the Rhodes is not CC0")
         try InstrumentFixtures.with {
             #expect(InstrumentCatalog.acknowledgements == [SourceCredit.jRhodesCredit])
             let rhodes = try #require(InstrumentCatalog.entry("rhodes"))
@@ -127,7 +132,8 @@ struct InstrumentCatalogTests {
     }
 
     @Test func claudeSeesEveryInstrumentByIdInTheCachedPrimer() throws {
-        #expect(InstrumentCatalog.shipped.claudeLine == "piano-v2 (Studio piano, keys); steel-guitar (Acoustic guitar, guitar)")
+        #expect(InstrumentCatalog.shipped.claudeLine.hasPrefix("piano-v2 (Studio piano, keys); steel-guitar (Acoustic guitar, guitar); ")
+                && InstrumentCatalog.shipped.claudeLine.contains("grand-steinway (Concert grand, keys)"))
         #expect(ClaudePrimer.text.contains("INSTRUMENTS") && ClaudePrimer.text.contains(InstrumentCatalog.shipped.claudeLine))
         #expect(ClaudePrimer.text.contains("setInstrument (value \"<track id> <instrument id>\"") && ClaudePrimer.text.contains("setKit"))
         let fixture = InstrumentFixtures.catalog.claudeLine

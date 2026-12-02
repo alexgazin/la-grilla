@@ -134,7 +134,8 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
         zones.append(formats.zone(region.pitch, top, variant, region.kind, start, s["frames"], s["loopStart"],
                                   s["loopEnd"] if s["loopEnd"] else 0, region.tune, makeup,
                                   source=region.file, source_sha256=sources.file_sha(source, region.file), collection=source["id"]))
-    flags = formats.FLAG_HERMITE | (formats.FLAG_KIT if kit else 0) | (formats.FLAG_RINGS_OUT if recipe.get("ringsOut") else 0)
+    flags = formats.FLAG_HERMITE | (formats.FLAG_KIT if kit else 0) | (formats.FLAG_RINGS_OUT if recipe.get("ringsOut") else 0) | \
+        (formats.FLAG_STEREO if channels == 2 else 0)
     tops = sorted({z["velocityTop"] for z in zones if z["kind"] == 0})
     table = formats.zone_table(
         instrument_id=rid, file=target.name, codec=f"aac-lc {bitrate} {'stereo' if channels == 2 else 'mono'}",
@@ -273,3 +274,39 @@ def check(root: Path) -> list[str]:
                     any(z["offset"] + z["frames"] > table["frames"] for z in table["zones"]):
                 problems.append(f"{pack['file']}: {instrument['id']} table and stream disagree")
     return problems
+
+
+def restamp_flags(root: Path) -> list[str]:
+    """Packs built before LG_V3_STEREO existed: add the flag to every 2-channel table and rewrite
+    the archive (audio untouched; the same bytes a fresh build gives). Returns the packs changed."""
+    import tarfile
+    catalog = json.loads((root / "packs.json").read_text())
+    changed, entries = [], []
+    for pack in catalog["packs"]:
+        path = root / pack["file"]
+        with tarfile.open(path) as tar:
+            members = [(m.name, tar.extractfile(m).read()) for m in tar.getmembers()]
+        names = dict(members)
+        manifest = json.loads(names["pack.json"])
+        dirty = False
+        for item in manifest["instruments"]:
+            table = json.loads(names[item["zonesFile"]])
+            if table["channels"] == 2 and not table["flags"] & formats.FLAG_STEREO:
+                table["flags"] |= formats.FLAG_STEREO
+                names[item["zonesFile"]] = (json.dumps(table, indent=1, ensure_ascii=False) + "\n").encode()
+                dirty = True
+        if not dirty:
+            continue
+        for item in manifest["files"]:
+            data = names[item["path"]]
+            item["bytes"], item["sha256"] = len(data), hashlib.sha256(data).hexdigest()
+        manifest_bytes = (json.dumps(manifest, indent=1, ensure_ascii=False) + "\n").encode()
+        names["pack.json"] = manifest_bytes
+        formats.write_pack_tar(path, [(name, names[name]) for name, _ in members])
+        pack = dict(pack, bytes=path.stat().st_size, sha256=audio.sha256(path),
+                    manifestSha256=hashlib.sha256(manifest_bytes).hexdigest())
+        entries.append(pack)
+        changed.append(pack["file"])
+    if entries:
+        write_catalog(entries, root)
+    return changed

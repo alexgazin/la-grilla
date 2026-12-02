@@ -23,8 +23,9 @@ from pathlib import Path
 
 ZONE_FORMAT = "LGS3"
 ZONE_FORMAT_VERSION = 1
-# LG_V3_* flags (GrillaKernel.h, step 0). STREAMED is set by the installer, never in a table.
-FLAG_RINGS_OUT, FLAG_HERMITE, FLAG_KIT, FLAG_STREAMED = 1, 2, 4, 8
+# LG_V3_* flags (GrillaKernel.h, step 0). STREAMED is set by the installer, never in a table;
+# STEREO marks a 2-channel pack table.
+FLAG_RINGS_OUT, FLAG_HERMITE, FLAG_KIT, FLAG_STREAMED, FLAG_STEREO = 1, 2, 4, 8, 16
 KIND_NOTE, KIND_RELEASE = 0, 1
 PACK_CONTAINER = "tar"
 PACKS_BASE_URL = "https://packs-production-6306167c.up.railway.app/v1/"

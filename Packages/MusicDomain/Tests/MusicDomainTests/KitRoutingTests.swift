@@ -99,7 +99,7 @@ struct KitRoutingTests {
     @Test func beatsBringTheirRecordedKitOverTheSynthesizedPads() throws {
         let rock = try #require(BeatPreset.presets(.rock).first)
         let techno = try #require(BeatPreset.presets(.techno).first)
-        #expect(rock.recordedKit == nil, "No recorded kit ships yet")
+        #expect(rock.recordedKit == "kit-rock" && techno.recordedKit == nil, "The shipped catalog has the rock kit")
         try InstrumentFixtures.with {
             #expect(rock.recordedKit == "kit-rock" && techno.recordedKit == nil, "Electronic styles keep their machines")
             #expect(BeatPreset.library.filter { $0.genre == .jazz }.allSatisfy { $0.recordedKit == "kit-brushes" })
@@ -117,8 +117,8 @@ struct KitRoutingTests {
             #expect(back.tracks[1].studioSound == nil, "A synthesized beat takes the recorded kit away")
         }
         // Without a recorded kit the beat machine changes nothing it did not change in 58.
-        let classic = try BeatMachine.candidate(Project.demo(), draft: BeatDraft(rock, recordedKits: true), scope: .song,
-                                                kit: Dictionary(uniqueKeysWithValues: try PaletteEngine.kit(rock.kit).map { ($0.pad, $0.asset) }), bass: nil)
+        let classic = try BeatMachine.candidate(Project.demo(), draft: BeatDraft(techno, recordedKits: true), scope: .song,
+                                                kit: Dictionary(uniqueKeysWithValues: try PaletteEngine.kit(techno.kit).map { ($0.pad, $0.asset) }), bass: nil)
         #expect(classic.tracks[1].studioSound == nil && classic.tracks[1].studioKitOwnPads == nil)
     }
 }

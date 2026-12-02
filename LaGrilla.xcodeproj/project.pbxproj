@@ -2012,6 +2012,12 @@
 			"path" = "Resources/FactoryInstruments";
 			"sourceTree" = "SOURCE_ROOT";
 		};
+		"9F363A8B4E7A17633DF9369E" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "folder";
+			"path" = "Resources/Instruments";
+			"sourceTree" = "SOURCE_ROOT";
+		};
 		"D00486511F3AA5C7B179590F" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "file.storyboard";
@@ -2033,6 +2039,7 @@
 				"8D936EED4E2FD5186B0FD2BE",
 				"6C43D7D64CBFF52FEA7727A3",
 				"8029127E551BAB08D992563E",
+				"9F363A8B4E7A17633DF9369E",
 				"D00486511F3AA5C7B179590F",
 				"392BDC3F55CEC1885F16285B",
 			);
@@ -2360,6 +2367,10 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "8029127E551BAB08D992563E";
 		};
+		"66ADE600DFBC9FC68BB83089" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "9F363A8B4E7A17633DF9369E";
+		};
 		"E0BCB76FA72A98908855E966" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "D00486511F3AA5C7B179590F";
@@ -2378,6 +2389,7 @@
 				"D42AC26CCAD22272CFCA7965",
 				"F92E095CE22DBD6794E45177",
 				"4AF390E44ED9557FDE889EEF",
+				"66ADE600DFBC9FC68BB83089",
 				"E0BCB76FA72A98908855E966",
 				"EAC16AEDDD3E496199402A8D",
 			);
