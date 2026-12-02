@@ -55,6 +55,22 @@
         "format": "jpeg"
       },
       "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796181267311_661c9545.png"
+    },
+    {
+      "asset": "instrument-steel-guitar",
+      "historyId": "ijQme9plUwQviiHvYKk4",
+      "resourceId": "d0LlGMI6FVjgZRhN7VvK",
+      "aspectRatio": "1:1",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796184724290_7383233a.png"
     }
   ]
 }
