@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 // 61 · Mastering 2.0 (BUILD61_ARCHITECT §A5.2; group M). The stage on the mix bus, its true-peak ceiling (a port
 // of the Swift `TruePeakCeiling`, ExportTruePeak.swift), the live meters, and the standalone pieces the
 // measurement and the tests use (the ceiling alone, the whole stage offline, a streaming BS.1770-4 / EBU 3342

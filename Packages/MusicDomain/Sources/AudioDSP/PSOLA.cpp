@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 // 60 · Offline pitch analysis for resynthesis (GrillaTune.h, group T): analysis marks for TD-PSOLA
 // (lg_pitch_marks, lgpsola::findMarks) and the LPC formant proxy (lg_formants). No third-party code:
 // this file links with every kernel test; the engines that use WORLD and Signalsmith Stretch are in

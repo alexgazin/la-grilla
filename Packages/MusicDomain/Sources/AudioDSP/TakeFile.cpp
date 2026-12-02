@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 // 60 · Take files (GrillaTake.h, group K): the CAF header check, read-only handles and the Float32
 // render writer. Control and worker threads only; the take stream slots that read the handles live in
 // StreamEngine.cpp (the reader) and GrillaKernel.cpp (lg_take_stream_config and the audio side).

@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 // 60 · Voice 2.0 (group G, architect A11.7): the guide singer, a source–filter formant synth. No samples, no AI,
 // nobody's voice: a glottal pulse (KLGLOTT88 shape, the classic LF-style flow model) with jitter, shimmer and breath,
 // five cascaded formant resonators with Klatt coefficients, a nasal anti-formant, and noise for consonants

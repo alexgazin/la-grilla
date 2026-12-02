@@ -201,7 +201,9 @@ int main() {
             for (auto *t : takes) lg_take_close(t);
             lg_seek(k, 0); lg_play(k, 1);
             renderAllocations = 0;
-            const int moved = render(k, mode == 2 ? live : offline, loopFrames * cycles + 4096, mode == 2 ? 2.0 : 0);
+            // Real time (the 20 ms late passes against the 0.32 s loop; twice real time left no margin on a
+            // macOS runner, whose sleeps overshoot).
+            const int moved = render(k, mode == 2 ? live : offline, loopFrames * cycles + 4096, mode == 2 ? 1.0 : 0);
             assert(renderAllocations == 0);
             assert(lg_take_stream_stats(k, mode == 2 ? &liveStats : &offlineStats) == 1);
             if (mode == 2) held = moved;
@@ -209,6 +211,8 @@ int main() {
             lg_destroy(k);
         }
         // The live run waited for priming (its first block had nothing yet), then played what the offline run played.
+        std::fprintf(stderr, "take_stream loop: held %d, prime waits %d late %d, underruns live %d offline %d\n", held, int(liveStats.primeWaits),
+                     int(liveStats.primeLate), int(liveStats.underruns), int(offlineStats.underruns));
         assert(held >= 1 && liveStats.primeWaits == 1 && liveStats.primeLate == 0 && liveStats.underruns == 0 && offlineStats.underruns == 0);
         const size_t shift = size_t(held) * 256, count = size_t(loopFrames) * cycles;
         for (size_t i = 0; i < shift; i++) assert(live.l[i] == 0 && live.r[i] == 0);

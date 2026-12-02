@@ -58,6 +58,7 @@ int openDescriptors() {
     return count;
 }
 
+#if defined(__linux__)
 bool mapped(const std::string &path) {
     std::ifstream maps("/proc/self/maps");
     std::string line;
@@ -65,6 +66,7 @@ bool mapped(const std::string &path) {
         if (line.find(path) != std::string::npos) return true;
     return false;
 }
+#endif
 
 std::string temporaryDirectory() {
     const char *base = std::getenv("TMPDIR");

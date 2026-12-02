@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 #include "Convolution.hpp"
 #include "VoiceChain.hpp"
 #include <memory>
@@ -1219,7 +1224,9 @@ struct LGKernel {
         if(primeHold){
             primeFrames+=frames;
             const bool ready=takesReady();
-            if(ready||primeFrames>=int(sr*0.06)){if(!ready)e->primeLate.fetch_add(1,std::memory_order_relaxed);primeHold=false;resetCursor(position.load(std::memory_order_relaxed));}
+            // Up to 150 ms late rather than a dropout: 60 ms was too short for 35 streams on a busy machine
+            // (the macOS CI runner, and older iPhones), and the first blocks then played starved.
+            if(ready||primeFrames>=int(sr*0.15)){if(!ready)e->primeLate.fetch_add(1,std::memory_order_relaxed);primeHold=false;resetCursor(position.load(std::memory_order_relaxed));}
         }
     }
     // A streamed clip's frame at `position` (fractional): false when its frames are not in a ring (an

@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 // 61 · The render front (GrillaFront.h; group P): between the audio callback and the kernel, outside
 // GrillaKernel.cpp. Idle it is the straight-through lg_render_midi call (bit-identical to build 60). It splits a
 // block at a scheduled host time for the room's start and stop (group J), and in practice it stretches the whole

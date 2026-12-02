@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 // 61 · Hosted instrument slots (BUILD61_ARCHITECT §A3.2; HostedInstruments.hpp has the per-sample order).
 //
 // A slot is Free, Waiting (attached on the control thread, not yet seen by the render thread), Playing or

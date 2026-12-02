@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 // 59 · Basic Pitch C++ port (group E): Spotify's lightweight audio-to-MIDI model, run on-device
 // with plain C++ (no CoreML, no TensorFlow). The CQT kernels, the octave low-pass filter and all
 // weights come from the reference model through scripts/voice/export_basic_pitch.py

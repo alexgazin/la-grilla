@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 // 59 · Voice → MIDI v2 DSP (GrillaVoice.h), group E.
 //
 // Analyzer: 16 kHz resampling, pYIN candidates (Mauch & Dixon 2014) decoded by a fixed-lag HMM

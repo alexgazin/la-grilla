@@ -5,7 +5,7 @@ cd "$GRILLA_AUDIO_ROOT"
 GRILLA_AUDIO_TMP=$(mktemp -d "${TMPDIR:-/tmp}/la-grilla-audio.XXXXXX")
 trap 'rm -rf "$GRILLA_AUDIO_TMP"' EXIT
 GRILLA_AUDIO_CXX=${GRILLA_CXX_BIN:-c++}
-FLAGS=(-std=c++17 -O2 -Wall -Wextra -Werror -pthread -I Packages/MusicDomain/Sources/AudioDSP -I Packages/MusicDomain/Sources/AudioDSP/include -I Packages/MusicDomain/Sources/VoiceCorpus/include -I Packages/MusicDomain/Sources/AudioDSP/ThirdParty/world/src)
+FLAGS=(-std=c++17 -O2 -ffp-contract=off -Wall -Wextra -Werror -pthread -I Packages/MusicDomain/Sources/AudioDSP -I Packages/MusicDomain/Sources/AudioDSP/include -I Packages/MusicDomain/Sources/VoiceCorpus/include -I Packages/MusicDomain/Sources/AudioDSP/ThirdParty/world/src)
 # 59: every kernel test links the stream engine and pack install (group A) and the voice DSP
 # (group E) next to the kernel.
 DSP=Packages/MusicDomain/Sources/AudioDSP
@@ -48,7 +48,7 @@ for TEST in kernel kernel_allocation_failure performance_control performance_fx 
     # (group S) stands alone. Its tests also use the engine's internal headers; the full-model checks run when
     # ~/.cache/la-grilla/stems holds the model (scripts/stems/README.md), the parity gate in scripts/stems/parity.sh.
     render_front|render_stress) SOURCES+=("${KERNEL[@]}" "$DSP/RenderFront.cpp");;
-    stems_*) SOURCES+=("$STEMS"/*.cpp -I "$STEMS" -I "$STEMS/include");;
+    stems_*) SOURCES+=("$STEMS"/*.cpp -I "$STEMS" -I "$STEMS/include"); if [ "$(uname)" = Darwin ]; then SOURCES+=(-framework Accelerate); fi;;
     *) SOURCES+=("${KERNEL[@]}");;
   esac
   if [ "${GRILLA_AUDIO_KEEP_GOING:-0}" = 1 ]; then

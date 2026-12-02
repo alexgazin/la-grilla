@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 // 59 · Full packs on disk (GrillaPack.h, architect A4): FLAC + zone JSON → page-aligned Int16
 // .lgs3 cache, the PCM writer for PCM decoded elsewhere (AAC on the iPhone), the launch check and
 // the loader that opens a cache as a streamed LGS3 bank. Control or background thread only.
