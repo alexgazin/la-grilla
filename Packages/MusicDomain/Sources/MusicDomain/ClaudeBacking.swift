@@ -77,6 +77,8 @@ public enum ClaudeBacking {
     - Choose one rhythm family for the song; parts may switch beats within the style.
     - Prefer textures and basses that suit the style (handpan or ambient: handpan, pad, arpeggio, ostinato; funk: \
     syncopated, offbeat; house: pulse or offbeat with octaves; ballads: broken or held with held or rootFifth).
+    - feel: from the FEEL list for every part (electronic styles light or none, bands natural, lo-fi, jazz and \
+    acoustic loose); strumHand matters only with the strum texture.
     - explanation: one or two short sentences on the main idea.
     """
 
@@ -162,6 +164,21 @@ public enum ClaudeBacking {
         public var texture: ChordTexture
         public var energy: SectionEnergy
         public var keptChords: Bool
+        /// 58: how the part plays (resolved: its own feel, else the song's).
+        public var feel: FeelLevel = .none
+        /// 58: the strumming hand, only for the strum texture.
+        public var strumHand: StrumHand? = nil
+
+        /// "Loose, lazy strum", "Natural" (English; `localizedFeel` for the app).
+        public var feelLine: String {
+            [feel.title, strumHand.map { "\($0.rawValue) strum" }].compactMap { $0 }.joined(separator: ", ")
+        }
+        /// The feel for a preview row in the app's language: «Свободно, бой лениво».
+        public var localizedFeel: String {
+            let title = NSLocalizedString(feel.titleKey, comment: "Feel")
+            guard let hand = strumHand else { return title }
+            return title + ", " + NSLocalizedString("\(hand.rawValue) strum", comment: "Strum hand")
+        }
     }
 
     public struct Result: Sendable {
@@ -222,6 +239,7 @@ public enum ClaudeBacking {
             }
         }
         var changes: [Change] = []
+        var feels: [(id: UUID, feel: FeelLevel)] = []
         for (part, index) in zip(parts, targets) where index < result.sections.count {
             let section = result.sections[index]
             let existing = BackingEditor.chordSlots(result, sectionID: section.id)
@@ -261,16 +279,72 @@ public enum ClaudeBacking {
             let bass = BassStyle(rawValue: part.bass) ?? .held
             let texture = ChordTexture(rawValue: part.texture) ?? .sustain
             let energy = SectionEnergy(rawValue: part.energy) ?? .normal
+            let hand = strumHand(part, texture: texture, section: section.name, repairs: &repairs)
             try BackingEditor.update([section.id], in: &result) {
                 $0.bass = bass; $0.texture = texture == .sustain ? nil : texture; $0.energy = energy == .normal ? nil : energy
+                if part.strumHand != nil || texture != .strum { $0.strumHand = hand }
             }
+            if let wanted = feel(part, section: section.name, brief: brief, repairs: &repairs) { feels.append((section.id, wanted)) }
             let written = BackingEditor.chordSlots(result, sectionID: section.id)
             changes.append(Change(sectionID: section.id, part: section.name, chords: written.prefix(8).map { $0.chord.symbol }.joined(separator: " "),
                                   rhythm: rhythmTitle, bass: bass, texture: texture, energy: energy, keptChords: keep))
         }
+        try applyFeels(feels, songWide: brief.form != .append, to: &result)
+        for index in changes.indices {
+            guard let section = result.sections.first(where: { $0.id == changes[index].sectionID }) else { continue }
+            changes[index].feel = result.resolvedFeel(for: section)
+            changes[index].strumHand = changes[index].texture == .strum ? section.backing?.strumHand : nil
+        }
         result.removeUnusedPatterns()
         try result.validate()
         return Result(project: result, changes: changes, repairs: repairs)
+    }
+
+    // MARK: 58 · Feel
+
+    /// The feel a part asks for: nil when the plan has none (written before 58: feels stay as
+    /// they are); an unknown word becomes the genre's usual feel and is listed as a repair.
+    static func feel(_ part: BackingPlan.Part, section: String, brief: BackingBrief, repairs: inout [String]) -> FeelLevel? {
+        guard let raw = part.feel else { return nil }
+        if let level = FeelLevel(rawValue: raw) { return level }
+        let genre = BeatPreset.preset(part.rhythm)?.genre ?? RulesBackingComposer.genre(for: brief.style + " " + brief.mood) ?? .pop
+        let preset = RulesBackingComposer.feel(for: genre)
+        repairs.append(String(format: NSLocalizedString("%@: the feel “%@” is unknown and became %@.", comment: "AI repair"), section, raw, NSLocalizedString(preset.titleKey, comment: "Feel")))
+        return preset
+    }
+
+    /// The strumming hand a part keeps: only the strum texture uses one; anywhere else it is
+    /// dropped and listed. Normal is stored as nil.
+    static func strumHand(_ part: BackingPlan.Part, texture: ChordTexture, section: String, repairs: inout [String]) -> StrumHand? {
+        guard let raw = part.strumHand else { return nil }
+        guard texture == .strum else {
+            repairs.append(String(format: NSLocalizedString("%@: the strumming hand is only for the strum texture and was left out.", comment: "AI repair"), section))
+            return nil
+        }
+        guard let hand = StrumHand(rawValue: raw) else {
+            repairs.append(String(format: NSLocalizedString("%@: the strumming hand “%@” is unknown; the hand plays normally.", comment: "AI repair"), section, raw))
+            return nil
+        }
+        return hand == .normal ? nil : hand
+    }
+
+    /// Writes the plan's feels: the song takes the most common one and a part stores its own only
+    /// where it differs. When parts are only added (`songWide == false`), the song's feel stays and
+    /// the new parts store theirs where they differ from it.
+    static func applyFeels(_ feels: [(id: UUID, feel: FeelLevel)], songWide: Bool, to project: inout Project) throws {
+        guard !feels.isEmpty else { return }
+        if songWide {
+            var counts: [FeelLevel: Int] = [:]
+            for item in feels { counts[item.feel, default: 0] += 1 }
+            // The most common feel; a tie goes to the one the plan names first.
+            let best = counts.values.max() ?? 0
+            let common = feels.first { counts[$0.feel] == best }?.feel ?? FeelLevel.none
+            project.feel = common == FeelLevel.none ? nil : common
+        }
+        let song = project.feel ?? FeelLevel.none
+        for item in feels {
+            try BackingEditor.update([item.id], in: &project) { $0.feel = item.feel == song ? nil : item.feel }
+        }
     }
 
     /// Replaces the parts with the plan's form; tracks and sounds stay, music is rewritten.

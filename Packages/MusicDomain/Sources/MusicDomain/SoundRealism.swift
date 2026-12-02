@@ -135,14 +135,8 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
     /// The designer's feel per genre (every genre has one): techno and chiptune stay on the
     /// grid, club and trap styles play light, band styles natural, and lo-fi, jazz, acoustic
     /// and world loose. `RulesBackingComposer.feel(for:)` (offline Claude) reads the same table.
-    public static func feel(of genre: BeatPreset.Genre) -> FeelLevel {
-        switch genre {
-        case .techno, .chiptune: .none
-        case .trap, .drill, .house, .garage, .dnb, .phonk, .synthwave, .bass, .electro: .light
-        case .pop, .rnb, .rock, .funk, .reggaeton, .afro, .boomBap, .westCoast, .jersey: .natural
-        case .lofi, .jazz, .acoustic, .world: .loose
-        }
-    }
+    /// One genre table for the whole app: the backing composer's (techno and chiptune stay on the grid).
+    public static func feel(of genre: BeatPreset.Genre) -> FeelLevel { RulesBackingComposer.feel(for: genre) }
 
     /// The studio mix of a new song (room by genre, glue on), or nil when the setting is off.
     public func studioMix(for genre: BeatPreset.Genre?) -> StudioMix? {

@@ -38,7 +38,8 @@ public struct MusicCompilationCache:Sendable {
         let feelTempo:Double?
 
         static func feelTempo(_ project:Project)->Double? {
-            let anyFeel=project.feel != nil || project.sections.contains { $0.backing?.feel != nil }
+            // A strum hand alone also times the strum in milliseconds.
+            let anyFeel=project.feel != nil || project.sections.contains { $0.backing?.feel != nil || $0.backing?.strumHand != nil }
             return anyFeel ? project.bpm:nil
         }
 
@@ -91,5 +92,26 @@ public struct MusicCompilationCache:Sendable {
     /// Drop the one retained signature/result when the owning renderer resets.
     /// A graph reprepare can reuse this pure music value; it does not authorize
     /// skipping the caller's new-kernel snapshot submission.
-    public mutating func reset(){entry=nil}
+    public mutating func reset(){entry=nil;performed=nil}
+
+    /// 58 · The notes as the live engine plays them: `PlaybackFeel` over the cached compilation
+    /// (the whole song), with nothing moved before `loopStart`. A song on the grid gets the
+    /// compiled notes themselves. The result is kept with the compilation it came from; track
+    /// identities seed the feel, so they are part of its signature.
+    public mutating func performedNotes(_ project:Project,loopStart:Int=0)->[CompiledNote] {
+        let compiled=notes(project)
+        guard project.playsWithFeel else{performed=nil;return compiled}
+        let identities=project.tracks.map(\.id)
+        if let performed,performed.compilation==compileCount,performed.loopStart==loopStart,performed.tracks==identities{return performed.notes}
+        let result=PlaybackFeel.apply(compiled,project:project,floor:loopStart,end:project.length)
+        performed=Performed(compilation:compileCount,loopStart:loopStart,tracks:identities,notes:result)
+        return result
+    }
+    private struct Performed:Sendable {
+        let compilation:Int
+        let loopStart:Int
+        let tracks:[UUID]
+        let notes:[CompiledNote]
+    }
+    private var performed:Performed?
 }

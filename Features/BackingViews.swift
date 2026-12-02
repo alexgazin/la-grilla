@@ -19,6 +19,10 @@ struct BackingSheet: View {
     @AppStorage("chord.lastLength") private var chordBeats = 4
     @State private var cursor = 0
     @State private var autoAdvance = true
+    /// 58: the feel row shows A/B instead of the segments; the side playing.
+    @State private var comparing = false
+    @State private var compareSide: ABCompare.Side?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var part: MusicDomain.Section { session.section }
     private var partIndex: Int { session.project.sections.firstIndex { $0.id == part.id } ?? 0 }
@@ -31,6 +35,7 @@ struct BackingSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     partStrip
                     energyRow
+                    feelSection
                     StudioSegments(title: "Page", selection: $page, options: [(.song, "Song"), (.chords, "Chords"), (.rhythm, "Rhythm"), (.bass, "Bass"), (.texture, "Texture")], identifier: "backing.page")
                     pageContent
                 }.padding(16)
@@ -54,7 +59,8 @@ struct BackingSheet: View {
             placeCursor()
         }
         .onChange(of: page) { _, value in if value == .chords { placeCursor() } }
-        .onChange(of: session.section.id) { _, _ in cursor = firstEmptyBeat; session.backingBars = nil; if rhythmScope == 1 { rhythmScope = 0 } }
+        .onChange(of: session.section.id) { _, _ in cursor = firstEmptyBeat; session.backingBars = nil; if rhythmScope == 1 { rhythmScope = 0 }; if comparing { stopCompare() } }
+        .onDisappear { if comparing { stopCompare() } }
     }
 
     // MARK: Parts and energy
@@ -101,6 +107,147 @@ struct BackingSheet: View {
         session.edit { song in try BackingEditor.update([id], in: &song) { $0.energy = energy == .normal ? nil : energy } }
     }
 
+    // MARK: Feel (58)
+
+    /// The part's own feel, else the song's, else on the grid.
+    private var partFeel: FeelLevel { session.project.resolvedFeel(for: part) }
+    /// What side B of the comparison plays: the part's feel, or Natural when it is on the grid.
+    private var compareFeel: FeelLevel { partFeel == FeelLevel.none ? .natural : partFeel }
+    private var compareTitle: LocalizedStringKey {
+        switch compareFeel {
+        case .light: "B · Light"
+        case .loose: "B · Loose"
+        default: "B · Natural"
+        }
+    }
+
+    private var feelSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if comparing { feelCompare } else { feelRow }
+            feelNotes
+        }
+        .disabled(session.recording || session.armed)
+    }
+
+    private var feelRow: some View {
+        HStack(spacing: 8) {
+            feelChoice
+            Button { startCompare() } label: {
+                Text(verbatim: "A/B").font(StudioTypography.label).foregroundStyle(Color.studioText).frame(width: 44, height: 44)
+            }
+            .buttonStyle(StudioQuietButtonStyle()).accessibilityLabel("Compare").accessibilityIdentifier("backing.feel.compare")
+        }
+    }
+
+    @ViewBuilder private var feelChoice: some View {
+        let binding = Binding(get: { partFeel }, set: { setFeel($0) })
+        if typeSize.isAccessibilitySize {
+            Picker("Feel", selection: binding) {
+                ForEach(FeelLevel.allCases) { level in Text(LocalizedStringKey(level.titleKey)).tag(level) }
+            }
+            .pickerStyle(.menu).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).accessibilityIdentifier("backing.feel")
+        } else {
+            StudioSegments(title: "Feel", selection: binding, options: FeelLevel.allCases.map { ($0, LocalizedStringKey($0.titleKey)) }, identifier: "backing.feel",
+                           onHold: { holdFeel($0) }, onRelease: { session.endHarmonyPreview() })
+                .accessibilityValue(Text(LocalizedStringKey(partFeel.spokenSummary)))
+        }
+    }
+
+    private var feelCompare: some View {
+        ABCompare(playing: compareSide, a: "A · On the grid", b: compareTitle,
+                  audition: { side in auditionFeel(side) }, stop: { stopCompare() },
+                  identifiers: ("backing.feel.a", "backing.feel.b", "backing.feel.stop"))
+    }
+
+    @ViewBuilder private var feelNotes: some View {
+        if part.backing?.feel != nil {
+            HStack(spacing: 4) {
+                Text(String(format: NSLocalizedString("Own feel for “%@”", comment: "Feel"), part.name)).font(.caption).foregroundStyle(Color.muted).lineLimit(1)
+                Text(verbatim: "·").font(.caption).foregroundStyle(Color.muted).accessibilityHidden(true)
+                Button("Use the song's") { resetFeel() }
+                    .font(.caption.weight(.semibold)).foregroundStyle(Color.mint).frame(minHeight: 44).accessibilityIdentifier("backing.feel.reset")
+            }
+        }
+        if let suggestion = feelSuggestion {
+            HStack(spacing: 8) {
+                Image(systemName: "hand.raised").foregroundStyle(Color.mint).accessibilityHidden(true)
+                Text(verbatim: suggestion.text).font(.caption).foregroundStyle(Color.muted).frame(maxWidth: .infinity, alignment: .leading)
+                Button("Use") { setFeel(suggestion.feel) }
+                    .font(.caption.weight(.semibold)).foregroundStyle(Color.mint).frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("backing.feel.suggest")
+            }
+        }
+        if partIsSilent {
+            Text("Nothing plays here yet. The feel applies once there are chords or a beat.").font(.caption).foregroundStyle(Color.muted)
+        }
+    }
+
+    /// No chords and no beat in the part: nothing for the feel to move.
+    private var partIsSilent: Bool {
+        let project = session.project
+        guard BackingEditor.chordSlots(project, sectionID: part.id).isEmpty else { return false }
+        guard let drums = project.tracks.first(where: { $0.role == .drums }) else { return true }
+        return Arrangement.materialize(project, track: drums, section: part).drums.isEmpty
+    }
+
+    /// Offline: the feel the part's beat style usually has, when the part plays another.
+    private var feelSuggestion: (text: String, feel: FeelLevel)? {
+        guard let genre = backing.rhythm.flatMap(BeatPreset.preset)?.genre else { return nil }
+        let usual = RulesBackingComposer.feel(for: genre)
+        guard usual != FeelLevel.none, usual != partFeel else { return nil }
+        if genre == .lofi && usual == .loose { return (NSLocalizedString("Lo-fi usually plays Loose", comment: "Feel"), usual) }
+        let text = String(format: NSLocalizedString("%@ usually plays %@", comment: "Feel"), NSLocalizedString(genre.title, comment: "Genre"), NSLocalizedString(usual.titleKey, comment: "Feel"))
+        return (text, usual)
+    }
+
+    /// A tap chooses the feel for this part (the song's value stores nothing) and loops the part.
+    private func setFeel(_ level: FeelLevel) {
+        let id = part.id, before = session.project.revision
+        let song = session.project.feel ?? FeelLevel.none
+        session.edit { project in try BackingEditor.update([id], in: &project) { $0.feel = level == song ? nil : level } }
+        guard session.project.revision != before, !session.audio.playing, !session.recording, !session.armed else { return }
+        session.select(part)
+        session.setLoop(bars: max(1, part.length / barTicks), enabled: true)
+        session.togglePlay()
+    }
+
+    private func resetFeel() {
+        let id = part.id
+        session.edit { project in try BackingEditor.update([id], in: &project) { $0.feel = nil } }
+    }
+
+    /// The song with this part playing `level`, for previews (nothing is saved).
+    private func candidate(_ level: FeelLevel) -> Project? {
+        var project = session.project
+        guard let index = project.sections.firstIndex(where: { $0.id == part.id }) else { return nil }
+        var choice = project.sections[index].backing ?? SectionBacking()
+        choice.feel = level
+        project.sections[index].backing = choice.stored
+        return project
+    }
+
+    /// Holding a segment plays four bars of the part with that feel.
+    private func holdFeel(_ level: FeelLevel) -> Bool {
+        guard let project = candidate(level) else { return false }
+        return session.holdPreview(project, range: HoldPreview.range(project, from: part.start))
+    }
+
+    private func startCompare() {
+        comparing = true
+        auditionFeel(.b)
+    }
+
+    /// Both sides play the same four bars from the part's first bar.
+    private func auditionFeel(_ side: ABCompare.Side) {
+        guard let project = candidate(side == .a ? FeelLevel.none : compareFeel) else { return }
+        if session.holdPreview(project, range: HoldPreview.range(project, from: part.start)) { compareSide = side }
+    }
+
+    private func stopCompare() {
+        session.endHarmonyPreview()
+        compareSide = nil
+        comparing = false
+    }
+
     private var listenButton: some View {
         Button {
             if session.audio.playing { session.togglePlay() }
@@ -145,10 +292,44 @@ struct BackingSheet: View {
                     Image(systemName: "chevron.right").foregroundStyle(Color.muted)
                 }.padding(12).modifier(StudioSurface())
             }.buttonStyle(.plain).accessibilityIdentifier("backing.phrase")
+            songFeelMenu
             ForEach(Array(session.project.sections.enumerated()), id: \.element.id) { index, section in
                 PartCard(session: session, section: section, index: index, open: { page in session.select(section); self.page = page })
             }
             Text("Tap a part's choice to change it. Texture and bass follow every chord change.").font(.caption).foregroundStyle(Color.muted)
+        }
+    }
+
+    /// 58 · The song's feel: every part without its own plays it.
+    private var songFeelMenu: some View {
+        let current = session.project.feel ?? FeelLevel.none
+        return Menu {
+            SwiftUI.Section("Every part takes this feel") {
+                ForEach(FeelLevel.allCases) { level in
+                    Button { setSongFeel(level) } label: {
+                        if level == current { Label(LocalizedStringKey(level.titleKey), systemImage: "checkmark") } else { Text(LocalizedStringKey(level.titleKey)) }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "hand.raised").font(.title3).foregroundStyle(Color.mint).accessibilityHidden(true)
+                Text(String(format: NSLocalizedString("Song feel: %@", comment: "Feel"), NSLocalizedString(current.titleKey, comment: "Feel")))
+                    .font(.system(.subheadline, weight: .semibold)).foregroundStyle(Color.studioText)
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down").foregroundStyle(Color.muted).accessibilityHidden(true)
+            }.padding(12).frame(minHeight: 44).modifier(StudioSurface())
+        }
+        .disabled(session.recording || session.armed)
+        .accessibilityIdentifier("backing.song-feel")
+    }
+
+    /// One edit: the song's feel, and parts whose own feel now matches it store nothing.
+    private func setSongFeel(_ level: FeelLevel) {
+        session.edit { song in
+            song.feel = level == FeelLevel.none ? nil : level
+            let same = song.sections.filter { $0.backing?.feel == level }.map(\.id)
+            if !same.isEmpty { try BackingEditor.update(same, in: &song) { $0.feel = nil } }
         }
     }
 
@@ -344,8 +525,38 @@ struct BackingSheet: View {
             ForEach(ChordTexture.allCases) { texture in
                 TemplateRow(title: texture.title, summary: texture.summary, selected: backing.resolvedTexture == texture, identifier: "backing.texture.\(texture.rawValue)",
                             figure: BackingPreview.texture(texture, energy: backing.resolvedEnergy)) { setTexture(texture) }
+                if texture == .strum, backing.resolvedTexture == .strum { strumHandRow }
             }
         }
+    }
+
+    /// 58 · Under the chosen strum: the hand at the song's tempo (a picture of the strokes) and
+    /// "Tight / Normal / Lazy".
+    private var strumHandRow: some View {
+        let hand = backing.resolvedStrumHand
+        let picture = StrumPicture.make(hand: hand, feel: partFeel, energy: backing.resolvedEnergy, bpm: session.project.bpm)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                StrumFigure(picture: picture)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text(verbatim: picture.spoken(hand: hand)))
+                    .accessibilityIdentifier("backing.strum.figure")
+                Text(String(format: NSLocalizedString("≈ %lld ms per 6 strings", comment: "Strum"), Int64(hand.milliseconds)))
+                    .font(.system(.caption, design: .monospaced)).foregroundStyle(Color.muted)
+                    .accessibilityIdentifier("backing.strum.ms")
+                Spacer(minLength: 0)
+            }
+            StudioSegments(title: "Hand", selection: Binding(get: { hand }, set: { setStrumHand($0) }),
+                           options: StrumHand.allCases.map { ($0, LocalizedStringKey($0.titleKey)) }, identifier: "backing.strum.hand")
+        }
+        .padding(.leading, 12)
+        .disabled(session.recording || session.armed)
+    }
+
+    private func setStrumHand(_ hand: StrumHand) {
+        let ids = scopeIDs, before = session.project.revision
+        session.edit { song in try BackingEditor.update(ids, in: &song) { $0.strumHand = hand } }
+        if session.project.revision != before { session.startListening(part.id) }
     }
 
     private var scopeIDs: [UUID] { partScope == 1 ? session.project.sections.map(\.id) : [part.id] }
@@ -388,6 +599,7 @@ private struct PartCard: View {
                 Text(verbatim: section.name).font(.system(.subheadline, weight: .semibold))
                 Text("\(section.length / barTicks) bars").font(.system(.caption2, design: .monospaced)).foregroundStyle(Color.muted)
                 Spacer()
+                ownFeel
                 energyGlyph
             }
             Button { open(.chords) } label: {
@@ -401,6 +613,22 @@ private struct PartCard: View {
                 pill(NSLocalizedString(backing.resolvedTexture.title, comment: "Texture"), symbol: "pianokeys", color: .track(.harmony), id: "backing.card.\(index).texture") { open(.texture) }
             }
         }.padding(12).modifier(StudioSurface())
+    }
+
+    /// 58 · Only a part with its own feel shows it; a tap selects the part (its feel row is on top).
+    @ViewBuilder private var ownFeel: some View {
+        if let feel = backing.feel {
+            Button { open(.song) } label: {
+                Label { Text(LocalizedStringKey(feel.titleKey)).lineLimit(1) } icon: { Image(systemName: "hand.raised") }
+                    .font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.studioText)
+                    .padding(.horizontal, 8).frame(minHeight: 44)
+                    .background(Color.mint.opacity(0.12), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(String(format: NSLocalizedString("Own feel for “%@”", comment: "Feel"), section.name)))
+            .accessibilityValue(Text(LocalizedStringKey(feel.titleKey)))
+            .accessibilityIdentifier("backing.card.\(index).feel")
+        }
     }
 
     private var energyGlyph: some View {
@@ -536,6 +764,70 @@ enum BackingPreview {
         return notes.map { note in
             CGRect(x: CGFloat(note.tick) / CGFloat(barTicks), y: 1 - CGFloat(note.pitch - low + 1) / span,
                    width: CGFloat(note.duration) / CGFloat(barTicks), height: 1 / span)
+        }
+    }
+}
+
+/// 58 · The strokes of one bar of strum, from the notes the song would play: each dot a string,
+/// slanted by how long the hand takes at the song's tempo, brighter for a harder hit.
+struct StrumPicture {
+    struct Dot { var x: CGFloat; var y: CGFloat; var strength: CGFloat }
+    struct Stroke { var x: CGFloat; var down: Bool }
+    var dots: [Dot] = []
+    var strokes: [Stroke] = []
+
+    /// Slant drawn this many times wider than the real spread, so the hand's speed shows.
+    static let slant: CGFloat = 3
+
+    static func make(hand: StrumHand, feel: FeelLevel, energy: SectionEnergy, bpm: Double) -> StrumPicture {
+        var project = Project(name: "Preview", bars: 1)
+        project.bpm = min(240, max(40, bpm))
+        project.patterns[0].chords = [ChordEvent(tick: 0, chord: Chord(root: 4))]
+        project.sections[0].backing = SectionBacking(texture: .strum, energy: energy == .normal ? nil : energy, feel: feel, strumHand: hand).stored
+        let notes = Compiler.notes(project).filter { $0.track == 0 }
+        let pitches = Array(Set(notes.map(\.pitch))).sorted()
+        let step = barTicks / 16
+        var picture = StrumPicture()
+        for start in Array(Set(notes.map { $0.tick / step })).sorted() {
+            let stroke = notes.filter { $0.tick / step == start }.sorted { $0.tick < $1.tick }
+            guard let first = stroke.first else { continue }
+            let x = CGFloat(start) / 16
+            picture.strokes.append(Stroke(x: x, down: first.pitch == stroke.map(\.pitch).min()))
+            for note in stroke {
+                let rank = CGFloat(pitches.firstIndex(of: note.pitch) ?? 0) / CGFloat(max(1, pitches.count - 1))
+                let lean = CGFloat(note.tick - start * step) / CGFloat(step) / 16 * slant
+                picture.dots.append(Dot(x: x + lean, y: 1 - rank, strength: CGFloat(note.velocity) / 127))
+            }
+        }
+        return picture
+    }
+
+    /// "Strum: down, down, up, up, down, up. Normal hand, about 32 ms."
+    func spoken(hand: StrumHand) -> String {
+        let directions = strokes.map { NSLocalizedString($0.down ? "down" : "up", comment: "Strum") }.joined(separator: ", ")
+        let handKey = switch hand { case .tight: "Tight hand, about %lld ms"; case .normal: "Normal hand, about %lld ms"; case .lazy: "Lazy hand, about %lld ms" }
+        return String(format: NSLocalizedString("Strum: %@", comment: "Strum"), directions) + ". " + String(format: NSLocalizedString(handKey, comment: "Strum"), Int64(hand.milliseconds)) + "."
+    }
+}
+
+/// 96×28 picture of the strokes with ↓ ↑ above them (decorative; the row speaks for it).
+struct StrumFigure: View {
+    let picture: StrumPicture
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(picture.strokes.enumerated()), id: \.offset) { _, stroke in
+                    Text(verbatim: stroke.down ? "↓" : "↑").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color.muted)
+                        .offset(x: stroke.x * 96)
+                }
+            }.frame(width: 96, height: 14, alignment: .topLeading)
+            Canvas { context, size in
+                for dot in picture.dots {
+                    let rect = CGRect(x: dot.x * (size.width - 4), y: 2 + dot.y * (size.height - 4) - 1.6, width: 3.2, height: 3.2)
+                    context.fill(Path(ellipseIn: rect), with: .color(Color.mint.opacity(0.3 + 0.7 * Double(dot.strength))))
+                }
+            }.frame(width: 96, height: 28)
         }
     }
 }

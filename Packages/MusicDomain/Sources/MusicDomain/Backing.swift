@@ -109,6 +109,48 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+// MARK: - 58 · Feel in the notes
+
+public extension StrumHand {
+    /// How long a down stroke takes across six strings.
+    var milliseconds: Int {
+        switch self {
+        case .tight: 20
+        case .normal: 32
+        case .lazy: 45
+        }
+    }
+}
+
+/// 58 · What a feel changes in the notes of a part (strum and guitar shapes, voice leading and
+/// pedal, bass articulation). `BackingRender` takes it only when the song or a part sets a feel or
+/// a strum hand; nil keeps the classic render, so older songs compile the same notes.
+public struct BackingFeel: Sendable {
+    /// The song's feel (`Project.feel`); a part's own feel comes from its section.
+    public var song: FeelLevel?
+    public var bpm: Double
+    /// Seeds per-note choices (strum and bass velocity) from the track's identity.
+    public var dice: FeelDice
+    /// This chord's voice-led notes (`VoiceLeading`), or nil to keep the written notes.
+    public var voicing: [Int]?
+    /// The song has a bass track (otherwise held and broken chords add a bass note).
+    public var hasBass: Bool
+    /// The bass plays an 808: no ghost notes on a sub.
+    public var bass808: Bool
+
+    public init(song: FeelLevel?, bpm: Double, dice: FeelDice, voicing: [Int]? = nil, hasBass: Bool = true, bass808: Bool = false) {
+        self.song = song; self.bpm = bpm; self.dice = dice; self.voicing = voicing; self.hasBass = hasBass; self.bass808 = bass808
+    }
+
+    /// A part's feel: its own, else the song's, else on the grid.
+    public func level(_ backing: SectionBacking) -> FeelLevel { backing.feel ?? song ?? FeelLevel.none }
+
+    /// True when a track sounds like an 808 (a glide, or an 808 recording).
+    public static func is808(_ track: Track) -> Bool {
+        track.glide != nil || track.instrumentSample?.name.contains("808") == true
+    }
+}
+
 // MARK: - Rendering
 
 /// Turns chords into the notes a texture or bass style plays. Used by `Compiler`, so
@@ -130,9 +172,11 @@ public enum BackingRender {
     }
     /// The choices that change the sound at a tick (the rhythm label does not, so a held chord
     /// is not struck again where only the label differs).
-    static func backing(at tick: Int, in sections: [Section]) -> SectionBacking {
+    /// 58: a part's own feel and strum hand split runs too (both are nil in a classic song); the
+    /// bass ignores the strum hand.
+    static func backing(at tick: Int, in sections: [Section], bass: Bool = false) -> SectionBacking {
         guard let backing = section(at: tick, in: sections)?.backing else { return SectionBacking() }
-        return SectionBacking(texture: backing.texture, bass: backing.bass, energy: backing.energy)
+        return SectionBacking(texture: backing.texture, bass: backing.bass, energy: backing.energy, feel: backing.feel, strumHand: bass ? nil : backing.strumHand)
     }
 
     /// Splits [start, end) at bar lines and groups bars whose `key` is equal.
@@ -205,13 +249,17 @@ public enum BackingRender {
         return min(127, max(1, base + accent + shift))
     }
 
-    /// Notes for one chord sounding over [start, end) (absolute ticks).
-    public static func chordNotes(_ chord: Chord, start: Int, end: Int, velocity base: Int, sections: [Section], track: Int, instrument: [Int]? = nil) -> [CompiledNote] {
-        let pitches = chord.notes
-        guard end > start, !pitches.isEmpty else { return [] }
+    /// Notes for one chord sounding over [start, end) (absolute ticks). `feel` is nil for a classic
+    /// song; with it, parts that play with a feel or a strum hand get guitar shapes and a timed
+    /// strum (Р2), voice leading and pedal (Р3).
+    public static func chordNotes(_ chord: Chord, start: Int, end: Int, velocity base: Int, sections: [Section], track: Int, instrument: [Int]? = nil, feel: BackingFeel? = nil) -> [CompiledNote] {
+        let written = chord.notes
+        guard end > start, !written.isEmpty else { return [] }
         var result: [CompiledNote] = []
         for run in runs(start, end, key: { backing(at: $0, in: sections) }) {
             let texture = run.key.resolvedTexture, energy = run.key.resolvedEnergy
+            let style = feel.map { PartFeel($0, backing: run.key, texture: texture, chord: chord) }
+            let pitches = style?.keyboard(written) ?? written
             if texture == .sustain || texture == .pad, energy != .dense {
                 var held = pitches
                 if texture == .pad, let low = pitches.min() { held = pitches.filter { $0 != low } + [low + 12]; if energy == .calm { held = Array(held.suffix(3)) } }
@@ -222,6 +270,8 @@ public enum BackingRender {
             let hits = figure(texture, energy)
             // 57: on a handpan song the ripple plays the instrument's own notes of the chord.
             let tones = texture == .handpan ? (instrumentTones(pitches, instrument: instrument) ?? field(pitches, texture: texture)) : field(pitches, texture: texture)
+            let strum = style?.strum
+            var notes: [CompiledNote] = []
             var played = false
             var bar = run.start / barTicks * barTicks
             while bar < run.end {
@@ -230,7 +280,7 @@ public enum BackingRender {
                     guard onset >= run.start, onset < run.end else { continue }
                     played = played || onset == run.start
                     let length = min(hit.length * step - (texture == .pulse || texture == .offbeat ? step / 5 : 0), run.end - onset)
-                    result += render(hit, at: onset, length: max(30, length), pitches: pitches, tones: tones, base: base, energy: energy, texture: texture, track: track)
+                    notes += render(hit, at: onset, length: max(30, length), pitches: pitches, tones: tones, base: base, energy: energy, texture: texture, track: track, strum: strum)
                 }
                 bar += barTicks
             }
@@ -238,14 +288,17 @@ public enum BackingRender {
             if !played, texture != .offbeat {
                 let next = hits.map { run.start / barTicks * barTicks + $0.step * step }.filter { $0 > run.start }.min() ?? run.end
                 let length = min(run.end, max(next, run.start + 2 * step)) - run.start
-                result += render(Hit(step: 0, length: 0, pick: texture == .strum ? .strumDown : .chord), at: run.start, length: length,
-                                 pitches: pitches, tones: tones, base: base, energy: energy, texture: texture, track: track)
+                notes += render(Hit(step: 0, length: 0, pick: texture == .strum ? .strumDown : .chord), at: run.start, length: length,
+                                pitches: pitches, tones: tones, base: base, energy: energy, texture: texture, track: track, strum: strum)
             }
+            // 58 · Р3: broken chords, arpeggios and the ripple ring on until the chord changes.
+            if style?.pedal == true { notes = VoiceLeading.pedal(notes, until: run.end) }
+            result += notes
         }
         return result
     }
 
-    static func render(_ hit: Hit, at onset: Int, length: Int, pitches: [Int], tones: [Int], base: Int, energy: SectionEnergy, texture: ChordTexture, track: Int) -> [CompiledNote] {
+    static func render(_ hit: Hit, at onset: Int, length: Int, pitches: [Int], tones: [Int], base: Int, energy: SectionEnergy, texture: ChordTexture, track: Int, strum: Strum? = nil) -> [CompiledNote] {
         let v = velocity(base, accent: hit.accent, energy: energy, texture: texture)
         func note(_ pitch: Int, _ tick: Int, _ duration: Int, _ velocity: Int) -> CompiledNote {
             CompiledNote(tick: tick, duration: max(1, duration), pitch: min(127, max(0, pitch)), velocity: min(127, max(1, velocity)), track: track)
@@ -255,11 +308,13 @@ public enum BackingRender {
         case .chord: return sorted.map { note($0, onset, length, v) }
         case .upper: return (sorted.count > 2 ? Array(sorted.dropFirst()) : sorted).map { note($0, onset, length, v) }
         case .strumDown:
+            if let strum { return strum.down(at: onset, length: length, velocity: v).map { note($0.pitch, $0.tick, $0.duration, $0.velocity) } }
             return sorted.enumerated().compactMap { index, pitch in
                 let delay = min(index * 18, length - 1)
                 return note(pitch, onset + delay, length - delay, v - index * 2)
             }
         case .strumUp:
+            if let strum { return strum.up(at: onset, length: length, velocity: v).map { note($0.pitch, $0.tick, $0.duration, $0.velocity) } }
             return Array(sorted.suffix(3).reversed()).enumerated().map { index, pitch in
                 let delay = min(index * 15, length - 1)
                 return note(pitch, onset + delay, length - delay, v - 12)
@@ -268,6 +323,96 @@ public enum BackingRender {
             guard !tones.isEmpty else { return [] }
             let position = index < 0 ? tones.count - 1 : index % tones.count
             return [note(tones[position], onset, length, v)]
+        }
+    }
+
+    // MARK: Feel (58 · Р2, Р3)
+
+    /// One string of a strum: when it sounds, how long and how hard.
+    struct StrumNote { var tick: Int; var duration: Int; var pitch: Int; var velocity: Int }
+
+    /// A strum timed in milliseconds across guitar strings (Р2): down strokes cross every string
+    /// low to high, up strokes only the top three or four, high to low and 0.7× as spread. With a
+    /// feel the velocity follows the hand (±15 % per string, seeded); on the grid it stays flat.
+    struct Strum {
+        /// Pitches of the sounding strings, low to high (one per string).
+        var strings: [Int]
+        /// Ticks a down stroke takes across six strings.
+        var spread: Double
+        var humanize: Bool
+        var dice: FeelDice
+
+        static let downProfile = [0.92, 0.96, 1.0, 1.0, 0.97, 0.94]
+        static let upProfile = [1.0, 0.95, 0.9, 0.85]
+
+        /// Ticks for six strings at a tempo, kept under half a sixteenth so a strum stays one
+        /// group for `PlaybackFeel`.
+        static func spread(milliseconds: Int, bpm: Double) -> Double {
+            min(Double(milliseconds) * PlaybackFeel.ticks(perMillisecond: bpm), Double(BackingRender.step / 2 - 10))
+        }
+
+        func shaped(_ velocity: Int, factor: Double, tick: Int, pitch: Int) -> Int {
+            guard humanize else { return velocity }
+            let wobble = 1 + 0.15 * dice.signed(tick: tick, pitch: pitch, salt: 5)
+            return Int((Double(velocity) * factor * wobble).rounded())
+        }
+
+        func down(at onset: Int, length: Int, velocity: Int) -> [StrumNote] {
+            let gap = spread / 5
+            let first = max(0, 6 - strings.count)
+            return strings.enumerated().map { index, pitch in
+                let delay = min(Int((gap * Double(index)).rounded()), length - 1)
+                let factor = Self.downProfile[min(5, first + index)]
+                return StrumNote(tick: onset + delay, duration: length - delay, pitch: pitch, velocity: shaped(velocity, factor: factor, tick: onset, pitch: pitch))
+            }
+        }
+
+        func up(at onset: Int, length: Int, velocity: Int) -> [StrumNote] {
+            let four = strings.count >= 4 && dice.unit(tick: onset, pitch: strings.last ?? 0, salt: 6) >= 0.5
+            let count = four ? 4 : min(3, strings.count)
+            let gap = spread * 0.7 / 5
+            let base = humanize ? Int((Double(velocity) * 0.86).rounded()) : velocity - 12
+            return Array(strings.suffix(count).reversed()).enumerated().map { index, pitch in
+                let delay = min(Int((gap * Double(index)).rounded()), length - 1)
+                return StrumNote(tick: onset + delay, duration: length - delay, pitch: pitch, velocity: shaped(base, factor: Self.upProfile[min(3, index)], tick: onset, pitch: pitch))
+            }
+        }
+    }
+
+    /// What a part's feel decides for one chord in one run.
+    struct PartFeel {
+        let feel: BackingFeel
+        let level: FeelLevel
+        let texture: ChordTexture
+        let chord: Chord
+        let hand: StrumHand?
+
+        init(_ feel: BackingFeel, backing: SectionBacking, texture: ChordTexture, chord: Chord) {
+            self.feel = feel; self.texture = texture; self.chord = chord; hand = backing.strumHand
+            level = feel.level(backing)
+        }
+
+        static let voiced: Set<ChordTexture> = [.sustain, .pad, .pulse, .offbeat, .broken, .arpeggio]
+        static let pedalled: Set<ChordTexture> = [.broken, .arpeggio, .handpan]
+
+        var lively: Bool { level != FeelLevel.none }
+        var pedal: Bool { lively && Self.pedalled.contains(texture) }
+
+        /// Keyboard notes: the voice-led chord (Р3) and, without a bass track, a bass note in the
+        /// left hand under held and broken chords.
+        func keyboard(_ written: [Int]) -> [Int] {
+            guard lively, Self.voiced.contains(texture), let voicing = feel.voicing, !voicing.isEmpty else { return written }
+            guard !feel.hasBass, texture == .sustain || texture == .broken, let low = voicing.min() else { return voicing }
+            let bass = 40 + (chord.root - 4 + 12) % 12
+            return bass < low ? [bass] + voicing : voicing
+        }
+
+        /// The timed strum, when this part plays one (a feel or a strum hand is set).
+        var strum: Strum? {
+            guard texture == .strum, lively || hand != nil else { return nil }
+            let strings = chord.voicedNotes == nil ? (GuitarShapes.pitches(for: chord) ?? chord.notes) : chord.notes
+            let spread = Strum.spread(milliseconds: (hand ?? .normal).milliseconds, bpm: feel.bpm)
+            return Strum(strings: strings.sorted(), spread: spread, humanize: lively, dice: feel.dice)
         }
     }
 
@@ -304,9 +449,19 @@ public enum BackingRender {
         }
     }
 
+    /// 58 · Р4: bass styles that take a ghost note before a chord change.
+    static let ghostStyles: Set<BassStyle> = [.eighths, .syncopated, .rootFifth, .octaves]
+    /// The muted ghost note: a sixteenth before the change, a thirty-second long.
+    public static let ghostVelocity = 36
+    /// The gate of a played bass line under a feel (held roots keep the song's gate).
+    public static let feelGate = 0.85
+
     /// Bass notes for one chord over [start, end). `next` is the chord that follows (for
     /// walking lines). Sections without a bass style or energy play one held root, as before.
-    public static func bassNotes(_ chord: Chord, next: Chord?, start: Int, end: Int, project: Project, track: Int) -> [CompiledNote] {
+    /// With `feel` (58 · Р4) a part that plays with a feel gets fingers instead of a gate: a 0.85
+    /// gate on played lines, ±4 velocity per note and, in Natural and Loose, a muted ghost note a
+    /// sixteenth before the chord changes (not on an 808).
+    public static func bassNotes(_ chord: Chord, next: Chord?, start: Int, end: Int, project: Project, track: Int, feel: BackingFeel? = nil) -> [CompiledNote] {
         guard end > start else { return [] }
         let root = Compiler.bassPitch(for: chord, register: project.bassOctave)
         let classes = Set(chord.notes.map { (($0 % 12) + 12) % 12 })
@@ -327,15 +482,24 @@ public enum BackingRender {
             }
         }
         var result: [CompiledNote] = []
-        for run in runs(start, end, key: { backing(at: $0, in: project.sections) }) {
+        for run in runs(start, end, key: { backing(at: $0, in: project.sections, bass: true) }) {
             let style = run.key.bass, energy = run.key.resolvedEnergy
             let shift = energy == .calm ? -10 : energy == .dense ? 4 : 0
             let hits = bassFigure(style ?? .held, energy)
+            let level = feel.map { $0.level(run.key) } ?? FeelLevel.none
+            let fingers = feel.flatMap { level == FeelLevel.none ? nil : $0.dice }
+            let gate = fingers == nil ? project.bassGate : min(project.bassGate, feelGate)
+            /// ±4 velocity per note under a feel (seeded by the track, tick and pitch).
+            func velocity(_ value: Int, tick: Int, pitch: Int) -> Int {
+                let wobble = fingers.map { Int(($0.signed(tick: tick, pitch: pitch, salt: 11) * 4).rounded()) } ?? 0
+                return min(127, max(1, value + wobble))
+            }
             if hits.isEmpty {
                 result.append(CompiledNote(tick: run.start, duration: max(1, Int(Double(run.end - run.start) * project.bassGate)), pitch: root,
-                                           velocity: min(127, max(1, 94 + shift)), track: track, instrument: 2))
+                                           velocity: velocity(94 + shift, tick: run.start, pitch: root), track: track, instrument: 2))
                 continue
             }
+            let first = result.count
             var played = false
             var bar = run.start / barTicks * barTicks
             while bar < run.end {
@@ -344,17 +508,27 @@ public enum BackingRender {
                     let onset = bar + hit.step * step
                     guard onset >= run.start, onset < run.end else { continue }
                     played = played || onset == run.start
-                    let length = max(30, Int(Double(min(hit.length * step, run.end - onset)) * project.bassGate))
-                    result.append(CompiledNote(tick: onset, duration: min(length, run.end - onset), pitch: min(127, max(0, pitch(hit.tone, lastBar: lastBar))),
-                                               velocity: min(127, max(1, 94 + hit.accent + shift)), track: track, instrument: 2))
+                    let length = max(30, Int(Double(min(hit.length * step, run.end - onset)) * gate))
+                    let note = min(127, max(0, pitch(hit.tone, lastBar: lastBar)))
+                    result.append(CompiledNote(tick: onset, duration: min(length, run.end - onset), pitch: note,
+                                               velocity: velocity(94 + hit.accent + shift, tick: onset, pitch: note), track: track, instrument: 2))
                 }
                 bar += barTicks
             }
             if !played {
                 let next = hits.map { run.start / barTicks * barTicks + $0.step * step }.filter { $0 > run.start }.min() ?? run.end
-                let length = max(30, Int(Double(min(run.end, max(next, run.start + 2 * step)) - run.start) * project.bassGate))
-                result.append(CompiledNote(tick: run.start, duration: min(length, run.end - run.start), pitch: root, velocity: min(127, max(1, 94 + shift)), track: track, instrument: 2))
+                let length = max(30, Int(Double(min(run.end, max(next, run.start + 2 * step)) - run.start) * gate))
+                result.append(CompiledNote(tick: run.start, duration: min(length, run.end - run.start), pitch: root, velocity: velocity(94 + shift, tick: run.start, pitch: root), track: track, instrument: 2))
             }
+            // A muted ghost note a sixteenth before the chord changes (Natural and Loose).
+            let ghostTick = run.end - step
+            let changes = next.map { $0 != chord } ?? false
+            guard let feel, level == .natural || level == .loose, !feel.bass808, changes, run.end == end, ghostTick > run.start,
+                  let chosen = style, ghostStyles.contains(chosen), !result[first...].contains(where: { $0.tick == ghostTick }) else { continue }
+            for index in first..<result.count where result[index].tick < ghostTick && result[index].tick + result[index].duration > ghostTick {
+                result[index].duration = ghostTick - result[index].tick
+            }
+            result.append(CompiledNote(tick: ghostTick, duration: step / 2, pitch: root, velocity: ghostVelocity, track: track, instrument: 2))
         }
         return result
     }
