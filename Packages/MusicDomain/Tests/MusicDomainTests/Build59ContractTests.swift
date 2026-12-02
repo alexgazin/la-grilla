@@ -190,7 +190,12 @@ struct Build59ContractTests {
         var info = LGPackInfo()
         #expect(lg_pack_check("/nonexistent", &info) == 0 && lg_pack_load("/nonexistent", 0) == nil)
         #expect(lg_pack_write_begin("/nonexistent", 48_000, 2, 1, 200, 0) == nil)
-        #expect(lg_voice_create(48_000, Int32(LG_VOICE_MELODY), 120) == nil && lg_voice_follow_create(48_000) == nil)
-        #expect(lg_corpus_version() == 0)
+        // 59 · group E landed: the voice analyzer, the live follower and the corpus exist
+        // (behaviour is tested in Tests/voice_*_test.cpp).
+        let voice = lg_voice_create(48_000, Int32(LG_VOICE_MELODY), 120), follower = lg_voice_follow_create(48_000)
+        #expect(voice != nil && follower != nil)
+        lg_voice_destroy(voice)
+        lg_voice_follow_destroy(follower)
+        #expect(lg_corpus_version() >= 1)
     }
 }
