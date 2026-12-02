@@ -1,0 +1,109 @@
+{
+  "build": 61,
+  "purpose": "Build 61 artwork: stems, karaoke and practice, room nearby, plugins, mastering 2.0, What's New 61. No graphics drawn in code.",
+  "model": "GPT Image 2.6 Sunburst",
+  "capabilityId": "gpt-image-2-6-sunburst:text2image",
+  "quality": "high",
+  "created": "2026-12-02",
+  "style": "matte graphite #0E0F12, warm-ivory hairlines, one lime #D8F780 accent, no text",
+  "generations": [
+    {
+      "asset": "stems-hero",
+      "historyId": "kEhwcYnLEBQGXxjwc3Tf",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215413081_7e31f2fa.png"
+    },
+    {
+      "asset": "stems-separating",
+      "historyId": "sXPqzkqgF1ON4p9A3eto",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215422003_151f0179.png"
+    },
+    {
+      "asset": "empty-stems",
+      "historyId": "8UIm7A42CvkRubsqwS1s",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215413813_7b24d31b.png"
+    },
+    {
+      "asset": "pack-stems-model",
+      "historyId": "kMu5uGFGKCfk2Vxcj03E",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215422643_e100dc49.png"
+    },
+    {
+      "asset": "stem-vocals",
+      "historyId": "xWq74xGc3ZqW5r35poKn",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215424610_87805865.png"
+    },
+    {
+      "asset": "stem-drums",
+      "historyId": "IbkZWTuSLf85Tx3y9pDO",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215427751_9692c80c.png"
+    },
+    {
+      "asset": "stem-bass",
+      "historyId": "m3IQBOaykiXGFGx1vRce",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215432034_eb5eebb2.png"
+    }
+  ]
+}
