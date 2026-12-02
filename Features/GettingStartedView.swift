@@ -61,11 +61,10 @@ struct GettingStartedView: View {
                 }.padding(.horizontal, 24).padding(.bottom, 16)
             }
             .background {
-                // Luz: a slow, quiet mesh of the four musical colours behind the intro.
+                // Luz: the still projects backdrop (artwork, not drawn in code) behind the intro.
                 ZStack {
                     Color.ink
-                    // The mesh drifts slowly (LuzAurora is static under Reduce Motion).
-                    if !reduceTransparency { LuzAurora().opacity(0.6) }
+                    if !reduceTransparency { LuzBackdrop() }
                 }.ignoresSafeArea().accessibilityHidden(true)
             }
             .navigationTitle("Getting started")

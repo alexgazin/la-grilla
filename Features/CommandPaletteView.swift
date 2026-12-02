@@ -46,7 +46,7 @@ struct CommandPaletteView: View {
                 .background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
                 if dictation.recording { Label("Listening… say an action, for example “tempo ninety”", systemImage: "waveform").font(.caption).foregroundStyle(Color.record) }
                 if let error = dictation.error { Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(Color.record) }
-                Text(query.isEmpty ? "Recent and suggested" : "Best matches").font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
+                Text(query.isEmpty ? "Recent and suggested" : "Best matches").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 ScrollView {
                     VStack(spacing: 6) {
                         ForEach(Array(matches.enumerated()), id: \.offset) { index, match in row(match, index: index) }
@@ -56,10 +56,11 @@ struct CommandPaletteView: View {
                         }
                     }
                 }
-                Text("Touch and hold an action to pin it to the quick bar (up to four).").font(.caption).foregroundStyle(Color.muted)
+                Text("Touch and hold an action to pin it to the quick bar (up to four).").font(.caption).foregroundStyle(.secondary)
             }
             .padding(16)
-            .background(Color.ink)
+            // 58-LG: a medium-detent sheet shows the system glass (Session.Sheet.luzSheetStyle);
+            // the rows stay matte graphite on it.
             .navigationTitle("Search actions").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { session.sheet = nil }.accessibilityIdentifier("commands.close") } }
         }
@@ -140,28 +141,33 @@ struct CommandPaletteView: View {
     }
 }
 
-/// U13 · Up to four pinned actions above the transport, one touch each.
+/// U13 · Up to four pinned actions above the transport, one touch each. 58-LG: one glass
+/// capsule; the actions inside are light fills, never glass.
 struct QuickBar: View {
     @Bindable var session: Session
     @AppStorage(CommandMemory.pinnedKey) private var pinnedRaw = ""
     var body: some View {
         let pinned = CommandMemory.pinned(pinnedRaw)
         if !pinned.isEmpty {
-            HStack(spacing: 6) {
-                ForEach(Array(pinned.enumerated()), id: \.element) { index, id in
-                    let descriptor = CommandCatalog.descriptor(id)
-                    Button { session.run(id) } label: {
-                        Label(LocalizedStringKey(descriptor.title), systemImage: descriptor.symbol)
-                            .font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                    }
-                    .buttonStyle(StudioActionStyle(color: .mint, prominent: false))
-                    .contextMenu { Button("Unpin from quick bar", systemImage: "pin.slash") { pinnedRaw = CommandMemory.toggled(id, in: pinnedRaw) } }
-                    .accessibilityIdentifier("quickbar.\(index)")
-                }
+            LuzGlassGroup(spacing: 6, padding: 4) {
+                ForEach(Array(pinned.enumerated()), id: \.element) { index, id in action(id, index: index) }
             }
-            .padding(.horizontal, 12).padding(.vertical, 4)
             .accessibilityElement(children: .contain).accessibilityIdentifier("quickbar")
         }
+    }
+
+    private func action(_ id: CommandID, index: Int) -> some View {
+        let descriptor = CommandCatalog.descriptor(id)
+        return Button { session.run(id) } label: {
+            Label(LocalizedStringKey(descriptor.title), systemImage: descriptor.symbol)
+                .font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 8)
+                .frame(maxWidth: .infinity, minHeight: StudioMetrics.hitTarget)
+                .background(Color.studioText.opacity(0.10), in: Capsule())
+        }
+        .buttonStyle(StudioQuietButtonStyle(radius: StudioMetrics.hitTarget / 2, plate: false))
+        .contextMenu { Button("Unpin from quick bar", systemImage: "pin.slash") { pinnedRaw = CommandMemory.toggled(id, in: pinnedRaw) } }
+        .accessibilityIdentifier("quickbar.\(index)")
     }
 }

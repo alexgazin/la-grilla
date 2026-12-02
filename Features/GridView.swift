@@ -45,6 +45,12 @@ import Observation
         report=beginLine+"\n"+requestLine+"\nACK id=\(sequence) viewportWidth=\(viewportWidth) offset=\(offset) contentWidth=\(contentWidth)"
     }
 }
+/// 58-LG: UI tests check behaviour, not motion, so the bottom panels' glass appears without morphing.
+private struct GridGlassTransition:ViewModifier {
+    @ViewBuilder func body(content:Content)->some View {
+        if Luz.uiTesting{content.glassEffectTransition(.identity)}else{content}
+    }
+}
 private struct GridZoomDiagnosticValue:ViewModifier {
     @ViewBuilder func body(content:Content)->some View {
         if GridZoomDiagnostics.enabled {
@@ -102,6 +108,9 @@ struct GridView: View {
     /// 57 · Quick chord entry: the part and beat the next chord goes to.
     @State private var quickChord:QuickChordCursor?
     @AppStorage("chord.lastLength") private var quickBeats=4
+    /// 58-LG: the two bottom panels morph in place (hint ↔ selection, tools ↔ chord entry).
+    @Namespace private var gridGlass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private struct QuickChordCursor:Equatable{var sectionID:UUID;var beat:Int}
     private struct ClipResizeDraft {let payload:ArrangementDragPayload;let originalLength:Int;var length:Int;let start:Int}
     private struct TimelineGeometry:Equatable {
@@ -144,7 +153,6 @@ struct GridView: View {
     }
     private var gridBody: some View {
         GeometryReader{geometry in
-            VStack(spacing:0){
                 ScrollView(.vertical,showsIndicators:false){
                     VStack(alignment:.leading,spacing:0){
                         arrangementHeader
@@ -186,20 +194,40 @@ struct GridView: View {
                 // vertically. Zoom positions the timeline programmatically, so user scrolling
                 // can pause for the gesture.
                 .scrollDisabled(pinchActive || pinchReference != nil)
-                // 56 · Selected bars get their actions here; otherwise one hint. Neither covers a lane.
-                if let barSelection{selectionActions(barSelection).padding(.horizontal,12).padding(.top,6)}
-                else{HintRail(session:session).padding(.horizontal,12).padding(.top,6)}
-                if let cursor=quickChord{chordEntryBar(cursor).padding(.horizontal,12).padding(.vertical,7)}
-                else{tools.padding(.horizontal,12).padding(.vertical,7)}
-            }.onAppear{configureViewport(geometry.size)}.onChange(of:geometry.size){_,size in cancelTimelineGesture();configureViewport(size)}.onChange(of:session.project.id){_,_ in
+                // 58-LG: dense lanes keep a crisp border where they pass under the floating panels.
+                .scrollEdgeEffectStyle(.hard,for:.all)
+                .safeAreaBar(edge:.bottom,spacing:0){bottomPanels}
+            .onAppear{configureViewport(geometry.size)}.onChange(of:geometry.size){_,size in cancelTimelineGesture();configureViewport(size)}.onChange(of:session.project.id){_,_ in
                 cancelTimelineGesture();zoomed=false;timelinePosition.scrollTo(edge:.leading);configureViewport(geometry.size)
             }.onChange(of:session.displayProject.length){_,_ in cancelTimelineGesture();configureViewport(geometry.size)}.onChange(of:clipMode){_,mode in cancelTimelineGesture();if !mode{selecting=false;picked=[]}}
             .onChange(of:session.project.revision){_,_ in let existing=Set(session.project.tracks.flatMap(\.clips).map(\.id));picked.formIntersection(existing);if let selected=barSelection,selected.upperBound>=session.project.length/barTicks{barSelection=nil}}
         }.onChange(of:session.pendingTourChord){_,pending in if pending{openTourChord()}}
         .onAppear{if session.pendingTourChord{openTourChord()}}
-        .sheet(item:$selection){selection in ChordEditor(session:session,selection:selection).presentationDetents([.large]).presentationDragIndicator(.visible).presentationBackground(Color.panel)}
-            .sheet(item:$clipSelection,onDismiss:openPendingClipEditor){choice in ArrangementClipInspector(session:session,selection:choice){pendingClipEditor=choice;clipSelection=nil}.presentationDragIndicator(.visible).presentationBackground(Color.panel)}
+        .sheet(item:$selection){selection in ChordEditor(session:session,selection:selection).presentationDetents([.large]).presentationDragIndicator(.visible).luzSheet(.content)}
+            .sheet(item:$clipSelection,onDismiss:openPendingClipEditor){choice in ArrangementClipInspector(session:session,selection:choice){pendingClipEditor=choice;clipSelection=nil}.presentationDragIndicator(.visible).luzSheet(.content)}
             .sheet(isPresented:$showClipList,onDismiss:{if let choice=pendingClipInspector{pendingClipInspector=nil;clipSelection=choice}}){clipList}
+    }
+    /// 56 · Selected bars get their actions here, otherwise one hint; 57 · quick chord entry or the
+    /// tools below. 58-LG: both float on glass in the scroll view's safeAreaBar; each slot keeps
+    /// one glass identity, so a hint becomes the selection bar (and tools the chord entry) by morphing.
+    private var bottomPanels:some View {
+        VStack(spacing:6){
+            Group{
+                if let barSelection{selectionActions(barSelection)}
+                else{HintRail(session:session)}
+            }.glassEffectID("grid.rail",in:gridGlass)
+            Group{
+                if let cursor=quickChord{chordEntryBar(cursor)}
+                else{tools}
+            }.glassEffectID("grid.tools",in:gridGlass)
+        }
+        .padding(.horizontal,12).padding(.top,6).padding(.bottom,7)
+        .modifier(GridGlassTransition())
+        .animation(panelMotion,value:barSelection == nil)
+    }
+    private var panelMotion:Animation?{
+        guard !Luz.uiTesting else{return nil}
+        return Luz.Motion.glass(barSelection == nil ? Luz.Motion.glassOut:Luz.Motion.glassIn,reduceMotion:reduceMotion)
     }
     private var emptyProjectGuide:some View {
         VStack(alignment:.leading,spacing:8){
@@ -640,7 +668,8 @@ struct GridView: View {
                 Button("Band sheet"){session.presentEditor(.bandSheet)}
                 Divider()
                 Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
-            }.font(.headline).frame(maxWidth:.infinity,minHeight:44).modifier(StudioSurface())
+            }.font(.headline).foregroundStyle(.primary).frame(maxWidth:.infinity,minHeight:44)
+                .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous),interactive:true)
         }else{
             HStack(spacing:2){
                 Button{session.openBacking()}label:{Label("Backing",systemImage:"square.stack.3d.up").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("backing.open")
@@ -668,7 +697,9 @@ struct GridView: View {
                     Divider()
                     Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
                 }label:{Image(systemName:"ellipsis.circle").frame(width:44,height:44)}.accessibilityLabel("More studio tools").accessibilityIdentifier("tools.more")
-            }.buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(Color.mint).padding(.horizontal,4).modifier(StudioSurface())
+            }.buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(.primary).padding(.horizontal,4)
+                // 58-LG: the tools float on glass; labels are hierarchical, lime is kept for Play.
+                .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
         }
     }
     /// U37 · The kernel's level for the first track of a role (0 when silent).
@@ -764,25 +795,25 @@ struct GridView: View {
         let bar=(session.project.sections.first{$0.id==cursor.sectionID}.map{$0.start/barTicks} ?? 0)+cursor.beat/4+1
         return VStack(spacing:6){
             HStack(spacing:6){
-                Text(String(format:NSLocalizedString("Bar %d",comment:"Bar selection"),bar)).font(.system(.caption,design:.monospaced,weight:.semibold)).foregroundStyle(Color.mint).accessibilityIdentifier("grid.quick.bar")
+                Text(String(format:NSLocalizedString("Bar %d",comment:"Bar selection"),bar)).font(.system(.caption,design:.monospaced,weight:.semibold)).foregroundStyle(.primary).accessibilityIdentifier("grid.quick.bar")
                 ForEach(Array(BackingEditor.quickBeats.enumerated()),id:\.offset){index,beats in quickLengthButton(beats,index:index)}
                 Spacer(minLength:0)
-                Button{openFullEditor(cursor)}label:{Image(systemName:"slider.horizontal.3").frame(width:44,height:44)}.buttonStyle(.plain).foregroundStyle(Color.muted)
+                Button{openFullEditor(cursor)}label:{Image(systemName:"slider.horizontal.3").frame(width:44,height:44)}.buttonStyle(.plain).foregroundStyle(.secondary)
                     .accessibilityLabel("More chords").accessibilityIdentifier("grid.quick.more")
                 Button{withAnimation(Luz.Motion.snap){quickChord=nil}}label:{Text("Done").font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44)}
-                    .buttonStyle(.plain).foregroundStyle(Color.mint).accessibilityIdentifier("grid.quick.done")
+                    .buttonStyle(.plain).foregroundStyle(.primary).accessibilityIdentifier("grid.quick.done")
             }
             ScrollView(.horizontal,showsIndicators:false){
                 HStack(spacing:6){ForEach(Array(diatonic.enumerated()),id:\.offset){index,chord in quickChordButton(chord,index:index,cursor:cursor)}}
             }
-        }.padding(8).modifier(StudioSurface())
+        }.padding(8).luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
     }
     private func quickLengthButton(_ beats:Int,index:Int)->some View {
         let on=quickBeats==beats
         let title=beats==2 ? "½":beats==4 ? "1":beats==8 ? "2":"4"
         return Button{quickBeats=beats}label:{
             Text(verbatim:title).font(.system(.caption,design:.rounded,weight:.bold)).frame(width:32,height:32)
-                .foregroundStyle(on ? Color.ink:Color.studioText).background(Circle().fill(on ? Color.mint:Color.raised))
+                .foregroundStyle(on ? AnyShapeStyle(Color.ink):AnyShapeStyle(.primary)).background(Circle().fill(on ? Color.mint:Color.studioText.opacity(0.10)))
                 .frame(width:44,height:44).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(LocalizedStringKey(beats==2 ? "½ bar":beats==4 ? "1 bar":beats==8 ? "2 bars":"4 bars")).accessibilityIdentifier("grid.quick.length.\(index)")
     }
@@ -790,8 +821,8 @@ struct GridView: View {
         Button{writeQuick(chord,at:cursor)}label:{
             VStack(spacing:1){
                 Text(verbatim:MusicalNotation.chordSymbol(chord,keyRoot:session.project.keyRoot,minor:session.project.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic)).font(.system(.subheadline,weight:.semibold))
-                Text(verbatim:["I","II","III","IV","V","VI","VII"][index]).font(.system(.caption2,design:.serif)).foregroundStyle(Color.muted)
-            }.frame(minWidth:52,minHeight:44).foregroundStyle(Color.studioText).background(RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous).fill(Color.raised))
+                Text(verbatim:["I","II","III","IV","V","VI","VII"][index]).font(.system(.caption2,design:.serif)).foregroundStyle(.secondary)
+            }.frame(minWidth:52,minHeight:44).foregroundStyle(.primary).background(RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous).fill(Color.studioText.opacity(0.10)))
         }.buttonStyle(.plain).accessibilityIdentifier("grid.quick.chord.\(index)")
     }
     private func writeQuick(_ chord:Chord,at cursor:QuickChordCursor){
@@ -939,7 +970,7 @@ struct GridView: View {
         let count=selected.count
         return HStack(spacing:6){
             Text(verbatim:count==1 ? String(format:NSLocalizedString("Bar %d",comment:"Bar selection"),selected.lowerBound+1):String(format:NSLocalizedString("Bars %d–%d",comment:"Bar selection"),selected.lowerBound+1,selected.upperBound+1))
-                .font(.system(.caption,design:.monospaced,weight:.semibold)).foregroundStyle(Color.mint).accessibilityIdentifier("grid.selection")
+                .font(.system(.caption,design:.monospaced,weight:.semibold)).foregroundStyle(.primary).accessibilityIdentifier("grid.selection")
             ScrollView(.horizontal,showsIndicators:false){
                 HStack(spacing:4){
                     // 57: the AI actions come first (Change… · Continue at the end · Variants · Melody), then editing.
@@ -953,7 +984,7 @@ struct GridView: View {
                     selectionButton("Rhythm",symbol:"metronome",id:"grid.selection.rhythm"){if let part=selectionPart(selected){session.openBacking(part.section.id,page:.rhythm,bars:part.bars)}}
                     Menu{
                         ForEach([2,4,8],id:\.self){times in Button("×"+String(times)){repeatSelection(selected,times:times)}}
-                    }label:{Label("Repeat",systemImage:"repeat").font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44).background(Color.raised,in:Capsule())}
+                    }label:{Label("Repeat",systemImage:"repeat").font(.system(.caption,weight:.semibold)).foregroundStyle(.primary).padding(.horizontal,10).frame(minHeight:44).background(Color.studioText.opacity(0.10),in:Capsule())}
                         .accessibilityIdentifier("grid.selection.repeat")
                     if let part=selectionPart(selected),part.bars.lowerBound>0 {
                         selectionButton("Split part",symbol:"scissors",id:"grid.selection.split"){splitPart(part.section,atBar:part.bars.lowerBound)}
@@ -962,12 +993,13 @@ struct GridView: View {
                 }
             }
             Button{barSelection=nil}label:{Image(systemName:"xmark").font(.caption.weight(.bold)).frame(width:44,height:44)}
-                .buttonStyle(.plain).foregroundStyle(Color.muted).accessibilityLabel("Clear selection").accessibilityIdentifier("grid.selection.clear")
-        }.padding(.leading,10).padding(.vertical,4).background(Color.raised.opacity(0.6),in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous))
+                .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear selection").accessibilityIdentifier("grid.selection.clear")
+        }.padding(.leading,10).padding(.vertical,4)
+            .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous),interactive:true)
     }
     private func selectionButton(_ title:LocalizedStringKey,symbol:String,id:String,action:@escaping()->Void)->some View {
-        Button(action:action){Label(title,systemImage:symbol).font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44).background(Color.raised,in:Capsule())}
-            .buttonStyle(.plain).foregroundStyle(Color.studioText).accessibilityIdentifier(id)
+        Button(action:action){Label(title,systemImage:symbol).font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44).background(Color.studioText.opacity(0.10),in:Capsule())}
+            .buttonStyle(.plain).foregroundStyle(.primary).accessibilityIdentifier(id)
     }
     private func repeatSelection(_ selected:ClosedRange<Int>,times:Int){
         session.edit{try BackingEditor.repeatRange(startBar:selected.lowerBound,bars:selected.count,times:times,in:&$0)}

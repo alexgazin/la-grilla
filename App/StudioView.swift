@@ -25,25 +25,33 @@ struct StudioView: View {
     @Environment(\.verticalSizeClass) private var verticalSize
     /// U39: compact, normal or large bars and tabs.
     @Environment(\.studioDensity) private var density
-    // U64: one layout that changes shape on rotation, so the workspace (its selection,
-    // scroll, zoom and open sheets) is the same view in portrait and landscape.
-    @ViewBuilder private var studioLayout: some View {
-        let landscape=verticalSize == .compact
-        let layout=landscape ? AnyLayout(HStackLayout(spacing:0)):AnyLayout(VStackLayout(spacing:0))
-        layout{
-            VStack(spacing:0){
-                if landscape{compactHeader}
-                // U42: with the recording lock on, only the instrument and Stop respond while recording.
-                else{header.disabled(recordLock && session.recording).opacity(recordLock && session.recording ? 0.45:1)}
-                tourCard
-                workspaceStage
-                if !landscape{
-                    QuickBar(session:session).disabled(recordLock && session.recording)
-                    console
-                }
-            }
-            if landscape{compactSidebar}
-        }
+    private var landscape:Bool{verticalSize == .compact}
+    /// U42: with the recording lock on, only the instrument and Stop respond while recording.
+    private var recordLocked:Bool{recordLock && session.recording}
+    /// 58-LG: Jam's chrome is solid (real-time rule). Only the bars read it, so sheets opened
+    /// from Jam keep their glass.
+    private var solidChrome:Bool{session.tab == 1}
+    // U64 · 58-LG: one workspace with floating bars that change on rotation, so the workspace (its
+    // selection, scroll, zoom and open sheets) is the same view in portrait and landscape. The
+    // content scrolls under the bars; their glass shares the shell's one GlassEffectContainer.
+    private var studioLayout: some View {
+        workspaceStage
+            .safeAreaBar(edge:.top,spacing:0){topBar}
+            .safeAreaBar(edge:.bottom,spacing:0){bottomBar}
+            .safeAreaBar(edge:.trailing,spacing:0){trailingBar}
+    }
+    private var topBar: some View {
+        VStack(spacing:6){
+            if landscape{compactHeader}
+            else{header.disabled(recordLocked).opacity(recordLocked ? 0.45:1)}
+            tourCard
+        }.modifier(StudioChrome(solid:solidChrome,edge:.top))
+    }
+    @ViewBuilder private var bottomBar: some View {
+        if !landscape{dock.modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
+    }
+    @ViewBuilder private var trailingBar: some View {
+        if landscape{compactSidebar.modifier(StudioChrome(solid:solidChrome,edge:.trailing))}
     }
     /// Audio and save errors and the I68 recovery offer, above the studio.
     @ViewBuilder private var notices: some View {
@@ -58,10 +66,13 @@ struct StudioView: View {
         if let error=session.saveError {LuzNotice(kind:.danger,text:LocalizedStringKey(error),actions:[("Retry",{Task{await session.save()}}),("Save copy",{Task{await session.saveCopy()}})]).padding(.horizontal,8).padding(.top,6).transition(Luz.Transition.drop(reduceMotion))}
     }
     /// The studio with its notices, companions and toast (split from `body` for the type checker).
+    /// One GlassEffectContainer holds every glass shape of the shell, so they render together and morph.
     private var stage: some View {
-        VStack(spacing:0){
-            notices
-            studioLayout
+        GlassEffectContainer(spacing:LuzGlass.spacing){
+            VStack(spacing:0){
+                notices
+                studioLayout
+            }.overlay(alignment:.top){toast}
         }.animation(reduceMotion ? nil:Luz.Motion.morph,value:session.saveError).animation(reduceMotion ? nil:Luz.Motion.morph,value:session.audio.error)
         .background(Color.ink).foregroundStyle(Color.studioText)
         .overlay{if AudioRuntimeQA.enabled{AudioRuntimeQAView(session:session)}}
@@ -73,13 +84,63 @@ struct StudioView: View {
         .overlay(alignment:.top){if visualMetronome && session.audio.playing{VisualMetronome(session:session).allowsHitTesting(false)}}
         .background{BarAnnouncer(audio:session.audio)}
         .overlay(alignment:.bottom){ComfortCompanions(session:session)}
-        .overlay(alignment:.top){if let toast=session.toast{Label(LocalizedStringKey(toast),systemImage:toast=="Undo" ? "arrow.uturn.backward":toast=="Redo" ? "arrow.uturn.forward":"checkmark.circle").font(.subheadline.weight(.semibold)).padding(.horizontal,16).padding(.vertical,10).modifier(StudioNavigationSurface()).padding(.top,8).transition(Luz.Transition.drop(reduceMotion)).accessibilityAddTraits(.updatesFrequently).allowsHitTesting(false)}}
-        .animation(reduceMotion ? .easeOut(duration:0.15):Luz.Motion.morph,value:session.toast)
+        .animation(toastMotion,value:session.toast)
+    }
+    /// The toast arrives and leaves as a drop of glass; Reduce Motion keeps a short cross-fade.
+    private var toastMotion:Animation{
+        if reduceMotion{return .easeOut(duration:0.15)}
+        return session.toast == nil ? Luz.Motion.glassOut:Luz.Motion.glassIn
+    }
+    /// A drop of glass from the top edge; solid over Jam.
+    @ViewBuilder private var toast: some View {
+        if let toast=session.toast{
+            Label(LocalizedStringKey(toast),systemImage:toast=="Undo" ? "arrow.uturn.backward":toast=="Redo" ? "arrow.uturn.forward":"checkmark.circle")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.primary).padding(.horizontal,16).padding(.vertical,10)
+                .luzGlass()
+                .glassEffectTransition(Luz.uiTesting ? .identity:.materialize)
+                .environment(\.luzSolidChrome,solidChrome)
+                .padding(.top,8).transition(Luz.uiTesting ? .identity:.opacity)
+                .accessibilityAddTraits(.updatesFrequently).allowsHitTesting(false)
+        }
     }
     var body: some View {
         stage
         .modifier(StudioTourAndPrewarm(session:session,prewarm:$prewarm,reduceMotion:reduceMotion))
-        .sheet(item:$session.sheet,onDismiss:{if let url=session.exportedURL{session.shareURL=url;session.exportedURL=nil}}){sheet in VStack(spacing:0){Group{switch sheet {
+        .sheet(item:$session.sheet,onDismiss:{if let url=session.exportedURL{session.shareURL=url;session.exportedURL=nil}}){sheet in sheetView(sheet)}
+        .sheet(isPresented:Binding(get:{session.shareURL != nil},set:{if !$0 {session.shareURL=nil}}),onDismiss:{session.finishSharing()}){if let url=session.shareURL{ShareView(url:url)}}
+        // 56 · A quick export has no sheet to close, so its file goes to the share sheet here.
+        // A quick export from the Export button's menu: a MIDI file can be ready before the menu
+        // has finished closing, and a share sheet presented then never appears. Wait for it.
+        .onChange(of:session.exportedURL){_,url in if session.quickExporting,let url{session.quickExporting=false;session.exportedURL=nil;Task{@MainActor in try? await Task.sleep(for:.milliseconds(600));session.shareURL=url}}}
+        .onChange(of:session.exportError){_,error in if session.quickExporting,let error{session.quickExporting=false;session.message=error;session.exportError=nil}}
+        .alert("La Grilla",isPresented:Binding(get:{session.message != nil},set:{if !$0{session.message=nil}})){
+            // U46: a message with a fix offers it as a button.
+            if let action=MessageAction.suggested(for:session.message ?? ""){Button(action.title){action.perform(in:session)}.accessibilityIdentifier("message.action")}
+            Button("OK"){session.message=nil}
+        }message:{Text(LocalizedStringKey(session.message ?? ""))}
+        // U16: a late route (Bluetooth, AirPlay, a measured delay over 60 ms) is named before recording.
+        .alert("Record over this route?",isPresented:$session.routeWarningPending){
+            Button("Record anyway"){session.recordAnyway()}.accessibilityIdentifier("route.record-anyway")
+            Button("Calibrate"){session.routeWarningPending=false;session.presentEditor(.settings)}
+            Button("Cancel",role:.cancel){session.routeWarningPending=false}
+        }message:{Text("\(Text(LocalizedStringKey(session.routeKind.title))) adds about \(session.routeLatencyDisplay.milliseconds) ms, so recorded hits may land late. Wired headphones or the speaker are better for recording.")}
+
+    }
+    /// 58-LG: a partial-detent sheet shows the system glass, a full editor stays graphite; the
+    /// mini transport floats in a safeAreaBar; Perform is solid like Jam.
+    private func sheetView(_ sheet:Session.Sheet)->some View {
+        sheetScreen(sheet).frame(maxHeight:.infinity)
+            .safeAreaBar(edge:.bottom,spacing:0){sheetTransport(sheet)}
+            .modifier(SheetZoom(sheet:sheet,namespace:sheetZoom)).modifier(StudioQATypeSize())
+            .scrollContentBackground(.hidden).tint(.mint).presentationDragIndicator(.visible)
+            .luzSheet(sheet.luzSheetStyle)
+            .environment(\.luzSolidChrome,sheet == .perform)
+    }
+    @ViewBuilder private func sheetTransport(_ sheet:Session.Sheet)->some View {
+        if [.bass,.palettes,.lyrics,.harmony].contains(sheet){SheetMiniTransport(session:session)}
+    }
+    @ViewBuilder private func sheetScreen(_ sheet:Session.Sheet)->some View {
+        switch sheet {
         case .projects: ProjectsView(session:session)
         case .trackBuilder: TrackBuilderView(session:session)
         case .newProject: NewProjectView(session:session)
@@ -140,34 +201,16 @@ struct StudioView: View {
         case .studioMix: StudioMixSheet(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
-        }}.frame(maxHeight:.infinity);if [.bass,.palettes,.lyrics,.harmony].contains(sheet){SheetMiniTransport(session:session)}}
-        .modifier(SheetZoom(sheet:sheet,namespace:sheetZoom)).modifier(StudioQATypeSize()).scrollContentBackground(.hidden).tint(.mint).presentationDragIndicator(.visible).presentationBackground(Color.panel).presentationCornerRadius(Luz.Radius.sheet)}
-        .sheet(isPresented:Binding(get:{session.shareURL != nil},set:{if !$0 {session.shareURL=nil}}),onDismiss:{session.finishSharing()}){if let url=session.shareURL{ShareView(url:url)}}
-        // 56 · A quick export has no sheet to close, so its file goes to the share sheet here.
-        // A quick export from the Export button's menu: a MIDI file can be ready before the menu
-        // has finished closing, and a share sheet presented then never appears. Wait for it.
-        .onChange(of:session.exportedURL){_,url in if session.quickExporting,let url{session.quickExporting=false;session.exportedURL=nil;Task{@MainActor in try? await Task.sleep(for:.milliseconds(600));session.shareURL=url}}}
-        .onChange(of:session.exportError){_,error in if session.quickExporting,let error{session.quickExporting=false;session.message=error;session.exportError=nil}}
-        .alert("La Grilla",isPresented:Binding(get:{session.message != nil},set:{if !$0{session.message=nil}})){
-            // U46: a message with a fix offers it as a button.
-            if let action=MessageAction.suggested(for:session.message ?? ""){Button(action.title){action.perform(in:session)}.accessibilityIdentifier("message.action")}
-            Button("OK"){session.message=nil}
-        }message:{Text(LocalizedStringKey(session.message ?? ""))}
-        // U16: a late route (Bluetooth, AirPlay, a measured delay over 60 ms) is named before recording.
-        .alert("Record over this route?",isPresented:$session.routeWarningPending){
-            Button("Record anyway"){session.recordAnyway()}.accessibilityIdentifier("route.record-anyway")
-            Button("Calibrate"){session.routeWarningPending=false;session.presentEditor(.settings)}
-            Button("Cancel",role:.cancel){session.routeWarningPending=false}
-        }message:{Text("\(Text(LocalizedStringKey(session.routeKind.title))) adds about \(session.routeLatencyDisplay.milliseconds) ms, so recorded hits may land late. Wired headphones or the speaker are better for recording.")}
-
+        }
     }
     /// Grid, Jam and Mixer replace each other with a short cross-fade and settle (no blur:
-    /// these are full screens and the transition must stay cheap).
+    /// these are full screens and the transition must stay cheap). Not clipped: the content
+    /// scrolls on under the floating bars.
     private var workspaceStage: some View {
         ZStack{
             workspace.id(session.tab)
                 .transition(Luz.uiTesting ? .identity:reduceMotion ? .opacity:.opacity.combined(with:.scale(scale:0.985)))
-        }.frame(maxWidth:.infinity,maxHeight:.infinity).clipped()
+        }.frame(maxWidth:.infinity,maxHeight:.infinity)
     }
     @ViewBuilder var workspace: some View {
         switch session.tab {
@@ -176,17 +219,11 @@ struct StudioView: View {
         default: GridView(session:session)
         }
     }
-    private var compactHeader:some View {HStack(spacing:4){
-        IconButton(symbol:"square.stack.3d.up",label:"Projects",color:.mint){session.sheet = .projects}.luzZoomSource(Session.Sheet.projects,in:sheetZoom)
-        Button{session.presentEditor(.settings)}label:{VStack(alignment:.leading,spacing:4){Text(session.displayProject.name).font(.headline).lineLimit(1);Text("\(Int(session.displayProject.bpm)) BPM · \(displayedKeyName)").font(.caption).foregroundStyle(Color.muted)}}.buttonStyle(StudioQuietButtonStyle()).frame(maxWidth:.infinity,alignment:.leading)
-        HStack(spacing:0){
-            IconButton(symbol:"arrow.uturn.backward",label:"Undo"){session.undo()}.disabled(!session.history.canUndo || session.recording || session.armed)
-            IconButton(symbol:"arrow.uturn.forward",label:"Redo"){session.redo()}.disabled(!session.history.canRedo || session.recording || session.armed)
-        }.contextMenu{historyMenu}
-        IconButton(symbol:"magnifyingglass",label:"Search actions"){session.sheet = .commands}.keyboardShortcut("k",modifiers:.command).accessibilityIdentifier("commands.open")
-        IconButton(symbol:"square.and.arrow.up",label:"Export"){session.finishTake();session.exportTake=nil;session.sheet = .export}.luzZoomSource(Session.Sheet.export,in:sheetZoom).accessibilityIdentifier("export.open")
-            .contextMenu{quickExportMenu}
-    }.padding(.horizontal,8).frame(minHeight:58).background(Color.panel)}
+    private var compactHeader:some View {HStack(spacing:8){
+        projectsButton
+        Button{session.presentEditor(.settings)}label:{VStack(alignment:.leading,spacing:4){Text(session.displayProject.name).font(.headline).lineLimit(1);Text("\(Int(session.displayProject.bpm)) BPM · \(displayedKeyName)").font(.caption).foregroundStyle(.secondary)}}.buttonStyle(StudioQuietButtonStyle()).frame(maxWidth:.infinity,alignment:.leading)
+        headerActions
+    }.padding(.horizontal,8).frame(minHeight:58)}
     /// 56 · Touch and hold Export: the common files go straight to the share sheet.
     @ViewBuilder private var quickExportMenu:some View {
         Button("Song as MIDI",systemImage:"pianokeys"){session.finishTake();session.quickExport(.midi)}
@@ -195,13 +232,20 @@ struct StudioView: View {
         Button("For Ableton and other DAWs",systemImage:"square.stack.3d.up"){session.finishTake();session.quickExport(.dawproject)}
         Button("More…",systemImage:"ellipsis"){session.finishTake();session.exportTake=nil;session.sheet = .export}
     }
-    private var compactSidebar:some View {VStack(spacing:4){
-        Button{session.togglePlay()}label:{Image(systemName:session.audio.playing ? "stop.fill":"play.fill").font(.title2.weight(.semibold)).contentTransition(.symbolEffect(.replace))}.buttonStyle(TransportKeyStyle(isOn:session.audio.playing,diameter:52)).accessibilityLabel(session.audio.playing ? "Stop":"Play")
-        HStack(spacing:0){IconButton(symbol:"backward.end.fill",label:"Return to start"){session.rewind()};IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record){session.record()}.disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)}
-        HStack(spacing:0){IconButton(symbol:"repeat",label:"Toggle loop",color:session.loop ? .mint:.muted){session.setLoop(enabled:!session.loop)}.disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1);Button{if session.performance.contextActive{session.sheet = .perform}}label:{CompactPosition(audio:session.audio,bpm:session.project.bpm).frame(minWidth:44,minHeight:44)}.accessibilityIdentifier("perform.transport").accessibilityValue(Text(verbatim:session.runtimeTraceReport))}
-        tab("square.grid.3x3","Grid",0);tab("square.grid.2x2","Jam",1);tab("slider.vertical.3","Mixer",2)
+    /// Landscape: the transport and tabs in a column of glass groups on the right.
+    private var compactSidebar:some View {VStack(spacing:8){
+        LuzPlayKey(playing:session.audio.playing,diameter:52){session.togglePlay()}
+        LuzGlassGroup{
+            IconButton(symbol:"backward.end.fill",label:"Return to start",onGlass:true){session.rewind()}
+            IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record,onGlass:true){session.record()}.disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
+        }
+        LuzGlassGroup{
+            IconButton(symbol:"repeat",label:"Toggle loop",color:session.loop ? .mint:.secondary,onGlass:true){session.setLoop(enabled:!session.loop)}.disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
+            Button{if session.performance.contextActive{session.sheet = .perform}}label:{CompactPosition(audio:session.audio,bpm:session.project.bpm).frame(minWidth:44,minHeight:44)}.buttonStyle(StudioQuietButtonStyle(plate:false)).accessibilityIdentifier("perform.transport").accessibilityValue(Text(verbatim:session.runtimeTraceReport))
+        }
+        StudioTabBar(session:session,puck:tabPuck,vertical:true)
         Spacer(minLength:0)
-    }.padding(.top,6).frame(width:104).background(Color.panel)}
+    }.padding(.top,6).padding(.horizontal,4).frame(width:104).frame(maxHeight:.infinity,alignment:.top)}
     @ViewBuilder private var historyMenu:some View {
         Button("Edit history",systemImage:"clock.arrow.circlepath"){session.sheet = .history}
         Button("Song versions",systemImage:"bookmark"){session.sheet = .versions}
@@ -214,41 +258,48 @@ struct StudioView: View {
         if session.saveError != nil { return .record }
         return session.saving || session.savedRevision != session.project.revision ? .muted : .mint
     }
+    /// The title and tempo float without a plate over the scroll edge effect; the actions are glass.
     var header: some View {
         HStack(spacing:8){
             if !oneHand{projectsButton}
-
             VStack(alignment:.leading,spacing:0){
                 HStack(spacing:6){
                     Text(session.displayProject.name).font(StudioTypography.title).tracking(-0.5).lineLimit(1)
-                    // Luz: a status symbol, not colour alone.
-                    // U26: the status opens a card with the time, Save now, going back and a copy.
-                    Button{saveCard=true}label:{
-                        Image(systemName:session.saveError != nil ? "exclamationmark.triangle.fill":session.saving || session.savedRevision != session.project.revision ? "circle.dotted":"checkmark.circle.fill")
-                            .font(StudioTypography.index).foregroundStyle(saveColor)
-                            .contentTransition(.symbolEffect(.replace))
-                            .luzConfirm(session.savedRevision)
-                            .frame(minWidth:28,minHeight:28).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(LocalizedStringKey(session.saveError != nil ? "Save failed":session.saving ? "Saving…":session.savedRevision==session.project.revision ? "Saved on this iPhone":"Unsaved changes"))
-                    .accessibilityHint(Text("Shows when the song was saved"))
-                    .accessibilityIdentifier("studio.save-status")
-                    .popover(isPresented:$saveCard){SaveCard(session:session).presentationCompactAdaptation(.popover)}
+                    saveStatus
                 }
-                Button{session.presentEditor(.settings)}label:{
-                    HStack(spacing:5){
-                        Text("\(Int(session.displayProject.bpm)) BPM").monospacedDigit().luzNumeric(session.displayProject.bpm).animation(Luz.Motion.snap,value:Int(session.displayProject.bpm)).accessibilityIdentifier("studio.tempo")
-                        Text("·").accessibilityHidden(true)
-                        Text(displayedKeyName)
-                        Image(systemName:"chevron.down").font(.system(.caption2, weight: .semibold)).accessibilityHidden(true)
-                    }.font(StudioTypography.detail).foregroundStyle(Color.muted).lineLimit(1)
-                        .frame(minHeight:44,alignment:.leading).contentShape(Rectangle())
-                }.buttonStyle(StudioQuietButtonStyle()).luzZoomSource(Session.Sheet.settings,in:sheetZoom)
+                tempoButton
             }.frame(maxWidth:.infinity,alignment:.leading)
             if !oneHand{headerActions}
         }.padding(.horizontal,12).padding(.top,density.space(8)).padding(.bottom,density.space(6))
     }
+    // Luz: a status symbol, not colour alone.
+    // U26: the status opens a card with the time, Save now, going back and a copy.
+    private var saveStatus:some View{
+        Button{saveCard=true}label:{
+            Image(systemName:session.saveError != nil ? "exclamationmark.triangle.fill":session.saving || session.savedRevision != session.project.revision ? "circle.dotted":"checkmark.circle.fill")
+                .font(StudioTypography.index).foregroundStyle(saveColor)
+                .contentTransition(.symbolEffect(.replace))
+                .luzConfirm(session.savedRevision)
+                .frame(minWidth:28,minHeight:28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(LocalizedStringKey(session.saveError != nil ? "Save failed":session.saving ? "Saving…":session.savedRevision==session.project.revision ? "Saved on this iPhone":"Unsaved changes"))
+        .accessibilityHint(Text("Shows when the song was saved"))
+        .accessibilityIdentifier("studio.save-status")
+        .popover(isPresented:$saveCard){SaveCard(session:session).presentationCompactAdaptation(.popover)}
+    }
+    private var tempoButton:some View{
+        Button{session.presentEditor(.settings)}label:{
+            HStack(spacing:5){
+                Text("\(Int(session.displayProject.bpm)) BPM").monospacedDigit().luzNumeric(session.displayProject.bpm).animation(Luz.Motion.snap,value:Int(session.displayProject.bpm)).accessibilityIdentifier("studio.tempo")
+                Text("·").accessibilityHidden(true)
+                Text(displayedKeyName)
+                Image(systemName:"chevron.down").font(.system(.caption2, weight: .semibold)).accessibilityHidden(true)
+            }.font(StudioTypography.detail).foregroundStyle(.secondary).lineLimit(1)
+                .frame(minHeight:44,alignment:.leading).contentShape(Rectangle())
+        }.buttonStyle(StudioQuietButtonStyle()).luzZoomSource(Session.Sheet.settings,in:sheetZoom)
+    }
+    /// The project mark stays a matte tile: it is the logo, not a control surface.
     private var projectsButton:some View{
         Button{session.sheet = .projects}label:{
             StudioMark().frame(width:44,height:44)
@@ -256,21 +307,28 @@ struct StudioView: View {
                 .overlay{RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous).strokeBorder(Color.outline.opacity(0.7),lineWidth:0.75)}
         }.buttonStyle(StudioQuietButtonStyle()).luzZoomSource(Session.Sheet.projects,in:sheetZoom).accessibilityLabel("Projects")
     }
-    @ViewBuilder private var headerActions:some View{
-        HStack(spacing:0){
-            IconButton(symbol:"arrow.uturn.backward",label:"Undo"){session.undo()}
-                .disabled(!session.history.canUndo || session.recording || session.armed).opacity(session.history.canUndo ? 1:0.3)
-            IconButton(symbol:"arrow.uturn.forward",label:"Redo"){session.redo()}
-                .disabled(!session.history.canRedo || session.recording || session.armed).opacity(session.history.canRedo ? 1:0.3)
-        }.background(Color.panel,in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous))
-            // U6 · U7: a long press on Undo/Redo opens the history and the song versions.
-            .contextMenu{historyMenu}
-        IconButton(symbol:"magnifyingglass",label:"Search actions"){session.sheet = .commands}
-            .keyboardShortcut("k",modifiers:.command).accessibilityIdentifier("commands.open")
-        IconButton(symbol:"square.and.arrow.up",label:"Export"){session.finishTake();session.exportTake=nil;session.sheet = .export}
-            .background(Color.raised,in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous)).luzZoomSource(Session.Sheet.export,in:sheetZoom).accessibilityIdentifier("export.open")
-            // 56 · Touch and hold Export: the common files go straight to the share sheet.
-            .contextMenu{quickExportMenu}
+    /// Undo/Redo and Search/Export: two glass capsules, a gap apart so they stay separate at rest.
+    private var headerActions:some View{
+        HStack(spacing:LuzGlass.gap){
+            LuzGlassGroup{
+                HStack(spacing:0){
+                    IconButton(symbol:"arrow.uturn.backward",label:"Undo",onGlass:true){session.undo()}
+                        .disabled(!session.history.canUndo || session.recording || session.armed).opacity(session.history.canUndo ? 1:0.3)
+                    IconButton(symbol:"arrow.uturn.forward",label:"Redo",onGlass:true){session.redo()}
+                        .disabled(!session.history.canRedo || session.recording || session.armed).opacity(session.history.canRedo ? 1:0.3)
+                }
+                // U6 · U7: a long press on Undo/Redo opens the history and the song versions.
+                .contextMenu{historyMenu}
+            }
+            LuzGlassGroup{
+                IconButton(symbol:"magnifyingglass",label:"Search actions",onGlass:true){session.sheet = .commands}
+                    .keyboardShortcut("k",modifiers:.command).accessibilityIdentifier("commands.open")
+                IconButton(symbol:"square.and.arrow.up",label:"Export",onGlass:true){session.finishTake();session.exportTake=nil;session.sheet = .export}
+                    .luzZoomSource(Session.Sheet.export,in:sheetZoom).accessibilityIdentifier("export.open")
+                    // 56 · Touch and hold Export: the common files go straight to the share sheet.
+                    .contextMenu{quickExportMenu}
+            }
+        }
     }
     /// U14 · In one-hand mode the projects, Undo/Redo, search and export buttons sit above the transport.
     private var oneHandBar:some View{
@@ -278,60 +336,148 @@ struct StudioView: View {
             projectsButton
             Spacer(minLength:0)
             headerActions
-        }.padding(.horizontal,12).padding(.top,8).accessibilityElement(children:.contain).accessibilityIdentifier("studio.one-hand-bar")
+        }.padding(.horizontal,4).accessibilityElement(children:.contain).accessibilityIdentifier("studio.one-hand-bar")
     }
+    /// The counter, Play and Rewind · Record · Loop: three glass shapes a gap apart.
     var transport: some View {
-        HStack(spacing:4){
-            Button{if session.performance.contextActive{session.sheet = .perform}}label:{TransportReadout(session:session)}
-                .buttonStyle(StudioQuietButtonStyle()).luzZoomSource(Session.Sheet.perform,in:sheetZoom).accessibilityIdentifier("perform.transport")
-                .accessibilityValue(Text(verbatim:session.runtimeTraceReport))
-            IconButton(symbol:"backward.end.fill",label:"Return to start",color:.muted){session.rewind()}
-            Button{session.togglePlay()}label:{
-                // Luz transport key: morphing symbol, press sink, gradient glow while playing.
-                Image(systemName:session.audio.playing ? "stop.fill":"play.fill")
-                    .font(.title2.weight(.semibold))
-                    .contentTransition(.symbolEffect(.replace))
-                    .offset(x:session.audio.playing ? 0:2)
-            }.buttonStyle(TransportKeyStyle(isOn:session.audio.playing)).accessibilityLabel(LocalizedStringKey(session.audio.playing ? "Stop":"Play"))
-            IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record){session.tab=1;session.record()}.luzBreathe(session.armed)
-                .background(session.recording || session.armed ? Color.record.opacity(0.16):Color.clear,in:Circle())
-                .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
-            IconButton(symbol:"repeat",label:"Toggle loop",color:.muted,isOn:session.loop){session.setLoop(enabled:!session.loop)}
-                .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
-        }.padding(.horizontal,12).padding(.top,density.space(10)).padding(.bottom,density.space(8))
+        HStack(spacing:LuzGlass.gap){
+            LuzGlassGroup{
+                Button{if session.performance.contextActive{session.sheet = .perform}}label:{TransportReadout(session:session).padding(.leading,18).padding(.trailing,10)}
+                    .buttonStyle(StudioQuietButtonStyle(plate:false)).luzZoomSource(Session.Sheet.perform,in:sheetZoom).accessibilityIdentifier("perform.transport")
+                    .accessibilityValue(Text(verbatim:session.runtimeTraceReport))
+            }
+            LuzPlayKey(playing:session.audio.playing){session.togglePlay()}
+            LuzGlassGroup{
+                IconButton(symbol:"backward.end.fill",label:"Return to start",color:.secondary,onGlass:true){session.rewind()}
+                IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record,onGlass:true){session.tab=1;session.record()}.luzBreathe(session.armed)
+                    .background(session.recording || session.armed ? Color.record.opacity(0.16):Color.clear,in:Circle())
+                    .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
+                IconButton(symbol:"repeat",label:"Toggle loop",color:.secondary,isOn:session.loop,onGlass:true){session.setLoop(enabled:!session.loop)}
+                    .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
+            }
+        }.padding(.top,density.space(4))
     }
-    private var console: some View {
-        VStack(spacing:0){
+    /// The console: one-hand bar, quick bar, transport and tabs, each floating on its own glass.
+    private var dock: some View {
+        VStack(spacing:8){
             if oneHand{oneHandBar}
+            QuickBar(session:session).disabled(recordLocked)
             transport
-            Rectangle().fill(Color.outline.opacity(0.65)).frame(height:0.5).padding(.horizontal,12).accessibilityHidden(true)
-            HStack(spacing:4){tab("square.grid.3x3","Grid",0);tab("square.grid.2x2","Jam",1);tab("slider.vertical.3","Mixer",2)}
-                .padding(density.space(6))
-        }.modifier(StudioNavigationSurface(solid:session.tab == 1)).padding(.horizontal,8).padding(.top,6).padding(.bottom,4)
+            StudioTabBar(session:session,puck:tabPuck)
+        }.padding(.horizontal,8).padding(.top,6).padding(.bottom,4)
     }
-    func tab(_ symbol:String,_ label:LocalizedStringKey,_ index:Int)->some View {
-        let selected=session.tab == index
-        return Button{
-            guard session.tab != index else{return}
-            withAnimation(reduceMotion ? nil:Luz.Motion.snap){session.tab=index}
-            Luz.Haptics.selection()
-        }label:{
-            HStack(spacing:7){
-                Image(systemName:symbol).font(StudioTypography.icon).accessibilityHidden(true)
-                    .symbolVariant(selected ? .fill:.none)
+}
+
+/// 58-LG · The floating bars of the shell: hierarchical text over glass and the scroll edge
+/// effect; over Jam the chrome is solid, so an ink backdrop keeps the pads from showing through.
+private struct StudioChrome: ViewModifier {
+    let solid: Bool
+    let edge: Edge.Set
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(.primary)
+            .environment(\.luzSolidChrome, solid)
+            .background { if solid { Color.ink.ignoresSafeArea(edges: edge) } }
+    }
+}
+
+/// Grid, Jam and Mixer on one glass capsule (plan §4.1: our own bar, built from real glass). The
+/// puck is a fill that slides to the chosen tab. Dragging along the bar, it follows the finger,
+/// stretches toward it and settles where the finger lifts (58-LG §3а).
+private struct StudioTabBar: View {
+    @Bindable var session: Session
+    let puck: Namespace.ID
+    var vertical = false
+    @Environment(\.studioDensity) private var density
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var drag: CGFloat = 0
+    @State private var stretch = LuzStretch.rest
+    @State private var length: CGFloat = 0
+    /// Nil until a drag's first move picks its axis.
+    @State private var sliding: Bool?
+    /// True during a slide and just after, so the release does not also tap a tab.
+    @State private var slid = false
+    private let tabs: [(symbol: String, label: LocalizedStringKey)] = [
+        ("square.grid.3x3", "Grid"), ("square.grid.2x2", "Jam"), ("slider.vertical.3", "Mixer")
+    ]
+
+    var body: some View {
+        stack
+            .padding(4)
+            .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width in length = width }
+            .luzGlass(in: LuzGlass.dock, interactive: true)
+            .simultaneousGesture(slide, including: vertical ? .subviews : .all)
+    }
+
+    @ViewBuilder private var stack: some View {
+        if vertical { VStack(spacing: 4) { buttons } } else { HStack(spacing: 4) { buttons } }
+    }
+
+    private var buttons: some View {
+        ForEach(tabs.indices, id: \.self) { index in tab(index) }
+    }
+
+    private func tab(_ index: Int) -> some View {
+        let selected = session.tab == index
+        return Button { select(index) } label: {
+            HStack(spacing: 7) {
+                Image(systemName: tabs[index].symbol).font(StudioTypography.icon).accessibilityHidden(true)
+                    .symbolVariant(selected ? .fill : .none)
                     .contentTransition(.symbolEffect(.replace))
-                Text(label).font(StudioTypography.label)
-            }.foregroundStyle(selected ? Color.studioText:Color.muted)
-                .frame(maxWidth:.infinity,minHeight:density.height)
-                .background{
-                    // Luz: one puck slides to the selected tab.
-                    if selected{
-                        Capsule(style:.continuous).fill(Color.raised)
-                            .overlay(alignment:.bottom){Capsule().fill(Color.mint).frame(width:16,height:2).padding(.bottom,3)}
-                            .matchedGeometryEffect(id:"tab",in:tabPuck)
-                    }
-                }
-        }.buttonStyle(StudioQuietButtonStyle()).accessibilityAddTraits(selected ? .isSelected:[])
+                Text(tabs[index].label).font(StudioTypography.label)
+            }
+            .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .frame(maxWidth: .infinity, minHeight: density.height)
+            .background { if selected { puckView } }
+        }
+        .buttonStyle(StudioQuietButtonStyle(plate: false, swell: selected))
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// Luz: one puck slides to the selected tab, a light fill with a lime stroke.
+    private var puckView: some View {
+        Capsule(style: .continuous).fill(Color.studioText.opacity(0.12))
+            .overlay(alignment: .bottom) { Capsule().fill(Color.mint).frame(width: 16, height: 2).padding(.bottom, 3) }
+            .luzStretch(stretch)
+            .offset(x: drag)
+            .matchedGeometryEffect(id: "tab", in: puck)
+    }
+
+    private func select(_ index: Int) {
+        guard !slid, session.tab != index else { return }
+        withAnimation(Luz.Motion.glass(Luz.Motion.glassSlide, reduceMotion: reduceMotion)) { session.tab = index }
+        Luz.Haptics.selection()
+    }
+
+    private var slide: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in slideChanged(value) }
+            .onEnded { value in slideEnded(value) }
+    }
+
+    private func slideChanged(_ value: DragGesture.Value) {
+        if sliding == nil { sliding = abs(value.translation.width) > abs(value.translation.height) }
+        guard sliding == true, length > 0 else { return }
+        slid = true
+        guard !reduceMotion else { return }
+        let segment = length / CGFloat(tabs.count)
+        let current = CGFloat(session.tab)
+        let reach = min((CGFloat(tabs.count) - 1 - current) * segment, max(-current * segment, value.translation.width))
+        let lag = LuzStretch.lag(velocity: value.velocity.width)
+        withAnimation(Luz.Motion.drag) { drag = reach; stretch = LuzStretch(lag: lag, size: segment) }
+    }
+
+    private func slideEnded(_ value: DragGesture.Value) {
+        let wasSliding = sliding == true
+        sliding = nil
+        guard wasSliding, length > 0 else { return }
+        let index = min(tabs.count - 1, max(0, Int(value.location.x / (length / CGFloat(tabs.count)))))
+        withAnimation(Luz.Motion.glass(Luz.Motion.glassSettle, reduceMotion: reduceMotion)) { drag = 0; stretch = .rest }
+        if index != session.tab {
+            withAnimation(Luz.Motion.glass(Luz.Motion.glassSlide, reduceMotion: reduceMotion)) { session.tab = index }
+            Luz.Haptics.selection()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { slid = false }
     }
 }
 
@@ -351,42 +497,51 @@ private struct TransportReadout: View {
                     .font(StudioTypography.readout).tracking(-1).monospacedDigit()
                 HStack(spacing:2){
                     ForEach(0..<4,id:\.self){beat in
-                        Capsule().fill(session.audio.playing && Int(session.audio.tick)%barTicks/ppq == beat ? (session.armed || session.recording ? Color.record:Color.mint):Color.lifted)
+                        Capsule().fill(session.audio.playing && Int(session.audio.tick)%barTicks/ppq == beat ? (session.armed || session.recording ? Color.record:Color.mint):Color.studioText.opacity(0.18))
                             .frame(width:4,height:beat == 0 ? 14:10)
                     }
                 }.accessibilityHidden(true)
             }
             Text(transportStatus).font(StudioTypography.detail)
-                .foregroundStyle(session.recording || session.armed ? Color.record:Color.muted).lineLimit(1)
+                .foregroundStyle(session.recording || session.armed ? AnyShapeStyle(Color.record):AnyShapeStyle(.secondary)).lineLimit(1)
         }.frame(maxWidth:.infinity,minHeight:52,alignment:.leading)
     }
 }
 
-/// Bar:beat for the landscape sidebar, isolated from the shell body.
-/// U21 · U23 · Play, stop and undo without closing an editor sheet.
+/// U21 · U23 · Play, stop and undo without closing an editor sheet. 58-LG: it floats in the
+/// sheet's safeAreaBar without a plate; Undo/Redo share a glass capsule, Play is the lime action.
 struct SheetMiniTransport: View {
     @Bindable var session: Session
     var body: some View {
-        HStack(spacing: 4) {
-            IconButton(symbol: "arrow.uturn.backward", label: "Undo") { session.undo() }
-                .disabled(!session.history.canUndo || session.recording || session.armed).accessibilityIdentifier("sheet.undo")
-            IconButton(symbol: "arrow.uturn.forward", label: "Redo") { session.redo() }
-                .disabled(!session.history.canRedo || session.recording || session.armed).accessibilityIdentifier("sheet.redo")
-            Spacer(minLength: 4)
-            CompactPosition(audio: session.audio, bpm: session.project.bpm).foregroundStyle(Color.muted)
-            Button { session.togglePlay() } label: {
-                Image(systemName: session.audio.playing ? "stop.fill" : "play.fill").font(.headline).contentTransition(.symbolEffect(.replace))
-                    .frame(width: 52, height: 44)
+        HStack(spacing: LuzGlass.gap) {
+            LuzGlassGroup {
+                IconButton(symbol: "arrow.uturn.backward", label: "Undo", onGlass: true) { session.undo() }
+                    .disabled(!session.history.canUndo || session.recording || session.armed).accessibilityIdentifier("sheet.undo")
+                IconButton(symbol: "arrow.uturn.forward", label: "Redo", onGlass: true) { session.redo() }
+                    .disabled(!session.history.canRedo || session.recording || session.armed).accessibilityIdentifier("sheet.redo")
             }
-            .buttonStyle(StudioActionStyle(color: .mint, prominent: !session.audio.playing))
-            .disabled(session.harmonyPreview)
-            .accessibilityLabel(LocalizedStringKey(session.audio.playing ? "Stop" : "Play"))
-            .accessibilityIdentifier("sheet.play")
+            Spacer(minLength: 4)
+            CompactPosition(audio: session.audio, bpm: session.project.bpm).foregroundStyle(.secondary)
+            playButton
         }
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .background(.bar)
+        .padding(.horizontal, 16).padding(.bottom, 8)
+    }
+
+    private var playButton: some View {
+        let playing = session.audio.playing
+        return Button { session.togglePlay() } label: {
+            Image(systemName: playing ? "stop.fill" : "play.fill").font(.headline).contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(playing ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.ink))
+                .frame(width: 44, height: 44)
+        }
+        .luzFloatingAction(prominent: !playing)
+        .buttonBorderShape(.circle)
+        .disabled(session.harmonyPreview)
+        .accessibilityLabel(LocalizedStringKey(playing ? "Stop" : "Play"))
+        .accessibilityIdentifier("sheet.play")
     }
 }
+/// Bar:beat for the landscape sidebar, isolated from the shell body.
 struct CompactPosition: View {
     let audio: AudioController
     var bpm: Double = 120

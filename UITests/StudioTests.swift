@@ -183,7 +183,10 @@ final class StudioTests: XCTestCase {
         waitForOrientation(app,landscape:true);app.buttons["Jam"].tap()
         let deadline=Date().addingTimeInterval(8)
         while Date()<deadline && (!app.buttons["Play"].isHittable || !app.buttons["Kick"].isHittable){Thread.sleep(forTimeInterval:0.1)}
-        XCTAssertTrue(app.buttons["Play"].isHittable);XCTAssertTrue(app.buttons["Kick"].isHittable);app.buttons["Kick"].tap()
+        XCTAssertTrue(app.buttons["Play"].isHittable);XCTAssertTrue(app.buttons["Kick"].isHittable)
+        // 58-LG: the transport column is a trailing safeAreaBar, beside the pads and never over them.
+        XCTAssertGreaterThanOrEqual(app.buttons["Play"].frame.minX,app.buttons["Kick"].frame.maxX,"The landscape column sits right of the pads")
+        XCTAssertTrue(app.buttons["Grid"].isHittable);app.buttons["Kick"].tap()
         let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png");shot.name="OriginalVision-qa-landscape-jam";shot.lifetime = .keepAlways;add(shot)
         app.buttons["Play"].tap();XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout:5));app.buttons["Stop"].tap()
     }

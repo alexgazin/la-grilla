@@ -122,7 +122,7 @@ clear_glass=re.compile(r'Glass\.clear|\.glass\(\s*\.clear|glassEffect\(\s*\.clea
 partial_detent=re.compile(r'presentationDetents\(\s*\[[^\]]*(?:\.medium|\.height\(|\.fraction\()')
 # Files groups B and C of 58-LG still migrate. Each entry is skipped while it still violates its rule;
 # once it no longer does, the audit asks for the entry to be removed.
-pending_glass={('StudioView.swift','presentationCornerRadius')}
+pending_glass=set()
 glass_issues=[];still_pending=set()
 for path in ui_paths:
     code=re.sub(r'//[^\n]*','',path.read_text())

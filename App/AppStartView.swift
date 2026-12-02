@@ -57,7 +57,7 @@ struct AppStartView: View {
                 Task { await session.startTour() }
             })
             .presentationDragIndicator(.visible)
-            .presentationBackground(Color.panel)
+            .luzSheet(.content)
         }
     }
 }
@@ -82,17 +82,16 @@ private struct LoadingSplashView: View {
             let compact = geometry.size.height < 430
             ZStack {
                 Color.ink.ignoresSafeArea()
-                splashGrid
-                    .frame(width: 280, height: 280)
-                    .position(x: geometry.size.width / 2, y: centerY)
                 VStack(spacing: 22) {
-                    SplashStudioMark(scanning: scanning, reduceMotion: reduceMotion)
+                    // The BrandMark artwork, as in the launch storyboard; the name below says it.
+                    Image("BrandMark").resizable().scaledToFit()
                         .frame(width: 96, height: 96)
+                        .accessibilityHidden(true)
                     Text(verbatim: "La Grilla")
                         .font(StudioTypography.display)
                         .foregroundStyle(Color.studioText)
                         .lineLimit(1).minimumScaleFactor(0.55)
-                        .frame(maxWidth: 280).background(Color.ink)
+                        .frame(maxWidth: 280)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("splash.brand")
                 }
@@ -128,20 +127,6 @@ private struct LoadingSplashView: View {
         .onDisappear { scanning = false }
     }
 
-    private var splashGrid: some View {
-        Canvas { context, size in
-            var path = Path()
-            for index in 0...6 {
-                let offset = CGFloat(index) * 40 + 20
-                path.move(to: CGPoint(x: offset, y: 0))
-                path.addLine(to: CGPoint(x: offset, y: size.height))
-                path.move(to: CGPoint(x: 0, y: offset))
-                path.addLine(to: CGPoint(x: size.width, y: offset))
-            }
-            context.stroke(path, with: .color(Color("LaunchGrid")), lineWidth: 0.5)
-        }.accessibilityHidden(true).allowsHitTesting(false)
-    }
-
     private var loadingActivity: some View {
         ZStack(alignment: .leading) {
             Capsule().fill(Color.outline.opacity(0.45))
@@ -173,30 +158,5 @@ private struct LoadingSplashView: View {
         let systemReduceMotion: Bool
         let qaReduceMotionOverride: Bool
         let largeType: Bool
-    }
-}
-
-private struct SplashStudioMark: View {
-    let scanning: Bool
-    let reduceMotion: Bool
-
-    var body: some View {
-        ZStack(alignment: .topLeading) {
-            Canvas { context, _ in
-                let rows: [[(CGFloat, CGFloat, Color)]] = [
-                    [(8, 28, .studioText), (47, 27, .studioText), (79, 11, .harmony)],
-                    [(12, 19, .studioText), (47, 13, .harmony), (64, 26, .studioText)],
-                    [(8, 28, .studioText), (47, 27, .studioText), (79, 11, .harmony)]
-                ]
-                for row in rows.indices {
-                    for (x, width, color) in rows[row] {
-                        context.fill(Path(CGRect(x: x, y: CGFloat(row) * 23 + 22, width: width, height: 8)), with: .color(color))
-                    }
-                }
-            }
-            Rectangle().fill(Color.mint).frame(width: 6, height: 80)
-                .offset(x: scanning && !reduceMotion ? 50 : 38, y: 8)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 1.6).repeatForever(autoreverses: true), value: scanning)
-        }.accessibilityHidden(true).allowsHitTesting(false)
     }
 }

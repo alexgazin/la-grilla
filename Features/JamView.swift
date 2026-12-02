@@ -28,6 +28,9 @@ struct JamView: View {
     @AppStorage("jam.lesson") private var lessonID = ""
     var body:some View{
         Group{if verticalSize == .compact{compactJam}else{GeometryReader{geometry in ScrollView(.vertical){regularJam(compact:geometry.size.height<500)}.scrollDisabled(!pressed.isEmpty)}.ignoresSafeArea(.keyboard)}}
+            // 58-LG: no glass and no blur on Jam (real-time rule). The shell's chrome turns solid
+            // here (luzSolidChrome) and the scroll edge effect under it is hidden.
+            .scrollEdgeEffectHidden(true,for:.all)
             .onChange(of:drumPattern?.id){_,_ in stepBar=0}
             .onChange(of:drumPattern?.length){_,length in stepBar=min(stepBar,max(0,(length ?? barTicks)/barTicks-1))}
             .onChange(of:scenePhase){_,phase in if phase != .active{pressed=[]}}
