@@ -48,6 +48,17 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
         return (words.dropLast().joined(separator: " "), last)
     }
 
+    /// 59 · The catalog instrument an instrument action ends up with in `project` (its id, or the
+    /// repair the resolver applies within what the track can play); nil for other actions.
+    public func instrumentEntry(in project: Project) -> InstrumentEntry? {
+        if let named = instrumentValue {
+            let role = SongActionResolver.track(named.track, in: project).map { project.tracks[$0].role }
+            let kit = role == .drums || InstrumentCatalog.entry(named.instrument)?.isKit == true
+            return InstrumentCatalog.repair(named.instrument, role: kit ? .drums : role)?.entry
+        }
+        return kind == "setKit" ? InstrumentCatalog.repair(value, role: .drums)?.entry : nil
+    }
+
     /// A short line for previews (English; the app localizes the verbs).
     public func describe(in project: Project) -> String {
         let partName = project.sections.indices.contains(part - 1) ? project.sections[part - 1].name : ""

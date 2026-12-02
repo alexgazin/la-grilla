@@ -129,8 +129,15 @@ struct AssistantView:View {
                 .transition(Luz.Transition.rise(reduceMotion))
         }
         AIResultPanel(session:session,request:claude.request,offline:offlineEdit,
-                      apply:{variant in applyClaude(variant)},listen:{variant in listenClaude(variant)})
+                      apply:{variant in applyClaude(variant)},listen:{variant in listenClaude(variant)},details:instrumentChips)
             .transition(Luz.Transition.rise(reduceMotion))
+    }
+    /// 59: "Instruments" in the edit's review: a chip per track whose instrument the edit chooses,
+    /// to swap or remove (BUILD59_DESIGN §6).
+    private var instrumentChips:AnyView? {
+        let actions=claude.editActions
+        guard actions.contains(where:\.isInstrument),let base=claude.request.preview?.baseRevision,base==session.project.revision else{return nil}
+        return AnyView(InstrumentChangeChips(session:session,source:session.project,actions:actions){edited in claude.revise(edited)})
     }
     /// The offline builder for a new song it can read, while Claude isn't connected.
     private var offlineBuilder:(()->Void)? {

@@ -92,6 +92,10 @@ struct InstrumentClaudeTests {
             #expect(skipped.count == 3, "theremin, a melodic kit and a value without a track: \(skipped)")
             #expect(SongActionResolver.instrumentRepairs(more, in: other) == ["Claude suggested “celesta”; there isn’t one, so it used Glockenspiel."])
             #expect(SongAction(kind: "setInstrument", value: "melody 2 sax tenor").instrumentValue?.track == "melody 2 sax")
+            // What each chip of the edit's review shows: the instrument the action ends up with.
+            #expect(actions.map { $0.instrumentEntry(in: project)?.id } == ["strings-ensemble", "trumpet", "kit-brushes", "upright-pizz"])
+            #expect(more[0].instrumentEntry(in: other)?.id == "kit-rock" && more[1].instrumentEntry(in: other)?.id == "glockenspiel")
+            #expect(SongAction(kind: "setTempo", amount: 90).instrumentEntry(in: other) == nil)
         }
     }
 

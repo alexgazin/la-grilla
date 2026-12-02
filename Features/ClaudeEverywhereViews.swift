@@ -99,6 +99,8 @@ struct AssistantClaudeHeader: View {
     private(set) var bars: ClosedRange<Int>?
     /// The changes of a mix preview, applied through the mixer.
     private(set) var mixActions: [SongAction] = []
+    /// The song actions of the bar edit on screen (its instrument chips edit them).
+    private(set) var editActions: [SongAction] = []
     /// The preview on screen came from Claude (not the rules on this iPhone).
     private(set) var answeredByClaude = false
     /// A request needed Claude and it isn't connected.
@@ -110,7 +112,7 @@ struct AssistantClaudeHeader: View {
 
     func reset() {
         request.reset()
-        bars = nil; mixActions = []; answeredByClaude = false; needsConnection = false; asked = nil
+        bars = nil; mixActions = []; editActions = []; answeredByClaude = false; needsConnection = false; asked = nil
     }
 
     /// Claude changes these bars of the song as the words say.
@@ -123,6 +125,7 @@ struct AssistantClaudeHeader: View {
             let outcome = try await ClaudeRunner.run(BarEditTask.self, input: input, settings: ClaudeSettings.load())
             self?.answeredByClaude = outcome.source != .offline
             let output = outcome.result.output
+            self?.editActions = output.actions
             return AssistantClaude.preview(output.project, rows: output.rows, explanation: outcome.result.explanation, source: outcome.source,
                                 usage: outcome.usage, repairs: outcome.result.repairs, base: project.revision)
         }
@@ -136,9 +139,22 @@ struct AssistantClaudeHeader: View {
         guard let outcome = try? ClaudeRunner.offline(BarEditTask.self, input: input) else { return false }
         answeredByClaude = false
         let output = outcome.result.output
+        editActions = output.actions
         request.show(AssistantClaude.preview(output.project, rows: output.rows, explanation: outcome.result.explanation, source: .offline,
                                   usage: nil, repairs: outcome.result.repairs, base: asked.project.revision))
         return true
+    }
+
+    /// 59 · The musician swapped or removed an instrument chip: the same edit with these actions,
+    /// worked out on this iPhone (no second request), keeping Claude's explanation and cost line.
+    func revise(_ actions: [SongAction]) {
+        guard let asked, let bars, let current = request.preview, !actions.isEmpty else { return }
+        let input = BarEditTask.Input(project: asked.project, bars: bars, text: asked.text, language: ClaudeRunner.language)
+        guard let result = try? BarEditTask.result(BarEditPlan(explanation: current.explanation, actions: actions), input: input) else { return }
+        editActions = result.output.actions
+        let variant = AIVariant(label: "A", candidate: result.output.project, rows: result.output.rows)
+        request.show(AIPreviewModel(title: current.title, explanation: current.explanation, costLine: current.costLine, repairs: result.repairs,
+                                    variants: [variant], baseRevision: current.baseRevision))
     }
 
     /// Mix words: the words this iPhone knows first (free); Claude for the rest and for "Try again".

@@ -305,6 +305,9 @@ struct AIResultPanel: View {
     /// 58-LG §3а: an apply that replaces the whole song (Restyle) slides to confirm, on its own row.
     /// VoiceOver and UI tests get one "ai.apply" button, so a single touch confirms there.
     var slideToApply = false
+    /// 59: more of the review inside the result card, under the change rows (the Assistant's
+    /// instrument chips).
+    var details: AnyView? = nil
     /// 58: the selected variant's lime fill slides to the chip chosen next (plan §3a).
     @Namespace private var chipPuck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -334,6 +337,7 @@ struct AIResultPanel: View {
             }
             if preview.variants.count > 1 { variantChips(preview) }
             changeRows(preview)
+            if let details { details }
             WordsRepairs(repairs: preview.repairs)
             Text(verbatim: preview.costLine).font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
         }
