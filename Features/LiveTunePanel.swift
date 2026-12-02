@@ -96,7 +96,7 @@ struct LiveTunePanel: View {
     }
 
     private var hearRow: some View {
-        Toggle(isOn: Binding(get: { tune?.onMonitor == true }, set: { value in change { settings in settings.onMonitor = value } })) {
+        Toggle(isOn: Binding(get: { tune?.onMonitor ?? true }, set: { value in change { settings in settings.onMonitor = value } })) {
             Text(VocalCopy.text("Hear with tuning"))
         }
         .frame(minHeight: 44)
@@ -119,12 +119,13 @@ struct LiveTunePanel: View {
         }
     }
 
-    /// One undoable edit of the track's tune. Turning it on starts natural-ish in the song's scale,
-    /// with "Hear with tuning" off.
+    /// One undoable edit of the track's tune. Turning it on starts natural-ish in the song's scale.
+    /// Live tune itself is off on a new track; once it is on, "Hear with tuning" defaults on
+    /// (manager decision, BUILD60.md §3 D1: `onMonitor` nil = true).
     private func change(_ edit: @escaping (inout LiveTuneSettings) -> Void) {
         session.edit { p in
             guard let index = p.audioTracks?.firstIndex(where: { track in track.id == trackID }) else { return }
-            var value = p.audioTracks![index].tune ?? LiveTuneSettings(enabled: true, scale: .song, speed: 0.5, onMonitor: false)
+            var value = p.audioTracks![index].tune ?? LiveTuneSettings(enabled: true, scale: .song, speed: 0.5)
             edit(&value)
             p.audioTracks![index].tune = value
             AudioTrackEditing.normalize(&p)

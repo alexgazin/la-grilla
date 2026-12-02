@@ -100,7 +100,7 @@ final class Build60VocalUITests: XCTestCase {
         if !any(app, "audio.mode.0").exists { tap("audio.how", in: app) }
         tap("audio.live-tune", in: app)
         XCTAssertTrue(eventually { (self.any(app, "audio.live-tune").value as? String) == "1" }, "Live tuning on")
-        XCTAssertEqual(any(app, "audio.live-tune.hear").value as? String, "0", "Hear with tuning starts off")
+        XCTAssertEqual(any(app, "audio.live-tune.hear").value as? String, "1", "Once tuning is on, Hear with tuning starts on (BUILD60.md §3)")
         XCTAssertTrue(eventually { (self.any(app, "audio.vocal.0").value as? String ?? "").hasPrefix("tuning") }, "The vocal studio row shows the tuning")
     }
 }
