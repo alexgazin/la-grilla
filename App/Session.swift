@@ -377,10 +377,11 @@ import Observation
         if let drumDraft{drumPlayback=try? drumDraft.candidate(for:project)}else{drumPlayback=nil}
         // 59: the song's catalog banks join from the cache or decode in the background (next bar).
         prepareInstruments(for:drumPlayback ?? project)
-        // 61 · P: karaoke and practice gains, on a copy (never in the song, its history or an export).
+        // 61 · P: karaoke and practice gains, on a copy (never in the song, its history or an export), and the loop practice plays.
         // 61 · U: plug-in tracks that are not live play their frozen or built-in sound (PluginInstrumentHost.swift).
         let playing=pluginPlayback(practiceOverlay.map{overlay in overlay.applied(to:drumPlayback ?? project)} ?? (drumPlayback ?? project))
-        audio.submit(playing,loop:loop,range:loopRange);audio.metronome(metronome);syncMIDI()
+        let practiceLoop=practiceOverlay?.loop.flatMap{range in range.upperBound<=playing.length ? range:nil}
+        audio.submit(playing,loop:practiceLoop != nil || loop,range:practiceLoop ?? loopRange);audio.metronome(metronome);syncMIDI()
         // 54: an undo can bring back a clip whose take was let go; load it again.
         if project.hasAudioTracks || !PluginInstrumentEditing.frozenAssets(project).isEmpty,audioTakesMissing,!loadingTakes{Task{await loadAudioTakes()}}
         if project.masterPlugins != nil || !audio.masterSignature.isEmpty{syncMasterPlugins()}
