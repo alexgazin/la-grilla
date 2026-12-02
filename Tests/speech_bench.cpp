@@ -136,7 +136,9 @@ int main(int argc, char **argv) {
         LGSpeechRequest request{};
         request.language = autoLanguage ? LG_SPEECH_AUTO : (f[1] == "ru" ? LG_SPEECH_RU : LG_SPEECH_EN);
         request.prompt = f[5].c_str();
-        request.audioCtx = 0;
+        // As the app: dictation with at least a 768-frame window, commands trimmed to the audio.
+        // GRILLA_SPEECH_AUDIO_CTX overrides it (-1 full 30 s window, N frames, 0 trimmed).
+        request.audioCtx = std::getenv("GRILLA_SPEECH_AUDIO_CTX") ? std::atoi(std::getenv("GRILLA_SPEECH_AUDIO_CTX")) : (f[2] == "dictation" ? 768 : 0);
         LGSpeechResult result{};
         double cpuStart = cpu();
         int length = lg_speech_transcribe(speech, pcm.data(), (int)pcm.size(), &request, text.data(), (int)text.size(), &result);

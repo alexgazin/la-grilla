@@ -28,7 +28,8 @@ enum { LG_SPEECH_AUTO = 0, LG_SPEECH_EN = 1, LG_SPEECH_RU = 2 };
 /// grammar: a GBNF grammar ("root ::= ...") that constrains decoding, or NULL for free text.
 /// noSpeechMax: above this no-speech probability the result is empty (0 = 0.6).
 /// logprobMin: below this mean token log-probability the result is empty (0 = -1.0).
-/// maxTokens: 0 = no limit. audioCtx: encoder frames (50 a second); 0 = trimmed to the audio, -1 = full 30 s.
+/// maxTokens: 0 = about six tokens a second of audio. audioCtx: encoder frames (50 a second); 0 = trimmed to the
+/// audio (at least 256), N = at least N (dictation uses 768), -1 = the full 30 s window.
 typedef struct {
     int32_t language;
     const char *prompt, *grammar;

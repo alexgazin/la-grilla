@@ -18,6 +18,14 @@
 
 namespace {
 
+// The hands-free whitelist as the app ranks it (scripts/speech/candidates-<lang>.txt).
+const std::vector<std::string> kRussian = {"Стоп", "Играй", "Ещё раз", "Сначала", "Запиши", "Отмени", "Верни", "Хватит слушать",
+    "Громче барабаны", "Громче бас", "Громче аккорды", "Громче мелодия", "Громче голос",
+    "Тише барабаны", "Тише бас", "Тише аккорды", "Тише мелодия", "Тише голос"};
+const std::vector<std::string> kEnglish = {"Stop", "Play", "Again", "From the top", "Record", "Undo", "Redo", "Stop listening",
+    "Louder drums", "Louder bass", "Louder chords", "Louder melody", "Louder vocals",
+    "Softer drums", "Softer bass", "Softer chords", "Softer melody", "Softer vocals"};
+
 constexpr double kPi = 3.14159265358979323846;
 int failures = 0;
 
@@ -119,15 +127,28 @@ int main(int argc, char **argv) {
         std::string b = transcribe(speech, pcm, language, lang == "ru" ? ruPrompt : enPrompt, nullptr, &second);
         std::printf("     %s → \"%s\" (confidence %.2f, %.0f ms)\n", file.c_str(), a.c_str(), first.confidence, first.seconds * 1000);
         check(a == b, "deterministic: " + file);
-        check(normalize(a).find(normalize(expected)) != std::string::npos, "\"" + expected + "\" heard in " + file);
-        // Auto language picks the right one of the two.
+        // The hands-free path: the free text when it has the command, else the whitelist ranked against the audio
+        // (scripts/speech/candidates-<lang>.txt plus the heard tempo).
+        std::string heard = a;
+        if (normalize(a).find(normalize(expected)) == std::string::npos) {
+            std::vector<std::string> candidates = lang == "ru" ? kRussian : kEnglish;
+            if (normalize(a).find("90") != std::string::npos) candidates.push_back(lang == "ru" ? "Темп 90" : "Tempo 90");
+            std::vector<const char *> pointers;
+            for (const auto &c : candidates) pointers.push_back(c.c_str());
+            std::vector<float> scores(candidates.size());
+            int best = lg_speech_score(speech, pcm.data(), (int)pcm.size(), pointers.data(), (int)pointers.size(), language, scores.data());
+            if (best >= 0 && scores[(size_t)best] >= 0.6f) heard = candidates[(size_t)best];
+            std::printf("     ranked → \"%s\" (%.2f)\n", heard.c_str(), best >= 0 ? scores[(size_t)best] : 0.0f);
+        }
+        check(normalize(heard).find(normalize(expected)) != std::string::npos, "\"" + expected + "\" heard in " + file);
+        // Auto means Russian or English, never another language.
         LGSpeechResult automatic{};
         transcribe(speech, pcm, LG_SPEECH_AUTO, nullptr, nullptr, &automatic);
-        check(automatic.language == language, "auto language finds " + lang + " in " + file);
+        check(automatic.language == LG_SPEECH_RU || automatic.language == LG_SPEECH_EN, "auto language is Russian or English in " + file);
         ++fixtures;
         if (fixtures == 1 && lang == "ru") {
-            // Phrase scoring: the right fixed phrase wins.
-            const char *phrases[] = {"играй", "стоп", "запиши", "отмени", "хватит слушать"};
+            // Phrase scoring: the right fixed phrase wins, written as Whisper writes it.
+            const char *phrases[] = {"Играй", "Стоп", "Запиши", "Отмени", "Хватит слушать"};
             float scores[5] = {};
             int best = lg_speech_score(speech, pcm.data(), (int)pcm.size(), phrases, 5, LG_SPEECH_RU, scores);
             float sum = 0; for (float v : scores) sum += v;

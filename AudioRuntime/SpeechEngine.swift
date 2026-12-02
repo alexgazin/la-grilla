@@ -71,6 +71,9 @@ import UIKit
     // MARK: Settings (Settings › Voice)
 
     static let languageKey = "speech.language", modelKey = "speech.model", seenKey = "speech.seen."
+    /// Dictation decodes with at least a 15 s encoder window (the speech gate: Russian WER 0.67 → 0.54 against the
+    /// trimmed window); commands keep the trimmed one for speed.
+    nonisolated static let dictationAudioContext: Int32 = 768
     var language: VoiceLanguage {
         get { VoiceLanguage(rawValue: UserDefaults.standard.string(forKey: Self.languageKey) ?? "") ?? .auto }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.languageKey) }
@@ -202,7 +205,7 @@ import UIKit
         let prompt = entry == .commands ? HandsFreeGrammar.prompt(language) : VoicePrompts.dictation(language)
         Task.detached { [recognizer = self.recognizer] in
             // Wait for an in-flight partial decode or the model load (both hold the recognizer's lock).
-            let result = recognizer.transcribe(audio, language: language, prompt: prompt, audioCtx: 0)
+            let result = recognizer.transcribe(audio, language: language, prompt: prompt, audioCtx: entry == .commands ? 0 : SpeechEngine.dictationAudioContext)
             await MainActor.run { self.deliver(result, entry: entry, loud: loud) }
         }
     }
@@ -300,6 +303,12 @@ import UIKit
         // Only when something was said: ranking always picks a phrase, so silence must never reach it.
         guard !result.failed, !result.text.isEmpty, HandsFreeGrammar.parse(result.text) == nil else { return result }
         let spoken = language == .auto ? result.language : language
+        // First the closest whitelisted spelling ("Икрай" → «Играй»), then the audio ranking.
+        if let near = HandsFreeGrammar.closest(result.text, language: spoken), near.similarity >= HandsFreeGrammar.closestSimilarity {
+            result.text = near.phrase
+            result.confidence = min(result.confidence, near.similarity)
+            return result
+        }
         guard spoken != .auto, let best = recognizer.score(audio, phrases: HandsFreeGrammar.candidates(spoken, heard: result.text), language: spoken),
               best.posterior >= 0.6 else { return result }
         result.text = best.phrase

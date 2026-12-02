@@ -197,6 +197,36 @@ public enum HandsFreeGrammar {
         return phrases
     }
 
+    /// The whitelisted phrase closest to a misheard free text by spelling ("Икрай" → «Играй», "Тем 140" →
+    /// «Темп 140», "Lighter drums" → "Louder drums") and the similarity 0…1 (1 − edit distance / length). The speech
+    /// gate found this first step, before ranking the audio, the most reliable fallback.
+    public static func closest(_ text: String, language: VoiceLanguage) -> (phrase: String, similarity: Double)? {
+        let heard = Array(VoiceText.normalize(text))
+        guard !heard.isEmpty, language != .auto else { return nil }
+        var best: (String, Double)?
+        for candidate in candidates(language, heard: text) {
+            let target = Array(VoiceText.normalize(candidate))
+            let similarity = 1 - Double(editDistance(heard, target)) / Double(max(heard.count, target.count, 1))
+            if similarity > (best?.1 ?? -1) { best = (candidate, similarity) }
+        }
+        return best.map { (phrase: $0.0, similarity: $0.1) }
+    }
+
+    /// The minimum similarity `closest` needs to count.
+    public static let closestSimilarity = 0.5
+
+    static func editDistance(_ a: [Character], _ b: [Character]) -> Int {
+        if a.isEmpty { return b.count }
+        if b.isEmpty { return a.count }
+        var previous = Array(0...b.count), current = previous
+        for i in 1...a.count {
+            current[0] = i
+            for j in 1...b.count { current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1)) }
+            swap(&previous, &current)
+        }
+        return previous[b.count]
+    }
+
     /// The decoder's vocabulary prompt for hands-free and the palette: the command words in both languages.
     public static func prompt(_ language: VoiceLanguage) -> String {
         switch language {

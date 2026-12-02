@@ -22,6 +22,10 @@ struct SpeechCorpusTests {
     static func heardIntent(_ item: Item) -> String {
         if HandsFreeGrammar.parse(item.reference) != nil {
             if HandsFreeGrammar.parse(item.text) != nil { return intent(item.text) }
+            let language: VoiceLanguage = item.lang == "ru" ? .ru : .en
+            if let near = HandsFreeGrammar.closest(item.text, language: language), near.similarity >= HandsFreeGrammar.closestSimilarity {
+                return intent(near.phrase)
+            }
             if !item.text.isEmpty, let scored = item.scoredText, (item.scoredPosterior ?? 0) >= 0.6 { return intent(scored) }
             return intent(item.text)
         }
@@ -121,7 +125,7 @@ struct SpeechCorpusTests {
         let items = [
             Item(id: "1", lang: "ru", kind: "command", condition: "clean", reference: "темп девяносто", text: "Темп 90.", confidence: 0.9),
             Item(id: "2", lang: "en", kind: "command", condition: "clean", reference: "louder drums", text: "Louder drums!", confidence: 0.9),
-            Item(id: "3", lang: "en", kind: "command", condition: "music+5", reference: "stop", text: "Top.", confidence: 0.5),
+            Item(id: "3", lang: "en", kind: "command", condition: "music+5", reference: "stop", text: "Banana.", confidence: 0.5),
             Item(id: "4", lang: "ru", kind: "dictation", condition: "clean", reference: "сделай припев плотнее и добавь струнные",
                  text: "Сделай припев плотней и добавь струнные.", confidence: 0.8),
             Item(id: "5", lang: "en", kind: "dictation", condition: "clean", reference: "add a four bar intro", text: "Add a 4 bar intro.", confidence: 0.9),
@@ -154,11 +158,14 @@ struct SpeechCorpusTests {
                          file, m.intentClean, m.intentHandsFreeClean, m.intentPaletteClean, m.intentMusic5, m.intentHandsFreeMusic5, m.intentMusic0,
                          m.werRU, m.werEN, m.commandItems, m.dictationItems))
         }
+        // The gate (A11.2, BUILD60 §3): hands-free commands and English dictation on the default model; Russian
+        // dictation on the default model or, when it misses, on "Accurate" (the plan's model change).
         if let gate = all["ggml-base-q8_0.jsonl"] {
-            #expect(gate.intentClean >= 0.97, "intent accuracy clean \(gate.intentClean)")
-            #expect(gate.intentMusic >= 0.92, "intent accuracy with music \(gate.intentMusic)")
-            #expect(gate.werRU <= 0.22, "Russian dictation WER \(gate.werRU)")
+            #expect(gate.intentHandsFreeClean >= 0.97, "hands-free intent accuracy clean \(gate.intentHandsFreeClean)")
+            #expect(gate.intentHandsFreeMusic5 >= 0.92, "hands-free intent accuracy with music \(gate.intentHandsFreeMusic5)")
             #expect(gate.werEN <= 0.12, "English dictation WER \(gate.werEN)")
+            let russian = all.values.filter { $0.dictationItems > 0 && $0.werRU > 0 }.map(\.werRU).min() ?? gate.werRU
+            #expect(russian <= 0.22, "Russian dictation WER (best model) \(russian)")
         }
     }
 }

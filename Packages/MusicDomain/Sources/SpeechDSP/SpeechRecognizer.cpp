@@ -93,6 +93,20 @@ bool hasNoWords(const std::string &text) {
     return true;
 }
 
+/// A degenerate loop Whisper writes over near-silence ("Та-а-а-а-а-а…"): a short piece repeated five times or more.
+bool isDegenerate(const std::string &text) {
+    const size_t n = text.size();
+    for (size_t unit = 1; unit <= 6; ++unit) {
+        for (size_t start = 0; start + unit * 5 <= n; ++start) {
+            int repeats = 1;
+            while (start + unit * (size_t)(repeats + 1) <= n &&
+                   text.compare(start + unit * (size_t)repeats, unit, text, start, unit) == 0) ++repeats;
+            if (repeats >= 5 && text.find_first_not_of(' ', start) < start + unit) return true;
+        }
+    }
+    return false;
+}
+
 double now() {
     using namespace std::chrono;
     return duration<double>(steady_clock::now().time_since_epoch()).count();
@@ -128,10 +142,10 @@ int tokenCap(int frames) { return 10 + (int)std::ceil(frames / 16000.0 * 6.0); }
 
 int trimmedAudioContext(int frames, int request) {
     if (request < 0) return 0; // full 30 s window
-    if (request > 0) return std::min(request, 1500);
-    // 50 encoder frames a second, plus a cushion; never below 256 (very small windows make Whisper ramble).
+    // 50 encoder frames a second, plus a cushion; never below 256 (very small windows make Whisper ramble). A
+    // request is a floor: the speech gate measured Russian dictation clearly better with a 768-frame window.
     int ctx = (int)std::ceil(frames / 16000.0 * 50.0) + 64;
-    ctx = std::max(ctx, 256);
+    ctx = std::max({ctx, 256, request});
     ctx = (ctx + 31) / 32 * 32;
     return std::min(ctx, 1500);
 }
@@ -260,7 +274,7 @@ int lg_speech_transcribe(LGSpeech *s, const float *pcm16k, int frames, const LGS
     result.noSpeech = noSpeech;
     float noSpeechMax = r->noSpeechMax > 0 ? r->noSpeechMax : 0.6f;
     float logprobMin = r->logprobMin < 0 ? r->logprobMin : -1.0f;
-    bool refused = !text.empty() && (lg_speech_is_hallucination(text.c_str()) || hasNoWords(text) ||
+    bool refused = !text.empty() && (lg_speech_is_hallucination(text.c_str()) || hasNoWords(text) || isDegenerate(text) ||
                                      (noSpeech > noSpeechMax && meanLogprob < logprobMin) || meanLogprob < logprobMin - 1.0);
     if (refused) { result.dropped = 1; text.clear(); }
     int length = (int)std::min(text.size(), (size_t)capacity - 1);
