@@ -53,7 +53,7 @@ jobs:
           c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -I Packages/MusicDomain/Sources/AudioDSP \
             -I Packages/MusicDomain/Sources/AudioDSP/include Tests/instrument_contract_test.cpp \
             Packages/MusicDomain/Sources/AudioDSP/GrillaKernel.cpp Packages/MusicDomain/Sources/AudioDSP/MIDIHub.cpp \
-            -o "$RUNNER_TEMP/instrument_contract"
+            Packages/MusicDomain/Sources/AudioDSP/StreamEngine.cpp -o "$RUNNER_TEMP/instrument_contract"
           "$RUNNER_TEMP/instrument_contract"
       - name: Build the packs (fetch → pack → delete sources, one pack at a time)
         env:

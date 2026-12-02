@@ -59,7 +59,9 @@
    "41": 6,
    "43": 7,
    "45": 8
-  }
+  },
+  "tune": 1200,
+  "tuneNote": "The SFZ tunes everything an octave down (global tune=-1200) and back up with tune_oncc at its default CC (63 of 127), which the pipeline does not read: +1200 plays the pads at their recorded pitch"
  },
  "core": {
   "layers": 3,

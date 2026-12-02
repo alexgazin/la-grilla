@@ -24,7 +24,7 @@
   "kits": 8,
   "textures": 10,
   "packOnly": 17,
-  "coreBytes": 40678144,
+  "coreBytes": 40677224,
   "previewBytes": 3217049,
   "ramBytes": 195191690
  },
@@ -5692,8 +5692,8 @@
    "zones": "core/kit-african.json",
    "bytes": 289215,
    "sha256": "a5d110a7acf7c5155eb59a1a742ed6eb9e8efeb0466a7d19e95f17c4b70c848a",
-   "zonesBytes": 19522,
-   "zonesSha256": "098d487181de53b412b18e820087a3e069bbb00db9aefcce81f5096276a1c3a1",
+   "zonesBytes": 19394,
+   "zonesSha256": "c6322fddcbbb702b8f14d8fa45adc410d1e88f9289021bb2635553eb9a88830b",
    "pcmSha256": "5c60edfe757a38454b46db6fe0c1c0268744e1b659b2d454094c68535ff0d0db",
    "ramBytes": 1462868,
    "rate": 32000,
@@ -5721,7 +5721,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "eded34a77cce13ab797bb739f0c7c4b13b658ce3a9dd58755fceb95575827e8c",
+   "recipeSha256": "ea8951efca10a398c7f363c48481900f2ef5b1a1d9f2761d3bce4cdbfdeec59d",
    "source": {
     "collection": "karoryfer-gogodze-1",
     "url": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-i",
@@ -5907,8 +5907,8 @@
    "zones": "core/kit-brushes.json",
    "bytes": 1543711,
    "sha256": "ac9040b316ca58fab403d51c9010553c0cd34cef22cf587682336315808c2e63",
-   "zonesBytes": 60580,
-   "zonesSha256": "d2ca05b5fc39763e863666f06f826a96c78eeb021a5001a5e618611f2269552b",
+   "zonesBytes": 60172,
+   "zonesSha256": "b8e1eae5c2e7e86e59fa9ff3122b0ce4270ad611e4285658f4616c473ffca945",
    "pcmSha256": "4009247a37bea76656828a92e9f5fadd9e3ae3ead2fa46ed26cd7599497ba5a4",
    "ramBytes": 7091366,
    "rate": 32000,
@@ -5936,7 +5936,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "27ec5b01dc5bd2cfe14b3a16dbfaa1aaec1089db4e217035ce66ce0d94328c3a",
+   "recipeSha256": "2569bcc55953ea07a9aeb01060c84c9dc64b401d2d265bc8bcb812e164b9f0ff",
    "source": {
     "collection": "karoryfer-swirly-drums",
     "url": "https://github.com/sfzinstruments/karoryfer.swirly-drums",
@@ -6471,8 +6471,8 @@
    "zones": "core/kit-cajon.json",
    "bytes": 230329,
    "sha256": "ee43c0c72aa0a9d1ce9f710bc3e3976806f2c2061785b7f2026709271cacb337",
-   "zonesBytes": 17291,
-   "zonesSha256": "c0f3d40adffeb9f3a76886fdf0cdcad51a690ef3f7941d47ab2902b9fc216dc2",
+   "zonesBytes": 17195,
+   "zonesSha256": "a319bbec0ffd3fcc1f4de43327fdf69d56a92c0d6e68c6d305ab3125e232cf0d",
    "pcmSha256": "84e99e02b46eac87f4b7aafc69cce8923435aaf64e528ee1041ec0199b72ae43",
    "ramBytes": 1140334,
    "rate": 32000,
@@ -6500,7 +6500,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "2ce6f5cfe3dbad04dc6e1ffdd53c67a96d15e52a57a1222868ef4b6124002480",
+   "recipeSha256": "ca609308f7dcf1148347c17b19fc4b3219eae87a9a85f880b0c2f6cfe02848c3",
    "source": {
     "collection": "karoryfer-gogodze-1",
     "url": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-i",
@@ -6945,8 +6945,8 @@
    "zones": "core/kit-lofi.json",
    "bytes": 809216,
    "sha256": "362c6666e9fb79de5e859aea18a14262c94cc5e923a6f15ac89a8967ab94524e",
-   "zonesBytes": 42133,
-   "zonesSha256": "43b3bd0aa8a39c09338a250fae9715eca7822857f1cb42e901f44f7114dac1c6",
+   "zonesBytes": 41845,
+   "zonesSha256": "0fac6a059eeea62853d18a485ee57485e5f85b9a582e5934ae9ace1b3b55741c",
    "pcmSha256": "47168091ac7fcb2e0687ec8ff497bfa259771236a6ebd5d3f8250665970bf703",
    "ramBytes": 4095792,
    "rate": 32000,
@@ -6974,7 +6974,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "d2dd67236910915474da35ae4de842fb460deb0fe27ab5648923c24f0ef465e4",
+   "recipeSha256": "9ec7e65254e609bb7b0b270c981623f5eefc59cd0cfb56010f3be739d4ea6c3f",
    "source": {
     "collection": "karoryfer-gogodze-2",
     "url": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii",

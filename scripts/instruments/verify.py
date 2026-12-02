@@ -157,6 +157,11 @@ def check_table(rid: str, recipe: dict, table: dict, f: Findings) -> None:
             f.fail(f"{rid}: pads {pads} differ from the labelled pads {labelled}")
         if recipe.get("chokeGroups") and not all(set(g) <= set(pads) for g in recipe["chokeGroups"]):
             f.fail(f"{rid}: choke group pads missing")
+        # 59: a pad plays at its recorded pitch. An SFZ that tunes a kit an octave down and back up
+        # with a controller (Karoryfer's tune=-1200 + tune_oncc) needs the recipe's "tune": 1200.
+        detuned = [z for z in notes if abs(z.get("tuneCents", 0)) > 100]
+        if detuned:
+            f.fail(f"{rid}: {len(detuned)} pads tuned {detuned[0]['tuneCents']:+.0f} cents (pads play at their recorded pitch)")
     else:
         lo, hi = recipe["range"]
         allowed = int(recipe.get("maxGap", allowed_distance(int(recipe["_core"].get("step", 3)))))
