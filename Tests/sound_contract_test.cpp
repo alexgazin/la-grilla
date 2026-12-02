@@ -1,6 +1,6 @@
-// 58 · Step 0: the frozen sound-realism API (lg_track_feel, lg_glue, lg_sample_create_v2).
-// All-zero feel and glue off must stay bit-identical to never calling them, invalid arguments
-// are refused, and an LGS2 bank (NULL until group A builds it) can always be released.
+// 58 · The sound-realism API (lg_track_feel, lg_glue, lg_sample_create_v2), frozen in step 0.
+// All-zero feel and glue off must stay bit-identical to never calling them, feel and glue on do
+// change the sound, invalid arguments are refused, and a valid LGS2 bank is built and released.
 #include "GrillaKernel.h"
 #include <algorithm>
 #include <array>
@@ -49,6 +49,8 @@ int main(){
     assert(same(base,run(clearFeel)));
     assert(same(base,run(glueOff)));
     assert(same(base,run(glueOnThenOff)));
+    assert(!same(base,run([](LGKernel*k){assert(lg_glue(k,1)==1);})));
+    assert(!same(base,run([](LGKernel*k){LGTrackFeel f{};f.velocityCurve=1.8f;f.loopReleaseSeconds=0.15f;std::array<LGTrackFeel,3> feel{{f,f,f}};assert(lg_track_feel(k,feel.data(),3)==1);})));
 
     // Validation.
     auto*k=lg_create(rate);assert(k);
@@ -78,7 +80,9 @@ int main(){
     const std::array<LGSampleZone2,2> unordered{{{72,127,0,0,1024,0},{60,127,0,1024,1024,0}}};
     assert(lg_sample_create_v2(32000,unordered.data(),2,pcm.data(),int32_t(pcm.size()),0)==nullptr);
     LGSampleBank*bank=lg_sample_create_v2(32000,zones.data(),3,pcm.data(),int32_t(pcm.size()),1);
+    assert(bank);
     lg_sample_release(bank);
-    std::puts("sound_contract_test: zero feel and glue off are bit-identical; the 58 API validates its arguments");
+    lg_sample_release(nullptr);
+    std::puts("sound_contract_test: zero feel and glue off are bit-identical, feel and glue on change the sound; the 58 API validates its arguments and builds LGS2 banks");
     return 0;
 }

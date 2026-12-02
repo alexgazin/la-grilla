@@ -16,14 +16,18 @@ LGSampleBank *lg_sample_create_with_release(int32_t rate,const LGSampleZone *zon
 // equal velocity split (soft → hard), mode 1 plays them in turn (round robin).
 LGSampleBank *lg_sample_create_layers(int32_t rate,const LGSampleZone *zones,int32_t zoneCount,const int16_t *pcm,int32_t frameCount,int32_t mode);
 // 58 · LGS2: a melodic bank with velocity layers and variants (recorded piano v2, steel guitar).
-// Zones are sorted strictly by (pitch, velocityTop, variant); velocityTop is 1…127 and the
-// distinct velocityTop values are the layers (the highest must be 127). A hit plays the first
+// Zones are sorted strictly by (pitch, velocityTop, variant): pitch 0…127, velocityTop 1…127, and
+// the variants of one (pitch, velocityTop) are 0, 1, 2… without gaps (at most 16). The distinct
+// velocityTop values are the layers (at most 8; the highest must be 127). A hit plays the first
 // layer whose velocityTop is not below its velocity, the nearest pitch within that layer (each
-// layer has its own nearest[128]) and variant = seed % that zone's variant count. offset, frames
-// and loopStart mean what they mean in LGSampleZone. Up to 384 zones and 8 000 000 frames; flags
-// bit 0 = rings out after note-off (as lg_sample_create_with_release), other bits must be 0.
-// The LGS1 path and its limits are unchanged. Returns NULL when invalid; release with
-// lg_sample_release. Step 0: a stub that always returns NULL (callers keep the LGS1 bank).
+// layer has its own nearest[128]; a tie takes the lower zone) and variant = seed % that zone's
+// variant count, where the seed is the per-hit seed of lg_track_feel (track identity, tick +
+// seedOrigin, pitch). offset, frames and loopStart mean what they mean in LGSampleZone (frames
+// 32…rate·8; a loop needs frames ≥ 1025 and loopStart ≤ frames − 1024). Up to 384 zones and
+// 8 000 000 frames; flags bit 0 = rings out after note-off (as lg_sample_create_with_release,
+// no loops then), other bits must be 0. The bank is copied; zone selection on the audio thread
+// reads fixed tables and never allocates. The LGS1 path and its limits are unchanged. Returns
+// NULL when invalid; release with lg_sample_release.
 typedef struct {int32_t pitch,velocityTop,variant,offset,frames,loopStart;} LGSampleZone2;
 LGSampleBank *lg_sample_create_v2(int32_t rate,const LGSampleZone2 *zones,int32_t count,const int16_t *pcm,int32_t frames,int32_t flags);
 void lg_sample_release(LGSampleBank *bank);
@@ -174,28 +178,45 @@ int lg_dynamics(LGKernel *k, const LGTrackDynamics *tracks, int count, int limit
 int lg_space(LGKernel *k, int space);
 // 58 · Per-track feel, index order following the project tracks (up to 8; tracks past `count`
 // are all zero). Every field 0 = the classic behaviour of that stage:
-// - releaseSeconds: exponential release of a sampled voice after note-off instead of the 8 ms
-//   fade (piano 0.6, guitars 0.25); voices in release are stolen first.
-// - sameNoteFadeMs: a repeat of the same pitch on the track fades the previous voice over this
-//   time (40); at most 2 voices per (track, pitch).
-// - velocityCurve: gain = (velocity/100)^γ · 100/127 (γ 1.8 for LGS1 and synths, 1.2 for LGS2);
-//   0 keeps the linear velocity/127.
-// - velocityTone: depth 0…1 of the per-voice low-pass that darkens soft notes.
-// - pitchCents, gainDB, toneSpread: per-hit spread ranges (±5 cents, ±1.5 dB, ±0.10 tone),
-//   seeded by (track identity, tick + seedOrigin, pitch); live notes without a tick use a
-//   per-track counter.
-// - loopReleaseSeconds: on the loop seam these voices release over this time instead of the
-//   3 ms silence() (0.15).
-// - seedOrigin: ticks added to the seed so a range export hears the same spread as the song.
+// - releaseSeconds (0…4): a sampled melodic voice keeps sounding after note-off and decays over
+//   this time (a smooth (1 + u)·e^−u curve: −6 dB 100 ms into a 0.6 s release, below −60 dB over
+//   its last 8 %, −66 dB where the voice stops) instead of the 8 ms fade (piano 0.6, guitars
+//   0.25). Banks that ring out are unchanged; a played-out one-shot zone ends its voice.
+//   Voices in release (or fading) are stolen first, the quietest of them.
+// - sameNoteFadeMs (0…500): a new hit of the same pitch (the same pad on a drum track) fades the
+//   previous voice over this time (40) and retires any older one: at most 2 voices per
+//   (track, pitch).
+// - velocityCurve (0…4): gain = (velocity/100)^γ · 100/127 (γ 1.8 for LGS1 and synths, 1.2 for
+//   LGS2), so velocity 100 is unchanged; 0 keeps the linear velocity/127.
+// - velocityTone (0…1): depth of the per-voice one-pole low-pass that darkens soft notes. Its
+//   cutoff sits 1 + 9·(velocity/127)² octaves above the note (above 120 Hz on pads); depth 1
+//   gives that, smaller depths move it up; velocity 127 is open. Built-in v3/v4 kit pads keep
+//   their own tone.
+// - pitchCents (0…50), gainDB (0…6), toneSpread (0…0.5): per-hit spread ranges (±5 cents,
+//   ±1.5 dB, ±0.10 of the tone cutoff), seeded by (identity, tick + seedOrigin, pitch); live
+//   notes without a tick use a per-track counter. The tone spread needs velocityTone > 0.
+// - loopReleaseSeconds (0…1): on the loop seam this track's voices release over this time
+//   instead of the 3 ms silence() (0.15).
+// - seedOrigin (≥ 0): ticks added to the seed so a range export hears the same spread as the song.
+// - identity: the stable track identity in the seed (0 = the track index); live and export pass
+//   the same value, so both hear the same spread.
 // count 0 or all-zero tracks leave the output bit-identical to never calling it. Control thread;
-// adopted at the next block. Returns 0 if invalid (non-finite or negative values, count > 8).
-// Step 0: a stub that validates and changes nothing.
+// adopted at the next block, at once for all tracks. Returns 0 if invalid (non-finite, negative
+// or out-of-range values, count > 8).
 typedef struct { float releaseSeconds, sameNoteFadeMs, velocityCurve, velocityTone,
-                 pitchCents, gainDB, toneSpread, loopReleaseSeconds; int32_t seedOrigin; } LGTrackFeel;
+                 pitchCents, gainDB, toneSpread, loopReleaseSeconds; int32_t seedOrigin; uint64_t identity; } LGTrackFeel;
 int lg_track_feel(LGKernel *k, const LGTrackFeel *tracks, int count);
-// 58 · Master glue compressor ahead of the limiter: 2:1, attack 20 ms, release 250 ms, about
-// 2 dB of reduction on the reference mix (never more than 4 dB). 0 (the default) leaves the
-// output bit-identical. Returns 0 if invalid. Step 0: a stub that validates and changes nothing.
+// 58 · Voices sounding at the end of the last rendered block on a track (0…7), or on all buses
+// for -1 (at most 64). A diagnostic for tests and the stress fixtures.
+int lg_voices(LGKernel *k, int track);
+// 58 · Master glue compressor on the mix bus, after the master EQ and ahead of the master fader
+// and the limiter (the metronome is not compressed): a stereo-linked RMS detector (attack 20 ms,
+// release 250 ms), 2:1 with a 6 dB soft knee against a threshold 3 dB under the mix's own slow
+// loudness (attack 0.4 s, release 3 s, never under −60 dBFS), at most 4 dB of reduction, no
+// make-up gain. The reduction follows the music rather than the song's level: about 2 dB off the
+// reference mix, a quiet song as much as a loud one. Turning it off releases the reduction over
+// 250 ms and then bypasses. 0 (the default) leaves the output bit-identical. Returns 0 if
+// invalid. A master-only stage: stems leave it off.
 int lg_glue(LGKernel *k, int enabled);
 // I32: offline voice treatment of a mono sound in place (control thread) — preset 1 Podcast,
 // 2 Vocal, 3 Warm: low cut and tone EQ, compressor, de-esser, peak kept under −1 dBFS.
