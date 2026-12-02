@@ -185,11 +185,13 @@ struct PublishTextView: View {
 
     private func copy(_ text: String) {
         guard !text.isEmpty else { return }
-        UIPasteboard.general.string = text
-        Luz.Haptics.success()
+        // The confirmation first: writing to the pasteboard can stall for a moment.
         copied = true
+        Luz.Haptics.success()
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(2))
+            await Task.yield()
+            UIPasteboard.general.string = text
+            try? await Task.sleep(for: .seconds(2.5))
             copied = false
         }
     }
