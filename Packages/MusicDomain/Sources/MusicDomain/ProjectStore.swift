@@ -353,7 +353,8 @@ public extension ProjectStore {
         } catch {try? FileManager.default.removeItem(at:staging);throw error}
     }
     func assetURL(_ record:AudioAssetRecord,projectID:UUID)throws->URL {
-        let url=package(projectID).appendingPathComponent(record.relativePath)
+        // 61: a stem is resolved in the stem library (or the package, when a portable copy brought it in).
+        let url=StemLibrary.resolve(record,packaged:package(projectID).appendingPathComponent(record.relativePath))
         let count=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize
         guard count==record.byteCount else{throw ExportError.invalidArchive}
         // 60: build-60 takes are checked by header and streamed digest, never read whole.
@@ -399,7 +400,9 @@ public extension ProjectStore {
         try ProjectArchive.writeFiles(files,to:url)
         return files.count
     }
-    func portable(_ project:Project,to url:URL)throws {
+    /// 61: stems stay out of portable copies unless `includeStems` (manager decision D3; the export switch).
+    func portable(_ source:Project,to url:URL,includeStems:Bool=false)throws {
+        let project=StemLibrary.portable(source,includeStems:includeStems)
         let entries=try PortableProject.documentEntries(project)
         var files:[(name:String,url:URL)]=[]
         for record in project.audioAssets ?? []{try Task.checkCancellation();files.append((record.relativePath,try assetURL(record,projectID:project.id)))}
@@ -441,6 +444,8 @@ public extension ProjectStore {
         let folder=package(copy.id)
         do {
             for record in source.audioAssets ?? []{
+                // 61: a stem in the library is shared by every song that plays it; nothing to copy.
+                if StemLibrary.isInLibrary(record){continue}
                 try Task.checkCancellation();let url=try assetURL(record,projectID:source.id)
                 // 60: build-60 takes are copied as files (up to 180 MB each), never read into memory.
                 if record.isAudio2{try writeAsset(from:url,record:record,projectID:copy.id)}else{try writeAsset(Data(contentsOf:url),record:record,projectID:copy.id)}

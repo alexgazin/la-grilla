@@ -280,6 +280,7 @@ struct SettingsView: View {
             Button("Clear temporary files"){clearTemporary()}.accessibilityIdentifier("settings.clear-temporary").disabled(session.exportInProgress)
             // 59: sound packs, the built-in sounds and the instrument cache (group D).
             LibraryStorageRows(session:session)
+            StemStorageRows() // 61 · T: the separation model, the songs' stems and the "ready" notice
         }header:{Text("Storage")}footer:{Text("You can remove packs and download them again. Songs don't change; they play light versions.")}
         Section("This project"){
             Button{session.sheet = .history}label:{Label("Edit history",systemImage:"clock.arrow.circlepath")}.accessibilityIdentifier("settings.history")

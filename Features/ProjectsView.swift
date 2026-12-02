@@ -60,6 +60,8 @@ struct ProjectsView: View {
             Text("Paste a remix link someone sent you.").font(.caption).foregroundStyle(Color.muted)
         }
         Button{showImport=true}label:{Label("Import project",systemImage:"square.and.arrow.down").font(.system(.subheadline,weight:.medium)).frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).tint(.mint).accessibilityIdentifier("project.import")
+        // 61 · T: a song file becomes a new song made of its stems (design §1.1).
+        Button{session.presentEditor(.stems)}label:{Label{Text(verbatim:StemsCopy.text("From a song…"))}icon:{Image(systemName:"waveform.badge.plus")}.frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).tint(.mint).accessibilityIdentifier("project.from-song")
         Button{guard !openingExample else{return};openingExample=true;Task{_ = await session.openExample();openingExample=false}}label:{Label("Open an example",systemImage:"music.note.list").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).tint(.mint).accessibilityIdentifier("project.example")
         if openingExample{LoadingSkeleton(rows: 2, caption: "Opening example…")}
         Button{mergeImport=true;showImport=true}label:{Label("Merge a co-author's copy",systemImage:"arrow.triangle.merge").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("project.merge-copy")

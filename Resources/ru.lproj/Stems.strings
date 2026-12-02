@@ -272,3 +272,23 @@
 
 /* §15.1 Song length (step 0: the 256-bar limit; the 38 key in Localizable.strings named 128 bars) */
 "A song can contain up to 16 sections and 256 bars. Remove or shorten a section first." = "Песня может содержать до 16 секций и 256 тактов. Сначала удалите или укоротите секцию.";
+
+/* Group T: the runner's honest states, the model's section, notes from a stem, export with stems */
+"%@ percent" = "%@ процентов";
+"Needs %@: %@ of stems and %@ to spare. %@ is free." = "Нужно %@: стемы %@ и запас %@. Свободно %@.";
+"Separating “%@” · %@%%" = "Разделяю «%@» · %@%%";
+"Separation didn't finish" = "Разделение не закончилось";
+"Stem separation isn't ready on this iPhone yet. The song waits in Recent." = "Разделение на стемы пока не готово на этом iPhone. Песня подождёт в «Недавних».";
+"The separation model can't be downloaded yet. The song waits in Recent." = "Модель разделения пока нельзя скачать. Песня подождёт в «Недавних».";
+"Start of the part" = "Начало отрезка";
+"Models" = "Модели";
+"Remove the model" = "Удалить модель";
+"Remove stems" = "Удалить стемы";
+"audio on the original device" = "звук на исходном устройстве";
+"Include stems" = "Включить стемы";
+"Stems from your import go into the file. Share it only if you have the rights to the song." = "Стемы из вашего импорта попадут в файл. Делитесь им, только если у вас есть права на песню.";
+"From which stem" = "Из какого стема";
+"What to find" = "Что получить";
+"Where" = "Где";
+"Nothing found in this part. Try another stem or part." = "В этой части ничего не нашлось. Попробуйте другой стем или часть.";
+"Only the first 5 minutes are analysed. Choose a part for the rest." = "Разбираются только первые 5 минут. Для остального выберите часть.";
