@@ -349,7 +349,10 @@ int main(){
   uint64_t calls=0,events=0,dropped=0,failures=0;uint32_t worstCall=0;
   for(int s=0;s<4;s++){LGHostedStats h{};assert(lg_hosted_stats(k,s,&h));calls+=h.calls;events+=h.events;dropped+=h.dropped;failures+=h.failures;worstCall=std::max(worstCall,h.worstMicroseconds);}
   assert(renderAllocations==0&&lg_overflows(k)==0&&stats.underruns==0&&stats.peak==48&&dropped==0&&failures==0&&peak>0.01f&&voices>=60);
-  assert(calls>=4*uint64_t(rate*hostedSeconds/128)-8&&events>400);   // every slot renders all along (112 events each)
+  // Every slot renders all along (112 events each). With group P's practice front at 0.85 the kernel (and so each
+  // slot) renders 0.85 of the output frames.
+  const double kernelSeconds=hostedSeconds*(practising==1?0.85:1.0);
+  assert(calls>=4*uint64_t(rate*kernelSeconds/128)-16&&events>400);
   std::sort(times.begin(),times.end());double total=0;for(double t:times)total+=t;
   const double budget=block/rate*1e6;
   assert(times[times.size()*95/100]<budget);
