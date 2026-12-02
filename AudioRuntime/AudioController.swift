@@ -783,6 +783,8 @@ private enum AudioRender {
     }
     func stopRenderAndFinalizePerformance(){engine?.stop();if let k=handle?.pointer{lg_perform_finalize_paused(k)};playing=false}
     func withKernel<T>(_ action:(OpaquePointer)->T)->T?{guard let pointer=handle?.pointer else{return nil};return action(pointer)}
+    /// 61 · J: the render front (`GrillaFront.h`) for the room's scheduled start and stop and "sound on host only".
+    func withRenderFront<T>(_ action:(OpaquePointer)->T)->T?{guard let front=handle?.front else{return nil};return action(front)}
     func beginPerformance(_ p:Project,section:MusicDomain.Section,token:Int,recording:Bool,replay:[LGPerformanceEvent]?=nil,duration:UInt64=0)throws->Int {
         guard let k=handle?.pointer else{throw MusicError.invalidProject};performanceEpoch+=1
         submittedNotes=nil;submit(p,loop:true,range:section.start..<section.start+section.length);metronome(false);seek(section.start)

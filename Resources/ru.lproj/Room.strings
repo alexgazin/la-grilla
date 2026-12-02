@@ -136,3 +136,16 @@
 "A room nearby" = "Комната рядом";
 "Write together on iPhones side by side, with no internet or accounts." = "Сочиняйте вместе на соседних iPhone — без интернета и аккаунтов.";
 "Name in rooms" = "Имя в комнате";
+
+/* Group J · честные сообщения, которых не было в таблицах дизайна: Wi-Fi, который разделяет устройства (кафе,
+   гостиницы), мягкий конфликт и слияние в общем виде, правка, которую комната не приняла, нечего отменять, сбой связи. */
+"Can't reach this room. Public Wi-Fi in cafés and hotels often keeps devices apart. Disconnect both devices from this Wi-Fi (keep Wi-Fi and Bluetooth on) to connect directly, or join one iPhone's Personal Hotspot." = "Не получается подключиться. Общий Wi-Fi в кафе и гостиницах часто не даёт устройствам видеть друг друга. Отключите оба устройства от этой сети (Wi-Fi и Bluetooth не выключайте), чтобы связаться напрямую, или подключитесь к режиму модема одного iPhone.";
+"Still no one? Public Wi-Fi in cafés and hotels often hides devices from each other. Disconnect both devices from this Wi-Fi (keep Wi-Fi and Bluetooth on), or join one iPhone's Personal Hotspot." = "Всё ещё никого? Общий Wi-Fi в кафе и гостиницах часто прячет устройства друг от друга. Отключите оба устройства от этой сети (Wi-Fi и Bluetooth не выключайте) или подключитесь к режиму модема одного iPhone.";
+"%@ changed this a moment earlier." = "%@ изменил(а) это чуть раньше.";
+"Bring mine back" = "Вернуть моё";
+"You're back in the room. Your %@ changes were added. %@ spots were changed by both: the room's version stays; yours is in Versions." = "Вы снова в комнате. Ваши правки добавлены: %@. Мест, которые меняли оба: %@ — осталась версия комнаты, ваша — в «Версиях».";
+"The room couldn't take your last edit. Your version is in Versions." = "Комната не смогла принять вашу последнюю правку. Ваша версия — в «Версиях».";
+"Nothing of yours to undo." = "Отменять из ваших правок нечего.";
+"The connection to the room failed." = "Связь с комнатой не установилась.";
+"%@ joined" = "%@ вошёл(ла)";
+"Room: %@" = "Комната: %@";

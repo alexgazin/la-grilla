@@ -304,6 +304,10 @@ struct SettingsView: View {
             }label:{Label("Suggest a song name",systemImage:"textformat.alt")}.accessibilityIdentifier("settings.names")
             Text("Hear and return to any recent edit, keep named versions of the song, or bring back deleted tracks, takes and clips.").font(.caption).foregroundStyle(.secondary)
         }
+        // 61 · J: the name the room shows (design §7), with the room's privacy line.
+        SwiftUI.Section{
+            TextField(RoomCopy.text("Musician"),text:Binding(get:{session.room.displayName},set:{value in session.room.displayName=String(value.prefix(40))})).accessibilityIdentifier("settings.room.name")
+        }header:{Text(verbatim:RoomCopy.text("Name in rooms"))}footer:{Text(verbatim:RoomCopy.text("Only this room: devices connect directly, with no internet or accounts. Only participants get the notes, edits and sounds. The connection is encrypted with a key from the code."))}
         Section("About La Grilla"){
             Button("Getting started"){session.sheet = .gettingStarted}.accessibilityIdentifier("settings.help")
             // U11: the demo song and the five-step tour, again.

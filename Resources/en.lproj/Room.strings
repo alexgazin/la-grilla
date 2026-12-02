@@ -136,3 +136,16 @@
 "A room nearby" = "A room nearby";
 "Write together on iPhones side by side, with no internet or accounts." = "Write together on iPhones side by side, with no internet or accounts.";
 "Name in rooms" = "Name in rooms";
+
+/* Group J · honest messages the design's tables did not word: Wi-Fi that keeps devices apart (cafés, hotels), a
+   generic soft conflict and merge, an edit the room could not take, nothing to undo, a connection that failed. */
+"Can't reach this room. Public Wi-Fi in cafés and hotels often keeps devices apart. Disconnect both devices from this Wi-Fi (keep Wi-Fi and Bluetooth on) to connect directly, or join one iPhone's Personal Hotspot." = "Can't reach this room. Public Wi-Fi in cafés and hotels often keeps devices apart. Disconnect both devices from this Wi-Fi (keep Wi-Fi and Bluetooth on) to connect directly, or join one iPhone's Personal Hotspot.";
+"Still no one? Public Wi-Fi in cafés and hotels often hides devices from each other. Disconnect both devices from this Wi-Fi (keep Wi-Fi and Bluetooth on), or join one iPhone's Personal Hotspot." = "Still no one? Public Wi-Fi in cafés and hotels often hides devices from each other. Disconnect both devices from this Wi-Fi (keep Wi-Fi and Bluetooth on), or join one iPhone's Personal Hotspot.";
+"%@ changed this a moment earlier." = "%@ changed this a moment earlier.";
+"Bring mine back" = "Bring mine back";
+"You're back in the room. Your %@ changes were added. %@ spots were changed by both: the room's version stays; yours is in Versions." = "You're back in the room. Your %@ changes were added. %@ spots were changed by both: the room's version stays; yours is in Versions.";
+"The room couldn't take your last edit. Your version is in Versions." = "The room couldn't take your last edit. Your version is in Versions.";
+"Nothing of yours to undo." = "Nothing of yours to undo.";
+"The connection to the room failed." = "The connection to the room failed.";
+"%@ joined" = "%@ joined";
+"Room: %@" = "Room: %@";
