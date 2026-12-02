@@ -308,7 +308,7 @@ struct VoiceWordsToggle: View {
 
     var body: some View {
         if !words.isEmpty {
-            Toggle(VocalText.t("Words under the notes"), isOn: Binding(get: { notes.contains { $0.syllable != nil } }, set: set))
+            Toggle(VocalText.t("Words under the notes"), isOn: Binding(get: { notes.contains { $0.syllable != nil } }, set: { on in set(on) }))
                 .tint(.mint).frame(minHeight: 44)
                 .accessibilityIdentifier("voice.words")
         }

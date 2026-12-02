@@ -265,7 +265,7 @@ struct InsertChainView: View {
     }
 
     private func knob(_ key: String, value: Double, range: ClosedRange<Double>, id: String, format: @escaping (Double) -> String, set: @escaping (Double) -> Void) -> some View {
-        LuzKnob(title: VocalCopy.key(key), value: Binding(get: { value }, set: set), range: range, defaultValue: value, format: format,
+        LuzKnob(title: VocalCopy.key(key), value: Binding(get: { value }, set: { newValue in set(newValue) }), range: range, defaultValue: value, format: format,
                 onEditingChanged: { editing in if !editing { session.mixerGesture = false } }, identifier: id)
     }
 
@@ -303,7 +303,7 @@ struct InsertChainView: View {
     private func sendSlider(_ title: String, value: Double, id: String, set: @escaping (Double) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack { Text(verbatim: title); Spacer(); Text(verbatim: VocalCopy.percent(value)).font(.body.monospacedDigit()).foregroundStyle(Color.muted) }
-            Slider(value: Binding(get: { value }, set: set), in: 0...1, onEditingChanged: { editing in if !editing { session.mixerGesture = false } })
+            Slider(value: Binding(get: { value }, set: { newValue in set(newValue) }), in: 0...1, onEditingChanged: { editing in if !editing { session.mixerGesture = false } })
                 .accessibilityLabel(Text(verbatim: title)).accessibilityValue(Text(verbatim: VocalCopy.percent(value))).accessibilityIdentifier(id)
         }
     }
