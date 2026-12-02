@@ -107,5 +107,7 @@
 	<false/>
 	<key>NSMotionUsageDescription</key>
 	<string>Use phone tilt to control the live filter or master volume when you enable it.</string>
+	<key>GrillaClaudeServerURL</key>
+	<string>https://claude-production-55eea526.up.railway.app</string>
 </dict>
 </plist>

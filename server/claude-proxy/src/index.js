@@ -18,11 +18,28 @@ function fail(status, type, message) {
   return reply(status, { type: "error", error: { type, message } });
 }
 
+// A tester's invite: messengers make https links tappable, not lagrilla:// ones. The page
+// only hands the code to the app; it never says whether the code is valid.
+function joinPage(code) {
+  const safe = /^[A-Za-z0-9_-]{4,64}$/.test(code) ? code : "";
+  const open = safe ? `lagrilla://claude?code=${safe}` : "";
+  const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La Grilla · Claude</title><style>body{margin:0;background:#0E0F12;color:#F3F5F0;font:17px -apple-system,system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+main{max-width:420px;padding:32px 20px}h1{font-size:24px;margin:0 0 12px}p{color:#B8BCB4;line-height:1.45}a.b{display:block;text-align:center;background:#D8F780;color:#0E0F12;text-decoration:none;font-weight:600;padding:16px;border-radius:14px;margin:24px 0}
+code{background:#1B1D22;padding:4px 8px;border-radius:6px;color:#F3F5F0}</style></head><body><main>
+<h1>Тестовый доступ к Claude</h1>
+${safe ? `<p>Нажмите кнопку на iPhone с установленной La Grilla — Claude включится без своего ключа.</p><a class="b" href="${open}">Открыть в La Grilla</a>
+<p>Если кнопка не сработала: Настройки › Claude › «Сервер La Grilla», код доступа <code>${safe}</code>.</p>` : `<p>В ссылке нет кода доступа. Попросите новую ссылку.</p>`}
+<p>Запросы идут через сервер La Grilla и не сохраняются. Звук и голос никогда не отправляются.</p></main></body></html>`;
+  return new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") return reply(200, { ok: true, key: Boolean(env.ANTHROPIC_API_KEY) });
+    if (request.method === "GET" && url.pathname === "/join") return joinPage(url.searchParams.get("code") || "");
     if (request.method !== "POST" || url.pathname !== "/v1/messages") return fail(404, "not_found_error", "POST /v1/messages");
 
     const codes = String(env.ACCESS_CODES || "").split(",").map((c) => c.trim()).filter(Boolean);

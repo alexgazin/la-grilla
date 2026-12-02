@@ -25,6 +25,10 @@ import MusicDomain
         let lastShown = UserDefaults.standard.string(forKey: "whatsNew.lastBuild")
         if !ProcessInfo.processInfo.arguments.contains("--uitesting"), WhatsNew.shouldShow(lastShownBuild: lastShown, currentBuild: build), session.sheet == nil { session.sheet = .whatsNew }
         UserDefaults.standard.set(build, forKey: "whatsNew.lastBuild")
+        // 59: UI tests that tried a tester link leave Claude as they found it.
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),ProcessInfo.processInfo.arguments.contains("--reset-claude-access"){
+            var claude=ClaudeSettings.load();claude.route = .direct;claude.accessCode="";claude.serverURL="";claude.save()
+        }
         // 58: UI tests open any sheet by name (`--sheet studioMix`) for the redesign screenshots.
         let launchArguments=ProcessInfo.processInfo.arguments
         if launchArguments.contains("--uitesting"),let index=launchArguments.firstIndex(of:"--sheet"),launchArguments.count>index+1,let sheet=Session.Sheet(rawValue:launchArguments[index+1]) {
@@ -69,6 +73,8 @@ import MusicDomain
             };if target.hasPrefix("voice"){session.sheet = .voice};if target.hasPrefix("assistant"){session.sheet = .assistant};if target.hasPrefix("harmony"){session.sheet = .harmony};if target=="settings"{session.sheet = .settings};if target=="jam"{session.tab=1};if target=="mixer"{session.tab=2};if target=="projects"{session.sheet = .projects};if target.hasPrefix("export"){session.exportPreset=target=="export-wav" ? "wav":target=="export-stems" ? "stems":"midi";session.sheet = .export}
         }
     }.onOpenURL{url in
+        // 59: a tester's access link turns Claude on through the La Grilla server.
+        if ClaudeSettings.acceptAccessLink(url){session.showToast(NSLocalizedString("Claude is on for this test", comment: "Claude test access"));return}
         // 54: a remix link (lagrilla://remix#… or the remix page) opens as a new project with credit.
         if url.scheme?.lowercased()==RemixLink.scheme || RemixLink.payload(from:url) != nil{Task{await session.openRemix(url)}}
         else{Task{await session.importProject(url)}}

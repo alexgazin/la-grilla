@@ -3614,3 +3614,7 @@
 "Notes already written stay as they are. Chords, hints, generators and Claude follow the scale." = "Написанные ноты не меняются. Аккорды, подсказки, генераторы и Claude держатся лада.";
 "Use it in Claude requests" = "Учитывать в запросах к Claude";
 "Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude." = "Никогда не отправляются: звук, название проекта, ваше имя, контакты и другие проекты. Отозвать разрешение можно в Настройках › Claude.";
+"Claude is on for this test" = "Claude включён для теста";
+"Test access is on: Claude works without your own key." = "Тестовый доступ включён: Claude работает без своего ключа.";
+"Server address (built in)" = "Адрес сервера (встроен)";
+"The server holds the Claude key and counts requests per code. Requests pass through it and are not stored." = "Ключ Claude хранится на сервере, он считает запросы по коду. Запросы проходят через сервер и не сохраняются.";

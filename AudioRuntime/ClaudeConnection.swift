@@ -30,6 +30,25 @@ struct ClaudeSettings: Sendable, Equatable {
                        serverURL: defaults.string(forKey: serverKey) ?? "",
                        accessCode: defaults.string(forKey: codeKey) ?? "")
     }
+    /// 59 · Test access: `lagrilla://claude?code=…` (or the server's /join page) turns on the
+    /// La Grilla server with that access code. The owner's Claude key stays on the server.
+    @discardableResult
+    static func acceptAccessLink(_ url: URL, defaults: UserDefaults = .standard) -> Bool {
+        guard url.scheme?.lowercased() == "lagrilla", url.host?.lowercased() == "claude",
+              let code = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "code" })?.value,
+              isAccessCode(code) else { return false }
+        var settings = load(defaults)
+        settings.route = .server
+        settings.accessCode = code
+        settings.serverURL = ""
+        settings.save(defaults)
+        return true
+    }
+
+    static func isAccessCode(_ code: String) -> Bool {
+        (4...64).contains(code.count) && code.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") }
+    }
+
     func save(_ defaults: UserDefaults = .standard) {
         defaults.set(route.rawValue, forKey: Self.routeKey)
         defaults.set(model.rawValue, forKey: Self.modelKey)
@@ -92,8 +111,15 @@ enum ClaudeTransport {
         }
     }
 
+    /// The test server built into this build (Info.plist `GrillaClaudeServerURL`), used when the
+    /// server field is empty.
+    static var defaultServer: String {
+        (Bundle.main.object(forInfoDictionaryKey: "GrillaClaudeServerURL") as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
     static func serverEndpoint(_ settings: ClaudeSettings) -> URL? {
         var text = settings.serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { text = defaultServer }
         guard !text.isEmpty else { return nil }
         if !text.hasPrefix("https://") { text = "https://" + text.replacingOccurrences(of: "http://", with: "") }
         if text.hasSuffix("/") { text.removeLast() }

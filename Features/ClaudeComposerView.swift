@@ -337,9 +337,13 @@ struct ClaudeSettingsSection: View {
                 }
                 Text("Kept only in this iPhone's Keychain: never in projects, exports or backups of the song.").font(.caption).foregroundStyle(.secondary)
             } else {
-                TextField("Server address (https://…)", text: $settings.serverURL).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).accessibilityIdentifier("ai.server")
+                if !settings.accessCode.isEmpty, settings.serverURL.isEmpty, !ClaudeTransport.defaultServer.isEmpty {
+                    Label("Test access is on: Claude works without your own key.", systemImage: "checkmark.seal")
+                        .font(.footnote).foregroundStyle(Color.mint).accessibilityIdentifier("ai.test-access")
+                }
+                TextField(ClaudeTransport.defaultServer.isEmpty ? "Server address (https://…)" : "Server address (built in)", text: $settings.serverURL).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL).accessibilityIdentifier("ai.server")
                 TextField("Access code", text: $settings.accessCode).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("ai.code")
-                Text("The server holds the Claude key and counts requests per code.").font(.caption).foregroundStyle(.secondary)
+                Text("The server holds the Claude key and counts requests per code. Requests pass through it and are not stored.").font(.caption).foregroundStyle(.secondary)
             }
             Picker("Model", selection: $settings.model) {
                 ForEach(ClaudeModelChoice.allCases) { model in
