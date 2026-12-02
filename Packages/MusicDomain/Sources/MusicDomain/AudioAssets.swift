@@ -56,3 +56,77 @@ public enum AssetIntegrity {
         guard foundFormat,foundData,cursor==bytes.count else{throw ExportError.invalidArchive}
     }
 }
+
+// MARK: - 60 · Build-60 takes on disk (architect A1.2; group V)
+
+public extension AssetIntegrity {
+    /// The SHA-256 of a file of any size, read in 1 MB pieces through the streaming digest
+    /// (`lg_sha256_begin/update/end`): a ten-minute stereo take is never read into memory at once.
+    static func sha256(fileAt url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        guard let state = lg_sha256_begin() else { throw ExportError.invalidArchive }
+        var finished = false
+        defer { if !finished { var discard = [CChar](repeating: 0, count: 65); _ = lg_sha256_end(state, &discard) } }
+        while true {
+            let chunk = try handle.read(upToCount: 1 << 20) ?? Data()
+            if chunk.isEmpty { break }
+            let ok = chunk.withUnsafeBytes { bytes in lg_sha256_update(state, bytes.baseAddress?.assumingMemoryBound(to: UInt8.self), Int32(chunk.count)) }
+            guard ok == 1 else { throw ExportError.invalidArchive }
+        }
+        var output = [CChar](repeating: 0, count: 65)
+        finished = true
+        guard lg_sha256_end(state, &output) == 1 else { throw ExportError.invalidArchive }
+        return String(decoding: output.prefix(64).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+
+    /// A stored take checked without reading it into memory: the size, the CAF header
+    /// (`lg_take_check`: rate, channels, sample format, frames against the record) and the streamed
+    /// SHA-256. Build-54/59 takes keep their exact in-memory check (`validate(_:record:)`).
+    static func validateFile(_ url: URL, record: AudioAssetRecord) throws {
+        try record.validate()
+        guard record.isAudio2 else { return try validate(Data(contentsOf: url), record: record) }
+        let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        guard size == record.byteCount else { throw ExportError.invalidArchive }
+        var info = LGTakeInfo()
+        guard lg_take_check(url.path, &info) == 1 else { throw ExportError.invalidArchive }
+        let channels = record.channels ?? 1
+        let pcm24 = (record.encoding ?? .float32) == .pcm24
+        guard Double(info.rate) == record.sampleRate, Int(info.channels) == channels,
+              pcm24 ? (info.bits == 24 && info.isFloat == 0) : (info.bits == 32 && info.isFloat == 1),
+              abs(Double(info.frames) / record.sampleRate - record.duration) < 0.1 else { throw ExportError.invalidArchive }
+        guard try sha256(fileAt: url) == record.sha256 else { throw ExportError.invalidArchive }
+    }
+}
+
+/// 60 · Room on the iPhone for recording (architect A1.2): a take may start only with its planned
+/// size plus 500 MB free, so the song, the system and the next save always have room.
+public enum TakeSpace {
+    /// Kept free beyond the planned take.
+    public static let reserveBytes: Int64 = 500_000_000
+    /// Bytes of an Int24 take: 3 bytes a sample per channel, plus the CAF header.
+    public static func bytes(seconds: Double, channels: Int, sampleRate: Double) -> Int64 {
+        guard seconds.isFinite, seconds > 0, sampleRate.isFinite, sampleRate > 0 else { return 0 }
+        return Int64((seconds * sampleRate).rounded(.up)) * Int64(max(1, min(2, channels))) * 3 + 4_096
+    }
+    /// True when a take of up to `seconds` can be recorded with `freeBytes` available.
+    public static func canRecord(seconds: Double, channels: Int, sampleRate: Double, freeBytes: Int64) -> Bool {
+        freeBytes - reserveBytes >= bytes(seconds: seconds, channels: channels, sampleRate: sampleRate)
+    }
+    /// Seconds of recording `freeBytes` allows (after the reserve), at most the 600 s a take may be:
+    /// "Room for 41 min of recording · 10 min stereo ≈ 173 MB".
+    public static func recordableSeconds(freeBytes: Int64, channels: Int, sampleRate: Double) -> Double {
+        let perSecond = Double(max(1, min(2, channels))) * 3 * sampleRate
+        guard perSecond > 0 else { return 0 }
+        return max(0, Double(freeBytes - reserveBytes - 4_096) / perSecond)
+    }
+    /// Bytes the volume holding `url` has free for important data (0 when the system cannot say).
+    public static func freeBytes(at url: URL) -> Int64 {
+        #if os(iOS) || os(macOS)
+        if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]),
+           let important = values.volumeAvailableCapacityForImportantUsage { return important }
+        #endif
+        if let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityKey]), let capacity = values.volumeAvailableCapacity { return Int64(capacity) }
+        return 0
+    }
+}

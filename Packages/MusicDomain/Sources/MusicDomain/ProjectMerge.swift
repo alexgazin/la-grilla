@@ -13,6 +13,9 @@ import Foundation
 /// Without a base, nothing is deleted and differing elements keep `mine`.
 /// 59: a recorded instrument or kit (`studioSound`) is an id and merges like a setting; a note's
 /// bends and vibrato travel with the note; the kit's own pads follow the pad samples.
+/// 60: an audio track both sides have merges its settings like a track (level, pan, mute, solo,
+/// name, colour, kind, input, chain, sends, live tune, double); its clips, comps, harmonies and
+/// recordings stay mine, as recordings always did. Every 60 field passes through.
 public enum ProjectMerge {
     public struct Report: Equatable, Sendable {
         public var conflicts = 0
@@ -87,8 +90,37 @@ public enum ProjectMerge {
         } }
         result.removeUnusedPatterns()
         result.performanceTakes = mine.performanceTakes
+        result.audioTracks = audioTracks(base: base?.audioTracks, mine: mine.audioTracks, theirs: theirs.audioTracks, &report)
+        if result.audioTracks != mine.audioTracks { AudioTrackEditing.normalize(&result) }
         try result.validate()
         return (result, report)
+    }
+
+    /// 60 · Mine, with the settings of each audio track their side also has merged three-way.
+    static func audioTracks(base: [AudioTrack]?, mine: [AudioTrack]?, theirs: [AudioTrack]?, _ report: inout Report) -> [AudioTrack]? {
+        guard let mine, let theirs else { return mine }
+        return mine.map { m in
+            guard let t = theirs.first(where: { $0.id == m.id }), t != m else { return m }
+            let o = base?.first { $0.id == m.id }
+            let original = o ?? m, two = o == nil
+            var track = m
+            track.gain = pick(original.gain, m.gain, t.gain, two, &report)
+            track.pan = pick(original.pan, m.pan, t.pan, two, &report)
+            track.mute = pick(original.mute, m.mute, t.mute, two, &report)
+            track.solo = pick(original.solo, m.solo, t.solo, two, &report)
+            track.name = pick(original.name, m.name, t.name, two, &report)
+            track.color = pick(original.color, m.color, t.color, two, &report)
+            track.kind = pick(original.kind, m.kind, t.kind, two, &report)
+            track.input = pick(original.input, m.input, t.input, two, &report)
+            track.inserts = pick(original.inserts, m.inserts, t.inserts, two, &report)
+            track.sends = pick(original.sends, m.sends, t.sends, two, &report)
+            track.tune = pick(original.tune, m.tune, t.tune, two, &report)
+            // A real double names one of my takes; theirs may not exist here.
+            let double = pick(original.double, m.double, t.double, two, &report)
+            if double?.take.map({ take in (m.takeGroups ?? []).contains { $0.take(take) != nil } }) ?? true { track.double = double }
+            if t.clips != original.clips || t.takeGroups != original.takeGroups || t.harmonies != original.harmonies { report.keptSounds += 1 }
+            return track
+        }
     }
 
     static func pick<T: Equatable>(_ base: T, _ mine: T, _ theirs: T, _ twoWay: Bool, _ report: inout Report) -> T {
