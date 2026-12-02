@@ -1,24 +1,69 @@
 name: DAW import — check
-# Build 60 (group H, architect A9). Skeleton from step 0: manual dispatch only, so it never runs on a
-# push until group H fills it in. The full job converts each golden song's MusicXML with a pinned
-# MuseScore 4 AppImage (checked by its sha256, QT_QPA_PLATFORM=offscreen; MuseScore is GPL-3 and only a
-# CI tool, never shipped) and compares the re-imported MIDI note and lyric counts with ours, and
-# checks every DAWproject export with `xmllint --schema` against the official XSD plus the archive
-# layout and audio references.
+# Build 60 (group H, architect A6 and A9). Manual dispatch only: it never runs on a push.
+# 1. The domain test `LyricAlignerTests/dawImportFixtures` writes a sung line with words and a harmony
+#    voice as MIDI and MusicXML, with what an importer must find (expect.json).
+# 2. `scripts/ci/daw_import_check.py` reads them as an importer does: MIDI tracks, the sung line's notes
+#    and lyric meta events, the harmony track, MusicXML `syllabic` (begin/middle/end/single) and <extend/>.
+# 3. With a MuseScore 4 AppImage pinned by its sha256 (input `mscore_url` and `mscore_sha256`;
+#    MuseScore is GPL-3 and only a CI tool, never shipped), the MusicXML is converted to MIDI offscreen
+#    and the re-imported note and lyric counts are compared with ours. Without both inputs this step is
+#    skipped. The DAWproject XSD check (`xmllint --schema`) lands with the integrator's export fixtures.
 on:
   workflow_dispatch:
+    inputs:
+      mscore_url:
+        description: MuseScore 4 AppImage URL (optional)
+        required: false
+        default: ''
+      mscore_sha256:
+        description: sha256 of that AppImage (required with the URL)
+        required: false
+        default: ''
 permissions:
   contents: read
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 jobs:
-  import:
+  exports:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the sung-line exports
+        run: |
+          set -o pipefail
+          cd Packages/MusicDomain
+          LG_DAW_EXPORT_DIR="$GITHUB_WORKSPACE/daw-import" swift test --filter 'LyricAlignerTests/dawImportFixtures' 2>&1 | tail -20
+          test -s "$GITHUB_WORKSPACE/daw-import/sung-line.mid"
+          test -s "$GITHUB_WORKSPACE/daw-import/sung-line.musicxml"
+      - name: Read them as an importer does
+        run: python3 scripts/ci/daw_import_check.py daw-import
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daw-import
+          path: daw-import
+  musescore:
+    needs: exports
+    if: ${{ inputs.mscore_url != '' && inputs.mscore_sha256 != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - name: Tools
+      - uses: actions/download-artifact@v4
+        with:
+          name: daw-import
+          path: daw-import
+      - name: MuseScore 4 (pinned by sha256)
+        env:
+          MSCORE_URL: ${{ inputs.mscore_url }}
+          MSCORE_SHA256: ${{ inputs.mscore_sha256 }}
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q libxml2-utils
-          xmllint --version
-      - name: Placeholder until group H lands
-        run: echo "DAW import checks arrive with group H (MuseScore 4 CLI, DAWproject XSD)."
+          sudo apt-get install -y -q libfuse2 libxml2-utils
+          curl -fsSL "$MSCORE_URL" -o mscore.AppImage
+          echo "$MSCORE_SHA256  mscore.AppImage" | sha256sum -c -
+          chmod +x mscore.AppImage
+      - name: Re-import through MuseScore
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python3 scripts/ci/daw_import_check.py daw-import --mscore ./mscore.AppImage
