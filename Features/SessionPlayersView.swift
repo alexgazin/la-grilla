@@ -204,7 +204,7 @@ struct PlayerCard: View {
             change { $0.setFillAmount(choice.amount, for: role) }
         })
         return VStack(alignment: .leading, spacing: 6) {
-            SmallHeading(text: PlayersText.string(title).uppercased())
+            SmallHeading(verbatim: PlayersText.string(title).uppercased())
             if typeSize.isAccessibilitySize {
                 Picker(PlayersText.string(title), selection: selection) {
                     ForEach(PlayerFillChoice.allCases, id: \.self) { choice in Text(PlayersText.key(choice.titleKey)).tag(choice) }
@@ -305,7 +305,7 @@ struct PlayerKitPieces: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            SmallHeading(text: PlayersText.string("Kit pieces").uppercased())
+            SmallHeading(verbatim: PlayersText.string("Kit pieces").uppercased())
             ChipFlow {
                 ForEach(KitPiece.allCases) { piece in chip(piece) }
             }
