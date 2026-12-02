@@ -16,22 +16,30 @@ public enum Compiler {
         let range = range ?? 0..<project.length
         var result: [CompiledNote] = []
         // 56: sections with a texture, bass style or calm/dense version render through BackingRender.
-        let shaped = project.sections.contains { !($0.backing?.isClassic ?? true) }
+        // 58: so does a song or part with a feel or a strum hand (strum, voicings, bass articulation).
+        let feelOn = project.feel != nil || project.sections.contains { $0.backing?.feel != nil || $0.backing?.strumHand != nil }
+        let shaped = project.sections.contains { !($0.backing?.isClassic ?? true) } || feelOn
         let bassIndex = project.tracks.firstIndex(where: {$0.role == .bass})
+        let bassFeel = feelOn ? bassIndex.map { BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: project.tracks[$0].id), bass808: BackingFeel.is808(project.tracks[$0])) } : nil
         for (index, track) in project.tracks.enumerated() where track.role != .bass {
+            let chordFeel = feelOn && track.role == .harmony ? BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: track.id), hasBass: bassIndex != nil) : nil
             for clip in track.clips where clip.muted != true {
                 guard let pattern = project.patterns.first(where: {$0.id == clip.patternID}), pattern.length > 0 else { continue }
+                let ordered = track.role == .harmony && shaped ? pattern.chords.sorted { $0.tick < $1.tick } : pattern.chords
+                // 58 · Р3: one voicing per chord of the pattern, the same on every pass of the loop.
+                let voiced = chordFeel == nil ? [] : VoiceLeading.voicings(ordered.map(\.chord))
                 for cycle in stride(from: -clip.offset, to: clip.length, by: pattern.length) {
                     if track.role == .harmony {
-                        let ordered = shaped ? pattern.chords.sorted { $0.tick < $1.tick } : pattern.chords
                         for (position, chord) in ordered.enumerated() {
                             let local = cycle + chord.tick; let start = max(0, local); let end = min(clip.length, local + chord.duration)
                             guard end > start else { continue }
                             if shaped {
-                                result += BackingRender.chordNotes(chord.chord, start: clip.start + start, end: clip.start + end, velocity: chord.velocity ?? 88, sections: project.sections, track: index, instrument: project.instrumentPitches)
+                                var feel = chordFeel
+                                if voiced.indices.contains(position) { feel?.voicing = voiced[position] }
+                                result += BackingRender.chordNotes(chord.chord, start: clip.start + start, end: clip.start + end, velocity: chord.velocity ?? 88, sections: project.sections, track: index, instrument: project.instrumentPitches, feel: feel)
                                 if let bass = bassIndex {
                                     let next = ordered.count > 1 ? ordered[(position + 1) % ordered.count].chord : nil
-                                    result += BackingRender.bassNotes(chord.chord, next: next, start: clip.start + start, end: clip.start + end, project: project, track: bass)
+                                    result += BackingRender.bassNotes(chord.chord, next: next, start: clip.start + start, end: clip.start + end, project: project, track: bass, feel: bassFeel)
                                 }
                                 continue
                             }

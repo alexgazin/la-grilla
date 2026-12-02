@@ -294,8 +294,14 @@ struct StudioSegments<Value: Equatable>: View {
     let options: [(Value, LocalizedStringKey)]
     /// Optional UI-test prefix: segment N gets "<identifier>.<N>".
     var identifier: String? = nil
+    /// 58: holding a segment for 0.35 s previews its value without choosing it (false when the
+    /// preview could not start); letting go calls `onRelease`. Nil keeps segments tap-only.
+    var onHold: ((Value) -> Bool)? = nil
+    var onRelease: (() -> Void)? = nil
     @Namespace private var puck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// True during a hold and just after, so the release does not also select.
+    @State private var holding = false
 
     var body: some View {
         HStack(spacing: StudioMetrics.micro) {
@@ -317,7 +323,7 @@ struct StudioSegments<Value: Equatable>: View {
     private func segment(at index: Int) -> some View {
         let selected = selection == options[index].0
         return Button {
-            guard selection != options[index].0 else { return }
+            guard !holding, selection != options[index].0 else { return }
             withAnimation(reduceMotion ? nil : Luz.Motion.snap) { selection = options[index].0 }
             Luz.Haptics.selection()
         } label: {
@@ -336,8 +342,25 @@ struct StudioSegments<Value: Equatable>: View {
                 }
         }
         .buttonStyle(StudioQuietButtonStyle())
+        .modifier(SegmentHold(value: options[index].0, onHold: onHold, onRelease: onRelease, suppress: $holding))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(identifier.map { "\($0).\(index)" } ?? "")
+    }
+}
+
+/// 58 · A segment that previews its value while held (only when the segments offer `onHold`).
+private struct SegmentHold<Value>: ViewModifier {
+    let value: Value
+    let onHold: ((Value) -> Bool)?
+    let onRelease: (() -> Void)?
+    @Binding var suppress: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let onHold {
+            content.holdToPreview(suppressTap: $suppress, start: { onHold(value) }, stop: { onRelease?() })
+        } else {
+            content
+        }
     }
 }
 

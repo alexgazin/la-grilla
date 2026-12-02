@@ -54,7 +54,9 @@ public enum OfflineRenderer {
         for (index,track) in project.tracks.enumerated(){_ = lg_preset_version(kernel,Int32(index),Int32(track.presetVersion))}
         let anySolo=project.tracks.contains(where: \.solo) || (project.audioTracks ?? []).contains(where: \.solo)
         let audible=Set(project.tracks.enumerated().filter { _,track in !track.mute && (!anySolo || track.solo) && (isolatedTrack == nil || track.id==isolatedTrack) }.map(\.offset))
-        let compiled = Compiler.notes(project, range: range).filter{performance != nil || audible.contains($0.track)}
+        // 58: the feel moves timing and velocity exactly as live playback does (decided on absolute
+        // ticks before the range is cut out); a song on the grid compiles as before.
+        let compiled = PlaybackFeel.performed(project, range: range).filter{performance != nil || audible.contains($0.track)}
         let notes = compiled.map { LGNote(tick: Int32($0.tick), duration: Int32($0.duration), pitch: Int32($0.pitch), velocity: Int32($0.velocity), track: Int32($0.track), pad: Int32($0.pad),instrument:Int32($0.instrument)) }
         let firstSection=performance.flatMap{take in take.source.sections.first{$0.id==take.events.first?.sectionID}}
         let start=firstSection?.start ?? 0,end=firstSection.map{$0.start+$0.length} ?? range.count
@@ -77,6 +79,7 @@ public enum OfflineRenderer {
         let fx=isolatedTrack==nil ? (project.masterFX ?? MasterFX()):MasterFX();lg_effects(kernel,Float(fx.filter),Float(fx.delayWet))
         lg_metronome(kernel, 0); lg_tail_on_end(kernel, settings.tailSeconds > 0 ? 1 : 0)
         guard project.applyDynamics(to: kernel, includeMaster: isolatedTrack == nil) else { throw ExportError.renderUnavailable }
+        guard project.applyFeel(to: kernel, seedOrigin: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable }
         project.applySynths(to: kernel)
         if isolatedTrack == nil { guard project.applyAutomation(to: kernel, rangeStart: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable } }
         var left = [Float](repeating: 0, count: 4096), right = left

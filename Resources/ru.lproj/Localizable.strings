@@ -3561,6 +3561,9 @@
 "Tight hand, about %lld ms" = "Рука чёткая, около %lld мс";
 "Normal hand, about %lld ms" = "Рука обычная, около %lld мс";
 "Lazy hand, about %lld ms" = "Рука ленивая, около %lld мс";
+"%@: the feel “%@” is unknown and became %@." = "%@: исполнение «%@» неизвестно, стало «%@».";
+"%@: the strumming hand is only for the strum texture and was left out." = "%@: рука нужна только фактуре «Бой», её убрали.";
+"%@: the strumming hand “%@” is unknown; the hand plays normally." = "%@: рука «%@» неизвестна, бой играет обычно.";
 "A studio recording is available: 3 velocity layers, a long tail." = "Есть студийная запись: 3 слоя силы, долгий хвост.";
 "Update" = "Обновить";
 "Recorded" = "Записанные";

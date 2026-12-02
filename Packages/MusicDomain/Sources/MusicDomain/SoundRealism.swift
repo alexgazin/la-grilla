@@ -125,9 +125,10 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
 
     /// The song-level feel of a new song: the genre's preset when the genre is known, else
     /// `feel`. Nil stands for on the grid (a song never stores `.none`).
-    /// Step 0: the genre table is not here yet (group B: `RulesBackingComposer.feel(for:)`).
+    /// The genre table is `RulesBackingComposer.feel(for:)` (techno and chiptune stay on the grid).
     public func feel(for genre: BeatPreset.Genre?) -> FeelLevel? {
-        feel == FeelLevel.none ? nil : feel
+        let chosen = genre.map(RulesBackingComposer.feel(for:)) ?? feel
+        return chosen == FeelLevel.none ? nil : chosen
     }
 
     /// The studio mix of a new song (room by genre), or nil when the setting is off.

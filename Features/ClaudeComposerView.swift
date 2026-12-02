@@ -200,8 +200,7 @@ struct ClaudeComposerView: View {
                             EnergyGlyph(energy: change.energy)
                         }
                         Text(verbatim: change.chords).font(.system(.footnote, design: .rounded, weight: .medium))
-                        Text(verbatim: [change.rhythm.isEmpty ? nil : NSLocalizedString(change.rhythm, comment: "Beat"), NSLocalizedString(change.bass.title, comment: "Bass style"), NSLocalizedString(change.texture.title, comment: "Texture")].compactMap { $0 }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(Color.muted)
+                        Text(verbatim: partLine(change)).font(.caption).foregroundStyle(Color.muted)
                     }.accessibilityElement(children: .combine).accessibilityIdentifier("ai.part.\(index)")
                 }
             }
@@ -221,6 +220,13 @@ struct ClaudeComposerView: View {
                 Button("Change the request") { session.endHarmonyPreview(); phase = .idle }
             }
         }
+    }
+
+    /// "Lo-fi · Root, held · Strum · Loose, lazy strum": the beat, bass, texture and (58) the feel.
+    private func partLine(_ change: ClaudeBacking.Change) -> String {
+        let feel = change.feel != FeelLevel.none || change.strumHand != nil ? change.localizedFeel : nil
+        return [change.rhythm.isEmpty ? nil : NSLocalizedString(change.rhythm, comment: "Beat"), NSLocalizedString(change.bass.title, comment: "Bass style"),
+                NSLocalizedString(change.texture.title, comment: "Texture"), feel].compactMap { $0 }.joined(separator: " · ")
     }
 
     // MARK: Actions

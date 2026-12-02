@@ -5,7 +5,10 @@ import Foundation
 /// cleared, and is sent to Claude only as a short summary when the musician allows it.
 public struct StyleMemoryProfile: Codable, Equatable, Sendable {
     public enum Category: String, Codable, CaseIterable, Sendable {
-        case tempo, key, genre, texture, bass, form, progression, transition, word
+        case tempo, key, genre, texture, bass, form, progression, transition
+        /// 58: how the parts are played ("Loose", "lazy strum").
+        case feel
+        case word
         /// English heading; the app localizes it.
         public var title: String {
             switch self {
@@ -17,6 +20,7 @@ public struct StyleMemoryProfile: Codable, Equatable, Sendable {
             case .form: "Song forms"
             case .progression: "Chord moves"
             case .transition: "Transitions"
+            case .feel: "Feel"
             case .word: "Words you use"
             }
         }
@@ -40,6 +44,10 @@ public struct StyleMemoryProfile: Codable, Equatable, Sendable {
             if let texture = section.backing?.texture { add(.texture, texture.title, 1.0 / Double(project.sections.count)) }
             if let bass = section.backing?.bass { add(.bass, bass.title, 1.0 / Double(project.sections.count)) }
             if let transition = section.transition { add(.transition, transition.summary, 1.0 / Double(project.sections.count)) }
+            // 58: the feel a part plays with and, on a strum, the hand ("Loose", "lazy strum").
+            let feel = project.resolvedFeel(for: section)
+            if feel != FeelLevel.none { add(.feel, feel.title, 1.0 / Double(project.sections.count)) }
+            if section.backing?.resolvedTexture == .strum, let hand = section.backing?.strumHand { add(.feel, "\(hand.rawValue) strum", 1.0 / Double(project.sections.count)) }
         }
         let form = project.sections.prefix(6).map { RulesBackingComposer.role(of: $0.name) }.map(roleName).joined(separator: "–")
         if !form.isEmpty { add(.form, form) }

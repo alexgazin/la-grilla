@@ -37,6 +37,27 @@ public enum RulesBackingComposer {
         }
     }
 
+    /// 58 · How a genre is usually played (the designer's table): machine styles stay on the grid,
+    /// club and trap styles move lightly, band styles play naturally, lo-fi, jazz, acoustic and
+    /// world loosely. Every genre has an entry (a switch, so a new genre must choose).
+    public static func feel(for genre: BeatPreset.Genre) -> FeelLevel {
+        switch genre {
+        case .techno, .chiptune: .none
+        case .trap, .drill, .house, .garage, .dnb, .phonk, .synthwave, .bass, .electro: .light
+        case .pop, .rnb, .rock, .funk, .reggaeton, .afro, .boomBap, .westCoast, .jersey: .natural
+        case .lofi, .jazz, .acoustic, .world: .loose
+        }
+    }
+
+    /// 58 · The strumming hand a genre suggests for the strum texture (nil = normal).
+    public static func strumHand(for genre: BeatPreset.Genre) -> StrumHand? {
+        switch feel(for: genre) {
+        case .loose: .lazy
+        case .light: .tight
+        default: nil
+        }
+    }
+
     public enum Role { case intro, verse, chorus, bridge, outro }
     public static func role(of name: String) -> Role {
         let text = name.lowercased()
@@ -90,8 +111,11 @@ public enum RulesBackingComposer {
             let calm = partRole == .intro || partRole == .outro
             let chords = degrees(partRole, minor: project.minor).map { BackingPlan.ChordStep(symbol: ClaudeBacking.symbol(ScaleChords.degree($0, in: project)), beats: calm ? 8 : 4) }
             let beat = rhythm(for: genre, bpm: project.bpm, variation: brief.variation + (partRole == .chorus ? 1 : 0))
+            let partTexture = calm && texture != .handpan ? ChordTexture.pad : texture
+            // 58: the genre's feel, and its hand when the part strums.
             return BackingPlan.Part(name: part.name, bars: part.bars, chords: chords, rhythm: beat?.id ?? "none", bass: (calm ? BassStyle.held : bass).rawValue,
-                                    texture: (calm && texture != .handpan ? ChordTexture.pad : texture).rawValue, energy: energy(partRole).rawValue)
+                                    texture: partTexture.rawValue, energy: energy(partRole).rawValue, feel: feel(for: genre).rawValue,
+                                    strumHand: partTexture == .strum ? strumHand(for: genre)?.rawValue : nil)
         }
         return BackingPlan(title: project.name, tempo: Int(project.bpm.rounded()),
                            key: .init(root: ClaudeBacking.roots[project.keyRoot], mode: project.minor ? "minor" : "major"), sections: parts,

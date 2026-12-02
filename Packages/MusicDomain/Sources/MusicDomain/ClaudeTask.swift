@@ -191,6 +191,9 @@ public enum ClaudePrimer {
 
         ENERGY: calm thins drums, bass and texture; normal plays them as written; dense fills them in.
 
+        FEEL (how freely a part is played): none = exactly on the grid; light = slight drift; natural = snare a touch \
+        behind, chords roll; loose = wider drift, lazy strum. strumHand (strum texture only): tight|normal|lazy.
+
         SCALES (semitones above the key root; handpan tunings keep every note playable on the instrument): \(scales)
         When a song has a scale, keep chords and notes inside it.
         """

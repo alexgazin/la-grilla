@@ -3559,6 +3559,9 @@
 "Tight hand, about %lld ms" = "Tight hand, about %lld ms";
 "Normal hand, about %lld ms" = "Normal hand, about %lld ms";
 "Lazy hand, about %lld ms" = "Lazy hand, about %lld ms";
+"%@: the feel “%@” is unknown and became %@." = "%@: the feel “%@” is unknown and became %@.";
+"%@: the strumming hand is only for the strum texture and was left out." = "%@: the strumming hand is only for the strum texture and was left out.";
+"%@: the strumming hand “%@” is unknown; the hand plays normally." = "%@: the strumming hand “%@” is unknown; the hand plays normally.";
 "A studio recording is available: 3 velocity layers, a long tail." = "A studio recording is available: 3 velocity layers, a long tail.";
 "Update" = "Update";
 "Recorded" = "Recorded";

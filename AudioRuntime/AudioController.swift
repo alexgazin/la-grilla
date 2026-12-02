@@ -583,7 +583,9 @@ private enum AudioRender {
     func refreshClock(){guard let k=handle?.pointer else{return};clock=lg_clock(k);tick=lg_tick(k);playing=lg_playing(k) != 0;countRemaining=Int(lg_countremaining(k))}
     @discardableResult func submit(_ p: Project, loop: Bool, range: Range<Int>, auditionSamples: SampleLibrary? = nil) -> Bool {
         guard let k = handle?.pointer else { return false }
-        let compiled=musicCompilationCache.notes(p),layout=trackLayout(p)
+        // 58: the feel (PlaybackFeel) moves timing and velocity the same way the export does; a song
+        // on the grid submits its compiled notes unchanged.
+        let compiled=musicCompilationCache.performedNotes(p,loopStart:range.lowerBound),layout=trackLayout(p)
         if compiled==submittedNotes,p.bpm==submittedBPM,range==submittedRange,loop==submittedLoop,p.id==submittedProject,layout==submittedLayout {
             sentRevisions[generation]=p.revision;routing[generation]=midiRouting(p)
             if Int(lg_revision(k))==generation{appliedRevision=p.revision};let mixed=mix(p);submitAudio(p);return mixed
@@ -602,7 +604,7 @@ private enum AudioRender {
             }
         } catch { self.error = error.localizedDescription; return false }
         guard ok != 0 else{error="Audio update could not be queued. Stop and retry.";return false}
-        p.applyDynamics(to: k); p.applyAutomation(to: k); p.applySynths(to: k)
+        p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k)
         lg_tail_on_end(k, !loop && p.hasComposedEnding == true ? 1 : 0)
         generation=next;sentRevisions[next]=p.revision;routing[next]=midiRouting(p)
         pruneRouting(k)
@@ -645,7 +647,7 @@ private enum AudioRender {
         let tracks=trackMix(p)
         let fx=p.masterFX ?? MasterFX()
         let accepted=tracks.withUnsafeBufferPointer{lg_mix_revision_eq(k,$0.baseAddress,Int32($0.count),Float(p.master),Float(fx.filter),Float(fx.delayWet),Int32(generation),p.equalizerBands())} != 0
-        if accepted{p.applyDynamics(to: k); p.applyAutomation(to: k); p.applySynths(to: k)}
+        if accepted{p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k)}
         if !accepted{error="Audio update could not be queued. Stop and retry."};return accepted
     }
     func play(countInBPM: Double? = nil) {
