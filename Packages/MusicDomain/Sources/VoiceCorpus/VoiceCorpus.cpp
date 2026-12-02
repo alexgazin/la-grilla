@@ -70,11 +70,13 @@ struct Plan {
     std::vector<Hit> hits;
     std::vector<Chord> chords;
     std::vector<LGCorpusEvent> events;
+    int key = 0;          // melody kinds: the key (pitch class) and scale the notes keep to
+    bool minor = false;
 };
 
 bool valid(const LGCorpusSpec *s) {
     return s && s->kind >= 0 && s->kind < LG_CORPUS_KIND_COUNT && s->sampleRate >= 8000 && s->sampleRate <= 96000 &&
-           std::isfinite(s->seconds) && s->seconds >= 2 && s->seconds <= 300 && std::isfinite(s->snrDB) && std::isfinite(s->levelDB) &&
+           std::isfinite(s->seconds) && s->seconds >= 2 && s->seconds <= 600 && std::isfinite(s->snrDB) && std::isfinite(s->levelDB) &&
            s->levelDB >= -40 && s->levelDB <= 0;
 }
 
@@ -88,6 +90,8 @@ void planMelody(const LGCorpusSpec &spec, Rng &rng, Plan &plan) {
     if (kind == LG_CORPUS_HUM) { lo -= 2; hi -= 4; }
     int key = rng.below(12);
     const int *scale = rng.chance(0.5) ? kMajor : kMinor;
+    plan.key = key;
+    plan.minor = scale == kMinor;
     auto inScale = [&](int p) { int d = ((p - key) % 12 + 12) % 12; for (int i = 0; i < 7; ++i) if (scale[i] == d) return true; return false; };
     auto step = [&](int from, int minStep) {
         for (int attempt = 0; attempt < 64; ++attempt) {
@@ -706,16 +710,9 @@ int lg_corpus_f0_frames(const LGCorpusSpec *spec) {
     return int(std::ceil(double(spec->seconds) / 0.01 - 1e-9));
 }
 
-int lg_corpus_render(const LGCorpusSpec *spec, float *audio, int capacity, LGCorpusEvent *events, int eventCapacity,
-                     int *eventCount, float *f0, int f0Capacity) {
-    if (!valid(spec)) {
-        if (eventCount) *eventCount = 0;
-        return 0;
-    }
-    Plan plan;
-    makePlan(*spec, plan);
-    if (eventCount) *eventCount = int(plan.events.size());
-    if (events) for (int i = 0; i < std::min<int>(eventCapacity, int(plan.events.size())); ++i) events[i] = plan.events[size_t(i)];
+namespace {
+
+int renderPlan(const LGCorpusSpec *spec, const Plan &plan, float *audio, int capacity, float *f0, int f0Capacity) {
     int length = lg_corpus_length(spec);
     std::vector<double> x(size_t(length), 0.0);
     std::vector<float> truth(size_t(lg_corpus_f0_frames(spec)), 0.0f);
@@ -729,6 +726,375 @@ int lg_corpus_render(const LGCorpusSpec *spec, float *audio, int capacity, LGCor
     int n = std::min(capacity, length);
     for (int i = 0; i < n; ++i) audio[i] = float(x[size_t(i)]);
     return n;
+}
+
+bool melodyKind(int kind) {
+    return kind == LG_CORPUS_SUNG || kind == LG_CORPUS_VIBRATO || kind == LG_CORPUS_SLIDES || kind == LG_CORPUS_REPEATED || kind == LG_CORPUS_HUM;
+}
+
+int32_t scaleMaskOf(const Plan &plan) {
+    const int *scale = plan.minor ? kMinor : kMajor;
+    int32_t mask = 0;
+    for (int i = 0; i < 7; ++i) mask |= 1 << ((plan.key + scale[i]) % 12);
+    return mask;
+}
+
+}  // namespace
+
+int lg_corpus_render(const LGCorpusSpec *spec, float *audio, int capacity, LGCorpusEvent *events, int eventCapacity,
+                     int *eventCount, float *f0, int f0Capacity) {
+    if (!valid(spec)) {
+        if (eventCount) *eventCount = 0;
+        return 0;
+    }
+    Plan plan;
+    makePlan(*spec, plan);
+    if (eventCount) *eventCount = int(plan.events.size());
+    if (events) for (int i = 0; i < std::min<int>(eventCapacity, int(plan.events.size())); ++i) events[i] = plan.events[size_t(i)];
+    return renderPlan(spec, plan, audio, capacity, f0, f0Capacity);
+}
+
+// --- 60 · Tune, harmony, formant and latency corpora ---------------------------------------------
+
+int lg_corpus_render_detuned(const LGCorpusSpec *spec, const LGCorpusDetune *detune, float *audio, int capacity,
+                             LGCorpusTunedNote *notes, int noteCapacity, int *noteCount, int32_t *scaleMask,
+                             float *f0, int f0Capacity) {
+    if (noteCount) *noteCount = 0;
+    if (!valid(spec) || !detune || !melodyKind(spec->kind) || !std::isfinite(detune->minCents) || !std::isfinite(detune->maxCents) ||
+        detune->minCents < 0 || detune->maxCents < detune->minCents || detune->maxCents > 600)
+        return 0;
+    Plan plan;
+    makePlan(*spec, plan);
+    Rng draw(detune->seed * 2246822519u + 0x5bd1e995u);
+    std::vector<LGCorpusTunedNote> tuned;
+    for (Note &n : plan.notes) {
+        double cents = draw.range(detune->minCents, detune->maxCents) * (draw.chance(0.5) ? 1.0 : -1.0);
+        LGCorpusTunedNote t{};
+        t.onset = float(n.on);
+        t.offset = float(n.off);
+        t.intended = float(n.pitch);
+        n.pitch += cents / 100.0;
+        t.sung = float(n.pitch);
+        if (!detune->keepVibrato) n.vibCents = 0;
+        t.vibratoRate = n.vibCents > 0 ? float(n.vibRate) : 0.0f;
+        t.vibratoCents = float(n.vibCents);
+        t.label = n.art;
+        tuned.push_back(t);
+    }
+    if (noteCount) *noteCount = int(tuned.size());
+    if (notes) for (int i = 0; i < std::min<int>(noteCapacity, int(tuned.size())); ++i) notes[i] = tuned[size_t(i)];
+    if (scaleMask) *scaleMask = scaleMaskOf(plan);
+    return renderPlan(spec, plan, audio, capacity, f0, f0Capacity);
+}
+
+int lg_corpus_harmony(const LGCorpusSpec *spec, int interval, LGCorpusEvent *out, int capacity) {
+    if (!valid(spec) || !melodyKind(spec->kind) || interval < LG_CORPUS_THIRD_ABOVE || interval > LG_CORPUS_OCTAVE_ABOVE) return 0;
+    Plan plan;
+    makePlan(*spec, plan);
+    const int *scale = plan.minor ? kMinor : kMajor;
+    const int steps[7] = {2, -2, 4, -4, 5, 0, 0};
+    int written = 0;
+    for (const LGCorpusEvent &lead : plan.events) {
+        if (lead.type != LG_CORPUS_EVENT_NOTE) continue;
+        int pitch = int(std::lround(lead.pitch));
+        int harmony = pitch;
+        if (interval == LG_CORPUS_OCTAVE_ABOVE) harmony = pitch + 12;
+        else if (interval == LG_CORPUS_OCTAVE_BELOW) harmony = pitch - 12;
+        else {
+            // The lead's scale degree (the nearest scale note at or below), then whole scale steps.
+            int rel = ((pitch - plan.key) % 12 + 12) % 12, degree = 0;
+            for (int d = 0; d < 7; ++d) if (scale[d] <= rel) degree = d;
+            int octave = (pitch - plan.key - rel) / 12;
+            int target = degree + steps[interval];
+            int oct = target >= 0 ? target / 7 : -((-target + 6) / 7);
+            int deg = target - 7 * oct;
+            harmony = plan.key + 12 * (octave + oct) + scale[deg] + (rel - scale[degree]);
+        }
+        if (out && written < capacity) {
+            LGCorpusEvent e = lead;
+            e.pitch = float(harmony);
+            out[written] = e;
+        }
+        ++written;
+    }
+    return std::min(written, capacity);
+}
+
+namespace {
+
+bool validVowels(const LGCorpusVowelSpec *s, int count) {
+    return s && count >= 1 && count <= 64 && s->sampleRate >= 8000 && s->sampleRate <= 96000 && std::isfinite(s->noteSeconds) &&
+           s->noteSeconds >= 0.3f && s->noteSeconds <= 4.0f && std::isfinite(s->vibratoCents) && s->vibratoCents >= 0 && s->vibratoCents <= 200 &&
+           std::isfinite(s->levelDB) && s->levelDB >= -40 && s->levelDB <= 0;
+}
+double vowelsSeconds(const LGCorpusVowelSpec *s, int count) { return 0.2 + double(count) * (double(s->noteSeconds) + 0.2); }
+
+}  // namespace
+
+int lg_corpus_vowels_length(const LGCorpusVowelSpec *spec, int count) {
+    if (!validVowels(spec, count)) return 0;
+    return int(std::ceil(vowelsSeconds(spec, count) * spec->sampleRate));
+}
+
+int lg_corpus_vowels(const LGCorpusVowelSpec *spec, const int32_t *vowels, const float *midi, int count, float *audio, int capacity,
+                     float *truthF1F2, int truthFrames) {
+    if (!validVowels(spec, count) || !vowels || !midi) return 0;
+    for (int i = 0; i < count; ++i)
+        if (vowels[i] < 0 || vowels[i] > 4 || !std::isfinite(midi[i]) || midi[i] < 30 || midi[i] > 96) return 0;
+    LGCorpusSpec s{};
+    s.kind = LG_CORPUS_SUNG;
+    s.seed = spec->seed;
+    s.sampleRate = spec->sampleRate;
+    s.seconds = float(vowelsSeconds(spec, count));
+    s.levelDB = spec->levelDB;
+    s.voice = spec->voice ? 1 : 0;
+    Plan plan;
+    plan.seconds = s.seconds;
+    Rng rng(spec->seed * 40503u + 17u);
+    for (int i = 0; i < count; ++i) {
+        Note n;
+        n.on = 0.2 + double(i) * (double(spec->noteSeconds) + 0.2);
+        n.off = n.on + spec->noteSeconds;
+        n.vs = n.on;
+        n.ve = n.off;
+        n.pitch = midi[i];
+        n.amp = rng.range(0.8, 0.95);
+        n.art = LG_CORPUS_ART_BREATH;
+        n.vowel = vowels[i];
+        if (spec->vibratoCents > 0) { n.vibRate = 5.5; n.vibCents = spec->vibratoCents; n.vibDelay = 0.15; }
+        plan.notes.push_back(n);
+        LGCorpusEvent e{};
+        e.onset = float(n.on); e.offset = float(n.off); e.pitch = float(n.pitch); e.velocity = float(n.amp);
+        e.vibratoRate = float(n.vibRate); e.vibratoCents = float(n.vibCents); e.type = LG_CORPUS_EVENT_NOTE; e.label = n.art;
+        plan.events.push_back(e);
+    }
+    if (truthF1F2) {
+        const double scale = spec->voice ? 1.15 : 1.0;
+        for (int f = 0; f < truthFrames; ++f) {
+            double t = f * 0.01;
+            truthF1F2[2 * f] = truthF1F2[2 * f + 1] = 0;
+            for (const Note &n : plan.notes) {
+                if (t >= n.on + 0.08 && t <= n.off - 0.05) {
+                    truthF1F2[2 * f] = float(kFormants[n.vowel][0] * scale);
+                    truthF1F2[2 * f + 1] = float(kFormants[n.vowel][1] * scale);
+                }
+            }
+        }
+    }
+    return renderPlan(&s, plan, audio, capacity, nullptr, 0);
+}
+
+LGCorpusFormantDrift lg_corpus_formant_drift(const float *truthF1F2, const float *aF1F2, const float *bF1F2, int frames) {
+    LGCorpusFormantDrift d{};
+    if (!aF1F2 || !bF1F2 || frames <= 0) return d;
+    std::vector<double> e1, e2, both;
+    for (int f = 0; f < frames; ++f) {
+        if (truthF1F2 && (truthF1F2[2 * f] <= 0 || truthF1F2[2 * f + 1] <= 0)) continue;
+        float a1 = aF1F2[2 * f], a2 = aF1F2[2 * f + 1], b1 = bF1F2[2 * f], b2 = bF1F2[2 * f + 1];
+        if (a1 <= 0 || a2 <= 0 || b1 <= 0 || b2 <= 0) continue;
+        e1.push_back(std::fabs(double(b1) - a1) / a1);
+        e2.push_back(std::fabs(double(b2) - a2) / a2);
+        both.push_back(0.5 * (e1.back() + e2.back()));
+    }
+    if (e1.empty()) return d;
+    auto median = [](std::vector<double> &v) {
+        std::sort(v.begin(), v.end());
+        size_t m = v.size() / 2;
+        return v.size() % 2 ? v[m] : 0.5 * (v[m - 1] + v[m]);
+    };
+    d.frames = int32_t(e1.size());
+    d.f1 = float(median(e1));
+    d.f2 = float(median(e2));
+    d.mean = float(median(both));
+    return d;
+}
+
+namespace {
+
+bool validLoop(const LGCorpusLoopSpec *s) {
+    return s && s->sampleRate >= 8000 && s->sampleRate <= 192000 && std::isfinite(s->delayMs) && s->delayMs >= 0 && s->delayMs <= 1000 &&
+           std::isfinite(s->driftPPM) && std::fabs(s->driftPPM) <= 1000 && std::isfinite(s->lowHz) && s->lowHz >= 0 && std::isfinite(s->highHz) &&
+           s->highHz >= 0 && std::isfinite(s->rt60) && s->rt60 >= 0 && s->rt60 <= 3 && std::isfinite(s->gainDB) && std::fabs(s->gainDB) <= 80 &&
+           std::isfinite(s->snrDB) && std::fabs(s->snrDB) <= 120;
+}
+
+// Pink noise (Paul Kellet's refined filter), as applyConditions.
+void pinkNoise(Rng &rng, std::vector<double> &out) {
+    double b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (double &v : out) {
+        double w = rng.gauss();
+        b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759; b2 = 0.96900 * b2 + w * 0.1538520;
+        b3 = 0.86650 * b3 + w * 0.3104856; b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980;
+        v = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362;
+        b6 = w * 0.115926;
+    }
+}
+
+// Mean power of x over its active parts: samples whose 10 ms RMS is within 30 dB of the loudest.
+double activePower(const std::vector<double> &x, double sr) {
+    const size_t w = std::max<size_t>(1, size_t(0.01 * sr));
+    std::vector<double> blocks;
+    for (size_t a = 0; a < x.size(); a += w) {
+        double s = 0;
+        size_t b = std::min(x.size(), a + w);
+        for (size_t i = a; i < b; ++i) s += x[i] * x[i];
+        blocks.push_back(s / double(b - a));
+    }
+    double peak = 0;
+    for (double b : blocks) peak = std::max(peak, b);
+    double sum = 0;
+    size_t used = 0;
+    for (double b : blocks) if (b >= peak * 1e-3 && b > 0) { sum += b; ++used; }
+    return used ? sum / double(used) : 0.0;
+}
+
+void loopPath(const LGCorpusLoopSpec &spec, const std::vector<double> &played, std::vector<double> &out, bool addNoise) {
+    const double sr = spec.sampleRate;
+    const size_t n = played.size();
+    out.assign(n, 0.0);
+    // Fractional delay with drift: windowed sinc (±24 taps, Blackman).
+    const int half = 24;
+    const double delay0 = spec.delayMs * 1e-3 * sr, drift = spec.driftPPM * 1e-6;
+    for (size_t i = 0; i < n; ++i) {
+        double pos = double(i) - (delay0 + drift * double(i));
+        if (pos < -half) continue;
+        int64_t base = int64_t(std::floor(pos));
+        double frac = pos - double(base);
+        double acc = 0;
+        for (int k = -half + 1; k <= half; ++k) {
+            int64_t j = base + k;
+            if (j < 0 || j >= int64_t(n)) continue;
+            double d = double(k) - frac;
+            double sinc = std::fabs(d) < 1e-12 ? 1.0 : std::sin(kPi * d) / (kPi * d);
+            double r = d / half;
+            double win = std::fabs(r) >= 1 ? 0.0 : 0.42 + 0.5 * std::cos(kPi * r) + 0.08 * std::cos(2 * kPi * r);
+            acc += played[size_t(j)] * sinc * win;
+        }
+        out[i] = acc;
+    }
+    // Speaker and microphone band.
+    if (spec.lowHz > 0) { Biquad hp = Biquad::make(1, spec.lowHz, 0.7071, sr); for (double &v : out) v = hp.run(v); }
+    if (spec.highHz > 0 && spec.highHz < 0.45 * sr) { Biquad lp = Biquad::make(0, spec.highHz, 0.7071, sr); for (double &v : out) v = lp.run(v); }
+    // Room: direct sound, then early reflections (3–20 ms) and a diffuse comb/all-pass tail.
+    Rng rng(spec.seed * 2654435761u + 977u);
+    if (spec.rt60 > 0) {
+        std::vector<double> wet(n, 0.0);
+        for (int r = 0; r < 8; ++r) {
+            double t = 0.003 + 0.017 * (r + rng.uniform()) / 8.0;
+            double g = 0.45 * std::pow(10.0, -3.0 * t / spec.rt60) * (rng.chance(0.5) ? 1.0 : -1.0);
+            size_t d = size_t(t * sr);
+            for (size_t i = d; i < n; ++i) wet[i] += g * out[i - d];
+        }
+        const double delays[4] = {0.0297, 0.0371, 0.0411, 0.0437};
+        std::vector<double> tail(n, 0.0);
+        for (double dl : delays) {
+            size_t D = size_t(dl * sr);
+            double g = std::pow(10.0, -3.0 * dl / spec.rt60);
+            std::vector<double> buf(D, 0.0);
+            size_t p = 0;
+            double lp = 0;
+            for (size_t i = 0; i < n; ++i) {
+                double y = buf[p];
+                lp = 0.6 * y + 0.4 * lp;
+                buf[p] = out[i] + g * lp;
+                p = (p + 1) % D;
+                tail[i] += 0.12 * y;
+            }
+        }
+        for (size_t i = 0; i < n; ++i) out[i] += wet[i] + tail[i];
+    }
+    double gain = std::pow(10.0, spec.gainDB / 20.0) * (spec.invert ? -1.0 : 1.0);
+    for (double &v : out) v *= gain;
+    if (addNoise && spec.snrDB != 0) {
+        double power = activePower(out, sr);
+        std::vector<double> pink(n, 0.0);
+        Rng noise(spec.seed * 747796405u + 2891336453u);
+        pinkNoise(noise, pink);
+        double pp = 0;
+        for (double v : pink) pp += v * v;
+        pp /= double(std::max<size_t>(1, n));
+        double g = power > 0 && pp > 0 ? std::sqrt(power / std::pow(10.0, spec.snrDB / 10.0) / pp) : 0.0;
+        for (size_t i = 0; i < n; ++i) out[i] += g * pink[i];
+    }
+}
+
+}  // namespace
+
+int lg_corpus_acoustic_loop(const LGCorpusLoopSpec *spec, const float *played, int frames, float *recorded) {
+    if (!validLoop(spec) || !played || !recorded || frames <= 0) return 0;
+    std::vector<double> in(static_cast<size_t>(frames), 0.0), out;
+    for (int i = 0; i < frames; ++i) in[size_t(i)] = std::isfinite(played[i]) ? played[i] : 0.0;
+    loopPath(*spec, in, out, true);
+    for (int i = 0; i < frames; ++i) recorded[i] = float(out[size_t(i)]);
+    return frames;
+}
+
+namespace {
+bool validTaps(const LGCorpusTapSpec *t) {
+    return t && t->sampleRate >= 8000 && t->sampleRate <= 192000 && t->count >= 1 && t->count <= 64 && std::isfinite(t->intervalSeconds) &&
+           t->intervalSeconds >= 0.1f && t->intervalSeconds <= 5 && std::isfinite(t->contactDB) && t->contactDB <= 0 && t->contactDB >= -80 &&
+           std::isfinite(t->soundDB) && t->soundDB <= 0 && t->soundDB >= -80 && std::isfinite(t->minGapMs) && std::isfinite(t->maxGapMs) &&
+           t->minGapMs >= 0 && t->maxGapMs >= t->minGapMs && t->maxGapMs <= 500;
+}
+}  // namespace
+
+int lg_corpus_taps_length(const LGCorpusTapSpec *taps) {
+    if (!validTaps(taps)) return 0;
+    return int(std::ceil((0.3 + double(taps->count) * taps->intervalSeconds + 0.5) * taps->sampleRate));
+}
+
+int lg_corpus_taps(const LGCorpusTapSpec *taps, const LGCorpusLoopSpec *loop, float *recorded, int capacity, float *contact, float *sound) {
+    if (!validTaps(taps) || (loop && !validLoop(loop)) || !recorded) return 0;
+    if (loop && loop->sampleRate != taps->sampleRate) return 0;
+    const int frames = lg_corpus_taps_length(taps);
+    if (capacity < frames) return 0;
+    const double sr = taps->sampleRate;
+    std::vector<double> played(size_t(frames), 0.0), finger(size_t(frames), 0.0);
+    Rng rng(taps->seed * 1103515245u + 12345u);
+    const double contactGain = std::pow(10.0, taps->contactDB / 20.0), soundGain = std::pow(10.0, taps->soundDB / 20.0);
+    const double acoustic = loop ? loop->delayMs * 1e-3 : 0.0;
+    for (int k = 0; k < taps->count; ++k) {
+        double c = 0.3 + double(k) * taps->intervalSeconds + rng.range(0.0, 0.02);
+        double gap = rng.range(taps->minGapMs, taps->maxGapMs) * 1e-3;
+        double s = c + gap;
+        if (contact) contact[k] = float(c);
+        if (sound) sound[k] = float(s + acoustic);
+        // Finger: 1 ms of high-passed noise, peak-normalised.
+        Biquad hp = Biquad::make(1, 2000, 0.7071, sr);
+        size_t c0 = size_t(std::lround(c * sr)), len = size_t(0.001 * sr) + 1;
+        std::vector<double> burst(len);
+        double peak = 0;
+        for (size_t i = 0; i < len; ++i) { burst[i] = hp.run(rng.gauss()) * std::sin(kPi * double(i) / double(len)); peak = std::max(peak, std::fabs(burst[i])); }
+        for (size_t i = 0; i < len && c0 + i < finger.size(); ++i) finger[c0 + i] += contactGain * burst[i] / std::max(1e-9, peak);
+        // The pad: 40 ms decaying 1 kHz burst with two harmonics, 0.5 ms attack.
+        size_t s0 = size_t(std::lround(s * sr)), slen = size_t(0.04 * sr);
+        for (size_t i = 0; i < slen && s0 + i < played.size(); ++i) {
+            double t = double(i) / sr;
+            double env = std::min(1.0, t / 0.0005) * std::exp(-t / 0.01);
+            double v = std::sin(2 * kPi * 1000 * t) + 0.5 * std::sin(2 * kPi * 2000 * t) + 0.25 * std::sin(2 * kPi * 3000 * t);
+            played[s0 + i] += soundGain * env * v / 1.75;
+        }
+    }
+    std::vector<double> out;
+    if (loop) {
+        LGCorpusLoopSpec quiet = *loop;
+        quiet.snrDB = 0;
+        loopPath(quiet, played, out, false);
+    } else out = played;
+    for (size_t i = 0; i < out.size(); ++i) out[i] += finger[i];
+    if (loop && loop->snrDB != 0) {
+        double power = activePower(out, sr);
+        std::vector<double> pink(out.size(), 0.0);
+        Rng noise(loop->seed * 747796405u + 2891336453u);
+        pinkNoise(noise, pink);
+        double pp = 0;
+        for (double v : pink) pp += v * v;
+        pp /= double(std::max<size_t>(1, pink.size()));
+        double g = power > 0 && pp > 0 ? std::sqrt(power / std::pow(10.0, loop->snrDB / 10.0) / pp) : 0.0;
+        for (size_t i = 0; i < out.size(); ++i) out[i] += g * pink[i];
+    }
+    for (int i = 0; i < frames; ++i) recorded[i] = float(out[size_t(i)]);
+    return frames;
 }
 
 // --- Metrics -----------------------------------------------------------------------------------
