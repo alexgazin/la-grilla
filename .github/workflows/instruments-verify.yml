@@ -1,0 +1,49 @@
+name: Instruments — contract check
+# Build 59. Checks the committed core library without downloading any source: every bank and
+# preview against manifest.json (sha256, bytes), zone-table rules, range coverage, level against
+# piano-v2 (±1.5 dB), peaks, loop seams on the decoded AAC, size caps, licences, packs.json and that
+# the generated catalog and Instruments.strings are current. Also runs the C++ contract test of the
+# metrics through the kernel.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "Resources/Instruments/**"
+      - "Resources/*.lproj/Instruments.strings"
+      - "scripts/instruments/**"
+      - "Tools/InstrumentLab/**"
+      - "Tests/instrument_contract_test.cpp"
+      - "Packages/MusicDomain/Sources/MusicDomain/InstrumentCatalog+Generated.swift"
+      - "Packages/MusicDomain/Sources/AudioDSP/GrillaKernel.cpp"
+      - ".github/workflows/instruments-verify.yml"
+  push:
+    paths:
+      - "Resources/Instruments/**"
+      - "scripts/instruments/**"
+      - "Tools/InstrumentLab/**"
+      - "Tests/instrument_contract_test.cpp"
+      - "Packages/MusicDomain/Sources/MusicDomain/InstrumentCatalog+Generated.swift"
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: ffmpeg
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg
+          ffmpeg -version | head -1
+      - name: Contract test of the metrics (kernel renders)
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -I Packages/MusicDomain/Sources/AudioDSP \
+            -I Packages/MusicDomain/Sources/AudioDSP/include Tests/instrument_contract_test.cpp \
+            Packages/MusicDomain/Sources/AudioDSP/GrillaKernel.cpp Packages/MusicDomain/Sources/AudioDSP/MIDIHub.cpp \
+            -o "$RUNNER_TEMP/instrument_contract"
+          "$RUNNER_TEMP/instrument_contract"
+      - name: Verify the committed library (no sources needed)
+        run: python3 scripts/instruments/build.py verify --render
+      - name: Size report
+        run: python3 scripts/instruments/build.py report
