@@ -1,3 +1,4 @@
 /* English descriptions are provided in Info.plist. */
 "NSMotionUsageDescription" = "Use phone tilt to control the live filter or master volume when you enable it.";
 "NSFaceIDUsageDescription" = "Open projects you chose to hide behind Face ID.";
+"NSLocalNetworkUsageDescription" = "La Grilla looks for iPhones and iPads nearby so you can write together in the same room. Nothing goes to the internet.";
