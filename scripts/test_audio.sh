@@ -20,6 +20,10 @@ KERNEL=("$DSP/GrillaKernel.cpp" "$DSP/MIDIHub.cpp" "$DSP/StreamEngine.cpp" "$DSP
         "$DSP/AssetHash.cpp" "$DSP/TakeFile.cpp" "$DSP/PSOLA.cpp" "$DSP/LatencyLab.cpp" "$DSP/HostedInstruments.cpp" "$DSP/Master2.cpp")
 STEMS=Packages/MusicDomain/Sources/StemsDSP
 THIRD_PARTY=("$DSP/TuneRender.cpp" "$DSP"/ThirdParty/world/src/*.cpp "$DSP/ThirdParty/signalsmith/signalsmith-stretch.cpp")
+# GRILLA_AUDIO_FROM=<test> starts at that test (a focused rerun after a failure); GRILLA_AUDIO_KEEP_GOING=1 runs
+# every test, lists the failures and fails at the end (the macOS audio workflow).
+GRILLA_AUDIO_SKIP=${GRILLA_AUDIO_FROM:+1}
+GRILLA_AUDIO_FAILED=""
 for TEST in kernel kernel_allocation_failure performance_control performance_fx midi_hub midi_kernel midi_output midi_layout repeat_freeze mix_snapshot live_snapshot output_timing input_buffer instrument_version sound_palette voice_retirement keyboard_level studio_dynamics note_repeat midi_clock live_arp synth glide pad_layers automation mpe convolution sampler_pitch voice_chain pad_activity audio_tracks render_stress sound_contract sampler_release track_feel velocity_layers \
   sampler_v3 release_samples expression kit_choke note_curves stream stream_underrun pack_decode instrument_contract \
   voice_dsp voice_accuracy voice_live basic_pitch \
@@ -27,6 +31,7 @@ for TEST in kernel kernel_allocation_failure performance_control performance_fx 
   singing_synth \
   hosted_instrument hosted_pdc hosted_parity hosted_rt tempo_trim render_front master2 \
   stems_lgdm stems_stft stems_layers stems_tiny stems_gemm stems_memory stems_resume stems_resample stems_caf; do
+  if [ -n "$GRILLA_AUDIO_SKIP" ]; then [ "$TEST" = "$GRILLA_AUDIO_FROM" ] && GRILLA_AUDIO_SKIP= || continue; fi
   SOURCES=("Tests/${TEST}_test.cpp")
   case "$TEST" in
     performance_fx|repeat_freeze) ;;
@@ -46,6 +51,11 @@ for TEST in kernel kernel_allocation_failure performance_control performance_fx 
     stems_*) SOURCES+=("$STEMS"/*.cpp -I "$STEMS" -I "$STEMS/include");;
     *) SOURCES+=("${KERNEL[@]}");;
   esac
-  "$GRILLA_AUDIO_CXX" "${FLAGS[@]}" "${SOURCES[@]}" -o "$GRILLA_AUDIO_TMP/$TEST"
-  "$GRILLA_AUDIO_TMP/$TEST"
+  if [ "${GRILLA_AUDIO_KEEP_GOING:-0}" = 1 ]; then
+    { "$GRILLA_AUDIO_CXX" "${FLAGS[@]}" "${SOURCES[@]}" -o "$GRILLA_AUDIO_TMP/$TEST" && "$GRILLA_AUDIO_TMP/$TEST"; } || { echo "FAILED: $TEST" >&2; GRILLA_AUDIO_FAILED="$GRILLA_AUDIO_FAILED $TEST"; }
+  else
+    "$GRILLA_AUDIO_CXX" "${FLAGS[@]}" "${SOURCES[@]}" -o "$GRILLA_AUDIO_TMP/$TEST"
+    "$GRILLA_AUDIO_TMP/$TEST"
+  fi
 done
+if [ -n "$GRILLA_AUDIO_FAILED" ]; then echo "Audio tests failed:$GRILLA_AUDIO_FAILED" >&2; exit 1; fi

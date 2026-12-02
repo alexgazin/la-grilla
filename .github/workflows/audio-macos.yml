@@ -1,0 +1,38 @@
+name: Audio kernel on macOS
+# Build 61 · the C++ audio tests on the macOS runner the iPhone job uses, without the app build or the Simulator:
+# every test runs (GRILLA_AUDIO_KEEP_GOING), the failures are listed together, and the job fails at the end.
+# `from` starts at one test (a focused rerun after a failure); a push starts at render_stress, the first test the
+# iPhone job had not yet passed on macOS.
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "Start at this test (empty = all)"
+        default: ""
+  push:
+    branches: [claude/determined-goldberg-jzngwg]
+    paths:
+      - "scripts/test_audio.sh"
+      - "Tests/*_test.cpp"
+      - "Packages/MusicDomain/Sources/AudioDSP/**"
+      - "Packages/MusicDomain/Sources/StemsDSP/**"
+      - ".github/workflows/audio-macos.yml"
+permissions:
+  contents: read
+concurrency:
+  group: audio-macos-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+jobs:
+  audio:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Audio kernel tests (all, failures listed at the end)
+        env:
+          GRILLA_CXX_BIN: clang++
+          GRILLA_AUDIO_KEEP_GOING: "1"
+          GRILLA_AUDIO_FROM: ${{ github.event.inputs.from || 'render_stress' }}
+        run: bash scripts/test_audio.sh

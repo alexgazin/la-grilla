@@ -286,6 +286,8 @@ int main(){
   }
   LGStreamStats stats{};LGTakeStreamStats takeStats{};LGRenderLoad load{};
   assert(lg_stream_stats(k,&stats)==1&&lg_take_stream_stats(k,&takeStats)==1&&lg_render_load(k,&load,0)==1);
+  std::fprintf(stderr,"P7 lanes: sampler underruns %d peak %d; takes underruns %d peak %d; render allocations %d; peak %.3f; sampler margin %.1f ms; take prime waits %d late %d\n",
+               int(stats.underruns),int(stats.peak),int(takeStats.underruns),int(takeStats.peak),int(renderAllocations),double(peak),double(stats.worstMarginMs),int(takeStats.primeWaits),int(takeStats.primeLate));
   assert(stats.underruns==0&&stats.peak==48&&takeStats.underruns==0&&takeStats.peak>=32&&takeStats.peak<=48&&renderAllocations==0&&peak>0.01f);
   std::sort(times.begin(),times.end());double total=0;for(double t:times)total+=t;
   const double budget=block/rate*1e6;
