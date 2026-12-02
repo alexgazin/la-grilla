@@ -114,6 +114,7 @@ enum BrowserItem: Hashable, Identifiable {
             let own = "instrument-" + id
             if UIImage(named: own) != nil { return own }
             if let legacy = FactoryInstrument(rawValue: id) { return legacy.artwork }
+            if let cover = InstrumentCover.asset(for: id) { return cover }
             return entry?.family.artwork ?? "family-own-sound"
         case .factory(let instrument):
             return instrument.synth.map { synth in InstrumentArtwork.asset(synth.family) } ?? instrument.artwork
@@ -151,6 +152,48 @@ enum BrowserItem: Hashable, Identifiable {
         case .builtInKit: NSLocalizedString("Synth · 0 MB", comment: "Sound badge")
         case .program: NSLocalizedString("SoundFont", comment: "Instrument browser")
         }
+    }
+}
+
+/// 59 · The OpenArt instrument covers (BUILD59_DESIGN §10, П3) for catalog ids that have no
+/// `instrument-<id>` art of their own: a solo violin, a viola section or pizzicato violins all show
+/// `instrument-violin`. Nil leaves the family's cover (and a missing asset falls back the same way).
+enum InstrumentCover {
+    private static let covers: [String: String] = {
+        let groups: [(String, [String])] = [
+            ("instrument-piano", ["grand-kawai", "grand-steinway", "upright-piano", "upright-yamaha", "honky-tonk"]),
+            ("instrument-electric-piano", ["rhodes", "fm-piano-tx81z"]),
+            ("instrument-organ", ["organ-church", "organ-drawbar", "organ-renaissance"]),
+            ("instrument-nylon-guitar", ["nylon-guitar-v2"]),
+            ("instrument-electric-guitar", ["electric-clean", "electric-di", "electric-muted", "electric-overdrive", "archtop-guitar", "hollowbody-guitar"]),
+            ("instrument-electric-bass", ["bass-finger", "bass-flatwound", "bass-vintage"]),
+            ("instrument-upright-bass", ["upright-pizz", "upright-arco", "contrabass"]),
+            ("instrument-violin", ["violin-solo", "violin-solo-pizz", "violins", "violas"]),
+            ("instrument-cello", ["cello-solo", "cellos"]),
+            ("instrument-string-section", ["strings-ensemble", "strings-pizz", "strings-spiccato", "strings-tremolo"]),
+            ("instrument-harp", ["concert-harp", "folk-harp"]),
+            ("instrument-trumpet", ["trumpet-muted", "trumpet-staccato"]),
+            ("instrument-flute", ["concert-flute", "piccolo"]),
+            ("instrument-sax", ["sax-alto", "sax-tenor", "sax-baritone", "saxello"]),
+            ("instrument-marimba", ["concert-marimba"]),
+            ("instrument-vibraphone", ["vibes"]),
+            ("instrument-handpan", ["hang"]),
+            ("instrument-gong", ["tex-gong"]),
+            ("instrument-acoustic-kit", ["kit-studio", "kit-rock", "kit-lofi"]),
+            ("instrument-brush-kit", ["kit-brushes"]),
+            ("instrument-cajon", ["kit-cajon"]),
+        ]
+        var covers: [String: String] = [:]
+        for (asset, ids) in groups { for id in ids { covers[id] = asset } }
+        return covers
+    }()
+
+    /// The instrument's own art, else the cover of its kind; nil when neither is in the catalog.
+    static func asset(for id: String) -> String? {
+        let own = "instrument-" + id
+        if UIImage(named: own) != nil { return own }
+        guard let cover = covers[id], UIImage(named: cover) != nil else { return nil }
+        return cover
     }
 }
 
@@ -1018,7 +1061,7 @@ struct InstrumentRow: View {
                 if active && !state.auditionPlaying { ProgressView() }
                 else { Image(systemName: active ? "stop.fill" : "speaker.wave.2").foregroundStyle(Color.mint).contentTransition(.symbolEffect(.replace)) }
             }
-            .frame(width: 44, height: 44)
+            .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(state.applying)
@@ -1031,7 +1074,7 @@ struct InstrumentRow: View {
         let starred = state.favorites.contains(item.id)
         return Button { state.toggleFavorite(item.id) } label: {
             Image(systemName: starred ? "star.fill" : "star").foregroundStyle(starred ? Color.harmony : Color.muted)
-                .contentTransition(.symbolEffect(.replace)).frame(width: 40, height: 44)
+                .contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(LocalizedStringKey(starred ? "Remove from favorites" : "Add to favorites")))

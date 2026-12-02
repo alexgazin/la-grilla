@@ -324,10 +324,13 @@ extension VoiceToMIDIView {
         let issues=result.transcription.issues,kind=result.transcription.mode
         if issues.contains(.short){LuzNotice(kind:.caution,text:"Too short: sing at least one phrase.").accessibilityIdentifier("voice.notice.short")}
         if issues.contains(.nothing) && kind == .melody && !issues.contains(.short) {
+            // One "Record again" (`voice.retry`): the empty state keeps only "Listen to the take", so
+            // VoiceOver and UI tests never meet two buttons with the same name, and the bar's
+            // "Add melody" stays the screen's one lime action.
             LuzEmptyState(symbol:"waveform",title:"No notes found",detail:"Listen to the take: if it's silence or noise, record again closer to the mic.",
-                          action:("Record again",{record()}),secondary:("Listen to the take",{original()}),art:"empty-voice")
+                          secondary:("Listen to the take",{original()}),art:"empty-voice")
                 .accessibilityElement(children:.contain).accessibilityIdentifier("voice.notice.nothing")
-            Button("Record again"){record()}.frame(minHeight:44).accessibilityIdentifier("voice.retry")
+            Button("Record again"){record()}.buttonStyle(StudioActionStyle(prominent:false)).frame(minHeight:44).accessibilityIdentifier("voice.retry")
         }
         if issues.contains(.nothing) && kind == .beatbox{LuzNotice(kind:.caution,text:"No hits found. Make the sounds sharper and closer to the mic.").accessibilityIdentifier("voice.notice.nothing")}
         if issues.contains(.monophonic){LuzNotice(kind:.caution,text:"No chords found; it sounds like one note at a time. Try Melody.",actions:[("Switch",{mode = .melody})]).accessibilityIdentifier("voice.notice.monophonic")}
@@ -516,7 +519,7 @@ extension VoiceToMIDIView {
         let on=hearAs==entry.id
         return Button{chooseHearAs(entry.id)}label:{
             HStack(spacing:6){
-                if ArtPlate.exists("instrument-"+entry.id){Image("instrument-"+entry.id).resizable().frame(width:24,height:24).clipShape(Circle()).accessibilityHidden(true)}
+                if let cover=InstrumentCover.asset(for:entry.id){Image(cover).resizable().frame(width:24,height:24).clipShape(Circle()).accessibilityHidden(true)}
                 Text(verbatim:VoiceInstrumentName.of(entry)).font(.subheadline)
                 if on{Image(systemName:"checkmark").font(.caption).accessibilityHidden(true)}
             }
