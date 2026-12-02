@@ -572,6 +572,76 @@
         "format": "jpeg"
       },
       "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192602055_0db6d0fb.png"
+    },
+    {
+      "asset": "projects-backdrop",
+      "historyId": "dBVvARUYafCHYXGn9o52",
+      "source": {
+        "width": 1296,
+        "height": 2304
+      },
+      "shipped": {
+        "width": 828,
+        "height": 1472,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192785179_50ab865f.png"
+    },
+    {
+      "asset": "empty-trainer",
+      "historyId": "Ds3hcJcMiVFuzRSH4CJ4",
+      "source": {
+        "width": 1344,
+        "height": 1008
+      },
+      "shipped": {
+        "width": 720,
+        "height": 540,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192791574_1b86b265.png"
+    },
+    {
+      "asset": "empty-photo-chords",
+      "historyId": "RpBZLnXHV4xstJwxXHBo",
+      "source": {
+        "width": 1344,
+        "height": 1008
+      },
+      "shipped": {
+        "width": 720,
+        "height": 540,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192792528_fc96fdec.png"
+    },
+    {
+      "asset": "empty-lyrics",
+      "historyId": "HgwB4xI8KWbUjjCuQwed",
+      "source": {
+        "width": 1344,
+        "height": 1008
+      },
+      "shipped": {
+        "width": 720,
+        "height": 540,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192796348_ac1b5a49.png"
+    },
+    {
+      "asset": "memory-style",
+      "historyId": "83nlyy7VzKfV4aoI4PyX",
+      "source": {
+        "width": 1344,
+        "height": 1008
+      },
+      "shipped": {
+        "width": 720,
+        "height": 540,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796192796888_4e462da5.png"
     }
   ]
 }
