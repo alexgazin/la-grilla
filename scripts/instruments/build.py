@@ -16,6 +16,7 @@ Commands:
   build.py ci-packs [P01 …] --delete-sources
                                         CI: fetch, pack and delete sources pack by pack (14 GB runners)
   build.py collections P07              the collections a pack reads
+  build.py check-packs [--dir D]        read the built packs like the installer; every sha256
 
 Recipes: scripts/instruments/recipes/<id>.json. Committed outputs: core banks, previews,
 manifest.json, packs.json, LICENSES/, the generated catalog and strings. Source audio and full
@@ -167,6 +168,13 @@ def cmd_ci_packs(args) -> int:
     return 1 if failures else 0
 
 
+def cmd_check_packs(args) -> int:
+    import packs
+    problems = packs.check(Path(args.dir) if args.dir else packs.packs_root())
+    print("\n".join(problems) or "every pack reads, and every file matches packs.json and pack.json")
+    return 1 if problems else 0
+
+
 def cmd_collections(args) -> int:
     for code in args.ids:
         print(" ".join(pack_collections(code)))
@@ -211,6 +219,9 @@ def main(argv=None) -> int:
     collections = sub.add_parser("collections", help="the collections a pack reads")
     collections.add_argument("ids", nargs="+")
     collections.set_defaults(func=cmd_collections)
+    check = sub.add_parser("check-packs", help="read the built packs like the installer and check every sha256")
+    check.add_argument("--dir")
+    check.set_defaults(func=cmd_check_packs)
     sub.add_parser("manifest").set_defaults(func=cmd_manifest)
     sub.add_parser("catalog").set_defaults(func=cmd_catalog)
     verify = sub.add_parser("verify")

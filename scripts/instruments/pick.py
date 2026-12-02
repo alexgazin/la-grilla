@@ -124,15 +124,21 @@ def full_zones(regions: list[Region], spec: dict, kit: bool) -> list[tuple[Regio
     notes = [r for r in regions if r.kind == 0]
     layers_available = sorted({r.layer for r in notes})
     tops = spec.get("tops") or tops_for(min(8, len(layers_available)))
-    if len(layers_available) > 8:
-        layers_available = spread_layers(layers_available, 8)
-    top_of = dict(zip(layers_available, tops))
+    kept = spread_layers(layers_available, 8) if len(layers_available) > 8 else layers_available
+    # The kernel plays at most 8 layers: a source with more velocity steps (Virtuosity's snare has
+    # 36) folds every step into the nearest kept layer as extra variants, so no hit is dropped.
+    top_of = {layer: tops[kept.index(min(kept, key=lambda k: (abs(k - layer), k)))] for layer in layers_available}
     rr_max = int(spec.get("rr", 16))
-    chosen = []
+    slots: dict[tuple, list[Region]] = {}
     for region in notes:
-        if region.layer in top_of and region.rr < rr_max:
-            chosen.append((region, top_of[region.layer]))
-    ordered = sorted(chosen, key=lambda item: (item[0].pitch, item[1], item[0].rr, item[0].file, item[0].offset))
+        slots.setdefault((region.pitch, top_of[region.layer]), []).append(region)
+    chosen = []
+    for (pitch, top), members in slots.items():
+        members.sort(key=lambda r: (r.layer, r.rr, r.file, r.offset))
+        if len(members) > rr_max:   # at most 16 variants: keep an even spread
+            members = [members[round(i * (len(members) - 1) / (rr_max - 1))] for i in range(rr_max)]
+        chosen += [(r, top) for r in members]
+    ordered = sorted(chosen, key=lambda item: (item[0].pitch, item[1], item[0].layer, item[0].rr, item[0].file, item[0].offset))
     out = renumber_variants(ordered)
     if spec.get("releases", True):
         releases = sorted((r for r in regions if r.kind == 1), key=lambda r: (r.pitch, r.layer, r.rr, r.file))

@@ -232,3 +232,44 @@ def write_catalog(entries: list[dict], root: Path) -> None:
 
 def round_mb(value: float) -> float:
     return math.floor(value / 1e5) / 10
+
+
+def check(root: Path) -> list[str]:
+    """Reads every pack as a minimal installer would (raw ustar headers, no tarfile): the file's
+    size and sha256 against packs.json, pack.json first and its sha256, every member's sha256 and
+    each zone table against its stream. Returns the problems found."""
+    problems = []
+    catalog = json.loads((root / "packs.json").read_text())
+    for pack in catalog["packs"]:
+        path = root / pack["file"]
+        if not path.exists():
+            problems.append(f"{pack['file']}: missing")
+            continue
+        data = path.read_bytes()
+        if len(data) != pack["bytes"] or hashlib.sha256(data).hexdigest() != pack["sha256"]:
+            problems.append(f"{pack['file']}: size or sha256 differs from packs.json")
+            continue
+        members, at = [], 0
+        while at + 512 <= len(data) and data[at:at + 512] != b"\0" * 512:
+            header = data[at:at + 512]
+            name = header[0:100].rstrip(b"\0").decode()
+            prefix = header[345:500].rstrip(b"\0").decode()
+            size = int(header[124:136].rstrip(b"\0 ").decode() or "0", 8)
+            if header[156:157] not in (b"0", b"\0"):
+                problems.append(f"{pack['file']}: {name} is not a regular file")
+            members.append((f"{prefix}/{name}" if prefix else name, data[at + 512:at + 512 + size]))
+            at += 512 + (size + 511) // 512 * 512
+        if not members or members[0][0] != "pack.json" or hashlib.sha256(members[0][1]).hexdigest() != pack["manifestSha256"]:
+            problems.append(f"{pack['file']}: pack.json is not first or does not match manifestSha256")
+            continue
+        manifest = json.loads(members[0][1])
+        files = dict(members)
+        for item in manifest["files"]:
+            if hashlib.sha256(files.get(item["path"], b"")).hexdigest() != item["sha256"]:
+                problems.append(f"{pack['file']}: {item['path']} sha256 differs")
+        for instrument in manifest["instruments"]:
+            table = json.loads(files[instrument["zonesFile"]])
+            if hashlib.sha256(files[instrument["file"]]).hexdigest() != table["sha256"] or \
+                    any(z["offset"] + z["frames"] > table["frames"] for z in table["zones"]):
+                problems.append(f"{pack['file']}: {instrument['id']} table and stream disagree")
+    return problems

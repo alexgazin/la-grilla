@@ -63,6 +63,8 @@ jobs:
           # shellcheck disable=SC2086
           python3 scripts/instruments/build.py ci-packs $PACKS --delete-sources
           ls -la "$LG_SOUND_PACKS"
+      - name: Read every pack like the installer (sha256 of the file, pack.json and each member)
+        run: python3 scripts/instruments/build.py check-packs
       - name: Rebuild the core banks and compare (deterministic rebuild check)
         if: ${{ inputs.rebuild_core }}
         run: |
