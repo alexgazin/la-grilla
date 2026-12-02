@@ -2,6 +2,7 @@
 // All-zero feel and glue off must stay bit-identical to never calling them, feel and glue on do
 // change the sound, invalid arguments are refused, and a valid LGS2 bank is built and released.
 #include "GrillaKernel.h"
+#include "GrillaHosted.h"
 #include "GrillaStream.h"
 #include "GrillaTake.h"
 #include <algorithm>
@@ -41,6 +42,7 @@ void zeroFeel(LGKernel*k){std::array<LGTrackFeel,3> feel{};assert(lg_track_feel(
 void clearFeel(LGKernel*k){assert(lg_track_feel(k,nullptr,0)==1);}
 void glueOff(LGKernel*k){assert(lg_glue(k,0)==1);}
 void glueOnThenOff(LGKernel*k){assert(lg_glue(k,1)==1);assert(lg_glue(k,0)==1);}
+int quietUnit(void*,int32_t,const LGHostedTransport*,const LGHostedEvent*,int32_t,float*l,float*r,int32_t frames){for(int i=0;i<frames;i++){l[i]=0;r[i]=0;}return 1;}
 }
 
 int main(){
@@ -151,6 +153,32 @@ int main(){
         assert(lg_low_latency(k,2)==0&&lg_render_load(k,nullptr,0)==0&&lg_touch_stamps(k,nullptr,4)==0);
     }
     lg_destroy(k);
-    std::puts("sound_contract_test: zero feel and glue off are bit-identical, feel and glue on change the sound; the 58 API validates its arguments and builds LGS2 banks; the 59 API (expression, curves, streams, LGS3) is bit-identical when idle and validates its arguments; the 60 API (sends, vocoder, tune, chords, monitor ring, take streams, low latency, probe, render load) is bit-identical when idle and validates its arguments");
+
+    // 61 · The hosted-slot and tempo API (group A) unused, only asked, or cancelled is bit-identical: compensation and
+    // stats read, a track table set, a never-attached slot detached, a slot attached and detached before any render,
+    // trim 1, the transport sample. A slot that plays (adopted while stopped) changes the sound; arguments validate.
+    assert(same(base,run([](LGKernel*k){
+        LGHostedStats stats{};assert(lg_hosted_compensation(k)==0&&lg_hosted_stats(k,3,&stats)==1&&stats.calls==0&&lg_hosted_released(k,2)==1);
+        const uint64_t ids[3]={101,102,103};assert(lg_hosted_tracks(k,ids,3)==1&&lg_hosted_detach(k,1)==0);
+        assert(lg_hosted_attach(k,0,103,256,0,quietUnit,nullptr)==1&&lg_hosted_compensation(k)==384&&lg_hosted_detach(k,0)==1&&lg_hosted_released(k,0)==1);
+        assert(lg_tempo_trim(k,1)==1);LGTransportSample sample{};assert(lg_transport_sample(k,&sample)==1&&sample.playing==0);
+    })));
+    assert(!same(base,run([](LGKernel*k){
+        assert(lg_hosted_attach(k,0,103,0,0,quietUnit,nullptr)==1);
+        std::array<float,256> a{},b{};for(int i=0;i<4;i++)lg_render(k,a.data(),b.data(),256);   // the line fills; the slot plays
+    })));
+    assert(!same(base,run([](LGKernel*k){assert(lg_tempo_trim(k,1.002)==1);})));
+    k=lg_create(rate);assert(k);
+    {
+        assert(lg_hosted_attach(k,-1,1,0,0,quietUnit,nullptr)==0&&lg_hosted_attach(k,4,1,0,0,quietUnit,nullptr)==0&&lg_hosted_attach(k,0,0,0,0,quietUnit,nullptr)==0);
+        assert(lg_hosted_attach(k,0,1,8193,0,quietUnit,nullptr)==0&&lg_hosted_attach(k,0,1,0,-1,quietUnit,nullptr)==0&&lg_hosted_attach(k,0,1,0,0,nullptr,nullptr)==0);
+        assert(lg_hosted_attach(k,0,1,8192,0,quietUnit,nullptr)==1&&lg_hosted_attach(k,1,1,0,0,quietUnit,nullptr)==0&&lg_hosted_compensation(k)==8320);
+        const uint64_t ids[9]={};assert(lg_hosted_tracks(k,ids,9)==0&&lg_hosted_tracks(k,nullptr,2)==0&&lg_hosted_tracks(nullptr,ids,1)==0);
+        LGHostedStats stats{};assert(lg_hosted_stats(k,4,&stats)==0&&lg_hosted_stats(k,0,nullptr)==0&&lg_hosted_released(k,4)==0&&lg_hosted_detach(k,-1)==0);
+        assert(lg_tempo_trim(k,1.0021)==0&&lg_tempo_trim(k,0.9979)==0&&lg_tempo_trim(k,std::numeric_limits<double>::quiet_NaN())==0&&lg_tempo_trim(k,0.998)==1);
+        LGTransportSample sample{};assert(lg_transport_sample(k,nullptr)==0&&lg_transport_sample(nullptr,&sample)==0);
+    }
+    lg_destroy(k);
+    std::puts("sound_contract_test: zero feel and glue off are bit-identical, feel and glue on change the sound; the 58 API validates its arguments and builds LGS2 banks; the 59 API (expression, curves, streams, LGS3) is bit-identical when idle and validates its arguments; the 60 API (sends, vocoder, tune, chords, monitor ring, take streams, low latency, probe, render load) is bit-identical when idle and validates its arguments; the 61 API (hosted slots, track table, tempo trim, transport sample) is bit-identical when idle or cancelled, a playing slot or a trim changes the sound, arguments validate");
     return 0;
 }

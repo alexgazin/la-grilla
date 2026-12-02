@@ -39,10 +39,10 @@ for TEST in kernel kernel_allocation_failure performance_control performance_fx 
     latency_lab) SOURCES+=("${KERNEL[@]}" Packages/MusicDomain/Sources/VoiceCorpus/*.cpp);;
     # 60 · Voice 2.0 (group G): the guide singer is standalone DSP.
     singing_synth) SOURCES+=("$DSP/SingingSynth.cpp");;
-    # 61 · the render front (group P) wraps the kernel; the stems engine (group S) stands alone.
-    render_front) SOURCES+=("${KERNEL[@]}" "$DSP/RenderFront.cpp");;
+    # 61 · the render front (group P) wraps the kernel (render_stress drives it in P8, group A); the stems engine
+    # (group S) stands alone.
+    render_front|render_stress) SOURCES+=("${KERNEL[@]}" "$DSP/RenderFront.cpp");;
     stems_*) SOURCES+=("$STEMS"/*.cpp -I "$STEMS/include");;
-    hosted_parity|hosted_rt) ;;
     *) SOURCES+=("${KERNEL[@]}");;
   esac
   "$GRILLA_AUDIO_CXX" "${FLAGS[@]}" "${SOURCES[@]}" -o "$GRILLA_AUDIO_TMP/$TEST"
