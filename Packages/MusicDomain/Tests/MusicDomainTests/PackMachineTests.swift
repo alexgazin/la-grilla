@@ -527,6 +527,28 @@ struct PackMachineTests {
         }
     }
 
+    /// Group C's `InstrumentAvailability(states:downloadBytes:streaming:)` for every catalog pack,
+    /// plus the installed version of a pack whose update is under way.
+    @Test func availabilityReportsCatalogStatesAndKeepsTheUpdatingVersion() {
+        var machine = Self.installed()
+        let v2 = Self.keys(version: 2)
+        let packs = [v2, Self.drums]
+        let resting = machine.instrumentAvailability(for: packs, streaming: true)
+        #expect(resting.installedPacks == ["keys-full": 1] && resting.streaming)
+        #expect(resting.packStates == ["keys-full": .installed(version: 1), "drums-full": .available])
+        #expect(resting.downloadBytes == ["keys-full": 240_000_000, "drums-full": 150_000_000])
+        #expect(resting == InstrumentAvailability(states: resting.packStates, downloadBytes: resting.downloadBytes, streaming: true))
+        _ = machine.send(.download, to: v2, context: Self.roomy)
+        let updating = machine.instrumentAvailability(for: packs, streaming: true)
+        #expect(updating.state(of: "keys-full") == .downloading(fraction: 0))
+        #expect(updating.installedPacks == ["keys-full": 1], "The old version plays while the update downloads")
+        #expect(InstrumentResolver.resolve("piano-v2", availability: updating) == InstrumentResolver.resolve("piano-v2", availability: resting))
+        var damaged = PackMachine(states: ["keys-full": .damaged])
+        #expect(damaged.instrumentAvailability(for: packs, streaming: true).installedPacks.isEmpty)
+        _ = damaged.send(.reconciled(installedVersion: nil, healthy: false), to: Self.keys, context: Self.roomy)
+        #expect(damaged.instrumentAvailability(for: [], streaming: false) == .coreOnly)
+    }
+
     // MARK: Catalog and settings
 
     @Test func theCatalogDropsBadPacksAndDefaultsOptionalFields() throws {

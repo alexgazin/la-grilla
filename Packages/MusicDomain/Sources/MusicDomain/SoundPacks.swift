@@ -432,8 +432,25 @@ public struct PackMachine: Equatable, Sendable {
     /// The position in the download queue (0 = next), nil when not queued.
     public func queuePosition(of pack: String) -> Int? { queue.firstIndex(of: pack) }
 
-    /// What the resolver may play: healthy installed packs (an update in progress keeps the old
-    /// version; a damaged or removing pack plays core).
+    /// What the resolver may play, for group C's `InstrumentAvailabilitySource`: every catalog
+    /// pack's state and download size through `InstrumentAvailability(states:downloadBytes:streaming:)`,
+    /// plus the installed version of a pack whose update is downloading, installing or failed: it
+    /// keeps playing until the new version is installed (A8).
+    public func instrumentAvailability(for packs: [SoundPack], streaming: Bool) -> InstrumentAvailability {
+        var states: [String: PackState] = [:], bytes: [String: Int64] = [:]
+        for pack in packs {
+            states[pack.id] = state(of: pack.id)
+            bytes[pack.id] = pack.downloadBytes
+        }
+        var result = InstrumentAvailability(states: states, downloadBytes: bytes, streaming: streaming)
+        for (id, version) in availability(streaming: streaming).installedPacks where result.installedPacks[id] == nil {
+            result.installedPacks[id] = version
+        }
+        return result
+    }
+
+    /// Healthy installed packs only (an update in progress keeps the old version; a damaged or
+    /// removing pack plays core).
     public func availability(streaming: Bool) -> InstrumentAvailability {
         var packs: [String: Int] = [:]
         for (id, version) in installedVersions {
@@ -815,11 +832,12 @@ private extension PackState {
 
 // MARK: - What the resolver and the browser read
 
-/// The app's pack manager as the resolver (group C), the instrument loader and the browser
-/// (group D) see it. `PackManager` (AudioRuntime) implements it; changes post
-/// `Notification.Name.packAvailabilityChanged` and bump `availabilityRevision`.
-@MainActor public protocol PackAvailabilityProviding: AnyObject {
-    /// Installed, healthy packs and whether the kernel streams: pass to `InstrumentResolver`.
+/// The app's pack manager as the resolver (group C's `InstrumentAvailabilitySource`), the
+/// instrument loader and the browser (group D) see it. `PackManager` (AudioRuntime) implements it;
+/// changes post `Notification.Name.packAvailabilityChanged` and bump `availabilityRevision`.
+@MainActor public protocol PackAvailabilityProviding: AnyObject, InstrumentAvailabilitySource {
+    /// What plays now: `PackMachine.instrumentAvailability(for:streaming:)`. A requirement here so
+    /// the old version of a pack being updated keeps playing through this protocol too.
     var instrumentAvailability: InstrumentAvailability { get }
     /// Bumps whenever `instrumentAvailability` changes (installed, removed, found damaged).
     var availabilityRevision: Int { get }
