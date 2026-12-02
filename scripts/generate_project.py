@@ -60,6 +60,11 @@ for table in ['Vocal','Latency','WholeSong','Players','Loops']:
   table_localized=[ref('Resources/'+lang+f'.lproj/{table}.strings','text.plist.strings') for lang in ['en','ru']]
   for f,lang in zip(table_localized,['en','ru']):objects[f]['name']=lang
   resource_refs.append(obj(f'{table.lower()}_strings','PBXVariantGroup',children=table_localized,name=f'{table}.strings',sourceTree='<group>'))
+ # 60: the table's plural forms, when its group adds them.
+ if all((ROOT/f'Resources/{lang}.lproj/{table}.stringsdict').exists() for lang in ['en','ru']):
+  plural_table=[ref('Resources/'+lang+f'.lproj/{table}.stringsdict','text.plist.xml') for lang in ['en','ru']]
+  for f,lang in zip(plural_table,['en','ru']):objects[f]['name']=lang
+  resource_refs.append(obj(f'{table.lower()}_plurals','PBXVariantGroup',children=plural_table,name=f'{table}.stringsdict',sourceTree='<group>'))
 factory=ROOT/'Resources/FactoryInstruments'
 if factory.is_dir():resource_refs.append(ref(str(factory.relative_to(ROOT)),'folder'))
 # 59: the core instrument library (group B), a folder reference like FactoryInstruments.

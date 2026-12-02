@@ -206,6 +206,10 @@ struct MixerView: View {
                 }.accessibilityIdentifier("mixer.track.listen")
                 Button("Rename…", systemImage: "pencil") { renameText = track.displayName; renamingTrack = track.id }
                     .accessibilityIdentifier("mixer.track.rename")
+                // 60: the session player of this track (group R).
+                if let player = PlayerRole(trackRole: track.role) {
+                    Button(PlayersText.string("Player…"), systemImage: "person.fill") { session.openPlayer(player) }.accessibilityIdentifier("mixer.track.player")
+                }
                 if track.role == .melody {
                     Button("Duplicate", systemImage: "plus.square.on.square") { session.duplicateMelody(track.id) }
                         .disabled(session.project.tracks.count >= masterBus).accessibilityIdentifier("mixer.track.duplicate")

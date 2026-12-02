@@ -39,3 +39,11 @@
 "Try another word or turn off Fit the song." = "Попробуйте другое слово или выключите «Под песню».";
 "Clear filters" = "Сбросить фильтры";
 "This loop didn't open" = "Луп не открылся";
+
+/* Группа R: такты по счёту (Loops.stringsdict), кнопки строки и ошибки */
+"%@ · %@ · %@ → %@ BPM" = "%@ · %@ · %@ → %@ BPM";
+"The loop is %@ and %@ are left in the part, so %@ land." = "Луп на %@, до конца части %@ — лягут %@.";
+"Listen" = "Послушать";
+"Drop the loop" = "Положить луп";
+"The song already has eight tracks. Drop the loop on a track you have, or delete a track." = "В песне уже восемь дорожек. Положите луп на одну из них или удалите дорожку.";
+"This track is locked. Unlock it to drop a loop on it." = "Дорожка закреплена. Снимите закрепление, чтобы положить на неё луп.";

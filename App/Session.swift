@@ -101,7 +101,7 @@ import Observation
     /// 59 · "Export after download": the export that starts on its own once its packs are installed.
     @ObservationIgnored var pendingTierExport:(@MainActor ()->Void)?
     var waitingForPacks:[String]=[]
-    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks; var id: String { rawValue }}
+    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks, loops; var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
         guard arguments.contains("--uitesting"),let index=arguments.firstIndex(of:"--project-store-id"),arguments.indices.contains(index+1)else{return nil}
@@ -1242,6 +1242,8 @@ import Observation
             // 59: recorded instruments by genre stay off under UI tests unless --sound-defaults=59.
             var defaults=SoundDefaults.load();if !Build59Launch.current.genreInstruments{defaults.instruments=false}
             defaults.apply(to:&project,genre:genre)
+            // 60: new songs are classic (D8) unless --players-defaults=60 (group R).
+            if Build60Launch.current.playersOnNewSongs{SessionPlayers.turnOn(in:&project)}
             return await saveNewProject(project)
         } catch { message=error.localizedDescription; return false }
     }

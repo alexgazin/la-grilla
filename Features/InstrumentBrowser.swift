@@ -998,7 +998,7 @@ struct InstrumentRow: View {
                 if case .program = item {} else { starButton }
             }
             if selected, let entry = item.entry {
-                InstrumentDetail(session: session, entry: entry).transition(.opacity)
+                InstrumentDetail(session: session, entry: entry, trackID: mode.trackID).transition(.opacity)
             }
         }
         .padding(.horizontal, 8)
@@ -1090,6 +1090,8 @@ struct InstrumentRow: View {
 private struct InstrumentDetail: View {
     let session: Session
     let entry: InstrumentEntry
+    /// 60: the track the browser was opened from; loops with this instrument land on it.
+    var trackID: UUID? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -1105,6 +1107,7 @@ private struct InstrumentDetail: View {
                     .font(.caption).foregroundStyle(Color.muted)
             }
             versions
+            InstrumentLoopsLink(session: session, instrument: entry.id, trackID: trackID)
             Text(verbatim: String(format: NSLocalizedString("Recording: %@", comment: "Instrument detail"), entry.source.collection + " · " + license))
                 .font(.caption).foregroundStyle(Color.muted)
                 .accessibilityIdentifier("sound-bank.detail.\(entry.id).credit")

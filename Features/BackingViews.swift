@@ -464,6 +464,8 @@ struct BackingSheet: View {
     private var rhythmPage: some View {
         VStack(alignment: .leading, spacing: 10) {
             StudioSegments(title: "Where", selection: $rhythmScope, options: rhythmScopes, identifier: "backing.scope")
+            // 60: the drummer of this part or of the whole song.
+            playerCard(.drums, wholeSong: rhythmScope == 2)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     filterChip(LocalizedStringKey(String(format: NSLocalizedString("Fits %d BPM", comment: "Backing"), Int(session.project.bpm.rounded()))), on: fitsTempo, id: "backing.fits") { fitsTempo.toggle() }
@@ -517,6 +519,7 @@ struct BackingSheet: View {
     private var bassPage: some View {
         VStack(alignment: .leading, spacing: 8) {
             StudioSegments(title: "Where", selection: $partScope, options: [(0, "This part"), (1, "Whole song")], identifier: "backing.part-scope")
+            playerCard(.bass, wholeSong: partScope == 1)
             ForEach(BassStyle.allCases) { style in
                 TemplateRow(title: style.title, summary: style.summary, selected: (backing.bass ?? .held) == style, identifier: "backing.bass.\(style.rawValue)",
                             figure: BackingPreview.bass(style, energy: backing.resolvedEnergy)) { setBass(style) }
@@ -527,6 +530,7 @@ struct BackingSheet: View {
     private var texturePage: some View {
         VStack(alignment: .leading, spacing: 8) {
             StudioSegments(title: "Where", selection: $partScope, options: [(0, "This part"), (1, "Whole song")], identifier: "backing.part-scope")
+            playerCard(.harmony, wholeSong: partScope == 1)
             ForEach(ChordTexture.allCases) { texture in
                 TemplateRow(title: texture.title, summary: texture.summary, selected: backing.resolvedTexture == texture, identifier: "backing.texture.\(texture.rawValue)",
                             figure: BackingPreview.texture(texture, energy: backing.resolvedEnergy)) { setTexture(texture) }
@@ -568,6 +572,15 @@ struct BackingSheet: View {
 
     private var scopeIDs: [UUID] { partScope == 1 ? session.project.sections.map(\.id) : [part.id] }
 
+    /// 60 · The session player's card (design §7) and the page's footer.
+    private func playerCard(_ role: PlayerRole, wholeSong: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            PlayerCard(session: session, role: role, sectionIDs: wholeSong ? session.project.sections.map(\.id) : [part.id], wholeSong: wholeSong)
+            PlayersFooter()
+        }
+        .padding(.bottom, 4)
+    }
+
     private func setBass(_ style: BassStyle) {
         let ids = scopeIDs, before = session.project.revision
         Luz.Haptics.selection()
@@ -606,6 +619,7 @@ private struct PartCard: View {
                 Text(verbatim: section.name).font(.system(.subheadline, weight: .semibold))
                 Text("\(section.length / barTicks) bars").font(.system(.caption2, design: .monospaced)).foregroundStyle(Color.muted)
                 Spacer()
+                ownPlayers
                 ownFeel
                 energyGlyph
             }
@@ -620,6 +634,21 @@ private struct PartCard: View {
                 pill(NSLocalizedString(backing.resolvedTexture.title, comment: "Texture"), symbol: "pianokeys", color: .track(.harmony), id: "backing.card.\(index).texture") { open(.texture) }
             }
         }.padding(12).modifier(StudioSurface())
+    }
+
+    /// 60 · A part whose session players differ from the song's shows "own players"; a tap opens the drummer.
+    @ViewBuilder private var ownPlayers: some View {
+        if let players = backing.players, session.project.sections.contains(where: { $0.backing?.players != players }) {
+            Button { open(.rhythm) } label: {
+                Label { Text(PlayersText.key("own players")).lineLimit(1) } icon: { Image(systemName: "person.fill") }
+                    .labelStyle(OwnPlayersLabelStyle(compact: backing.feel != nil))
+                    .font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.studioText)
+                    .padding(.horizontal, 8).frame(minWidth: 44, minHeight: 44).background(Color.mint.opacity(0.12), in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(PlayersText.key("own players")))
+            .accessibilityIdentifier("backing.card.\(index).players")
+        }
     }
 
     /// 58 · Only a part with its own feel shows it; a tap selects the part (its feel row is on top).
@@ -654,6 +683,17 @@ private struct PartCard: View {
                 .padding(.horizontal, 8).frame(maxWidth: .infinity, minHeight: 44)
                 .background(color.opacity(0.12), in: Capsule())
         }.buttonStyle(.plain).accessibilityIdentifier(id)
+    }
+}
+
+/// 60 · "own players": the symbol alone when the part's own feel already takes the room.
+private struct OwnPlayersLabelStyle: LabelStyle {
+    let compact: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.icon
+            if !compact { configuration.title }
+        }
     }
 }
 

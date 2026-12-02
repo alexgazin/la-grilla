@@ -45,3 +45,11 @@
 "Players" = "Players";
 "Nothing for the player yet: add chords or a beat." = "Nothing for the player yet: add chords or a beat.";
 "Getting ready…" = "Getting ready…";
+
+/* Group R: "Make notes" and the intensity knob's untouched value */
+"Make notes" = "Make notes";
+"The player's part becomes notes you can edit in the Piano Roll. One Undo brings the player back." = "The player's part becomes notes you can edit in the Piano Roll. One Undo brings the player back.";
+"%@ · notes" = "%@ · notes";
+"Made into notes. One Undo brings the player back." = "Made into notes. One Undo brings the player back.";
+"as the part · %@" = "as the part · %@";
+"The song already has eight tracks. Delete a track to make notes of this player." = "The song already has eight tracks. Delete a track to make notes of this player.";
