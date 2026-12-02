@@ -6,9 +6,10 @@ import SwiftUI
 /// appear, so the whole text ships in the app (`Resources/Acknowledgements/BasicPitch-NOTICE.txt`,
 /// a copy of `scripts/voice/BASIC_PITCH_NOTICE.txt`) and opens here.
 ///
-/// 60 · The vocal studio's renderers are vendored code too: WORLD (modified BSD, "studio quality"
-/// pitch and formants) and Signalsmith Stretch with signalsmith-linear (MIT, note lengths). Both
-/// licences ask for their notice in the binary's documentation, so `WORLD-NOTICE.txt` and
+/// 60 · The vocal studio's renderers are vendored code too: WORLD (modified BSD; compiled in behind
+/// its quality gate, which it missed in build 60, so our own TD-PSOLA renders every edit) and
+/// Signalsmith Stretch with signalsmith-linear (MIT, note lengths). Both are in the binary and both
+/// licences ask for their notice in its documentation, so `WORLD-NOTICE.txt` and
 /// `SignalsmithStretch-NOTICE.txt` ship next to Basic Pitch's and open on the same page (group T).
 enum ThirdPartyNotice {
     /// The attribution line under the recordings' credits.

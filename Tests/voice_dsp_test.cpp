@@ -2,6 +2,9 @@
 // grid and its alignment at every input rate, pYIN accuracy on tones and whistles, voicing on
 // silence and noise, onsets, beatbox features, chroma, streaming before finish, chunk-size
 // determinism, the take limit, and no allocation after create.
+// 60 (group T): 10-minute takes. A 600 s take streamed in 4 096-frame chunks is analysed to the
+// last frame (60 000), as accurately in its last minute as in its first, push past 600 s is
+// refused, and nothing is allocated after create.
 #include "GrillaVoice.h"
 #include "GrillaVoiceCorpus.h"
 #include <algorithm>
@@ -10,6 +13,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <new>
 #include <vector>
 
@@ -94,14 +98,14 @@ int main() {
     CHECK(!lg_voice_create(NAN, LG_VOICE_MELODY, 10), "NaN rate");
     CHECK(!lg_voice_create(48000, 4, 10) && !lg_voice_create(48000, -1, 10), "bad mode");
     CHECK(!lg_voice_create(48000, LG_VOICE_MELODY, 0), "no seconds");
-    CHECK(!lg_voice_create(48000, LG_VOICE_MELODY, LG_VOICE_MAX_SECONDS + 1), "beyond 300 s");
+    CHECK(!lg_voice_create(48000, LG_VOICE_MELODY, LG_VOICE_MAX_SECONDS + 1), "beyond 600 s");
     CHECK(lg_voice_push(nullptr, nullptr, 0) == 0 && lg_voice_finish(nullptr) == 0 && lg_voice_frames(nullptr, nullptr, 0) == 0, "NULL analyzer");
     CHECK(lg_voice_onsets(nullptr, nullptr, nullptr, 0) == 0 && lg_voice_chroma(nullptr, nullptr, 0) == 0 && lg_voice_notes(nullptr, nullptr, 0) == 0, "NULL readers");
     lg_voice_destroy(nullptr);
     {
-        LGVoiceAnalyzer *five = lg_voice_create(48000, LG_VOICE_MELODY, LG_VOICE_MAX_SECONDS);
-        CHECK(five != nullptr, "a 5-minute analyzer");
-        lg_voice_destroy(five);
+        LGVoiceAnalyzer *ten = lg_voice_create(48000, LG_VOICE_MELODY, LG_VOICE_MAX_SECONDS);
+        CHECK(LG_VOICE_MAX_SECONDS == 600 && ten != nullptr, "a 10-minute analyzer");
+        lg_voice_destroy(ten);
     }
 
     // Frame grid: frame k is at k × 10 ms; count = floor((samples16k − 1) / 160) + 1.
@@ -315,6 +319,61 @@ int main() {
         countAllocations = false;
         CHECK(allocations == 0, "%llu allocations after create (mode %d)", (unsigned long long)allocations.load(), mode);
         lg_voice_destroy(an);
+    }
+
+    // 60 · A 10-minute take (LG_VOICE_MAX_SECONDS = 600), streamed like the app streams a take file:
+    // a 60 s corpus clip ten times over in 4 096-frame chunks at 48 kHz. Every frame up to 600 s is
+    // there, the last minute is transcribed as well as the first, the 601st second is refused, no
+    // allocation happens after create, and the analysis stays near 1 % of real time.
+    {
+        LGCorpusSpec spec{};
+        spec.kind = LG_CORPUS_SUNG; spec.seed = 31; spec.sampleRate = 48000; spec.seconds = 60; spec.voice = 1;
+        std::vector<float> clip(static_cast<size_t>(lg_corpus_length(&spec)));
+        int count = 0;
+        lg_corpus_render(&spec, clip.data(), int(clip.size()), nullptr, 0, &count, nullptr, 0);
+        std::vector<LGCorpusEvent> truth(static_cast<size_t>(count));
+        lg_corpus_render(&spec, clip.data(), int(clip.size()), truth.data(), count, &count, nullptr, 0);
+        clip.resize(48000 * 60);  // exactly 60 s, so ten copies are exactly 600 s
+        LGVoiceAnalyzer *a = lg_voice_create(48000, LG_VOICE_MELODY, LG_VOICE_MAX_SECONDS);
+        std::vector<LGVoiceFrame> frames(60100);
+        std::vector<LGVoiceNote> notes(60 * 20 * 10 + 64);
+        std::vector<float> extra(4800, 0.1f);
+        allocations = 0;
+        countAllocations = true;
+        const std::clock_t start = std::clock();
+        bool accepted = true;
+        for (int copy = 0; copy < 10; ++copy)
+            for (size_t i = 0; i < clip.size(); i += 4096) accepted = accepted && lg_voice_push(a, clip.data() + i, int(std::min<size_t>(4096, clip.size() - i))) == 1;
+        const bool refused = lg_voice_push(a, extra.data(), int(extra.size())) == 0;
+        lg_voice_finish(a);
+        const double cpu = double(std::clock() - start) / CLOCKS_PER_SEC;
+        const int frameCount = lg_voice_frames(a, frames.data(), int(frames.size()));
+        const int noteCount = lg_voice_notes(a, notes.data(), int(notes.size()));
+        countAllocations = false;
+        CHECK(accepted && refused, "600 s accepted (%d), the 601st second refused (%d)", int(accepted), int(refused));
+        CHECK(frameCount == 60000, "600 s = 60 000 frames (%d)", frameCount);
+        CHECK(allocations == 0, "%llu allocations after create over 600 s", (unsigned long long)allocations.load());
+        bool timed = frameCount > 0;
+        for (int k = 0; k < frameCount; k += 997) timed = timed && std::fabs(frames[size_t(k)].time - float(k) * 0.01f) < 1e-3f;
+        CHECK(timed && std::fabs(frames[59999].time - 599.99f) < 1e-3f, "frame times hold to 600 s (last %.3f)", frameCount ? frames[size_t(frameCount - 1)].time : 0.0f);
+        // Note F1 in the first and the last minute against the clip's truth (shifted for the last).
+        auto minuteScore = [&](int minute) {
+            std::vector<LGCorpusEvent> est;
+            for (int i = 0; i < noteCount; ++i) {
+                const LGVoiceNote &n = notes[size_t(i)];
+                if (n.onset < minute * 60.0f || n.onset >= minute * 60.0f + 60.0f) continue;
+                LGCorpusEvent e{};
+                e.onset = n.onset - minute * 60.0f; e.offset = e.onset + n.duration; e.pitch = std::round(n.pitch); e.type = LG_CORPUS_EVENT_NOTE;
+                est.push_back(e);
+            }
+            return lg_corpus_note_score(truth.data(), int(truth.size()), est.data(), int(est.size()), 0.05f, 50.0f, 0).f1;
+        };
+        const float first = minuteScore(0), last = minuteScore(9);
+        CHECK(first >= 0.85f && last >= first - 0.02f, "note F1 first minute %.3f, last minute %.3f", first, last);
+        CHECK(cpu / 600.0 <= 0.03, "600 s analysed at %.2f%% of real time", 100.0 * cpu / 600.0);
+        std::printf("voice_dsp: 600 s take: %d frames, note F1 %.3f (first minute) / %.3f (last minute), %.2f%% of real time, %llu allocations after create\n",
+                    frameCount, first, last, 100.0 * cpu / 600.0, (unsigned long long)allocations.load());
+        lg_voice_destroy(a);
     }
 
     // Non-finite input is treated as silence.
