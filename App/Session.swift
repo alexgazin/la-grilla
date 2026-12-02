@@ -261,6 +261,8 @@ import Observation
         syncMIDI()
     }
     func ownsMicrophone(_ owner:UUID)->Bool{microphoneOwner==owner && !backgrounded}
+    /// 60 · G: someone holds the microphone (hands-free's listen-only input waits for it to be free).
+    var microphoneInUse:Bool{microphoneOwner != nil}
     func beginMicrophone(stop:@escaping()->Void)->UUID? {
         guard !backgrounded else{return nil}
         stopMicrophone?()

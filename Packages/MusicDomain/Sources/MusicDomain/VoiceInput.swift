@@ -31,6 +31,8 @@ public enum VoiceEntry: String, CaseIterable, Sendable {
     }
     /// Longest phrase in seconds before listening stops by itself ("30 seconds: I stopped").
     public var limitSeconds: Double { self == .handsFree ? HandsFreePolicy.maximumCommandSeconds : 30 }
+    /// Free text that lands in a field (the Assistant's request, Whole Song's description), as opposed to commands.
+    public var isDictation: Bool { self == .assistant || self == .wholeSong }
 }
 
 /// Text normalisation shared by the parsers and the accuracy gate: lower case, ё → е, punctuation stripped,

@@ -4,16 +4,19 @@ import MusicDomain
 import SpeechDSP
 import UIKit
 
-/// 60 · Voice 2.0 (group G, design §21.2, manager decisions BUILD60 §3): hands-free. Only with headphones (no echo
-/// canceller in 60), while the song plays or records and 30 s after Stop; no wake word by default: a command counts
+/// 60 · Voice 2.0 (group G, design §21.2, manager decisions BUILD60 §3): hands-free. Only with wired or USB headphones
+/// (no echo canceller in 60; over Bluetooth the iPhone may put the headphones in call mode, so hands-free stays off
+/// there and says why), while the song plays or records and 30 s after Stop; no wake word by default: a command counts
 /// only when said on its own, with a pause before and after. While a vocal records, only "stop" and "again" at
 /// confidence ≥ 0.9, and "stop" cuts itself out of the take. Every command gets the "Heard …" row with Undo.
 ///
 /// The microphone is the vocal studio's input graph: group A's sink node pushes into `InputFanOut`; this listener
 /// drains its slot on a worker, finds isolated phrases with the front end and decodes them with the command prompt.
+/// A vocal take's own input feeds the fan-out; otherwise a listen-only microphone does (A2DP output, no HFP), and it
+/// gives way to anything that takes the microphone lease (a take, push-to-talk, Voice → MIDI, the tuner).
 @MainActor @Observable final class HandsFreeListener {
     static let enabledKey = "speech.handsFree"
-    enum Status: Equatable { case off, listening, hearing, pausedNoHeadphones }
+    enum Status: Equatable { case off, listening, hearing, pausedNoHeadphones, pausedBluetooth }
     struct Heard: Equatable { var text: String; var result: String; var undoable: Bool; var id = UUID() }
 
     private(set) var status: Status = .off
@@ -25,6 +28,8 @@ import UIKit
     /// Notices shown once a session.
     var showIntro = false
     var showHeadphones = false
+    /// "Hands-free needs wired headphones" (Bluetooth output), once a session.
+    var showBluetooth = false
     /// The glyph flashes lime when a command is recognised.
     private(set) var flash = false
     @ObservationIgnored private(set) var shownOffOnce = false
@@ -37,6 +42,12 @@ import UIKit
     @ObservationIgnored private var lastCommand = Date()
     @ObservationIgnored private var introShown = false
     @ObservationIgnored private var headphonesShown = false
+    @ObservationIgnored private var bluetoothShown = false
+    /// The listen-only microphone and its lease, while nothing else holds the input.
+    @ObservationIgnored private var microphone: LiveMicrophone?
+    @ObservationIgnored private var lease: UUID?
+    /// After the input failed (no permission, a route change), the next try waits a little.
+    @ObservationIgnored private var listenRetry = Date.distantPast
     @ObservationIgnored private var fixtureDelivered = false
     @ObservationIgnored private var timer: Timer?
 
@@ -53,17 +64,14 @@ import UIKit
         NotificationCenter.default.post(name: .handsFreeChanged, object: nil)
     }
 
-    /// Headphones of any kind (wired, USB, Bluetooth): the built-in mic then hears the musician, not the song.
-    static var headphones: Bool {
-        if let fixture = Build59Launch.current.routeFixture { return ["wired", "bluetooth", "usb-stereo", "usb"].contains(fixture) }
-        let outputs: Set<AVAudioSession.Port> = [.headphones, .bluetoothA2DP, .bluetoothLE, .bluetoothHFP, .usbAudio]
-        return AVAudioSession.sharedInstance().currentRoute.outputs.contains { outputs.contains($0.portType) }
-    }
+    /// Wired or USB headphones (`--route-fixture` under UI tests): the built-in mic then hears the musician, not the
+    /// song. Bluetooth headphones do not count in 60 (manager decision, BUILD60 §3).
+    static func headphones(_ audio: AudioController) -> Bool { MonitorInput.listening(audio) == .headphones }
 
     var context: HandsFreeContext {
         let playing = session?.audio.playing == true
         let recordingVocal = VocalRecording.active
-        return HandsFreeContext(headphones: Self.headphones, playing: playing, recordingVocal: recordingVocal,
+        return HandsFreeContext(headphones: session.map { Self.headphones($0.audio) } ?? false, playing: playing, recordingVocal: recordingVocal,
                                 secondsSinceStop: playing ? nil : stoppedAt.map { Date().timeIntervalSince($0) })
     }
 
@@ -76,16 +84,22 @@ import UIKit
         guard Self.enabled, UIApplication.shared.applicationState == .active else { stop(); status = .off; return }
         let active = playing || session.recording || (stoppedAt.map { Date().timeIntervalSince($0) < HandsFreePolicy.listenAfterStopSeconds } ?? false)
         guard active else { stop(); status = .off; return } // asleep: 30 s after Stop, or before the song ever played
-        guard Self.headphones else {
+        guard Self.headphones(session.audio) else {
             stop()
-            status = .pausedNoHeadphones
-            if !headphonesShown { headphonesShown = true; showHeadphones = true }
+            if MonitorInput.listening(session.audio) == .bluetooth {
+                status = .pausedBluetooth
+                if !bluetoothShown { bluetoothShown = true; showBluetooth = true }
+            } else {
+                status = .pausedNoHeadphones
+                if !headphonesShown { headphonesShown = true; showHeadphones = true }
+            }
             return
         }
         if !introShown { introShown = true; showIntro = true }
         if Date().timeIntervalSince(lastCommand) > HandsFreePolicy.idleTimeoutSeconds { Self.setEnabled(false); return }
         if status != .hearing { status = .listening }
         start()
+        listenIfIdle()
         deliverFixtureIfAny()
     }
 
@@ -101,7 +115,35 @@ import UIKit
         self.worker = worker
     }
 
-    private func stop() { worker?.stop(); worker = nil }
+    private func stop() { worker?.stop(); worker = nil; releaseMicrophone() }
+
+    /// The listen-only microphone (architect A11.4's listen purpose): only while the worker listens, nothing else
+    /// holds the microphone lease and no take feeds the fan-out. A take or push-to-talk takes the lease and stops it.
+    private func listenIfIdle() {
+        guard worker != nil, microphone == nil, let session, !session.microphoneInUse, !VocalRecording.active, Date() >= listenRetry,
+              session.speech.store.state == .ready, AVAudioApplication.shared.recordPermission == .granted else { return }
+        guard session.ensureAudio(), let owner = session.beginMicrophone(stop: { [weak self] in self?.releaseMicrophone() }) else { return }
+        lease = owner
+        do {
+            microphone = try LiveMicrophone(audio: session.audio, delay: 0, duration: 600, maximum: 600, listenOnly: true, shareWithListeners: true,
+                                            receiver: { _ in LiveInputReceiver(receive: { _ in }, finish: {}) },
+                                            onFailure: { [weak self] _ in self?.listenFailed() })
+        } catch {
+            listenFailed()
+        }
+    }
+
+    private func listenFailed() {
+        listenRetry = Date().addingTimeInterval(10)
+        releaseMicrophone()
+    }
+
+    private func releaseMicrophone() {
+        try? microphone?.stop()
+        microphone = nil
+        if let lease { session?.endMicrophone(lease) }
+        lease = nil
+    }
 
     /// UI tests: the fixture is heard once, 1.2 s after listening starts.
     private func deliverFixtureIfAny() {

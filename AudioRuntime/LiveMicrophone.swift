@@ -310,6 +310,9 @@ private final class InputResources:@unchecked Sendable {
     let maximumSeconds:Double
     /// `channels` (60): 2 asks for stereo, granted only when the input has two channels. `monitor`
     /// (60): the live kernel whose monitor ring hears the input (wired headphones only), or nil.
+    /// `listenOnly` (60 · Voice 2.0): push-to-talk and hands-free only listen, so the session allows
+    /// Bluetooth A2DP output and no HFP: Bluetooth headphones keep their quality and the built-in mic
+    /// listens (architect A11.4). `shareWithListeners`: the input also feeds hands-free (`InputFanOut`).
     init(
         audio: AudioController,
         delay: Double,
@@ -317,6 +320,8 @@ private final class InputResources:@unchecked Sendable {
         maximum: Double = 30,
         channels requestedChannels: Int = 1,
         monitor: KernelHandle? = nil,
+        listenOnly: Bool = false,
+        shareWithListeners: Bool = false,
         schedule: (@MainActor (Double) -> Double?)? = nil,
         scheduleDuration: (@MainActor () -> Double?)? = nil,
         receiver: (AVAudioFormat) throws -> LiveInputReceiver,
@@ -341,7 +346,8 @@ private final class InputResources:@unchecked Sendable {
             stage="set-recording-category"
             // A2DP permits Bluetooth output only. HFP permits a headset input;
             // the session still chooses the real hardware route and its rate.
-            try session.setCategory(.playAndRecord,mode:.measurement,options:[.defaultToSpeaker,.allowBluetooth,.allowBluetoothA2DP])
+            // 60 · Listening only (speech): A2DP and no HFP, so the headphones keep playing the song.
+            try session.setCategory(.playAndRecord,mode:.measurement,options:listenOnly ? [.defaultToSpeaker,.allowBluetoothA2DP]:[.defaultToSpeaker,.allowBluetooth,.allowBluetoothA2DP])
             // Luz: keep interface haptics while the microphone records.
             try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             stage="activate-recording-session"
@@ -392,7 +398,7 @@ private final class InputResources:@unchecked Sendable {
             // 60: an AVAudioSinkNode replaces the 1,024-frame tap: every I/O buffer goes to the
             // record ring and, while monitoring, to the kernel's monitor ring (MonitorInput).
             stage="install-recording-sink"
-            let sink=MonitorInput.makeSink(InputSinkTargets(ring:ring,kernel:monitor))
+            let sink=MonitorInput.makeSink(InputSinkTargets(ring:ring,kernel:monitor,shareWithListeners:shareWithListeners,rate:format.sampleRate))
             MonitorInput.attach(sink,to:engine,format:format);resources.sink=sink
             stage="resume-shared-recording-graph"
             if !engine.isRunning{try audio.resumeOutputAfterInputChange()}

@@ -404,6 +404,34 @@ private final class FixtureFeed: @unchecked Sendable {
         if on { LowLatencyController.shared.beginRecording() } else { LowLatencyController.shared.endRecording() }
     }
 
+    @ObservationIgnored private var handsFreeObserver: NSObjectProtocol?
+
+    /// 60 · Voice 2.0 (group G): while a take runs, hands-free hears only "stop" and "again"
+    /// (`VocalRecording`), and a spoken "stop" ends the take where the word began.
+    private func noteCapturing() {
+        VocalRecording.active = isCapturing
+        if isCapturing, handsFreeObserver == nil {
+            handsFreeObserver = NotificationCenter.default.addObserver(forName: .handsFreeStopTake, object: nil, queue: nil) { [weak self] note in
+                let onset = note.userInfo?["onset"] as? Date
+                // Posted on the main actor by hands-free; handled before the transport stops.
+                MainActor.assumeIsolated { self?.stopHeard(onset: onset) }
+            }
+        } else if !isCapturing, let observer = handsFreeObserver {
+            NotificationCenter.default.removeObserver(observer)
+            handsFreeObserver = nil
+        }
+    }
+
+    /// "stop" heard: the take ends 0.1 s before the word began (`HandsFreePolicy.trimmedTakeEnd`).
+    private func stopHeard(onset: Date?) {
+        guard state == .recording, let input, let onset else { stop(); return }
+        var info = mach_timebase_info_data_t(); mach_timebase_info(&info)
+        let ticks = 1_000_000_000 * Double(info.denom) / Double(info.numer)
+        let recorded = input.secondsSinceStart
+        let end = HandsFreePolicy.trimmedTakeEnd(takeStart: 0, commandOnset: recorded + onset.timeIntervalSinceNow, recordedEnd: recorded)
+        stop(atHostTime: input.startHostTime + UInt64(max(0, end) * ticks))
+    }
+
     /// `schedule(lead)` starts the song if needed and plans the take at least `lead` seconds ahead;
     /// `channels` 2 asks for stereo; `monitor` is the kernel to hear the input through, or nil.
     func start(audio: AudioController, bpm: Double, maximum: Double, channels requested: Int, monitor: KernelHandle?, latency: Double,
@@ -446,7 +474,7 @@ private final class FixtureFeed: @unchecked Sendable {
             } else {
                 origin = .microphone
                 stream = try LiveMicrophone(audio: audio, delay: 0.3, duration: maximum, maximum: maximum, channels: requested, monitor: monitor,
-                                            schedule: scheduled, scheduleDuration: duration, receiver: receiver,
+                                            shareWithListeners: true, schedule: scheduled, scheduleDuration: duration, receiver: receiver,
                                             onFailure: { [weak self] message in
                                                 guard let self, self.generation == attempt, self.isCapturing else { return }
                                                 self.fail(message)
@@ -455,6 +483,7 @@ private final class FixtureFeed: @unchecked Sendable {
             input = stream; sink = madeSink; finish = finished; channels = stream.channels
             limitSeconds = min(maximum, (stream as? LiveMicrophone)?.maximumSeconds ?? maximum)
             plannedDuration = stream.duration; waitingSeconds = stream.secondsUntilStart; state = .waiting
+            noteCapturing()
             timer?.invalidate()
             timer = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { [weak self] _ in Task { @MainActor in self?.poll() } }
         } catch { guard generation == attempt else { return }; fail(error.localizedDescription) }
@@ -463,7 +492,7 @@ private final class FixtureFeed: @unchecked Sendable {
     private func poll() {
         guard let input else { return }
         waitingSeconds = input.secondsUntilStart
-        if state == .waiting, waitingSeconds <= 0 { state = .recording }
+        if state == .waiting, waitingSeconds <= 0 { state = .recording; noteCapturing() }
         elapsed = input.elapsed; level = input.level
         if elapsed == 0, input.secondsSinceStart > 2 { fail(LiveInputError.unavailable.localizedDescription); return }
         if input.complete {
@@ -495,6 +524,7 @@ private final class FixtureFeed: @unchecked Sendable {
         sink?.cancel(); sink = nil
         timer?.invalidate(); timer = nil
         clear(); state = .idle; finish = nil; plan = nil
+        noteCapturing()
     }
 
     private func complete() {
@@ -502,6 +532,7 @@ private final class FixtureFeed: @unchecked Sendable {
         do { try input?.stop() } catch { fail(error.localizedDescription); return }
         holdLowLatency(false)
         input = nil; timer?.invalidate(); timer = nil; state = .finishing
+        noteCapturing()
         guard let file = sink?.file else { fail(TakeSinkError.empty.localizedDescription); return }
         sink = nil
         let attempt = generation, origin = origin, latency = latency, bpm = bpm ?? 120, keep = keep
@@ -526,6 +557,7 @@ private final class FixtureFeed: @unchecked Sendable {
         sink?.cancel(); sink = nil
         timer?.invalidate(); timer = nil
         clear(); state = .idle; finish = nil
+        noteCapturing()
     }
 
     /// Removes the staging folder (after the take moved into the song, or when it was dropped).

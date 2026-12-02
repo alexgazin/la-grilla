@@ -262,6 +262,15 @@ struct Build60ContractTests {
         let linearLicence = try text(third.appendingPathComponent("signalsmith/signalsmith-linear/LICENSE.txt"))
         #expect(stretch.contains("\nSignalsmith Stretch\n") && stretch.contains(stretchLicence) && stretch.contains(linearLicence))
     }
+
+    /// 60 integration: speech recognition's notice (whisper.cpp and ggml, the Whisper weights, CMUdict) opens on the same page.
+    @Test func theSpeechNoticeShipsInTheApp() throws {
+        let root = SoundRealismCompatibilityTests.repository
+        let speech = try String(contentsOf: root.appendingPathComponent("Resources/Acknowledgements/SpeechRecognition-NOTICE.txt"), encoding: .utf8)
+        #expect(speech.contains("\nwhisper.cpp and ggml\n") && speech.contains("OpenAI Whisper") && speech.contains("MIT License"))
+        let page = try String(contentsOf: root.appendingPathComponent("Features/ThirdPartyNotices.swift"), encoding: .utf8)
+        #expect(page.contains("notice(\"SpeechRecognition-NOTICE\", heading: \"whisper.cpp and ggml\""))
+    }
 }
 
 private extension SectionBacking {

@@ -27,9 +27,16 @@ final class InputSinkTargets: @unchecked Sendable {
     let kernel: KernelHandle?
     /// One pointer per input channel, filled in place on every call.
     let pointers: UnsafeMutablePointer<UnsafePointer<Float>?>
+    /// 60 · Voice 2.0: the shared fan-out that hands-free listens on (vocal takes and the listen-only
+    /// microphone), else nil. Resolved here, off the input thread, so the block never initialises it.
+    let fanOut: InputFanOut?
+    /// The input rate, for the fan-out's listeners.
+    let rate: Double
 
-    init(ring: InputRingHandle, kernel: KernelHandle?) {
+    init(ring: InputRingHandle, kernel: KernelHandle?, shareWithListeners: Bool = false, rate: Double = 48_000) {
         self.ring = ring; self.kernel = kernel
+        fanOut = shareWithListeners ? InputFanOut.shared : nil
+        self.rate = rate
         pointers = .allocate(capacity: Self.maximumChannels)
         pointers.initialize(repeating: nil, count: Self.maximumChannels)
     }
@@ -54,7 +61,11 @@ enum MonitorInput {
             if let kernel = targets.kernel, !interleaved {
                 _ = lg_monitor_push(kernel.pointer, UnsafePointer(targets.pointers), UInt32(min(count, 2)), frames, host)
             }
-            // 60 · G (Voice 2.0): the microphone fan-out for listening joins here (step 0b hook).
+            // 60 · G (Voice 2.0): the microphone fan-out for hands-free (atomics and a bounded copy, the
+            // first channel, or interleaved frames folded to mono by the fan-out).
+            if let fanOut = targets.fanOut, let first = targets.pointers[0] {
+                fanOut.push(first, frames: Int(frames), channels: interleaved ? Int(buffers[0].mNumberChannels) : 1, rate: targets.rate)
+            }
             return noErr
         }
     }
@@ -82,19 +93,30 @@ enum MonitorInput {
     /// Where the musician hears the song: `--route-fixture=<wired|usb-stereo|bluetooth|speaker>` under
     /// UI tests, else the current output route.
     @MainActor static func listening(_ audio: AudioController) -> Listening {
-        let kind: AudioRouteKind
-        switch Build60Launch.current.routeFixture {
-        case "bluetooth": kind = .bluetooth
-        case "wired": kind = .wired
-        case "usb-stereo": kind = .usb
-        case "speaker": kind = .speaker
-        default: kind = AudioRouteAdvice.kind(portTypes: audio.outputPortTypes)
-        }
-        switch kind {
+        switch routeKind(audio) {
         case .wired, .usb: return .headphones
         case .bluetooth, .airPlay: return .bluetooth
         case .speaker, .other: return .speaker
         }
+    }
+
+    /// The output route's kind (`--route-fixture` under UI tests).
+    @MainActor static func routeKind(_ audio: AudioController) -> AudioRouteKind {
+        switch Build60Launch.current.routeFixture {
+        case "bluetooth": .bluetooth
+        case "wired": .wired
+        case "usb-stereo": .usb
+        case "speaker": .speaker
+        default: AudioRouteAdvice.kind(portTypes: audio.outputPortTypes)
+        }
+    }
+
+    /// Whether hearing yourself is offered (input monitoring, live tune and the vocoder on the monitor):
+    /// the latency lab's rule (no Bluetooth or AirPlay, group L) and headphones, since the speaker would
+    /// feed back into the microphone.
+    @MainActor static func monitoringAllowed(_ audio: AudioController) -> Bool {
+        let kind = routeKind(audio)
+        return LatencyLab.monitoringAllowed(kind) && listening(audio) == .headphones
     }
 
     /// Whether the input can record two channels (a 2-input interface or a stereo built-in mic).

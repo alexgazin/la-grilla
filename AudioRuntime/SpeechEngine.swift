@@ -101,6 +101,7 @@ import UIKit
         guard phase == .idle else { return }
         lastEntry = entry
         understood[entry] = nil
+        heard = nil
         failure = nil
         partial = ""
         guard store.state == .ready else { offerEntry = entry; return }
@@ -143,7 +144,7 @@ import UIKit
         let capture = SpeechCapture()
         self.capture = capture
         do {
-            microphone = try LiveMicrophone(audio: session.audio, delay: 0, duration: entry.limitSeconds, maximum: max(1, entry.limitSeconds),
+            microphone = try LiveMicrophone(audio: session.audio, delay: 0, duration: entry.limitSeconds, maximum: max(1, entry.limitSeconds), listenOnly: true,
                                             receiver: { format in capture.receiver(rate: format.sampleRate) },
                                             onFailure: { [weak self] _ in self?.cancel(); self?.failure = .microphone })
         } catch {
@@ -154,7 +155,7 @@ import UIKit
         phase = .listening(entry)
         started = Date()
         duck(true)
-        loadModel()
+        loadModel(for: entry)
         timer?.invalidate()
         timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in Task { @MainActor in self?.poll() } }
     }
@@ -272,8 +273,16 @@ import UIKit
 
     // MARK: The model
 
-    func loadModel() {
-        guard let url = store.modelURL() else { return }
+    /// Russian dictation (the recognition language, or Auto with the app in Russian): the speech gate decision.
+    var russianDictation: Bool {
+        SpeechModelChoice.russian(language: language, appLanguage: Bundle.main.preferredLocalizations.first ?? "en")
+    }
+
+    /// Loads the model this kind of phrase uses (`SpeechModelChoice`): "Accurate" for Russian dictation when it is
+    /// installed, "Fast" for commands when it is installed, else the chosen one.
+    func loadModel(for entry: VoiceEntry) {
+        guard let choice = SpeechModelChoice.model(for: entry, russian: russianDictation, chosen: store.model, installed: store.installedModels),
+              let url = store.modelURL(choice) else { return }
         let threads = SpeechModelPolicy.threads(audioRunning: session?.audio.playing == true)
         Task.detached { [recognizer = self.recognizer] in
             let loaded = recognizer.load(url.path, threads: threads)
@@ -316,7 +325,14 @@ import UIKit
         return result
     }
 
-    func ensureModelForHandsFree() { if store.state == .ready { loadModel() } }
+    func ensureModelForHandsFree() { if store.state == .ready { loadModel(for: .handsFree) } }
+
+    /// "Check the words: Russian dictation is still learning" under the last dictated phrase (the speech gate
+    /// decision): the text is already an editable draft in its field.
+    func needsCheckNote(_ entry: VoiceEntry) -> Bool {
+        guard let heard, heard.entry == entry else { return false }
+        return SpeechModelChoice.needsCheckNote(entry, text: heard.text)
+    }
 
     // MARK: UI-test fixture (`--speech-fixture=<text>`, `--speech-error=<mic-denied|noisy>`)
 

@@ -112,17 +112,53 @@ public enum SungIdeaLock {
     /// so the song stays valid), replacing whatever melody notes were there. Returns how many notes differed.
     @discardableResult
     public static func enforce(_ idea: SungIdea, on project: inout Project) throws -> SungIdeaRepair {
+        try enforce(idea, in: sections(for: idea, in: project), on: &project)
+    }
+
+    /// The same for the parts the caller names (60 integration: Whole Song's locked part and its repeats, as its
+    /// melody step placed them). A part whose notes already match is left as it is.
+    @discardableResult
+    public static func enforce(_ idea: SungIdea, in sections: [Section], on project: inout Project) throws -> SungIdeaRepair {
         guard idea.exact else { return SungIdeaRepair() }
         var repair = SungIdeaRepair()
         let locked = idea.partNotes
-        for section in sections(for: idea, in: project) {
+        for section in sections {
             let current = notes(in: project, section: section)
             let length = min(section.length, idea.bars * barTicks)
             let wanted = locked.filter { $0.tick < length }
-            repair.movedNotes += difference(current.filter { $0.tick < length }, wanted)
-            try write(wanted, into: section, length: length, project: &project)
+            let moved = difference(current.filter { $0.tick < length }, wanted)
+            repair.movedNotes += moved
+            if moved > 0 { try write(wanted, into: section, length: length, project: &project) }
         }
         return repair
+    }
+
+    /// A part's chords bar by bar (ticks from the part's start), as `chordsFit` and the harmonizer count them.
+    public static func chords(in project: Project, section: Section, bars: Int) -> [[BackingEditor.ChordSlot]] {
+        let events = Arrangement.harmony(project, section: section)
+        let beat = barTicks / 4
+        return (0..<max(0, bars)).map { bar in
+            let start = bar * barTicks, end = start + barTicks
+            return events.compactMap { event -> BackingEditor.ChordSlot? in
+                let from = max(start, event.tick), to = min(end, event.tick + event.duration)
+                guard to > from else { return nil }
+                return BackingEditor.ChordSlot(event.chord, beats: max(1, (to - from) / beat))
+            }
+        }
+    }
+
+    /// Writes chords bar by bar into the first bars of a part (equal neighbours held as one chord).
+    static func writeChords(_ chords: [[BackingEditor.ChordSlot]], into section: Section, project: inout Project) throws {
+        var runs: [(beat: Int, beats: Int, chord: Chord)] = []
+        for (bar, slots) in chords.prefix(section.length / barTicks).enumerated() {
+            var beat = bar * 4
+            for slot in slots where slot.beats > 0 {
+                if let last = runs.last, last.beat + last.beats == beat, last.chord == slot.chord { runs[runs.count - 1].beats += slot.beats }
+                else { runs.append((beat, slot.beats, slot.chord)) }
+                beat += slot.beats
+            }
+        }
+        for run in runs { try BackingEditor.setChord(run.chord, atBeat: run.beat, beats: run.beats, sectionID: section.id, in: &project) }
     }
 
     /// Notes that are not the same in both lists (position, length, pitch, velocity and expression).
@@ -164,6 +200,46 @@ public enum SungIdeaLock {
     /// The offline version: chords for the idea by the rules on this iPhone (free).
     public static func harmonize(_ idea: SungIdea, keyed project: Project) -> [[BackingEditor.ChordSlot]] {
         PhraseHarmonizer.harmonize(idea.partNotes, bars: idea.bars, keyed: project)
+    }
+}
+
+private func voiceText(_ key: String) -> String { NSLocalizedString(key, tableName: "Voice", comment: "Sung idea") }
+
+/// 60 integration · The sung idea after Whole Song's melody step (architect A11.6 items 3–4). Group C's step already
+/// writes the idea into its part and the repeats and discards Claude's notes there; this checks the part note for note
+/// (`SungIdeaLock.enforce`, the repeats too), and when Claude's chords leave the melody off its chord tones
+/// (`SungIdeaLock.chordsFit`) the offline harmonizer (free, on the iPhone) writes chords for it into the part and its
+/// repeats. Each change is listed with the song's repairs; a change that would leave the song invalid is skipped.
+public extension WholeSongDraft {
+    mutating func keep(_ idea: SungIdea) {
+        guard let role = lockedRole, let first = roles.firstIndex(of: role), project.sections.indices.contains(first) else { return }
+        let parts = ([first] + repeats(of: first)).filter { project.sections.indices.contains($0) }.map { project.sections[$0] }
+        var notes: [String] = []
+        // SungIdeaLock writes the first melody track: in a new song that is the guide track.
+        if let guide = guideIndex, project.tracks.firstIndex(where: { $0.role == .melody }) == guide {
+            var candidate = project
+            do {
+                let repair = try SungIdeaLock.enforce(idea, in: [parts[0]], on: &candidate)
+                try SungIdeaLock.enforce(idea, in: Array(parts.dropFirst()), on: &candidate)
+                candidate.removeUnusedPatterns()
+                try candidate.validate()
+                project = candidate
+                if repair.movedNotes > 0 { notes.append(String(format: voiceText("Claude moved %@ notes; I put them back as you sang."), String(repair.movedNotes))) }
+            } catch {}
+        }
+        let bars = min(idea.bars, parts[0].length / barTicks)
+        if bars > 0, !SungIdeaLock.chordsFit(idea, chords: SungIdeaLock.chords(in: project, section: parts[0], bars: bars)) {
+            let chords = SungIdeaLock.harmonize(idea, keyed: PhraseHarmonizer.keyed(project, key: idea.key))
+            var candidate = project
+            do {
+                for part in parts { try SungIdeaLock.writeChords(chords, into: part, project: &candidate) }
+                candidate.removeUnusedPatterns()
+                try candidate.validate()
+                project = candidate
+                notes.append(String(format: voiceText("%@: the chords now follow your melody (chosen on this iPhone)."), parts[0].name))
+            } catch {}
+        }
+        repairs = MelodyWriting.unique(repairs + notes)
     }
 }
 

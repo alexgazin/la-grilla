@@ -758,8 +758,22 @@ final class SpeechModelStore: NSObject, URLSessionDownloadDelegate {
     }
 
     /// The pack for the chosen model: the server's entry when it lists one, else ours.
-    var pack: SoundPack {
-        PackManager.shared.modelCatalog.first { $0.id == model.packID && $0.minAppBuild <= PackManager.appBuild } ?? model.defaultPack
+    var pack: SoundPack { pack(for: model) }
+    func pack(for choice: SpeechModel) -> SoundPack {
+        PackManager.shared.modelCatalog.first { $0.id == choice.packID && $0.minAppBuild <= PackManager.appBuild } ?? choice.defaultPack
+    }
+
+    /// 60 integration (the speech gate decision): both models can be installed; a phrase picks one
+    /// (`SpeechModelChoice`), so commands stay on "Fast" while Russian dictation uses "Accurate".
+    var installedModels: Set<SpeechModel> {
+        guard fixture == nil, let layout else { return [] }
+        return Set(SpeechModel.allCases.filter { choice in ModelPacks.installed(pack(for: choice), layout: layout) != nil })
+    }
+
+    /// The installed file of one model, or nil.
+    func modelURL(_ choice: SpeechModel) -> URL? {
+        guard fixture == nil, let layout else { return nil }
+        return ModelPacks.installed(pack(for: choice), layout: layout)
     }
     var downloadBytes: Int64 { pack.downloadBytes }
     var installBytes: Int64 { pack.installBytes }

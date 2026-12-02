@@ -80,4 +80,32 @@ struct SungIdeaTests {
         #expect(WholeSongBrief(sungIdea: idea).sungIdea == idea)
         #expect(WholeSongBrief().sungIdea == nil)
     }
+
+    /// 60 integration: the plan request carries the idea's line under the notes consent (notes, never audio), and the
+    /// built song keeps every chorus note for note over chords that fit it (the free harmonizer when they did not).
+    @Test func wholeSongPlansAroundTheIdeaAndKeepsIt() throws {
+        let idea = try #require(SungIdea.make(from: Self.hummed(), tempo: 96))
+        let brief = WholeSongBrief(text: "warm pop about the sea", genre: .pop, language: .english, sungIdea: idea)
+        #expect(brief.lockedMelody == WholeSongLockedMelody(idea: idea))
+        let content = try SongPlanTask.content(.init(brief: brief, language: "en"))
+        guard case .text(let text)? = content.first else { Issue.record("The plan request is text"); return }
+        #expect(text.contains(idea.planLine()) && !text.lowercased().contains("audio"))
+        #expect(SongPlanTask.profile.scopes.contains(.notes))
+        let draft = try #require(try WholeSongPipeline.run(brief, mode: .rules).draft)
+        let role = try #require(draft.lockedRole)
+        let parts = draft.roles.indices.filter { draft.roles[$0] == role }.map { draft.project.sections[$0] }
+        try #require(!parts.isEmpty)
+        for section in parts {
+            let length = min(section.length, idea.bars * barTicks)
+            let kept = SungIdeaLock.notes(in: draft.project, section: section).filter { $0.tick < length }
+            let wanted = idea.partNotes.filter { $0.tick < length }
+            #expect(kept.count == wanted.count, "\(section.name) keeps the idea")
+            for (a, b) in zip(kept, wanted) {
+                #expect(a.tick == b.tick && a.duration == b.duration && a.pitch == b.pitch && a.velocity == b.velocity && a.expression == b.expression)
+            }
+        }
+        let bars = min(idea.bars, parts[0].length / barTicks)
+        #expect(SungIdeaLock.chordsFit(idea, chords: SungIdeaLock.chords(in: draft.project, section: parts[0], bars: bars)))
+        try draft.project.validate()
+    }
 }

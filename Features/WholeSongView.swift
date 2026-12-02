@@ -28,6 +28,8 @@ extension WholeSongStrings {
     var name = ""
     /// A sung idea the song keeps exactly (Voice 2.0, A11.6); nil = Claude writes every melody.
     var lockedMelody: WholeSongLockedMelody?
+    /// The hummed idea itself ("Your melody", group G's `SungIdeaCard`); it sets `lockedMelody`.
+    private(set) var sungIdea: SungIdea?
     private(set) var phase: Phase = .request
     private(set) var run: WholeSongRun?
     /// Why the failed step failed (shown on its row).
@@ -76,7 +78,37 @@ extension WholeSongStrings {
 
     var brief: WholeSongBrief {
         WholeSongBrief(text: text, genre: genre, mood: mood, language: language, lyrics: lyrics && engine == .claude, guide: guide,
-                       variation: variation, lockedMelody: lockedMelody)
+                       variation: variation, lockedMelody: lockedMelody, sungIdea: sungIdea)
+    }
+
+    /// "Your melody": the idea (or none) and the melody the song keeps note for note.
+    func setIdea(_ idea: SungIdea?) {
+        sungIdea = idea
+        lockedMelody = idea.map(WholeSongLockedMelody.init(idea:))
+    }
+
+    /// The guide singer is rendering the preview's words ("Getting the guide voice ready…").
+    private(set) var guideVoicePreparing = false
+
+    /// Whether the candidate's guide track sings the words.
+    var guideVoiceOn: Bool {
+        guard let draft = run?.draft, let index = draft.guideIndex else { return false }
+        return draft.project.tracks[index].guideVoice?.enabled == true
+    }
+
+    /// "The guide voice sings the words" in the preview (design §21.4): on the candidate's guide track, rendered
+    /// ahead so Listen can play it; applying the song keeps it.
+    func setGuideVoice(_ on: Bool) {
+        run?.adjust { draft in
+            guard let index = draft.guideIndex else { return }
+            draft.project.tracks[index].guideVoice = on ? GuideVoiceSettings(enabled: true) : nil
+        }
+        guard on, let project = run?.draft?.project else { return }
+        guideVoicePreparing = true
+        Task { @MainActor in
+            await GuideVoiceRenderer.shared.prepare(project)
+            guideVoicePreparing = false
+        }
     }
 
     /// The model the heavy steps run on (Settings › Claude).
@@ -291,7 +323,7 @@ struct WholeSongView: View {
 
     @ViewBuilder private var content: some View {
         switch model.phase {
-        case .request: WholeSongRequestView(model: model, connect: { showSetup = true })
+        case .request: WholeSongRequestView(session: session, model: model, connect: { showSetup = true })
         case .working: WholeSongStepsView(model: model)
         case .ready: WholeSongPreviewView(session: session, model: model)
         }
@@ -333,6 +365,7 @@ struct WholeSongView: View {
 // MARK: - Request
 
 private struct WholeSongRequestView: View {
+    @Bindable var session: Session
     @Bindable var model: WholeSongModel
     let connect: () -> Void
 
@@ -350,6 +383,8 @@ private struct WholeSongRequestView: View {
                     .accessibilityIdentifier("song.offline")
             }
             describeField
+            // 60 · Voice 2.0 (group G): "Your melody", hummed; the song keeps it note for note.
+            SungIdeaCard(session: session, idea: Binding(get: { model.sungIdea }, set: { idea in model.setIdea(idea) }))
             WholeSongChips(model: model)
             languageAndParts
             WholeSongEngines(model: model, connect: connect)
@@ -367,10 +402,22 @@ private struct WholeSongRequestView: View {
                 .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(Color.outline.opacity(0.7), lineWidth: 0.75) }
                 .accessibilityIdentifier("song.text")
-            if model.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text(WS.t("Empty: Claude picks the genre.")).font(.caption).foregroundStyle(Color.muted)
+            HStack(spacing: 10) {
+                // 60 · Voice 2.0 (group G): dictation on this iPhone (`song.dictate`) adds to the description.
+                SpeechTalkButton(session: session, entry: .wholeSong) { heard in dictated(heard) }
+                if model.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(WS.t("Empty: Claude picks the genre.")).font(.caption).foregroundStyle(Color.muted)
+                }
+                Spacer(minLength: 0)
             }
+            SpeechStatus(session: session, entry: .wholeSong)
         }
+    }
+
+    /// The dictated words go after what is typed, as text to edit.
+    private func dictated(_ heard: String) {
+        let typed = model.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        model.text = typed.isEmpty ? heard : typed + " " + heard
     }
 
     private var languageAndParts: some View {
@@ -655,6 +702,7 @@ private struct WholeSongPreviewView: View {
                 WholeSongInstruments(model: model, draft: draft)
                 if !draft.lyricParts.isEmpty { WholeSongLyricsCard(model: model, draft: draft) }
                 guideToggle
+                guideVoice(draft)
                 repairs(draft)
                 Text(WholeSongCostText.after(run, model: model.model)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
                     .accessibilityIdentifier("song.cost")
@@ -705,6 +753,11 @@ private struct WholeSongPreviewView: View {
         .tint(.mint).frame(minHeight: 44).accessibilityIdentifier("song.guide")
     }
 
+    /// 60 · Voice 2.0 (group G): the guide singer sings the draft's words instead of "oo" (`song.guide-voice`).
+    @ViewBuilder private func guideVoice(_ draft: WholeSongDraft) -> some View {
+        if let index = draft.guideIndex { WholeSongGuideVoice(model: model, draft: draft, track: index) }
+    }
+
     @ViewBuilder private func repairs(_ draft: WholeSongDraft) -> some View {
         let lines = draft.repairs + LyricFit.summary(draft.fit)
         if !lines.isEmpty {
@@ -729,6 +782,44 @@ private struct WholeSongPreviewView: View {
             Button(WS.t("Discard"), role: .destructive) { model.discard() }.frame(minHeight: 44).accessibilityIdentifier("song.discard")
         }
         .font(.subheadline.weight(.semibold))
+    }
+}
+
+/// 60 · Voice 2.0 (group G, design §21.4): "The guide voice sings the words" on the candidate song. G's
+/// `GuideVoiceToggle` edits the session's song (the Piano Roll hosts it); the preview is not the session's song yet,
+/// so this is the same switch, with G's words and identifier, bound to the candidate.
+private struct WholeSongGuideVoice: View {
+    @Bindable var model: WholeSongModel
+    let draft: WholeSongDraft
+    let track: Int
+
+    private func voice(_ key: String) -> String { NSLocalizedString(key, tableName: "Voice", comment: "Guide voice") }
+
+    /// The syllables the guide melody carries (the lyrics draft fitted to it).
+    private var words: String {
+        let ids = Set(draft.project.tracks[track].clips.map(\.patternID))
+        let notes = draft.project.patterns.filter { pattern in ids.contains(pattern.id) }.flatMap { pattern in pattern.notes ?? [] }
+        return notes.compactMap(\.syllable).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    var body: some View {
+        let sung = words
+        VStack(alignment: .leading, spacing: 6) {
+            Toggle(isOn: Binding(get: { model.guideVoiceOn }, set: { on in model.setGuideVoice(on) })) {
+                Text(voice("The guide voice sings the words")).font(.footnote)
+            }
+            .tint(.mint).frame(minHeight: 44).disabled(sung.isEmpty)
+            .accessibilityIdentifier("song.guide-voice")
+            if sung.isEmpty {
+                Text(voice("No lyrics, so the “oo” choir sings.")).font(.caption).foregroundStyle(Color.muted)
+            } else if G2P.language(of: sung) == nil {
+                Text(voice("The guide can't sing this language yet; it sings “oo”.")).font(.caption).foregroundStyle(Color.muted)
+            } else if model.guideVoicePreparing {
+                Text(voice("Getting the guide voice ready…")).font(.caption).foregroundStyle(Color.muted)
+            }
+            Text(voice("Our own synth on the iPhone: not AI, not anyone's voice. It's a guide for learning the melody, not a release vocal."))
+                .font(.caption2).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
