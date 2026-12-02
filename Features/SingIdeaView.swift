@@ -44,8 +44,11 @@ struct SungIdeaCard: View {
                 .accessibilityIdentifier("song.melody.short")
         }
         roleMenu(value)
-        Toggle(isOn: Binding(get: { value.exact }, set: { exact in idea?.exact = exact })) { Text("Note for note", tableName: "Voice") }
-            .accessibilityIdentifier("song.melody.exact")
+        // Through the idea's own binding (no Bool setter closure: see GuideVoiceRenderer.prepare).
+        if let bound = Binding($idea) {
+            Toggle(isOn: bound.exact) { Text("Note for note", tableName: "Voice") }
+                .accessibilityIdentifier("song.melody.exact")
+        }
         if !value.exact { Text("Claude may adjust the rhythm and a few notes", tableName: "Voice").font(.caption).foregroundStyle(Color.muted) }
         HStack(spacing: 16) {
             quiet("Play", id: "song.melody.play") { session.previewSungIdea(value) }
@@ -207,7 +210,7 @@ struct GuideVoiceToggle: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle(isOn: Binding(get: { track?.guideVoice?.enabled == true }, set: set)) { Text("The guide voice sings the words", tableName: "Voice") }
+            Toggle(isOn: Binding(get: { track?.guideVoice?.enabled == true }, set: { on in toggleGuide(on) })) { Text("The guide voice sings the words", tableName: "Voice") }
                 .disabled(!hasLyrics || track?.role != .melody)
                 .accessibilityIdentifier(identifier)
             if !hasLyrics {
@@ -222,13 +225,18 @@ struct GuideVoiceToggle: View {
         }
     }
 
-    private func set(_ on: Bool) {
+    private func toggleGuide(_ on: Bool) {
         session.edit { project in
             guard let index = project.tracks.firstIndex(where: { $0.id == trackID }), project.tracks[index].role == .melody else { return }
             project.tracks[index].guideVoice = on ? GuideVoiceSettings(enabled: true) : nil
         }
         guard on else { return }
         preparing = true
-        GuideVoiceRenderer.shared.prepare(session.project) { _ in preparing = false; session.sync() }
+        let project = session.project
+        Task { @MainActor in
+            await GuideVoiceRenderer.shared.prepare(project)
+            preparing = false
+            session.sync()
+        }
     }
 }

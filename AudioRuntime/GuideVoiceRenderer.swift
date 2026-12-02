@@ -27,6 +27,14 @@ final class GuideVoiceRenderer: GuideVoiceCache, @unchecked Sendable {
         return renders[key]?.id
     }
 
+    /// The same, awaited: true when any phrase was rendered. (Views use this form: an Xcode 26.3 IRGen crash hit
+    /// a Bool callback converted inside a SwiftUI view file.)
+    @discardableResult func prepare(_ project: Project) async -> Bool {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            prepare(project) { rendered in continuation.resume(returning: rendered) }
+        }
+    }
+
     /// Renders every phrase of the song that is not cached yet; `done` runs on the main actor when any finished.
     func prepare(_ project: Project, done: @escaping @MainActor @Sendable (Bool) -> Void) {
         let phrases = GuideVoice.phrases(project, lexicon: Self.lexicon)
