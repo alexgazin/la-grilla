@@ -59,7 +59,9 @@ import Foundation
         for song in songs {
             let plain = Compiler.notes(song)
             #expect(SessionPlayers.apply(plain, project: song) == plain)
-            for players in neutral {
+            // Room for the vocal is neutral only where nobody sings (the 59 audio golden has a sung take).
+            let sings = !AudioTrackEditing.vocalSpans(song).isEmpty
+            for players in neutral where !(sings && (players.vocalSpace == .strong || players.drums?.room == true)) {
                 let played = Self.with(players, song)
                 #expect(Compiler.notes(played) == plain, "Neutral players play the classic notes")
             }

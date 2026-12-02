@@ -100,6 +100,13 @@ struct WholeSongTests {
         #expect(throws: (any Error).self) { try WholeSongBuilder.draft(plan, brief: Self.brief()) }
     }
 
+    /// The song's written pitches with session players off.
+    static func written(_ project: Project) -> [Int] {
+        var plain = project
+        for index in plain.sections.indices { plain.sections[index].backing?.players = nil }
+        return Compiler.notes(plain).map(\.pitch)
+    }
+
     @Test func theFreeVersionRunsOnThisIPhoneWithoutWords() throws {
         let run = try WholeSongPipeline.run(Self.brief(.lofi), mode: .rules)
         let draft = try #require(run.draft)
@@ -108,9 +115,10 @@ struct WholeSongTests {
         #expect(draft.lyricParts.isEmpty && draft.project.sections.allSatisfy { $0.lyrics == nil })
         #expect(draft.guideIndex != nil && !draft.guideNotes(part: 1).isEmpty)
         #expect(draft.repairs.isEmpty && draft.project.studioMix?.room == .spacious, "Lo-fi is mixed in a spacious room")
-        // Deterministic: the same request makes the same song.
+        // Deterministic: the same request writes the same song. Session players vary their fills by
+        // each new track's identity (FeelDice), so compare what is written, players set aside.
         let again = try #require(try WholeSongPipeline.run(Self.brief(.lofi), mode: .rules).draft)
-        #expect(Compiler.notes(again.project).map(\.pitch) == Compiler.notes(draft.project).map(\.pitch))
+        #expect(Self.written(again.project) == Self.written(draft.project))
         // "Another version" makes a different one.
         var other = Self.brief(.lofi); other.variation = 1
         let varied = try #require(try WholeSongPipeline.run(other, mode: .rules).draft)

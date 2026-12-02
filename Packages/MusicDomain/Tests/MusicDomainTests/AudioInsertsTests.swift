@@ -269,8 +269,8 @@ enum KernelStrips {
 /// make-ups on Linux before group K's strip is in the kernel. The order and the laws are the
 /// kernel's contract: RBJ high-pass (Q 0.707) → four RBJ bands (`eqDesign`) → de-esser (the
 /// `voiceDeess` law: band-pass detector at 1.4 × f, Q 1.2, 2/60 ms envelope, 3 ms smoothing, a high
-/// shelf at f cut by the excess over the threshold, at most the maximum) → compressor (peak
-/// detector with one-pole attack and release, the soft-knee curve of `Compressor.outputDB`, make-up)
+/// shelf at f cut by the excess over the threshold, at most the maximum) → compressor (the kernel's
+/// 10 ms RMS detector, ballistics on the reduction every 8 frames, the soft-knee curve of `Compressor.outputDB`, make-up)
 /// → saturation (tanh(g·x)/g with g = 1 + 3·amount: unity at low levels, peaks rounded).
 enum ReferenceStrip {
     struct Biquad {
@@ -310,8 +310,11 @@ enum ReferenceStrip {
         var deessEnvelope = 0.0, applied = 0.0
         let deessAttack = exp(-1 / (rate * 0.002)), deessRelease = exp(-1 / (rate * 0.06)), smooth = exp(-1 / (rate * 0.003))
         let compressor = chain.bypass == true ? nil : chain.compressor.flatMap { $0.ratio > 1 ? $0 : nil }
-        let attack = exp(-1 / (rate * (compressor?.attackMs ?? 10) / 1000)), release = exp(-1 / (rate * (compressor?.releaseMs ?? 100) / 1000))
-        var envelope = 0.0
+        // The kernel strip's compressor (AudioStrip.hpp, group K): a 10 ms mean-square detector, the
+        // soft-knee curve every 8 frames with attack/release on the reduction, the gain ramped over 8 frames.
+        let attack = 1 - exp(-8 / (rate * (compressor?.attackMs ?? 10) / 1000)), release = 1 - exp(-8 / (rate * (compressor?.releaseMs ?? 100) / 1000))
+        let average = 1 - exp(-1 / (rate * 0.01))
+        var power = 0.0, reduction = 0.0, gain = 1.0, step = 0.0, counter = 0
         let drive = 1 + 3 * Double(strip.saturation)
         var output = [Float](repeating: 0, count: input.count)
         for index in input.indices {
@@ -332,10 +335,16 @@ enum ReferenceStrip {
                 x = shelf.run(x)
             }
             if let compressor {
-                let level = abs(x)
-                envelope = level > envelope ? attack * envelope + (1 - attack) * level : release * envelope + (1 - release) * level
-                let db = 20 * log10(max(1e-9, envelope))
-                x *= pow(10, (compressor.outputDB(db) - db) / 20)
+                power += average * (x * x - power)
+                if counter & 7 == 0 {
+                    let db = 10 * log10(power + 1e-20)
+                    let wanted = compressor.outputDB(db) - compressor.makeupDB - db
+                    reduction += (wanted < reduction ? attack : release) * (wanted - reduction)
+                    step = (pow(10, (reduction + compressor.makeupDB) / 20) - gain) / 8
+                }
+                counter += 1
+                gain += step
+                x *= gain
             }
             if strip.saturation > 0 { x = tanh(drive * x) / drive }
             output[index] = Float(x)

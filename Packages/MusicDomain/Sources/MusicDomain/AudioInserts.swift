@@ -67,7 +67,7 @@ public enum VocalChainPreset: String, Codable, CaseIterable, Sendable {
 
     /// Calibrated make-up gains in dB (see `parameters`); Clean keeps the architect's +3 as the
     /// reference.
-    static let makeup: [VocalChainPreset: Double] = [.clean: 3, .pop: 8, .rap: 10.5, .warm: 5.2, .radio: 13.8, .lofi: 9.6]
+    static let makeup: [VocalChainPreset: Double] = [.clean: 3, .pop: 5.9, .rap: 8.0, .warm: 4.9, .radio: 10.8, .lofi: 8.3]
 
     /// The chain a preset starts from (its own values filled in, so later edits override them).
     public var chain: AudioInsertChain {
