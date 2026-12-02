@@ -2,6 +2,7 @@
 // All-zero feel and glue off must stay bit-identical to never calling them, feel and glue on do
 // change the sound, invalid arguments are refused, and a valid LGS2 bank is built and released.
 #include "GrillaKernel.h"
+#include "GrillaStream.h"
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -83,6 +84,32 @@ int main(){
     assert(bank);
     lg_sample_release(bank);
     lg_sample_release(nullptr);
-    std::puts("sound_contract_test: zero feel and glue off are bit-identical, feel and glue on change the sound; the 58 API validates its arguments and builds LGS2 banks");
+
+    // 59 · The library API frozen in step 0 (group A): zero expression, empty note curves and an
+    // idle stream engine are bit-identical to never calling them; invalid values are refused; an
+    // LGS3 bank is allocated, filled in place and sealed, and plays only once sealed.
+    assert(same(base,run([](LGKernel*k){std::array<LGTrackExpression,3> e{};assert(lg_track_expression(k,e.data(),3)==1);assert(lg_note_curves(k,nullptr,0,nullptr,0,1)==1);})));
+    assert(same(base,run([](LGKernel*k){assert(lg_stream_config(k,48,32768,8192)==1&&lg_stream_start(k,1)==1);})));
+    assert(!same(base,run([](LGKernel*k){std::array<LGTrackExpression,3> e{};e[0].vibratoCents=40;assert(lg_track_expression(k,e.data(),3)==1);})));
+    k=lg_create(rate);assert(k);
+    {
+        LGTrackExpression e{};e.vibratoCents=201;assert(lg_track_expression(k,&e,1)==0);
+        e=LGTrackExpression{};e.releaseGainDB=-61;assert(lg_track_expression(k,&e,1)==0);
+        std::array<LGTrackExpression,9> nine{};assert(lg_track_expression(k,nine.data(),9)==0);
+        const LGCurvePoint point{0,2401,0};const LGNoteCurve curve{0,0,60,0,1,0,0,0};
+        assert(lg_note_curves(k,&curve,1,&point,1,1)==0&&lg_note_curves(k,nullptr,4097,nullptr,0,1)==0&&lg_note_curves(k,&curve,1,&point,1,-1)==0);
+        LGStreamStats stats{};assert(lg_stream_stats(k,&stats)==1&&stats.requests==0);
+        LGSampleZone3 zone{};zone.pitch=60;zone.velocityTop=127;zone.frames=1024;zone.residentFrames=1024;
+        int16_t*samples=nullptr;
+        LGSampleBank*v3=lg_sample_alloc_v3(32000,&zone,1,1024,0,&samples);assert(v3&&samples);
+        for(int i=0;i<1024;i++)samples[i]=pcm[size_t(i)];
+        std::array<LGSampleBank*,8> instruments{v3};std::array<LGSampleBank*,16> pads{};const LGNote note{0,480,60,100,0,-1,0};
+        assert(lg_submit_samples(k,&note,1,120,0,3840,1,1,instruments.data(),pads.data())==0);
+        assert(lg_sample_seal(v3)==1&&lg_submit_samples(k,&note,1,120,0,3840,1,1,instruments.data(),pads.data())==1);
+        zone.velocityTop=100;assert(lg_sample_alloc_v3(32000,&zone,1,1024,0,&samples)==nullptr&&samples==nullptr);
+        lg_sample_release(v3);
+    }
+    lg_destroy(k);
+    std::puts("sound_contract_test: zero feel and glue off are bit-identical, feel and glue on change the sound; the 58 API validates its arguments and builds LGS2 banks; the 59 API (expression, curves, streams, LGS3) is bit-identical when idle and validates its arguments");
     return 0;
 }

@@ -175,7 +175,10 @@ struct Build59ContractTests {
         var pcm: UnsafeMutablePointer<Int16>? = UnsafeMutablePointer(bitPattern: 1)
         var zone = LGSampleZone3()
         zone.pitch = 60; zone.velocityTop = 127; zone.frames = 1_024; zone.residentFrames = 1_024
-        #expect(lg_sample_alloc_v3(32_000, &zone, 1, 1_024, 0, &pcm) == nil && pcm == nil, "Until group A lands, callers keep LGS2")
+        // Group A landed: LGS3 banks are allocated in place and sealed (InstrumentKernelTests).
+        let v3 = try #require(lg_sample_alloc_v3(32_000, &zone, 1, 1_024, 0, &pcm))
+        #expect(pcm != nil && lg_sample_seal(v3) == 1)
+        lg_sample_release(v3)
         #expect(lg_sample_seal(nil) == 0 && lg_sample_bytes(nil) == 0)
         let bank = try #require(try PreparedStudioBank.make(id: "piano-v2", pcm: Golden58.piano()))
         #expect(lg_sample_bytes(bank.pointer) >= Int64(bank.frameCount * 2))
@@ -186,10 +189,10 @@ struct Build59ContractTests {
         #expect(lg_note_curves(kernel, nil, 0, nil, 0, 1) == 1 && lg_note_curves(kernel, nil, 4_097, nil, 0, 1) == 0)
         var stats = LGStreamStats(underruns: 9, requests: 9, bytesRead: 9, active: 9, peak: 9, worstMarginMs: 9)
         #expect(lg_stream_stats(kernel, &stats) == 1 && stats.underruns == 0 && stats.active == 0)
-        #expect(lg_stream_config(kernel, 48, 32_768, 8_192) == 0 && lg_stream_start(kernel, 0) == 0 && lg_stream_open("/nonexistent") == nil)
+        #expect(lg_stream_config(kernel, 48, 32_768, 8_192) == 1 && lg_stream_start(kernel, 0) == 1 && lg_stream_open("/nonexistent") == nil)
         var info = LGPackInfo()
         #expect(lg_pack_check("/nonexistent", &info) == 0 && lg_pack_load("/nonexistent", 0) == nil)
-        #expect(lg_pack_write_begin("/nonexistent", 48_000, 2, 1, 200, 0) == nil)
+        #expect(lg_pack_write_begin("/nonexistent-folder/pack.lgs3", 48_000, 2, 1, 200, 0) == nil)
         #expect(lg_voice_create(48_000, Int32(LG_VOICE_MELODY), 120) == nil && lg_voice_follow_create(48_000) == nil)
         #expect(lg_corpus_version() == 0)
     }
