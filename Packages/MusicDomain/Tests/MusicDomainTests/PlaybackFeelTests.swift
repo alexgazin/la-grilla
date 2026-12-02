@@ -149,6 +149,19 @@ struct PlaybackFeelTests {
         #expect(onBeat.reduce(0, +) / Double(onBeat.count) > between.reduce(0, +) / Double(between.count) + 4, "Hats breathe: softer between the beats")
     }
 
+    @Test func anExportWithAFeelIsTheSameEveryTimeAndDiffersFromTheGrid() async throws {
+        let project = try Self.band(feel: .natural)
+        let range = project.sections[1].start..<project.length
+        let first = try await GoldenAudio.render(project, range: range, name: "feel")
+        let again = try await GoldenAudio.render(project, range: range, name: "feel")
+        #expect(first.sha256 == again.sha256, "Seeded: the same WAV every time")
+        var grid = project
+        grid.feel = nil
+        let plain = try await GoldenAudio.render(grid, range: range, name: "grid")
+        #expect(plain.sha256 != first.sha256, "The feel is heard in the export")
+        #expect(plain.frames == first.frames, "The feel does not change the length")
+    }
+
     @Test func aFragmentExportHearsTheSameFeelAsLivePlayback() throws {
         let project = try Self.band(feel: .loose)
         let range = project.sections[1].start..<project.length
