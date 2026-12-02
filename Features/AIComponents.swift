@@ -302,6 +302,9 @@ struct AIResultPanel: View {
     /// Plays a variant over the bars it changes (default: the part being worked on). Called to
     /// start or switch playback, never to stop it.
     var listen: ((AIVariant) -> Void)? = nil
+    /// 58-LG §3а: an apply that replaces the whole song (Restyle) slides to confirm, on its own row.
+    /// VoiceOver and UI tests get one "ai.apply" button, so a single touch confirms there.
+    var slideToApply = false
     /// 58: the selected variant's lime fill slides to the chip chosen next (plan §3a).
     @Namespace private var chipPuck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -383,9 +386,15 @@ struct AIResultPanel: View {
     private func buttons(_ preview: AIPreviewModel) -> some View {
         let variant = preview.variants.indices.contains(request.selected) ? preview.variants[request.selected] : nil
         return VStack(spacing: StudioMetrics.tight) {
-            HStack(spacing: StudioMetrics.tight) {
+            if slideToApply {
                 if variant?.candidate != nil { listenButton(preview) }
-                applyButton(variant)
+                LuzSlideToConfirm(title: applyTitle, identifier: "ai.apply", action: { applyVariant(variant) })
+                    .disabled(variant == nil)
+            } else {
+                HStack(spacing: StudioMetrics.tight) {
+                    if variant?.candidate != nil { listenButton(preview) }
+                    applyButton(variant)
+                }
             }
             HStack {
                 Button { session.endHarmonyPreview(); request.retry(newVariation: true) } label: { Label("Try again", systemImage: "arrow.clockwise") }
@@ -408,12 +417,14 @@ struct AIResultPanel: View {
         .accessibilityIdentifier("ai.listen")
     }
 
+    private func applyVariant(_ variant: AIVariant?) {
+        guard let variant else { return }
+        session.endHarmonyPreview()
+        if apply(variant) { request.reset() }
+    }
+
     private func applyButton(_ variant: AIVariant?) -> some View {
-        Button {
-            guard let variant else { return }
-            session.endHarmonyPreview()
-            if apply(variant) { request.reset() }
-        } label: { Label(applyTitle, systemImage: "checkmark").glassActionLabel(prominent: true) }
+        Button { applyVariant(variant) } label: { Label(applyTitle, systemImage: "checkmark").glassActionLabel(prominent: true) }
             .luzFloatingAction(prominent: true)
             .disabled(variant == nil)
             .accessibilityIdentifier("ai.apply")

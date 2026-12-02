@@ -650,7 +650,8 @@ struct LuzSlideToConfirm: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            Text(title).font(StudioTypography.action).foregroundStyle(.secondary)
+            // The control's only words: primary, so they keep 4.5:1 on any glass (§2.4).
+            Text(title).font(StudioTypography.action).foregroundStyle(.primary)
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity).padding(.leading, knob)
             thumb
