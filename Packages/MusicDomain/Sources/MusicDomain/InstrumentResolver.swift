@@ -79,10 +79,14 @@ public protocol InstrumentAvailabilitySource {
     var packDownloadBytes: [String: Int64] { get }
     /// True once the stream engine is configured and started.
     var streamsFromDisk: Bool { get }
+    /// What this iPhone can play right now. A requirement (not only an extension method), so a
+    /// source's own answer wins through `any InstrumentAvailabilitySource` too: `PackManager` keeps
+    /// the installed version of a pack playing while its update downloads.
+    var instrumentAvailability: InstrumentAvailability { get }
 }
 
 public extension InstrumentAvailabilitySource {
-    /// What this iPhone can play right now.
+    /// The default: the pack states as they are (an updating pack plays its core meanwhile).
     var instrumentAvailability: InstrumentAvailability {
         InstrumentAvailability(states: packStates, downloadBytes: packDownloadBytes, streaming: streamsFromDisk)
     }

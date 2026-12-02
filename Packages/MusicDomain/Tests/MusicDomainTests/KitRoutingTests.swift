@@ -61,6 +61,38 @@ struct KitRoutingTests {
         }
     }
 
+    /// Group A's sealed LGS3 banks route like studio banks: a melodic bank into its track, a recorded
+    /// kit's `InstrumentBank.pointer` only into the pad routes it covers, and the token follows them.
+    @Test func groupABanksRouteThroughTheLibrary() throws {
+        try InstrumentFixtures.with {
+            func sealed(_ id: String, pitches: [Int], flags: InstrumentBankFlags) throws -> InstrumentBank {
+                let zones = pitches.enumerated().map { index, pitch in LGSampleZone3(pitch: pitch, velocityTop: 127, offset: index * 1_024, frames: 1_024) }
+                let builder = try #require(InstrumentBankBuilder(rate: 32_000, zones: zones, residentFrames: zones.count * 1_024, flags: flags))
+                for index in builder.pcm.indices { builder.pcm[index] = Int16(truncatingIfNeeded: (index % 64) * 300) }
+                return try #require(builder.seal(id: id))
+            }
+            let kitBank = try sealed("kit-brushes", pitches: [0, 2, 3], flags: [.kit])
+            let kit = try #require(PreparedStudioBank.wrapping(kitBank, layerCount: 1, tier: .core, kitPads: [0, 2, 3]))
+            let pianoBank = try sealed("grand-steinway", pitches: [48, 60, 72], flags: [.hermite])
+            let piano = try #require(PreparedStudioBank.wrapping(pianoBank, layerCount: 1, tier: .full))
+            #expect(kit.pointer == kitBank.pointer && piano.pointer == pianoBank.pointer && piano.frameCount == Int(pianoBank.bytes / 2))
+            var project = Project.demo()
+            try project.setKit("kit-brushes")
+            project.tracks[0].studioSound = "grand-steinway"
+            var library = SampleLibrary()
+            let before = library.routesToken(for: project)
+            library.insertStudio(kit); library.insertStudio(piano)
+            #expect(library.routesToken(for: project) != before)
+            try library.withRoutes(for: project) { tracks, pads in
+                let trackRoutes = UnsafeBufferPointer(start: tracks, count: 8), padRoutes = UnsafeBufferPointer(start: pads, count: 16)
+                #expect(trackRoutes[0] == pianoBank.pointer && trackRoutes[1] == nil)
+                for pad in 0..<16 { #expect((padRoutes[pad] == kitBank.pointer) == [0, 2, 3].contains(pad), "pad \(pad)") }
+            }
+            #expect(library.tiers(for: project) == [project.tracks[0].id: .full, project.tracks[1].id: .core])
+            #expect(PreparedStudioBank.wrapping(kitBank, layerCount: 1, tier: .fallback) == nil)
+        }
+    }
+
     @Test func aKitWithoutZoneFactsUsesItsLabelledPads() throws {
         try InstrumentFixtures.with {
             var track = Track(role: .drums); track.studioSound = "kit-studio"

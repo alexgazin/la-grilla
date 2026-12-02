@@ -69,7 +69,6 @@ public extension Project {
     /// Sends the per-track expression to a live or offline kernel. Returns false if the kernel
     /// refused it.
     @discardableResult func applyExpression(to kernel: OpaquePointer) -> Bool {
-        let tracks = kernelExpression()
-        return tracks.withUnsafeBufferPointer { lg_track_expression(kernel, $0.baseAddress, Int32($0.count)) } != 0
+        InstrumentKernel.trackExpression(kernel, kernelExpression())
     }
 }

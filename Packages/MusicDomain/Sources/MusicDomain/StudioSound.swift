@@ -282,8 +282,8 @@ public struct StudioSoundPCM: Sendable {
         return (table, frames)
     }
 
-    /// True once the kernel builds LGS2 banks (group A); the step-0 stub always refuses, and then
-    /// every track plays its v1 recording.
+    /// True when the kernel builds LGS2 banks (group A's kernel always does; a kernel that refused
+    /// would leave every track on its v1 recording).
     public static let kernelSupportsLGS2: Bool = {
         let zone = LGSampleZone2(pitch: 60, velocityTop: 127, variant: 0, offset: 0, frames: 64, loopStart: 0)
         guard let bank = SoundKernel.sampleBankV2(rate: 32_000, zones: [zone], pcm: [Int16](repeating: 0, count: 64), ringsOut: false) else { return false }
@@ -305,9 +305,14 @@ public final class PreparedStudioBank: @unchecked Sendable {
     /// others keep the drum track's pad samples (`KitRouting`). Nil for a melodic bank.
     public let kitPads: Set<Int>?
     let pointer: OpaquePointer
+    /// 59: the group-A LGS3 bank this one routes (`InstrumentBankBuilder.seal`, `PackCache.load`). It
+    /// owns the kernel reference, so `pointer` is its `InstrumentBank.pointer` and is never released here.
+    private let instrument: InstrumentBank?
 
-    private init(id: String, frameCount: Int, layerCount: Int, tier: InstrumentTier, kitPads: Set<Int>?, pointer: OpaquePointer) {
+    private init(id: String, frameCount: Int, layerCount: Int, tier: InstrumentTier, kitPads: Set<Int>?, pointer: OpaquePointer,
+                 instrument: InstrumentBank? = nil) {
         self.id = id; self.frameCount = frameCount; self.layerCount = layerCount; self.tier = tier; self.kitPads = kitPads; self.pointer = pointer
+        self.instrument = instrument
     }
 
     /// Throws when the zones break the LGS2 rules; nil when the kernel cannot build the bank
@@ -337,7 +342,21 @@ public final class PreparedStudioBank: @unchecked Sendable {
         return PreparedStudioBank(id: id, frameCount: frameCount, layerCount: layerCount, tier: tier, kitPads: pads, pointer: pointer)
     }
 
-    deinit { lg_sample_release(pointer) }
+    /// 59 · A sealed group-A bank (a core bank decoded in place, or a full pack's streamed cache) as a
+    /// studio bank: `SampleLibrary.withRoutes` and `routesToken` route its `InstrumentBank.pointer`
+    /// (a recorded kit only into the pad routes `kitPads` covers). Keeps `bank` alive; nil for an
+    /// invalid id or empty kit pads. `frameCount` defaults to the resident PCM the bank keeps.
+    public static func wrapping(_ bank: InstrumentBank, layerCount: Int, tier: InstrumentTier, kitPads: Set<Int>? = nil,
+                                frameCount: Int? = nil) -> PreparedStudioBank? {
+        guard StudioSoundID.isValid(bank.id), layerCount >= 0, tier != .fallback else { return nil }
+        let pads = kitPads.map { $0.filter { (0..<16).contains($0) } }
+        guard pads.map({ !$0.isEmpty }) ?? true else { return nil }
+        let frames = frameCount ?? Int(bank.bytes / 2)
+        return PreparedStudioBank(id: bank.id, frameCount: max(0, frames), layerCount: layerCount, tier: tier, kitPads: pads,
+                                  pointer: bank.pointer, instrument: bank)
+    }
+
+    deinit { if instrument == nil { lg_sample_release(pointer) } }
 }
 
 /// 58 · The studio banks built in this process, by id. The app registers a loader (it decodes the

@@ -34,6 +34,16 @@ struct InstrumentResolverTests {
         #expect(InstrumentAvailability.coreOnly.packStates.isEmpty && InstrumentAvailability.coreOnly.installedPacks.isEmpty)
     }
 
+    /// Through `any InstrumentAvailabilitySource` the source's own answer wins over the extension's
+    /// default: `PackManager` keeps the installed version of a pack playing while its update downloads.
+    @MainActor @Test func aSourcesOwnAvailabilityWinsThroughTheProtocol() {
+        let updating = UpdatingPackSource()
+        let source: any InstrumentAvailabilitySource = updating
+        #expect(source.instrumentAvailability.installedPacks == ["P07": 3], "The old version keeps playing")
+        #expect(InstrumentAvailability(states: updating.packStates, streaming: true).installedPacks.isEmpty,
+                "The default alone would drop the pack mid-update")
+    }
+
     @Test func theResidentHeadsFollowTheZoneTable() {
         let mono = InstrumentFixtures.pack("P01", install: 900_000_000, zones: 352)
         // 352 zones × 0.2 s × 48 kHz × 2 bytes × 1.125.
@@ -151,5 +161,17 @@ struct InstrumentResolverTests {
         var legacy = Project.demo(); legacy.tracks[2].studioSound = "steel-guitar"
         let events = MIDIProgramExport.events(legacy, notes: Compiler.notes(legacy), range: 0..<legacy.length)
         #expect(events.map(\.data) == [[25]] && events.first?.track == 2, "The 58 guitar opens as a steel guitar in a DAW")
+    }
+}
+
+/// A pack whose update is downloading, answered the way `PackManager` answers it.
+@MainActor private final class UpdatingPackSource: InstrumentAvailabilitySource {
+    let packStates: [String: PackState] = ["P07": .downloading(fraction: 0.4)]
+    let packDownloadBytes: [String: Int64] = ["P07": 1_000]
+    let streamsFromDisk = true
+    var instrumentAvailability: InstrumentAvailability {
+        var availability = InstrumentAvailability(states: packStates, downloadBytes: packDownloadBytes, streaming: streamsFromDisk)
+        availability.installedPacks["P07"] = 3
+        return availability
     }
 }

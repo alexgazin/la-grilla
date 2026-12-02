@@ -79,6 +79,15 @@ struct NoteExpressionTests {
         let kernel = try #require(lg_create(48_000))
         defer { lg_destroy(kernel) }
         #expect(line.applyNoteCurves(to: kernel, notes: compiled, revision: 2))
+        // A vibrato that starts 10 s into a slow note starts at 4 s, the kernel's limit, instead of
+        // the kernel refusing every curve of the song (and the export failing).
+        var late = NoteExpressionTests.sung
+        late.vibrato = Vibrato(rateHz: 5.5, depthCents: 40, delayTicks: 9_600)
+        var (slow, _) = try Self.song(late)
+        slow.bpm = 60
+        let slowNotes = Compiler.notes(slow)
+        #expect(slow.kernelNoteCurves(slowNotes).curves.first?.vibratoDelaySeconds == 4)
+        #expect(slow.applyNoteCurves(to: kernel, notes: slowNotes, revision: 3))
     }
 
     @Test func classicMIDIFilesHaveNoBends() throws {

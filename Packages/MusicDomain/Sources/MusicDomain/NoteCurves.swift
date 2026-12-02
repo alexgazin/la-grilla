@@ -47,8 +47,10 @@ public extension Project {
                 points.append(LGCurvePoint(seconds: Float(Double(point.tick) / ticksPerSecond), cents: Float(min(2_400, max(-2_400, point.cents))), gainDB: 0))
             }
             if let vibrato = entry.expression.vibrato, vibrato.depthCents > 0 {
-                curve.vibratoRateHz = Float(vibrato.rateHz); curve.vibratoCents = Float(vibrato.depthCents)
-                curve.vibratoDelaySeconds = Float(Double(vibrato.delayTicks) / ticksPerSecond)
+                // The kernel refuses the whole table outside 0…12 Hz, 0…200 cents and 0…4 s (a slow
+                // song's late vibrato can start more than 4 s in: it starts at 4 s).
+                curve.vibratoRateHz = Float(min(12, max(0, vibrato.rateHz))); curve.vibratoCents = Float(min(200, vibrato.depthCents))
+                curve.vibratoDelaySeconds = Float(min(4, Double(vibrato.delayTicks) / ticksPerSecond))
             }
             curves.append(curve)
             lastKey = (entry.track, entry.tick, entry.pitch)

@@ -131,17 +131,16 @@ struct Build59LibraryTests {
         let zone = LGSampleZone3(pitch: 60, velocityTop: 127, variant: 0, kind: 0, offset: 0, frames: 2_048, residentFrames: 2_048,
                                  loopStart: 0, loopEnd: 0, tuneCents: 0, gainDB: 0, fileOffset: 0)
         var filled = 0
-        let bank = try PreparedStudioBank.makeInPlace(id: "test-tone", rate: 32_000, zones: [zone], residentFrames: 2_048, flags: 0, layerCount: 1) { pcm in
+        // Group A's kernel (`InstrumentBankBuilder`): the bank is filled in place and sealed.
+        let bank = try #require(try PreparedStudioBank.makeInPlace(id: "test-tone", rate: 32_000, zones: [zone], residentFrames: 2_048, flags: 0, layerCount: 1) { pcm in
             for index in pcm.indices { pcm[index] = Int16(truncatingIfNeeded: index * 7) }
             filled = pcm.count
-        }
-        if let bank {
-            // Group A's kernel: the bank was filled in place and sealed.
-            #expect(filled == 2_048 && bank.frameCount == 2_048 && bank.memoryBytes >= 4_096 && bank.tier == .core)
-        } else {
-            // The step-0 stub refuses LGS3: the loader falls back to the LGS2 path and nothing was written.
-            #expect(filled == 0)
-        }
+        })
+        #expect(filled == 2_048 && bank.frameCount == 2_048 && bank.memoryBytes >= 4_096 && bank.tier == .core)
+        // A table the kernel refuses (a lone layer that is not the hardest) builds nothing and writes nothing.
+        var soft = zone; soft.velocityTop = 64; filled = 0
+        #expect(try PreparedStudioBank.makeInPlace(id: "test-tone", rate: 32_000, zones: [soft], residentFrames: 2_048, flags: 0, layerCount: 1) { pcm in filled = pcm.count } == nil)
+        #expect(filled == 0)
         #expect(throws: SampleError.self) {
             _ = try PreparedStudioBank.makeInPlace(id: "Bad Id", rate: 32_000, zones: [zone], residentFrames: 2_048, flags: 0, layerCount: 1) { _ in }
         }

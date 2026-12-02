@@ -153,28 +153,23 @@ public enum LibraryIDs {
 // MARK: - LGS3 banks decoded in place (group D's loader on group A's kernel)
 
 public extension PreparedStudioBank {
-    /// Builds an LGS3 bank whose PCM is decoded straight into kernel memory (architect A3): the
-    /// kernel allocates the bank and its resident Int16 buffer (`lg_sample_alloc_v3`), `fill` writes
-    /// every resident frame into that buffer (interleaved with `LG_V3_STEREO`), then `lg_sample_seal`
-    /// validates it, and `adopting` takes the reference. One copy of the bank at peak instead of
-    /// four. Nil when this kernel cannot make LGS3 banks yet (the step-0 stub): the caller then
-    /// decodes the LGS2 way. Throws when the table or the PCM is refused or `fill` throws. Control
-    /// thread only.
+    /// Builds an LGS3 bank whose PCM is decoded straight into kernel memory (architect A3) through
+    /// group A's `InstrumentBankBuilder`: the kernel allocates the bank and its resident Int16
+    /// buffer (`lg_sample_alloc_v3`), `fill` writes every resident frame into `builder.pcm`
+    /// (interleaved with `LG_V3_STEREO`), `seal` validates it, and `wrapping` routes the sealed
+    /// `InstrumentBank`. One copy of the bank at peak instead of four. Nil when the kernel refuses
+    /// the table (nothing was written): the caller then decodes the LGS2 way. Throws when the id is
+    /// invalid, the bank does not seal or `fill` throws. Control thread only.
     static func makeInPlace(id: String, rate: Int, zones: [LGSampleZone3], residentFrames: Int, flags: Int32, layerCount: Int,
                             tier: InstrumentTier = .core, kitPads: Set<Int>? = nil,
                             fill: (UnsafeMutableBufferPointer<Int16>) throws -> Void) throws -> PreparedStudioBank? {
         guard StudioSoundID.isValid(id), residentFrames > 0, !zones.isEmpty else { throw SampleError.invalid }
-        var pcm: UnsafeMutablePointer<Int16>?
-        let made = zones.withUnsafeBufferPointer { table in
-            lg_sample_alloc_v3(Int32(rate), table.baseAddress, Int32(table.count), Int32(residentFrames), flags, &pcm)
-        }
-        guard let handle = made else { return nil }
-        guard let pcm else { lg_sample_release(handle); throw SampleError.invalid }
-        let channels = flags & Int32(LG_V3_STEREO) != 0 ? 2 : 1
-        do { try fill(UnsafeMutableBufferPointer(start: pcm, count: residentFrames * channels)) } catch { lg_sample_release(handle); throw error }
-        guard lg_sample_seal(handle) == 1,
-              let bank = adopting(handle, id: id, frameCount: residentFrames, layerCount: layerCount, tier: tier, kitPads: kitPads) else {
-            lg_sample_release(handle)
+        // Group A's builder: the kernel allocates, `fill` decodes into `builder.pcm`, then `seal`.
+        guard let builder = InstrumentBankBuilder(rate: rate, zones: zones, residentFrames: residentFrames,
+                                                  flags: InstrumentBankFlags(rawValue: flags)) else { return nil }
+        try fill(builder.pcm)   // an unsealed builder frees its bank when it goes
+        guard let sealed = builder.seal(id: id),
+              let bank = wrapping(sealed, layerCount: layerCount, tier: tier, kitPads: kitPads, frameCount: residentFrames) else {
             throw SampleError.invalid
         }
         return bank
