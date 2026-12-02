@@ -270,6 +270,9 @@ private enum AudioRender {
     private var engine: AVAudioEngine?
     private var source: AVAudioSourceNode?
     private var handle: KernelHandle?
+    /// 61 · P, J: the live render front and its kernel (`GrillaFront.h`), nil until the engine runs; a restarted engine
+    /// brings a new, idle front, so practice (and the room) set it again.
+    var renderFront:(front:OpaquePointer,kernel:OpaquePointer)?{guard let h=handle,let f=h.front else{return nil};return (f,h.pointer)}
     var tick: Double = 0; var playing = false; var appliedRevision = -1
     var meters: [Float] = Array(repeating:0,count:masterBus+1); var sampleRate: Double = 48000
     /// Luz meters: the highest recent level per bus, held 1 s, then falling.
