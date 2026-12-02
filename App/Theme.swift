@@ -470,17 +470,6 @@ struct StudioQuietButtonStyle: ButtonStyle {
     }
 }
 
-/// 58-LG: temporary wrapper over `luzGlass` while the shell's two calls move; removed after.
-struct StudioNavigationSurface: ViewModifier {
-    /// Solid chrome where blur must not compete with real-time drawing (Jam).
-    var solid = false
-
-    func body(content: Content) -> some View {
-        content.luzGlass(in: RoundedRectangle(cornerRadius: StudioMetrics.navigationRadius, style: .continuous))
-            .environment(\.luzSolidChrome, solid)
-    }
-}
-
 // MARK: Liquid Glass
 
 // 58-LG (docs/plan/BUILD58_LIQUID_GLASS.md §2–§3а). Glass is the floating control layer only:

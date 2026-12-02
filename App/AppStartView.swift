@@ -57,7 +57,7 @@ struct AppStartView: View {
                 Task { await session.startTour() }
             })
             .presentationDragIndicator(.visible)
-            .presentationBackground(Color.panel)
+            .luzSheet(.content)
         }
     }
 }

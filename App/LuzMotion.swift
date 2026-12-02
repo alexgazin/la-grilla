@@ -37,7 +37,7 @@ extension Luz {
 
 // MARK: - Zoom presentation
 
-/// iOS 18 zoom transitions: a sheet grows out of the control that opened it and
+/// Zoom transitions: a sheet grows out of the control that opened it and
 /// shrinks back into it. The source and destination share an id in one namespace.
 struct LuzZoomSource<ID: Hashable>: ViewModifier {
     let id: ID

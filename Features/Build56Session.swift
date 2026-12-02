@@ -93,8 +93,8 @@ extension Session {
 }
 
 /// 56 · One suggestion at a time under the tracks: tap to accept, swipe to put it away,
-/// hold for "Don't suggest this". It sits between the tracks and the tools, so it never
-/// covers a lane.
+/// hold for "Don't suggest this". 58-LG: it floats on interactive glass above the tools; the
+/// options inside are fills.
 struct HintRail: View {
     @Bindable var session: Session
     @AppStorage("hints.dismissed") private var dismissedStore = ""
@@ -104,6 +104,7 @@ struct HintRail: View {
     @State private var settledRevision = -1
     /// After an accepted hint: "Done · Undo" for four seconds.
     @State private var done: Int?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// UI tests see hints only when they ask for them, so older tests keep their layout.
     private static let shown = !ProcessInfo.processInfo.arguments.contains("--uitesting") || ProcessInfo.processInfo.arguments.contains("--hints")
 
@@ -119,8 +120,8 @@ struct HintRail: View {
             if done != nil { doneView.transition(.opacity) }
             else if let chip { chipView(chip).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
-        .animation(Luz.Motion.snap, value: chip?.id)
-        .animation(Luz.Motion.snap, value: done)
+        .animation(motion(appearing: chip != nil), value: chip?.id)
+        .animation(motion(appearing: done != nil), value: done)
         // Wait for the edit to settle so a chip never flickers during a gesture.
         .task(id: session.project.revision) {
             try? await Task.sleep(for: .milliseconds(800))
@@ -128,11 +129,15 @@ struct HintRail: View {
         }
     }
 
+    /// A drop of glass arrives (glassIn) and leaves (glassOut); Reduce Motion snaps.
+    private func motion(appearing: Bool) -> Animation? {
+        Luz.Motion.glass(appearing ? Luz.Motion.glassIn : Luz.Motion.glassOut, reduceMotion: reduceMotion)
+    }
+
     private func chipView(_ chip: HintChip) -> some View {
         chipContent(chip)
             .padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 6)
-            .background(chipShape.fill(Color.raised))
-            .overlay(chipShape.strokeBorder(Color.mint.opacity(0.35), lineWidth: 0.75))
+            .luzGlass(in: chipShape, interactive: true)
             .offset(x: drag)
             .opacity(fade)
             .gesture(swipe(chip))
@@ -145,15 +150,15 @@ struct HintRail: View {
     private var doneView: some View {
         HStack(spacing: 10) {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.mint).accessibilityHidden(true)
-            Text("Done").font(.system(.footnote, weight: .semibold)).foregroundStyle(Color.studioText)
+            Text("Done").font(.system(.footnote, weight: .semibold)).foregroundStyle(.primary)
             Spacer(minLength: 0)
             Button { session.undo(); done = nil } label: {
                 Label("Undo", systemImage: "arrow.uturn.backward").font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 44)
-                    .foregroundStyle(Color.mint).background(Capsule().fill(Color.mint.opacity(0.12)))
+                    .foregroundStyle(.primary).background(Capsule().fill(Color.studioText.opacity(0.10)))
             }.buttonStyle(.plain).accessibilityIdentifier("hint.undo")
         }
         .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 6)
-        .background(chipShape.fill(Color.raised))
+        .luzGlass(in: chipShape, interactive: true)
         .accessibilityElement(children: .contain).accessibilityIdentifier("hint.done")
     }
 
@@ -162,7 +167,7 @@ struct HintRail: View {
 
     private func chipContent(_ chip: HintChip) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: chip.symbol).font(.system(.subheadline, weight: .semibold)).foregroundStyle(Color.mint).accessibilityHidden(true)
+            Image(systemName: chip.symbol).font(.system(.subheadline, weight: .semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
             chipText(chip)
             ForEach(Array(chip.options.enumerated()), id: \.offset) { index, option in optionButton(option, index: index, chip: chip) }
             dismissButton(chip)
@@ -172,7 +177,7 @@ struct HintRail: View {
     private func chipText(_ chip: HintChip) -> some View {
         Text(verbatim: chip.text)
             .font(.system(.footnote, weight: .medium))
-            .foregroundStyle(Color.studioText)
+            .foregroundStyle(.primary)
             .lineLimit(2)
             .minimumScaleFactor(0.9)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -180,9 +185,10 @@ struct HintRail: View {
     }
 
     private func optionButton(_ option: HintChip.Option, index: Int, chip: HintChip) -> some View {
+        // The first option is the hint's own action: a lime fill with ink. The rest are light fills.
         let primary = index == 0
-        let ink: Color = primary ? Color.ink : Color.mint
-        let fill: Color = primary ? Color.mint : Color.mint.opacity(0.12)
+        let ink = primary ? AnyShapeStyle(Color.ink) : AnyShapeStyle(.primary)
+        let fill: Color = primary ? Color.mint : Color.studioText.opacity(0.10)
         return Button { act(option.action, chip: chip) } label: {
             Text(verbatim: option.title)
                 .font(.system(.caption, weight: .semibold))
@@ -198,7 +204,7 @@ struct HintRail: View {
 
     private func dismissButton(_ chip: HintChip) -> some View {
         Button { putAway(chip) } label: {
-            Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(Color.muted).frame(width: 44, height: 44)
+            Image(systemName: "xmark").font(.caption.weight(.bold)).foregroundStyle(.secondary).frame(width: 44, height: 44)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Not now")
