@@ -9,6 +9,9 @@
 #if defined(__SSE__) || defined(__x86_64__)
 #include <xmmintrin.h>
 #endif
+#if defined(__APPLE__)
+#include <pthread/qos.h>
+#endif
 
 namespace lgstems {
 
@@ -149,7 +152,18 @@ FlushDenormals::~FlushDenormals() {
 
 Pool::Pool(int threads) : count(std::max(1, threads)) {
     workers.reserve(size_t(count - 1));
+#if defined(__APPLE__)
+    // Workers take the QoS of the thread that creates the job (userInitiated in the foreground, utility in the
+    // background, as the app chooses).
+    const qos_class_t qos = qos_class_self();
+    for (int i = 1; i < count; i++)
+        workers.emplace_back([this, i, qos] {
+            pthread_set_qos_class_self_np(qos, 0);
+            loop(i);
+        });
+#else
     for (int i = 1; i < count; i++) workers.emplace_back([this, i] { loop(i); });
+#endif
 }
 
 Pool::~Pool() {

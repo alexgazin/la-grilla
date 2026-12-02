@@ -68,7 +68,7 @@ def separate(model, mix, overlap=0.25):
     import torch
     from demucs.apply import apply_model
 
-    wav = torch.from_numpy(np.ascontiguousarray(mix))
+    wav = torch.from_numpy(np.array(mix, dtype=np.float32))  # a writable copy
     ref = wav.mean(0)
     mean, std = ref.mean(), ref.std()
     wav = (wav - mean) / std

@@ -1,0 +1,68 @@
+name: Stems parity
+# 61 · The stems engine against the PyTorch reference (group S, architect A1.6 and B2). Nightly and on demand:
+#  - linux: the pinned demucs 4.0.1 + CPU torch reference in a virtualenv, the official htdemucs checkpoint (sha256
+#    pinned), the exported .lgdm (sha256 pinned, the bytes the stems-model pack ships), 10 synthetic 30 s songs with
+#    known stems; stems_parity_test: C++ vs PyTorch SNR ≥ 50 dB and per-stem SDR within 0.1 dB; the speed and
+#    memory numbers. Everything downloaded lives in the actions cache, nothing in the repository.
+#  - macos: the stems unit tests with Accelerate (stems_gemm_test compares cblas_sgemm with the portable kernel).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      GRILLA_STEMS_CACHE: /home/runner/.cache/la-grilla/stems
+      GRILLA_STEMS_ARCH: -march=x86-64-v3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore the reference, the checkpoint and the clips
+        uses: actions/cache@v4
+        with:
+          path: |
+            /home/runner/.cache/la-grilla/stems/venv
+            /home/runner/.cache/la-grilla/stems/download
+            /home/runner/.cache/la-grilla/stems/parity
+          key: stems-${{ hashFiles('scripts/stems/requirements.txt', 'scripts/stems/fetch.py', 'Tools/StemsLab/StemsLab.cpp') }}
+      - name: Reference environment (CPU torch, demucs 4.0.1)
+        run: |
+          if [ ! -x "$GRILLA_STEMS_CACHE/venv/bin/python" ]; then
+            python3 -m venv "$GRILLA_STEMS_CACHE/venv"
+            "$GRILLA_STEMS_CACHE/venv/bin/pip" install --index-url https://download.pytorch.org/whl/cpu torch==2.6.0+cpu torchaudio==2.6.0+cpu
+            "$GRILLA_STEMS_CACHE/venv/bin/pip" install -r scripts/stems/requirements.txt
+          fi
+          "$GRILLA_STEMS_CACHE/venv/bin/pip" freeze
+      - name: Stems unit tests with the full model
+        run: |
+          python3 -I scripts/stems/fetch.py --cache "$GRILLA_STEMS_CACHE"
+          "$GRILLA_STEMS_CACHE/venv/bin/python" -I scripts/stems/export_htdemucs.py --checkpoint "$GRILLA_STEMS_CACHE/download/955717e8-8726e21a.th" --out "$GRILLA_STEMS_CACHE/htdemucs-4s.lgdm"
+          STEMS=Packages/MusicDomain/Sources/StemsDSP
+          for test in stems_lgdm stems_stft stems_layers stems_tiny stems_gemm stems_memory stems_resume stems_resample stems_caf; do
+            c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -I "$STEMS" -I "$STEMS/include" "Tests/${test}_test.cpp" "$STEMS"/*.cpp -o "/tmp/$test"
+            GRILLA_STEMS_REQUIRE=1 GRILLA_STEMS_MODEL="$GRILLA_STEMS_CACHE/htdemucs-4s.lgdm" "/tmp/$test"
+          done
+      - name: Parity gate
+        run: bash scripts/stems/parity.sh
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stems-parity
+          path: /home/runner/.cache/la-grilla/stems/parity/report.json
+  accelerate:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stems unit tests (Accelerate and the portable GEMM)
+        run: |
+          STEMS=Packages/MusicDomain/Sources/StemsDSP
+          for test in stems_lgdm stems_stft stems_layers stems_tiny stems_gemm stems_memory stems_resume stems_resample stems_caf; do
+            clang++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -I "$STEMS" -I "$STEMS/include" "Tests/${test}_test.cpp" "$STEMS"/*.cpp \
+              -framework Accelerate -o "/tmp/$test"
+            "/tmp/$test"
+          done
