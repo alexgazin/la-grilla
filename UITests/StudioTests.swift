@@ -193,13 +193,13 @@ final class StudioTests: XCTestCase {
     @MainActor func testVirtualMIDILearnAndActualOutputDestination() {
         let app=launch("midi");guard app.staticTexts["midi.fixture"].waitForExistence(timeout:15)else{let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png");shot.name="R7-midi-error";shot.lifetime = .keepAlways;add(shot);let error=app.staticTexts["midi.error"];XCTFail("Virtual MIDI setup: "+(error.exists ? error.label:app.debugDescription));return}
         let form=app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch:app.tables.firstMatch.exists ? app.tables.firstMatch:app.scrollViews.firstMatch
-        reveal(app.buttons["midi.learn"],in:form);app.buttons["midi.learn"].tap()
-        reveal(app.buttons["midi.send-fixture"],in:form);app.buttons["midi.send-fixture"].tap()
+        reveal(app.buttons["midi.learn"],in:form,app:app);app.buttons["midi.learn"].tap()
+        reveal(app.buttons["midi.send-fixture"],in:form,app:app);app.buttons["midi.send-fixture"].tap()
         XCTAssertTrue(app.staticTexts["Ch 1 · CC 74"].waitForExistence(timeout:8))
         reveal(app.staticTexts["midi.last"],in:form);XCTAssertTrue(app.staticTexts["midi.last"].label.contains("CC 74"))
         let received=app.staticTexts["midi.fixture-received"]
         reveal(received,in:form,up:false);XCTAssertGreaterThan(Int(received.label) ?? 0,0)
-        reveal(app.buttons["midi.panic"],in:form);app.buttons["midi.panic"].tap()
+        reveal(app.buttons["midi.panic"],in:form,app:app);app.buttons["midi.panic"].tap()
         app.buttons["Done"].tap();XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout:5))
     }
     @MainActor private func reveal(_ element:XCUIElement,in scroll:XCUIElement,up:Bool=true){
@@ -212,6 +212,13 @@ final class StudioTests: XCTestCase {
         }
         XCTAssertTrue(element.exists,"Expected the requested MIDI form row")
         XCTAssertTrue(element.isHittable,"Expected the MIDI form row to be reachable")
+    }
+    /// 58-LG: the MIDI form runs on to the bottom edge. "Send virtual MIDI phrase" was hittable at
+    /// y 905-957 and its tap (y 931, the home-indicator strip) never arrived, so a row that is
+    /// tapped is brought into the sheet's clear band first.
+    @MainActor private func reveal(_ element:XCUIElement,in scroll:XCUIElement,app:XCUIApplication){
+        reveal(element,in:scroll)
+        XCTAssertTrue(app.reach(element,in:app.sheetBand()),"Expected the MIDI form row clear of the bottom edge")
     }
     @MainActor func testPerformRecordingSurvivesNavigationAndReplays() {
         let app=launch("perform")
@@ -272,9 +279,14 @@ final class StudioTests: XCTestCase {
     }
     @MainActor func testCreateProjectAndChord() {
         let app=launch();app.buttons["Projects"].tap();app.buttons["New project"].tap()
-        let name=app.textFields["Project name"];XCTAssertTrue(name.waitForExistence(timeout:5));name.tap();name.typeText("Night walk")
+        // The name sits below Claude, the starting points, "Track in a minute" and "Start with a
+        // beat" (builds 54-59), outside the lazy Form until it is scrolled to.
+        XCTAssertTrue(app.navigationBars["New project"].waitForExistence(timeout:5))
+        let name=app.textFields["project.name"];XCTAssertTrue(app.reach(name,in:app.sheetBand()),"The project name field");name.tap();name.typeText("Night walk")
         app.buttons["Create"].tap();XCTAssertTrue(app.staticTexts["Night walk"].waitForExistence(timeout:5))
         app.buttons.matching(NSPredicate(format:"label == '+'")).firstMatch.tap()
+        // 57: an empty bar opens quick chord entry; its "More chords" opens the full editor.
+        let more=app.buttons["grid.quick.more"];XCTAssertTrue(more.waitForExistence(timeout:5),"The empty bar opens quick chord entry");more.tap()
         XCTAssertTrue(app.navigationBars["Edit chord"].waitForExistence(timeout:5));app.buttons["Minor"].tap();app.buttons["Apply"].tap()
         XCTAssertTrue(app.buttons["Undo"].isEnabled);app.buttons["Undo"].tap();XCTAssertTrue(app.buttons["Redo"].isEnabled)
     }
