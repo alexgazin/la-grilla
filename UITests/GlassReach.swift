@@ -26,7 +26,8 @@ extension XCUIApplication {
         return top...max(top + 1, bottom)
     }
 
-    /// An open sheet: below the front sheet's navigation bar, above the home-indicator strip.
+    /// An open sheet: below the front sheet's navigation bar, above the home-indicator strip (and
+    /// above the keyboard while one is up).
     @MainActor func sheetBand() -> ClosedRange<CGFloat> {
         let window = windows.firstMatch.frame
         var top = window.minY + 100
@@ -35,7 +36,14 @@ extension XCUIApplication {
             let frame = bar.frame
             if frame.height > 0, frame.maxY < window.maxY - 120 { top = max(top, frame.maxY + 4) }
         }
-        let bottom = window.maxY - XCUIApplication.homeIndicatorStrip
+        var bottom = window.maxY - XCUIApplication.homeIndicatorStrip
+        // While a field is being edited the keyboard covers the lower rows: a row under it is
+        // not tappable, and XCTest cannot even tell its hittability (no valid activation point).
+        let keyboard = keyboards.firstMatch
+        if keyboard.exists {
+            let frame = keyboard.frame
+            if frame.height > 0, frame.minY > window.midY { bottom = min(bottom, frame.minY - 4) }
+        }
         return top...max(top + 1, bottom)
     }
 

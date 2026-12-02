@@ -568,13 +568,16 @@ struct CompactPosition: View {
 /// that have one. 58-LG QA: every other sheet gets no bar at all; an empty bar still claimed the
 /// strip above the home indicator, so the last rows of Settings, Backing and the generators did
 /// not take a tap there.
+/// The Harmony lab carries its mini transport in its own action dock (`HarmonyLabView`): a bar out
+/// here does not lift the dock inside the sheet's NavigationStack, so it was drawn over Generate
+/// and Apply (both at y 852-914) and took their taps, the overlap 10e5816 had already fixed once.
 private struct SheetTransportBar: ViewModifier {
     let sheet: Session.Sheet
     let session: Session
     @ViewBuilder func body(content: Content) -> some View {
-        // Harmony, Palettes and Lyrics have their own lime action (Apply, Apply palette, Save and place), so
-        // Play stays regular glass there: one lime action per screen. On Bass, Play is the one.
-        if [.bass, .palettes, .lyrics, .harmony].contains(sheet) {
+        // Palettes and Lyrics have their own lime action (Apply palette, Save and place), so Play
+        // stays regular glass there: one lime action per screen. On Bass, Play is the one.
+        if [.bass, .palettes, .lyrics].contains(sheet) {
             content.safeAreaBar(edge: .bottom, spacing: 0) { SheetMiniTransport(session: session, prominentPlay: sheet == .bass) }
         } else {
             content

@@ -91,7 +91,17 @@ struct HarmonyLabView:View {
             HStack{Text(title);Spacer(minLength:8);content()}.frame(minHeight:44)
         }
     }
-    @ViewBuilder private var actionDock:some View {
+    /// 58-LG: the dock floats in the scroll view's safeAreaBar: Generate, then A/B and Apply, and the
+    /// sheet's mini transport under them. QA: the transport lives here, not in a bar outside the
+    /// NavigationStack, which does not lift this dock and was drawn over Generate and Apply.
+    private var actionDock:some View {
+        VStack(spacing:0){
+            actions.padding(.horizontal,18).padding(.top,10).padding(.bottom,8)
+            // Generate and Apply are the lime action here, so Play stays regular glass.
+            SheetMiniTransport(session:session,prominentPlay:false)
+        }
+    }
+    @ViewBuilder private var actions:some View {
         VStack(spacing:8){
             if let proposal {
                 HStack(spacing:8){
@@ -108,7 +118,7 @@ struct HarmonyLabView:View {
             }else{
                 glassPrimary(id:"harmony.generate",action:{generate()}){Label("Generate proposal",systemImage:"sparkles")}
             }
-        }.padding(.horizontal,18).padding(.top,10).padding(.bottom,8)
+        }
     }
     /// The one lime action on the dock: Generate, then Apply.
     private func glassPrimary<Content:View>(id:String,action:@escaping ()->Void,@ViewBuilder label:()->Content)->some View {

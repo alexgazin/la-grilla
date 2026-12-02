@@ -337,6 +337,10 @@ final class TranspositionUITests:XCTestCase {
     private func field(_ key:String,in report:String)->String?{report.split(separator:" ").first(where:{$0.hasPrefix(key+"=")}).map{String($0.dropFirst(key.count+1))}}
     @discardableResult @MainActor private func reveal(_ element:XCUIElement,in app:XCUIApplication,up:Bool=true)->VisibleControl? {
         func finiteFrame(_ frame:CGRect)->Bool{!frame.isEmpty && [frame.minX,frame.minY,frame.maxX,frame.maxY].allSatisfy{$0.isFinite}}
+        // A Settings row below the fold is not in the lazy Form's tree at all ("settings.key-root"
+        // and "settings.transpose" were missing when Settings opened at the theme): bring it in
+        // first, in the sheet's margin. A control that never appears still fails below.
+        if !existsOrWait(element,timeout:3){app.reach(element,in:app.sheetBand())}
         guard let initial=try? element.snapshot(),!initial.identifier.isEmpty else{XCTFail("A native control must expose its stable identifier before revealing it");return nil}
         let identifier=initial.identifier,targetType=initial.elementType
         let scrollTypes:[XCUIElement.ElementType]=[.collectionView,.table,.scrollView]
@@ -413,7 +417,7 @@ final class TranspositionUITests:XCTestCase {
             }
             // Keep the whole native control clear of sheet/home-indicator
             // boundaries, even when XCTest reports an offscreen row hittable.
-            let visible=observed.ownerFrame.intersection(observed.appFrame.insetBy(dx:0,dy:44)).intersection(observed.windowFrame)
+            let visible=observed.ownerFrame.intersection(clearArea(observed.appFrame)).intersection(observed.windowFrame)
             guard finiteFrame(visible) else{XCTFail("The native control's owning scroll container must have a finite visible viewport: "+identifier);return nil}
             let targetHittable=element.isHittable
             lastObservation="sampleUptime=\(began)...\(ProcessInfo.processInfo.systemUptime), source=\(observed.source), target.identifier=\(identifier), target.type=\(targetType.rawValue), owner.type=\(observed.ownerType.rawValue), owner.identifier=\(observed.ownerIdentifier), owner.path=\(observed.ownerPath), owner.snapshotFrame=\(observed.ownerFrame), app.snapshotFrame=\(observed.appFrame), window.snapshotFrame=\(observed.windowFrame), visible=\(visible), target.hittable=\(targetHittable), target.snapshotFrame=\(observed.targetFrame)"
@@ -450,6 +454,13 @@ final class TranspositionUITests:XCTestCase {
         keepReport(lastObservation+"\n"+app.debugDescription,name:"Audit-native-reveal-owner-failure-"+identifier)
         XCTFail("A real native control must be wholly visible inside its actual native viewport: \(element.debugDescription)")
         return nil
+    }
+    /// The app frame clear of the status bar and sheet top (44 pt) and of the home-indicator strip.
+    /// 58-LG: a floating action bar sits 8 pt above that strip, so its buttons end 42 pt above the
+    /// bottom edge (the chord editor's Apply), and are clear of it.
+    @MainActor private func clearArea(_ app:CGRect)->CGRect {
+        let bottom=XCUIApplication.homeIndicatorStrip
+        return CGRect(x:app.minX,y:app.minY+44,width:app.width,height:max(0,app.height-44-bottom))
     }
     @MainActor private func existsOrWait(_ element:XCUIElement,timeout:TimeInterval)->Bool {
         // Already-present native controls need no first-poll delay. Missing

@@ -90,8 +90,7 @@ final class SketchGenerationTests:XCTestCase {
         XCTAssertTrue(feedback.waitForExistence(timeout: 8))
         keepScreenshot("Groove37-offline-builder")
         let save = app.buttons["builder.create"]
-        for _ in 0..<10 where !save.isHittable { app.swipeUp() }
-        XCTAssertTrue(save.isHittable)
+        revealInList(save, app: app)
         save.tap()
         let transport = app.buttons["perform.transport"]
         XCTAssertTrue(transport.waitForExistence(timeout: 10))
@@ -122,8 +121,7 @@ final class SketchGenerationTests:XCTestCase {
         XCTAssertTrue(app.staticTexts["25–32"].exists)
         keepScreenshot("SongForm39-workout-review")
         let save = app.buttons["builder.create"]
-        for _ in 0..<10 where !save.isHittable { app.swipeUp() }
-        XCTAssertTrue(save.isHittable)
+        revealInList(save, app: app)
         save.tap()
         wait(transport, timeout: 12) {
             self.state(transport).id != old.id && self.number("loopRangeCount", in: self.current(transport)) == 32*3840
@@ -298,7 +296,9 @@ final class SketchGenerationTests:XCTestCase {
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.25))
         start.press(forDuration: 0.02, thenDragTo: end)
         let preview = app.buttons["builder.preview"]
-        for _ in 0..<14 where !preview.isHittable { app.swipeUp() }
+        // The keyboard is still up: Listen is brought above it (it sat under the keyboard, where
+        // XCTest could not even tell whether it was hittable).
+        revealInList(preview, app: app)
         XCTAssertTrue(preview.isEnabled, "Listen answers even before the new text is suggested")
         preview.tap()
         wait(preview, timeout: 30) { preview.label.contains("Stop sketch") }
@@ -390,18 +390,13 @@ final class SketchGenerationTests:XCTestCase {
         return title
     }
 
+    /// 58-LG: the builder's Form and Claude's list run on to the bottom edge. XCTest calls a row
+    /// hittable while its centre is still in the home-indicator strip (Listen and Create were tapped
+    /// at y 946-956 and nothing happened), so the row is dragged into the sheet's clear band first:
+    /// slowly, in the left margin, clear of the score, the cards and their sliders. Rows the Form
+    /// has not materialized yet are looked for further down.
     @MainActor private func revealInList(_ element: XCUIElement, app: XCUIApplication) {
-        for _ in 0..<22 {
-            let exists = element.exists
-            let nearHeader = exists && element.frame.midY < app.frame.height * 0.16
-            if exists && !nearHeader && element.isHittable { return }
-            // A short, slow drag keeps adjacent rows visible across scrolls,
-            // including cards materialized lazily by the native SwiftUI Form.
-            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: nearHeader ? 0.42 : 0.72))
-            let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: nearHeader ? 0.72 : 0.42))
-            start.press(forDuration: 0.02, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.05)
-        }
-        XCTFail("Could not reach \(element.debugDescription)")
+        XCTAssertTrue(app.reach(element, in: app.sheetBand(), x: 6, attempts: 22), "Could not reach \(element.debugDescription)")
     }
 
     @MainActor private func launch(language: String = "en", appearance: String = "dark")->XCUIApplication {
@@ -441,7 +436,9 @@ final class SketchGenerationTests:XCTestCase {
     @MainActor private func current(_ transport:XCUIElement)->String{(transport.value as? String ?? "").components(separatedBy:"\n").first ?? ""}
     private func field(_ key:String,in report:String)->String?{report.split(separator:" ").first(where:{$0.hasPrefix(key+"=")}).map{String($0.dropFirst(key.count+1))}}
     private func number(_ key:String,in report:String)->Double{Double(field(key,in:report) ?? "") ?? -1}
-    @MainActor private func reveal(_ element:XCUIElement,in app:XCUIApplication){for _ in 0..<10{if element.isHittable{return};app.scrollViews.firstMatch.swipeUp()};XCTAssertTrue(element.isHittable)}
+    /// A swipe in the middle of the screen landed on Claude's Careful/Bold slider and stopped
+    /// scrolling (Apply was never reached); `revealInList` drags in the margin instead.
+    @MainActor private func reveal(_ element:XCUIElement,in app:XCUIApplication){revealInList(element,app:app)}
     @MainActor private func wait(_ element:XCUIElement,timeout:TimeInterval=8,condition:()->Bool){let deadline=Date().addingTimeInterval(timeout);repeat{if condition(){return};RunLoop.current.run(until:Date().addingTimeInterval(0.1))}while Date()<deadline;XCTFail("Condition not reached: \(element.debugDescription)")}
     @MainActor private func keepScreenshot(_ name:String){let shot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());shot.name=name;shot.lifetime = .keepAlways;add(shot)}
     private func keepReport(_ report:String,name:String){let receipt=XCTAttachment(string:report);receipt.name=name;receipt.lifetime = .keepAlways;add(receipt)}
