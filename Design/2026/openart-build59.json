@@ -342,6 +342,118 @@
         "format": "jpeg"
       },
       "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196574395_e92a5d6d.png"
+    },
+    {
+      "asset": "instrument-trombone",
+      "historyId": "pCIrgEhxQoD5TQqLZLnS",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196645612_e1672cf5.png"
+    },
+    {
+      "asset": "instrument-french-horn",
+      "historyId": "OkEcrvFxE9WHCaaJvPvI",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196648360_cd983fad.png"
+    },
+    {
+      "asset": "instrument-clarinet",
+      "historyId": "Ca3I8Fp90VrayCLif36p",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196646085_c2b73e93.png"
+    },
+    {
+      "asset": "instrument-choir",
+      "historyId": "BVJbl8deoAuU3p22jLH2",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196637516_45591209.png"
+    },
+    {
+      "asset": "instrument-electric-bass",
+      "historyId": "pkKc5BZxsQ8SJcbXYD04",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196651710_56818c04.png"
+    },
+    {
+      "asset": "instrument-upright-bass",
+      "historyId": "ZNjbEXMEwJmyXsmM9cmg",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196656431_d0398a7c.png"
+    },
+    {
+      "asset": "instrument-electric-guitar",
+      "historyId": "xdXKccbqQwf4JkfLWOlT",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196656270_399da207.png"
+    },
+    {
+      "asset": "instrument-harp",
+      "historyId": "dxmNtFiALNJiA9Z5jsL8",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796196655173_b64913e7.png"
     }
   ]
 }
