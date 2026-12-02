@@ -83,7 +83,7 @@ struct ProjectsView: View {
         if session.entries.isEmpty{LuzEmptyState(symbol:"music.note.list",title:"Start with chords or a beat.",action:("New project",{session.sheet = .newProject}))}
         if session.entries.count>1{Button{session.exportAllProjects()}label:{Label("Export all projects (.zip)",systemImage:"archivebox").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).disabled(session.exportInProgress).accessibilityIdentifier("project.export-all")}
         if !deleted.isEmpty{RecentlyDeletedList(items:deleted){id in Task{await session.restoreDeleted(id);deleted=await session.store.recentlyDeleted()}}}
-    }.animation(Luz.Motion.snap,value:query).padding(22)}.background(LuzAurora()).navigationTitle("La Grilla").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}
+    }.animation(Luz.Motion.snap,value:query).padding(22)}.background{LuzBackdrop()}.navigationTitle("La Grilla").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}
     .disabled(openingExample).interactiveDismissDisabled(openingExample)
     .task{await session.refreshLibrary();deleted=await session.store.recentlyDeleted();guard !Task.isCancelled else{return};await session.save()}
     .fileImporter(isPresented:$showImport,allowedContentTypes:[UTType(exportedAs:"com.alexgazin.grillapack",conformingTo:.zip),.zip,.midi],allowsMultipleSelection:false){result in
@@ -134,10 +134,8 @@ struct NewProjectView: View {
                             ForEach(BeatPreset.Genre.allCases) { genre in
                                 Button { startQuickTrack(genre) } label: {
                                     VStack(spacing: 4) {
-                                        Image(systemName: genre.symbol).font(.title3.weight(.bold)).foregroundStyle(.white)
-                                            .frame(width: 56, height: 56)
-                                            .background(LinearGradient(colors: [Color(hue: genre.hues.1, saturation: 0.75, brightness: 0.85), Color(hue: genre.hues.0, saturation: 0.8, brightness: 0.45)],
-                                                                       startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+                                        // 58 · The genre's cover artwork (genre-<rawValue>), not a drawn gradient.
+                                        LuzArtTile(asset: "genre-" + genre.rawValue, symbol: genre.symbol, shape: Circle())
                                         Text(LocalizedStringKey(genre.title)).font(.caption2.weight(.semibold)).lineLimit(1).frame(width: 72)
                                     }
                                 }
@@ -155,10 +153,7 @@ struct NewProjectView: View {
                             ForEach(BeatPreset.Genre.allCases) { genre in
                                 Button { if heldCard { heldCard = false } else { startWithBeat(genre) } } label: {
                                     VStack(spacing: 4) {
-                                        Image(systemName: genre.symbol).font(.title3.weight(.bold)).foregroundStyle(.white)
-                                            .frame(width: 56, height: 56)
-                                            .background(LinearGradient(colors: [Color(hue: genre.hues.0, saturation: 0.7, brightness: 0.8), Color(hue: genre.hues.1, saturation: 0.8, brightness: 0.4)],
-                                                                       startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                        LuzArtTile(asset: "genre-" + genre.rawValue, symbol: genre.symbol, shape: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                         Text(LocalizedStringKey(genre.title)).font(.caption2.weight(.semibold)).lineLimit(1).frame(width: 72)
                                     }
                                 }

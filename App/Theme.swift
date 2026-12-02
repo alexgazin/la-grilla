@@ -267,27 +267,15 @@ struct StudioActionStyle: ButtonStyle {
     }
 }
 
+/// The header logo: the BrandMark artwork (light and dark appearances in the asset catalog).
+/// Nothing is drawn in code; the button around it carries the "Projects" label.
 struct StudioMark: View {
     var body: some View {
-        Canvas { context, _ in
-            let rows: [(CGFloat, CGFloat, CGFloat, Color)] = [
-                (4, 1, 9, .studioText), (4, 16, 14, .drums),
-                (13, 1, 6, .harmony), (13, 16, 9, .studioText),
-                (22, 1, 9, .studioText), (22, 19, 11, .bass)
-            ]
-            for (y, x, width, color) in rows {
-                context.fill(
-                    Path(roundedRect: CGRect(x: x, y: y, width: width, height: 4), cornerRadius: 1.5),
-                    with: .color(color)
-                )
-            }
-            context.fill(
-                Path(roundedRect: CGRect(x: 11, y: 0, width: 3, height: 30), cornerRadius: 1.5),
-                with: .color(.mint)
-            )
-        }
-        .frame(width: 30, height: 30)
-        .accessibilityHidden(true)
+        Image("BrandMark")
+            .resizable()
+            .scaledToFit()
+            .frame(width: 30, height: 30)
+            .accessibilityHidden(true)
     }
 }
 

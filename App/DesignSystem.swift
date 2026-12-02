@@ -124,20 +124,22 @@ extension View {
     }
 }
 
-/// One symbol, one line, one action, over a quiet mesh of the accent colours.
+/// One symbol, one line, one action, on a flat matte surface. With `art`, an illustration from
+/// the asset catalog (an ArtPlate) sits above the symbol; nothing is drawn in code.
 struct LuzEmptyState: View {
     let symbol: String
     let title: LocalizedStringKey
     var detail: LocalizedStringKey? = nil
     var action: (title: LocalizedStringKey, run: () -> Void)? = nil
     var secondary: (title: LocalizedStringKey, run: () -> Void)? = nil
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var scheme
+    /// An asset catalog image name, e.g. "empty-trainer"; skipped while the catalog lacks it.
+    var art: String? = nil
     @ScaledMetric(relativeTo: .largeTitle) private var symbolSize: CGFloat = 40
     @State private var greeted = false
 
     var body: some View {
         VStack(spacing: 12) {
+            if let art, UIImage(named: art) != nil { ArtPlate(asset: art, height: 120) }
             Image(systemName: symbol)
                 .font(.system(size: symbolSize, weight: .medium))
                 .foregroundStyle(Color.mint)
@@ -153,15 +155,30 @@ struct LuzEmptyState: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity)
-        .background {
-            if !reduceTransparency {
-                MeshGradient(width: 2, height: 2, points: [[0, 0], [1, 0], [0, 1], [1, 1]],
-                             colors: [.mint, .drums, .harmony, .bass])
-                    .opacity(scheme == .dark ? 0.20 : 0.12)
-                    .clipShape(RoundedRectangle(cornerRadius: Luz.Radius.surface, style: .continuous))
-                    .accessibilityHidden(true)
+        .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.surface, style: .continuous))
+    }
+}
+
+/// 58 · Artwork from the asset catalog clipped to a tile's shape (genre covers and the like),
+/// decorative and hidden from VoiceOver because the tile's text names it. Without the image the
+/// tile is a flat fill with the SF Symbol; nothing is drawn in code.
+struct LuzArtTile<S: Shape>: View {
+    let asset: String
+    let symbol: String
+    let shape: S
+    var side: CGFloat = 56
+
+    var body: some View {
+        Group {
+            if UIImage(named: asset) != nil {
+                Image(asset).resizable().scaledToFill()
+            } else {
+                Color.raised.overlay { Image(systemName: symbol).font(.title3.weight(.bold)).foregroundStyle(Color.muted) }
             }
         }
+        .frame(width: side, height: side)
+        .clipShape(shape)
+        .accessibilityHidden(true)
     }
 }
 

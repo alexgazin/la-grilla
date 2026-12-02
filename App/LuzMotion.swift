@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Luz motion layer: transitions and interface effects shared by every screen.
 /// Rules (docs/DESIGN_SYSTEM_RU.md, "Переходы и эффекты"):
@@ -199,47 +200,29 @@ extension View {
     func luzNumeric(_ value: Double) -> some View { contentTransition(.numericText(value: value)) }
 }
 
-// MARK: - Ambient background
+// MARK: - Backdrop
 
-/// The start screens' living backdrop: a dark mesh in the four track colours
-/// that drifts slowly. Static under Reduce Motion and Increase Contrast.
-struct LuzAurora: View {
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    /// U63: Low Power Mode keeps the backdrop still (the sound never changes).
-    private var reduceMotion: Bool { systemReduceMotion || Luz.uiTesting || Luz.ecoMode }
+/// The start screens' backdrop: the still "projects-backdrop" artwork (portrait, dark, faint
+/// lanes) filling the frame under an ink scrim, so text on it keeps its contrast. Nothing is
+/// drawn in code and nothing moves, so it costs no frames under the toolbar glass. Increase
+/// Contrast, or a catalog without the image, shows plain ink.
+struct LuzBackdrop: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var scheme
+    private static let asset = "projects-backdrop"
 
     var body: some View {
-        if contrast == .increased {
-            Color.ink
-        } else if reduceMotion {
-            mesh(time: 0)
-        } else {
-            TimelineView(.animation(minimumInterval: 1 / 20)) { context in
-                mesh(time: context.date.timeIntervalSinceReferenceDate)
-            }
-        }
+        Color.ink
+            .overlay { if contrast != .increased && UIImage(named: Self.asset) != nil { art } }
+            .clipped()
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
-    private func mesh(time: Double) -> some View {
-        let t = Float(time)
-        func drift(_ x: Float, _ y: Float, _ phase: Float) -> SIMD2<Float> {
-            SIMD2(x + 0.06 * sin(t * 0.21 + phase), y + 0.05 * cos(t * 0.17 + phase))
-        }
-        let dim = scheme == .dark ? 0.55 : 0.28
-        let points: [SIMD2<Float>] = [
-            SIMD2(0, 0), SIMD2(0.5, 0), SIMD2(1, 0),
-            SIMD2(0, 0.5), drift(0.5, 0.5, 0), SIMD2(1, 0.5),
-            SIMD2(0, 1), drift(0.5, 1, 1.7), SIMD2(1, 1)
-        ]
-        let colors: [Color] = [
-            Color.ink, Color.harmony.opacity(dim * 0.6), Color.ink,
-            Color.drums.opacity(dim * 0.7), Color.mint.opacity(dim * 0.45), Color.bass.opacity(dim * 0.6),
-            Color.ink, Color.record.opacity(dim * 0.35), Color.ink
-        ]
-        return MeshGradient(width: 3, height: 3, points: points, colors: colors)
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
+    /// Night shows the art nearly as drawn; day keeps only a trace of it under a light scrim.
+    private var art: some View {
+        Image(Self.asset).resizable().scaledToFill()
+            .overlay { Color.ink.opacity(scheme == .dark ? 0.35 : 0.82) }
     }
 }
