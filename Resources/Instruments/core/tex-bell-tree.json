@@ -1,0 +1,176 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "tex-bell-tree",
+ "kind": "texture",
+ "tier": "percussion",
+ "file": "tex-bell-tree.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 366730,
+ "bytes": 142614,
+ "sha256": "86bf01e70ad4051406ca3765dc5f95cf0b8eaa78b8a5c299a4644376711b4d9b",
+ "pcmSha256": "5b62cf28cc77237a6a26402fad6c52d2c9d55b799a776003d2ed339ff20c11ee",
+ "flags": 3,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": 18.05,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   64
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -26.63,
+    "lufs": -41.04,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -27.5,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -28.01,
+    "lufs": -39.84,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -28.8,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -22.26,
+    "lufs": -33.0,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -32.0,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -23.13,
+    "lufs": -34.19,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -30.9,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -17.29,
+    "lufs": -30.59,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -34.8,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   }
+  ],
+  "worstErrorDB": -27.5,
+  "medianSemitoneOffset": null,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 60,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 62493,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Bell Tree/Stroke/BellTree_Stroke_10_Mid.wav",
+   "sourceSha256": "993374aa13fe13e9b0b7529b62d885394b427cd8c8229b7e509a5d6c57ef3a10",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 62,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 66589,
+   "frames": 61549,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Bell Tree/Stroke/BellTree_Stroke_1_Mid.wav",
+   "sourceSha256": "aae960ec30aaf8217ca6421d540adefd43012ddb12275be3022818f3a0478cdf",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 64,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 130186,
+   "frames": 76800,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Bell Tree/Stroke/BellTree_Stroke_3_Mid.wav",
+   "sourceSha256": "a9504525ecc659dee61eec54c3ce0d73ed50df32da3659b62df680d2a6a57958",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 66,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 209034,
+   "frames": 76800,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Bell Tree/Stroke/BellTree_Stroke_4_Mid.wav",
+   "sourceSha256": "27afcc092548bb62b8ede024547094c129559846bc325f825629bc535cc5b114",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 68,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 287882,
+   "frames": 76800,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Bell Tree/Stroke/BellTree_Stroke_6_Mid.wav",
+   "sourceSha256": "e84532b2c9f306baf0f02e45e451babc3a4c660ecee60dbb1af2b9ae1f06ec9b",
+   "collection": "vcsl"
+  }
+ ]
+}

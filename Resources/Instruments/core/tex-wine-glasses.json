@@ -1,0 +1,124 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "tex-wine-glasses",
+ "kind": "texture",
+ "tier": "percussion",
+ "file": "tex-wine-glasses.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 185537,
+ "bytes": 65556,
+ "sha256": "8d320c91a6915044e65e4f859dcfd40b38d1c68447d1327a31c4033e0fa8ad14",
+ "pcmSha256": "2680c4083b937aa60a6bfe56956e43742ea8a7209c40c3b62adc9cf9d8ca4d99",
+ "flags": 2,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": 17.39,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   78
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -20.53,
+    "lufs": -30.38,
+    "f0": 631.91,
+    "measuredCents": 26.7,
+    "seam": 0.9996,
+    "errorDB": -49.8,
+    "seamBurstDB": -5.94,
+    "seamJump": 0.46,
+    "seamDipDB": 0.08
+   },
+   {
+    "peakDB": -25.91,
+    "lufs": -33.0,
+    "f0": 734.41,
+    "measuredCents": -13.1,
+    "seam": 0.9985,
+    "errorDB": -47.1,
+    "seamBurstDB": -0.17,
+    "seamJump": 0.83,
+    "seamDipDB": 0.13
+   },
+   {
+    "peakDB": -23.6,
+    "lufs": -30.59,
+    "f0": 963.9,
+    "measuredCents": 57.7,
+    "seam": 0.9985,
+    "errorDB": -48.5,
+    "seamBurstDB": -4.15,
+    "seamJump": 0.61,
+    "seamDipDB": 0.12
+   }
+  ],
+  "worstErrorDB": -47.1,
+  "medianSemitoneOffset": 0,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 75,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 57875,
+   "loopStart": 32708,
+   "loopEnd": 57875,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass1_D#4_Slow_1_Main.wav",
+   "sourceSha256": "6cdc2f602fac912a768561b3831ebb9099c884cb5ea76c88befedf545bab1997",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 78,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 61971,
+   "frames": 61440,
+   "loopStart": 24916,
+   "loopEnd": 61440,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass2_F#4_Slow_1_Main.wav",
+   "sourceSha256": "a6dea146ee3b11fb1d667742ac4a3c16f0bdb567103ef5602cdf3df163b52080",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 82,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 125459,
+   "frames": 58030,
+   "loopStart": 20200,
+   "loopEnd": 58030,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass3_A#4_Slow_1_Main.wav",
+   "sourceSha256": "b35da8d5c9ea4e24b33508094e3cb3e736e7ff5ea4517335844023f82c9bb503",
+   "collection": "vcsl"
+  }
+ ]
+}

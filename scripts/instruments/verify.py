@@ -65,6 +65,9 @@ def write_manifest() -> dict:
         entries[rid] = entry
         used.update(_collections(recipe))
     LICENSES.mkdir(parents=True, exist_ok=True)
+    for stale in LICENSES.glob("*.txt"):
+        if stale.stem not in used:
+            stale.unlink()
     licences = {}
     for collection in sorted(used):
         source = known[collection]

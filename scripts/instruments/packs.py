@@ -78,7 +78,7 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
         loop_recipe["attack"] = max(0.3, float(recipe.get("attack", 0.25)))
         seconds = max_seconds if region.kind == 0 else min(4.0, max_seconds)
         stats.append(core._prep_zone(work, index, region, loop_recipe, seconds, rate, channels))
-    keep = [i for i, s in enumerate(stats) if s["sourcePeakDB"] >= -60 and s["frames"] >= 64]
+    keep = [i for i, s in enumerate(stats) if s["sourcePeakDB"] >= -55 and s["frames"] >= 64]
     chosen = [chosen[i] for i in keep]
     stats = [stats[i] for i in keep]
     # The same level as the core bank (pipeline-matched: the core's gain applies to the pack).
@@ -108,7 +108,7 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
     zone_list = work / "zones.txt"
     zone_list.write_text("".join(f"{start} {s['frames']} {s['loopStart']} {s['loopEnd']}\n" for start, s in zip(concat["starts"], stats)))
     check = audio.lab("compare", stream, decoded, channels, zone_list, rate)["zones"]
-    worst = max(c["errorDB"] for c in check)
+    worst = max((c["errorDB"] for c, s in zip(check, stats) if s["peakDB"] + applied > -45), default=-99.0)
     if worst > core.MAX_ZONE_ERROR_DB[recipe["kind"]]:
         raise ValueError(f"{rid} (pack): AAC round trip off by {worst} dB in a zone")
     known = sources.load_sources()

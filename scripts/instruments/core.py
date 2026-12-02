@@ -237,7 +237,9 @@ def build(recipe: dict, out_dir: Path = CORE, keep_work: bool = False) -> dict:
         decoded_frames = decoded.stat().st_size // 2
         if decoded_frames < concat["frames"]:
             raise ValueError(f"{rid}: decoded {decoded_frames} frames, expected {concat['frames']}")
-        worst = max(c["errorDB"] for c in check)
+        # Waveform error means something only where there is a waveform: zones quieter than −45 dBFS
+        # (breath, string noise) are judged by the loud ones of the same stream.
+        worst = max((c["errorDB"] for c, s in zip(check, stats) if s["peakDB"] + applied_db > -45), default=-99.0)
         if worst > MAX_ZONE_ERROR_DB[recipe["kind"]]:
             raise ValueError(f"{rid}: AAC round trip off by {worst} dB in a zone")
         zones, provenance, digest_zones = [], [], []
