@@ -171,7 +171,9 @@ import Observation
     }
     var section: MusicDomain.Section { displayProject.sections.first(where: {$0.id == selectedSection}) ?? displayProject.sections[0] }
     var loopLengthOptions:[Int]{Array(Set([1,2,4,8,16,32,64]+[loopBars])).sorted()}
-    var loopRange: Range<Int> {if performance.contextActive{return section.start..<section.start+section.length};if loop,let clip=focusedDrumClip{return clip.start..<clip.start+clip.length};let start = section.start; return loop ? start..<min(project.length,start + loopBars*barTicks) : 0..<project.length }
+    var loopRange: Range<Int> {if performance.contextActive{return section.start..<section.start+section.length};if let audioTakeRange,audioTakeRange.upperBound<=project.length{return audioTakeRange};if loop,let clip=focusedDrumClip{return clip.start..<clip.start+clip.length};let start = section.start; return loop ? start..<min(project.length,start + loopBars*barTicks) : 0..<project.length }
+    /// 60 · While loop takes or a punch-in record: the bars the transport plays (nil otherwise).
+    var audioTakeRange: Range<Int>?
     var pending: Bool { !performance.contextActive && audio.playing && audio.pendingSnapshot }
     private var focusedDrumClip:Clip?{guard let drumClipID else{return nil};return project.tracks.first{$0.role == .drums}?.clips.first{$0.id==drumClipID}}
     private func reconcileEditorSelection(){
@@ -1395,7 +1397,7 @@ import Observation
     func export(format:ExportFormat,settings:WAVSettings,range:Range<Int>,tracks:Set<UUID>,performance:PerformanceTake?=nil) {
         if performance != nil && format != .midi && format != .wav && format != .aac{exportError="Choose WAV or MIDI for a performance.";return}
         finishTake();cancelExport();exportGeneration+=1;let generation=exportGeneration
-        let snapshot=performance?.source ?? project;let liveSamples=audio.samples;let takes=audio.takes;let effects=PluginEditing.activeMasterEffects(snapshot);exportInProgress=true;exportProgress=0;exportWarning=nil
+        let snapshot=performance?.source ?? project;let liveSamples=audio.samples;let takes=audio.takes;let sources=audio.takeSource;let effects=PluginEditing.activeMasterEffects(snapshot);exportInProgress=true;exportProgress=0;exportWarning=nil
         // 59: audio exports render every catalog instrument at the best tier installed now (never a
         // silent wait or downgrade) and record each track's tier; notes-only formats need no banks.
         let rendersAudio=format != .midi && format != .project && format != .musicxml
@@ -1417,7 +1419,7 @@ import Observation
                 case .midi:let data=try await Task.detached(priority:.userInitiated){if let performance{return try PerformanceTimeline.midi(performance)};return try MIDIExporter.data(snapshot,range:range)}.value;try Task.checkCancellation();try data.write(to:url,options:.atomic)
                 case .project:try await store.portable(snapshot,to:url)
                 case .wav:
-                    var receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:url,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:url,settings:settings,range:range,samples:samples,takes:takes,progress:progress)}
+                    var receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:url,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:url,settings:settings,range:range,samples:samples,takes:sources,progress:progress)}
                     receipt=receipt.with(tiers:tiers)
                     if receipt.clipped{exportWarning="Clipping was detected. Lower track or master gain for a cleaner export."}
                     // 54: the song's effect plugins process the mix, as heard live.
@@ -1430,7 +1432,7 @@ import Observation
                     let seconds=Int((30*snapshot.bpm/60*Double(ppq)).rounded(.down))
                     let short=range.lowerBound..<min(range.upperBound,range.lowerBound+max(barTicks,seconds))
                     let wav=folder.appendingPathComponent("ringtone.wav")
-                    _ = try await OfflineRenderer.render(snapshot,to:wav,settings:WAVSettings(sampleRate:settings.sampleRate,bitDepth:settings.bitDepth,tailSeconds:0.5),range:short,samples:samples,takes:takes,progress:progress)
+                    _ = try await OfflineRenderer.render(snapshot,to:wav,settings:WAVSettings(sampleRate:settings.sampleRate,bitDepth:settings.bitDepth,tailSeconds:0.5),range:short,samples:samples,takes:sources,progress:progress)
                     // 54: the song's effect plugins process the mix, as heard live.
                     if !effects.isEmpty{try await PluginHost.process(wav,through:effects)}
                     try await Task.detached(priority:.userInitiated){try AACEncoder.encode(wav:wav,to:url)}.value
@@ -1449,7 +1451,7 @@ import Observation
                     _ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:nil,samples:samples,takes:takes,extras:extras,progress:progress)
                 case .aac:
                     let wav=folder.appendingPathComponent("mix.wav")
-                    var receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:wav,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:takes,progress:progress)}
+                    var receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:wav,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:sources,progress:progress)}
                     receipt=receipt.with(tiers:tiers)
                     if receipt.clipped{exportWarning="Clipping was detected. Lower track or master gain for a cleaner export."}
                     // 54: the song's effect plugins process the mix, as heard live.
@@ -1460,7 +1462,7 @@ import Observation
                     // I67: the same mix as WAV, then frames drawn offline and joined into an MP4.
                     let wav=folder.appendingPathComponent("mix.wav")
                     let half:@Sendable(Double)->Void={value in progress(value*0.5)}
-                    var receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:takes,progress:half)
+                    var receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:sources,progress:half)
                     receipt=receipt.with(tiers:tiers)
                     if receipt.clipped{exportWarning="Clipping was detected. Lower track or master gain for a cleaner export."}
                     let style=videoStyle,credit=videoCredit
@@ -1516,9 +1518,17 @@ import Observation
         guard !loadingTakes else { return }
         loadingTakes=true;defer{loadingTakes=false}
         let projectID=project.id
-        let used=Set((project.audioTracks ?? []).flatMap{$0.clips.map(\.assetID)})
+        let used=usedAudioTakes
         for record in (project.audioAssets ?? []) where used.contains(record.id) && !audio.hasTake(record.id) {
             guard !unreadableTakes.contains(record.id) else { continue }
+            // 60: build-60 takes stream from their files: a header check, never a whole read.
+            if record.isAudio2 {
+                let url=TakeStore.assetURL(record,root:store.root,projectID:projectID)
+                let ok=await Task.detached(priority:.userInitiated){TakeStore.check(url,record:record)}.value
+                guard project.id==projectID else { return }
+                if !ok || !audio.insertTakeFile(record.id,url:url) { unreadableTakes.insert(record.id) }
+                continue
+            }
             guard let url=try? await store.assetURL(record,projectID:projectID),project.id==projectID,
                   let read=try? await Task.detached(priority:.userInitiated,operation:{try AudioTakeReader.samples(Data(contentsOf:url))}).value else { unreadableTakes.insert(record.id); continue }
             audio.insertTake(record.id,samples:read.samples,rate:read.rate)
@@ -1527,20 +1537,100 @@ import Observation
         audio.retainTakes(used)
         sync()
     }
+    /// 60 · Recordings the audio tracks play: clips, and every take of their take groups (comping).
+    var usedAudioTakes:Set<UUID> {
+        var used=Set<UUID>()
+        for track in project.audioTracks ?? [] {
+            for clip in track.clips{used.insert(clip.assetID)}
+            for group in track.takeGroups ?? []{for take in group.takes{used.insert(take.assetID)}}
+        }
+        return used
+    }
     /// True while a take the song uses is not in the engine yet.
-    var audioTakesMissing:Bool { (project.audioTracks ?? []).contains{$0.clips.contains{!audio.hasTake($0.assetID) && !unreadableTakes.contains($0.assetID)}} }
+    var audioTakesMissing:Bool { usedAudioTakes.contains{!audio.hasTake($0) && !unreadableTakes.contains($0)} }
 
-    /// 60 · The vocal studio (group A): with `arm`, a new vocal track armed, the first chorus looped
-    /// and the teleprompter on ("Whole song" › "Sing", the first screen's "Sing"). Step 0: opens the
-    /// audio tracks sheet, which is where the studio lives until group A replaces it.
+    // MARK: 60 · The vocal studio (group A)
+
+    /// The audio tracks screen's recording choices: mode, bars, count-in, monitoring, armed track.
+    var audioRecord=AudioRecordSettings()
+    /// Where the audio tracks sheet goes when it opens (the Mixer's processing slot, Grid, "Sing").
+    enum AudioStudioRoute:Equatable{case inspector(UUID),bestTake(UUID),vocalStudio(UUID)}
+    var audioRoute:AudioStudioRoute?
+    /// The teleprompter shows the part's words while recording ("Whole song" › "Sing").
+    var audioPrompter=true
+
+    /// 60 · The vocal studio. With `arm` ("Whole song" › "Sing", the first screen's "Sing"): a vocal
+    /// track named "Voice" (a new one unless the song already has an empty vocal track) is armed,
+    /// loop takes over the first chorus (else the first part), the teleprompter on. The microphone
+    /// is asked for only when Record is tapped (manager decision D9).
     func openVocalStudio(arm:Bool) {
+        guard arm else { presentEditor(.audioTracks); return }
+        let empty=(project.audioTracks ?? []).first{$0.kind == .vocal && $0.clips.isEmpty && ($0.takeGroups ?? []).isEmpty}
+        let target=empty?.id ?? addAudioTrack(named:VocalCopy.text("Voice"),kind:.vocal)
+        guard let target else { presentEditor(.audioTracks); return }
+        let part=project.sections.first{$0.name.lowercased().contains("chorus") || $0.name.lowercased().contains("припев")} ?? project.sections[0]
+        let first=part.start/barTicks+1
+        audioRecord.armed=target
+        audioRecord.mode = .loop
+        audioRecord.fromBar=first;audioRecord.toBar=first+max(1,min(8,part.length/barTicks))-1
+        audioRecord.expanded=true
+        audioPrompter=true
+        selectedSection=part.id
+        audioRoute=nil
         presentEditor(.audioTracks)
     }
+    /// 60 · The track inspector (processing) from the Mixer or Grid: the audio sheet opens on it.
+    func openAudioInspector(_ trackID:UUID){audioRoute = .inspector(trackID);presentEditor(.audioTracks)}
+
     @discardableResult func addAudioTrack() -> UUID? {
-        var made:UUID?
         let name=String(format:NSLocalizedString("Audio %d",comment:"Audio track name"),(project.audioTracks?.count ?? 0)+1)
-        edit{made=try AudioTrackEditing.addTrack(named:name,to:&$0)}
+        return addAudioTrack(named:name,kind:.vocal)
+    }
+    /// 60 · A new track: a vocal (mono) or instrument (stereo) track whose room follows the studio and
+    /// whose processing starts from the chosen preset (Settings › "Processing for a new voice",
+    /// Clean by default); live tune is off on a new track (manager decision D1). Up to eight tracks.
+    @discardableResult func addAudioTrack(named name:String,kind:AudioTrackKind) -> UUID? {
+        var made:UUID?
+        edit{p in
+            let id=try AudioTrackEditing.addTrack(named:name,to:&p)
+            guard let index=p.audioTracks?.firstIndex(where:{track in track.id==id}) else{return}
+            p.audioTracks![index].kind=kind
+            p.audioTracks![index].sends=AudioSends()
+            if kind == .instrument{p.audioTracks![index].input = .stereo}
+            if kind == .vocal,let preset=Session.newVoicePreset{p.audioTracks![index].inserts=preset.chain}
+            AudioTrackEditing.normalize(&p)
+            made=id
+        }
         return made
+    }
+    /// The preset new vocal tracks start from ("settings.vocalChain": a preset name or "none").
+    nonisolated static var newVoicePreset:VocalChainPreset? {
+        let raw=UserDefaults.standard.string(forKey:"settings.vocalChain") ?? VocalChainPreset.clean.rawValue
+        return VocalChainPreset(rawValue:raw)
+    }
+
+    /// 60 · A finished build-60 take moves into the song (a rename into the package, never a copy in
+    /// memory) and lands by its mode as one undoable edit. Returns the take number shown ("Take 3").
+    func applyRecordedTake(_ take:RecordedTake,trackID:UUID,projectID:UUID) async -> Int? {
+        guard project.id==projectID,!recording,!armed,!performance.contextActive else { message=AssistantError.stale.localizedDescription; return nil }
+        let root=store.root
+        do {
+            let url=try await Task.detached(priority:.userInitiated){try TakeStore.stage(take.file,as:take.record,root:root,projectID:projectID)}.value
+            guard project.id==projectID else { TakeStore.removeStaged(take.record,root:root,projectID:projectID); return nil }
+            var candidate=project
+            // A synthetic voice (`--mic-fixture`) has no I/O delay to skip.
+            let number=try TakePlacement.place(take,on:trackID,latency:take.record.origin == .syntheticFixture ? 0:recordingLatency,in:&candidate)
+            try candidate.validate()
+            try withHistoryTransaction{h,p in try h.apply(&p){$0=candidate}}
+            audio.insertTakeFile(take.record.id,url:url)
+            sync();await save()
+            // Group H's take analysis (`VoiceTakeAnalysis`: notes, phrases, the pitch graph) starts here
+            // for vocal tracks once it lands; the comp lanes snap to its phrases when it has them.
+            return saveError==nil ? number:nil
+        } catch {
+            TakeStore.removeStaged(take.record,root:root,projectID:projectID)
+            message=error.localizedDescription;return nil
+        }
     }
     /// The compensation for this output: the calibrated value, else the system's round trip.
     var recordingLatency:Double {
@@ -1568,8 +1658,71 @@ import Observation
     }
 
     /// UI tests: an audio track with a two-second synthetic take at bar 1 (there is no microphone in CI).
+    /// 60: `--audio-fixture=<take|takes-loop-4|tracks-8|long-9m|low-storage|studio-off|cpu>` shapes it;
+    /// `take` (the default) is a song as build 59 left it: a 54 track, dry, with a Float32 take.
     func installAudioFixture() async {
-        guard project.audioTracks == nil, let track=addAudioTrack() else { return }
+        guard project.audioTracks == nil else { return }
+        // 60 fixtures play in a song of at least eight bars (a verse and a chorus), so loop takes and
+        // punch-in have room; the plain 54 fixture keeps its song as it was.
+        if Build60Launch.current.audioFixture != nil, project.length < 8*barTicks, let first=project.sections.first {
+            edit{p in try p.duplicateSection(first.id,name:"Chorus")}
+        }
+        switch Build60Launch.current.audioFixture {
+        case "takes-loop-4": await installTakeFixture(passes:4)
+        case "long-9m": await installTakeFixture(passes:0,seconds:540)
+        case "tracks-8":
+            edit{p in
+                var tracks=p.audioTracks ?? []
+                for number in tracks.count..<AudioTrackEditing.audio2MaximumTracks {
+                    var track=AudioTrack(name:String(format:NSLocalizedString("Audio %d",comment:"Audio track name"),number+1))
+                    track.kind = .vocal;track.sends=AudioSends();tracks.append(track)
+                }
+                p.audioTracks=tracks;AudioTrackEditing.normalize(&p)
+            }
+        case "studio-off":
+            edit{$0.setStudioMix(nil)}
+            await installTakeFixture(passes:0,seconds:2)
+        default: await installLegacyTakeFixture()
+        }
+    }
+    /// 60 · A build-60 vocal track: `passes` loop passes of the first four bars (Int24, one file), or
+    /// one take of `seconds` (`long-9m`: nine minutes, mostly silence so it writes in a moment).
+    private func installTakeFixture(passes:Int,seconds:Double=0) async {
+        guard let track=addAudioTrack(named:VocalCopy.text("Voice"),kind:.vocal) else { return }
+        let bpm=project.bpm,bars=0..<min(project.length,4*barTicks)
+        let cycle=AudioTrackEditing.seconds(ticks:bars.count,bpm:bpm)
+        let length=passes>0 ? cycle*Double(passes):seconds
+        let url=FileManager.default.temporaryDirectory.appendingPathComponent("AudioFixture-"+UUID().uuidString+".caf")
+        let voice=FixtureMicrophone.samples("sung-a",bpm:bpm)
+        guard let file=try? await Task.detached(priority:.userInitiated,operation:{try Session.writeFixtureTake(url,voice:voice,seconds:length,passes:passes,cycle:cycle)}).value,
+              let record=try? await Task.detached(priority:.userInitiated,operation:{try TakeStore.record(file,origin:.syntheticFixture,latency:0,bpm:bpm)}).value else { return }
+        let plan=passes>0 ? TakePlan(mode:.loop,startTick:0,loop:bars,punch:nil,delay:0,duration:length):TakePlan(mode:.single,startTick:0,loop:nil,punch:nil,delay:0,duration:length)
+        _ = await applyRecordedTake(RecordedTake(file:file,record:record,plan:plan,keep:nil),trackID:track,projectID:project.id)
+    }
+    /// Writes the fixture take: the voice for every pass (each a little quieter), or two seconds of it
+    /// and silence to `seconds`.
+    nonisolated static func writeFixtureTake(_ url:URL,voice:[Float],seconds:Double,passes:Int,cycle:Double)throws->TakeFileInfo {
+        let writer=try CAFInt24Writer(url:url,rate:48_000,channels:1,maximumFrames:Int64(seconds*48_000)+1)
+        let sung=passes>0 ? Int(seconds*48_000):min(Int(seconds*48_000),96_000)
+        var block=[Float](repeating:0,count:4_096)
+        var written=0
+        while written<sung {
+            let count=min(block.count,sung-written)
+            let pass=passes>0 ? Int(Double(written)/48_000/cycle):0
+            let gain=Float(1-0.12*Double(pass))
+            for index in 0..<count{block[index]=voice[(written+index)%voice.count]*gain}
+            try block.withUnsafeBufferPointer{buffer in try writer.append(planar:[buffer.baseAddress!],count:count)}
+            written+=count
+        }
+        try writer.appendSilence(frames:Int64(seconds*48_000)-Int64(written))
+        return try writer.finish()
+    }
+    /// The build-59 take fixture: a 54 track (no build-60 field) with a two-second Float32 take.
+    private func installLegacyTakeFixture() async {
+        var made:UUID?
+        let name=String(format:NSLocalizedString("Audio %d",comment:"Audio track name"),1)
+        edit{made=try AudioTrackEditing.addTrack(named:name,to:&$0)}
+        guard let track=made else { return }
         // A 330 Hz tone with a short fade-out, spelled out so the type checker stays quick.
         let count=96000
         var samples=[Float](repeating:0,count:count)

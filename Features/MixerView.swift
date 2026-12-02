@@ -122,6 +122,15 @@ struct MixerView: View {
                             .frame(width: 120)
                             .overlay(alignment: .trailing) { consoleSeam }
                     }
+                    // 60: audio tracks after the MIDI tracks, before the master, behind a thin divider.
+                    if !(session.displayProject.audioTracks ?? []).isEmpty {
+                        Rectangle().fill(Color.outline).frame(width: 2).padding(.vertical, 8).accessibilityHidden(true)
+                        ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()), id: \.element.id) { lane, track in
+                            MixerAudioStrip(session: session, track: track, lane: lane, height: height, tight: tight)
+                                .frame(width: 120)
+                                .overlay(alignment: .trailing) { consoleSeam }
+                        }
+                    }
                 }
             }
             .scrollIndicators(.visible)
@@ -517,6 +526,11 @@ struct MixerView: View {
                 }
                 .listRowBackground(Color.panel)
             }
+            // 60: audio tracks, as in the strips.
+            ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()), id: \.element.id) { lane, track in
+                SwiftUI.Section { MixerAudioRows(session: session, track: track, lane: lane) } header: { Text(verbatim: track.name) }
+                    .listRowBackground(Color.panel)
+            }
             SwiftUI.Section("Master") {
                 Button { session.openStudioMix() } label: {
                     LabeledContent("Studio mix", value: NSLocalizedString(session.project.studioMix == nil ? "Off" : "On", comment: "Toggle value"))
@@ -864,5 +878,150 @@ struct MIDIAssignButton: View {
             session.showToast("Move a knob on your MIDI controller")
         }
         .accessibilityIdentifier("midi.assign.\(target.rawValue)")
+    }
+}
+
+// MARK: - 60 · Audio strips (design §1.7; group A)
+
+/// 60 · An audio track in the console: the mic glyph and name, the processing slot (opens the track's
+/// inspector), the fader, pan, Mute and Solo. Mute and Solo are the same state as in Grid and on the
+/// audio tracks screen. An instrument: no glass.
+private struct MixerAudioStrip: View {
+    @Bindable var session: Session
+    let track: AudioTrack
+    let lane: Int
+    let height: CGFloat
+    let tight: Bool
+    @State private var dragStart: Double?
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        VStack(spacing: 0) {
+            heading.frame(height: 34)
+            if !tight { processingSlot.frame(height: 56) }
+            Text(verbatim: track.gain <= -61 ? "−∞ dB" : String(format: "%.1f dB", track.gain))
+                .font(.system(.callout, design: .monospaced, weight: .medium)).foregroundStyle(Color.record)
+                .frame(maxWidth: .infinity, minHeight: 44)
+            fader.padding(.vertical, tight ? 4 : 8)
+            pan.frame(height: tight ? 66 : 84)
+            switches
+        }
+        .padding(.horizontal, 9).padding(.top, 12).padding(.bottom, 14)
+        .frame(height: height)
+    }
+
+    private var heading: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "mic.fill").font(.system(.caption, weight: .semibold)).foregroundStyle(Color.record).accessibilityHidden(true)
+            Text(verbatim: track.name).font(.system(.caption, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("mixer.audio.\(lane)")
+    }
+
+    private var processingSlot: some View {
+        Button { session.openAudioInspector(track.id) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(VocalCopy.text("Processing")).font(.caption2).foregroundStyle(Color.muted)
+                Text(verbatim: ChainEditing.presetTitle(track.inserts)).font(.caption.weight(.semibold)).foregroundStyle(Color.studioText).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.horizontal, 6)
+            .background(Color.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(StudioQuietButtonStyle())
+        .disabled(session.performance.contextActive)
+        .accessibilityLabel(Text(verbatim: VocalCopy.format("Processing · %@", ChainEditing.presetTitle(track.inserts))))
+        .accessibilityIdentifier("mixer.audio.\(lane).fx")
+    }
+
+    private var fader: some View {
+        let level = session.audio.audioMeter(lane)
+        return MixerFaderFace(gain: track.gain, level: level, peak: level, color: Color.record, active: dragStart != nil, increasedContrast: contrast == .increased)
+            .contentShape(Rectangle())
+            .overlay {
+                GeometryReader { geometry in
+                    Color.clear.contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                if dragStart == nil { session.mixerGesture = false; dragStart = track.gain }
+                                let travel = max(1, geometry.size.height - 32)
+                                var target = min(6, max(-61, (dragStart ?? track.gain) - Double(value.translation.height / travel) * 67))
+                                if abs(target) < 0.75 { target = 0 }
+                                setGain(target)
+                            }
+                            .onEnded { _ in dragStart = nil; session.mixerGesture = false })
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: track.name))
+            .accessibilityValue(Text(verbatim: "\(Int(track.gain)) dB"))
+            .accessibilityAdjustableAction { direction in
+                session.mixerGesture = false
+                setGain(min(6, max(-61, track.gain + (direction == .increment ? 1 : -1))))
+                session.mixerGesture = false
+            }
+            .accessibilityIdentifier("mixer.audio-fader.\(lane)")
+    }
+
+    private var pan: some View {
+        VStack(spacing: 0) {
+            Text("Pan").font(.system(.caption2, weight: .medium)).foregroundStyle(Color.muted).accessibilityHidden(true)
+            LuzKnob(title: "Pan", value: Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }),
+                    range: -1...1, defaultValue: 0, detents: [0], bipolar: true, tint: Color.record,
+                    format: { v in abs(v) < 0.01 ? "C" : v < 0 ? "L\(Int((-v * 50).rounded()))" : "R\(Int((v * 50).rounded()))" },
+                    onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.audio-pan.\(lane)", size: 44, showsTitle: false)
+        }
+    }
+
+    private var switches: some View {
+        HStack(spacing: 6) {
+            key("M", on: track.mute, color: .studioText) { session.mixerImmediate { AudioTrackEditing.setMix(track.id, mute: !track.mute, in: &$0) } }
+                .accessibilityLabel(Text(LocalizedStringKey(track.mute ? "Unmute" : "Mute")))
+                .accessibilityValue(Text(LocalizedStringKey(track.mute ? "On" : "Off")))
+                .accessibilityIdentifier("mixer.audio-mute.\(lane)")
+            key("S", on: track.solo, color: Color.record) { session.mixerImmediate { AudioTrackEditing.setMix(track.id, solo: !track.solo, in: &$0) } }
+                .accessibilityLabel("Solo")
+                .accessibilityValue(Text(LocalizedStringKey(track.solo ? "On" : "Off")))
+                .accessibilityIdentifier("mixer.audio-solo.\(lane)")
+        }
+    }
+
+    private func key(_ title: String, on: Bool, color: Color, action: @escaping () -> Void) -> some View {
+        Button { action(); Luz.Haptics.selection() } label: {
+            Text(verbatim: title).font(.system(.footnote, design: .monospaced, weight: .semibold))
+                .foregroundStyle(on ? Color.ink : Color.muted)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(on ? color : Color.ink, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous).stroke(on ? color : Color.outline.opacity(0.75), lineWidth: 1) }
+        }
+        .buttonStyle(StudioQuietButtonStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func setGain(_ value: Double) { session.mixerEdit { AudioTrackEditing.setMix(track.id, gain: value, in: &$0) } }
+}
+
+/// 60 · The same controls for accessibility text sizes (a form).
+private struct MixerAudioRows: View {
+    @Bindable var session: Session
+    let track: AudioTrack
+    let lane: Int
+
+    var body: some View {
+        Button { session.openAudioInspector(track.id) } label: {
+            LabeledContent(VocalCopy.text("Processing"), value: ChainEditing.presetTitle(track.inserts))
+        }
+        .accessibilityIdentifier("mixer.audio.\(lane).fx")
+        Slider(value: Binding(get: { track.gain }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, gain: value, in: &p) } }), in: -61...6, step: 1,
+               onEditingChanged: { _ in session.mixerGesture = false })
+            .accessibilityLabel(Text(verbatim: track.name)).accessibilityIdentifier("mixer.audio-fader.\(lane)")
+        Slider(value: Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }), in: -1...1,
+               onEditingChanged: { _ in session.mixerGesture = false })
+            .accessibilityLabel("Pan").accessibilityIdentifier("mixer.audio-pan.\(lane)")
+        Toggle("Mute", isOn: Binding(get: { track.mute }, set: { value in session.mixerImmediate { p in AudioTrackEditing.setMix(track.id, mute: value, in: &p) } }))
+            .accessibilityIdentifier("mixer.audio-mute.\(lane)")
+        Toggle("Solo", isOn: Binding(get: { track.solo }, set: { value in session.mixerImmediate { p in AudioTrackEditing.setMix(track.id, solo: value, in: &p) } }))
+            .accessibilityIdentifier("mixer.audio-solo.\(lane)")
     }
 }
