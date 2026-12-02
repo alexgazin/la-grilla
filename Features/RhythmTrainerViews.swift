@@ -39,6 +39,7 @@ struct RhythmTrainerView: View {
     private var exerciseList: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
+                if ArtPlate.exists("empty-trainer") { ArtPlate(asset: "empty-trainer", height: 120).padding(.bottom, 4) }
                 ForEach(RhythmLibrary.exercises) { item in
                     RhythmExerciseRow(exercise: item, stars: trainer.progress.stars(item.id), tempo: trainer.progress.tempo(for: item)) { choose(item) }
                 }

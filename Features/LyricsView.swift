@@ -24,6 +24,7 @@ struct LyricsView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    if text.isEmpty, ArtPlate.exists("empty-lyrics") { ArtPlate(asset: "empty-lyrics", height: 120) }
                     Text(verbatim: String(format: NSLocalizedString("Words for “%@”. One line per phrase; type hyphens to split syllables your way (лю-бовь).", comment: "Lyrics"), session.section.name))
                         .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                     TextEditor(text: $text).font(.body).frame(minHeight: 180).scrollContentBackground(.hidden)

@@ -193,6 +193,7 @@ struct ChordImportView: View {
         // Older SDKs run the picker's label outside the main actor: read state first.
         let busy = reading
         return VStack(alignment: .leading, spacing: StudioMetrics.compact) {
+            if text.isEmpty, photoData == nil, ArtPlate.exists("empty-photo-chords") { ArtPlate(asset: "empty-photo-chords", height: 110) }
             Text("Paste chords or a songbook page, or take them from a photo. Chord lines are found among the lyrics; | marks bars, |: :| and x2 repeat.")
                 .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
             TextEditor(text: $text).font(.body.monospaced()).frame(minHeight: 140).scrollContentBackground(.hidden)
