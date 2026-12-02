@@ -98,6 +98,9 @@ struct IconButton: View {
     var color: Color = .primary
     /// Luz toggle: when set, on = mint glyph on a 12 % mint circle, plus an accessibility value.
     var isOn: Bool? = nil
+    /// 58-LG: inside a glass group the glass itself shows the press (`interactive`), so the
+    /// grey press plate is left out.
+    var onGlass = false
     let action: () -> Void
 
     var body: some View {
@@ -111,7 +114,7 @@ struct IconButton: View {
                 .background { if isOn == true { Circle().fill(Color.mint.opacity(0.12)) } }
                 .contentShape(Rectangle())
         }
-        .buttonStyle(StudioQuietButtonStyle(radius: StudioMetrics.hitTarget / 2))
+        .buttonStyle(StudioQuietButtonStyle(radius: StudioMetrics.hitTarget / 2, plate: !onGlass))
         .accessibilityLabel(label)
         .modifier(ToggleAccessibilityValue(isOn: isOn))
     }
@@ -298,10 +301,21 @@ struct StudioSegments<Value: Equatable>: View {
     /// preview could not start); letting go calls `onRelease`. Nil keeps segments tap-only.
     var onHold: ((Value) -> Bool)? = nil
     var onRelease: (() -> Void)? = nil
+    /// 58-LG: `.content` on matte surfaces, `.onGlass` in glass sheets and panels, `.floating`
+    /// for segments that float over content on their own glass.
+    var surface: Surface = .content
     @Namespace private var puck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// True during a hold and just after, so the release does not also select.
     @State private var holding = false
+    /// 58-LG §3а: a finger sliding along the segments; nil until its first move picks an axis.
+    @State private var sliding: Bool?
+    /// True during a slide and just after, so the release does not also tap a segment.
+    @State private var slid = false
+    @State private var stretch = LuzStretch.rest
+    @State private var trackWidth: CGFloat = 0
+
+    typealias Surface = StudioSegmentsSurface
 
     var body: some View {
         HStack(spacing: StudioMetrics.micro) {
@@ -310,12 +324,9 @@ struct StudioSegments<Value: Equatable>: View {
             }
         }
         .padding(StudioMetrics.micro)
-        .background(Color.ink, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous)
-                .strokeBorder(Color.outline, lineWidth: 0.75)
-                .allowsHitTesting(false)
-        }
+        .modifier(SegmentPlate(surface: surface))
+        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width in trackWidth = width }
+        .simultaneousGesture(slide)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
     }
@@ -323,8 +334,8 @@ struct StudioSegments<Value: Equatable>: View {
     private func segment(at index: Int) -> some View {
         let selected = selection == options[index].0
         return Button {
-            guard !holding, selection != options[index].0 else { return }
-            withAnimation(reduceMotion ? nil : Luz.Motion.snap) { selection = options[index].0 }
+            guard !holding, !slid, selection != options[index].0 else { return }
+            withAnimation(Luz.Motion.glass(Luz.Motion.glassSlide, reduceMotion: reduceMotion)) { selection = options[index].0 }
             Luz.Haptics.selection()
         } label: {
             Text(options[index].1)
@@ -332,19 +343,76 @@ struct StudioSegments<Value: Equatable>: View {
                 .lineLimit(2)
                 .minimumScaleFactor(1)
                 .frame(maxWidth: .infinity, minHeight: StudioMetrics.hitTarget)
-                .foregroundStyle(selected ? Color.ink : Color.muted)
-                .background {
-                    // The selected puck slides between segments.
-                    if selected {
-                        RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous).fill(Color.mint)
-                            .matchedGeometryEffect(id: "puck", in: puck)
-                    }
-                }
+                .foregroundStyle(labelStyle(selected))
+                .background { if selected { puckView } }
         }
-        .buttonStyle(StudioQuietButtonStyle())
+        .buttonStyle(StudioQuietButtonStyle(plate: !selected && surface != .floating, swell: selected))
         .modifier(SegmentHold(value: options[index].0, onHold: onHold, onRelease: onRelease, suppress: $holding))
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier(identifier.map { "\($0).\(index)" } ?? "")
+        .accessibilityIdentifier(identifier.map { prefix in "\(prefix).\(index)" } ?? "")
+    }
+
+    /// The selected puck: a lime fill (never glass) that slides between segments and stretches
+    /// toward a sliding finger.
+    private var puckView: some View {
+        RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous).fill(Color.mint)
+            .luzStretch(stretch)
+            .matchedGeometryEffect(id: "puck", in: puck)
+    }
+
+    private func labelStyle(_ selected: Bool) -> AnyShapeStyle {
+        if selected { return AnyShapeStyle(Color.ink) }
+        return surface == .content ? AnyShapeStyle(Color.muted) : AnyShapeStyle(.secondary)
+    }
+
+    private var slide: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in slideChanged(value) }
+            .onEnded { _ in slideEnded() }
+    }
+
+    private func slideChanged(_ value: DragGesture.Value) {
+        if sliding == nil { sliding = abs(value.translation.width) > abs(value.translation.height) }
+        guard sliding == true, !holding, !options.isEmpty, trackWidth > 0 else { return }
+        slid = true
+        let segment = trackWidth / CGFloat(options.count)
+        let index = min(options.count - 1, max(0, Int(value.location.x / segment)))
+        if selection != options[index].0 {
+            withAnimation(Luz.Motion.glass(Luz.Motion.glassSlide, reduceMotion: reduceMotion)) { selection = options[index].0 }
+            Luz.Haptics.selection()
+        }
+        guard !reduceMotion else { return }
+        withAnimation(Luz.Motion.drag) { stretch = LuzStretch(lag: LuzStretch.lag(velocity: value.velocity.width), size: segment) }
+    }
+
+    private func slideEnded() {
+        let wasSliding = sliding == true
+        sliding = nil
+        guard wasSliding else { return }
+        withAnimation(Luz.Motion.glass(Luz.Motion.glassSettle, reduceMotion: reduceMotion)) { stretch = .rest }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { slid = false }
+    }
+}
+
+/// Where `StudioSegments` sit (58-LG §3): matte content, inside glass, or floating on glass.
+enum StudioSegmentsSurface { case content, onGlass, floating }
+
+/// The track under the segments for each surface: ink with a seam on matte content, a light
+/// fill inside glass, its own glass when the segments float over content.
+private struct SegmentPlate: ViewModifier {
+    let surface: StudioSegmentsSurface
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous) }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        switch surface {
+        case .content:
+            content.background(Color.ink, in: shape)
+                .overlay { shape.strokeBorder(Color.outline, lineWidth: 0.75).allowsHitTesting(false) }
+        case .onGlass:
+            content.background(Color.studioText.opacity(0.08), in: shape)
+        case .floating:
+            content.luzGlass(in: shape)
+        }
     }
 }
 
@@ -368,15 +436,21 @@ struct StudioQuietButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.isFocused) private var focused
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The press plate follows the control's own corner radius; `plate: false`
-    /// leaves press feedback to the control (lit faces, transport keys).
+    /// leaves press feedback to the control (lit faces, transport keys, glass).
     var radius: CGFloat
     var plate: Bool
+    /// 58-LG §3а: a lime puck swells by 3 % while pressed (`Luz.Motion.glassPress`).
+    var swell: Bool
 
-    init(radius: CGFloat = Luz.Radius.cell, plate: Bool = true) { self.radius = radius; self.plate = plate }
+    init(radius: CGFloat = Luz.Radius.cell, plate: Bool = true, swell: Bool = false) {
+        self.radius = radius; self.plate = plate; self.swell = swell
+    }
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = enabled && configuration.isPressed && plate
+        let swelling = enabled && configuration.isPressed && swell && !reduceMotion
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return configuration.label
             .contentShape(Rectangle())
@@ -390,59 +464,276 @@ struct StudioQuietButtonStyle: ButtonStyle {
                 )
                     .allowsHitTesting(false)
             }
+            .scaleEffect(swelling ? 1.03 : 1)
+            .animation(swell && !reduceMotion ? Luz.Motion.glassPress : nil, value: swelling)
             .opacity(enabled ? 1 : contrast == .increased ? 0.6 : 0.42)
     }
 }
 
-private struct StudioNavigationPlate: View {
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+/// 58-LG: temporary wrapper over `luzGlass` while the shell's two calls move; removed after.
+struct StudioNavigationSurface: ViewModifier {
+    /// Solid chrome where blur must not compete with real-time drawing (Jam).
     var solid = false
 
-    private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: StudioMetrics.navigationRadius, style: .continuous)
-    }
-
-    var body: some View {
-        Group {
-            if solid || reduceTransparency || contrast == .increased {
-                shape.fill(Color.panel)
-            } else {
-                shape.fill(.regularMaterial).overlay { shape.fill(Color.panel.opacity(0.72)) }
-            }
-        }
-        .overlay {
-            shape.strokeBorder(Color.outline, lineWidth: contrast == .increased ? 1.25 : 0.75)
-        }
-        .allowsHitTesting(false)
+    func body(content: Content) -> some View {
+        content.luzGlass(in: RoundedRectangle(cornerRadius: StudioMetrics.navigationRadius, style: .continuous))
+            .environment(\.luzSolidChrome, solid)
     }
 }
 
-struct StudioNavigationSurface: ViewModifier {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-    /// Solid chrome where blur must not compete with real-time drawing (Jam).
-    var solid: Bool
+// MARK: Liquid Glass
 
-    init(solid: Bool = false) { self.solid = solid }
+// 58-LG (docs/plan/BUILD58_LIQUID_GLASS.md §2–§3а). Glass is the floating control layer only:
+// the studio header and console, the Grid's bottom panels, the toast, sheet action bars.
+// Content stays matte graphite and instruments stay opaque. Only `.regular` glass is used;
+// lime tints the one primary action of a screen, with an ink label. Reduce Transparency and
+// Increase Contrast adapt every glass effect on their own; Reduce Motion snaps the glass
+// springs to their end (`Luz.Motion.glass`). Jam and Perform set `luzSolidChrome`.
+
+extension EnvironmentValues {
+    /// Jam and Perform: the chrome is solid, without glass or blur (real-time rule).
+    @Entry var luzSolidChrome = false
+}
+
+enum LuzGlass {
+    /// Below the gap between shapes: shapes stay apart at rest and morph when they appear.
+    static let spacing: CGFloat = 8
+    static let gap: CGFloat = 10
+    /// The tab capsule: concentric with the display corners, never tighter than the old dock.
+    static var dock: ConcentricRectangle {
+        ConcentricRectangle(corners: .concentric(minimum: StudioMetrics.navigationRadius), isUniform: true)
+    }
+}
+
+/// One glass shape, or its solid twin under `luzSolidChrome`. Call it after the appearance
+/// modifiers of the view it backs.
+struct LuzGlassSurface<S: Shape>: ViewModifier {
+    @Environment(\.luzSolidChrome) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
+    let shape: S
+    var interactive = false
+    var prominent = false
 
     @ViewBuilder func body(content: Content) -> some View {
         if solid {
-            content.background { StudioNavigationPlate(solid: true) }
+            content.background(prominent ? Color.mint : Color.panel, in: shape).overlay {
+                shape.stroke(Color.outline, lineWidth: contrast == .increased ? 1.5 : 0.75).allowsHitTesting(false)
+            }
         } else {
-            glass(content)
+            content.glassEffect((prominent ? Glass.regular.tint(Color.mint) : Glass.regular).interactive(interactive), in: shape)
+        }
+    }
+}
+
+extension View {
+    /// The only way the app draws its own glass (§1): `.regular`, lime only when `prominent`,
+    /// `interactive` for something pressed. At most six of these a file (audit).
+    func luzGlass(in shape: some Shape = Capsule(), interactive: Bool = false, prominent: Bool = false) -> some View {
+        modifier(LuzGlassSurface(shape: shape, interactive: interactive, prominent: prominent))
+    }
+}
+
+/// Floating-layer buttons on the system glass styles. Content-layer buttons keep
+/// `StudioActionStyle` and `StudioQuietButtonStyle`.
+struct LuzFloatingAction: ViewModifier {
+    @Environment(\.luzSolidChrome) private var solid
+    var prominent: Bool
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if solid { content.buttonStyle(StudioActionStyle(prominent: prominent)) }
+        else if prominent { content.buttonStyle(.glassProminent).tint(Color.mint) }
+        else { content.buttonStyle(.glass) }
+    }
+}
+
+extension View {
+    /// A floating button: `.glass`, or the one lime `.glassProminent` action of the screen. Give a
+    /// prominent label `.foregroundStyle(Color.ink)` and `minHeight: StudioMetrics.actionHeight`;
+    /// an icon `.frame(width: 44, height: 44)` and `.buttonBorderShape(.circle)`.
+    func luzFloatingAction(prominent: Bool = false) -> some View { modifier(LuzFloatingAction(prominent: prominent)) }
+}
+
+/// Sheet backgrounds: a partial-detent sheet shows the system glass, a full-height editor stays
+/// graphite. No `presentationCornerRadius`: the system keeps sheets concentric with the display.
+enum LuzSheetStyle { case glass, content }
+
+extension View {
+    @ViewBuilder func luzSheet(_ style: LuzSheetStyle) -> some View {
+        switch style {
+        case .glass: scrollContentBackground(.hidden)
+        case .content: presentationBackground(Color.panel)
+        }
+    }
+}
+
+extension Session.Sheet {
+    /// The sheets that open on a partial detent show glass; the rest are graphite editors.
+    var luzSheetStyle: LuzSheetStyle {
+        switch self {
+        case .backing, .studioMix, .bass, .commands, .continueIdea, .partVariants, .phraseBacking, .melodyWriter: .glass
+        default: .content
+        }
+    }
+}
+
+/// Floating controls grouped on one interactive glass capsule: header actions, the transport,
+/// the quick bar. The controls inside are fills (`Color.studioText.opacity(0.10)`, a lime puck),
+/// never glass: glass does not sit on glass. Use `IconButton(onGlass: true)` inside.
+struct LuzGlassGroup<Content: View>: View {
+    var spacing: CGFloat
+    var padding: CGFloat
+    let content: Content
+
+    init(spacing: CGFloat = 0, padding: CGFloat = 0, @ViewBuilder content: () -> Content) {
+        self.spacing = spacing
+        self.padding = padding
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(spacing: spacing) { content }
+            .padding(padding)
+            .luzGlass(in: Capsule(), interactive: true)
+    }
+}
+
+/// Play and Stop: the screen's one lime action on prominent glass with an ink glyph. Under
+/// `luzSolidChrome` it is the opaque transport key, without glass or glow over Jam.
+struct LuzPlayKey: View {
+    let playing: Bool
+    var diameter: CGFloat = 58
+    let action: () -> Void
+    @Environment(\.luzSolidChrome) private var solid
+
+    var body: some View {
+        if solid {
+            key.buttonStyle(TransportKeyStyle(isOn: playing, diameter: diameter))
+        } else {
+            key.buttonStyle(.glassProminent).buttonBorderShape(.circle).tint(Color.mint)
         }
     }
 
-    @ViewBuilder private func glass(_ content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *), !reduceTransparency, contrast != .increased {
-            content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: StudioMetrics.navigationRadius, style: .continuous))
-        } else {
-            content.background { StudioNavigationPlate() }
+    private var key: some View {
+        Button(action: action) {
+            Image(systemName: playing ? "stop.fill" : "play.fill")
+                .font(.title2.weight(.semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(Color.ink)
+                .offset(x: playing ? 0 : 2)
+                .frame(width: diameter, height: diameter)
         }
-        #else
-        content.background { StudioNavigationPlate() }
-        #endif
+        .accessibilityLabel(LocalizedStringKey(playing ? "Stop" : "Play"))
+    }
+}
+
+/// 58-LG §3а · Drag stretch (numbers from bilalgursen/liquid-glass, MIT; no code taken). Glass
+/// dragged by a finger trails it under `Luz.Motion.drag` and stretches along the drag by
+/// 1 + min(cap, 0.5 · |lag| / size), cap 0.12 (0.20 up to 72 pt), and across by 1 / √along.
+struct LuzStretch: Equatable {
+    var along: CGFloat = 1
+    var across: CGFloat = 1
+    static let rest = LuzStretch()
+
+    init() {}
+
+    init(lag: CGFloat, size: CGFloat) {
+        guard size > 0 else { return }
+        let cap: CGFloat = size <= 72 ? 0.20 : 0.12
+        along = 1 + min(cap, 0.5 * abs(lag) / size)
+        across = 1 / along.squareRoot()
+    }
+
+    /// How far a critically damped `drag` spring (response 0.16 s) trails a moving finger.
+    static func lag(velocity: CGFloat) -> CGFloat { velocity * 0.16 / .pi }
+}
+
+extension View {
+    /// A drag stretch along `axis`; `.rest` leaves the view as it is. Pucks and dragged glass only:
+    /// tracks, pads, the piano roll and faders never stretch.
+    func luzStretch(_ stretch: LuzStretch, axis: Axis = .horizontal) -> some View {
+        scaleEffect(x: axis == .horizontal ? stretch.along : stretch.across,
+                    y: axis == .horizontal ? stretch.across : stretch.along)
+    }
+}
+
+/// 58-LG §3а · Slide to confirm, for actions that replace the whole song's form or delete. A glass
+/// track and a lime knob: past 85 % of the travel it confirms, earlier the knob settles back.
+/// VoiceOver and UI tests get one button with the same identifier (a single touch confirms).
+struct LuzSlideToConfirm: View {
+    let title: LocalizedStringKey
+    let identifier: String
+    var symbol = "chevron.right.2"
+    let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var enabled
+    @State private var offset: CGFloat = 0
+    @State private var stretch = LuzStretch.rest
+    @State private var travel: CGFloat = 0
+    private let knob = StudioMetrics.actionHeight
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Text(title).font(StudioTypography.action).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity).padding(.leading, knob)
+            thumb
+        }
+        .padding(4)
+        .frame(maxWidth: .infinity, minHeight: knob + 8)
+        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width in travel = max(0, width - knob - 8) }
+        .luzGlass(in: Capsule())
+        .contentShape(Capsule())
+        .onTapGesture { tapped() }
+        .opacity(enabled ? 1 : 0.42)
+        .accessibilityRepresentation {
+            Button(action: action) { Text(title) }.accessibilityIdentifier(identifier)
+        }
+    }
+
+    private var thumb: some View {
+        Image(systemName: symbol).font(.headline.weight(.semibold)).foregroundStyle(Color.ink)
+            .frame(width: knob, height: knob)
+            .background(Color.mint, in: Circle())
+            .luzStretch(stretch)
+            .offset(x: offset)
+            .gesture(DragGesture(minimumDistance: 4).onChanged { value in moved(value) }.onEnded { _ in released() })
+    }
+
+    private func spring(_ animation: Animation) -> Animation? { Luz.Motion.glass(animation, reduceMotion: reduceMotion) }
+
+    private func moved(_ value: DragGesture.Value) {
+        guard enabled else { return }
+        let next = min(travel, max(0, value.translation.width))
+        let lag = reduceMotion ? 0 : LuzStretch.lag(velocity: value.velocity.width)
+        withAnimation(spring(Luz.Motion.drag)) { offset = next; stretch = LuzStretch(lag: lag, size: knob) }
+    }
+
+    private func released() {
+        guard enabled, travel > 0, offset >= travel * 0.85 else {
+            withAnimation(spring(Luz.Motion.glassSettle)) { offset = 0; stretch = .rest }
+            return
+        }
+        confirm()
+    }
+
+    private func confirm() {
+        withAnimation(spring(Luz.Motion.glassSettle)) { offset = travel; stretch = .rest }
+        Luz.Haptics.success()
+        action()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            withAnimation(spring(Luz.Motion.glassOut)) { offset = 0 }
+        }
+    }
+
+    /// A tap shows that the knob slides; UI tests (like VoiceOver) confirm with one touch.
+    private func tapped() {
+        guard enabled else { return }
+        if Luz.uiTesting { confirm(); return }
+        Luz.Haptics.selection()
+        guard !reduceMotion else { return }
+        withAnimation(Luz.Motion.glassPress) { offset = min(24, travel) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            withAnimation(Luz.Motion.glassSettle) { offset = 0 }
+        }
     }
 }

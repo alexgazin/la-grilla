@@ -14,7 +14,26 @@ enum Luz {
         static let gentle = Animation.spring(duration: 0.6, bounce: 0)
         /// Light on an instrument fades after release; contact itself is never animated.
         static let glowDecay = Animation.easeOut(duration: 0.22)
-        static let drag = Animation.interactiveSpring(response: 0.25, dampingFraction: 0.86)
+
+        // 58-LG §3а · Glass springs. bilalgursen/liquid-glass (MIT) gives them as ω and ζ;
+        // in SwiftUI that is response 2π/ω and dampingFraction ζ. Only the numbers are taken.
+        /// Glass that follows a finger: about 0.18 s behind it (ω 40, ζ 0.999).
+        static let drag = Animation.interactiveSpring(response: 0.16, dampingFraction: 1.0)
+        /// Our own glass press, only where `.interactive()` is not doing it (ω 16, ζ 0.6).
+        static let glassPress = Animation.spring(response: 0.39, dampingFraction: 0.6)
+        /// A puck or chip sliding to its new place (ω 14, ζ 0.75), the tempo of `morph`.
+        static let glassSlide = Animation.spring(response: 0.45, dampingFraction: 0.75)
+        /// A drop of glass appearing: a hint, the toast, the selection bar (ω 13, ζ 0.7).
+        static let glassIn = Animation.spring(response: 0.48, dampingFraction: 0.7)
+        /// A drop of glass leaving (ω 5, ζ 0.72).
+        static let glassOut = Animation.spring(response: 1.26, dampingFraction: 0.72)
+        /// Settling after a stretch or a slide that was let go early.
+        static let glassSettle = Animation.spring(duration: 0.5, bounce: 0.42)
+
+        /// Reduce Motion snaps a glass spring to its end: no animation at all.
+        static func glass(_ animation: Animation, reduceMotion: Bool) -> Animation? {
+            reduceMotion ? nil : animation
+        }
     }
 
     enum Radius {
@@ -389,32 +408,6 @@ struct LuzNotice: View {
         .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: 3).padding(.vertical, 8) }
         .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(Color.outline.opacity(0.7), lineWidth: 0.75) }
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// The utility capsule used for menus and small options.
-struct StudioPill: View {
-    var symbol: String? = nil
-    let title: LocalizedStringKey
-    var value: String? = nil
-    var tint: Color = .mint
-    var isOn = false
-    var chevron = false
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if let symbol { Image(systemName: symbol).foregroundStyle(isOn ? Color.ink : tint).accessibilityHidden(true) }
-            Text(title)
-            if let value { Text(verbatim: value).monospacedDigit().foregroundStyle(isOn ? Color.ink.opacity(0.75) : Color.muted) }
-            if chevron { Image(systemName: "chevron.down").font(StudioTypography.index).accessibilityHidden(true) }
-        }
-        .font(StudioTypography.label)
-        .foregroundStyle(isOn ? Color.ink : Color.studioText)
-        .padding(.horizontal, 12)
-        .frame(minHeight: StudioMetrics.hitTarget)
-        .background(isOn ? tint : Color.raised, in: Capsule(style: .continuous))
-        .overlay { Capsule(style: .continuous).strokeBorder(isOn ? tint : Color.outline.opacity(0.8), lineWidth: 0.75) }
-        .contentShape(Capsule())
     }
 }
 
