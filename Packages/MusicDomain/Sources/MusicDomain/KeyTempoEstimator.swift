@@ -55,7 +55,9 @@ public enum KeyTempoEstimator {
         let bins = histogram(notes), total = bins.reduce(0, +)
         guard total > 0 else { return 0 }
         let inside = Set(intervals.map { (($0 + root) % 12 + 12) % 12 })
-        return inside.reduce(0) { $0 + bins[$1] } / total
+        // In pitch-class order, as `total` was summed: a Set's order changes from launch to launch
+        // and the sum's last bit with it (a take made of the scale must fit it exactly, every run).
+        return (0..<12).filter(inside.contains).reduce(0) { $0 + bins[$1] } / total
     }
 
     /// The scale a take snaps to: the song's own scale (handpan layouts included) when the song has
