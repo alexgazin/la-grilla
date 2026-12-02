@@ -187,7 +187,8 @@ private enum MIDICallbacks {
         return generation << 8 | UInt32(slot)
     }
 
-    func playKey(_ pitch: Int, down: Bool, track: Track, index: Int) -> Bool {
+    /// 58: `velocity` is the strength of a touch (the handpan map); the keybed keeps the fixed 100.
+    func playKey(_ pitch: Int, down: Bool, track: Track, index: Int, velocity: Int = KeyboardPerformance.velocity) -> Bool {
         guard (0...127).contains(pitch), (0..<8).contains(index) else { return false }
         if keyboardConnection?.track != track.id {
             guard down else { return false }
@@ -209,7 +210,7 @@ private enum MIDICallbacks {
                 _ = centre.withUnsafeBufferPointer { lg_midi_push(hub.pointer, connection.handle, mach_absolute_time(), $0.baseAddress, 3) }
             } else { channel = mpeChannels.removeValue(forKey: pitch) ?? 0 }
         }
-        let bytes: [UInt8] = [(down ? 0x90 : 0x80) | channel, UInt8(pitch), down ? UInt8(KeyboardPerformance.velocity) : 0]
+        let bytes: [UInt8] = [(down ? 0x90 : 0x80) | channel, UInt8(pitch), down ? UInt8(min(127, max(1, velocity))) : 0]
         let accepted = bytes.withUnsafeBufferPointer {
             lg_midi_push(hub.pointer, connection.handle, mach_absolute_time(), $0.baseAddress, 3) != 0
         }

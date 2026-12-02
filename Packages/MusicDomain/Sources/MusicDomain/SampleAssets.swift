@@ -198,11 +198,28 @@ public final class PreparedSampleBank: @unchecked Sendable {
 
 public struct SampleLibrary: Sendable {
     private var banks: [SampleAsset: PreparedSampleBank] = [:]
+    /// 58: LGS2 studio banks by `Track.studioSound` id. They live in the app, not in projects.
+    private var studio: [String: PreparedStudioBank] = [:]
 
     public init() {}
     public var assets: Set<SampleAsset> { Set(banks.keys) }
     public mutating func insert(_ bank: PreparedSampleBank) { banks[bank.asset] = bank }
+    /// Keeps only these project samples; studio banks are not project samples and stay.
     public mutating func retainOnly(_ assets: Set<SampleAsset>) { banks = banks.filter { assets.contains($0.key) } }
+
+    /// 58: the studio banks this library can play.
+    public var studioSounds: Set<String> { Set(studio.keys) }
+    public mutating func insertStudio(_ bank: PreparedStudioBank) { studio[bank.id] = bank }
+    public mutating func retainStudio(_ ids: Set<String>) { studio = studio.filter { ids.contains($0.key) } }
+    /// Adds the studio banks the song's tracks name, built or taken from `cache`. A bank that
+    /// cannot be opened is skipped: that track plays its v1 recording.
+    public mutating func insertStudioSounds(for project: Project, from cache: StudioSoundCache = .shared) {
+        for id in Set(project.tracks.compactMap(\.studioSound)) where studio[id] == nil {
+            if let bank = cache.bank(id) { studio[id] = bank }
+        }
+    }
+    /// True when `track` plays a studio bank of this library rather than its `instrumentSample`.
+    public func playsStudioSound(_ track: Track) -> Bool { track.studioSound.map { studio[$0] != nil } ?? false }
 
     public func withRoutes<T>(for project: Project, _ body: (UnsafePointer<OpaquePointer?>?, UnsafePointer<OpaquePointer?>?) throws -> T) throws -> T {
         func lookup(_ asset: SampleAsset?) throws -> OpaquePointer? {
@@ -210,8 +227,13 @@ public struct SampleLibrary: Sendable {
             guard let bank = banks[asset] else { throw SampleError.unavailable }
             return bank.pointer
         }
-        let tracks = try (0..<8).map { index in
-            try lookup(project.tracks.indices.contains(index) ? project.tracks[index].instrumentSample : nil)
+        // 58: a track with a loaded studio bank plays it; otherwise (no id, an unknown id or a
+        // bank that is not loaded) it plays its instrument sample, the v1 recording.
+        let tracks = try (0..<8).map { index -> OpaquePointer? in
+            guard project.tracks.indices.contains(index) else { return nil }
+            let track = project.tracks[index]
+            if let id = track.studioSound, let bank = studio[id] { return bank.pointer }
+            return try lookup(track.instrumentSample)
         }
         let drum = project.tracks.first(where: { $0.role == .drums })
         let pads = try (0..<16).map { try lookup(drum?.padSamples?[$0]) }

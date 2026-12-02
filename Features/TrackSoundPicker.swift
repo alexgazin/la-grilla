@@ -1,8 +1,11 @@
+import AVFoundation
 import SwiftUI
 import MusicDomain
 
 enum TrackSoundNames {
     static func current(_ track: Track) -> String {
+        // 58: a known studio sound names the track's sound; its v1 recording is only the fallback.
+        if let studio = track.studioSound.flatMap(StudioSound.init(rawValue:)) { return NSLocalizedString(studio.title, comment: "Studio instrument") }
         if let sound = track.instrumentSample { return sound.name }
         if track.role == .drums, let pads = track.padSamples, !pads.isEmpty {
             return NSLocalizedString("Custom kit", comment: "Drum kit with assigned samples")
@@ -92,6 +95,10 @@ struct TrackSoundPicker:View {
     @State private var showSamples = false
     /// U29: a held row plays its sound; its release is not a tap.
     @State private var heldRow = false
+    /// 58: the studio recording offer (Listen, hold for A/B, Update).
+    @State private var audition = StudioAudition()
+    @State private var heldListen = false
+    @State private var upgrading = false
 
     init(session:Session,trackID:UUID){
         self.session=session;self.trackID=trackID
@@ -103,7 +110,7 @@ struct TrackSoundPicker:View {
     private var locked:Bool{session.performance.contextActive || session.recording || session.armed}
     private var contextMatches:Bool{session.project.id==sourceID && session.project.revision==sourceRevision && track != nil}
     private var canChange:Bool{contextMatches && !locked}
-    private var canApply: Bool { canChange && (selectedVersion != track?.presetVersion || track?.instrumentSample != nil) }
+    private var canApply: Bool { canChange && (selectedVersion != track?.presetVersion || track?.instrumentSample != nil || track?.studioSound != nil) }
     private var sounding:Bool{previewing && session.harmonyPreview && session.audio.playing}
     private var choices:[SoundPalette]{track?.presetVersion==1 ? [.legacy]+SoundPalette.selectable:SoundPalette.selectable}
 
@@ -119,9 +126,13 @@ struct TrackSoundPicker:View {
                             Text(track.displayName).font(.title2.weight(.semibold)).foregroundStyle(Color.studioText)
                             Text(TrackSoundNames.current(track))
                                 .font(.caption).foregroundStyle(Color.muted)
+                            if let instrument = FactoryInstrument.current(on: track) {
+                                CapsuleLabel(text: instrument.badge).accessibilityIdentifier("sound.badge")
+                            }
                         }
                         Spacer(minLength:0)
                     }.padding(.vertical,8)
+                    if let offer = upgradeOffer(track) { upgradeNotice(offer) }
                     VStack(spacing:0){
                         ForEach(Array(choices.enumerated()),id:\.element.rawValue){index,palette in
                             paletteRow(palette,track:track)
@@ -185,7 +196,7 @@ struct TrackSoundPicker:View {
             .sheet(isPresented: $showSamples, onDismiss: refreshContext) {
                 DrumSamplePicker(session: session, trackID: trackID, sourceID: sourceID)
             }
-            .onDisappear{stopPreview()}
+            .onDisappear{stopPreview();audition.stop()}
             .onChange(of:session.project.id){_,_ in stopPreview()}
             .onChange(of:session.project.revision){_,_ in stopPreview()}
             .onChange(of:scenePhase){_,value in if value != .active{stopPreview()}}
@@ -232,6 +243,7 @@ struct TrackSoundPicker:View {
                 guard let index=candidate.tracks.firstIndex(where:{$0.id==trackID})else{return}
                 candidate.tracks[index].presetVersion=palette.rawValue
                 candidate.tracks[index].instrumentSample = nil
+                candidate.tracks[index].studioSound = nil
                 session.previewAssistant(candidate,wholeSong:false,sectionID:session.section.id,rangeOverride:session.loopRange,loopOverride:session.loop)
             }else{
                 let candidate=try TrackSoundPreview.project(from:session.project,trackID:trackID,palette:palette)
@@ -253,7 +265,114 @@ struct TrackSoundPicker:View {
             guard let index=project.tracks.firstIndex(where:{$0.id==trackID})else{throw MusicError.invalidProject}
             project.tracks[index].presetVersion=selectedVersion
             project.tracks[index].instrumentSample = nil
+            project.tracks[index].studioSound = nil
         }
         if session.project.revision != previous{dismiss()}else{error=session.message}
+    }
+
+    // MARK: 58 · A studio recording is available
+
+    /// The studio sound offered for this track: the studio piano while it plays the v1 piano.
+    private func upgradeOffer(_ track: Track) -> StudioSound? {
+        guard track.studioSound == nil, FactoryInstrument.piano.matches(name: track.instrumentSample?.name),
+              StudioInstruments.isAvailable(.pianoV2) else { return nil }
+        return .pianoV2
+    }
+
+    private func upgradeNotice(_ sound: StudioSound) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            LuzNotice(kind: .info, symbol: "pianokeys", text: "A studio recording is available: 3 velocity layers, a long tail.")
+            HStack(spacing: 8) {
+                Button { if heldListen { heldListen = false } else { listen(sound, compare: false) } } label: {
+                    Label(LocalizedStringKey(audition.playing ? "Stop preview" : "Listen"), systemImage: audition.playing ? "stop.fill" : "speaker.wave.2")
+                }
+                .buttonStyle(StudioActionStyle(prominent: false)).disabled(!canChange || upgrading)
+                .holdToPreview(suppressTap: $heldListen, start: { listen(sound, compare: true); return true }, stop: { audition.stop() })
+                .accessibilityIdentifier("sound.upgrade.listen")
+                Button { upgrade(sound) } label: {
+                    if upgrading { ProgressView("Preparing instrument…") } else { Text("Update") }
+                }
+                .buttonStyle(StudioActionStyle()).disabled(!canChange || upgrading)
+                .accessibilityIdentifier("sound.upgrade")
+            }
+        }
+    }
+
+    /// Tap: the studio recording. Hold: A (the current recording) then B (the studio one).
+    private func listen(_ sound: StudioSound, compare: Bool) {
+        if audition.playing && !compare { audition.stop(); return }
+        stopPreview()
+        error = nil
+        audition.play(sound, compare: compare, session: session) { message in error = message }
+    }
+
+    /// One edit, one Undo: the track names the studio sound and keeps its v1 recording.
+    private func upgrade(_ sound: StudioSound) {
+        guard canChange else { return }
+        audition.stop(); stopPreview()
+        error = nil
+        upgrading = true
+        Task {
+            defer { upgrading = false }
+            do {
+                let bank = try await SoundBankLibrary.shared.prepareStudioSound(sound.rawValue)
+                guard contextMatches else { throw SampleError.stale }
+                session.audio.samples.insertStudio(bank)
+                let previous = session.project.revision
+                session.edit { project in
+                    guard let index = project.tracks.firstIndex(where: { $0.id == trackID }) else { throw MusicError.invalidProject }
+                    project.tracks[index].studioSound = sound.rawValue
+                }
+                if session.project.revision != previous { refreshContext() } else { error = session.message }
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// 58 · Plays a studio sound's example (or A then B) once; stopping cancels and cleans up.
+@MainActor @Observable final class StudioAudition {
+    private(set) var playing = false
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var player: AVAudioPlayer?
+    @ObservationIgnored private var files: [URL] = []
+
+    func play(_ sound: StudioSound, compare: Bool, session: Session, failed: @escaping @MainActor (String) -> Void) {
+        stop()
+        playing = true
+        task = Task {
+            do {
+                let rendered = try await SoundBankLibrary.shared.auditionStudioSound(sound, compare: compare)
+                guard !Task.isCancelled else {
+                    for file in rendered { try? FileManager.default.removeItem(at: file) }
+                    return
+                }
+                files = rendered
+                guard session.ensureAudio() else { throw SoundBankError.cannotRender }
+                for url in rendered {
+                    try Task.checkCancellation()
+                    let next = try AVAudioPlayer(contentsOf: url)
+                    next.volume = 0.65
+                    guard next.play() else { throw SoundBankError.cannotRender }
+                    player = next
+                    try await Task.sleep(for: .seconds(next.duration))
+                }
+                stop()
+            } catch {
+                // A newer example or a stop cancelled this one: leave the newer one alone.
+                guard !(error is CancellationError), !Task.isCancelled else { return }
+                failed(error.localizedDescription)
+                stop()
+            }
+        }
+    }
+
+    func stop() {
+        task?.cancel(); task = nil
+        player?.stop(); player = nil
+        for file in files { try? FileManager.default.removeItem(at: file) }
+        files = []
+        playing = false
     }
 }

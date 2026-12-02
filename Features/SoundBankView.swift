@@ -40,12 +40,12 @@ struct SoundBankView: View {
     @AppStorage("sounds.favorites") private var favoritesRaw = ""
     @AppStorage("sounds.recent") private var recentRaw = ""
     private var favorites: Favorites { Favorites(favoritesRaw) }
-    private var recent: [FactoryInstrument] { RecentItems(recentRaw).ids.compactMap(FactoryInstrument.init(rawValue:)) }
+    private var recent: [FactoryInstrument] { RecentItems(recentRaw).ids.compactMap(FactoryInstrument.init(rawValue:)).filter(\.isListed) }
 
     private var bank: ImportedSoundBank? { banks.first { $0.id == bankID } }
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var matchingIncluded: [FactoryInstrument] {
-        let found = FactoryInstrument.allCases.filter { SoundIndex.matches(name: $0.displayName, id: $0.rawValue, query: query) }
+        let found = FactoryInstrument.listed.filter { SoundIndex.matches(name: $0.displayName, id: $0.rawValue, query: query) }
         guard !query.isEmpty else { return found }
         return found.sorted { SoundIndex.score(name: $0.displayName, id: $0.rawValue, query: query) > SoundIndex.score(name: $1.displayName, id: $1.rawValue, query: query) }
     }
@@ -80,12 +80,9 @@ struct SoundBankView: View {
                         }
                     }
                 }
-                if !matchingIncluded.isEmpty {
-                    Section("Studio instruments") {
-                        ForEach(matchingIncluded) { instrument in
-                            soundRow(.included(instrument), identifier: "sound-bank.included.\(instrument.id)")
-                        }
-                    }
+                // 58: recordings, models rendered on this iPhone and synths, each row with its badge.
+                ForEach(FactoryInstrument.Family.allCases, id: \.self) { family in
+                    familySection(family)
                 }
                 Section {
                     Button { showImporter = true } label: { Label("Import SoundFont", systemImage: "square.and.arrow.down") }
@@ -153,6 +150,22 @@ struct SoundBankView: View {
         .onDisappear { stopAudition(); applyTask?.cancel() }
     }
 
+    /// 58: one section of factory instruments; recordings explain their velocity layers below.
+    @ViewBuilder private func familySection(_ family: FactoryInstrument.Family) -> some View {
+        let members = matchingIncluded.filter { instrument in instrument.family == family }
+        if !members.isEmpty {
+            SwiftUI.Section {
+                ForEach(members) { instrument in
+                    soundRow(.included(instrument), identifier: "sound-bank.\(family.rawValue).\(instrument.id)")
+                }
+            } header: {
+                Text(LocalizedStringKey(family.title))
+            } footer: {
+                if family == .recorded { Text("Soft notes sound softer, not just quieter.") }
+            }
+        }
+    }
+
     private func soundRow(_ choice: Choice, detail: Text? = nil, identifier: String, assignable: Bool = true) -> some View {
         let active = auditionChoice == choice
         let selected = selection == choice
@@ -169,6 +182,7 @@ struct SoundBankView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(choice.name).font(.headline).foregroundStyle(Color.studioText)
                         if let detail { detail.font(.caption.monospacedDigit()).foregroundStyle(Color.muted) }
+                        if case .included(let instrument) = choice { CapsuleLabel(text: instrument.badge) }
                     }
                     Spacer(minLength: 0)
                 }.frame(minHeight: 44).contentShape(Rectangle())
@@ -211,16 +225,16 @@ struct SoundBankView: View {
         applyTask = Task {
             defer { applying = false }
             do {
-                let sound: PreparedSound
                 switch choice {
                 case .included(let instrument):
-                    sound = try await SoundBankLibrary.shared.prepareFactoryInstrument(instrument)
+                    // 58: a studio sound builds its bank first; it never falls back silently.
+                    try await session.assignFactoryInstrument(instrument, trackID: trackID, projectID: projectID, revision: revision)
                 case .imported(let program):
                     guard let bank else { throw SoundBankError.invalid }
-                    sound = try await SoundBankLibrary.shared.prepareInstrument(program, in: bank)
+                    let sound = try await SoundBankLibrary.shared.prepareInstrument(program, in: bank)
+                    try Task.checkCancellation()
+                    try await session.assignSounds([(nil, sound)], trackID: trackID, projectID: projectID, revision: revision)
                 }
-                try Task.checkCancellation()
-                try await session.assignSounds([(nil, sound)], trackID: trackID, projectID: projectID, revision: revision)
                 if case .included(let instrument) = choice { var used = RecentItems(recentRaw); used.use(instrument.rawValue); recentRaw = used.stored }
                 dismiss()
             } catch is CancellationError {
