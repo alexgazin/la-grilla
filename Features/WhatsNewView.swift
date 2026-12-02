@@ -6,7 +6,7 @@ import MusicDomain
 struct WhatsNewView: View {
     @Bindable var session: Session
     /// 58: the build's own art once it is in the catalog; until then the previous build's plate.
-    private var art: String { ArtPlate.exists("whatsnew-58") ? "whatsnew-58" : "whatsnew-57" }
+    private var art: String { ["whatsnew-59", "whatsnew-58"].first { name in ArtPlate.exists(name) } ?? "whatsnew-57" }
     var body: some View {
         NavigationStack {
             ScrollView {

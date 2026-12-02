@@ -2,7 +2,7 @@ import XCTest
 
 /// Build 58 · Р6 "Studio mix": the sheet from the Mixer (the master strip's studio button, or its
 /// menu on a short screen), the switch, the rooms, the A/B at equal loudness, one Undo per change,
-/// the offer on a song from before 58, Settings › "Sound for new songs" and What's New › Try it.
+/// the offer on a song from before 58, Settings › "Sound for new songs".
 /// The launch song is the demo, saved before any 58 setting: an "older song" with the studio off.
 final class Build58StudioUITests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
@@ -154,14 +154,5 @@ final class Build58StudioUITests: XCTestCase {
         XCTAssertTrue(any(app, "studio-mix.toggle").waitForExistence(timeout: 10), "Settings open this song's studio mix")
         XCTAssertFalse(isOn(any(app, "studio-mix.toggle")), "The settings never change an older song")
     }
-
-    @MainActor func testWhatsNewTryItOpensTheStudioMix() {
-        let app = launch("grid", ["--whats-new"])
-        let tryStudio = app.buttons["whatsnew.try.4"]  // 59: Claude is item 0
-        XCTAssertTrue(tryStudio.waitForExistence(timeout: 10), "What's New lists the studio mix with Try it")
-        for _ in 0..<6 where !tryStudio.isHittable { app.swipeUp() }
-        shoot("58-whats-new")
-        tryStudio.tap()
-        XCTAssertTrue(any(app, "studio-mix.toggle").waitForExistence(timeout: 10), "Try it opens the studio mix")
-    }
+    // 59: What's New lists build 59 now; its Try it is checked in Build59VoiceUITests.
 }

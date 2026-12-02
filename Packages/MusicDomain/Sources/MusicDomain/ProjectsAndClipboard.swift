@@ -161,16 +161,17 @@ public enum StorageUsage {
 /// U70 · What's new in this build, shown once after an update.
 public enum WhatsNew {
     public struct Item: Equatable, Sendable { public let symbol: String; public let title: String; public let detail: String; public let command: CommandID? }
-    /// 58 · Sound realism. The recorded instruments have no command of their own (they live in the
-    /// sound picker); the handpan opens with the scale picker. 59: Claude first, opening the composer.
-    /// At most six items.
+    /// 59 · The sound library and voice to MIDI (BUILD59_DESIGN §7), after Claude, who opens the
+    /// composer. The instruments have no command of their own (they live in each track's Sound);
+    /// the kits open the beat machine and the voice its sheet. At most six items.
     public static let items: [Item] = [
         .init(symbol: "sparkles", title: "Claude, your co-author", detail: "Compose tracks, melodies and backings in words.", command: .aiComposer),
-        .init(symbol: "hand.raised", title: "Human feel", detail: "Snare a touch behind, rolling chords, living dynamics. Older songs keep their sound.", command: .backingFeel),
-        .init(symbol: "guitars", title: "A real strum", detail: "Guitar shapes: all strings down, top ones up; tight, normal or lazy hand.", command: .backing),
-        .init(symbol: "pianokeys", title: "Studio piano and acoustic guitar", detail: "Three velocity layers, soft notes sound softer, notes ring out.", command: nil),
-        .init(symbol: "music.note.house", title: "Studio mix", detail: "One room, glue and a limiter, compared at equal loudness.", command: .studioMix),
-        .init(symbol: "circle.hexagongrid.fill", title: "A handpan of its own", detail: "Modeled on this iPhone, louder near the centre.", command: .scale),
+        .init(symbol: "square.stack.3d.up", title: "80+ instruments, with full packs when you want every layer",
+              detail: "Light versions are built in and play offline. A full pack is an optional download; you see its size first.", command: nil),
+        .init(symbol: "square.grid.4x3.fill", title: "Recorded kits and percussion next to the synths",
+              detail: "Eight recorded kits in the beat machine and on the drum track. Pads with your own samples keep them.", command: .beatMachine),
+        .init(symbol: "waveform.and.mic", title: "Voice to MIDI: melody with vibrato, beatbox and chords",
+              detail: "Sing, hum or beatbox. Notes keep your bends and vibrato; the key and tempo are found for you.", command: .voice),
     ]
     /// Shown when the build changed since it was last shown (never on a fresh install's first launch).
     public static func shouldShow(lastShownBuild: String?, currentBuild: String) -> Bool {

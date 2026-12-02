@@ -3986,6 +3986,9 @@
 "80+ instruments, with full packs when you want every layer" = "Больше 80 инструментов — и полные паки, когда нужен каждый слой";
 "Recorded kits and percussion next to the synths" = "Записанные установки и перкуссия рядом с синтезом";
 "Voice to MIDI: melody with vibrato, beatbox and chords" = "Голос в MIDI: мелодия с вибрато, битбокс и аккорды";
+"Light versions are built in and play offline. A full pack is an optional download; you see its size first." = "Лёгкие версии встроены и играют без интернета. Полный пак скачивается по желанию, размер видно заранее.";
+"Eight recorded kits in the beat machine and on the drum track. Pads with your own samples keep them." = "Восемь записанных установок в битмашине и на дорожке ударных. Пэды со своими сэмплами их сохраняют.";
+"Sing, hum or beatbox. Notes keep your bends and vibrato; the key and tempo are found for you." = "Пойте, напевайте или битбоксите. Ноты сохраняют ваши изгибы и вибрато, тональность и темп определяются сами.";
 
 /* 59 · Settings › About: third-party notices (Basic Pitch) */
 "Open-source notices" = "Лицензии открытого кода";

@@ -275,4 +275,22 @@ final class Build59VoiceUITests: XCTestCase {
         reveal(locked, in: app)
         XCTAssertFalse(locked.isEnabled, "Without Claude the button waits for a key")
     }
+
+    // 12 · What's New 59 (design 7): Claude, the library, the kits and the voice; Try it opens Voice to MIDI.
+    @MainActor func testWhatsNewTryItOpensVoice() {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "--screen", "grid", "--whats-new"]
+        app.launch()
+        XCTAssertTrue(app.buttons["whatsnew.done"].waitForExistence(timeout: 30), "What's New opens")
+        XCTAssertTrue(app.staticTexts["Voice to MIDI: melody with vibrato, beatbox and chords"].exists)
+        XCTAssertFalse(app.buttons["whatsnew.try.1"].exists, "The instruments have no Try it: they live in each track's Sound")
+        let tryVoice = app.buttons["whatsnew.try.3"]
+        XCTAssertTrue(tryVoice.exists, "The voice item has Try it")
+        for _ in 0..<6 where !tryVoice.isHittable { app.swipeUp() }
+        shoot("59-whats-new")
+        tryVoice.tap()
+        XCTAssertTrue(app.scrollViews["voice.review-scroll"].waitForExistence(timeout: 10), "Try it opens Voice to MIDI")
+    }
 }
