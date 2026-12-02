@@ -144,14 +144,21 @@ struct CapsuleLabel: View {
     }
 }
 
+/// Section label: small, tracked capitals in muted ink, read by VoiceOver as a heading.
 struct SmallHeading: View {
-    let text: LocalizedStringKey
+    private let label: Text
+
+    init(text: LocalizedStringKey) { label = Text(text) }
+    /// A heading that already holds its value in the right language ("Rhymes for “light”").
+    init(verbatim: String) { label = Text(verbatim: verbatim) }
 
     var body: some View {
-        Text(text)
+        label
             .font(StudioTypography.detail.weight(.semibold))
             .tracking(0.55)
+            .textCase(.uppercase)
             .foregroundStyle(Color.muted)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

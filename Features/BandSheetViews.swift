@@ -22,11 +22,11 @@ struct BandSheetView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                     options
                     if includeNotes { claudeNotes }
                     BandSheetPreview(layout: layout)
-                }.padding(16)
+                }.padding(StudioMetrics.standard)
             }
             .background(Color.ink)
             .safeAreaInset(edge: .bottom) { exportBar }
@@ -41,41 +41,39 @@ struct BandSheetView: View {
     }
 
     private var options: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Notes for each player", isOn: $includeNotes).tint(.mint).frame(minHeight: 44).accessibilityIdentifier("bandsheet.notes")
-            Toggle("Lyrics", isOn: $includeLyrics).tint(.mint).frame(minHeight: 44).accessibilityIdentifier("bandsheet.lyrics")
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            Toggle("Notes for each player", isOn: $includeNotes).tint(.mint).frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("bandsheet.notes")
+            Toggle("Lyrics", isOn: $includeLyrics).tint(.mint).frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("bandsheet.lyrics")
             StudioSegments(title: "Page", selection: $page, options: [(.a4, "A4"), (.letter, "Letter")], identifier: "bandsheet.page")
         }
     }
 
+    /// Notes per player: from the backing at once, or written by Claude (previewed, then applied to this sheet only).
     @ViewBuilder private var claudeNotes: some View {
-        switch request.phase {
-        case .idle:
-            HStack {
-                Button { writeNotes() } label: { Label("Write role notes with Claude", systemImage: "sparkles").frame(minHeight: 44) }
-                    .accessibilityIdentifier("bandsheet.claude")
-                Spacer()
-                if notes != nil {
-                    Button("Use notes from the backing") { notes = nil }.font(.caption).frame(minHeight: 44).accessibilityIdentifier("bandsheet.notes.reset")
-                }
-            }.font(.subheadline.weight(.semibold))
-        default:
-            AIResultPanel(session: session, request: request, offline: { writeOffline() },
-                          apply: { _ in notes = pending; pending = nil; return true }, applyTitle: "Use these notes")
+        AIRunControls(request: request, prefix: "bandsheet", claudeTitle: "Write role notes with Claude", claudeProfile: BandNotesTask.profile,
+                      claudeFallback: AICost.free, claude: { writeNotes() })
+        if notes != nil && request.phase == .idle {
+            Button("Use notes from the backing") { notes = nil }
+                .font(StudioTypography.action).frame(maxWidth: .infinity, minHeight: StudioMetrics.hitTarget)
+                .accessibilityIdentifier("bandsheet.notes.reset")
         }
+        AIResultPanel(session: session, request: request, offline: { writeOffline() },
+                      apply: { _ in notes = pending; pending = nil; return true })
     }
 
     private var exportBar: some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 8) {
-                Button { exportPDF() } label: { Label("Share PDF", systemImage: "doc.richtext").frame(maxWidth: .infinity, minHeight: 48) }
-                    .buttonStyle(StudioActionStyle()).accessibilityIdentifier("bandsheet.share.pdf")
-                Button { exportXML() } label: { Label("Share MusicXML", systemImage: "music.note.list").frame(maxWidth: .infinity, minHeight: 48) }
+        VStack(spacing: StudioMetrics.micro) {
+            HStack(spacing: StudioMetrics.tight) {
+                // While Claude's notes wait for Apply, that is the one prominent action.
+                Button { exportPDF() } label: { Label("Share PDF", systemImage: "doc.richtext") }
+                    .buttonStyle(StudioActionStyle(prominent: request.phase != .ready)).accessibilityIdentifier("bandsheet.share.pdf")
+                Button { exportXML() } label: { Label("Share MusicXML", systemImage: "music.note.list") }
                     .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("bandsheet.share.xml")
             }
             Text("MusicXML opens in notation apps. Sounds are not included.").font(.caption2).foregroundStyle(Color.muted)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 16).padding(.vertical, 10)
+        .padding(.horizontal, StudioMetrics.standard).padding(.vertical, StudioMetrics.tight)
         .background(Color.panel)
     }
 
@@ -167,7 +165,7 @@ private struct BandSheetPartView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(verbatim: part.name).font(.subheadline.weight(.semibold))
-                Text(verbatim: String(format: NSLocalizedString("%d bars", comment: "Band sheet"), part.bars)).font(.caption).foregroundStyle(Color.muted)
+                Text(verbatim: String.localizedStringWithFormat(NSLocalizedString("%lld bars", comment: "Band sheet"), part.bars)).font(.caption).foregroundStyle(Color.muted)
                 Spacer()
                 if let transition = part.transition { Text(verbatim: transition).font(.caption.italic()).foregroundStyle(Color.muted).lineLimit(2) }
             }
@@ -200,7 +198,7 @@ private struct BandSheetPartView: View {
     private func barCell(_ bar: BandSheetLayout.Bar) -> some View {
         ZStack(alignment: .topLeading) {
             Text(verbatim: bar.chords.isEmpty ? "–" : bar.chords.joined(separator: " "))
-                .font(.system(.subheadline, design: .rounded, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.6)
+                .font(.system(.subheadline, design: .rounded, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
                 .frame(maxWidth: .infinity, minHeight: 40)
             Text(verbatim: "\(bar.number)").font(.caption2.monospacedDigit()).foregroundStyle(Color.muted).padding(.leading, 3)
         }

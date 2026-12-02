@@ -12,6 +12,8 @@ struct BarEditView: View {
     @State private var request = AIRequest()
     @State private var choices: SongEditPlan?
     @State private var note: String?
+    /// Claude's price for words this iPhone doesn't know (nil when Claude isn't connected).
+    @State private var claudeCost: String?
     @FocusState private var focused: Bool
 
     static let hints = ["darker", "brighter", "more tension", "sparser drums", "busier hats", "fill at the end", "jazzier chords"]
@@ -24,16 +26,17 @@ struct BarEditView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                     scopeLine
                     field
                     WordsChipRow(phrases: Self.hints, prefix: "edit.hint") { phrase in text = phrase; note = nil; choices = nil }
                     if let choices { choiceList(choices) }
                     if let note { Text(verbatim: note).font(.footnote).foregroundStyle(Color.muted).accessibilityIdentifier("edit.note") }
-                    if request.phase == .idle { makeButton }
-                    AIResultPanel(session: session, request: request, offline: { runOffline() }, apply: { apply($0) })
-                    Text("Nothing changes until you apply. One Undo brings it back.").font(.caption).foregroundStyle(Color.muted)
-                }.padding(18)
+                    AIRunControls(request: request, prefix: "edit", makeTitle: "Make", makeSymbol: "wand.and.stars", makeCost: makeCost,
+                                  disabled: text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, make: { make() })
+                    AIResultPanel(session: session, request: request, offline: { runOffline() }, apply: { variant in apply(variant) }, listen: listen)
+                    AIUndoNote()
+                }.padding(StudioMetrics.standard)
             }
             .background(Color.ink)
             .navigationTitle(Text(verbatim: title)).navigationBarTitleDisplayMode(.inline)
@@ -42,7 +45,7 @@ struct BarEditView: View {
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
         .aiConsent(request)
-        .onAppear { selectPart() }
+        .onAppear { selectPart(); claudeCost = AICost.estimate(BarEditTask.profile) }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }
 
@@ -51,21 +54,22 @@ struct BarEditView: View {
             let first = section.start / barTicks, last = (section.start + section.length) / barTicks - 1
             return first <= bars.upperBound && last >= bars.lowerBound
         }
-        let range = bars.count == 1 ? String(format: NSLocalizedString("Bar %d", comment: "Bar selection"), bars.lowerBound + 1)
-            : String(format: NSLocalizedString("Bars %d–%d", comment: "Bar selection"), bars.lowerBound + 1, bars.upperBound + 1)
-        return HStack(spacing: 8) {
-            Image(systemName: "rectangle.dashed").foregroundStyle(Color.mint).accessibilityHidden(true)
-            Text(verbatim: ([range] + parts.map(\.name)).joined(separator: " · ")).font(.system(.footnote, design: .monospaced, weight: .semibold))
-                .foregroundStyle(Color.mint)
-        }.accessibilityElement(children: .combine).accessibilityIdentifier("edit.scope")
+        return AIScopeLine(text: ([MelodyWriting.title(bars)] + parts.map(\.name)).joined(separator: " · "))
+            .accessibilityIdentifier("edit.scope")
+    }
+
+    /// The words this iPhone knows are free; anything else goes to Claude.
+    private var makeCost: String {
+        guard let claudeCost else { return AICost.free }
+        return AICost.free + "\n" + String(format: NSLocalizedString("Otherwise: %@", comment: "AI cost"), claudeCost)
     }
 
     private var field: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SmallHeading(text: "What should change in these bars?")
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            SmallHeading(text: "What to change")
             TextField("darker, sparser drums, fill at the end…", text: $text, axis: .vertical)
                 .lineLimit(1...3).focused($focused).submitLabel(.go).onSubmit { make() }
-                .padding(12).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
+                .padding(StudioMetrics.compact).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
                 .onChange(of: text) { _, value in
                     if value.count > 300 { text = String(value.prefix(300)) }
                     // New words: the preview (and "Try again") belong to the old ones.
@@ -79,22 +83,24 @@ struct BarEditView: View {
         }
     }
 
-    private var makeButton: some View {
-        Button { make() } label: { Label("Make", systemImage: "wand.and.stars").frame(maxWidth: .infinity, minHeight: 44) }
-            .buttonStyle(StudioActionStyle()).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityIdentifier("edit.make")
-    }
-
     private func choiceList(_ plan: SongEditPlan) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Not sure what to change. Pick one:").font(.footnote.weight(.semibold))
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            Text("Not sure what to change. Pick one:").font(.subheadline.weight(.semibold))
             ForEach(Array(plan.choices.enumerated()), id: \.offset) { index, choice in
                 Button { choose(index, in: plan) } label: {
-                    Text(verbatim: choice.label).font(.footnote).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.horizontal, 12)
+                    Text(verbatim: choice.label).font(.footnote).multilineTextAlignment(.leading)
+                        .padding(.horizontal, StudioMetrics.compact).padding(.vertical, StudioMetrics.tight)
+                        .frame(maxWidth: .infinity, minHeight: StudioMetrics.hitTarget, alignment: .leading)
                         .background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
                 }.buttonStyle(.plain).accessibilityIdentifier("edit.choice.\(index)")
             }
         }
+    }
+
+    /// Listen loops the selected bars.
+    private func listen(_ variant: AIVariant) {
+        guard let candidate = variant.candidate else { return }
+        GeneratorPreview.play(candidate, bars: bars, session: session)
     }
 
     // MARK: Actions

@@ -23,22 +23,21 @@ struct ContinueIdeaView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(verbatim: String(format: NSLocalizedString("New parts go after bar %d. Your song stays as it is.", comment: "Continue"), songBars))
-                        .font(.subheadline).accessibilityIdentifier("continue.scope")
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
+                    AIScopeLine(text: String(format: NSLocalizedString("New parts go after bar %d. Your song stays as it is.", comment: "Continue"), songBars))
+                        .accessibilityIdentifier("continue.scope")
                     if full {
-                        Text("The song already has 64 bars.").font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("continue.full")
+                        LuzNotice(kind: .caution, text: "The song already has 64 bars.").accessibilityIdentifier("continue.full")
                     }
                     StudioSegments(title: "How long", selection: $length, options: [(.onePart, "+1 part"), (.verseChorus, "Verse and chorus"), (.fullSong, "Full song")],
                                    identifier: "continue.length")
                     motifToggle
-                    GeneratorRunButtons(makeTitle: "Continue", prefix: "continue", disabled: full, working: request.isWorking,
-                                        offline: { run(claude: false) }, claude: { run(claude: true) })
-                    AIResultPanel(session: session, request: request, offline: { run(claude: false) }, apply: apply)
-                    if request.phase == .ready, lastResult != nil { listenNew }
-                    Text("Nothing changes until you apply. One Undo brings it back.").font(.caption).foregroundStyle(Color.muted)
+                    AIRunControls(request: request, prefix: "continue", makeTitle: "Continue", makeSymbol: "arrow.right.to.line", claudeProfile: ContinueTask.profile,
+                                  disabled: full, hidesMakeWithPreview: true, make: { run(claude: false) }, claude: { run(claude: true) })
+                    AIResultPanel(session: session, request: request, offline: { run(claude: false) }, apply: apply, listen: listen)
+                    AIUndoNote()
                 }
-                .padding(16)
+                .padding(StudioMetrics.standard)
             }
             .background(Color.ink)
             .navigationTitle("Continue the idea").navigationBarTitleDisplayMode(.inline)
@@ -56,22 +55,14 @@ struct ContinueIdeaView: View {
     }
 
     private var motifToggle: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Toggle("Grow the melody from my first bars", isOn: $keepMotifs).tint(.mint).frame(minHeight: 44)
+        VStack(alignment: .leading, spacing: StudioMetrics.micro) {
+            Toggle("Grow the melody from my first bars", isOn: $keepMotifs).tint(.mint).frame(minHeight: StudioMetrics.hitTarget)
                 .disabled(!hasMelody).accessibilityIdentifier("continue.motifs")
             if !hasMelody {
                 Text("There is no melody yet: the new parts get chords and a backing.").font(.caption).foregroundStyle(Color.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
-    }
-
-    private var listenNew: some View {
-        Button { listenToNewParts() } label: {
-            Label(session.harmonyPreview ? "Stop" : "Play the new parts", systemImage: session.harmonyPreview ? "stop.fill" : "play.circle")
-                .frame(maxWidth: .infinity, minHeight: 44)
-        }
-        .buttonStyle(StudioQuietButtonStyle())
-        .accessibilityIdentifier("continue.listen")
     }
 
     // MARK: Actions
@@ -83,7 +74,7 @@ struct ContinueIdeaView: View {
         let input = ContinueTask.Input(project: session.project, length: length, keepMotifs: keepMotifs && hasMelody, melodyTrackID: session.noteTrackID,
                                        language: ClaudeRunner.language, variation: 0, styleMemory: StyleMemoryStore.shared.summaryForRequests)
         let title = NSLocalizedString("Continue the idea", comment: "Continue")
-        request.start {
+        request.start(onDevice: !claude) {
             var current = input
             current.variation = request.variation
             let outcome = try await Self.outcome(current, claude: claude)
@@ -101,7 +92,8 @@ struct ContinueIdeaView: View {
         return outcome
     }
 
-    private func listenToNewParts() {
+    /// Listen plays the new parts only (the song before them is unchanged).
+    private func listen(_ variant: AIVariant) {
         guard let result = lastResult else { return }
         let last = result.project.length / barTicks - 1
         guard last >= result.firstBar else { return }

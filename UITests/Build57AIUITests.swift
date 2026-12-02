@@ -200,7 +200,7 @@ final class Build57AIUITests: XCTestCase {
         sheetReveal(claude, anchor: "continue.scope", in: app)
         claude.tap()
         XCTAssertTrue(eventually { self.text(self.any(app, "ai.explanation")).contains("Fixture") })
-        XCTAssertTrue(app.buttons["continue.listen"].exists, "The new parts can be heard first")
+        XCTAssertTrue(app.buttons["ai.listen"].exists, "The new parts can be heard first")
         shoot("57ai-continue")
         sheetReveal(apply, anchor: "continue.scope", in: app)
         apply.tap()

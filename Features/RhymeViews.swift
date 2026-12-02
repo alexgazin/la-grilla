@@ -76,14 +76,14 @@ struct RhymeHelperView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                     if stanzas.count > 1 { stanzaPicker }
                     if current.isEmpty { Text("Write a few lines first.").font(.callout).foregroundStyle(Color.muted) }
                     lineList
                     wordField
                     localRhymes
                     claudeSection
-                }.padding(18)
+                }.padding(StudioMetrics.standard)
             }
             .background(Color.ink)
             .navigationTitle("Rhymes").navigationBarTitleDisplayMode(.inline)
@@ -98,12 +98,10 @@ struct RhymeHelperView: View {
     }
 
     private var stanzaPicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(stanzas.indices, id: \.self) { index in
-                    WordsChip(verbatim: String(format: NSLocalizedString("Stanza %d", comment: "Rhymes"), index + 1), selected: index == stanza, identifier: "rhyme.stanza.\(index)") {
-                        stanza = index; result = nil; pickDefault()
-                    }
+        ChipFlow {
+            ForEach(stanzas.indices, id: \.self) { index in
+                WordsChip(verbatim: String(format: NSLocalizedString("Stanza %d", comment: "Rhymes"), index + 1), selected: index == stanza, identifier: "rhyme.stanza.\(index)") {
+                    stanza = index; result = nil; pickDefault()
                 }
             }
         }
@@ -136,10 +134,10 @@ struct RhymeHelperView: View {
     }
 
     private var wordField: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
             SmallHeading(text: "Rhyme with")
             TextField("a word", text: $word).textInputAutocapitalization(.never).autocorrectionDisabled()
-                .padding(10).frame(minHeight: 44).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
+                .padding(StudioMetrics.compact).frame(minHeight: StudioMetrics.hitTarget).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
                 .onChange(of: word) { _, _ in result = nil }
                 .accessibilityIdentifier("rhyme.word")
         }
@@ -147,52 +145,48 @@ struct RhymeHelperView: View {
 
     @ViewBuilder private var localRhymes: some View {
         let words = RhymeCheck.offlineRhymes(for: word)
-        VStack(alignment: .leading, spacing: 6) {
-            Text(verbatim: String(format: NSLocalizedString("Rhymes for “%@”", comment: "Rhymes"), word)).font(.footnote.weight(.semibold))
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            SmallHeading(verbatim: String(format: NSLocalizedString("Rhymes for “%@”", comment: "Rhymes"), word))
             if words.isEmpty {
                 Text("No rhymes for this word on this iPhone.").font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("rhyme.none")
             } else {
                 rhymeChips(words, prefix: "rhyme.word")
+                Text(verbatim: AICost.free).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
             }
         }
     }
 
     private func rhymeChips(_ words: [String], prefix: String) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(Array(words.enumerated()), id: \.offset) { index, candidate in
-                    WordsChip(verbatim: candidate, identifier: "\(prefix).\(index)") { use(word: candidate) }
-                }
+        ChipFlow {
+            ForEach(Array(words.enumerated()), id: \.offset) { index, candidate in
+                WordsChip(verbatim: candidate, identifier: "\(prefix).\(index)") { use(word: candidate) }
             }
         }
     }
 
     @ViewBuilder private var claudeSection: some View {
-        if request.phase == .idle || request.phase == .ready {
-            Button { askClaude() } label: { Label("More with Claude", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).disabled(word.isEmpty || current.isEmpty)
-                .accessibilityIdentifier("rhyme.claude")
-            Text("Claude gets only this stanza and the word.").font(.caption).foregroundStyle(Color.muted)
-        }
+        AIRunControls(request: request, prefix: "rhyme", claudeTitle: "More with Claude", claudeProfile: RhymeTask.profile,
+                      claudeNote: "Claude gets only this stanza and the word.", disabled: word.isEmpty || current.isEmpty, claude: { askClaude() })
         WordsStatusCard(request: request, offline: nil)
         if let result, request.phase == .ready { claudeResult(result) }
     }
 
     private func claudeResult(_ result: RhymeResult) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: StudioMetrics.compact) {
             if !result.words.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
-                        ForEach(Array(result.words.enumerated()), id: \.offset) { index, item in
-                            WordsChip(verbatim: item.matches ? item.word : item.word + " ≈", identifier: "rhyme.claude.word.\(index)") { use(word: item.word) }
-                        }
+                ChipFlow {
+                    ForEach(Array(result.words.enumerated()), id: \.offset) { index, item in
+                        WordsChip(verbatim: item.matches ? item.word : item.word + " ≈", identifier: "rhyme.claude.word.\(index)") { use(word: item.word) }
                     }
                 }
             }
             ForEach(Array(result.lines.enumerated()), id: \.offset) { index, suggestion in suggestionRow(suggestion, index: index) }
             WordsRepairs(repairs: repairs)
             WordsCostLine(text: cost)
-        }.padding(12).modifier(StudioSurface())
+        }
+        .padding(StudioMetrics.compact)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(StudioSurface())
     }
 
     private func suggestionRow(_ suggestion: RhymeResult.Line, index: Int) -> some View {

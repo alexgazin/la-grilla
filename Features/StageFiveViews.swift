@@ -46,6 +46,8 @@ struct ChordImportView: View {
     @State private var claudeReading: PhotoReading?
     @State private var request = AIRequest()
     @State private var settings = ClaudeSettings.load()
+    /// What reading a photo with Claude costs (nil when Claude isn't connected).
+    @State private var claudeCost: String?
 
     /// The text's parts ("[Verse]" lines split it), parsed live as the text changes.
     private var parsedSections: [ChordSheetImport.ParsedSection] {
@@ -85,13 +87,14 @@ struct ChordImportView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                     StudioSegments(title: "Take chords from", selection: $mode, options: [(.song, "A song"), (.text, "Text or photo")], identifier: "chords.mode")
                     if mode == .song { songPanel } else { textPanel }
-                    if let error { Text(LocalizedStringKey(error)).font(.callout).foregroundStyle(Color.record) }
+                    if let error { Text(LocalizedStringKey(error)).font(.callout).foregroundStyle(Color.record).fixedSize(horizontal: false, vertical: true) }
                     if !bars.isEmpty {
                         if mode == .song {
-                            Text(verbatim: String(format: NSLocalizedString("%lld bars of chords · they replace the chords of “%@”", comment: "Chord import"), bars.count, session.section.name)).font(.caption).foregroundStyle(Color.muted)
+                            Text(verbatim: String(format: NSLocalizedString("%d bars of chords replace the chords of “%@”.", comment: "Chord import"), bars.count, session.section.name))
+                                .font(.caption).foregroundStyle(Color.muted)
                             barChips(bars).accessibilityIdentifier("chords.preview")
                         } else {
                             textPreview
@@ -99,11 +102,11 @@ struct ChordImportView: View {
                         AuditionBar(screen: "chords", source: $source, sources: [(.current, "As it is"), (.imported, "With these chords")],
                                     playing: session.harmonyPreview, enabled: candidate() != nil,
                                     caption: "Nothing changes until you apply the chords.", play: play, stop: { session.endHarmonyPreview() })
-                        Button { apply() } label: { Text("Apply chords").frame(maxWidth: .infinity, minHeight: 48) }
+                        Button { apply() } label: { Label("Apply chords", systemImage: "checkmark") }
                             .buttonStyle(StudioActionStyle()).disabled(candidate() == nil || session.recording || session.armed)
                             .accessibilityIdentifier("chords.apply")
                     }
-                }.padding(18)
+                }.padding(StudioMetrics.standard)
             }
             .background(Color.ink)
             .navigationTitle("Chords from…").navigationBarTitleDisplayMode(.inline)
@@ -120,13 +123,12 @@ struct ChordImportView: View {
         .onChange(of: claudePhoto) { _, item in if let item { Task { await readWithClaude(item) } } }
     }
 
+    /// One chip per bar, wrapping like a chart, so every bar is in view.
     private func barChips(_ bars: [[Chord]]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 4) {
-                ForEach(Array(bars.prefix(32).enumerated()), id: \.offset) { _, bar in
-                    Text(verbatim: bar.map(\.symbol).joined(separator: " ")).font(.caption.monospaced())
-                        .padding(.horizontal, 8).padding(.vertical, 6).background(Color.raised, in: Capsule())
-                }
+        ChipFlow(spacing: StudioMetrics.micro) {
+            ForEach(Array(bars.prefix(32).enumerated()), id: \.offset) { _, bar in
+                Text(verbatim: bar.map(\.symbol).joined(separator: " ")).font(.caption.monospaced())
+                    .padding(.horizontal, StudioMetrics.tight).padding(.vertical, 6).background(Color.raised, in: Capsule())
             }
         }
     }
@@ -176,12 +178,13 @@ struct ChordImportView: View {
                 HStack { if analysing { ProgressView() }; Label("Choose a song", systemImage: "music.note") }.frame(maxWidth: .infinity, minHeight: 48)
             }.buttonStyle(StudioActionStyle(color: .mint, prominent: recognised.isEmpty)).disabled(analysing).accessibilityIdentifier("chords.song")
             if let tempo {
-                Toggle(isOn: $useTempo) { Text(verbatim: String(format: NSLocalizedString("Use the song’s tempo: %lld BPM", comment: "Chord import"), Int(tempo.rounded()))) }
-                    .frame(minHeight: 44).accessibilityIdentifier("chords.tempo")
-                HStack {
-                    Button("Half") { self.tempo = max(40, tempo / 2) }.frame(minHeight: 44)
-                    Button("Double") { self.tempo = min(240, tempo * 2) }.frame(minHeight: 44)
-                }.font(.caption)
+                Toggle(isOn: $useTempo) {
+                    Text(verbatim: String(format: NSLocalizedString("Use the song’s tempo: %d BPM", comment: "Chord import"), Int(tempo.rounded())))
+                }.tint(.mint).frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("chords.tempo")
+                HStack(spacing: StudioMetrics.standard) {
+                    Button("Half") { self.tempo = max(40, tempo / 2) }.frame(minHeight: StudioMetrics.hitTarget)
+                    Button("Double") { self.tempo = min(240, tempo * 2) }.frame(minHeight: StudioMetrics.hitTarget)
+                }.font(StudioTypography.action)
             }
         }
     }
@@ -189,60 +192,61 @@ struct ChordImportView: View {
     private var textPanel: some View {
         // Older SDKs run the picker's label outside the main actor: read state first.
         let busy = reading
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: StudioMetrics.compact) {
             Text("Paste chords or a songbook page, or take them from a photo. Chord lines are found among the lyrics; | marks bars, |: :| and x2 repeat.")
                 .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
             TextEditor(text: $text).font(.body.monospaced()).frame(minHeight: 140).scrollContentBackground(.hidden)
-                .padding(8).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
+                .padding(StudioMetrics.tight).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
                 .accessibilityIdentifier("chords.text")
-            PhotosPicker(selection: $photo, matching: .images) {
-                HStack { if busy { ProgressView() }; Label("Read chords from a photo", systemImage: "camera.viewfinder") }.frame(maxWidth: .infinity, minHeight: 48)
-            }.buttonStyle(StudioActionStyle(color: .mint, prominent: false)).disabled(busy).accessibilityIdentifier("chords.photo")
-            claudeControl
-            if request.phase == .working || claudeFailed {
+            if !request.isWorking && !request.isFailed {
+                VStack(spacing: StudioMetrics.micro) {
+                    PhotosPicker(selection: $photo, matching: .images) {
+                        HStack { if busy { ProgressView() }; Label("Read chords from a photo", systemImage: "camera.viewfinder") }
+                    }.buttonStyle(StudioActionStyle(prominent: false)).disabled(busy).accessibilityIdentifier("chords.photo")
+                    AICostCaption(text: AICost.free)
+                }
+                claudeControl
+            }
+            if request.isWorking || request.isFailed {
                 AIResultPanel(session: session, request: request, offline: { readOffline() }, apply: { _ in false })
             }
             if request.phase == .ready, let claudeReading { readingCard(claudeReading) }
         }
     }
 
-    private var claudeFailed: Bool { if case .failed = request.phase { return true }; return false }
-
-    /// "Read with Claude": the photo already picked, or a new one.
-    @ViewBuilder private var claudeControl: some View {
-        let working = request.isWorking
-        if let data = photoData {
-            Button { readWithClaude(data) } label: {
-                Label("Read with Claude", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 48)
-            }.buttonStyle(StudioActionStyle(color: .mint, prominent: false)).disabled(working).accessibilityIdentifier("chords.photo.claude")
-        } else {
-            PhotosPicker(selection: $claudePhoto, matching: .images) {
-                Label("Read with Claude", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 48)
-            }.buttonStyle(StudioActionStyle(color: .mint, prominent: false)).disabled(working).accessibilityIdentifier("chords.photo.claude")
+    /// "Read with Claude": the photo already picked, or a new one, with its price.
+    private var claudeControl: some View {
+        VStack(spacing: StudioMetrics.micro) {
+            if let data = photoData {
+                Button { readWithClaude(data) } label: { Label("Read with Claude", systemImage: "sparkles") }
+                    .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("chords.photo.claude")
+            } else {
+                PhotosPicker(selection: $claudePhoto, matching: .images) { Label("Read with Claude", systemImage: "sparkles") }
+                    .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("chords.photo.claude")
+            }
+            AICostCaption(text: claudeCost ?? NSLocalizedString("Connect Claude: add your key or the server", comment: "AI cost"),
+                          note: "Claude reads handwriting and messy pages. The photo is sent without its location or camera details.")
         }
-        Text("Claude reads handwriting and messy pages. The photo is sent without its location or camera details.")
-            .font(.caption2).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+        .onAppear { claudeCost = AICost.estimate(ChordPhotoTask.profile) }
     }
 
     private func readingCard(_ reading: PhotoReading) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
             Label(LocalizedStringKey(confidenceTitle(reading.confidence)), systemImage: "sparkles").font(.caption.weight(.semibold)).foregroundStyle(Color.mint)
             if !reading.title.isEmpty { Text(verbatim: reading.title).font(.subheadline.weight(.semibold)) }
             if !reading.unreadable.isEmpty {
-                Text(verbatim: String(format: NSLocalizedString("Ignored: %@", comment: "Chord import"), reading.unreadable.map { "“" + $0 + "”" }.joined(separator: ", ")))
-                    .font(.caption).foregroundStyle(Color.muted)
+                Text(verbatim: String(format: NSLocalizedString("Ignored: %@", comment: "Chord import"), reading.unreadable.map { item in "“" + item + "”" }.joined(separator: ", ")))
+                    .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
             }
             if let preview = request.preview {
-                if !preview.repairs.isEmpty {
-                    DisclosureGroup(String(format: NSLocalizedString("%d corrections to the answer", comment: "AI composer"), preview.repairs.count)) {
-                        ForEach(preview.repairs, id: \.self) { Text(verbatim: $0).font(.caption) }
-                    }.font(.caption).accessibilityIdentifier("ai.repairs")
-                }
-                Text(verbatim: preview.costLine).font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
+                WordsRepairs(repairs: preview.repairs)
+                WordsCostLine(text: preview.costLine)
             }
-            Text("The text above stays editable; the chords follow it.").font(.caption2).foregroundStyle(Color.muted)
+            Text("The text above stays editable; the chords follow it.").font(.caption).foregroundStyle(Color.muted)
         }
-        .padding(12).modifier(StudioSurface())
+        .padding(StudioMetrics.compact)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(StudioSurface())
         .accessibilityElement(children: .contain).accessibilityIdentifier("chords.reading")
     }
 

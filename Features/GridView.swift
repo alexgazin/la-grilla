@@ -588,6 +588,28 @@ struct GridView: View {
         pendingClipInspector=ClipEditorSelection(trackID:track.id,clipID:created.id)
         showClipList=false
     }
+    /// 57 · Create · Understand · Learn: the AI and learning tools, the same in the compact and the large-type menu.
+    @ViewBuilder private var aiToolMenus: some View {
+        Menu("Create", systemImage: "sparkles") {
+            Button("Write in the scale", systemImage: "music.quarternote.3") { session.openGenerator(.melodyWriter) }.accessibilityIdentifier("tools.melody")
+            Button("Backing under my phrase", systemImage: "waveform.and.mic") { session.openGenerator(.phraseBacking) }.accessibilityIdentifier("tools.phrase")
+            Button("New versions of this part", systemImage: "square.stack.3d.up") { session.presentEditor(.partVariants) }.accessibilityIdentifier("tools.variants")
+            Button("Continue the idea", systemImage: "arrow.right.to.line") { session.presentEditor(.continueIdea) }.accessibilityIdentifier("tools.continue")
+            Button("Chords from a song or photo", systemImage: "camera.viewfinder") { session.presentEditor(.chordImport) }.accessibilityIdentifier("tools.chord-photo")
+            Button("Song form from lyrics", systemImage: "text.append") { session.presentEditor(.lyricsForm) }.accessibilityIdentifier("tools.lyrics-form")
+        }.accessibilityIdentifier("tools.create")
+        Menu("Understand", systemImage: "text.book.closed") {
+            Button("Explain my song", systemImage: "text.book.closed") { session.presentEditor(.explainSong) }.accessibilityIdentifier("tools.explain")
+            Button("Arrangement doctor", systemImage: "stethoscope") { session.presentEditor(.doctor) }.accessibilityIdentifier("tools.doctor")
+            Button("Mix in words", systemImage: "text.bubble") { session.presentEditor(.mixWords) }.accessibilityIdentifier("tools.mix-words")
+        }.accessibilityIdentifier("tools.understand")
+        Menu("Learn", systemImage: "graduationcap") {
+            Button("Rhythm trainer", systemImage: "metronome") { session.presentEditor(.rhythmTrainer) }.accessibilityIdentifier("tools.trainer")
+            Button("Harmony teacher", systemImage: "person.fill.questionmark") { session.presentEditor(.teacher) }.accessibilityIdentifier("tools.teacher")
+            // 54: lessons with exercises checked on your song, and assignments for students.
+            Button("Harmony course", systemImage: "book.closed") { session.presentEditor(.course) }.accessibilityIdentifier("course.open")
+        }.accessibilityIdentifier("tools.learn")
+    }
     @ViewBuilder private var tools:some View {
         if dynamicType.isAccessibilitySize {
             Menu("Studio tools"){
@@ -597,8 +619,12 @@ struct GridView: View {
                     Button("+ Add root bass") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
                 }
                 Button("Harmony lab"){session.presentEditor(.harmony)};Button("Piano roll"){session.openNotes()};Button("Assistant"){session.presentEditor(.assistant)};Button("Voice to MIDI"){session.presentEditor(.voice)};Button("Perform"){session.sheet = .perform};Button("MIDI devices"){session.presentEditor(.midiDevices)}
-                Button("Harmony course"){session.presentEditor(.course)}
-                Button("Write in the scale"){session.openGenerator(.melodyWriter)};Button("Rhythm trainer"){session.presentEditor(.rhythmTrainer)};Button("Harmony teacher"){session.presentEditor(.teacher)};Button("Band sheet"){session.presentEditor(.bandSheet)}
+                // 57: the same AI tools as the compact menu, so large type misses none of them.
+                Button("Restyle"){session.presentEditor(.restyle)}.accessibilityIdentifier("tools.restyle")
+                Button("Add transitions"){session.run(.transitions)}.accessibilityIdentifier("tools.transitions")
+                Button("Scale or handpan"){session.presentEditor(.scalePicker)}.accessibilityIdentifier("tools.scale")
+                aiToolMenus
+                Button("Band sheet"){session.presentEditor(.bandSheet)}
                 Divider()
                 Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
             }.font(.headline).frame(maxWidth:.infinity,minHeight:44).modifier(StudioSurface())
@@ -614,24 +640,8 @@ struct GridView: View {
                     Button("Restyle", systemImage:"paintpalette") { session.presentEditor(.restyle) }.accessibilityIdentifier("tools.restyle")
                     Button("Add transitions", systemImage:"diamond.fill") { session.run(.transitions) }.accessibilityIdentifier("tools.transitions")
                     Button("Scale or handpan", systemImage:"circle.hexagongrid") { session.presentEditor(.scalePicker) }.accessibilityIdentifier("tools.scale")
-                    // 57: generators (on this iPhone, finer with Claude) and learning.
-                    Menu("Create", systemImage:"sparkles") {
-                        Button("Write in the scale", systemImage:"music.quarternote.3") { session.openGenerator(.melodyWriter) }.accessibilityIdentifier("tools.melody")
-                        Button("Backing under my phrase", systemImage:"waveform.and.mic") { session.openGenerator(.phraseBacking) }.accessibilityIdentifier("tools.phrase")
-                        Button("New versions of this part", systemImage:"square.stack.3d.up") { session.presentEditor(.partVariants) }.accessibilityIdentifier("tools.variants")
-                        Button("Continue the idea", systemImage:"arrow.right.to.line") { session.presentEditor(.continueIdea) }.accessibilityIdentifier("tools.continue")
-                        Button("Chords from a song or photo", systemImage:"camera.viewfinder") { session.presentEditor(.chordImport) }.accessibilityIdentifier("tools.chord-photo")
-                        Button("Song form from lyrics", systemImage:"text.append") { session.presentEditor(.lyricsForm) }.accessibilityIdentifier("tools.lyrics-form")
-                    }.accessibilityIdentifier("tools.create")
-                    Menu("Understand", systemImage:"text.book.closed") {
-                        Button("Explain my song", systemImage:"text.book.closed") { session.presentEditor(.explainSong) }.accessibilityIdentifier("tools.explain")
-                        Button("Arrangement doctor", systemImage:"stethoscope") { session.presentEditor(.doctor) }.accessibilityIdentifier("tools.doctor")
-                        Button("Mix in words", systemImage:"text.bubble") { session.presentEditor(.mixWords) }.accessibilityIdentifier("tools.mix-words")
-                    }.accessibilityIdentifier("tools.understand")
-                    Menu("Learn", systemImage:"graduationcap") {
-                        Button("Rhythm trainer", systemImage:"metronome") { session.presentEditor(.rhythmTrainer) }.accessibilityIdentifier("tools.trainer")
-                        Button("Harmony teacher", systemImage:"person.fill.questionmark") { session.presentEditor(.teacher) }.accessibilityIdentifier("tools.teacher")
-                    }.accessibilityIdentifier("tools.learn")
+                    // 57: generators (on this iPhone, finer with Claude), understanding and learning.
+                    aiToolMenus
                     Button("Band sheet", systemImage:"doc.richtext") { session.presentEditor(.bandSheet) }.accessibilityIdentifier("tools.bandsheet")
                     if !showsRootBassLane {
                         Button("+ Add root bass", systemImage:"waveform") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
@@ -641,8 +651,6 @@ struct GridView: View {
                     Button("Record audio",systemImage:"mic.circle"){session.presentEditor(.audioTracks)}.accessibilityIdentifier("audio.open")
                     Button("Perform",systemImage:"waveform.path"){session.finishTake();session.sheet = .perform}.accessibilityIdentifier("perform.open")
                     Button("MIDI devices",systemImage:"pianokeys"){session.presentEditor(.midiDevices)}.accessibilityIdentifier("midi.open")
-                    // 54: lessons with exercises checked on your song, and assignments for students.
-                    Button("Harmony course",systemImage:"graduationcap"){session.presentEditor(.course)}.accessibilityIdentifier("course.open")
                     Divider()
                     Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
                 }label:{Image(systemName:"ellipsis.circle").frame(width:44,height:44)}.accessibilityLabel("More studio tools").accessibilityIdentifier("tools.more")
@@ -920,6 +928,13 @@ struct GridView: View {
                 .font(.system(.caption,design:.monospaced,weight:.semibold)).foregroundStyle(Color.mint).accessibilityIdentifier("grid.selection")
             ScrollView(.horizontal,showsIndicators:false){
                 HStack(spacing:4){
+                    // 57: the AI actions come first (Change… · Continue at the end · Variants · Melody), then editing.
+                    selectionButton("Change…",symbol:"text.bubble",id:"grid.selection.words"){session.barEditBars=selected;session.presentEditor(.barEdit)}
+                    if selected.upperBound+1>=session.project.sections.map({($0.start+$0.length)/barTicks}).max() ?? 0 {
+                        selectionButton("Continue",symbol:"arrow.right.to.line",id:"grid.selection.continue"){session.presentEditor(.continueIdea)}
+                    }
+                    selectionButton("Variants",symbol:"square.stack.3d.up",id:"grid.selection.variants"){if let part=selectionPart(selected){session.select(part.section);session.presentEditor(.partVariants)}}
+                    selectionButton("Melody",symbol:"music.quarternote.3",id:"grid.selection.melody"){session.openGenerator(.melodyWriter,bars:selected)}
                     selectionButton("Chords",symbol:"pianokeys",id:"grid.selection.chords"){if let part=selectionPart(selected){session.openBacking(part.section.id,page:.chords,bars:part.bars)}}
                     selectionButton("Rhythm",symbol:"metronome",id:"grid.selection.rhythm"){if let part=selectionPart(selected){session.openBacking(part.section.id,page:.rhythm,bars:part.bars)}}
                     Menu{
@@ -928,13 +943,6 @@ struct GridView: View {
                         .accessibilityIdentifier("grid.selection.repeat")
                     if let part=selectionPart(selected),part.bars.lowerBound>0 {
                         selectionButton("Split part",symbol:"scissors",id:"grid.selection.split"){splitPart(part.section,atBar:part.bars.lowerBound)}
-                    }
-                    // 57: write a melody on these bars, new versions of the part, continue after the last bar.
-                    selectionButton("Change…",symbol:"text.bubble",id:"grid.selection.words"){session.barEditBars=selected;session.presentEditor(.barEdit)}
-                    selectionButton("Melody",symbol:"music.quarternote.3",id:"grid.selection.melody"){session.openGenerator(.melodyWriter,bars:selected)}
-                    selectionButton("Variants",symbol:"square.stack.3d.up",id:"grid.selection.variants"){if let part=selectionPart(selected){session.select(part.section);session.presentEditor(.partVariants)}}
-                    if selected.upperBound+1>=session.project.sections.map({($0.start+$0.length)/barTicks}).max() ?? 0 {
-                        selectionButton("Continue",symbol:"arrow.right.to.line",id:"grid.selection.continue"){session.presentEditor(.continueIdea)}
                     }
                     selectionButton("Export",symbol:"square.and.arrow.up",id:"grid.selection.export"){session.exportBarsPreset=selected;session.exportTake=nil;session.presentEditor(.export)}
                 }

@@ -16,11 +16,12 @@ struct DoctorPanel: View {
     @State private var request = AIRequest()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: StudioMetrics.compact) {
+            source
             if !energy.isEmpty { DoctorEnergyCurve(levels: energy, names: session.project.sections.map(\.name)) }
-            if !verdict.isEmpty { Text(verbatim: verdict).font(.callout.weight(.semibold)).accessibilityIdentifier("doctor.verdict") }
+            if !verdict.isEmpty { Text(verbatim: verdict).font(.callout.weight(.semibold)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("doctor.verdict") }
             if findings.isEmpty {
-                Label("Nothing stands out. Nice.", systemImage: "checkmark.seal").font(.callout).foregroundStyle(Color.mint).padding(.vertical, 12)
+                Label("Nothing stands out. Nice.", systemImage: "checkmark.seal").font(.callout).foregroundStyle(Color.mint).padding(.vertical, StudioMetrics.compact)
                     .accessibilityIdentifier("doctor.clean")
             }
             ForEach(Array(findings.enumerated()), id: \.element.id) { index, finding in
@@ -28,20 +29,33 @@ struct DoctorPanel: View {
             }
             if !selectedActions.isEmpty {
                 Button { applySelected() } label: {
-                    Label(String(format: NSLocalizedString("Apply %d selected", comment: "Song check"), selected.count), systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44)
+                    Label(String(format: NSLocalizedString("Apply %d selected", comment: "Song check"), selected.count), systemImage: "checkmark")
                 }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("doctor.apply")
             }
-            if fromClaude { WordsRepairs(repairs: repairs); WordsCostLine(text: cost) }
-            WordsStatusCard(request: request, offline: { request.cancel(); refresh(force: true) })
-            if request.phase != .working {
-                Button { askClaude() } label: { Label(fromClaude ? "Rules on this iPhone" : "Second opinion (Claude)", systemImage: fromClaude ? "iphone" : "sparkles").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("doctor.claude")
-            }
+            if !fromClaude { WordsCostLine(text: AICost.free) }
         }
         .aiConsent(request)
         .onAppear { refresh(force: false) }
         .onChange(of: session.project.revision) { _, _ in if !fromClaude { refresh(force: false) } else { selected = [] } }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
+    }
+
+    /// Who checked the song and at what cost: the rules on this iPhone (with Claude's second
+    /// opinion a tap away), or Claude (with another answer, or back to the rules).
+    @ViewBuilder private var source: some View {
+        if fromClaude {
+            // While Claude works again (or failed), the status card below has the way out.
+            if !request.isWorking && !request.isFailed {
+                VStack(alignment: .leading, spacing: StudioMetrics.micro) {
+                    AIAgainRow(again: { request.retry(newVariation: true) }, offline: { request.reset(); refresh(force: true) })
+                    WordsRepairs(repairs: repairs)
+                    WordsCostLine(text: cost)
+                }
+            }
+        } else {
+            AIRunControls(request: request, prefix: "doctor", claudeTitle: "Second opinion (Claude)", claudeProfile: DoctorTask.profile, claude: { askClaude() })
+        }
+        WordsStatusCard(request: request, offline: { request.cancel(); refresh(force: true) })
     }
 
     private var selectedActions: [SongAction] {
@@ -104,10 +118,12 @@ struct DoctorEnergyCurve: View {
                 ForEach(Array(levels.enumerated()), id: \.offset) { index, level in
                     VStack(spacing: 3) {
                         RoundedRectangle(cornerRadius: 3).fill(Color.mint.opacity(0.35 + 0.13 * Double(level))).frame(height: CGFloat(8 + level * 9))
-                        Text(verbatim: index < names.count ? names[index] : "").font(.caption2).foregroundStyle(Color.muted).lineLimit(1)
+                        Text(verbatim: index < names.count ? names[index] : "").font(.caption2).foregroundStyle(Color.muted)
+                            .lineLimit(2).multilineTextAlignment(.center)
+                            .frame(minHeight: 28, alignment: .top)
                     }.frame(maxWidth: .infinity)
                 }
-            }.frame(height: 72, alignment: .bottom)
+            }.frame(minHeight: 72, alignment: .bottom)
         }
         .padding(12).modifier(StudioSurface())
         .accessibilityElement(children: .ignore)

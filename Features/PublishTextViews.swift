@@ -31,17 +31,17 @@ struct PublishTextView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
+                    claudeSection
+                    WordsStatusCard(request: request, offline: { request.cancel(); writeHere() })
                     titleSection
                     descriptionSection
                     tagSection
                     WordsRepairs(repairs: repairs)
                     WordsCostLine(text: cost)
-                    copyRow
+                    shareRow
                     saveSection
-                    WordsStatusCard(request: request, offline: { request.cancel(); writeHere() })
-                    if request.phase != .working { claudeSection }
-                }.padding(18)
+                }.padding(StudioMetrics.standard)
             }
             .background(Color.ink)
             .navigationTitle("Words for sharing").navigationBarTitleDisplayMode(.inline)
@@ -55,60 +55,59 @@ struct PublishTextView: View {
     }
 
     private var titleSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SmallHeading(text: "Title")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(Array(titles.enumerated()), id: \.offset) { index, item in
-                        WordsChip(verbatim: item, selected: index == title, identifier: "publish.title.\(index)") { title = index }
-                    }
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            sectionHeading("Title", copy: "Copy title", id: "publish.copy.title") { chosenTitle ?? "" }
+            ChipFlow {
+                ForEach(Array(titles.enumerated()), id: \.offset) { index, item in
+                    WordsChip(verbatim: item, selected: index == title, identifier: "publish.title.\(index)") { title = index }
                 }
             }
         }
     }
 
     private var descriptionSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SmallHeading(text: "Description")
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            sectionHeading("Description", copy: "Copy description", id: "publish.copy.description") { description }
             TextEditor(text: $description).font(.callout).frame(minHeight: 96).scrollContentBackground(.hidden)
-                .padding(8).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
+                .padding(StudioMetrics.tight).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
                 .onChange(of: description) { _, value in if value.count > 500 { description = String(value.prefix(500)) } }
                 .accessibilityIdentifier("publish.description")
         }
     }
 
     private var tagSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SmallHeading(text: "Hashtags")
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(Array(hashtags.enumerated()), id: \.offset) { index, tag in
-                        WordsChip(verbatim: tag, selected: tagsOn.contains(tag), identifier: "publish.tag.\(index)") {
-                            if tagsOn.contains(tag) { tagsOn.remove(tag) } else { tagsOn.insert(tag) }
-                        }
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            sectionHeading("Hashtags", copy: "Copy hashtags", id: "publish.copy.tags") { chosenTags.joined(separator: " ") }
+            ChipFlow {
+                ForEach(Array(hashtags.enumerated()), id: \.offset) { index, tag in
+                    WordsChip(verbatim: tag, selected: tagsOn.contains(tag), identifier: "publish.tag.\(index)") {
+                        if tagsOn.contains(tag) { tagsOn.remove(tag) } else { tagsOn.insert(tag) }
                     }
                 }
             }
         }
     }
 
-    private var copyRow: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                copyButton("Copy title", id: "publish.copy.title") { chosenTitle ?? "" }
-                copyButton("Copy description", id: "publish.copy.description") { description }
-                copyButton("Copy hashtags", id: "publish.copy.tags") { chosenTags.joined(separator: " ") }
-            }
-            HStack(spacing: 8) {
-                Button { copy(shareText) } label: { Label("Copy all", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("publish.copy")
-                if let share {
-                    Button { share(shareText) } label: { Label("Share…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("publish.send")
-                } else {
-                    ShareLink(item: shareText) { Label("Share…", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44) }
-                        .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("publish.send")
-                }
+    /// A section heading with its own Copy button, so each part is copied where it is.
+    private func sectionHeading(_ heading: LocalizedStringKey, copy label: LocalizedStringKey, id: String, text: @escaping () -> String) -> some View {
+        HStack {
+            SmallHeading(text: heading)
+            Spacer(minLength: StudioMetrics.tight)
+            IconButton(symbol: "doc.on.doc", label: label, color: .mint) { copy(text()) }
+                .accessibilityIdentifier(id)
+        }
+    }
+
+    private var shareRow: some View {
+        HStack(spacing: StudioMetrics.tight) {
+            Button { copy(shareText) } label: { Label("Copy all", systemImage: "doc.on.doc") }
+                .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("publish.copy")
+            if let share {
+                Button { share(shareText) } label: { Label("Share…", systemImage: "square.and.arrow.up") }
+                    .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("publish.send")
+            } else {
+                ShareLink(item: shareText) { Label("Share…", systemImage: "square.and.arrow.up") }
+                    .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("publish.send")
             }
             if copied {
                 Label("Copied", systemImage: "checkmark.circle").font(.caption.weight(.semibold)).foregroundStyle(Color.mint)
@@ -117,26 +116,24 @@ struct PublishTextView: View {
         }
     }
 
-    private func copyButton(_ label: LocalizedStringKey, id: String, text: @escaping () -> String) -> some View {
-        Button { copy(text()) } label: { Text(label).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44) }
-            .buttonStyle(StudioQuietButtonStyle()).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
-            .accessibilityIdentifier(id)
-    }
-
     private var saveSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle("Use as song title", isOn: $rename).tint(.mint).frame(minHeight: 44).disabled(chosenTitle == nil).accessibilityIdentifier("publish.rename")
-            Button { save() } label: { Label("Save with the song", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44) }
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            Toggle("Use as song title", isOn: $rename).tint(.mint).frame(minHeight: StudioMetrics.hitTarget)
+                .disabled(chosenTitle == nil).accessibilityIdentifier("publish.rename")
+            Button { save() } label: { Label("Save with the song", systemImage: "checkmark") }
                 .buttonStyle(StudioActionStyle()).accessibilityIdentifier("publish.save")
         }
     }
 
+    /// The request on top: Claude's ideas (with or without the lyrics) over the words made here.
     private var claudeSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if hasLyrics { Toggle("Use the lyrics", isOn: $useLyrics).tint(.mint).frame(minHeight: 44).accessibilityIdentifier("publish.lyrics") }
-            Button { askClaude() } label: { Label("Ideas from Claude", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("publish.claude")
-            Text(LocalizedStringKey(useLyrics && hasLyrics ? "Claude gets the song's style and its lyrics." : "Claude gets the song's style, never its lyrics.")).font(.caption).foregroundStyle(Color.muted)
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            if hasLyrics {
+                Toggle("Use the lyrics", isOn: $useLyrics).tint(.mint).frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("publish.lyrics")
+            }
+            AIRunControls(request: request, prefix: "publish", claudeTitle: "Ideas from Claude", claudeProfile: PublishTask.profile,
+                          claudeNote: LocalizedStringKey(useLyrics && hasLyrics ? "Claude gets the song's style and its lyrics." : "Claude gets the song's style, never its lyrics."),
+                          claude: { askClaude() })
         }
     }
 

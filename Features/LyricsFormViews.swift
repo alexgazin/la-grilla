@@ -18,22 +18,26 @@ struct LyricsFormView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                     Text("Paste the lyrics, with an empty line between verses.").font(.caption).foregroundStyle(Color.muted)
-                    TextEditor(text: $text).font(.body).frame(minHeight: 160).scrollContentBackground(.hidden)
-                        .padding(8).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
+                    TextEditor(text: $text).font(.body).frame(minHeight: request.phase == .ready ? 96 : 160).scrollContentBackground(.hidden)
+                        .padding(StudioMetrics.tight).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
                         .onChange(of: text) { _, value in if value.count > 8000 { text = String(value.prefix(8000)) }; discard() }
                         .accessibilityIdentifier("lyricsform.text")
                     StudioSegments(title: "Parts", selection: $mode, options: [(LyricsForm.Mode.attach, "Attach to my parts"), (LyricsForm.Mode.replace, "Replace form")], identifier: "lyricsform.mode")
                         .onChange(of: mode) { _, _ in discard() }
                     Text(LocalizedStringKey(mode == .attach ? "Your parts and music stay; each part gets its words, and parts without chords get suggested ones." : "The parts are rebuilt from the lyrics: chords and the beat are rewritten. One Undo brings everything back."))
-                        .font(.caption).foregroundStyle(Color.muted)
-                    if request.phase == .idle { buttons }
-                    AIResultPanel(session: session, request: request, offline: { makeOffline() }, apply: { apply($0) })
-                }.padding(18)
+                        .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                    AIRunControls(request: request, prefix: "lyricsform", makeTitle: "Make the song form", makeSymbol: "rectangle.split.3x1",
+                                  claudeTitle: "Form and chords with Claude", claudeProfile: LyricsFormTask.profile,
+                                  claudeNote: "Claude reads the lyrics only after you allow it.", disabled: !hasLyrics, hidesMakeWithPreview: true,
+                                  make: { makeOffline() }, claude: { askClaude() })
+                    AIResultPanel(session: session, request: request, offline: { makeOffline() }, apply: { variant in apply(variant) })
+                    AIUndoNote()
+                }.padding(StudioMetrics.standard)
             }
             .background(Color.ink)
-            .navigationTitle("Form from lyrics").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Song form from lyrics").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("lyricsform.done") } }
         }
         .tint(.mint)
@@ -51,16 +55,6 @@ struct LyricsFormView: View {
         request.reset()
     }
 
-    private var buttons: some View {
-        VStack(spacing: 8) {
-            Button { makeOffline() } label: { Label("Make the song form", systemImage: "rectangle.split.3x1").frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(StudioActionStyle()).disabled(!hasLyrics).accessibilityIdentifier("lyricsform.make")
-            Button { askClaude() } label: { Label("Form and chords with Claude", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).disabled(!hasLyrics).accessibilityIdentifier("lyricsform.claude")
-            Text("Claude reads the lyrics only after you allow it. On this iPhone it's free.").font(.caption).foregroundStyle(Color.muted)
-        }
-    }
-
     private func load() {
         guard !loaded else { return }
         loaded = true
@@ -72,7 +66,7 @@ struct LyricsFormView: View {
 
     private func makeOffline() {
         let input = LyricsFormTask.Input(text: text, project: session.project, mode: mode, language: ClaudeRunner.language)
-        request.start {
+        request.start(onDevice: true) {
             guard let outcome = try ClaudeRunner.offline(LyricsFormTask.self, input: input) else {
                 throw ClaudeComposerError.invalidAnswer(NSLocalizedString("no lyrics", comment: "AI composer"))
             }
@@ -100,7 +94,7 @@ struct LyricsFormView: View {
             if part.repeats { row += " · ↻" }
             return row
         }
-        return AIPreviewModel(title: NSLocalizedString("Form from lyrics", comment: "Lyrics form"), explanation: result.explanation, costLine: cost, repairs: result.repairs,
+        return AIPreviewModel(title: NSLocalizedString("Song form from lyrics", comment: "Lyrics form"), explanation: result.explanation, costLine: cost, repairs: result.repairs,
                               variants: [AIVariant(label: "A", candidate: result.output.project, rows: rows)], baseRevision: base)
     }
 
