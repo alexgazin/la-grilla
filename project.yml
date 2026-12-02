@@ -32,7 +32,7 @@ targets:
       - Features
       - AudioRuntime
       - path: Resources
-        excludes: [FactoryInstruments, Instruments, Acknowledgements, Loops]
+        excludes: [FactoryInstruments, Instruments, Acknowledgements, Loops, Voice]
       - path: Resources/FactoryInstruments
         type: folder
         buildPhase: resources
@@ -49,11 +49,18 @@ targets:
       - path: Resources/Loops
         type: folder
         buildPhase: resources
+      # 60 · Voice 2.0 (group G): the guide singer's English lexicon (CMUdict subset, BSD) and its licence.
+      - path: Resources/Voice
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: MusicDomain
         product: MusicDomain
       - package: MusicDomain
         product: AudioDSP
+      # 60 · Voice 2.0 (group G): our speech recognizer (whisper.cpp, CPU only; no CoreML).
+      - package: MusicDomain
+        product: SpeechDSP
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alexgazin.LaGrilla

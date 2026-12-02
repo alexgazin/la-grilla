@@ -18,7 +18,8 @@ THIRD_PARTY=("$DSP"/ThirdParty/world/src/*.cpp "$DSP/ThirdParty/signalsmith/sign
 for TEST in kernel kernel_allocation_failure performance_control performance_fx midi_hub midi_kernel midi_output midi_layout repeat_freeze mix_snapshot live_snapshot output_timing input_buffer instrument_version sound_palette voice_retirement keyboard_level studio_dynamics note_repeat midi_clock live_arp synth glide pad_layers automation mpe convolution sampler_pitch voice_chain pad_activity audio_tracks render_stress sound_contract sampler_release track_feel velocity_layers \
   sampler_v3 release_samples expression kit_choke note_curves stream stream_underrun pack_decode instrument_contract \
   voice_dsp voice_accuracy voice_live basic_pitch \
-  audio_lanes audio_strip vocal_presets take_file take_stream monitor adt tune_live tune_render harmony_render latency_lab render_load; do
+  audio_lanes audio_strip vocal_presets take_file take_stream monitor adt tune_live tune_render harmony_render latency_lab render_load \
+  singing_synth; do
   SOURCES=("Tests/${TEST}_test.cpp")
   case "$TEST" in
     performance_fx|repeat_freeze) ;;
@@ -29,6 +30,8 @@ for TEST in kernel kernel_allocation_failure performance_control performance_fx 
     # 60: the tune tests link the corpus and the vendored engines too.
     tune_live|tune_render|harmony_render|vocal_presets) SOURCES+=("${KERNEL[@]}" "${THIRD_PARTY[@]}" Packages/MusicDomain/Sources/VoiceCorpus/*.cpp);;
     latency_lab) SOURCES+=("${KERNEL[@]}" Packages/MusicDomain/Sources/VoiceCorpus/*.cpp);;
+    # 60 · Voice 2.0 (group G): the guide singer is standalone DSP.
+    singing_synth) SOURCES+=("$DSP/SingingSynth.cpp");;
     *) SOURCES+=("${KERNEL[@]}");;
   esac
   "$GRILLA_AUDIO_CXX" "${FLAGS[@]}" "${SOURCES[@]}" -o "$GRILLA_AUDIO_TMP/$TEST"

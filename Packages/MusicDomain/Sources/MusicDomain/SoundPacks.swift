@@ -76,11 +76,16 @@ public struct SoundPack: Codable, Equatable, Sendable, Identifiable {
     public let credits: [String]
     public let licences: [String]
     public let instrumentDetails: [PackInstrumentInfo]
+    /// 60 · Voice 2.0 (group G): nil = instruments (as in 59); "model" = one model file (`ModelPacks`).
+    public let kind: String?
+    /// 60: what a model pack holds (engine, file, sha256, languages, licence); nil for instrument packs.
+    public let model: ModelInfo?
 
     public init(id: String, version: Int, titleKey: String? = nil, instruments: [String], downloadBytes: Int64, installBytes: Int64,
                 manifestSha256: String, minAppBuild: Int, title: String? = nil, family: String? = nil, source: String? = nil,
                 license: String? = nil, code: String? = nil, file: String? = nil, url: String? = nil, archiveSha256: String? = nil,
-                titles: [String: String] = [:], credits: [String]? = nil, licences: [String]? = nil, instrumentDetails: [PackInstrumentInfo] = []) {
+                titles: [String: String] = [:], credits: [String]? = nil, licences: [String]? = nil, instrumentDetails: [PackInstrumentInfo] = [],
+                kind: String? = nil, model: ModelInfo? = nil) {
         self.id = id; self.version = version; self.titleKey = titleKey ?? "pack." + id; self.instruments = instruments
         self.downloadBytes = downloadBytes; self.installBytes = installBytes; self.manifestSha256 = manifestSha256; self.minAppBuild = minAppBuild
         var names = titles
@@ -90,11 +95,12 @@ public struct SoundPack: Codable, Equatable, Sendable, Identifiable {
         self.credits = credits ?? source.map { [$0] } ?? []
         self.licences = licences ?? license.map { [$0] } ?? []
         self.instrumentDetails = instrumentDetails
+        self.kind = kind; self.model = model
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, version, titleKey, instruments, downloadBytes, bytes, installBytes, manifestSha256, minAppBuild, title, family, code, file, url
-        case sha256, credits, licences
+        case sha256, credits, licences, kind, model
     }
 
     public init(from decoder: Decoder) throws {
@@ -113,7 +119,8 @@ public struct SoundPack: Codable, Equatable, Sendable, Identifiable {
                   code: try c.decodeIfPresent(String.self, forKey: .code), file: try c.decodeIfPresent(String.self, forKey: .file),
                   url: try c.decodeIfPresent(String.self, forKey: .url), archiveSha256: try c.decodeIfPresent(String.self, forKey: .sha256),
                   titles: titles, credits: try c.decodeIfPresent([String].self, forKey: .credits),
-                  licences: try c.decodeIfPresent([String].self, forKey: .licences), instrumentDetails: details ?? [])
+                  licences: try c.decodeIfPresent([String].self, forKey: .licences), instrumentDetails: details ?? [],
+                  kind: try c.decodeIfPresent(String.self, forKey: .kind), model: try c.decodeIfPresent(ModelInfo.self, forKey: .model))
     }
 
     /// Group B's keys (`bytes`, `sha256`, `title {en, ru}`, instrument objects).
@@ -133,6 +140,8 @@ public struct SoundPack: Codable, Equatable, Sendable, Identifiable {
         if instrumentDetails.isEmpty { try c.encode(instruments, forKey: .instruments) } else { try c.encode(instrumentDetails, forKey: .instruments) }
         try c.encode(licences, forKey: .licences)
         try c.encode(credits, forKey: .credits)
+        try c.encodeIfPresent(kind, forKey: .kind)
+        try c.encodeIfPresent(model, forKey: .model)
         try c.encodeIfPresent(family, forKey: .family)
         if titleKey != "pack." + id { try c.encode(titleKey, forKey: .titleKey) }
     }

@@ -1,0 +1,7 @@
+# file	language	expected (normalised)	voice
+ru-stop.wav	ru	стоп	ru_RU-denis-medium (CC0), Piper, speed 0.95
+ru-tempo-90.wav	ru	темп 90	ru_RU-dmitri-medium (CC0), Piper, speed 0.95
+ru-louder-drums.wav	ru	громче барабаны	ru_RU-denis-medium (CC0), Piper, speed 0.95
+en-stop.wav	en	stop	en_US-joe-medium (CC0), Piper, speed 0.9
+en-louder-drums.wav	en	louder drums	en_US-joe-medium (CC0), Piper, speed 0.9
+en-tempo-90.wav	en	tempo 90	en_US-joe-medium (CC0), Piper, speed 0.9

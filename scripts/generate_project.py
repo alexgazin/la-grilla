@@ -55,7 +55,7 @@ if all((ROOT/f'Resources/{lang}.lproj/Instruments.strings').exists() for lang in
  for f,lang in zip(instrument_localized,['en','ru']):objects[f]['name']=lang
  resource_refs.append(obj('instrument_strings','PBXVariantGroup',children=instrument_localized,name='Instruments.strings',sourceTree='<group>'))
 # 60: each build-60 feature has its own table (owned by one group), so Localizable.strings stays frozen.
-for table in ['Vocal','Latency','WholeSong','Players','Loops']:
+for table in ['Vocal','Latency','WholeSong','Players','Loops','Voice']:
  if all((ROOT/f'Resources/{lang}.lproj/{table}.strings').exists() for lang in ['en','ru']):
   table_localized=[ref('Resources/'+lang+f'.lproj/{table}.strings','text.plist.strings') for lang in ['en','ru']]
   for f,lang in zip(table_localized,['en','ru']):objects[f]['name']=lang
@@ -71,13 +71,16 @@ if notices.is_dir():resource_refs.append(ref(str(notices.relative_to(ROOT)),'fol
 # 60: the note loops (group R's LoopForge output, CC0), a folder reference read as Loops/loops.json.
 loops=ROOT/'Resources/Loops'
 if loops.is_dir():resource_refs.append(ref(str(loops.relative_to(ROOT)),'folder'))
+# 60 · Voice 2.0 (group G): the guide singer's English lexicon (a CMUdict subset) and its licence, read as Voice/….
+voice=ROOT/'Resources/Voice'
+if voice.is_dir():resource_refs.append(ref(str(voice.relative_to(ROOT)),'folder'))
 launch=ROOT/'Resources/LaunchScreen.storyboard'
 if launch.exists():resource_refs.append(ref(str(launch.relative_to(ROOT)),'file.storyboard'))
 privacy=ROOT/'Resources/PrivacyInfo.xcprivacy'
 if privacy.exists():resource_refs.append(ref(str(privacy.relative_to(ROOT)),'text.xml'))
 groups.append(obj('group:Resources','PBXGroup',children=resource_refs,name='Resources',sourceTree='<group>'))
 package=obj('package:MusicDomain','XCLocalSwiftPackageReference',relativePath='Packages/MusicDomain')
-products=[obj('product:'+name,'XCSwiftPackageProductDependency',productName=name) for name in ['MusicDomain','AudioDSP']]
+products=[obj('product:'+name,'XCSwiftPackageProductDependency',productName=name) for name in ['MusicDomain','AudioDSP','SpeechDSP']]
 app_product=obj('app-product','PBXFileReference',explicitFileType='wrapper.application',path='LaGrilla.app',sourceTree='BUILT_PRODUCTS_DIR',includeInIndex=0)
 test_product=obj('test-product','PBXFileReference',explicitFileType='wrapper.cfbundle',path='LaGrillaUITests.xctest',sourceTree='BUILT_PRODUCTS_DIR',includeInIndex=0)
 demo_product=obj('demo-product','PBXFileReference',explicitFileType='wrapper.cfbundle',path='LaGrillaDemoTests.xctest',sourceTree='BUILT_PRODUCTS_DIR',includeInIndex=0)

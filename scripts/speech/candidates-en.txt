@@ -1,0 +1,18 @@
+Stop
+Play
+Again
+From the top
+Record
+Undo
+Redo
+Stop listening
+Louder drums
+Louder bass
+Louder chords
+Louder melody
+Louder vocals
+Softer drums
+Softer bass
+Softer chords
+Softer melody
+Softer vocals

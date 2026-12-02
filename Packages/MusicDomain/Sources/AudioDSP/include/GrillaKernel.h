@@ -375,6 +375,18 @@ int lg_audio_tune(LGKernel *k, int lane, const LGLiveTune *tune);
 typedef struct { int32_t tick, duration, pitchClassMask; } LGTuneChord;
 int lg_tune_chords(LGKernel *k, const LGTuneChord *chords, int count, int revision); // staged like lg_note_curves
 int lg_tune_latency(LGKernel *k, int lane);                                          // frames (= ceil(rate / minHz))
+// 60 · Voice 2.0: the vocoder and talkbox insert (spec by group G, architect A11.8; group K implements it in the
+// strip after the tune slot and before the EQ). NULL or enabled 0 = bit-identical. mode 0 = channel vocoder
+// (bands 8…32, band-pass analysis and synthesis, envelope followers with attackMs/releaseMs), 1 = talkbox (causal
+// LPC of order 20 on 10 ms frames: the voice's envelope on the carrier, no look-ahead). carrier 0 = the notes the
+// kernel triggers on MIDI track `sourceTrack` (the chord track by default, with its feel timing, so live equals
+// export), 1 = live keys, 2 = one fixed note `fixedPitch` (MIDI, "robot"). wave: the internal 6-voice polyBLEP
+// carrier 0 saw, 1 pulse, 2 supersaw, 3 warm pad (supersaw, slow attack). formantShift in semitones (−12…12,
+// band remapping); sibilance 0…1 (high-passed modulator noise passes when unvoiced); mix 0…1 wet; brightness 0…1
+// (carrier tilt and top bands); glideMs carrier portamento. The carrier is never heard on its own.
+typedef struct { int32_t enabled, mode, bands, carrier, sourceTrack, fixedPitch, wave;
+                 float formantShift, sibilance, mix, attackMs, releaseMs, brightness, glideMs; } LGVocoder;
+int lg_audio_vocoder(LGKernel *k, int lane, const LGVocoder *vocoder);
 // Latency lab, touch stamps, render load, low-latency mode.
 // lg_latency_probe plays `repeats` probes (LG_PROBE_*) `intervalFrames` apart at levelDB and stamps
 // the host time and frame of each one's first sample; lg_probe_signal writes the exact probe.

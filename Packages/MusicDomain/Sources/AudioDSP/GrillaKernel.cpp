@@ -2118,6 +2118,7 @@ int lg_monitor_stats(LGKernel*,LGMonitorStats *out){if(out)*out={};return 0;}
 int lg_audio_tune(LGKernel*,int,const LGLiveTune*){return 0;}
 int lg_tune_chords(LGKernel*,const LGTuneChord*,int,int){return 0;}
 int lg_tune_latency(LGKernel*,int){return 0;}
+int lg_audio_vocoder(LGKernel*,int,const LGVocoder*){return 0;}   // 60 step 0b (G): group K implements it
 int lg_latency_probe(LGKernel*,int,float,int,int){return 0;}
 int lg_latency_probe_read(LGKernel*,LGProbeStamps *out){if(out)*out={};return 0;}
 int lg_probe_signal(int,double,float*,int){return 0;}

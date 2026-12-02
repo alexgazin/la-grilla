@@ -2270,6 +2270,29 @@
 			"name" = "Loops.strings";
 			"sourceTree" = "<group>";
 		};
+		"BD20C759C8F7906E77A7671F" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/en.lproj/Voice.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "en";
+		};
+		"75D9FBE90B5853F47740F73B" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/ru.lproj/Voice.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "ru";
+		};
+		"FBB91902A9F0072A6BC980E5" = {
+			"isa" = "PBXVariantGroup";
+			"children" = (
+				"BD20C759C8F7906E77A7671F",
+				"75D9FBE90B5853F47740F73B",
+			);
+			"name" = "Voice.strings";
+			"sourceTree" = "<group>";
+		};
 		"8029127E551BAB08D992563E" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "folder";
@@ -2292,6 +2315,12 @@
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "folder";
 			"path" = "Resources/Loops";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"37A06187F878EB2FFD1FE418" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "folder";
+			"path" = "Resources/Voice";
 			"sourceTree" = "SOURCE_ROOT";
 		};
 		"D00486511F3AA5C7B179590F" = {
@@ -2319,10 +2348,12 @@
 				"62821570C80426D36A7A2A49",
 				"8F97CF95114B7B1C624D13F4",
 				"AC24626404F7BBFC40C00843",
+				"FBB91902A9F0072A6BC980E5",
 				"8029127E551BAB08D992563E",
 				"9F363A8B4E7A17633DF9369E",
 				"B5FFC1907BE3E68A3CC4BF33",
 				"E39B40C4E131963F31783200",
+				"37A06187F878EB2FFD1FE418",
 				"D00486511F3AA5C7B179590F",
 				"392BDC3F55CEC1885F16285B",
 			);
@@ -2340,6 +2371,10 @@
 		"4C966DF58A214924687FF4C3" = {
 			"isa" = "XCSwiftPackageProductDependency";
 			"productName" = "AudioDSP";
+		};
+		"906BD920122085A852CE9866" = {
+			"isa" = "XCSwiftPackageProductDependency";
+			"productName" = "SpeechDSP";
 		};
 		"681C948D238C526E9E3424E0" = {
 			"isa" = "PBXFileReference";
@@ -2628,12 +2663,17 @@
 			"isa" = "PBXBuildFile";
 			"productRef" = "4C966DF58A214924687FF4C3";
 		};
+		"414850AF376F55C0A7FCC8F4" = {
+			"isa" = "PBXBuildFile";
+			"productRef" = "906BD920122085A852CE9866";
+		};
 		"014E5B8F299595CD7137E5E4" = {
 			"isa" = "PBXFrameworksBuildPhase";
 			"buildActionMask" = 2147483647;
 			"files" = (
 				"3DA4C59769389453DBE04E4F",
 				"53191E5836D4E36FAB99906F",
+				"414850AF376F55C0A7FCC8F4",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};
@@ -2677,6 +2717,10 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "AC24626404F7BBFC40C00843";
 		};
+		"88D6361E5EABE91A4EB28183" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "FBB91902A9F0072A6BC980E5";
+		};
 		"4AF390E44ED9557FDE889EEF" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "8029127E551BAB08D992563E";
@@ -2692,6 +2736,10 @@
 		"04EC80E736545712C2342897" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "E39B40C4E131963F31783200";
+		};
+		"CC68A95FFE6D65C54F9D8326" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "37A06187F878EB2FFD1FE418";
 		};
 		"E0BCB76FA72A98908855E966" = {
 			"isa" = "PBXBuildFile";
@@ -2715,10 +2763,12 @@
 				"146608A71318D1D0DA67B997",
 				"5EACCA5CCC0F822701BB0641",
 				"28424BA09AD0C93296DBEFF9",
+				"88D6361E5EABE91A4EB28183",
 				"4AF390E44ED9557FDE889EEF",
 				"66ADE600DFBC9FC68BB83089",
 				"275799AA3DDF777E1620E4E1",
 				"04EC80E736545712C2342897",
+				"CC68A95FFE6D65C54F9D8326",
 				"E0BCB76FA72A98908855E966",
 				"EAC16AEDDD3E496199402A8D",
 			);
@@ -2740,6 +2790,7 @@
 			"packageProductDependencies" = (
 				"FA0979932F31D8743790E980",
 				"4C966DF58A214924687FF4C3",
+				"906BD920122085A852CE9866",
 			);
 			"productName" = "LaGrilla";
 			"productReference" = "681C948D238C526E9E3424E0";

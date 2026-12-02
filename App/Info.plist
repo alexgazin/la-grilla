@@ -94,7 +94,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Open projects you chose to hide behind Face ID.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Record a melody you sing or a sound you choose to capture, and tune an instrument. The microphone turns on only when you tap Record or open the tuner.</string>
+	<string>Record a melody you sing or a sound you choose to capture, tune an instrument, and hear your voice commands, which are recognised on this iPhone and never leave it. The microphone turns on only when you tap Record or Speak, open the tuner or turn on hands-free.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Connect a Bluetooth MIDI keyboard or controller when you open the Bluetooth MIDI picker.</string>
 	<key>UIBackgroundModes</key>
