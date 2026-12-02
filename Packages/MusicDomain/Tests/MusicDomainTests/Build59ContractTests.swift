@@ -113,7 +113,7 @@ struct Build59ContractTests {
         var machine = PackMachine()
         let pack = SoundPack(id: "keys-full", version: 1, instruments: ["piano-v2"], downloadBytes: 1, installBytes: 2, manifestSha256: "", minAppBuild: 59)
         let effects = machine.send(.download, to: pack, context: PackContext(freeBytes: 0))
-        #expect(machine.state(of: "keys-full") == .available && effects.isEmpty, "Step 0: the machine is a stub")
+        #expect(machine.state(of: "keys-full") == .needsStorage(bytes: pack.requiredFreeBytes) && effects.isEmpty, "No room: the pack waits for space (group P)")
     }
 
     @Test func soundDefaultsRememberRecordedInstrumentsByGenre() throws {
