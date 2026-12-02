@@ -34,8 +34,13 @@ final class KernelHandle: @unchecked Sendable {
         streams=InstrumentKernel.startStreaming(pointer, live: true)
         // 60: so do build-60 takes (group K; the step-0 stub changes nothing).
         AudioTrackKernel.startTakeStreaming(pointer, live: true)
+        // 60: the monitor ring the input's sink node feeds (8,192 stereo frames), allocated here on
+        // the control thread before anything renders (group K; 0 until the kernel has it).
+        monitorReady=lg_monitor_config(pointer,2,8192)==1
         self.pointer=pointer
     }
+    /// 60: the kernel accepted the monitor ring, so a recording can hear itself through its lane.
+    let monitorReady: Bool
     deinit { lg_destroy(pointer) }
 }
 
@@ -141,19 +146,60 @@ private enum AudioRender {
     func retainTakes(_ ids:Set<UUID>){
         takes.retainOnly(ids)
         for (id,buffer) in liveTakes where !ids.contains(id){lg_audio_release(buffer);liveTakes[id]=nil}
+        takeFiles.retainOnly(ids)
     }
-    func hasTake(_ id:UUID)->Bool{liveTakes[id] != nil}
+    func hasTake(_ id:UUID)->Bool{liveTakes[id] != nil || takeFiles.contains(id)}
+    /// 60 · Build-60 takes play from their files (`LGTakeFile`, group K's take streams): a handle per
+    /// take, nothing read into memory, so the 54 double copy is gone for them.
+    @ObservationIgnored private(set) var takeFiles=TakeFileHandles()
+    @discardableResult func insertTakeFile(_ id:UUID,url:URL)->Bool{
+        guard takeFiles.insert(id,url:url) else{return false}
+        submittedAudio=nil;return true
+    }
+    /// 60 · What an export plays: the decoded 54/59 takes and the build-60 take files.
+    var takeSource:ProjectTakes{ProjectTakes(memory:takes,files:takeFiles.urls)}
+    /// The kernel's takes: buffers for 54/59 takes, file handles for build-60 takes.
+    private var kernelTakes:[UUID:AudioKernelTake]{
+        var all=liveTakes.mapValues{AudioKernelTake.buffer($0)}
+        for (id,file) in takeFiles.handles{all[id] = .file(file)}
+        return all
+    }
     /// Hands the audio clips to the kernel when they changed (missing takes wait for loading).
     /// 60: `AudioTrackKernel` builds and sends the lanes (group V); this keeps the live cache.
     @discardableResult func submitAudio(_ p:Project)->Bool {
         guard let k=handle?.pointer else{return false}
         var plan=AudioTrackKernel.plan(p)
-        plan.clips=plan.clips.filter{liveTakes[$0.assetID] != nil}
+        plan.clips=plan.clips.filter{hasTake($0.assetID)}
         if let last=submittedAudio,last.kernel==k,last.plan==plan{return true}
-        guard AudioTrackKernel.submit(plan,kernel:k,takes:liveTakes.mapValues{AudioKernelTake.buffer($0)}) else{return false}
+        guard AudioTrackKernel.submit(plan,kernel:k,takes:kernelTakes) else{return false}
         submittedAudio=(k,plan);return true
     }
     func audioMeter(_ lane:Int)->Float{guard let k=handle?.pointer else{return 0};return lg_audio_meter(k,Int32(lane))}
+    /// 60 · The lane's strip meter (peaks after the fader, compressor and de-esser reduction in dB);
+    /// zeros until group K's strips report.
+    func laneMeter(_ lane:Int)->LGLaneMeter{
+        var meter=LGLaneMeter()
+        guard let k=handle?.pointer else{return meter}
+        _ = lg_audio_lane_meter(k,Int32(lane),&meter);return meter
+    }
+    /// 60 · The live kernel, for the input sink's monitor ring (only when the kernel has one).
+    var monitorKernel:KernelHandle?{handle?.monitorReady == true ? handle:nil}
+    /// 60 · Routes the input to the armed lane (nil switches monitoring off).
+    func setMonitor(_ plan:MonitorPlan?){
+        guard let k=handle?.pointer else{return}
+        var route=plan?.kernelRoute ?? LGMonitorRoute(lane:0,enabled:0,gainDB:0,punchIn:-1,punchOut:-1,crossfadeMs:10,hearLane:1)
+        _ = lg_monitor_route(k,&route)
+    }
+    /// 60 · Blocks over budget since the last call (render load, group K): the strips cannot keep up.
+    /// Read without resetting, so the latency lab's own reads keep their counts.
+    @ObservationIgnored private var seenOverBudget:UInt64=0
+    func renderOverBudget()->Bool{
+        guard let k=handle?.pointer else{return false}
+        var load=LGRenderLoad()
+        guard lg_render_load(k,&load,0)==1 else{return false}
+        defer{seenOverBudget=load.overBudget}
+        return load.overBudget>seenOverBudget
+    }
 
     /// 54 · Effect plugins after the whole mix: kernel → effects → mixer. `signature` names what
     /// is connected so a sync only rebuilds the chain when the song's effects change.

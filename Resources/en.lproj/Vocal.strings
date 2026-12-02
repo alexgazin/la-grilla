@@ -229,3 +229,30 @@
 
 /* §10 Settings and What's New */
 "Processing for a new voice" = "Processing for a new voice";
+
+/* Group A (60): the 2 × 4 preset grid, live tuning, monitoring, counts and labels of the vocal studio screens */
+"Pop" = "Pop";
+"Rap" = "Rap";
+"Lo-fi" = "Lo-fi";
+"Bright and up front" = "Bright and up front";
+"Tight and punchy" = "Tight and punchy";
+"Dusty and narrow" = "Dusty and narrow";
+"Vocoder" = "Vocoder";
+"Sings your chords" = "Sings your chords";
+"Talkbox" = "Talkbox";
+"A synth that talks" = "A synth that talks";
+"Live tuning" = "Live tuning";
+"Hear with tuning" = "Hear with tuning";
+"Voice range" = "Voice range";
+"Low voice" = "Low voice";
+"Middle" = "Middle";
+"High voice" = "High voice";
+"Hear yourself" = "Hear yourself";
+"Your voice through the track's processing, in your headphones." = "Your voice through the track's processing, in your headphones.";
+"Room for %@ of recording · takes stop at %@" = "Room for %@ of recording · takes stop at %@";
+"Stereo ▾" = "Stereo ▾";
+"mono" = "mono";
+"stereo" = "stereo";
+"Voice" = "Voice";
+"Bars %@–%@ · %@" = "Bars %@–%@ · %@";
+"Bars %@–%@ · %@ · comp of %@" = "Bars %@–%@ · %@ · comp of %@";

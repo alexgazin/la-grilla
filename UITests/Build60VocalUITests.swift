@@ -1,0 +1,106 @@
+import XCTest
+
+/// Build 60 · The vocal recording flow (architect B4, group A), with a synthetic voice instead of the
+/// microphone (`--mic-fixture=sung-a`) on wired headphones: three loop passes become three takes, the
+/// comp takes phrase 2 from take 2, a punch-in adds a take to the same bars, then the Pop preset, a
+/// room send and live tuning on the track. Group H's pitch graph and harmonies have their own suites.
+final class Build60VocalUITests: XCTestCase {
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 500 }
+
+    @MainActor private func launch() -> XCUIApplication {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "--screen", "audio-tracks", "--audio-fixture=take", "--mic-fixture=sung-a", "--route-fixture=wired"]
+        app.launch()
+        XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.navigationBars["Audio tracks"].waitForExistence(timeout: 20))
+        return app
+    }
+
+    @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
+
+    @MainActor private func tap(_ identifier: String, in app: XCUIApplication) {
+        let element = any(app, identifier)
+        XCTAssertTrue(element.waitForExistence(timeout: 20), identifier)
+        app.reach(element, in: app.sheetBand())
+        element.tap()
+    }
+
+    @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        } while Date() < deadline
+        return condition()
+    }
+
+    /// The recording card: `mode` (0 one take, 1 loop takes, 2 punch-in) over bars `from`–`to`.
+    @MainActor private func choose(mode: Int, from: Int, to: Int, in app: XCUIApplication) {
+        if !any(app, "audio.mode.0").exists { tap("audio.how", in: app) }
+        tap("audio.mode.\(mode)", in: app)
+        tap("audio.punch.range", in: app)
+        app.buttons["Custom…"].tap()
+        let first = app.steppers["audio.punch.from"], last = app.steppers["audio.punch.to"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        for _ in 0..<12 where Int(first.value as? String ?? "") ?? 0 > from { first.buttons.element(boundBy: 0).tap() }
+        for _ in 0..<12 where Int(first.value as? String ?? "") ?? 0 < from { first.buttons.element(boundBy: 1).tap() }
+        for _ in 0..<12 where Int(last.value as? String ?? "") ?? 0 > to { last.buttons.element(boundBy: 0).tap() }
+        for _ in 0..<12 where Int(last.value as? String ?? "") ?? 0 < to { last.buttons.element(boundBy: 1).tap() }
+    }
+
+    /// Three loop passes over bars 1–2, stopped as the fourth begins: a stack of three takes.
+    @MainActor private func recordThreePasses(_ app: XCUIApplication) {
+        choose(mode: 1, from: 1, to: 2, in: app)
+        tap("audio.record.0", in: app)
+        let number = any(app, "audio.take-number")
+        XCTAssertTrue(number.waitForExistence(timeout: 40), "Loop takes count the passes")
+        XCTAssertTrue(eventually(60) { number.label.contains("4") }, "The fourth pass begins")
+        tap("audio.stop", in: app)
+        XCTAssertTrue(any(app, "audio.after-take").waitForExistence(timeout: 30), "The take is saved")
+    }
+
+    @MainActor func testLoopPassesBecomeTakesAndComp() {
+        let app = launch()
+        recordThreePasses(app)
+        let stack = any(app, "audio.stack.0.0")
+        XCTAssertTrue(stack.waitForExistence(timeout: 10))
+        XCTAssertTrue(stack.label.contains("3 takes"), stack.label)
+        tap("audio.takes.0", in: app)
+        let lane = any(app, "audio.comp.take.2")
+        XCTAssertTrue(lane.waitForExistence(timeout: 10))
+        app.reach(lane, in: app.sheetBand())
+        lane.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: lane.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(eventually { (self.any(app, "audio.comp.phrase.1").value as? String) == "take 2 of 3" }, "Phrase 2 plays take 2")
+        XCTAssertTrue(eventually { (self.any(app, "audio.comp.phrase.0").value as? String) == "take 3 of 3" }, "Phrase 1 keeps the newest pass")
+    }
+
+    @MainActor func testPunchInAddsATakeToTheGroup() {
+        let app = launch()
+        recordThreePasses(app)
+        choose(mode: 2, from: 2, to: 2, in: app)
+        tap("audio.record.0", in: app)
+        XCTAssertTrue(eventually(60) { self.any(app, "audio.after-take").exists && !self.any(app, "audio.stop").exists }, "The punch stops on its own")
+        let stack = any(app, "audio.stack.0.0")
+        XCTAssertTrue(eventually(10) { stack.label.contains("4 takes") }, stack.label)
+    }
+
+    @MainActor func testPresetRoomAndTuneOnTheTrack() {
+        let app = launch()
+        tap("audio.fx.0", in: app)
+        tap("fx.preset.pop", in: app)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(eventually { (self.any(app, "audio.fx.0").value as? String) == "Pop" }, "The Pop preset")
+        let room = any(app, "audio.room.0")
+        app.reach(room, in: app.sheetBand())
+        room.adjust(toNormalizedSliderPosition: 0.5)
+        XCTAssertTrue(eventually { (room.value as? String ?? "").contains("50") }, "Half the room")
+        if !any(app, "audio.mode.0").exists { tap("audio.how", in: app) }
+        tap("audio.live-tune", in: app)
+        XCTAssertTrue(eventually { (self.any(app, "audio.live-tune").value as? String) == "1" }, "Live tuning on")
+        XCTAssertEqual(any(app, "audio.live-tune.hear").value as? String, "0", "Hear with tuning starts off")
+        XCTAssertTrue(eventually { (self.any(app, "audio.vocal.0").value as? String ?? "").hasPrefix("tuning") }, "The vocal studio row shows the tuning")
+    }
+}

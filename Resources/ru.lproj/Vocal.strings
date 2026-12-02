@@ -229,3 +229,30 @@
 
 /* §10 Settings and What's New */
 "Processing for a new voice" = "Обработка нового голоса";
+
+/* Group A (60): the 2 × 4 preset grid, live tuning, monitoring, counts and labels of the vocal studio screens */
+"Pop" = "Поп";
+"Rap" = "Рэп";
+"Lo-fi" = "Лоу-фай";
+"Bright and up front" = "Ярко и впереди";
+"Tight and punchy" = "Плотно и чётко";
+"Dusty and narrow" = "Пыльно и узко";
+"Vocoder" = "Вокодер";
+"Sings your chords" = "Поёт аккорды песни";
+"Talkbox" = "Токбокс";
+"A synth that talks" = "Синтезатор, который говорит";
+"Live tuning" = "Тюнинг вживую";
+"Hear with tuning" = "Слышать с тюнингом";
+"Voice range" = "Диапазон голоса";
+"Low voice" = "Низкий голос";
+"Middle" = "Средний";
+"High voice" = "Высокий голос";
+"Hear yourself" = "Слышать себя";
+"Your voice through the track's processing, in your headphones." = "Ваш голос с обработкой дорожки — в наушниках.";
+"Room for %@ of recording · takes stop at %@" = "Места на %@ записи · дубль остановится на %@";
+"Stereo ▾" = "Стерео ▾";
+"mono" = "моно";
+"stereo" = "стерео";
+"Voice" = "Голос";
+"Bars %@–%@ · %@" = "Такты %@–%@ · %@";
+"Bars %@–%@ · %@ · comp of %@" = "Такты %@–%@ · %@ · комп из %@";
