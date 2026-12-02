@@ -92,6 +92,38 @@ struct ModelPackTests {
         #expect(SpeechModel.allCases.allSatisfy { $0.defaultPack.downloadBytes > 50_000_000 && PackSHA256.isHex($0.defaultPack.model?.sha256 ?? "") })
     }
 
+    /// 60 integration (the speech gate decision, BUILD60 §3): Russian dictation recommends "Accurate"; commands keep
+    /// "Fast" whenever it is installed; a Russian dictated phrase gets the "check the words" note.
+    @Test func russianDictationTakesTheAccurateModelAndCommandsStayFast() {
+        #expect(SpeechModelChoice.russian(language: .ru, appLanguage: "en"))
+        #expect(SpeechModelChoice.russian(language: .auto, appLanguage: "ru-RU"))
+        #expect(!SpeechModelChoice.russian(language: .en, appLanguage: "ru"), "English dictation chosen on purpose")
+        #expect(!SpeechModelChoice.russian(language: .auto, appLanguage: "en"))
+        // The download card.
+        #expect(SpeechModelChoice.recommended(for: .assistant, russian: true) == .accurate)
+        #expect(SpeechModelChoice.recommended(for: .wholeSong, russian: true) == .accurate)
+        #expect(SpeechModelChoice.recommended(for: .commands, russian: true) == .fast)
+        #expect(SpeechModelChoice.recommended(for: .assistant, russian: false) == .fast)
+        #expect(SpeechModelChoice.recommended(for: nil, russian: true) == .fast)
+        // Which installed model a phrase uses.
+        let both: Set<SpeechModel> = [.fast, .accurate]
+        #expect(SpeechModelChoice.model(for: .assistant, russian: true, chosen: .fast, installed: both) == .accurate)
+        #expect(SpeechModelChoice.model(for: .commands, russian: true, chosen: .accurate, installed: both) == .fast)
+        #expect(SpeechModelChoice.model(for: .handsFree, russian: true, chosen: .accurate, installed: both) == .fast)
+        #expect(SpeechModelChoice.model(for: .chord, russian: false, chosen: .accurate, installed: both) == .fast)
+        #expect(SpeechModelChoice.model(for: .assistant, russian: false, chosen: .accurate, installed: both) == .accurate)
+        #expect(SpeechModelChoice.model(for: .commands, russian: true, chosen: .accurate, installed: [.accurate]) == .accurate)
+        #expect(SpeechModelChoice.model(for: .assistant, russian: true, chosen: .fast, installed: [.fast]) == .fast)
+        #expect(SpeechModelChoice.model(for: .assistant, russian: true, chosen: .fast, installed: []) == nil)
+        // The note under a dictated Russian phrase (an editable draft), never under commands or English.
+        #expect(SpeechModelChoice.needsCheckNote(.assistant, text: "сделай припев плотнее и добавь струнные"))
+        #expect(SpeechModelChoice.needsCheckNote(.wholeSong, text: "тёплый инди-поп про лето, chorus погромче"))
+        #expect(!SpeechModelChoice.needsCheckNote(.assistant, text: "make the chorus fuller"))
+        #expect(!SpeechModelChoice.needsCheckNote(.commands, text: "темп девяносто"))
+        #expect(!SpeechModelChoice.needsCheckNote(.wholeSong, text: "90"))
+        #expect(VoiceEntry.allCases.filter(\.isDictation) == [.assistant, .wholeSong])
+    }
+
     @Test func theAppBundlesNoModel() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../..").standardized
         for folder in ["Resources", "App", "Features", "AudioRuntime", "Packages/MusicDomain/Sources"] {

@@ -17,6 +17,9 @@ enum ThirdPartyNotice {
     /// 60: the attribution lines of the vocal studio's renderers.
     static let worldCredit = "WORLD © 2010 M. Morise, modified BSD License"
     static let signalsmithCredit = "Signalsmith Stretch © 2022 Geraint Luff / Signalsmith Audio Ltd., MIT License"
+    /// 60 · Voice 2.0 (group G): speech recognition (whisper.cpp and ggml, the Whisper weights, MIT) and the guide
+    /// singer's CMU Pronouncing Dictionary subset (BSD-style), `SpeechRecognition-NOTICE.txt`.
+    static let speechCredit = "whisper.cpp and ggml © 2023–2026 The ggml authors, MIT License · OpenAI Whisper © 2022 OpenAI, MIT License"
 
     /// The bundled notice from its "Basic Pitch" heading on (the file's first lines are a note to
     /// developers); the credit line when the file is missing.
@@ -26,7 +29,8 @@ enum ThirdPartyNotice {
     static var allText: String {
         [basicPitchText,
          notice("WORLD-NOTICE", heading: "WORLD", fallback: worldCredit),
-         notice("SignalsmithStretch-NOTICE", heading: "Signalsmith Stretch", fallback: signalsmithCredit)]
+         notice("SignalsmithStretch-NOTICE", heading: "Signalsmith Stretch", fallback: signalsmithCredit),
+         notice("SpeechRecognition-NOTICE", heading: "whisper.cpp and ggml", fallback: speechCredit)]
             .joined(separator: "\n\n" + String(repeating: "=", count: 80) + "\n\n")
     }
 

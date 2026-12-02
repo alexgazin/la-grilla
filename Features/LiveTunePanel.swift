@@ -22,7 +22,7 @@ struct LiveTunePanel: View {
     private var tune: LiveTuneSettings? { track?.tune }
     private var on: Bool { tune?.enabled == true }
     private var listening: MonitorInput.Listening { MonitorInput.listening(session.audio) }
-    private var headphones: Bool { listening == .headphones }
+    private var headphones: Bool { MonitorInput.monitoringAllowed(session.audio) }
     private var range: VoiceRange { tune?.range ?? .mid }
 
     var body: some View {

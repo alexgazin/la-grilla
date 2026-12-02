@@ -121,6 +121,11 @@ struct SpeechStatus: View {
                 Text(verbatim: understood).font(.footnote).foregroundStyle(Color.studioText)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).accessibilityIdentifier("speech.understood")
             }
+            if engine.needsCheckNote(entry), engine.listeningEntry == nil, engine.workingEntry == nil {
+                // 60 integration: Russian dictation missed the speech gate, so the text is a draft to check.
+                Text("Check the words: Russian dictation is still learning", tableName: "Voice").font(.caption).foregroundStyle(Color.muted)
+                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("speech.check-words")
+            }
             if engine.firstUse(entry), engine.listeningEntry == nil { examples }
             if showsPrivacy, engine.firstUse(entry) || engine.offerEntry == entry { SpeechPrivacyLine() }
         }
@@ -226,8 +231,7 @@ struct SpeechPackOffer: View {
             }
             Text("Speech is recognised on the phone and the audio goes nowhere. Download the model once.", tableName: "Voice")
                 .font(.footnote).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
-            choice(.fast, id: "speech.pack.fast")
-            choice(.accurate, id: "speech.pack.accurate")
+            ForEach(order, id: \.self) { model in choice(model, id: model == .fast ? "speech.pack.fast" : "speech.pack.accurate") }
             HStack {
                 Button { store.download(); session.speech.offerEntry = nil } label: {
                     Text(verbatim: String(format: voiceText("Download · %@"), SpeechBytes.text(store.bytes(store.model).download)))
@@ -244,7 +248,14 @@ struct SpeechPackOffer: View {
         .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("speech.pack.offer")
+        .onAppear { if recommended == .accurate, store.installedModels.isEmpty { store.model = .accurate } }
     }
+
+    /// 60 integration (the speech gate decision): Russian dictation recommends "Accurate" first; commands "Fast".
+    private var recommended: SpeechModel {
+        SpeechModelChoice.recommended(for: session.speech.offerEntry, russian: session.speech.russianDictation)
+    }
+    private var order: [SpeechModel] { recommended == .accurate ? [.accurate, .fast] : [.fast, .accurate] }
 
     @ViewBuilder private var cover: some View {
         if ArtPlate.exists("speech-pack") {
@@ -265,6 +276,9 @@ struct SpeechPackOffer: View {
                     Text(verbatim: String(format: voiceText("Download %@ · uses %@"), SpeechBytes.text(sizes.download), SpeechBytes.text(sizes.install)))
                         .font(.caption).foregroundStyle(Color.muted)
                     Text(LocalizedStringKey(model.subtitleKey), tableName: "Voice").font(.caption).foregroundStyle(Color.muted)
+                    if model == .accurate, recommended == .accurate {
+                        Text("Recommended for Russian dictation", tableName: "Voice").font(.caption.weight(.semibold)).foregroundStyle(Color.mint)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? Color.mint : Color.outline).accessibilityHidden(true)

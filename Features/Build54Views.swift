@@ -548,7 +548,7 @@ struct AudioTracksView: View {
     }
 
     private var monitorRow: some View {
-        let headphones = MonitorInput.listening(session.audio) == .headphones
+        let headphones = MonitorInput.monitoringAllowed(session.audio)
         return VStack(alignment: .leading, spacing: 2) {
             Toggle(isOn: $session.audioRecord.monitor) { Text(VocalCopy.text("Hear yourself")) }
                 .frame(minHeight: 44).disabled(!headphones).accessibilityIdentifier("audio.monitor")
@@ -655,7 +655,7 @@ struct AudioTracksView: View {
         lease = owner
         session.audioRecord.armed = trackID
         let chosen = session.audioRecord, projectID = session.project.id, bpm = session.project.bpm
-        let monitor = chosen.monitor && MonitorInput.listening(session.audio) == .headphones
+        let monitor = chosen.monitor && MonitorInput.monitoringAllowed(session.audio)
         Task {
             await take.start(audio: session.audio, bpm: bpm, maximum: maximum, channels: stereo ? 2 : 1, monitor: monitor ? session.audio.monitorKernel : nil,
                              latency: session.recordingLatency, schedule: { lead in
