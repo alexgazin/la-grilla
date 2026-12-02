@@ -21,8 +21,8 @@ struct StemMixSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: StudioMetrics.standard) {
                     if lanes.isEmpty {
-                        LuzEmptyState(symbol: "slider.vertical.3", title: StemsCopy.key("Stems panel"), detail: StemsCopy.key("Take any song apart"), art: "stems-hero",
-                                      action: (title: StemsCopy.key("Any song"), run: { session.presentEditor(.stems) }))
+                        LuzEmptyState(symbol: "slider.vertical.3", title: StemsCopy.key("Stems panel"), detail: StemsCopy.key("Take any song apart"),
+                                      action: (title: StemsCopy.key("Any song"), run: { session.presentEditor(.stems) }), art: "stems-hero")
                     } else {
                         presets
                         rows
