@@ -1,19 +1,42 @@
 name: Loops — verify
-# Build 60 (group R, architect A8). Skeleton from step 0: manual dispatch only, so it never runs on a
-# push until group R fills it in. The full job runs `swift run LoopForge verify` (a determinism hash,
-# every loop in scale and in meter), renders a stratified sample of 100 loops (peak <= -1 dBFS,
-# loudness within 1.5 dB of the family reference) and, nightly, all of them.
+# Build 60 (group R, architect A8). Manual dispatch only: the manager keeps CI runs for the final build.
+# `LoopForge verify` reads Resources/Loops/loops.json, checks every loop (ids, bars, tempo, rows in meter,
+# every harmonic loop realised in all 12 major and minor keys and the 9 handpans stays in scale), then
+# regenerates the library from our engines and compares the bytes (the determinism hash). `LoopForge
+# render` renders a stratified sample with the built-in sounds: peak <= -1 dBFS and integrated loudness
+# within 6 dB of each family's median; the share within 1.5 dB (the architect's target) is reported, since
+# calm and dense versions keep their dynamics. "all" renders the whole library (the nightly scope).
 on:
   workflow_dispatch:
+    inputs:
+      render:
+        description: Render loops (peak and loudness)
+        type: choice
+        options: [sample, all, none]
+        default: sample
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Swift toolchain (preinstalled on the Ubuntu image)
         run: swift --version
-      - name: Verify the shipped loop library
-        run: swift run --package-path Packages/MusicDomain LoopForge verify Resources/Loops/loops.json
+      - name: Build LoopForge
+        run: swift build --package-path Packages/MusicDomain --product LoopForge
+      - name: Every loop in scale and in meter, and the generator writes the same bytes
+        run: |
+          bin="$(swift build --package-path Packages/MusicDomain --show-bin-path)"
+          "$bin/LoopForge" verify Resources/Loops/loops.json
+      - name: Render a stratified sample of 100 loops
+        if: inputs.render == 'sample'
+        run: |
+          bin="$(swift build --package-path Packages/MusicDomain --show-bin-path)"
+          "$bin/LoopForge" render Resources/Loops/loops.json 100
+      - name: Render every loop
+        if: inputs.render == 'all'
+        run: |
+          bin="$(swift build --package-path Packages/MusicDomain --show-bin-path)"
+          "$bin/LoopForge" render Resources/Loops/loops.json 2000

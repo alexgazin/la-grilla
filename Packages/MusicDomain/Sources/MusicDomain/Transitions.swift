@@ -60,7 +60,8 @@ public enum TransitionRender {
                     return note
                 }
             }
-            if let fill = transition.fill, transition.stop != .all, transition.stop != .drums {
+            // 60: a part whose drummer plays no fills (`SessionPlayers.fills` none) keeps its stop and crash only.
+            if let fill = transition.fill, transition.stop != .all, transition.stop != .drums, section.backing?.players?.fills?.amount != FillAmount.none {
                 result.removeAll { $0.track == drums && $0.pad >= 0 && $0.tick >= start && $0.tick < end && !($0.pad == 0 && $0.tick == start) }
                 result += fillHits(fill, start: start, end: end, track: drums, project: project)
             }
