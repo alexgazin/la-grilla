@@ -30,6 +30,7 @@ jobs:
           python3 scripts/ci/test_native_scope.py
           python3 scripts/release/test_native_acceptance.py
           python3 scripts/release/test_device_acceptance.py
+          python3 scripts/release/test_audit_binary.py
           python3 scripts/generate_project.py
           git diff --exit-code -- LaGrilla.xcodeproj
           python3 scripts/audit_presentation.py

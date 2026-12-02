@@ -16,7 +16,7 @@ import sys
 
 GATES = (
     "phone-startup-and-privacy", "audio-live-loads-and-routes",
-    "voice-human-and-dictation", "actual-claude-answers",
+    "voice-human", "actual-claude-answers",
     "editing-accessibility-and-persistence", "external-midi",
     "two-daw-export-import", "minimum-ios26-runtime", "signed-candidate-and-upgrade",
 )
@@ -171,7 +171,8 @@ def validate_device_acceptance(document, repo, sha, version, build, evidence_roo
     voice = document.get("humanVoice")
     require(isinstance(voice, dict), "Recorded human voice results are missing.")
     digest(voice.get("sourceSHA256"), "Recorded human source hash")
-    require(set(voice.get("successfulDictationLocales", [])) >= {"ru-RU", "en-US"}, "Successful live RU/EN dictation has not been recorded.")
+    # 59: voice dictation (Apple Speech) is gone; the human-voice gate is voice to MIDI only.
+    require("successfulDictationLocales" not in voice, "Dictation was removed in build 59; drop successfulDictationLocales from the receipt.")
     number(voice.get("noteOnsetPitchF1"), "Human note onset/pitch F1", 0, 1)
     number(voice.get("declaredMinimumF1"), "Predeclared human F1 criterion", 0.001, 1)
     require(voice["noteOnsetPitchF1"] >= voice["declaredMinimumF1"] and voice.get("protocolDeclaredBeforeSession") is True, "Human voice result did not meet its predeclared criterion.")

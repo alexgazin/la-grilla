@@ -207,6 +207,7 @@
 "Command" = "Command";
 "Examples" = "Examples";
 "Dictation language" = "Dictation language";
+"Examples language" = "Examples language";
 "Stop dictation" = "Stop dictation";
 "Dictate a command" = "Dictate a command";
 "Preparing dictation…" = "Preparing dictation…";

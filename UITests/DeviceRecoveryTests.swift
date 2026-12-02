@@ -86,49 +86,37 @@ final class DeviceRecoveryTests: XCTestCase {
         wait(transport) { self.currentTrace(transport).contains("actualPlaying=0") }
     }
 
-    @MainActor func testDictationAuthorizationCallbackDoesNotCrashAndTypedCommandsStillWork() {
+    /// 59 · Voice dictation (Apple Speech) is gone: the Assistant has no microphone control,
+    /// asks for no microphone or speech permission, and a typed command still reviews,
+    /// applies and undoes once.
+    @MainActor func testAssistantHasNoDictationAndTypedCommandsStillWork() {
         let app = launch(screen: "assistant", resetMicrophone: true)
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         var permissionPrompts: [String] = []
-        func denyCapturePrompt(_ alert: XCUIElement) -> Bool {
+        func recordCapturePrompt(_ alert: XCUIElement) -> Bool {
             let text = ([alert.label] + alert.staticTexts.allElementsBoundByIndex.map(\.label)).joined(separator: " ")
             guard text.localizedCaseInsensitiveContains("speech") || text.localizedCaseInsensitiveContains("microphone") else { return false }
+            permissionPrompts.append(text)
             for title in ["Don’t Allow", "Don't Allow"] where alert.buttons[title].exists {
-                permissionPrompts.append(text)
                 alert.buttons[title].tap()
                 return true
             }
             return false
         }
-        let monitor = addUIInterruptionMonitor(withDescription: "Actual dictation authorization denial") {
-            denyCapturePrompt($0)
+        let monitor = addUIInterruptionMonitor(withDescription: "The Assistant must not ask for capture permissions") {
+            recordCapturePrompt($0)
         }
         defer {
             app.terminate()
             app.resetAuthorizationStatus(for: .microphone)
             removeUIInterruptionMonitor(monitor)
         }
-        let dictate = app.buttons["assistant.dictate"]
-        revealFully(dictate, in: app)
-        dictate.tap()
-        let error = app.staticTexts["assistant.dictation-error"]
-        let deadline = Date().addingTimeInterval(20)
-        while Date() < deadline {
-            for alert in springboard.alerts.allElementsBoundByIndex { _ = denyCapturePrompt(alert) }
-            if error.exists || app.state == .notRunning { break }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
-        }
-        // Do not activate/relaunch here: a crashed process must fail this check.
-        XCTAssertEqual(app.state, .runningForeground)
-        XCTAssertTrue(error.exists, "The real permission/availability completion must leave a recoverable explanation")
-        let permittedErrors = [
-            "Dictation permission was denied. You can still type a command.",
-            "Microphone access was denied. You can still type a command.",
-            "On-device dictation is unavailable for this language. Type a command."
-        ]
-        XCTAssertTrue(permittedErrors.contains(error.label), error.label)
-        keepReport("Actual system completion: \(error.label)\nObserved permission prompts: \(permissionPrompts)",
-                   name: "DeviceRecovery-dictation-authorization-observation")
+        XCTAssertFalse(app.buttons["assistant.dictate"].exists, "No dictation button")
+        XCTAssertFalse(app.buttons["assistant.dictation-stop"].exists, "No dictation Stop button")
+        XCTAssertFalse(app.staticTexts["assistant.dictation-error"].exists)
+        XCTAssertTrue(app.buttons["assistant.examples"].exists, "Examples stay")
+        XCTAssertTrue(app.buttons["assistant.language.en"].exists, "The examples language stays")
+        for alert in springboard.alerts.allElementsBoundByIndex { _ = recordCapturePrompt(alert) }
         let input = app.textViews["assistant.input"]
         revealFully(input, in: app, upward: false)
         XCTAssertTrue(input.isEnabled)
@@ -140,7 +128,7 @@ final class DeviceRecoveryTests: XCTestCase {
         let apply = app.buttons["assistant.apply"]
         revealFully(apply, in: app)
         XCTAssertTrue(app.staticTexts["108 BPM"].exists)
-        keepScreenshot("DeviceRecovery-typed-command-after-dictation")
+        keepScreenshot("DeviceRecovery-typed-command-without-dictation")
         apply.tap()
         wait(app.navigationBars["Claude"]) { !app.navigationBars["Claude"].exists }
         let tempo = app.staticTexts["studio.tempo"]
@@ -149,6 +137,8 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertTrue(app.buttons["Undo"].isEnabled)
         app.buttons["Undo"].tap()
         XCTAssertEqual(tempo.label, "120 BPM")
+        for alert in springboard.alerts.allElementsBoundByIndex { _ = recordCapturePrompt(alert) }
+        XCTAssertEqual(permissionPrompts, [], "Typing a command never asks for the microphone or speech recognition")
     }
 
     @MainActor func testUnavailableAudioDoesNotBlockProjectCreateSaveReopenAndMIDIExport() {

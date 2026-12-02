@@ -28,6 +28,6 @@ CONNECT AND EXPORT
 Use compatible USB or Bluetooth MIDI controllers, choose a MIDI destination and map controller knobs. Export MIDI, stereo WAV, aligned stems or a portable project package. Share files through the iOS share sheet.
 
 WORK ON YOUR IPHONE
-Projects, recordings and audio stay on your device. No account, ads or analytics SDK. The Assistant understands Russian and English commands for tempo, key, chord progressions, transposition, full song forms and jazz harmony on the device, free and without a network. Optional dictation requires on-device speech recognition support for the selected language.
+Projects, recordings and audio stay on your device. No account, ads or analytics SDK. The Assistant understands Russian and English commands for tempo, key, chord progressions, transposition, full song forms and jazz harmony on the device, free and without a network.
 
 Designed for iPhone, with light and dark appearances and English and Russian interfaces. Up to 8 tracks, 16 sections and 128 bars per song. Voice conversion is monophonic and benefits from a quiet room and headphones; always review the result. MIDI exports contain musical events; external instruments determine their own sound.

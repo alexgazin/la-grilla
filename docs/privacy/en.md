@@ -8,7 +8,7 @@ Projects, musical notes, controller mappings and voice recordings are stored in 
 
 Imported SoundFont banks and pad samples are stored on your iPhone. Assigned sounds can be included when you export and share a portable project. Removing a sample from the shared library leaves project copies available to songs that use it.
 
-Microphone access starts only after you choose to record a melody or dictate a command. Melody recordings are analyzed on the device. Command dictation requires Apple's on-device speech recognition and is unavailable when the selected language's local recognition is unsupported. La Grilla does not fall back to server speech recognition. You can type commands without granting microphone or speech permissions. Manage permissions in iOS Settings.
+Microphone access starts only after you choose to record a melody or a sound, or open the tuner. Recordings are analyzed on the device by La Grilla's own audio code; no speech recognition is used and the app does not ask for speech-recognition permission. Commands are typed. Manage permissions in iOS Settings.
 
 The Assistant's exact commands (tempo, key, chords, transpose, jazz harmony and song-form commands) and the offline arranger run on your iPhone without a network, and nothing is sent. Requests in your own words that need more than those rules (changing the song or the mix, composing a new song, or reading a track description) use the optional Claude features below. Without Claude connected, the Assistant says so and sends nothing.
 

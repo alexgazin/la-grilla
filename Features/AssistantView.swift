@@ -1,6 +1,5 @@
 import SwiftUI
 import MusicDomain
-import AVFoundation
 
 /// 59 · Who answers: Claude (exact commands still go first, on this iPhone) or only the commands
 /// on this iPhone.
@@ -33,7 +32,6 @@ struct AssistantView:View {
     @State private var ambiguous=false
     @State private var previewB=false
     @State private var language="ru-RU"
-    @State private var dictation=DictationController()
     /// 59: Claude for edits, mix words and new songs; exact commands stay on this iPhone.
     @State private var claude=AssistantClaude()
     @State private var mode:AssistantMode = .claude
@@ -43,10 +41,8 @@ struct AssistantView:View {
     /// U19: how far "Another way" may move from the first answer (0 careful … 1 bold).
     @AppStorage("assistant.boldness") private var boldness=0.5
     @State private var variationAttempt=0
-    @State private var microphoneLease:UUID?
     @State private var showExamples=false
-    private var busy:Bool{dictation.recording || dictation.requesting || dictation.finalizing || claude.request.isWorking}
-    private var dictating:Bool{dictation.recording || dictation.requesting || dictation.finalizing}
+    private var busy:Bool{claude.request.isWorking}
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -57,11 +53,8 @@ struct AssistantView:View {
                     inputArea
                     // Right under the text, so it stays above the keyboard while typing.
                     Button{generate()}label:{Label(LocalizedStringKey(mode == .claude ? "Ask Claude":"Review command"),systemImage:"sparkles")}.buttonStyle(StudioActionStyle()).disabled(input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || busy).accessibilityIdentifier("assistant.generate").id(Self.generateAnchor)
-                    dictationToolbar
-                    dictationStatus
-                    StudioSegments(title:"Assistant mode",selection:$mode,options:AssistantMode.allCases.map{($0,LocalizedStringKey($0.title))}).disabled(dictating)
-                    if let error=dictation.error{Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(Color.record).accessibilityIdentifier("assistant.dictation-error")}
-                    DisclosureGroup{Text("Dictation uses on-device recognition. You can always type. Humming has a separate melody recording.").font(.caption).foregroundStyle(Color.muted).padding(.vertical,8)}label:{Text("Dictation details").frame(maxWidth:.infinity,minHeight:44,alignment:.leading)}.font(.caption).foregroundStyle(Color.muted)
+                    examplesToolbar
+                    StudioSegments(title:"Assistant mode",selection:$mode,options:AssistantMode.allCases.map{($0,LocalizedStringKey($0.title))})
                     errorBlock
                     claudeBlock
                     reviews
@@ -80,14 +73,11 @@ struct AssistantView:View {
         .aiConsent(claude.request)
         .sheet(isPresented:$showExamples){AssistantExamplesView(language:language){text,claudeExample in input=text;if claudeExample{mode = .claude};showExamples=false}}
         .modifier(SheetMessageAlert(session:session))
-        .onChange(of:dictation.text){_,value in if !value.isEmpty{input=value}}
         .onChange(of:error){_,value in if value != nil{Luz.Haptics.error()}}
         .onChange(of:mode){_,_ in resetReview()}
         .onChange(of:language){_,_ in resetReview()}
-        .onChange(of:dictation.recording){_,recording in if !recording{restoreAudio()}}
-        .onChange(of:phase){_,p in if p == .background{claude.request.cancel();dictation.cancel();restoreAudio()}else if p == .active{claude.refresh()}}
-        .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification).receive(on:RunLoop.main)){_ in dictation.cancel();restoreAudio()}
-        .onDisappear{claude.request.cancel();dictation.cancel();restoreAudio();session.endHarmonyPreview()}
+        .onChange(of:phase){_,p in if p == .background{claude.request.cancel()}else if p == .active{claude.refresh()}}
+        .onDisappear{claude.request.cancel();session.endHarmonyPreview()}
         .onAppear{appear()}
     }
     private var sectionLine:some View {
@@ -109,15 +99,10 @@ struct AssistantView:View {
         }
     }
     @ViewBuilder private var inputArea:some View {
-        TextEditor(text:$input).focused($focused).disabled(dictating).frame(height:110).scrollContentBackground(.hidden).padding(8).modifier(StudioSurface()).overlay(alignment:.topLeading){if input.isEmpty && !focused{Text(LocalizedStringKey(mode == .claude ? "Try: make the chorus sadder":"Try: Tempo 110")).font(.subheadline).foregroundStyle(Color.muted).padding(16).allowsHitTesting(false).accessibilityHidden(true)}}.accessibilityLabel("Command").accessibilityIdentifier("assistant.input")
+        TextEditor(text:$input).focused($focused).frame(height:110).scrollContentBackground(.hidden).padding(8).modifier(StudioSurface()).overlay(alignment:.topLeading){if input.isEmpty && !focused{Text(LocalizedStringKey(mode == .claude ? "Try: make the chorus sadder":"Try: Tempo 110")).font(.subheadline).foregroundStyle(Color.muted).padding(16).allowsHitTesting(false).accessibilityHidden(true)}}.accessibilityLabel("Command").accessibilityIdentifier("assistant.input")
             .onChange(of:input){_,value in inputChanged(value)}
         // U69: hints from what you asked before and phrases the assistant understands.
         if proposal==nil,songEditPlan==nil,input.count<40{QueryHintsRow(hints:assistantHints,identifier:"assistant.hint"){input=$0}}
-    }
-    @ViewBuilder private var dictationStatus:some View {
-        if dictation.requesting{ProgressView("Preparing dictation…")}
-        if dictation.finalizing{ProgressView("Finishing dictation…")}
-        if dictation.recording{Label("LISTENING · COMMAND",systemImage:"waveform").font(.caption.monospaced()).foregroundStyle(Color.record)}
     }
     @ViewBuilder private var errorBlock:some View {
         if let error{
@@ -178,7 +163,6 @@ struct AssistantView:View {
     }
     private func appear(){
         claude.refresh()
-        if session.assistantListens{session.assistantListens=false;startDictation()}
         guard let i=ProcessInfo.processInfo.arguments.firstIndex(of:"--screen"),ProcessInfo.processInfo.arguments.count>i+1 else{return}
         let target=ProcessInfo.processInfo.arguments[i+1]
         if target=="assistant-proposal"{input="Tempo 110; Chorus 8 bars: Am F C G each 2 bars";generate()}
@@ -187,7 +171,6 @@ struct AssistantView:View {
     }
     private func inputChanged(_ value:String){
         if value.count>2000{input=String(value.prefix(2000))}
-        if focused,!dictating{dictation.error=nil}
         if value != generatedInput{proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();claude.reset();offlineBrief=nil}
         session.endHarmonyPreview()
     }
@@ -200,36 +183,26 @@ struct AssistantView:View {
         focused=false
     }
     private var languageControl:some View {
-        languageSelector($language,title:"Dictation language",identifier:"assistant.language.")
+        languageSelector($language,title:"Examples language",identifier:"assistant.language.")
     }
-    @ViewBuilder private var dictationToolbar:some View {
+    /// Examples and the language they are written in. Commands are typed (no voice input).
+    @ViewBuilder private var examplesToolbar:some View {
         if dynamicType.isAccessibilitySize {
             VStack(alignment:.leading,spacing:12){
                 examplesButton
-                HStack(alignment:.bottom,spacing:12){dictationLanguage;Spacer(minLength:0);dictationControls}
+                examplesLanguage
             }
         }else{
-            HStack{examplesButton;Spacer();dictationLanguage;dictationControls}
+            HStack{examplesButton;Spacer();examplesLanguage}
         }
     }
     private var examplesButton:some View {
-        Button("Examples"){focused=false;showExamples=true}.frame(minHeight:44).disabled(dictating).accessibilityIdentifier("assistant.examples")
+        Button("Examples"){focused=false;showExamples=true}.frame(minHeight:44).accessibilityIdentifier("assistant.examples")
     }
-    private var dictationLanguage:some View {
+    private var examplesLanguage:some View {
         VStack(alignment:.leading,spacing:2){
-            Text("Dictation language").font(.caption2).foregroundStyle(Color.muted).fixedSize(horizontal:false,vertical:true)
+            Text("Examples language").font(.caption2).foregroundStyle(Color.muted).fixedSize(horizontal:false,vertical:true)
             languageControl
-        }.disabled(dictating)
-    }
-    private var dictationControls:some View {
-        HStack(spacing:8){
-            IconButton(symbol:"mic.fill",label:"Dictate a command",color:.mint){startDictation()}
-                .accessibilityIdentifier("assistant.dictate")
-                .accessibilityValue(Text(verbatim:dictation.diagnosticState))
-                .disabled(dictating)
-            IconButton(symbol:"stop.circle.fill",label:"Stop dictation",color:.record){stopDictation()}
-                .accessibilityIdentifier("assistant.dictation-stop")
-                .disabled(dictation.finalizing || (!dictation.recording && !dictation.requesting))
         }
     }
     private func languageSelector(_ selection:Binding<String>,title:LocalizedStringKey,identifier:String)->some View {
@@ -496,25 +469,6 @@ struct AssistantView:View {
             closeEditor()
         }
     }
-    func startDictation(){
-        guard !dictating else{return}
-        focused=false
-        guard session.ensureAudio()else{dictation.error=session.audio.error;return}
-        guard let lease=session.beginMicrophone(stop:{dictation.cancel()})else{return};microphoneLease=lease
-        Task{
-            guard session.ownsMicrophone(lease)else{return}
-            let previousEngine=session.audio.captureEngine
-            await dictation.start(locale:language,audio:session.audio)
-            if session.audio.captureEngine !== previousEngine,session.audio.isPrepared{session.sync()}
-            if !dictation.recording{session.endMicrophone(lease);if microphoneLease==lease{microphoneLease=nil}}
-        }
-    }
-    func stopDictation(){
-        // A delayed Stop remains a Stop even if Speech or the capture timer
-        // already ended the session. stop() also cancels an authorization request.
-        focused=false;dictation.stop();restoreAudio()
-    }
-    func restoreAudio(){if let lease=microphoneLease{microphoneLease=nil;session.endMicrophone(lease)}}
 }
 
 

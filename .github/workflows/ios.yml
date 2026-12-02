@@ -57,6 +57,7 @@ jobs:
           python3 scripts/release/audit_release.py
           python3 scripts/release/test_native_acceptance.py
           python3 scripts/release/test_device_acceptance.py
+          python3 scripts/release/test_audit_binary.py
           python3 scripts/ci/test_run_native.py
           python3 scripts/ci/test_native_scope.py
           python3 scripts/ci/test_simulator_macho.py
@@ -257,7 +258,7 @@ jobs:
             done
           fi
           if test "$GRILLA_ASSISTANT23_ONLY" = 1; then
-            GRILLA_ASSISTANT_CASES=(DeviceRecoveryTests/testLocalJazzReviewAppliesAndUndoesOnceWithoutClaude ClaudeEverywhereUITests/testWithoutClaudeTheCardLeadsToSettingsAndKeepsTheWords AssistantCompositionTests/testIdleProposalEndsOnLanguageChangeWithoutEditing AuthorizedMicrophoneTests/testGrantedSpeechCallbackAndOutputOnlyAssistantRemainUsable)
+            GRILLA_ASSISTANT_CASES=(DeviceRecoveryTests/testLocalJazzReviewAppliesAndUndoesOnceWithoutClaude ClaudeEverywhereUITests/testWithoutClaudeTheCardLeadsToSettingsAndKeepsTheWords AssistantCompositionTests/testIdleProposalEndsOnLanguageChangeWithoutEditing DeviceRecoveryTests/testAssistantHasNoDictationAndTypedCommandsStillWork)
             FILTER=()
             INVENTORY=()
             SCOPE=input-diagnostic
