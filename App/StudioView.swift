@@ -67,6 +67,8 @@ struct StudioView: View {
                 .padding(.horizontal,8).padding(.top,6).accessibilityIdentifier("studio.recovery").transition(Luz.Transition.drop(reduceMotion))
         }
         if let error=session.saveError {LuzNotice(kind:.danger,text:LocalizedStringKey(error),actions:[("Retry",{Task{await session.save()}}),("Save copy",{Task{await session.saveCopy()}})]).padding(.horizontal,8).padding(.top,6).transition(Luz.Transition.drop(reduceMotion))}
+        // 59: instruments getting ready, light versions, instruments not installed here (group D).
+        LibraryNotices(session:session)
     }
     /// The studio with its notices, companions and toast (split from `body` for the type checker).
     /// Each floating bar holds its own GlassEffectContainer (see `topBar`, `bottomBar`, `trailingBar`).
