@@ -553,19 +553,23 @@ struct PackMachineTests {
 
     @Test func theCatalogDropsBadPacksAndDefaultsOptionalFields() throws {
         let json = """
-        {"format":1,"packs":[
+        {"format":"LGPACKS","formatVersion":1,"container":"tar","packs":[
          {"id":"keys-full","version":2,"instruments":["piano-v2"],"downloadBytes":162000000,"installBytes":900000000,
-          "manifestSha256":"\(String(repeating: "a", count: 64))","minAppBuild":59,"title":"Keys","family":"keys","source":"VCSL","license":"CC0-1.0"},
+          "manifestSha256":"\(String(repeating: "a", count: 64))","minAppBuild":59,"title":{"en":"Keys","ru":"Клавишные"},"family":"keys","credits":["VCSL"],"licences":["CC0-1.0"],
+          "file":"keys-full-v2.tar","sha256":"\(String(repeating: "b", count: 64))","code":"P03"},
          {"id":"keys-full","version":3,"downloadBytes":1,"installBytes":1},
          {"id":"Bad Id","version":1,"downloadBytes":1,"installBytes":1},
          {"id":"zero","version":0,"downloadBytes":1,"installBytes":1},
          {"id":"badsha","version":1,"downloadBytes":1,"installBytes":1,"manifestSha256":"XYZ"},
-         {"id":"plain","version":1,"downloadBytes":5,"installBytes":7}]}
+         {"id":"badfile","version":1,"bytes":1,"installBytes":1,"file":"../x.tar"},
+         {"id":"plain","version":1,"bytes":5,"installBytes":7}]}
         """
         let catalog = try PackCatalog.decode(Data(json.utf8))
         #expect(catalog.packs.map(\.id) == ["keys-full", "plain"])
         let keys = catalog.packs[0], plain = catalog.packs[1]
         #expect(keys.version == 2 && keys.title == "Keys" && keys.coverFamily == .keys && keys.source == "VCSL" && keys.titleKey == "pack.keys-full")
+        #expect(keys.title(language: "ru") == "Клавишные" && keys.archiveName == "keys-full-v2.tar" && keys.code == "P03" && keys.license == "CC0-1.0")
+        #expect(throws: (any Error).self) { try PackCatalog.decode(Data(#"{"format":"OTHER","packs":[]}"#.utf8)) }
         #expect(plain.titleKey == "pack.plain" && plain.instruments.isEmpty && plain.minAppBuild == 59 && plain.manifestSha256.isEmpty)
         #expect(plain.folder == "plain/v1/")
         #expect(throws: (any Error).self) { try PackCatalog.decode(Data("{\"packs\":5}".utf8)) }

@@ -18,13 +18,26 @@ struct PackInstallerTests {
         }
         func cleanUp() { try? FileManager.default.removeItem(at: root) }
 
-        /// Writes the fixture and returns its pack and the files as a transport would hand them over.
-        func fixture(version: Int = 1) throws -> (SoundPack, PackFiles) {
+        /// Writes the fixture and returns its pack with the archive as a transport hands it over:
+        /// copied into a download folder, not yet unpacked.
+        func archive(version: Int = 1) throws -> (SoundPack, PackFiles) {
             let catalog = try PackFixture.write(to: server, options: .init(version: version))
             let pack = catalog.packs[0]
-            let folder = server.appendingPathComponent(pack.folder)
-            let manifest = try PackManifest.decode(Data(contentsOf: folder.appendingPathComponent(PackManifest.fileName)))
-            return (pack, PackFiles(root: folder, manifest: manifest))
+            let folder = root.appendingPathComponent("download/\(pack.folder)")
+            try? FileManager.default.removeItem(at: folder)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let archive = folder.appendingPathComponent(pack.archiveName)
+            try FileManager.default.copyItem(at: server.appendingPathComponent(pack.archiveName), to: archive)
+            return (pack, PackFiles(root: folder, archive: archive))
+        }
+
+        /// The fixture already unpacked (the files `verify` checks one by one).
+        func fixture(version: Int = 1) throws -> (SoundPack, PackFiles) {
+            let (pack, files) = try archive(version: version)
+            _ = try PackArchive.extract(try #require(files.archive), to: files.root)
+            try FileManager.default.removeItem(at: try #require(files.archive))
+            let manifest = try PackManifest.decode(Data(contentsOf: files.root.appendingPathComponent(PackManifest.fileName)))
+            return (pack, PackFiles(root: files.root, manifest: manifest))
         }
 
         func installer(_ cache: any PackCacheBackend = StandInPackCache(), free: Int64? = nil) -> PackInstaller {
@@ -79,12 +92,19 @@ struct PackInstallerTests {
         let catalog = try PackCatalog.decode(Data(contentsOf: sandbox.server.appendingPathComponent("packs.json")))
         #expect(catalog.packs == [pack])
         #expect(pack.id == PackFixture.packID && pack.instruments == PackFixture.instrumentIDs && PackSHA256.isHex(pack.manifestSha256))
-        #expect(files.files.keys.sorted() == ["fixture-keys.json", "fixture-keys.wav", "fixture-pad.json", "fixture-pad.wav", "pack.json"])
-        let total = try files.files.values.reduce(Int64(0)) { $0 + Int64(try Data(contentsOf: $1).count) }
-        #expect(pack.downloadBytes == total, "The catalog's download size is the real one")
-        #expect(pack.downloadBytes < 100_000)
+        #expect(files.files.keys.sorted() == ["LICENSES/fixture.txt", "fixture-keys.json", "fixture-keys.wav", "fixture-pad.json", "fixture-pad.wav", "pack.json"])
+        let archive = try Data(contentsOf: sandbox.server.appendingPathComponent(pack.archiveName))
+        #expect(pack.file == "fixture-v1.tar" && pack.downloadBytes == Int64(archive.count), "The catalog's download size is the archive's")
+        #expect(pack.archiveSha256 == PackSHA256.hex(archive) && pack.downloadBytes < 100_000 && pack.code == "P00")
+        #expect(pack.title(language: "ru") == "Тестовый пак" && pack.title == "Fixture" && pack.licences == ["CC0-1.0"])
+        #expect(pack.instrumentDetails.map(\.zones) == [3, 2])
+        let entries = try PackArchive.entries(of: sandbox.server.appendingPathComponent(pack.archiveName)).map(\.name)
+        #expect(entries == ["pack.json", "fixture-keys.wav", "fixture-keys.json", "fixture-pad.wav", "fixture-pad.json", "LICENSES/fixture.txt"],
+                "Group B's order: pack.json first, then audio and table per instrument, then the licences")
         let (table, audio) = PackFixture.content(of: "fixture-pad")
-        #expect(table.channels == 2 && table.headerFlags == Int32(LG_V3_KIT) | Int32(LG_V3_STEREO) && audio.count % 2 == 0)
+        let flags = Int32(LG_V3_KIT) | Int32(LG_V3_STEREO) | Int32(LG_V3_RINGS_OUT) | Int32(LG_V3_HERMITE) | Int32(LG_V3_STREAMED)
+        #expect(table.channels == 2 && table.headerFlags == flags && audio.count % 2 == 0)
+        #expect(table.zones[0].start == 2_048, "2,048 frames of silence before and between zones")
         // Deterministic: a second write is byte-identical.
         let again = try Sandbox(); defer { again.cleanUp() }
         let (repeated, _) = try again.fixture()
@@ -97,16 +117,35 @@ struct PackInstallerTests {
         for path in ["../x.wav", "/etc/passwd", "a//b.wav", "a/./b.wav", "a b.wav", "", "dir/", "x\\y"] { #expect(!PackManifest.isSafe(path), "\(path)") }
         for path in ["a.wav", "drums/kick.m4a", "piano-v3.json"] { #expect(PackManifest.isSafe(path), "\(path)") }
         let sha = String(repeating: "a", count: 64)
-        let good = PackManifest(id: "p", version: 1, files: [PackFileEntry(path: "a.wav", bytes: 1, sha256: sha), PackFileEntry(path: "a.json", bytes: 1, sha256: sha)],
-                                instruments: [PackInstrumentEntry(id: "a", audio: "a.wav", zones: "a.json", codec: .wav)])
+        let good = PackManifest(id: "p", version: 1, instruments: [PackInstrumentEntry(id: "a", file: "a.m4a", zonesFile: "a.json")],
+                                files: [PackFileEntry(path: "a.m4a", bytes: 1, sha256: sha), PackFileEntry(path: "a.json", bytes: 1, sha256: sha)],
+                                licences: [PackLicence(collection: "vcsl", licence: "CC0-1.0", file: "LICENSES/vcsl.txt", sha256: sha)])
         try good.validate()
-        var unlisted = good; unlisted.instruments[0].zones = "b.json"
-        var traversal = good; traversal.files[0].path = "../a.wav"; traversal.instruments[0].audio = "../a.wav"
+        #expect(good.instruments[0].resolvedCodec == .aac && PackCodec(fileName: "x.flac") == .flac && PackCodec(fileName: "x.ogg") == nil)
+        var unlisted = good; unlisted.instruments[0].zonesFile = "b.json"
+        var traversal = good; traversal.files[0].path = "../a.m4a"; traversal.instruments[0].file = "../a.m4a"
         var duplicate = good; duplicate.files.append(good.files[0])
         var badSha = good; badSha.files[0].sha256 = "nope"
         var empty = good; empty.instruments = []
-        for bad in [unlisted, traversal, duplicate, badSha, empty] { #expect(throws: PackInstallError.self) { try bad.validate() } }
+        var badLicence = good; badLicence.licences[0].file = "../LICENSE"
+        var newer = good; newer.formatVersion = 2
+        for bad in [unlisted, traversal, duplicate, badSha, empty, badLicence, newer] { #expect(throws: PackInstallError.self) { try bad.validate() } }
+        var ogg = good; ogg.files[0].path = "a.ogg"; ogg.instruments[0].file = "a.ogg"
+        #expect(throws: PackInstallError.unsupportedCodec("a.ogg")) { try ogg.validate() }
         #expect(throws: PackInstallError.badManifest("pack.json")) { try PackManifest.decode(Data("{}".utf8)) }
+        #expect(throws: PackInstallError.badManifest("pack.json")) { try PackManifest.decode(Data(#"{"format":"LGPACKS","id":"p","version":1,"instruments":[],"files":[]}"#.utf8)) }
+        // Group B's pack.json reads as is.
+        let groupB = #"""
+        {"format":"LGPACK","formatVersion":1,"id":"metal-full","code":"P13","version":1,"title":{"en":"Metal","ru":"Металл"},"minAppBuild":59,
+         "container":"tar","instruments":[{"id":"tex-gong","file":"tex-gong.m4a","zonesFile":"tex-gong.json","rate":44100,"channels":2,"layers":2,
+         "roundRobin":1,"zones":2,"releaseZones":0,"installBytes":7056000,"downloadBytes":1158151}],
+         "files":[{"path":"tex-gong.m4a","bytes":1158151,"sha256":"\#(sha)"},{"path":"tex-gong.json","bytes":1445,"sha256":"\#(sha)"}],
+         "licences":[{"collection":"vcsl","licence":"CC0-1.0","file":"LICENSES/vcsl.txt","sha256":"\#(sha)"}],
+         "credits":["Versilian Community Sample Library, CC0 1.0"],"downloadBytes":4281756,"installBytes":24919612}
+        """#
+        let manifest = try PackManifest.decode(Data(groupB.utf8))
+        #expect(manifest.code == "P13" && manifest.instruments[0].zones == 2 && manifest.licences[0].file == "LICENSES/vcsl.txt" && manifest.headMs == 200)
+        #expect(try PackManifest.decode(JSONEncoder().encode(manifest)) == manifest)
         let zone = PackZone(pitch: 60, start: 0, frames: 100, loopStart: 10, loopEnd: 90)
         #expect(zone.isValid)
         for bad in [PackZone(pitch: 128, start: 0, frames: 1), PackZone(pitch: 60, start: -1, frames: 1), PackZone(pitch: 60, start: 0, frames: 0),
@@ -115,6 +154,43 @@ struct PackInstallerTests {
         #expect(!PackZoneTable(rate: 44_100, channels: 3, zones: [zone]).isValid && !PackZoneTable(rate: 1_000, channels: 1, zones: [zone]).isValid)
         let minimal = try PackZoneTable.decode(Data(#"{"rate":48000,"zones":[{"pitch":60,"start":0,"frames":5}]}"#.utf8), name: "z")
         #expect(minimal.channels == 1 && minimal.zones[0].velocityTop == 127 && minimal.zones[0].kind == 0)
+        // Group B's LGS3 table: `offset` after priming, extra keys ignored, the pre-encode PCM hash kept.
+        let groupBTable = #"{"format":"LGS3","formatVersion":1,"id":"tex-gong","rate":44100,"channels":2,"priming":1024,"flags":19,"pcmSha256":"ab","zones":[{"pitch":48,"velocityTop":88,"variant":0,"kind":0,"offset":2048,"frames":882000,"loopStart":0,"loopEnd":0,"tuneCents":0.0,"gainDB":0.0,"source":"gong_mf.wav"}]}"#
+        let table = try PackZoneTable.decode(Data(groupBTable.utf8), name: "tex-gong")
+        #expect(table.zones[0].start == 2_048 && table.flags == 19 && table.channels == 2 && table.pcmSha256 == "ab")
+        #expect(table.headerFlags == 19 | Int32(LG_V3_STREAMED))
+        #expect(throws: PackInstallError.self) { try PackZoneTable.decode(Data(#"{"format":"LGS2","rate":48000,"zones":[]}"#.utf8), name: "z") }
+        #expect(try PackZoneTable.decode(JSONEncoder().encode(table), name: "again") == table)
+    }
+
+    // MARK: The archive
+
+    @Test func archivesRoundTripAndRefuseDamagedHeaders() throws {
+        let sandbox = try Sandbox(); defer { sandbox.cleanUp() }
+        let long = String(repeating: "d", count: 60) + "/" + String(repeating: "f", count: 70) + ".txt"
+        let files: [(name: String, data: Data)] = [("pack.json", Data("{}".utf8)), ("empty.bin", Data()), ("LICENSES/a.txt", Data(count: 1_000)),
+                                                   (long, Data("long".utf8))]
+        let url = sandbox.root.appendingPathComponent("a.tar")
+        try PackArchive.write(files, to: url)
+        let entries = try PackArchive.entries(of: url)
+        #expect(entries.map(\.name) == files.map(\.name) && entries.map(\.size) == [2, 0, 1_000, 4])
+        #expect(try Data(contentsOf: url).count % 512 == 0 && entries[0].offset == 512)
+        var written: [Int64] = []
+        let unpacked = try PackArchive.extract(url, to: sandbox.root.appendingPathComponent("out"), progress: { written.append($0) })
+        #expect(try Data(contentsOf: try #require(unpacked["LICENSES/a.txt"])) == Data(count: 1_000) && written.last == 1_006)
+        #expect(try Data(contentsOf: try #require(unpacked[long])) == Data("long".utf8))
+        // A changed header byte fails its checksum.
+        var damaged = try Data(contentsOf: url)
+        damaged[10] ^= 1
+        try damaged.write(to: url)
+        #expect(throws: PackInstallError.integrity("a.tar")) { _ = try PackArchive.entries(of: url) }
+        // A name that climbs out of the folder is refused.
+        try PackArchive.write([("../evil.txt", Data("x".utf8))], to: url)
+        #expect(throws: PackInstallError.integrity("../evil.txt")) { _ = try PackArchive.extract(url, to: sandbox.root.appendingPathComponent("evil")) }
+        // A truncated archive is refused.
+        try PackArchive.write([("big.bin", Data(count: 5_000))], to: url)
+        try Data(try Data(contentsOf: url).prefix(2_048)).write(to: url)
+        #expect(throws: PackInstallError.integrity("a.tar")) { _ = try PackArchive.entries(of: url) }
     }
 
     @Test func wavDecodingReadsSeeksAndStopsAtTheEnd() throws {
@@ -136,6 +212,35 @@ struct PackInstallerTests {
     }
 
     // MARK: Verify
+
+    /// Group B's order: the whole archive against packs.json, unpack, pack.json, every file.
+    @Test func verifyChecksTheArchiveThenUnpacksThenEveryFile() throws {
+        let sandbox = try Sandbox(); defer { sandbox.cleanUp() }
+        let (pack, files) = try sandbox.archive()
+        var fractions: [Double] = []
+        let manifest = try sandbox.installer().verify(pack, files: files, progress: { fractions.append($0) })
+        #expect(manifest.instruments.count == 2 && manifest.licences.count == 1)
+        #expect(fractions.first == 0 && fractions.last == 1 && fractions == fractions.sorted())
+        #expect(!FileManager.default.fileExists(atPath: try #require(files.archive).path), "The archive goes once unpacked")
+        #expect(FileManager.default.fileExists(atPath: files.root.appendingPathComponent("fixture-pad.wav").path))
+        // One changed byte anywhere in the archive: the whole-file hash refuses it before unpacking.
+        let (_, damaged) = try sandbox.archive()
+        let archive = try #require(damaged.archive)
+        try Self.flipByte(in: archive, at: 3_000)
+        #expect(throws: PackInstallError.integrity("fixture-v1.tar")) { try sandbox.installer().verify(pack, files: damaged) }
+        #expect(!FileManager.default.fileExists(atPath: damaged.root.appendingPathComponent("pack.json").path), "Nothing was unpacked")
+        // Without the archive's hash in the catalog, the file hashes still catch it.
+        let trusting = SoundPack(id: pack.id, version: pack.version, instruments: pack.instruments, downloadBytes: pack.downloadBytes,
+                                 installBytes: pack.installBytes, manifestSha256: pack.manifestSha256, minAppBuild: 59, file: pack.file)
+        #expect(throws: PackInstallError.self) { try sandbox.installer().verify(trusting, files: damaged) }
+    }
+
+    @Test func aDamagedLicenceTextIsRefused() throws {
+        let sandbox = try Sandbox(); defer { sandbox.cleanUp() }
+        let (pack, files) = try sandbox.fixture()
+        try Data("changed".utf8).write(to: try #require(files.files["LICENSES/fixture.txt"]))
+        #expect(throws: PackInstallError.integrity("LICENSES/fixture.txt")) { try sandbox.installer().verify(pack, files: files) }
+    }
 
     @Test func verifyChecksEveryFileAndReportsProgress() throws {
         let sandbox = try Sandbox(); defer { sandbox.cleanUp() }
@@ -240,7 +345,7 @@ struct PackInstallerTests {
         let failAt: Int?
         init(failAt: Int?) { self.failAt = failAt }
         func decodeFLAC(_ flac: URL, zones: URL, to out: URL, headMs: Int) -> String? { nil }
-        func beginWrite(_ out: URL, rate: Int, channels: Int, zoneCount: Int, headMs: Int, flags: Int32) -> (any PackCacheWriter)? {
+        func beginWrite(_ out: URL, rate: Int, channels: Int, zoneCount: Int, headMs: Int, flags: Int32) -> (any PackCacheSink)? {
             begun += 1
             if begun == failAt { return nil }
             return inner.beginWrite(out, rate: rate, channels: channels, zoneCount: zoneCount, headMs: headMs, flags: flags)

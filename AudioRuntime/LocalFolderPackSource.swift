@@ -1,17 +1,18 @@
 import Foundation
 import MusicDomain
 
-/// 59 · Sound packs from a folder laid out like the server (`packs.json`, `<pack>/v<n>/…`): tests,
-/// `--pack-source=local:<path>` and the generated fixture (`--pack-source=fixture`, `fixture-pause`).
-/// A "download" copies the pack's folder into the download area with scripted progress, pauses and
-/// failures, so the whole cycle runs without the network.
+/// 59 · Sound packs from a folder laid out like the server (`packs.json` and each pack's
+/// `<id>-v<n>.tar`, group B's format): tests, `--pack-source=local:<path>` and the generated
+/// fixture (`--pack-source=fixture`, `fixture-pause`). A "download" copies the archive into the
+/// download area with scripted progress, pauses and failures, so the whole cycle runs without the
+/// network.
 final class LocalFolderPackSource: PackSource, @unchecked Sendable {
     struct Script: Sendable {
         /// `fixture-pause` behaves like URLSession (real pause), `fixture` like Apple (cancel only).
         var pausable = true
         var steps = 16
         var stepDelay: Duration = .milliseconds(150)
-        /// The first download arrives with one byte changed (`fail-integrity`).
+        /// The first download arrives with one byte of the archive changed (`fail-integrity`).
         var failIntegrityOnce = false
         /// The first download stops halfway with a network error (`fail-network`).
         var failNetworkOnce = false
@@ -91,24 +92,22 @@ final class LocalFolderPackSource: PackSource, @unchecked Sendable {
         }
     }
 
-    /// The pack's folder → the download area (the fixture's first copy may get a damaged byte).
+    /// The pack's archive → the download area (the fixture's first copy may get a damaged byte).
     private func copy(_ pack: SoundPack) throws -> PackFiles {
-        let source = root.appendingPathComponent(pack.folder, isDirectory: true)
-        guard let data = try? Data(contentsOf: source.appendingPathComponent(PackManifest.fileName)),
-              let manifest = try? PackManifest.decode(data) else { throw PackSourceError(.unavailable) }
-        let destination = layout.downloads(pack.id, pack.version)
+        let source = root.appendingPathComponent(pack.archiveName)
+        guard FileManager.default.fileExists(atPath: source.path) else { throw PackSourceError(.unavailable) }
+        let folder = layout.downloads(pack.id, pack.version)
         let manager = FileManager.default
         try layout.prepare()
-        if manager.fileExists(atPath: destination.path) { try manager.removeItem(at: destination) }
-        try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try manager.copyItem(at: source, to: destination)
-        if script.failIntegrityOnce, lock.withLock({ () -> Bool in defer { integrityFailed = true }; return !integrityFailed }),
-           let first = manifest.files.first {
-            let url = destination.appendingPathComponent(first.path)
-            var bytes = try Data(contentsOf: url)
-            if !bytes.isEmpty { bytes[bytes.count / 2] ^= 0x5A; try bytes.write(to: url) }
+        if manager.fileExists(atPath: folder.path) { try manager.removeItem(at: folder) }
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let archive = folder.appendingPathComponent(pack.archiveName)
+        try manager.copyItem(at: source, to: archive)
+        if script.failIntegrityOnce, lock.withLock({ () -> Bool in defer { integrityFailed = true }; return !integrityFailed }) {
+            var bytes = try Data(contentsOf: archive)
+            if !bytes.isEmpty { bytes[bytes.count / 2] ^= 0x5A; try bytes.write(to: archive) }
         }
-        return PackFiles(root: destination, manifest: manifest)
+        return PackFiles(root: folder, archive: archive)
     }
 
     func pause(_ id: String) async {
@@ -130,14 +129,10 @@ final class LocalFolderPackSource: PackSource, @unchecked Sendable {
         if FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
     }
 
+    /// The unpacked files once the installer has checked the archive, else the whole archive.
     func files(_ id: String) throws -> PackFiles {
         guard let pack = lock.withLock({ packs[id] }) else { throw PackSourceError(.unavailable) }
-        let folder = layout.downloads(pack.id, pack.version)
-        guard let data = try? Data(contentsOf: folder.appendingPathComponent(PackManifest.fileName)),
-              let manifest = try? PackManifest.decode(data) else { throw PackSourceError(.unavailable) }
-        let files = PackFiles(root: folder, manifest: manifest)
-        guard files.files.values.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else { throw PackSourceError(.unavailable) }
-        return files
+        return try PackFiles.downloaded(pack, in: layout.downloads(pack.id, pack.version))
     }
 
     func pending(_ id: String) async -> PackPending {

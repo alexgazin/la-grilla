@@ -3,32 +3,41 @@ import UIKit
 import MusicDomain
 
 /// 59 · Sound packs (BUILD59_DESIGN §3): what the packs are, how much room they take, cellular
-/// downloads, and every pack with its state and one 44 pt action. Pushed from the instrument
-/// browser and Settings › Storage (`pushed: true`), or presented as the `.soundPacks` sheet from
-/// the song's tier notice. `focus` names the packs the song or Export needs ("For this song" and
-/// the one lime action). Content is matte; only the bottom bar's buttons are glass.
+/// downloads, and every pack with its state and one 44 pt action. Pushed inside the navigation of
+/// the instrument browser, the family page, Export and Settings › Storage (no stack of its own).
+/// Only as the root of the `.soundPacks` sheet (the song's tier notice) does it bring a stack, for
+/// its title, Done and the pack detail. `session.packsFocus` names the packs the song or Export
+/// needs ("For this song" and the one lime action). Content is matte; only the bottom bar's
+/// buttons are glass.
 struct SoundPacksView: View {
     @Bindable var session: Session
-    var focus: [String] = []
-    var pushed = false
     @State private var manager = PackManager.shared
+    /// Decided once: presented as the `.soundPacks` sheet, not pushed into someone's stack.
+    @State private var sheetRoot: Bool
     @AppStorage("packs.intro.dismissed") private var introDismissed = false
     @State private var detail: String?
     @State private var askDownloadAll = false
     @State private var askRemoveAll = false
 
+    init(session: Session) {
+        _session = Bindable(session)
+        _sheetRoot = State(initialValue: session.sheet == .soundPacks)
+    }
+
     var body: some View {
-        if pushed {
-            screen
-        } else {
+        if sheetRoot {
             NavigationStack {
                 screen.toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("packs.done") }
                 }
             }
             .tint(.mint)
+        } else {
+            screen
         }
     }
+
+    private var focus: [String] { session.packsFocus ?? [] }
 
     private var screen: some View {
         ScrollViewReader { proxy in
@@ -232,38 +241,6 @@ struct PackStorageMeter: View {
             Rectangle().fill(Color.outline)
         }
         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-    }
-}
-
-/// Settings › Storage (BUILD59_DESIGN §7). Group D puts these rows in Settings' Storage section
-/// (inside its navigation stack) with `footer` below them.
-struct SoundPacksStorageRows: View {
-    @Bindable var session: Session
-    /// D's decoded instrument cache; the row shows only when there is one to clear.
-    var instrumentCacheBytes: Int64 = 0
-    var clearInstrumentCache: (() -> Void)?
-    @State private var manager = PackManager.shared
-
-    static let footer: LocalizedStringKey = "You can remove packs and download them again. Songs don't change; they play light versions."
-
-    var body: some View {
-        NavigationLink {
-            SoundPacksView(session: session, pushed: true)
-        } label: {
-            LabeledContent("Sound packs", value: PackCopy.bytes(manager.installedBytes))
-        }
-        .accessibilityIdentifier("settings.storage.packs")
-        .task { await manager.start() }
-        LabeledContent("Built-in sounds", value: String(format: NSLocalizedString("%@ · part of the app", comment: "Settings storage"), PackCopy.bytes(PackManager.builtInBytes)))
-            .accessibilityIdentifier("settings.storage.builtin")
-        if instrumentCacheBytes > 0, let clearInstrumentCache {
-            HStack {
-                LabeledContent("Instrument cache", value: PackCopy.bytes(instrumentCacheBytes))
-                Button("Clear", action: clearInstrumentCache).buttonStyle(.borderless).frame(minHeight: StudioMetrics.hitTarget)
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("settings.storage.instrument-cache")
-        }
     }
 }
 

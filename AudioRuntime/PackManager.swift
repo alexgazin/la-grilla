@@ -12,13 +12,13 @@ import UserNotifications
 /// online, `isExpensive`, `isConstrained`), free space, a background task to finish an install
 /// (`com.alexgazin.LaGrilla.pack-install`), and the "ready" notice.
 ///
-/// The resolver (group C, `InstrumentAvailabilitySource`) and the instrument loader (group D) read
-/// it through `PackAvailabilityProviding`: `instrumentAvailability`, `availabilityRevision` and the
-/// `.packAvailabilityChanged` notification after a pack is installed, removed or found damaged.
-/// D sets `streaming` once the kernel streams and `beforeRemoving` to move the open song to core
-/// banks before a pack's files go.
+/// The resolver (group C, `InstrumentAvailabilitySource`) and the instrument library (group D,
+/// `InstrumentPackActions`: `online`, `download`, `onChange`) read it; `InstrumentLibrary.makePacks`
+/// is registered by `registerBackgroundTasks()`. Changes also bump `availabilityRevision` and post
+/// `.packAvailabilityChanged`. D sets `streaming` once the kernel streams and `beforeRemoving` to
+/// move the open song to core banks before a pack's files go.
 @MainActor @Observable
-final class PackManager: PackAvailabilityProviding {
+final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
     static let installTaskID = "com.alexgazin.LaGrilla.pack-install"
     static let shared = PackManager(launch: .current)
     /// This build for `SoundPack.minAppBuild`; at least 59, the build this code ships in.
@@ -66,6 +66,8 @@ final class PackManager: PackAvailabilityProviding {
     /// snapshot uses the pack (group D). Without it the files go at once; POSIX keeps an open,
     /// unlinked cache readable, so a playing note never breaks.
     @ObservationIgnored var beforeRemoving: (@MainActor (String) async -> Void)?
+    /// Group D's library: called after any change of a pack's state, the installed set or the network.
+    @ObservationIgnored var onChange: (@MainActor () -> Void)?
 
     @ObservationIgnored private var transfers: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var work: [String: Task<Void, Never>] = [:]
@@ -92,20 +94,29 @@ final class PackManager: PackAvailabilityProviding {
         installer = transport.installer
     }
 
-    /// Call once from the app's `init`: registers the install task (before launch ends, as
-    /// BackgroundTasks requires), reconnects the background session and checks installed packs.
-    static func launch() {
+    /// Call once from `LaGrillaApp.init()` (before launch ends, as BackgroundTasks requires):
+    /// registers the install task (`com.alexgazin.LaGrilla.pack-install`), registers this manager as
+    /// the launch's pack source for group D (`InstrumentLibrary.makePacks`, which
+    /// `attachLaunchPacks()` calls after bootstrap), reconnects the background session and runs the
+    /// launch check. Under `--pack-source=none` it registers no source.
+    static func registerBackgroundTasks() {
         _ = BGTaskScheduler.shared.register(forTaskWithIdentifier: installTaskID, using: nil) { task in
             let box = BackgroundTaskBox(task: task)
             Task { @MainActor in await PackManager.shared.runBackgroundInstall(box.task) }
+        }
+        InstrumentLibrary.makePacks = { _ in
+            let manager = PackManager.shared
+            guard manager.hasSource else { return nil }
+            return manager
         }
         let manager = shared
         guard manager.source != nil else { return }
         Task { await manager.start() }
     }
 
-    /// SwiftUI `.backgroundTask(.urlSession(URLSessionPackSource.sessionIdentifier))`: the session
-    /// woke the app; return once it delivered its events.
+    /// For `LaGrillaApp`'s scene: `.backgroundTask(.urlSession(URLSessionPackSource.sessionIdentifier))
+    /// { await PackManager.handleBackgroundURLSession() }`. The session woke the app; return once it
+    /// delivered its events.
     static func handleBackgroundURLSession() async {
         await (shared.source as? URLSessionPackSource)?.waitForBackgroundEvents()
     }
@@ -154,6 +165,11 @@ final class PackManager: PackAvailabilityProviding {
     }
 
     func download(packID: String) { userDownload(packID) }
+
+    /// Group D's "Download full" for one or more packs (the machine decides about cellular and space).
+    func download(_ packIDs: [String]) {
+        for id in packIDs { userDownload(id) }
+    }
 
     func reportUnreadable(packID: String) {
         guard let installer else { return }
@@ -237,10 +253,13 @@ final class PackManager: PackAvailabilityProviding {
     /// Seconds until the next automatic retry of a failed pack.
     func retryDelay(_ id: String) -> Double? { machine.retryDelay(of: id) }
 
-    /// The pack's name: `Instruments.strings` `pack.<id>`, else the catalog's English title.
+    /// The pack's name in the app's language (`packs.json` `title {en, ru}`), else
+    /// `Instruments.strings` `pack.<id>`, else the id.
     func title(of pack: SoundPack) -> String {
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        if let title = pack.title(language: language) { return title }
         let localized = NSLocalizedString(pack.titleKey, tableName: "Instruments", comment: "")
-        return localized != pack.titleKey ? localized : pack.title ?? pack.id
+        return localized != pack.titleKey ? localized : pack.id
     }
 
     /// What the pack takes on this iPhone: the installed caches when it is installed, else the
@@ -258,7 +277,9 @@ final class PackManager: PackAvailabilityProviding {
 
     func send(_ event: PackEvent, _ id: String) {
         guard let pack = pack(id) else { return }
+        let before = machine
         for effect in machine.send(event, to: pack, context: context()) { perform(effect) }
+        if machine != before { onChange?() }
     }
 
     private func context() -> PackContext {
@@ -429,6 +450,7 @@ final class PackManager: PackAvailabilityProviding {
 
     private func availabilityChanged() {
         availabilityRevision += 1
+        onChange?()
         NotificationCenter.default.post(name: .packAvailabilityChanged, object: self)
         Task { await refreshInstalledBytes() }
     }
@@ -524,6 +546,7 @@ final class PackManager: PackAvailabilityProviding {
         guard online != self.online || expensive != self.expensive || constrained != self.constrained else { return }
         self.online = online; self.expensive = expensive; self.constrained = constrained
         for pack in catalog { send(.networkChanged, pack.id) }
+        onChange?()
     }
 
     private func observeLifecycle() {
@@ -664,9 +687,9 @@ final class PackManager: PackAvailabilityProviding {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent("pack-fixture-installed", isDirectory: true)
             try? FileManager.default.removeItem(at: root)
             guard let pack = (try? PackFixture.write(to: root))?.packs.first else { return }
-            let folder = root.appendingPathComponent(pack.folder, isDirectory: true)
-            guard let data = try? Data(contentsOf: folder.appendingPathComponent(PackManifest.fileName)),
-                  let manifest = try? PackManifest.decode(data) else { return }
+            let folder = root.appendingPathComponent("unpacked", isDirectory: true)
+            let archive = PackFiles(root: folder, archive: root.appendingPathComponent(pack.archiveName))
+            guard let manifest = try? installer.verify(pack, files: archive) else { return }
             guard (try? installer.install(pack, manifest: manifest, files: PackFiles(root: folder, manifest: manifest))) != nil else { return }
             if damaged, let file = manifest.instruments.first?.cacheFile, let url = installer.cacheURL(pack.id, file: file) {
                 try? Data().write(to: url)

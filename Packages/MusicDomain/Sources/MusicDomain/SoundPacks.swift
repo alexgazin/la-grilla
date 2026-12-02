@@ -14,64 +14,136 @@ import Foundation
 // Background Assets come later behind `GRILLA_ASSET_PACKS`; `LocalFolderPackSource` serves tests.
 // UI tests never touch the network (`--pack-source=none` by default).
 //
-// Layout on every transport (group B builds it, `docs/SOUND_LIBRARY.md`):
+// What the server holds (group B, docs/SOUND_LIBRARY.md):
 //
-//     packs.json                         PackCatalog: { "format": 1, "packs": [SoundPack…] }
-//     <pack>/v<version>/pack.json        PackManifest (PackInstaller.swift): every file with its
-//                                        size and sha256, every instrument with its codec
-//     <pack>/v<version>/<instrument>.m4a the instrument's audio, zones back to back (AAC; FLAC or
-//     <pack>/v<version>/<instrument>.json  WAV also accepted) and its zone table (PackZoneTable)
+//     packs.json             PackCatalog (`LGPACKS`): every pack with its archive's size and sha256,
+//                            the sha256 of its pack.json, sizes, instruments, licences and credits
+//     <id>-v<version>.tar    one uncompressed ustar archive per pack: pack.json first (PackManifest,
+//                            `LGPACK`: every file with its size and sha256), then per instrument
+//                            <instrument>.m4a (AAC) and <instrument>.json (an `LGS3` zone table,
+//                            PackZoneTable), then LICENSES/
+//
+// The installer checks the whole archive first, then unpacks it, then pack.json against the
+// catalog, then every file against pack.json, and only then decodes (PackInstaller.swift).
 //
 // Group P owns this file.
 
-/// A pack this build knows (from `packs.json` or the catalog).
+/// One instrument of a pack as `packs.json` lists it (sizes and layout for the detail screen).
+public struct PackInstrumentInfo: Codable, Equatable, Sendable {
+    public var id: String
+    public var layers: Int?
+    public var roundRobin: Int?
+    public var zones: Int?
+    public var releaseZones: Int?
+    public var channels: Int?
+    public var rate: Int?
+    public var installBytes: Int64?
+    public init(id: String, layers: Int? = nil, roundRobin: Int? = nil, zones: Int? = nil, releaseZones: Int? = nil, channels: Int? = nil,
+                rate: Int? = nil, installBytes: Int64? = nil) {
+        self.id = id; self.layers = layers; self.roundRobin = roundRobin; self.zones = zones; self.releaseZones = releaseZones
+        self.channels = channels; self.rate = rate; self.installBytes = installBytes
+    }
+}
+
+/// A pack this build knows: an entry of `packs.json` (group B's `LGPACKS` catalog, the same file on
+/// the server and in `Resources/Instruments/packs.json`).
 public struct SoundPack: Codable, Equatable, Sendable, Identifiable {
-    /// "keys-full", "drums-full", …: also the folder under the base URL on every transport.
+    /// "pianos-full", "kit-studio-full", …
     public let id: String
     public let version: Int
-    /// `Instruments.strings` key of the pack's name (`pack.<id>`).
+    /// `Instruments.strings` key of the pack's name (`pack.<id>`); `titles` usually answers first.
     public let titleKey: String
     /// Catalog ids inside.
     public let instruments: [String]
-    /// Compressed download and decoded size on the iPhone (shown together, both honest).
+    /// The archive's size (the download) and the decoded size on the iPhone, shown together.
     public let downloadBytes: Int64
     public let installBytes: Int64
-    /// SHA-256 of `pack.json` for this version (lowercase hex); empty trusts the transport plus
-    /// the manifest's own per-file hashes.
+    /// SHA-256 of the pack's `pack.json` (lowercase hex); empty trusts the archive's hash.
     public let manifestSha256: String
     public let minAppBuild: Int
-    /// English name when `Instruments.strings` has no `pack.<id>` yet (fixtures, newer packs).
-    public let title: String?
-    /// `InstrumentFamily` raw value of the cover art (`family-<name>`); nil takes the first
-    /// instrument's family.
+    /// The pack's name by language ("en", "ru").
+    public let titles: [String: String]
+    /// `InstrumentFamily` raw value of the cover art; nil takes the first instrument's family.
     public let family: String?
-    /// Where the recordings come from and their licence ("VCSL (Versilian Studios)", "CC0-1.0").
-    public let source: String?
-    public let license: String?
+    /// Group B's code, P01…P20.
+    public let code: String?
+    /// The archive: its file name next to `packs.json`, the full URL, and the sha256 of the whole
+    /// file, checked first (BUILD59 docs/SOUND_LIBRARY.md: archive, then `pack.json`, then files).
+    public let file: String?
+    public let url: String?
+    public let archiveSha256: String?
+    /// "Versilian Community Sample Library, CC0 1.0" and the licence ids ("CC0-1.0").
+    public let credits: [String]
+    public let licences: [String]
+    public let instrumentDetails: [PackInstrumentInfo]
 
     public init(id: String, version: Int, titleKey: String? = nil, instruments: [String], downloadBytes: Int64, installBytes: Int64,
                 manifestSha256: String, minAppBuild: Int, title: String? = nil, family: String? = nil, source: String? = nil,
-                license: String? = nil) {
+                license: String? = nil, code: String? = nil, file: String? = nil, url: String? = nil, archiveSha256: String? = nil,
+                titles: [String: String] = [:], credits: [String]? = nil, licences: [String]? = nil, instrumentDetails: [PackInstrumentInfo] = []) {
         self.id = id; self.version = version; self.titleKey = titleKey ?? "pack." + id; self.instruments = instruments
         self.downloadBytes = downloadBytes; self.installBytes = installBytes; self.manifestSha256 = manifestSha256; self.minAppBuild = minAppBuild
-        self.title = title; self.family = family; self.source = source; self.license = license
+        var names = titles
+        if names["en"] == nil, let title { names["en"] = title }
+        self.titles = names
+        self.family = family; self.code = code; self.file = file; self.url = url; self.archiveSha256 = archiveSha256
+        self.credits = credits ?? source.map { [$0] } ?? []
+        self.licences = licences ?? license.map { [$0] } ?? []
+        self.instrumentDetails = instrumentDetails
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, version, titleKey, instruments, downloadBytes, installBytes, manifestSha256, minAppBuild, title, family, source, license
+        case id, version, titleKey, instruments, downloadBytes, bytes, installBytes, manifestSha256, minAppBuild, title, family, code, file, url
+        case sha256, credits, licences
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        let id = try c.decode(String.self, forKey: .id)
-        self.init(id: id, version: try c.decode(Int.self, forKey: .version), titleKey: try c.decodeIfPresent(String.self, forKey: .titleKey),
-                  instruments: try c.decodeIfPresent([String].self, forKey: .instruments) ?? [],
-                  downloadBytes: try c.decode(Int64.self, forKey: .downloadBytes), installBytes: try c.decode(Int64.self, forKey: .installBytes),
+        var titles: [String: String] = [:]
+        if let names = try? c.decodeIfPresent([String: String].self, forKey: .title) { titles = names }
+        else if let name = try? c.decodeIfPresent(String.self, forKey: .title) { titles = ["en": name] }
+        let details = try? c.decodeIfPresent([PackInstrumentInfo].self, forKey: .instruments)
+        let ids = try details?.map(\.id) ?? c.decodeIfPresent([String].self, forKey: .instruments) ?? []
+        let download = try c.decodeIfPresent(Int64.self, forKey: .downloadBytes) ?? c.decode(Int64.self, forKey: .bytes)
+        self.init(id: try c.decode(String.self, forKey: .id), version: try c.decode(Int.self, forKey: .version),
+                  titleKey: try c.decodeIfPresent(String.self, forKey: .titleKey), instruments: ids, downloadBytes: download,
+                  installBytes: try c.decode(Int64.self, forKey: .installBytes),
                   manifestSha256: try c.decodeIfPresent(String.self, forKey: .manifestSha256) ?? "",
-                  minAppBuild: try c.decodeIfPresent(Int.self, forKey: .minAppBuild) ?? 59,
-                  title: try c.decodeIfPresent(String.self, forKey: .title), family: try c.decodeIfPresent(String.self, forKey: .family),
-                  source: try c.decodeIfPresent(String.self, forKey: .source), license: try c.decodeIfPresent(String.self, forKey: .license))
+                  minAppBuild: try c.decodeIfPresent(Int.self, forKey: .minAppBuild) ?? 59, family: try c.decodeIfPresent(String.self, forKey: .family),
+                  code: try c.decodeIfPresent(String.self, forKey: .code), file: try c.decodeIfPresent(String.self, forKey: .file),
+                  url: try c.decodeIfPresent(String.self, forKey: .url), archiveSha256: try c.decodeIfPresent(String.self, forKey: .sha256),
+                  titles: titles, credits: try c.decodeIfPresent([String].self, forKey: .credits),
+                  licences: try c.decodeIfPresent([String].self, forKey: .licences), instrumentDetails: details ?? [])
     }
+
+    /// Group B's keys (`bytes`, `sha256`, `title {en, ru}`, instrument objects).
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encodeIfPresent(code, forKey: .code)
+        try c.encode(version, forKey: .version)
+        try c.encode(titles, forKey: .title)
+        try c.encodeIfPresent(file, forKey: .file)
+        try c.encodeIfPresent(url, forKey: .url)
+        try c.encode(downloadBytes, forKey: .bytes)
+        try c.encodeIfPresent(archiveSha256, forKey: .sha256)
+        try c.encode(manifestSha256, forKey: .manifestSha256)
+        try c.encode(installBytes, forKey: .installBytes)
+        try c.encode(minAppBuild, forKey: .minAppBuild)
+        if instrumentDetails.isEmpty { try c.encode(instruments, forKey: .instruments) } else { try c.encode(instrumentDetails, forKey: .instruments) }
+        try c.encode(licences, forKey: .licences)
+        try c.encode(credits, forKey: .credits)
+        try c.encodeIfPresent(family, forKey: .family)
+        if titleKey != "pack." + id { try c.encode(titleKey, forKey: .titleKey) }
+    }
+
+    /// The English name (`titles["en"]`).
+    public var title: String? { titles["en"] }
+    /// The name in `language` ("ru", "en"), else English.
+    public func title(language: String) -> String? { titles[language] ?? titles["en"] }
+    /// The first credit line ("Versilian Community Sample Library, CC0 1.0").
+    public var source: String? { credits.first }
+    public var license: String? { licences.first }
 
     /// Free space a download needs: the download, the install and 500 MB to spare.
     public var requiredFreeBytes: Int64 { downloadBytes + installBytes + Self.spareBytes }
@@ -79,8 +151,11 @@ public struct SoundPack: Codable, Equatable, Sendable, Identifiable {
     public var requiredInstallBytes: Int64 { installBytes + Self.spareBytes }
     public static let spareBytes: Int64 = 500_000_000
 
-    /// The pack's folder on every transport and in the download area: "<id>/v<version>/".
+    /// The pack's folder in the download area: "<id>/v<version>/".
     public var folder: String { "\(id)/v\(version)/" }
+
+    /// The archive's file name ("pianos-full-v1.tar").
+    public var archiveName: String { file ?? "\(id)-v\(version).tar" }
 
     /// The cover's family: `family`, else the first known instrument's.
     public var coverFamily: InstrumentFamily? {
@@ -89,21 +164,43 @@ public struct SoundPack: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-/// `packs.json`: the packs the server offers, newest version of each.
+/// `packs.json` (group B's `LGPACKS` format): the packs the server offers, newest version of each.
 public struct PackCatalog: Codable, Equatable, Sendable {
-    public var format: Int
+    public static let formatName = "LGPACKS"
+    public var formatVersion: Int
+    public var baseURL: String?
+    public var minAppBuild: Int?
     public var packs: [SoundPack]
-    public init(format: Int = 1, packs: [SoundPack]) { self.format = format; self.packs = packs }
 
-    private enum CodingKeys: String, CodingKey { case format, packs }
+    public init(formatVersion: Int = 1, baseURL: String? = nil, minAppBuild: Int? = 59, packs: [SoundPack]) {
+        self.formatVersion = formatVersion; self.baseURL = baseURL; self.minAppBuild = minAppBuild; self.packs = packs
+    }
+
+    private enum CodingKeys: String, CodingKey { case format, formatVersion, baseURL, container, minAppBuild, packs, totals }
+    private struct Totals: Codable { var packs: Int; var bytes: Int64; var installBytes: Int64 }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(format: try c.decodeIfPresent(Int.self, forKey: .format) ?? 1, packs: try c.decode([SoundPack].self, forKey: .packs))
+        if let name = try? c.decodeIfPresent(String.self, forKey: .format), name != Self.formatName { throw PackInstallError.badManifest("packs.json") }
+        if let container = try c.decodeIfPresent(String.self, forKey: .container), container != "tar" { throw PackInstallError.badManifest("packs.json") }
+        self.init(formatVersion: try c.decodeIfPresent(Int.self, forKey: .formatVersion) ?? 1, baseURL: try c.decodeIfPresent(String.self, forKey: .baseURL),
+                  minAppBuild: try c.decodeIfPresent(Int.self, forKey: .minAppBuild), packs: try c.decode([SoundPack].self, forKey: .packs))
     }
 
-    /// Decodes and checks `packs.json`. Packs with a bad id or numbers are dropped (a newer server
-    /// never breaks an older app); a malformed file throws.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(Self.formatName, forKey: .format)
+        try c.encode(formatVersion, forKey: .formatVersion)
+        try c.encodeIfPresent(baseURL, forKey: .baseURL)
+        try c.encode("tar", forKey: .container)
+        try c.encodeIfPresent(minAppBuild, forKey: .minAppBuild)
+        try c.encode(packs, forKey: .packs)
+        try c.encode(Totals(packs: packs.count, bytes: packs.reduce(0) { $0 + $1.downloadBytes }, installBytes: packs.reduce(0) { $0 + $1.installBytes }),
+                     forKey: .totals)
+    }
+
+    /// Decodes and checks `packs.json`. Packs with a bad id, numbers or hashes are dropped (a newer
+    /// server never breaks an older app); a malformed file throws.
     public static func decode(_ data: Data) throws -> PackCatalog {
         var catalog = try JSONDecoder().decode(PackCatalog.self, from: data)
         var seen = Set<String>()
@@ -117,6 +214,7 @@ public struct PackCatalog: Codable, Equatable, Sendable {
     public static func isValid(_ pack: SoundPack) -> Bool {
         StudioSoundID.isValid(pack.id) && !pack.id.hasPrefix(".") && pack.version >= 1 && pack.downloadBytes >= 0 && pack.installBytes >= 0
             && (pack.manifestSha256.isEmpty || PackSHA256.isHex(pack.manifestSha256))
+            && (pack.archiveSha256.map(PackSHA256.isHex) ?? true) && (pack.file.map(PackManifest.isSafe) ?? true)
     }
 
     public func data() throws -> Data {
@@ -242,17 +340,39 @@ public struct RemotePack: Codable, Equatable, Sendable {
     public init(id: String, version: Int, downloadBytes: Int64) { self.id = id; self.version = version; self.downloadBytes = downloadBytes }
 }
 
-/// A downloaded pack's files by their path inside the pack ("pack.json", "<id>.m4a", "<id>.json").
+/// A downloaded pack: its archive not yet unpacked (`archive`), or its files by their path inside
+/// the pack ("pack.json", "<id>.m4a", "<id>.json", "LICENSES/<collection>.txt").
 public struct PackFiles: Equatable, Sendable {
+    /// The key of the downloaded archive in `files` until the installer unpacks it.
+    public static let archiveKey = "<archive>"
     public var root: URL
     public var files: [String: URL]
     public init(root: URL, files: [String: URL]) { self.root = root; self.files = files }
 
-    /// Every file of `manifest` (plus `pack.json`) under `root`.
+    /// A downloaded archive in `root` (the folder it is unpacked into).
+    public init(root: URL, archive: URL) { self.init(root: root, files: [Self.archiveKey: archive]) }
+
+    /// Every file of `manifest` (plus `pack.json` and the licence texts) under `root`.
     public init(root: URL, manifest: PackManifest) {
         var files = [PackManifest.fileName: root.appendingPathComponent(PackManifest.fileName)]
         for entry in manifest.files { files[entry.path] = root.appendingPathComponent(entry.path) }
+        for licence in manifest.licences { files[licence.file] = root.appendingPathComponent(licence.file) }
         self.init(root: root, files: files)
+    }
+
+    public var archive: URL? { files[Self.archiveKey] }
+
+    /// What a pack's download folder holds: its unpacked files (every file `pack.json` lists is
+    /// there), else its archive (a transport moves it there only once complete; the installer
+    /// checks its sha256 first); `.unavailable` otherwise.
+    public static func downloaded(_ pack: SoundPack, in folder: URL) throws -> PackFiles {
+        if let data = try? Data(contentsOf: folder.appendingPathComponent(PackManifest.fileName)), let manifest = try? PackManifest.decode(data) {
+            let files = PackFiles(root: folder, manifest: manifest)
+            if files.files.values.allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) { return files }
+        }
+        let archive = folder.appendingPathComponent(pack.archiveName)
+        guard (try? archive.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { throw PackSourceError(.unavailable) }
+        return PackFiles(root: folder, archive: archive)
     }
 }
 

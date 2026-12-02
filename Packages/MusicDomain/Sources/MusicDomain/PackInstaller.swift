@@ -6,8 +6,9 @@ import CryptoKit
 
 // MARK: - 59 · Installing a downloaded sound pack (architect A8, A4)
 //
-// verify: `pack.json` against the catalog's sha256, then every file's size and sha256 against
-// `pack.json`. install: each instrument's audio (AAC through AudioToolbox in the app, WAV here, FLAC
+// verify: the archive against `packs.json`, unpack it, `pack.json` against the catalog, then every
+// file against `pack.json` (group B's order).
+// install: each instrument's audio (AAC through AudioToolbox in the app, WAV here, FLAC
 // through the kernel's `lg_pack_decode`) is decoded once into an Int16 `.lgs3` cache with the
 // kernel's `lg_pack_write_*` (GrillaPack.h), resumable per instrument, into a staging folder; then
 // one rename moves it to `Application Support/SoundPacks/<pack>/v<version>/` (excluded from
@@ -20,28 +21,67 @@ import CryptoKit
 
 // MARK: Formats
 
-/// `<pack>/v<version>/pack.json`: every file of the pack and every instrument in it.
+/// `pack.json`, the first file of a pack's archive (group B's `LGPACK` format): every file with its
+/// size and sha256, every instrument with its audio and zone table, the licence texts.
 public struct PackManifest: Codable, Equatable, Sendable {
     public static let fileName = "pack.json"
-    public var format: Int
+    public static let formatName = "LGPACK"
+    public var formatVersion: Int
     public var id: String
+    public var code: String?
     public var version: Int
-    /// Resident head per streamed zone, in milliseconds (200).
+    public var titles: [String: String]
+    public var minAppBuild: Int?
+    /// Resident head per streamed zone, in milliseconds (200; not in group B's file).
     public var headMs: Int
-    public var files: [PackFileEntry]
     public var instruments: [PackInstrumentEntry]
+    public var files: [PackFileEntry]
+    public var licences: [PackLicence]
+    public var credits: [String]
+    public var downloadBytes: Int64?
+    public var installBytes: Int64?
 
-    public init(format: Int = 1, id: String, version: Int, headMs: Int = 200, files: [PackFileEntry], instruments: [PackInstrumentEntry]) {
-        self.format = format; self.id = id; self.version = version; self.headMs = headMs; self.files = files; self.instruments = instruments
+    public init(formatVersion: Int = 1, id: String, code: String? = nil, version: Int, titles: [String: String] = [:], minAppBuild: Int? = 59,
+                headMs: Int = 200, instruments: [PackInstrumentEntry], files: [PackFileEntry], licences: [PackLicence] = [], credits: [String] = [],
+                downloadBytes: Int64? = nil, installBytes: Int64? = nil) {
+        self.formatVersion = formatVersion; self.id = id; self.code = code; self.version = version; self.titles = titles
+        self.minAppBuild = minAppBuild; self.headMs = headMs; self.instruments = instruments; self.files = files; self.licences = licences
+        self.credits = credits; self.downloadBytes = downloadBytes; self.installBytes = installBytes
     }
 
-    private enum CodingKeys: String, CodingKey { case format, id, version, headMs, files, instruments }
+    private enum CodingKeys: String, CodingKey {
+        case format, formatVersion, id, code, version, title, minAppBuild, container, headMs, instruments, files, licences, credits, downloadBytes, installBytes
+    }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(format: try c.decodeIfPresent(Int.self, forKey: .format) ?? 1, id: try c.decode(String.self, forKey: .id),
-                  version: try c.decode(Int.self, forKey: .version), headMs: try c.decodeIfPresent(Int.self, forKey: .headMs) ?? 200,
-                  files: try c.decode([PackFileEntry].self, forKey: .files), instruments: try c.decode([PackInstrumentEntry].self, forKey: .instruments))
+        guard (try c.decodeIfPresent(String.self, forKey: .format)) ?? Self.formatName == Self.formatName else { throw PackInstallError.badManifest(Self.fileName) }
+        self.init(formatVersion: try c.decodeIfPresent(Int.self, forKey: .formatVersion) ?? 1, id: try c.decode(String.self, forKey: .id),
+                  code: try c.decodeIfPresent(String.self, forKey: .code), version: try c.decode(Int.self, forKey: .version),
+                  titles: (try? c.decodeIfPresent([String: String].self, forKey: .title)) ?? [:], minAppBuild: try c.decodeIfPresent(Int.self, forKey: .minAppBuild),
+                  headMs: try c.decodeIfPresent(Int.self, forKey: .headMs) ?? 200, instruments: try c.decode([PackInstrumentEntry].self, forKey: .instruments),
+                  files: try c.decode([PackFileEntry].self, forKey: .files), licences: try c.decodeIfPresent([PackLicence].self, forKey: .licences) ?? [],
+                  credits: try c.decodeIfPresent([String].self, forKey: .credits) ?? [], downloadBytes: try c.decodeIfPresent(Int64.self, forKey: .downloadBytes),
+                  installBytes: try c.decodeIfPresent(Int64.self, forKey: .installBytes))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(Self.formatName, forKey: .format)
+        try c.encode(formatVersion, forKey: .formatVersion)
+        try c.encode(id, forKey: .id)
+        try c.encodeIfPresent(code, forKey: .code)
+        try c.encode(version, forKey: .version)
+        try c.encode(titles, forKey: .title)
+        try c.encodeIfPresent(minAppBuild, forKey: .minAppBuild)
+        try c.encode("tar", forKey: .container)
+        if headMs != 200 { try c.encode(headMs, forKey: .headMs) }
+        try c.encode(instruments, forKey: .instruments)
+        try c.encode(files, forKey: .files)
+        try c.encode(licences, forKey: .licences)
+        try c.encode(credits, forKey: .credits)
+        try c.encodeIfPresent(downloadBytes, forKey: .downloadBytes)
+        try c.encodeIfPresent(installBytes, forKey: .installBytes)
     }
 
     public static func decode(_ data: Data) throws -> PackManifest {
@@ -50,9 +90,10 @@ public struct PackManifest: Codable, Equatable, Sendable {
         return manifest
     }
 
-    /// Safe relative paths, each listed once, every instrument's files listed, one cache name each.
+    /// Safe relative paths, each listed once, every instrument's audio and table listed, a codec
+    /// this build decodes, one cache name each, licence texts with their hashes.
     public func validate() throws {
-        guard format == 1, StudioSoundID.isValid(id), version >= 1, (50...2_000).contains(headMs), !instruments.isEmpty else {
+        guard formatVersion == 1, StudioSoundID.isValid(id), version >= 1, (50...2_000).contains(headMs), !instruments.isEmpty else {
             throw PackInstallError.badManifest(Self.fileName)
         }
         let paths = files.map(\.path)
@@ -60,11 +101,15 @@ public struct PackManifest: Codable, Equatable, Sendable {
         for entry in files where !Self.isSafe(entry.path) || entry.bytes < 0 || !PackSHA256.isHex(entry.sha256) {
             throw PackInstallError.badManifest(entry.path)
         }
+        for licence in licences where !Self.isSafe(licence.file) || !PackSHA256.isHex(licence.sha256) || paths.contains(licence.file) {
+            throw PackInstallError.badManifest(licence.file)
+        }
         let listed = Set(paths)
         guard Set(instruments.map(\.id)).count == instruments.count else { throw PackInstallError.badManifest(Self.fileName) }
         for instrument in instruments {
-            guard StudioSoundID.isValid(instrument.id), listed.contains(instrument.audio), listed.contains(instrument.zones),
+            guard StudioSoundID.isValid(instrument.id), listed.contains(instrument.file), listed.contains(instrument.zonesFile),
                   instrument.pcmSha256.map(PackSHA256.isHex) ?? true else { throw PackInstallError.badManifest(instrument.id) }
+            guard instrument.resolvedCodec != nil else { throw PackInstallError.unsupportedCodec(instrument.file) }
         }
     }
 
@@ -76,7 +121,7 @@ public struct PackManifest: Codable, Equatable, Sendable {
         return path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { $0 != "" && $0 != "." && $0 != ".." }
     }
 
-    /// Bytes of every file (the download, `pack.json` aside).
+    /// Bytes of every listed file (`pack.json` and the licences aside).
     public var totalBytes: Int64 { files.reduce(0) { $0 + $1.bytes } }
 }
 
@@ -87,9 +132,20 @@ public struct PackFileEntry: Codable, Equatable, Sendable {
     public init(path: String, bytes: Int64, sha256: String) { self.path = path; self.bytes = bytes; self.sha256 = sha256 }
 }
 
-/// How an instrument's audio is compressed in the download.
+/// A licence text in the archive (`LICENSES/<collection>.txt`) and its hash.
+public struct PackLicence: Codable, Equatable, Sendable {
+    public var collection: String
+    public var licence: String
+    public var file: String
+    public var sha256: String
+    public init(collection: String, licence: String, file: String, sha256: String) {
+        self.collection = collection; self.licence = licence; self.file = file; self.sha256 = sha256
+    }
+}
+
+/// How an instrument's audio is compressed, from its file's extension.
 public enum PackCodec: String, Codable, CaseIterable, Sendable {
-    /// AAC in `.m4a` (the packs): decoded by AudioToolbox in the app.
+    /// AAC in `.m4a` (group B's packs): decoded by AudioToolbox in the app.
     case aac
     /// FLAC: decoded by the kernel (`lg_pack_decode`, dr_flac); lossless, exact `pcmSha256`.
     case flac
@@ -97,51 +153,91 @@ public enum PackCodec: String, Codable, CaseIterable, Sendable {
     case wav
 
     public var isLossless: Bool { self != .aac }
+
+    public init?(fileName: String) {
+        switch (fileName as NSString).pathExtension.lowercased() {
+        case "m4a", "mp4", "aac": self = .aac
+        case "flac": self = .flac
+        case "wav": self = .wav
+        default: return nil
+        }
+    }
 }
 
+/// One instrument of `pack.json`.
 public struct PackInstrumentEntry: Codable, Equatable, Sendable {
     /// Catalog id; the cache is `<id>.lgs3` (`PackRef.file`).
     public var id: String
-    /// Paths inside the pack of the audio and its zone table (`PackZoneTable`).
-    public var audio: String
-    public var zones: String
-    public var codec: PackCodec
-    /// SHA-256 of the decoded PCM (every zone's frames in table order, LE Int16, interleaved);
-    /// required to match for lossless codecs, informative for AAC.
-    public var pcmSha256: String?
-    /// Decoded size on the iPhone.
+    /// The audio (zones back to back) and its `LGS3` zone table, by path inside the pack.
+    public var file: String
+    public var zonesFile: String
+    public var rate: Int?
+    public var channels: Int?
+    public var layers: Int?
+    public var roundRobin: Int?
+    public var zones: Int?
+    public var releaseZones: Int?
+    /// Decoded size on the iPhone, and the audio's download size.
     public var installBytes: Int64?
+    public var downloadBytes: Int64?
+    /// SHA-256 of the decoded PCM (zones in table order, LE Int16, interleaved): must match for a
+    /// lossless codec; for AAC the zone table's own value is informative only.
+    public var pcmSha256: String?
+    /// Overrides the codec the file's extension names (tests).
+    public var codec: PackCodec?
 
-    public init(id: String, audio: String, zones: String, codec: PackCodec, pcmSha256: String? = nil, installBytes: Int64? = nil) {
-        self.id = id; self.audio = audio; self.zones = zones; self.codec = codec; self.pcmSha256 = pcmSha256; self.installBytes = installBytes
+    public init(id: String, file: String, zonesFile: String, rate: Int? = nil, channels: Int? = nil, layers: Int? = nil, roundRobin: Int? = nil,
+                zones: Int? = nil, releaseZones: Int? = nil, installBytes: Int64? = nil, downloadBytes: Int64? = nil, pcmSha256: String? = nil,
+                codec: PackCodec? = nil) {
+        self.id = id; self.file = file; self.zonesFile = zonesFile; self.rate = rate; self.channels = channels; self.layers = layers
+        self.roundRobin = roundRobin; self.zones = zones; self.releaseZones = releaseZones; self.installBytes = installBytes
+        self.downloadBytes = downloadBytes; self.pcmSha256 = pcmSha256; self.codec = codec
     }
 
+    public var resolvedCodec: PackCodec? { codec ?? PackCodec(fileName: file) }
     public var cacheFile: String { id + ".lgs3" }
 }
 
-/// `<instrument>.json`: the zones of one instrument and where each starts in its decoded audio.
-/// The zones are listed in table order (the kernel's order: kind, then pitch, velocityTop,
-/// variant) and their audio follows in the same order; gaps between zones are skipped.
+/// `<instrument>.json`, an `LGS3` zone table (group B): the zones of one instrument in table
+/// order (kind, then pitch, velocityTop, variant), each at `offset` frames into the decoded audio,
+/// counted after the encoder priming (ffmpeg and AudioToolbox both honour the m4a edit list).
+/// Group B leaves 2,048 frames of silence between zones; gaps are skipped.
 public struct PackZoneTable: Codable, Equatable, Sendable {
-    public var format: Int
+    public static let formatName = "LGS3"
     public var rate: Int
     /// 1 or 2 (interleaved L R).
     public var channels: Int
-    /// Extra `.lgs3` header flags (LG_V3_KIT for kits); stereo is added from `channels`.
+    /// `LG_V3_*` header flags of the bank (rings out, Hermite, kit, stereo); the installer adds
+    /// LG_V3_STREAMED.
     public var flags: Int
     public var zones: [PackZone]
+    /// The decoded PCM's hash as group B's ffmpeg decoded it (informative for AAC).
+    public var pcmSha256: String?
 
-    public init(format: Int = 1, rate: Int, channels: Int, flags: Int = 0, zones: [PackZone]) {
-        self.format = format; self.rate = rate; self.channels = channels; self.flags = flags; self.zones = zones
+    public init(rate: Int, channels: Int, flags: Int = 0, zones: [PackZone], pcmSha256: String? = nil) {
+        self.rate = rate; self.channels = channels; self.flags = flags; self.zones = zones; self.pcmSha256 = pcmSha256
     }
 
-    private enum CodingKeys: String, CodingKey { case format, rate, channels, flags, zones }
+    private enum CodingKeys: String, CodingKey { case format, formatVersion, rate, channels, flags, zones, pcmSha256 }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(format: try c.decodeIfPresent(Int.self, forKey: .format) ?? 1, rate: try c.decode(Int.self, forKey: .rate),
-                  channels: try c.decodeIfPresent(Int.self, forKey: .channels) ?? 1, flags: try c.decodeIfPresent(Int.self, forKey: .flags) ?? 0,
-                  zones: try c.decode([PackZone].self, forKey: .zones))
+        guard (try? c.decodeIfPresent(String.self, forKey: .format)) ?? Self.formatName == Self.formatName,
+              (try c.decodeIfPresent(Int.self, forKey: .formatVersion)) ?? 1 == 1 else { throw PackInstallError.badManifest("zones") }
+        self.init(rate: try c.decode(Int.self, forKey: .rate), channels: try c.decodeIfPresent(Int.self, forKey: .channels) ?? 1,
+                  flags: try c.decodeIfPresent(Int.self, forKey: .flags) ?? 0, zones: try c.decode([PackZone].self, forKey: .zones),
+                  pcmSha256: try c.decodeIfPresent(String.self, forKey: .pcmSha256))
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(Self.formatName, forKey: .format)
+        try c.encode(1, forKey: .formatVersion)
+        try c.encode(rate, forKey: .rate)
+        try c.encode(channels, forKey: .channels)
+        try c.encode(flags, forKey: .flags)
+        try c.encode(zones, forKey: .zones)
+        try c.encodeIfPresent(pcmSha256, forKey: .pcmSha256)
     }
 
     public static func decode(_ data: Data, name: String) throws -> PackZoneTable {
@@ -150,12 +246,13 @@ public struct PackZoneTable: Codable, Equatable, Sendable {
     }
 
     public var isValid: Bool {
-        guard format == 1, (8_000...192_000).contains(rate), channels == 1 || channels == 2, !zones.isEmpty, zones.count <= 8_192 else { return false }
+        guard (8_000...192_000).contains(rate), channels == 1 || channels == 2, !zones.isEmpty, zones.count <= 8_192 else { return false }
         return zones.allSatisfy(\.isValid)
     }
 
-    /// `.lgs3` header flags: the table's own plus LG_V3_STEREO for two channels.
-    public var headerFlags: Int32 { Int32(flags) | (channels == 2 ? Int32(LG_V3_STEREO) : 0) }
+    /// `.lgs3` header flags: the table's own, LG_V3_STEREO for two channels, and LG_V3_STREAMED
+    /// (a pack streams its long zones from disk).
+    public var headerFlags: Int32 { Int32(flags) | (channels == 2 ? Int32(LG_V3_STEREO) : 0) | Int32(LG_V3_STREAMED) }
 
     public var pcmBytes: Int64 { zones.reduce(0) { $0 + Int64($1.frames) } * Int64(channels) * 2 }
 }
@@ -166,7 +263,7 @@ public struct PackZone: Codable, Equatable, Sendable {
     public var variant: Int32
     /// 0 note, 1 release sample.
     public var kind: Int32
-    /// First frame of the zone in the decoded audio.
+    /// First frame of the zone in the decoded audio (group B's `offset`).
     public var start: Int64
     public var frames: Int32
     public var loopStart: Int32
@@ -180,15 +277,30 @@ public struct PackZone: Codable, Equatable, Sendable {
         self.loopStart = loopStart; self.loopEnd = loopEnd; self.tuneCents = tuneCents; self.gainDB = gainDB
     }
 
-    private enum CodingKeys: String, CodingKey { case pitch, velocityTop, variant, kind, start, frames, loopStart, loopEnd, tuneCents, gainDB }
+    private enum CodingKeys: String, CodingKey { case pitch, velocityTop, variant, kind, offset, start, frames, loopStart, loopEnd, tuneCents, gainDB }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        let start = try c.decodeIfPresent(Int64.self, forKey: .offset) ?? c.decode(Int64.self, forKey: .start)
         self.init(pitch: try c.decode(Int32.self, forKey: .pitch), velocityTop: try c.decodeIfPresent(Int32.self, forKey: .velocityTop) ?? 127,
                   variant: try c.decodeIfPresent(Int32.self, forKey: .variant) ?? 0, kind: try c.decodeIfPresent(Int32.self, forKey: .kind) ?? 0,
-                  start: try c.decode(Int64.self, forKey: .start), frames: try c.decode(Int32.self, forKey: .frames),
+                  start: start, frames: try c.decode(Int32.self, forKey: .frames),
                   loopStart: try c.decodeIfPresent(Int32.self, forKey: .loopStart) ?? 0, loopEnd: try c.decodeIfPresent(Int32.self, forKey: .loopEnd) ?? 0,
                   tuneCents: try c.decodeIfPresent(Float.self, forKey: .tuneCents) ?? 0, gainDB: try c.decodeIfPresent(Float.self, forKey: .gainDB) ?? 0)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(pitch, forKey: .pitch)
+        try c.encode(velocityTop, forKey: .velocityTop)
+        try c.encode(variant, forKey: .variant)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(start, forKey: .offset)
+        try c.encode(frames, forKey: .frames)
+        try c.encode(loopStart, forKey: .loopStart)
+        try c.encode(loopEnd, forKey: .loopEnd)
+        try c.encode(tuneCents, forKey: .tuneCents)
+        try c.encode(gainDB, forKey: .gainDB)
     }
 
     public var isValid: Bool {
@@ -201,6 +313,129 @@ public struct PackZone: Codable, Equatable, Sendable {
     public var kernelZone: LGSampleZone3 {
         LGSampleZone3(pitch: pitch, velocityTop: velocityTop, variant: variant, kind: kind, offset: 0, frames: frames, residentFrames: 0,
                       loopStart: loopStart, loopEnd: loopEnd, tuneCents: tuneCents, gainDB: gainDB, fileOffset: 0)
+    }
+}
+
+// MARK: The archive
+
+/// A pack's uncompressed POSIX ustar archive (group B: flat names, `LICENSES/` the only folder,
+/// mtime 0, uid and gid 0, so a rebuild has the same sha256). 512-byte headers: the name in bytes
+/// 0…99 (plus the prefix in 345…499), the size in octal in 124…135, the type in 156 (`0` a file),
+/// the checksum in 148…155; data padded to 512.
+public enum PackArchive {
+    public struct Entry: Equatable, Sendable {
+        public var name: String
+        /// Where the file's data starts in the archive, and its size.
+        public var offset: UInt64
+        public var size: Int64
+    }
+
+    /// The regular files of the archive, in order. Throws `.integrity` on a damaged header.
+    public static func entries(of url: URL) throws -> [Entry] {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        let length = try handle.seekToEnd()
+        var position: UInt64 = 0, result: [Entry] = []
+        while position + 512 <= length {
+            try handle.seek(toOffset: position)
+            guard let header = try handle.read(upToCount: 512), header.count == 512 else { throw PackInstallError.integrity(url.lastPathComponent) }
+            if header.allSatisfy({ $0 == 0 }) { break }
+            let bytes = [UInt8](header)
+            guard checksumMatches(bytes), let size = octal(bytes[124..<136]) else { throw PackInstallError.integrity(url.lastPathComponent) }
+            let data = position + 512
+            guard data + UInt64(size) <= length else { throw PackInstallError.integrity(url.lastPathComponent) }
+            let type = bytes[156]
+            if type == UInt8(ascii: "0") || type == 0 {
+                let name = text(bytes[0..<100]), prefix = text(bytes[345..<500])
+                result.append(Entry(name: prefix.isEmpty ? name : prefix + "/" + name, offset: data, size: size))
+            }
+            position = data + (UInt64(size) + 511) / 512 * 512
+        }
+        return result
+    }
+
+    /// Unpacks every regular file into `folder` (names must be safe relative paths) and returns
+    /// them by name. `progress` gets the bytes written so far.
+    public static func extract(_ url: URL, to folder: URL, progress: (Int64) -> Void = { _ in }, cancelled: () -> Bool = { false }) throws -> [String: URL] {
+        let entries = try entries(of: url)
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var files: [String: URL] = [:], written: Int64 = 0
+        for entry in entries {
+            guard PackManifest.isSafe(entry.name), files[entry.name] == nil else { throw PackInstallError.integrity(entry.name) }
+            let destination = folder.appendingPathComponent(entry.name)
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            guard FileManager.default.createFile(atPath: destination.path, contents: nil) else { throw PackInstallError.storage(needed: entry.size) }
+            let output = try FileHandle(forWritingTo: destination)
+            defer { try? output.close() }
+            try handle.seek(toOffset: entry.offset)
+            var remaining = entry.size
+            while remaining > 0 {
+                if cancelled() { throw PackInstallError.cancelled }
+                guard let chunk = try handle.read(upToCount: Int(min(remaining, 1 << 20))), !chunk.isEmpty else { throw PackInstallError.integrity(entry.name) }
+                try output.write(contentsOf: chunk)
+                remaining -= Int64(chunk.count); written += Int64(chunk.count)
+                progress(written)
+            }
+            files[entry.name] = destination
+        }
+        return files
+    }
+
+    /// Writes an archive of `files` in order, like group B's (fixtures and tests).
+    public static func write(_ files: [(name: String, data: Data)], to url: URL) throws {
+        var archive = Data()
+        for file in files {
+            var header = [UInt8](repeating: 0, count: 512)
+            func put(_ value: String, at offset: Int, width: Int) {
+                for (index, byte) in value.utf8.prefix(width).enumerated() { header[offset + index] = byte }
+            }
+            let parts = file.name.split(separator: "/").map(String.init)
+            let name = file.name.utf8.count <= 100 ? file.name : parts.last ?? file.name
+            put(name, at: 0, width: 100)
+            if name != file.name { put(parts.dropLast().joined(separator: "/"), at: 345, width: 155) }
+            put("0000644", at: 100, width: 8); put("0000000", at: 108, width: 8); put("0000000", at: 116, width: 8)
+            put(padded(octal: file.data.count, width: 11), at: 124, width: 12)
+            put("00000000000", at: 136, width: 12)
+            header[156] = UInt8(ascii: "0")
+            put("ustar", at: 257, width: 6); put("00", at: 263, width: 2)
+            for index in 148..<156 { header[index] = 0x20 }
+            let sum = header.reduce(0) { $0 + Int($1) }
+            put(padded(octal: sum, width: 6), at: 148, width: 6)
+            header[154] = 0; header[155] = 0x20
+            archive.append(contentsOf: header)
+            archive.append(file.data)
+            archive.append(Data(count: (512 - file.data.count % 512) % 512))
+        }
+        archive.append(Data(count: 1_024))
+        try archive.write(to: url)
+    }
+
+    private static func padded(octal value: Int, width: Int) -> String {
+        let digits = String(value, radix: 8)
+        return String(repeating: "0", count: max(0, width - digits.count)) + digits
+    }
+
+    private static func checksumMatches(_ header: [UInt8]) -> Bool {
+        guard let stored = octal(header[148..<156]) else { return false }
+        var sum = 0
+        for (index, byte) in header.enumerated() { sum += (148..<156).contains(index) ? 0x20 : Int(byte) }
+        return Int64(sum) == stored
+    }
+
+    private static func octal(_ field: ArraySlice<UInt8>) -> Int64? {
+        let digits = field.drop { $0 == 0x20 }.prefix { $0 != 0 && $0 != 0x20 }
+        guard !digits.isEmpty else { return nil }
+        var value: Int64 = 0
+        for byte in digits {
+            guard (48...55).contains(byte) else { return nil }
+            value = value * 8 + Int64(byte - 48)
+        }
+        return value
+    }
+
+    private static func text(_ field: ArraySlice<UInt8>) -> String {
+        String(decoding: field.prefix { $0 != 0 }, as: UTF8.self)
     }
 }
 
@@ -517,12 +752,12 @@ public struct PackCacheInfo: Equatable, Sendable {
 public protocol PackCacheBackend: Sendable {
     /// FLAC plus its zone JSON → cache; the decoded PCM's sha256, or nil on failure (no file left).
     func decodeFLAC(_ flac: URL, zones: URL, to out: URL, headMs: Int) -> String?
-    func beginWrite(_ out: URL, rate: Int, channels: Int, zoneCount: Int, headMs: Int, flags: Int32) -> (any PackCacheWriter)?
+    func beginWrite(_ out: URL, rate: Int, channels: Int, zoneCount: Int, headMs: Int, flags: Int32) -> (any PackCacheSink)?
     /// Header and bounds check without reading the PCM; nil when missing or damaged.
     func check(_ cache: URL) -> PackCacheInfo?
 }
 
-public protocol PackCacheWriter: AnyObject {
+public protocol PackCacheSink: AnyObject {
     /// `zone` non-nil starts the next zone (table order); nil appends to the current one.
     func append(zone: PackZone?, pcm: UnsafePointer<Int16>, frames: Int, channels: Int) -> Bool
     /// Completes the cache (fsync, rename into place) and returns the PCM sha256.
@@ -549,7 +784,7 @@ public struct KernelPackCache: PackCacheBackend {
         return Self.string(hex)
     }
 
-    public func beginWrite(_ out: URL, rate: Int, channels: Int, zoneCount: Int, headMs: Int, flags: Int32) -> (any PackCacheWriter)? {
+    public func beginWrite(_ out: URL, rate: Int, channels: Int, zoneCount: Int, headMs: Int, flags: Int32) -> (any PackCacheSink)? {
         guard let writer = lg_pack_write_begin(out.path, Int32(rate), Int32(channels), Int32(zoneCount), Int32(headMs), flags) else { return nil }
         return KernelPackWriter(writer)
     }
@@ -567,7 +802,7 @@ public struct KernelPackCache: PackCacheBackend {
     }
 }
 
-final class KernelPackWriter: PackCacheWriter {
+final class KernelPackWriter: PackCacheSink {
     private var writer: OpaquePointer?
     init(_ writer: OpaquePointer) { self.writer = writer }
     deinit { cancel() }
@@ -604,7 +839,7 @@ public struct StandInPackCache: PackCacheBackend {
 
     public func decodeFLAC(_ flac: URL, zones: URL, to out: URL, headMs: Int) -> String? { nil }
 
-    public func beginWrite(_ out: URL, rate: Int, channels: Int, zoneCount: Int, headMs: Int, flags: Int32) -> (any PackCacheWriter)? {
+    public func beginWrite(_ out: URL, rate: Int, channels: Int, zoneCount: Int, headMs: Int, flags: Int32) -> (any PackCacheSink)? {
         StandInPackWriter(out: out, header: Header(rate: rate, channels: channels, headMs: headMs, flags: flags, zones: []), zoneCount: zoneCount)
     }
 
@@ -622,7 +857,7 @@ public struct StandInPackCache: PackCacheBackend {
     }
 }
 
-final class StandInPackWriter: PackCacheWriter {
+final class StandInPackWriter: PackCacheSink {
     private let out: URL
     private let body: URL
     private var header: StandInPackCache.Header
@@ -719,24 +954,44 @@ public struct PackInstaller: Sendable {
         self.layout = layout; self.cache = cache; self.decoders = decoders; self.freeBytes = freeBytes
     }
 
-    /// Checks `pack.json` against the catalog, then every file's size and sha256 against
-    /// `pack.json`. `progress` goes from 0 to 1 by bytes.
+    /// Group B's order of checks: the whole archive against `packs.json`, then unpack it (next to
+    /// itself, deleting it after), then `pack.json` against the catalog, then every file's size and
+    /// sha256 (and each licence text's sha256) against `pack.json`. Already unpacked files skip the
+    /// first two steps. `progress` goes from 0 to 1.
     public func verify(_ pack: SoundPack, files: PackFiles, progress: (Double) -> Void = { _ in }, cancelled: () -> Bool = { false }) throws -> PackManifest {
+        var files = files, base = 0.0, span = 1.0
+        progress(0)
+        if let archive = files.archive {
+            let size = Double(max(1, Self.size(of: archive) ?? 1))
+            if let expected = pack.archiveSha256 {
+                let hash = try PackSHA256.file(archive, progress: { read in progress(0.4 * Double(read) / size) }, cancelled: cancelled)
+                guard hash == expected.lowercased() else { throw PackInstallError.integrity(pack.archiveName) }
+            }
+            let unpacked = try PackArchive.extract(archive, to: files.root, progress: { written in progress(0.4 + 0.2 * Double(written) / size) },
+                                                   cancelled: cancelled)
+            try? FileManager.default.removeItem(at: archive)
+            files = PackFiles(root: files.root, files: unpacked)
+            base = 0.6; span = 0.4
+        }
         guard let manifestURL = files.files[PackManifest.fileName], let data = try? Data(contentsOf: manifestURL) else {
             throw PackInstallError.integrity(PackManifest.fileName)
         }
         if !pack.manifestSha256.isEmpty, PackSHA256.hex(data) != pack.manifestSha256.lowercased() { throw PackInstallError.integrity(PackManifest.fileName) }
         let manifest = try PackManifest.decode(data)
         guard manifest.id == pack.id, manifest.version == pack.version else { throw PackInstallError.integrity(PackManifest.fileName) }
-        let total = max(1, manifest.totalBytes)
+        let total = Double(max(1, manifest.totalBytes))
         var done: Int64 = 0
-        progress(0)
         for entry in manifest.files {
             guard let url = files.files[entry.path], Self.size(of: url) == entry.bytes else { throw PackInstallError.integrity(entry.path) }
             let before = done
-            let hash = try PackSHA256.file(url, progress: { read in progress(Double(before + read) / Double(total)) }, cancelled: cancelled)
+            let hash = try PackSHA256.file(url, progress: { read in progress(base + span * Double(before + read) / total) }, cancelled: cancelled)
             guard hash == entry.sha256.lowercased() else { throw PackInstallError.integrity(entry.path) }
             done += entry.bytes
+        }
+        for licence in manifest.licences {
+            guard let url = files.files[licence.file], try PackSHA256.file(url, cancelled: cancelled) == licence.sha256.lowercased() else {
+                throw PackInstallError.integrity(licence.file)
+            }
         }
         progress(1)
         return manifest
@@ -828,10 +1083,10 @@ public struct PackInstaller: Sendable {
     }
 
     private func installInstrument(_ entry: PackInstrumentEntry, manifest: PackManifest, files: PackFiles, staging: URL) throws -> InstalledPackRecord.Instrument {
-        guard let audio = files.files[entry.audio], let zones = files.files[entry.zones] else { throw PackInstallError.integrity(entry.audio) }
+        guard let audio = files.files[entry.file], let zones = files.files[entry.zonesFile] else { throw PackInstallError.integrity(entry.file) }
         let out = staging.appendingPathComponent(entry.cacheFile)
         let pcmSha = try decode(entry, audio: audio, zones: zones, to: out, headMs: manifest.headMs)
-        if entry.codec.isLossless, let expected = entry.pcmSha256, expected.lowercased() != pcmSha {
+        if entry.resolvedCodec?.isLossless == true, let expected = entry.pcmSha256, expected.lowercased() != pcmSha {
             try? FileManager.default.removeItem(at: out)
             throw PackInstallError.integrity(entry.id)
         }
@@ -845,14 +1100,15 @@ public struct PackInstaller: Sendable {
     }
 
     private func decode(_ entry: PackInstrumentEntry, audio: URL, zones: URL, to out: URL, headMs: Int) throws -> String {
-        if entry.codec == .flac {
+        guard let codec = entry.resolvedCodec else { throw PackInstallError.unsupportedCodec(entry.file) }
+        if codec == .flac {
             guard let sha = cache.decodeFLAC(audio, zones: zones, to: out, headMs: headMs) else {
                 throw KernelPackCache.isAvailable || !(cache is KernelPackCache) ? PackInstallError.decode(entry.id) : PackInstallError.cacheUnavailable
             }
             return sha
         }
-        guard let decoder = decoders[entry.codec] else { throw PackInstallError.unsupportedCodec(entry.codec.rawValue) }
-        let table = try PackZoneTable.decode(try Data(contentsOf: zones), name: entry.zones)
+        guard let decoder = decoders[codec] else { throw PackInstallError.unsupportedCodec(codec.rawValue) }
+        let table = try PackZoneTable.decode(try Data(contentsOf: zones), name: entry.zonesFile)
         let reader = try decoder.open(audio)
         guard reader.channels == table.channels, reader.rate == table.rate else { throw PackInstallError.decode(entry.id) }
         guard let writer = cache.beginWrite(out, rate: table.rate, channels: table.channels, zoneCount: table.zones.count, headMs: headMs,
@@ -868,7 +1124,7 @@ public struct PackInstaller: Sendable {
 
     /// Each zone's frames, in table order, in chunks; seeks over gaps (and back, if a table is
     /// out of order).
-    private func copyZones(_ table: PackZoneTable, from reader: any PackAudioReader, to writer: any PackCacheWriter, name: String) throws {
+    private func copyZones(_ table: PackZoneTable, from reader: any PackAudioReader, to writer: any PackCacheSink, name: String) throws {
         let chunk = Self.chunkFrames, channels = table.channels
         var buffer = [Int16](repeating: 0, count: chunk * channels)
         var position: Int64 = 0
@@ -912,8 +1168,9 @@ public struct PackInstaller: Sendable {
 
 // MARK: - The fixture pack (tests, `--pack-source=fixture`)
 
-/// A small generated pack laid out like the server: `packs.json`, `fixture/v<n>/pack.json`, two
-/// instruments as WAV (one mono keys, one stereo kit) with their zone tables. About 60 KB.
+/// A small generated pack in group B's exact format: `packs.json` and one ustar archive
+/// (`fixture-v<n>.tar`: `pack.json`, two instruments as WAV, one mono keys and one stereo kit,
+/// with their `LGS3` zone tables, then `LICENSES/fixture.txt`). About 70 KB.
 public enum PackFixture {
     public static let packID = "fixture"
     public static let instrumentIDs = ["fixture-keys", "fixture-pad"]
@@ -930,61 +1187,76 @@ public enum PackFixture {
         }
     }
 
-    /// Writes the fixture under `root` and returns its catalog (also written as `packs.json`).
+    /// The archive's name for a version.
+    public static func archiveName(version: Int = 1) -> String { "\(packID)-v\(version).tar" }
+
+    /// Writes `packs.json` and the archive under `root` and returns the catalog.
     @discardableResult
     public static func write(to root: URL, options: Options = Options()) throws -> PackCatalog {
-        let folder = root.appendingPathComponent("\(packID)/v\(options.version)", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        var files: [PackFileEntry] = [], instruments: [PackInstrumentEntry] = [], installBytes: Int64 = 0
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        var members: [(name: String, data: Data)] = [], files: [PackFileEntry] = []
+        var instruments: [PackInstrumentEntry] = [], details: [PackInstrumentInfo] = [], installBytes: Int64 = 0
         for id in instrumentIDs {
             let (table, audio) = content(of: id)
             let wav = WAVPackDecoder.encode(audio, rate: table.rate, channels: table.channels)
-            let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
             let zones = try encoder.encode(table)
-            try wav.write(to: folder.appendingPathComponent(id + ".wav"))
-            try zones.write(to: folder.appendingPathComponent(id + ".json"))
-            files.append(PackFileEntry(path: id + ".wav", bytes: Int64(wav.count), sha256: PackSHA256.hex(wav)))
-            files.append(PackFileEntry(path: id + ".json", bytes: Int64(zones.count), sha256: PackSHA256.hex(zones)))
+            members += [(id + ".wav", wav), (id + ".json", zones)]
+            files += [PackFileEntry(path: id + ".wav", bytes: Int64(wav.count), sha256: PackSHA256.hex(wav)),
+                      PackFileEntry(path: id + ".json", bytes: Int64(zones.count), sha256: PackSHA256.hex(zones))]
             let bytes = table.pcmBytes + 4_096 * Int64(table.zones.count + 1)
             installBytes += bytes
-            instruments.append(PackInstrumentEntry(id: id, audio: id + ".wav", zones: id + ".json", codec: .wav, pcmSha256: pcmSha256(of: id), installBytes: bytes))
+            instruments.append(PackInstrumentEntry(id: id, file: id + ".wav", zonesFile: id + ".json", rate: table.rate, channels: table.channels,
+                                                   layers: 1, roundRobin: 1, zones: table.zones.count, releaseZones: 0, installBytes: bytes,
+                                                   downloadBytes: Int64(wav.count), pcmSha256: pcmSha256(of: id)))
+            details.append(PackInstrumentInfo(id: id, layers: 1, roundRobin: 1, zones: table.zones.count, releaseZones: 0, channels: table.channels,
+                                              rate: table.rate, installBytes: bytes))
         }
-        let manifest = PackManifest(id: packID, version: options.version, files: files, instruments: instruments)
-        let encoder = JSONEncoder(); encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let licenceText = Data("La Grilla test tones. CC0 1.0 Universal: no rights reserved.\n".utf8)
+        let licence = PackLicence(collection: "fixture", licence: "CC0-1.0", file: "LICENSES/fixture.txt", sha256: PackSHA256.hex(licenceText))
+        let titles = ["en": "Fixture", "ru": "Тестовый пак"]
+        let manifest = PackManifest(id: packID, code: "P00", version: options.version, titles: titles, instruments: instruments, files: files,
+                                    licences: [licence], credits: ["La Grilla test tones, CC0 1.0"], downloadBytes: files.reduce(0) { $0 + $1.bytes },
+                                    installBytes: installBytes)
         let manifestData = try encoder.encode(manifest)
-        try manifestData.write(to: folder.appendingPathComponent(PackManifest.fileName))
-        let download = Int64(manifestData.count) + manifest.totalBytes
-        var packs = [SoundPack(id: packID, version: options.version, instruments: instrumentIDs, downloadBytes: options.declaredDownloadBytes ?? download,
-                               installBytes: installBytes, manifestSha256: PackSHA256.hex(manifestData), minAppBuild: 59, title: "Fixture",
-                               family: InstrumentFamily.keys.rawValue, source: "La Grilla test tones", license: "CC0-1.0")]
+        let archiveURL = root.appendingPathComponent(archiveName(version: options.version))
+        try PackArchive.write([(PackManifest.fileName, manifestData)] + members + [(licence.file, licenceText)], to: archiveURL)
+        let archive = try Data(contentsOf: archiveURL)
+        var packs = [SoundPack(id: packID, version: options.version, instruments: instrumentIDs, downloadBytes: options.declaredDownloadBytes ?? Int64(archive.count),
+                               installBytes: installBytes, manifestSha256: PackSHA256.hex(manifestData), minAppBuild: 59, family: InstrumentFamily.keys.rawValue,
+                               code: "P00", file: archiveURL.lastPathComponent, archiveSha256: PackSHA256.hex(archive), titles: titles,
+                               credits: manifest.credits, licences: ["CC0-1.0"], instrumentDetails: details)]
         let families = InstrumentFamily.allCases
         for index in 0..<options.extraPacks {
-            packs.append(SoundPack(id: "\(packID)-\(index + 1)", version: 1, instruments: [], downloadBytes: Int64(index + 1) * 120_000_000,
-                                   installBytes: Int64(index + 1) * 230_000_000, manifestSha256: "", minAppBuild: 59, title: "Fixture \(index + 1)",
-                                   family: families[index % families.count].rawValue, source: "La Grilla test tones", license: "CC0-1.0"))
+            packs.append(SoundPack(id: "\(packID)-\(index + 1)", version: 1, instruments: [], downloadBytes: Int64(index + 1) * 12_000_000,
+                                   installBytes: Int64(index + 1) * 70_000_000, manifestSha256: "", minAppBuild: 59,
+                                   family: families[index % families.count].rawValue, file: "\(packID)-\(index + 1)-v1.tar",
+                                   titles: ["en": "Fixture \(index + 1)", "ru": "Тестовый пак \(index + 1)"], credits: ["La Grilla test tones, CC0 1.0"],
+                                   licences: ["CC0-1.0"]))
         }
         let catalog = PackCatalog(packs: packs)
         try catalog.data().write(to: root.appendingPathComponent(PackSourceChoice.catalogFile))
         return catalog
     }
 
-    /// The zone table and the decoded audio of a fixture instrument: zones back to back with a
-    /// 30 ms gap of silence between them.
+    /// The zone table and the decoded audio of a fixture instrument: zones back to back with
+    /// 2,048 frames of silence between them, as group B lays them out.
     public static func content(of instrument: String) -> (table: PackZoneTable, audio: [Int16]) {
         let stereo = instrument == "fixture-pad"
-        let channels = stereo ? 2 : 1, gap = rate * 3 / 100
+        let channels = stereo ? 2 : 1, gap = 2_048
         let pitches: [Int32] = stereo ? [0, 1] : [48, 60, 72]
         let lengths: [Int] = stereo ? [rate / 8, rate / 10] : [rate / 5, rate / 5, rate / 6]
-        let specs = zip(pitches, lengths).map { (pitch: $0, frames: $1) }
-        var zones: [PackZone] = [], audio: [Int16] = [], cursor: Int64 = 0
-        for (index, spec) in specs.enumerated() {
+        var zones: [PackZone] = [], audio: [Int16] = [], cursor: Int64 = Int64(gap)
+        audio += [Int16](repeating: 0, count: gap * channels)
+        for (index, (pitch, frames)) in zip(pitches, lengths).enumerated() {
             if index > 0 { audio += [Int16](repeating: 0, count: gap * channels); cursor += Int64(gap) }
-            zones.append(PackZone(pitch: spec.pitch, start: cursor, frames: Int32(spec.frames), loopStart: stereo ? 0 : Int32(spec.frames / 2),
-                                  loopEnd: stereo ? 0 : Int32(spec.frames)))
-            audio += tone(pitch: Int(spec.pitch), frames: spec.frames, channels: channels, seed: UInt32(index + 1))
-            cursor += Int64(spec.frames)
+            zones.append(PackZone(pitch: pitch, start: cursor, frames: Int32(frames), loopStart: stereo ? 0 : Int32(frames / 2),
+                                  loopEnd: stereo ? 0 : Int32(frames)))
+            audio += tone(pitch: Int(pitch), frames: frames, channels: channels, seed: UInt32(index + 1))
+            cursor += Int64(frames)
         }
-        return (PackZoneTable(rate: rate, channels: channels, flags: stereo ? Int(LG_V3_KIT) : 0, zones: zones), audio)
+        let flags = Int(LG_V3_HERMITE) | (stereo ? Int(LG_V3_KIT) | Int(LG_V3_RINGS_OUT) | Int(LG_V3_STEREO) : 0)
+        return (PackZoneTable(rate: rate, channels: channels, flags: flags, zones: zones), audio)
     }
 
     /// The PCM hash a correct install of `instrument` produces (zones in table order, no gaps).
