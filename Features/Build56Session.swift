@@ -97,6 +97,8 @@ extension Session {
 /// options inside are fills.
 struct HintRail: View {
     @Bindable var session: Session
+    /// Space under a shown chip (the gap to the tools); nothing while the rail is empty.
+    var gap: CGFloat = 0
     @AppStorage("hints.dismissed") private var dismissedStore = ""
     @AppStorage("nextStep.off") private var hintsOff = false
     @State private var notNow: Set<String> = []
@@ -116,9 +118,13 @@ struct HintRail: View {
     }
 
     var body: some View {
-        Group {
-            if done != nil { doneView.transition(.opacity) }
-            else if let chip { chipView(chip).transition(.move(edge: .bottom).combined(with: .opacity)) }
+        // 58-LG QA: a stack, not a Group. With no chip the rail is empty, and an empty Group carries
+        // no `.task`: the settle below never ran, `settledRevision` stayed -1 and no hint ever showed.
+        // An empty stack is one zero-size view, so the task runs; the gap under a shown chip is its
+        // own padding, so an empty rail adds no space above the tools.
+        VStack(spacing: 0) {
+            if done != nil { doneView.padding(.bottom, gap).transition(.opacity) }
+            else if let chip { chipView(chip).padding(.bottom, gap).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
         .animation(motion(appearing: chip != nil), value: chip?.id)
         .animation(motion(appearing: done != nil), value: done)

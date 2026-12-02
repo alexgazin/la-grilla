@@ -132,16 +132,11 @@ struct StudioView: View {
     /// mini transport floats in a safeAreaBar; Perform is solid like Jam.
     private func sheetView(_ sheet:Session.Sheet)->some View {
         sheetScreen(sheet).frame(maxHeight:.infinity)
-            .safeAreaBar(edge:.bottom,spacing:0){sheetTransport(sheet)}
+            .modifier(SheetTransportBar(sheet:sheet,session:session))
             .modifier(SheetZoom(sheet:sheet,namespace:sheetZoom)).modifier(StudioQATypeSize())
             .scrollContentBackground(.hidden).tint(.mint).presentationDragIndicator(.visible)
             .luzSheet(sheet.luzSheetStyle)
             .environment(\.luzSolidChrome,sheet == .perform)
-    }
-    @ViewBuilder private func sheetTransport(_ sheet:Session.Sheet)->some View {
-        // Harmony, Palettes and Lyrics have their own lime action (Apply, Apply palette, Save and place), so
-        // Play stays regular glass there: one lime action per screen. On Bass, Play is the one.
-        if [.bass,.palettes,.lyrics,.harmony].contains(sheet){SheetMiniTransport(session:session,prominentPlay:sheet == .bass)}
     }
     @ViewBuilder private func sheetScreen(_ sheet:Session.Sheet)->some View {
         switch sheet {
@@ -226,7 +221,7 @@ struct StudioView: View {
     }
     private var compactHeader:some View {HStack(spacing:8){
         projectsButton
-        Button{session.presentEditor(.settings)}label:{VStack(alignment:.leading,spacing:4){Text(session.displayProject.name).font(.headline).lineLimit(1);Text("\(Int(session.displayProject.bpm)) BPM · \(displayedKeyName)").font(.caption).foregroundStyle(.secondary)}}.buttonStyle(StudioQuietButtonStyle()).frame(maxWidth:.infinity,alignment:.leading)
+        Button{session.openProjectSettings()}label:{VStack(alignment:.leading,spacing:4){Text(session.displayProject.name).font(.headline).lineLimit(1);Text("\(Int(session.displayProject.bpm)) BPM · \(displayedKeyName)").font(.caption).foregroundStyle(.secondary)}}.buttonStyle(StudioQuietButtonStyle()).frame(maxWidth:.infinity,alignment:.leading)
         headerActions
     }.padding(.horizontal,8).frame(minHeight:58)}
     /// 56 · Touch and hold Export: the common files go straight to the share sheet.
@@ -296,7 +291,7 @@ struct StudioView: View {
         .popover(isPresented:$saveCard){SaveCard(session:session).presentationCompactAdaptation(.popover)}
     }
     private var tempoButton:some View{
-        Button{session.presentEditor(.settings)}label:{
+        Button{session.openProjectSettings()}label:{
             HStack(spacing:5){
                 Text("\(Int(session.displayProject.bpm)) BPM").monospacedDigit().luzNumeric(session.displayProject.bpm).animation(Luz.Motion.snap,value:Int(session.displayProject.bpm)).accessibilityIdentifier("studio.tempo")
                 Text("·").accessibilityHidden(true)
@@ -564,6 +559,24 @@ struct CompactPosition: View {
     }
     private var barBeat: some View {
         Text(String(format:"%02d:%d",Int(audio.tick)/barTicks+1,Int(audio.tick)%barTicks/ppq+1)).font(StudioTypography.index).monospacedDigit()
+    }
+}
+
+/// U21 · U23 · The mini transport floats in the sheet's bottom safeAreaBar, only on the sheets
+/// that have one. 58-LG QA: every other sheet gets no bar at all; an empty bar still claimed the
+/// strip above the home indicator, so the last rows of Settings, Backing and the generators did
+/// not take a tap there.
+private struct SheetTransportBar: ViewModifier {
+    let sheet: Session.Sheet
+    let session: Session
+    @ViewBuilder func body(content: Content) -> some View {
+        // Harmony, Palettes and Lyrics have their own lime action (Apply, Apply palette, Save and place), so
+        // Play stays regular glass there: one lime action per screen. On Bass, Play is the one.
+        if [.bass, .palettes, .lyrics, .harmony].contains(sheet) {
+            content.safeAreaBar(edge: .bottom, spacing: 0) { SheetMiniTransport(session: session, prominentPlay: sheet == .bass) }
+        } else {
+            content
+        }
     }
 }
 
