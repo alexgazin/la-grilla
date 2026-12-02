@@ -1,5 +1,24 @@
 # Physical release acceptance record
 
+## Build 60 on a physical iPhone · latency lab, low-latency mode, Bluetooth, MIDI devices
+
+Software under test (group L): the latency lab (Settings › Timing › Latency check; the route alert's "Check latency"; Jam's route badge), its GCC-PHAT analysis (`Tests/latency_lab_test.cpp` on Linux: ±0.1 ms clean, ±0.5 ms with noise or a room, 0.0015 ms spread over 16 repeats), the per-route calibration it writes (`studio.routeLatency`), the touch → sound test, the verify step and the low-latency mode (64 frames on iPhone 13 and newer, 128 on the iPhone 11 family and SE 2, fallback when blocks run over budget). The probe and its host-time stamps come from the kernel (group K, `lg_latency_probe`); before that lands the lab can only show "The check was interrupted". Every cell is **Pending** until an identified device session is recorded.
+
+**Reference.** For each route, compare the lab with an external measurement of the same round trip: a loopback cable (wired or USB) or an external microphone recording the speaker and an independent click, analysed with `scripts/device/pad_latency.py`. Record model, iOS, route, sample rate, the I/O buffer the lab reports and the low-latency mode's state.
+
+| Check | Evidence to collect | Status |
+| --- | --- | --- |
+| Loopback, iPhone speaker, phone on a table | 5 measurements: values, spread, "iOS says" difference; external reference; accepted within 1 ms of the reference | Pending |
+| Loopback, wired headphones (earbud on the mic) and USB interface (output looped to input) | Same as speaker, per route; the saved list shows one value per output | Pending |
+| Bluetooth headphones | The lab shows the Bluetooth explanation, Measure is disabled, "Tap it in by hand" still works; the route alert says "Check latency" and opens the lab | Pending |
+| Noisy room, covered mic, a call during the check, microphone denied | "Noisy", "silent", "interrupted" and "microphone" notices; nothing is saved | Pending |
+| Recording after calibration | Verify passes (within ±5 ms); a real take against the metronome lands within ±5 ms of the beat on each route | Pending |
+| Touch → sound in the lab against `pad_latency.py --single-mic` | 3 × 16 taps: lab median/p95 within 2 ms of the external analysis; touch → engine from the kernel stamps | Pending |
+| Low-latency mode: actual buffer read back | iPhone 13 or newer (64 frames ≈ 1.3 ms), iPhone 11 and SE 2 (128 frames ≈ 2.7 ms): the lab's "Buffer" value, `ioBufferDuration` in the diagnostics | Pending |
+| Low-latency mode in Jam, Perform and while recording | Pad touch → sound with the mode off and on (lab touch test); no click or dropout when entering and leaving Jam; normal buffer elsewhere | Pending |
+| Fallback under load | 8 audio chains, 2 tuned lanes and harmonies on an iPhone 11 with the mode on: either no over-budget blocks, or the toast "The iPhone couldn't keep up…" and the switch off; playback continues | Pending |
+| MIDI devices (docs/MIDI_QA.md, build 60 plan) | USB keyboard, BLE controller, MPE controller rows filled in | Pending |
+
 ## Build 44 on a physical iPhone · pads, keys and note resize
 
 Software changes under test: one gain structure for the built-in keybed (live = recorded = WAV, `Tests/keyboard_level_test.cpp`), one attack per pad/step when recording over a sounding step (`SingleAttackRecordingTests`) and a resize readout that stays above or beside the finger (`NoteGesturePreviewTests`). No physical result exists yet; every cell below is **Pending** until an identified device session is recorded.

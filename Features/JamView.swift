@@ -322,17 +322,23 @@ private struct JamBeatIndicator:View {
 }
 
 /// U16 · Where the sound goes and how late it is (measured, or typical with "~").
+/// 60: a 44 pt button that opens the latency lab (design §4.1).
 struct RouteBadge: View {
     let session: Session
     var body: some View {
         let kind = session.routeKind, latency = session.routeLatencyDisplay
-        Label {
-            Text(verbatim: (latency.measured ? "≈" : "~") + "\(latency.milliseconds) ms")
-        } icon: { Image(systemName: kind.symbol) }
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(AudioRouteAdvice.warnsBeforeRecording(kind, measured: latency.measured ? Double(latency.milliseconds) : nil) ? Color.drums : Color.muted)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("\(Text(LocalizedStringKey(kind.title))), about \(latency.milliseconds) ms"))
-            .accessibilityIdentifier("jam.route")
+        Button { LatencyLabRoute.open(session) } label: {
+            Label {
+                Text(verbatim: (latency.measured ? "≈" : "~") + "\(latency.milliseconds) ms")
+            } icon: { Image(systemName: kind.symbol) }
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(AudioRouteAdvice.warnsBeforeRecording(kind, measured: latency.measured ? Double(latency.milliseconds) : nil) ? Color.drums : Color.muted)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("\(Text(LocalizedStringKey(kind.title))), about \(latency.milliseconds) ms"))
+        .accessibilityHint(LatencyCopy.text("Opens the latency check"))
+        .accessibilityIdentifier("jam.route")
     }
 }

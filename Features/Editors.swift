@@ -168,6 +168,7 @@ struct SettingsView: View {
     @AppStorage(InterfacePreferences.featureLevelKey) private var featureLevel=FeatureLevel.full.rawValue
     @AppStorage(InterfacePreferences.densityKey) private var densityValue=InterfaceDensity.normal.rawValue
     @State private var showMore=false
+    @State private var latencyLabOpen=false
     private var advanced:Bool{showMore || (FeatureLevel(rawValue:featureLevel) ?? .full) == .full}
     @AppStorage("studio.hapticBeats") private var hapticBeats=false
     @AppStorage("studio.voiceCountIn") private var voiceCountIn=false
@@ -235,13 +236,14 @@ struct SettingsView: View {
         }
         Section("Transport"){Toggle("Loop",isOn:Binding(get:{session.loop},set:{session.setLoop(enabled:$0)}));Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0)})){ForEach(session.loopLengthOptions,id:\.self){n in Text("\(n) bars").tag(n)}}}
         // U60: simple mode keeps MIDI, timing and backup behind "Show more".
+        // 60: the latency lab is in simple mode too; the tap calibration moved inside it (design §10).
+        Section("Timing"){LatencyLabSettingsRow(session:session)}
         if advanced{
             Section("MIDI"){Button("MIDI devices"){session.sheet = .midiDevices}.accessibilityIdentifier("settings.midi")}
-            Section("Timing"){LatencyCalibrationRow(session:session)}
         }else{
             Section{
                 Button{withAnimation(Luz.Motion.morph){showMore=true}}label:{Label("Show more",systemImage:"ellipsis.circle")}.accessibilityIdentifier("settings.show-more")
-            }footer:{Text("Simple mode hides MIDI devices, timing, backup and mixer inserts. Your songs keep everything.")}
+            }footer:{Text(LatencyCopy.text("Simple mode hides MIDI devices, backup and mixer inserts. Your songs keep everything."))}
         }
         Section("Metronome"){MetronomeSettingsRows(audio:session.audio);Toggle("Visual metronome",isOn:$visualMetronome).accessibilityIdentifier("settings.visual-metronome")}
         Section("Comfort"){
@@ -313,6 +315,8 @@ struct SettingsView: View {
         }
 
     }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}
+        // 60: "Check latency" (route alert) and Jam's route badge open Settings on the latency lab.
+        .modifier(LatencyLabEntry(session:session,open:$latencyLabOpen))
         // 58-LG QA: opened from the header's tempo and key, Settings starts at the project's tempo
         // (two screens down, under the app preferences and Claude), not at the theme.
         .onAppear{
@@ -355,6 +359,8 @@ struct SettingsView: View {
     private var audioSettings:some View {
         Section("Audio"){
             LabeledContent("Sample rate",value:"\(Int(session.audio.sampleRate)) Hz")
+            // 60: the same switch as the latency lab's (design §10).
+            LowLatencySettingsToggle()
             Text("Wireless headphones add latency. For live pads, use the speaker or wired audio.").font(.caption).foregroundStyle(.secondary)
             if !session.audio.failureReport.isEmpty {
                 ShareLink(item:audioDiagnosticReport){
@@ -757,8 +763,12 @@ private struct MetronomeSettingsRows: View {
     }
 }
 
-private struct LatencyCalibrationRow: View {
+/// I01/I02 · Tap on every click: the first calibration, kept in the latency lab as "Tap it in by
+/// hand" (60). The lab passes `onSave`/`onReset` so its saved list knows the value was tapped in.
+struct LatencyCalibrationRow: View {
     @Bindable var session: Session
+    var onSave: ((RouteLatencyCalibration) -> Void)? = nil
+    var onReset: (() -> Void)? = nil
     @State private var running = false
     @State private var offsets: [Double] = []
     private var estimate: RouteLatencyCalibration? { RouteLatencyCalibration.estimate(offsets) }
@@ -775,13 +785,14 @@ private struct LatencyCalibrationRow: View {
                 Text(String(format: NSLocalizedString("%d taps", comment: "Latency calibration"), offsets.count)).font(.caption.monospacedDigit())
                 if let estimate {
                     Button(String(format: NSLocalizedString("Save %.0f ms for this output", comment: "Latency calibration"), estimate.medianMilliseconds)) {
-                        session.saveRouteLatency(estimate.medianMilliseconds); stop()
+                        if let onSave { onSave(estimate) } else { session.saveRouteLatency(estimate.medianMilliseconds) }
+                        stop()
                     }.frame(minHeight: 44).accessibilityIdentifier("settings.latency.save")
                 }
                 Button("Stop") { stop() }.frame(minHeight: 44)
             } else {
                 Button("Calibrate recording timing") { start() }.frame(minHeight: 44).accessibilityIdentifier("settings.latency.start")
-                if session.routeLatency[session.currentRouteKey] != nil { Button("Reset for this output") { session.saveRouteLatency(nil) }.frame(minHeight: 44) }
+                if session.routeLatency[session.currentRouteKey] != nil { Button("Reset for this output") { if let onReset { onReset() } else { session.saveRouteLatency(nil) } }.frame(minHeight: 44) }
             }
             Text("Tap 8 or more clicks. Useful for Bluetooth headphones; the live sound is unchanged.").font(.caption).foregroundStyle(.secondary)
         }

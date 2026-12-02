@@ -110,6 +110,8 @@ struct StudioView: View {
     var body: some View {
         stage
         .modifier(StudioTourAndPrewarm(session:session,prewarm:$prewarm,reduceMotion:reduceMotion))
+        // 60: the low-latency mode follows Jam, Perform and recording (group L); off unless switched on.
+        .task{LowLatencyController.shared.attach(session)}
         .sheet(item:$session.sheet,onDismiss:{if let url=session.exportedURL{session.shareURL=url;session.exportedURL=nil}}){sheet in sheetView(sheet)}
         .sheet(isPresented:Binding(get:{session.shareURL != nil},set:{if !$0 {session.shareURL=nil}}),onDismiss:{session.finishSharing()}){if let url=session.shareURL{ShareView(url:url)}}
         // 56 · A quick export has no sheet to close, so its file goes to the share sheet here.
@@ -125,7 +127,8 @@ struct StudioView: View {
         // U16: a late route (Bluetooth, AirPlay, a measured delay over 60 ms) is named before recording.
         .alert("Record over this route?",isPresented:$session.routeWarningPending){
             Button("Record anyway"){session.recordAnyway()}.accessibilityIdentifier("route.record-anyway")
-            Button("Calibrate"){session.routeWarningPending=false;session.presentEditor(.settings)}
+            // 60: the latency lab measures the route (group L); Bluetooth gets its explanation there.
+            Button(LatencyCopy.text("Check latency")){session.routeWarningPending=false;LatencyLabRoute.open(session)}.accessibilityIdentifier("route.check-latency")
             Button("Cancel",role:.cancel){session.routeWarningPending=false}
         }message:{Text("\(Text(LocalizedStringKey(session.routeKind.title))) adds about \(session.routeLatencyDisplay.milliseconds) ms, so recorded hits may land late. Wired headphones or the speaker are better for recording.")}
 

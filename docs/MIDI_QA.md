@@ -16,3 +16,25 @@ Automated evidence:
 - The native QA flow creates a real Core MIDI virtual source and destination, sends NoteOn/CC74/NoteOff through the actual callback/parser, learns CC74 and counts actual received output notes at that destination. This fixture exists only under `--uitesting`; it is not a simulated success label or production virtual keyboard.
 
 Native acceptance and screenshot source/run identifiers are recorded in the stage screenshot README and [QA](QA.md) when complete. Simulator endpoints prove software routing, not physical USB/BLE compatibility. Before release, test wired and BLE controllers, channel filtering, sustain, hot unplug, reconnect, overload/Panic and actual note timing/DAW imports on the installed signed candidate. Bluetooth audio latency is separate from Bluetooth MIDI transport latency and must be measured separately.
+
+## Build 60 · MIDI device plan (physical hardware)
+
+Build 60 adds no MIDI code; this is the hardware plan the analyst asked for (BUILD60_ANALYST §12, architect A9). Run it on the installed candidate with three controllers: a **USB class-compliant keyboard** (with sustain pedal and pitch wheel), a **BLE MIDI controller** paired through Apple's picker, and an **MPE controller** (per-note pitch bend, pressure and slide). Record the controller, firmware, connection, iPhone model, iOS, audio route and I/O buffer with every result, and the low-latency mode's state (Settings › Audio, or the latency lab: the buffer it reports).
+
+**Latency method.** Measure the iPhone's own audio path first in the latency lab (Settings › Timing › Latency check) on the route under test, so the MIDI numbers can be separated from it. Then put one external microphone near both the key bed and the iPhone speaker (or wired output): the key's mechanical click is the contact, the sound is the output. Analyse with `python3 scripts/device/pad_latency.py take.wav --single-mic --route … --model … --ios … --rate … --buffer … --method "USB keys, single mic" --json take.json` (32 notes, three series, cold and warm). Bluetooth MIDI transport latency is separate from Bluetooth audio latency: measure BLE MIDI over the speaker or wired audio, never over Bluetooth headphones (the lab refuses to measure those, and the MIDI number would include their 150–250 ms).
+
+| Check | USB keyboard | BLE controller | MPE controller | Pass rule |
+| --- | --- | --- | --- | --- |
+| Note-on → sound, median/p95, low-latency mode off and on | Pending | Pending | Pending | USB median within 10 ms of the lab's touch → sound minus the touch screen's own share; BLE reported as measured, no pass rule |
+| Note-off and a fast repeated note (16th notes at 140 BPM) | Pending | Pending | Pending | no stuck, missing or doubled notes |
+| Velocity curve: 8 levels from softest to hardest | Pending | Pending | Pending | monotonic peak level; no jump at the top step |
+| Sustain (CC64) held across a chord change, released | Pending | — | Pending | notes ring until release, then stop |
+| Pitch bend: full up and down on a held note | Pending | Pending | Pending | ±2 semitones by default; centre returns exactly |
+| MPE per-note bend on two held notes moving apart | — | — | Pending | each note bends alone |
+| MPE pressure (channel and poly) and slide (CC74) | — | — | Pending | follows the gesture without zipper noise |
+| MIDI learn: CC to track gain, pan, master filter and delay | Pending | Pending | Pending | learned control moves the parameter; no incoming-note echo |
+| Clock out to the controller or a DAW at 90 and 140 BPM | Pending | Pending | — | follows tempo; start/stop with the transport |
+| Hot-plug: unplug and replug while holding notes and while playing | Pending | Pending | Pending | held notes released; input returns without relaunch |
+| Background and foreground while playing; screen lock; a call | Pending | Pending | Pending | notes released on suspend; nothing resumes on its own |
+| Recorded MIDI against a DAW import (MIDI file export) | Pending | Pending | Pending | note timing within one 1/480 tick of the take |
+
