@@ -128,13 +128,12 @@ struct Build59ContractTests {
         #expect(machine.state(of: "keys-full") == .needsStorage(bytes: pack.requiredFreeBytes) && effects.isEmpty, "No room: the pack waits for space (group P)")
     }
 
-    /// What's New 59 (BUILD59_DESIGN §7): Claude first, then the library, the kits and the voice.
-    @Test func whatsNewListsTheLibraryKitsAndVoice() {
-        #expect(WhatsNew.items.map(\.symbol) == ["sparkles", "square.stack.3d.up", "square.grid.4x3.fill", "waveform.and.mic"])
-        #expect(WhatsNew.items.map(\.command) == [.aiComposer, nil, .beatMachine, .voice])
-        #expect(WhatsNew.items[1].title == "80+ instruments, with full packs when you want every layer")
-        #expect(WhatsNew.items[2].title == "Recorded kits and percussion next to the synths")
-        #expect(WhatsNew.items[3].title == "Voice to MIDI: melody with vibrato, beatbox and chords")
+    /// What's New of the final build (61): Claude first, then stems, karaoke and practice, the room, mastering and
+    /// Whole song; the 60/61 rows read their feature tables.
+    @Test func whatsNewListsTheFinalBuildsHighlights() {
+        #expect(WhatsNew.items.count == 6 && WhatsNew.items[0].command == .aiComposer && WhatsNew.items[0].table == nil)
+        #expect(WhatsNew.items.map(\.command) == [.aiComposer, .stems, .karaoke, .room, .master, nil])
+        #expect(WhatsNew.items.dropFirst().allSatisfy { $0.table != nil })
     }
 
     @Test func soundDefaultsRememberRecordedInstrumentsByGenre() throws {

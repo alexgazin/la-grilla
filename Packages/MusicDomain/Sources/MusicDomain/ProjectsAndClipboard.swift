@@ -160,18 +160,28 @@ public enum StorageUsage {
 
 /// U70 · What's new in this build, shown once after an update.
 public enum WhatsNew {
-    public struct Item: Equatable, Sendable { public let symbol: String; public let title: String; public let detail: String; public let command: CommandID? }
-    /// 59 · The sound library and voice to MIDI (BUILD59_DESIGN §7), after Claude, who opens the
-    /// composer. The instruments have no command of their own (they live in each track's Sound);
-    /// the kits open the beat machine and the voice its sheet. At most six items.
+    public struct Item: Equatable, Sendable {
+        public let symbol: String; public let title: String; public let detail: String; public let command: CommandID?
+        /// The strings table the title and detail come from (nil = Localizable, frozen since 60; 60/61 rows use their feature's table).
+        public let table: String?
+        public init(symbol: String, title: String, detail: String, command: CommandID?, table: String? = nil) {
+            self.symbol = symbol; self.title = title; self.detail = detail; self.command = command; self.table = table
+        }
+    }
+    /// 61 (final build) · Claude first, then the biggest new things of builds 60 and 61, at most six items: any song in
+    /// four stems, karaoke and practice, the room nearby, mastering 2.0, and Whole song with the vocal studio.
     public static let items: [Item] = [
         .init(symbol: "sparkles", title: "Claude, your co-author", detail: "Compose tracks, melodies and backings in words.", command: .aiComposer),
-        .init(symbol: "square.stack.3d.up", title: "80+ instruments, with full packs when you want every layer",
-              detail: "Light versions are built in and play offline. A full pack is an optional download; you see its size first.", command: nil),
-        .init(symbol: "square.grid.4x3.fill", title: "Recorded kits and percussion next to the synths",
-              detail: "Eight recorded kits in the beat machine and on the drum track. Pads with your own samples keep them.", command: .beatMachine),
-        .init(symbol: "waveform.and.mic", title: "Voice to MIDI: melody with vibrato, beatbox and chords",
-              detail: "Sing, hum or beatbox. Notes keep your bends and vibrato; the key and tempo are found for you.", command: .voice),
+        .init(symbol: "square.3.layers.3d.down.right", title: "Any song, four stems",
+              detail: "Vocals, drums, bass and the rest, right on your iPhone, offline.", command: .stems, table: "Stems"),
+        .init(symbol: "music.mic", title: "Karaoke and practice",
+              detail: "Mute the vocals or your own part, slow to 50% without changing pitch, loop the hard bit.", command: .karaoke, table: "Stems"),
+        .init(symbol: "person.2.wave.2", title: "A room nearby",
+              detail: "Write together on iPhones side by side, with no internet or accounts.", command: .room, table: "Room"),
+        .init(symbol: "dial.medium", title: "Mastering 2.0",
+              detail: "Streaming, Apple Music, club and podcast; loudness, width and glue in plain words.", command: .master, table: "Master"),
+        .init(symbol: "music.note.list", title: "Whole song: describe it, Claude builds it, you sing it",
+              detail: "Vocal studio: processing, in-key tuning and harmonies from your own notes", command: nil, table: "WholeSong"),
     ]
     /// Shown when the build changed since it was last shown (never on a fresh install's first launch).
     public static func shouldShow(lastShownBuild: String?, currentBuild: String) -> Bool {
