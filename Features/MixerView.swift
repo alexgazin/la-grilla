@@ -106,6 +106,8 @@ struct MixerView: View {
             MixPresetMenu(session: session)
             // 57: the decorative "STEREO" mark gave its place to "Mix in words", so the
             // heading still fits a small iPhone and the strips below keep their position.
+            // 58: the studio mix lives on the master strip (its "STEREO OUT" box and its menu),
+            // not here: one more 44 pt button would push the heading past a 375 pt screen.
         }
     }
 
@@ -236,6 +238,9 @@ struct MixerView: View {
         } else {
             // I59: a look-ahead limiter keeps the master under −1 dBFS (live and export).
             Menu {
+                // 58: one room, glue and the limiter, compared at equal loudness.
+                Button("Studio mix…", systemImage: "music.note.house") { session.openStudioMix() }
+                    .accessibilityIdentifier("mixer.master.studio")
                 Toggle("Limiter at −1 dBFS", isOn: Binding(get: { session.project.masterFX?.limiter == true }, set: { on in
                     session.edit { p in var fx = p.masterFX ?? MasterFX(); fx.limiter = on ? true : nil; p.masterFX = fx }
                 }))
@@ -327,17 +332,9 @@ struct MixerView: View {
         if let track {
             TrackSoundButton(session: session, trackID: track.id, compact: true)
         } else {
-            VStack(spacing: 5) {
-                Text("STEREO")
-                    .font(.system(.caption2, design: .monospaced, weight: .medium))
-                    .tracking(0.4)
-                Text("OUT")
-                    .font(.system(.caption, design: .monospaced, weight: .semibold))
-                    .foregroundStyle(color)
-            }
-            .foregroundStyle(Color.muted)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background(Color.ink.opacity(0.7), in: RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous))
+            // 58: the decorative "STEREO OUT" box became the studio mix button (same size, so the
+            // strips keep their layout). On a short screen this row hides and the master menu has it.
+            StudioMixButton(session: session)
         }
     }
 
@@ -519,6 +516,10 @@ struct MixerView: View {
                 .listRowBackground(Color.panel)
             }
             SwiftUI.Section("Master") {
+                Button { session.openStudioMix() } label: {
+                    LabeledContent("Studio mix", value: NSLocalizedString(session.project.studioMix == nil ? "Off" : "On", comment: "Toggle value"))
+                }
+                .accessibilityIdentifier("mixer.studio").disabled(session.performance.contextActive)
                 if advanced { eqButton(nil) }
                 gainReadout(index: masterBus, gain: session.displayProject.master, color: .mint, largeType: true)
                 Slider(value: gainBinding(masterBus), in: -61...6, step: 1,

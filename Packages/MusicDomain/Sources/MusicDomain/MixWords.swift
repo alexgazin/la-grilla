@@ -32,6 +32,8 @@ public enum MixWords {
         static let narrower = ["narrower", "mono", "моно"]
         static let filler: Set<String> = ["the", "a", "an", "my", "our", "мои", "наши", "все", "all"]
         static let limiter = ["limiter", "limit", "лимитер", "лимит"]
+        /// 58: «как в студии», «студийно», "studio mix".
+        static let studio = ["studio", "студи"]
         static let off = ["off", "no", "without", "disable", "выключ", "отключ", "убер", "без", "сними"]
         static let spaces: [(String, [String])] = [("hall", ["hall", "зал"]), ("plate", ["plate", "плейт", "пластин"]), ("room", ["room", "комнат"]), ("spring", ["spring", "пружин"])]
         static let joiners: Set<String> = ["and", "then", "plus", "also", "и", "а", "потом", "затем", "плюс", "также"]
@@ -84,7 +86,14 @@ public enum MixWords {
                 let target = value ?? min(1, max(-1, project.tracks[index].pan + (delta ?? 0)))
                 actions.append(SongAction(kind: "trackPan", value: role, amount: (target * 100).rounded() / 100))
             }
-            if has(clause, Lexicon.limiter) {
+            let drier = has(clause, Lexicon.drier) || (has(clause, Lexicon.space) && has(clause, Lexicon.less))
+            let roomier = !drier && has(clause, Lexicon.space) && !Lexicon.spaces.contains(where: { has(clause, $0.1) })
+            if has(clause, Lexicon.studio) {
+                // 58: the studio mix on (the song's room, or its genre's; "drier"/"more space" in
+                // the same words pick Dry/Spacious) or off ("studio off", «без студии»).
+                let room: StudioRoom = drier ? .dry : roomier ? .spacious : project.proposedStudioMix.room
+                actions.append(SongAction(kind: "setStudioMix", value: has(clause, Lexicon.off) ? "off" : room.rawValue))
+            } else if has(clause, Lexicon.limiter) {
                 actions.append(SongAction(kind: "setLimiter", value: has(clause, Lexicon.off) ? "off" : "on"))
             } else {
                 for (value, stems) in Lexicon.spaces where has(clause, stems) { actions.append(SongAction(kind: "setSpace", value: value)) }
@@ -103,10 +112,21 @@ public enum MixWords {
                 }
                 if has(clause, Lexicon.brighter) { actions.append(SongAction(kind: "masterTweak", value: "brighter")) }
                 if has(clause, Lexicon.warmer) { actions.append(SongAction(kind: "masterTweak", value: "warmer")) }
-                if has(clause, Lexicon.drier) || (has(clause, Lexicon.space) && has(clause, Lexicon.less)) {
-                    for _ in 0..<(scale > 1 ? 2 : 1) { actions.append(SongAction(kind: "masterTweak", value: "drier")) }
-                } else if has(clause, Lexicon.space) && !Lexicon.spaces.contains(where: { has(clause, $0.1) }) {
-                    for _ in 0..<(scale > 1 ? 2 : 1) { actions.append(SongAction(kind: "masterTweak", value: "moreSpace")) }
+                // 58: with the studio mix on, «суше» and «просторнее» move its room a step (two for
+                // "much"); at the end of the scale, and without the studio, the master echo moves.
+                let steps = scale > 1 ? 2 : 1
+                if drier {
+                    if let room = project.studioMix?.room, room != .dry {
+                        actions.append(SongAction(kind: "setStudioMix", value: (steps > 1 ? room.drier.drier : room.drier).rawValue))
+                    } else {
+                        for _ in 0..<steps { actions.append(SongAction(kind: "masterTweak", value: "drier")) }
+                    }
+                } else if roomier {
+                    if let room = project.studioMix?.room, room != .spacious {
+                        actions.append(SongAction(kind: "setStudioMix", value: (steps > 1 ? room.roomier.roomier : room.roomier).rawValue))
+                    } else {
+                        for _ in 0..<steps { actions.append(SongAction(kind: "masterTweak", value: "moreSpace")) }
+                    }
                 }
                 let roles = targets.isEmpty ? ["chords"] : targets
                 if has(clause, Lexicon.left) { for role in roles { pan(role, by: -0.3 * scale) } }
@@ -175,7 +195,9 @@ public enum MixWordsTask: ClaudeTask {
     public static let instructions = """
     TASK: MIX CHANGES FROM WORDS
     Turn the musician's words about the mix into song actions of mix kinds only: trackGain (a change in dB, −6…6), \
-    trackPan (the new pan, −1 left … 1 right), masterTweak, setSpace, setLimiter.
+    trackPan (the new pan, −1 left … 1 right), masterTweak, setSpace, setLimiter, setStudioMix.
+    - setStudioMix: value dry|little|spacious turns the studio mix on with that shared room (glue and the limiter come with it); \
+    value off turns it off. "Like a studio", "finished", "polished" → the room in the Studio line; "drier"/"more space" with the studio on → one room step.
     - Small steps: 1.5–3 dB for "a bit" or a plain "louder", up to 6 dB for "much".
     - Tracks are named chords, drums, bass or melody N, exactly as in the Mix line; a name in brackets is what the musician calls that track ("the flute" → the track named Flute). Answer with the id before the bracket.
     - explanation: one short sentence.
@@ -192,6 +214,8 @@ public enum MixWordsTask: ClaudeTask {
         lines.append(SongDigest.text(project, focus: .song, detail: [.mix]))
         let fx = project.masterFX ?? MasterFX()
         lines.append("Master: space \(fx.space?.title.lowercased() ?? "room"), echo \(String(format: "%.2f", fx.delayWet)), limiter \(fx.limiter == true ? "on" : "off")")
+        let studio = project.studioMix.map { "on, room \($0.room.rawValue)" } ?? "off (its room would be \(project.proposedStudioMix.room.rawValue))"
+        lines.append("Studio: " + studio)
         return [.text(lines.joined(separator: "\n"))]
     }
 
@@ -214,6 +238,13 @@ public enum MixWordsTask: ClaudeTask {
                 if clamped != action.amount { repairs.append(String(format: NSLocalizedString("A change of %+.1f dB was moved into ±6 dB.", comment: "AI repair"), action.amount)); action.amount = clamped }
             }
             if action.kind == "trackPan" { action.amount = min(1, max(-1, action.amount)) }
+            if action.kind == "setStudioMix", !SongAction.studioMixValues.contains(action.value) {
+                // 58: Claude names a room only; an unknown one ("huge") becomes the song's room.
+                let room = candidate.proposedStudioMix.room
+                repairs.append(String(format: NSLocalizedString("An unknown room “%@” was replaced with “%@”.", comment: "AI repair"),
+                                      String(action.value.prefix(24)), NSLocalizedString(room.title, comment: "Studio room")))
+                action.value = room.rawValue
+            }
             do { try SongActionResolver.apply(action, to: &candidate); applied.append(action); rows.append(action.describe(in: input.project)) }
             catch { repairs.append(String(format: NSLocalizedString("Skipped: %@", comment: "AI repair"), action.describe(in: input.project))) }
         }

@@ -16,8 +16,12 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
     }
 
     public static let kinds = ["setEnergy", "setTexture", "setBass", "setRhythm", "setChords", "addTransition", "removeTransition", "repeatBars",
-                               "addOutro", "setTempo", "setScale", "trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter"]
-    public static let mixKinds: Set<String> = ["trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter"]
+                               "addOutro", "setTempo", "setScale", "trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter", "setStudioMix"]
+    /// 58: `setStudioMix` (value dry|little|spacious turns the studio mix on with that room, off
+    /// turns it off) is a mix change like the limiter.
+    public static let mixKinds: Set<String> = ["trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter", "setStudioMix"]
+    /// The values `setStudioMix` takes.
+    public static let studioMixValues = StudioRoom.allCases.map(\.rawValue) + ["off"]
 
     public static var schema: JSONValue {
         Schema.object([
@@ -52,6 +56,9 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
         case "masterTweak": return NSLocalizedString((MasterTweak(rawValue: value) ?? .louder).title, comment: "Master tweak")
         case "setSpace": return String(format: NSLocalizedString("Space: %@", comment: "Action"), value)
         case "setLimiter": return value == "off" ? NSLocalizedString("Limiter off", comment: "Action") : NSLocalizedString("Limiter on", comment: "Action")
+        case "setStudioMix":
+            guard let room = StudioRoom(rawValue: value) else { return NSLocalizedString("Studio mix off", comment: "Action") }
+            return String(format: NSLocalizedString("Studio mix: %@", comment: "Action"), NSLocalizedString(room.title, comment: "Studio room"))
         default: return kind
         }
     }
@@ -181,6 +188,12 @@ public enum SongActionResolver {
             var fx = project.masterFX ?? MasterFX()
             fx.limiter = action.value != "off"
             project.masterFX = fx
+        case "setStudioMix":
+            // 58: a room turns the studio on (keeping its glue) and the limiter with it; "off"
+            // turns it off and leaves the limiter.
+            if action.value == "off" { project.setStudioMix(nil); break }
+            guard let room = StudioRoom(rawValue: action.value) else { throw MusicError.invalidProject }
+            project.setStudioMix(StudioMix(room: room, glue: project.studioMix?.glue ?? true))
         default:
             throw MusicError.invalidProject
         }

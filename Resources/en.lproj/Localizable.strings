@@ -3592,6 +3592,12 @@
 "Studio" = "Studio";
 "Studio: on" = "Studio: on";
 "Studio: off" = "Studio: off";
+/* 58 · Studio mix: group C (actions, repairs, sheet, Settings). */
+"Studio mix off" = "Studio mix off";
+"Studio mix: %@" = "Studio mix: %@";
+"An unknown room “%@” was replaced with “%@”." = "An unknown room “%@” was replaced with “%@”.";
+"Turn the studio mix on to choose its room and glue." = "Turn the studio mix on to choose its room and glue.";
+"Studio mix for this song…" = "Studio mix for this song…";
 "Handpan sound on the melody" = "Handpan sound on the melody";
 "The ripple plays with %@. Use the handpan?" = "The ripple plays with %@. Use the handpan?";
 "handpan-sound.use" = "Use";

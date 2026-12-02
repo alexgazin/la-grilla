@@ -1,0 +1,40 @@
+{
+  "build": 58,
+  "model": "GPT Image 2.6 Sunburst",
+  "capabilityId": "gpt-image-2-6-sunburst:text2image",
+  "quality": "high",
+  "created": "2026-12-02",
+  "status": "pending",
+  "review": "Not generated yet: the worker that wrote this file had no image tool. The lead generates each image, rejects any with text or letters, fills historyId, resourceId, source, shipped and url, sets status to shipped and adds the asset set. Shown on a graphite plate, hidden from VoiceOver; never on the Grid, in Jam or in the mixer.",
+  "prefix": "Minimal flat illustration on matte graphite #0E0F12; warm-ivory hairlines #F3F5F0; one luminous lime accent #D8F780; rare amber #E5BE69, periwinkle #B7BCEF, aqua #85D6C3; generous negative space. No text, letters, numbers, logos, people, hands, photorealism, chrome or neon.",
+  "generations": [
+    {
+      "asset": "whatsnew-58",
+      "status": "pending",
+      "required": true,
+      "aspectRatio": "3:2",
+      "resolutionTier": "2k",
+      "target": {
+        "width": 1536,
+        "height": 1024,
+        "shown": "ArtPlate, 180 pt high, What's New"
+      },
+      "codeReference": "Features/WhatsNewView.swift shows whatsnew-58 once UIImage(named:) finds it, else whatsnew-57",
+      "prompt": "Minimal flat illustration on matte graphite #0E0F12; warm-ivory hairlines #F3F5F0; one luminous lime accent #D8F780; rare amber #E5BE69, periwinkle #B7BCEF, aqua #85D6C3; generous negative space. No text, letters, numbers, logos, people, hands, photorealism, chrome or neon. A grid of ivory dots where one row sways off the grid in a gentle human wave, led by one lime dot."
+    },
+    {
+      "asset": "studio-mix",
+      "status": "pending",
+      "required": false,
+      "aspectRatio": "3:2",
+      "resolutionTier": "2k",
+      "target": {
+        "width": 1536,
+        "height": 1024,
+        "shown": "ArtPlate, 120 pt high, top of the studio mix sheet"
+      },
+      "codeReference": "Features/StudioMixSheet.swift shows studio-mix only when UIImage(named:) finds it",
+      "prompt": "Minimal flat illustration on matte graphite #0E0F12; warm-ivory hairlines #F3F5F0; one luminous lime accent #D8F780; rare amber #E5BE69, periwinkle #B7BCEF, aqua #85D6C3; generous negative space. No text, letters, numbers, logos, people, hands, photorealism, chrome or neon. Four thin ivory lanes flowing into one rounded room outline, a single lime ceiling line just under the top edge."
+    }
+  ]
+}

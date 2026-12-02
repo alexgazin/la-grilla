@@ -161,17 +161,14 @@ public enum StorageUsage {
 /// U70 · What's new in this build, shown once after an update.
 public enum WhatsNew {
     public struct Item: Equatable, Sendable { public let symbol: String; public let title: String; public let detail: String; public let command: CommandID? }
+    /// 58 · Sound realism. The recorded instruments have no command of their own (they live in the
+    /// sound picker); the handpan opens with the scale picker.
     public static let items: [Item] = [
-        .init(symbol: "circle.hexagongrid", title: "Handpan scales", detail: "Kurd, Celtic, Pygmy, Hijaz and more: chords, hints and the AI stay in the scale, and the keyboard and Jam play the handpan map.", command: .scale),
-        .init(symbol: "music.quarternote.3", title: "Write in the scale", detail: "A melody, ostinato or riff on the bars you pick: three versions at once on this iPhone, finer with Claude.", command: .melodyWriter),
-        .init(symbol: "waveform.and.mic", title: "Backing under my phrase", detail: "Play or hum a phrase, and chords and a beat follow it.", command: .phraseBacking),
-        .init(symbol: "text.bubble", title: "Change bars with words", detail: "Pick bars on the Grid and say \"darker\", \"more tension\" or \"drums quieter\". You hear it before you keep it, and one Undo brings it back.", command: nil),
-        .init(symbol: "square.stack.3d.up", title: "New versions and continue", detail: "Three new takes on a part's chords, backing or melody, and the next parts of the song from your own motifs.", command: .partVariants),
-        .init(symbol: "paintpalette", title: "Restyle and transitions", detail: "The same chords as lo-fi, reggae or acoustic in one tap; fills, risers and stops between the parts.", command: .restyle),
-        .init(symbol: "text.quote", title: "Lyrics, rhymes and form", detail: "Rhymes that fit the syllables, and a whole song form from your lyrics.", command: .lyricsForm),
-        .init(symbol: "text.book.closed", title: "Explain, doctor, mix in words", detail: "Why your song works, what to fix in the arrangement, and \"vocals louder, drums back\" as a mix.", command: .explainSong),
-        .init(symbol: "metronome", title: "Rhythm trainer and teacher", detail: "Rhythm exercises on the handpan map with timing in milliseconds, and a harmony teacher that checks your chords.", command: .rhythmTrainer),
-        .init(symbol: "doc.richtext", title: "Band sheet and chords from a photo", detail: "Chords, lyrics and notes for the band as PDF or MusicXML; Claude reads a chord sheet from a photo.", command: .bandSheet),
+        .init(symbol: "hand.raised", title: "Human feel", detail: "Snare a touch behind, rolling chords, living dynamics. Older songs keep their sound.", command: .backingFeel),
+        .init(symbol: "guitars", title: "A real strum", detail: "Guitar shapes: all strings down, top ones up; tight, normal or lazy hand.", command: .backing),
+        .init(symbol: "pianokeys", title: "Studio piano and acoustic guitar", detail: "Three velocity layers, soft notes sound softer, notes ring out.", command: nil),
+        .init(symbol: "music.note.house", title: "Studio mix", detail: "One room, glue and a limiter, compared at equal loudness.", command: .studioMix),
+        .init(symbol: "circle.hexagongrid.fill", title: "A handpan of its own", detail: "Modeled on this iPhone, louder near the centre.", command: .scale),
     ]
     /// Shown when the build changed since it was last shown (never on a fresh install's first launch).
     public static func shouldShow(lastShownBuild: String?, currentBuild: String) -> Bool {

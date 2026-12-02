@@ -1,14 +1,17 @@
 import SwiftUI
+import UIKit
 import MusicDomain
 
 /// U70 · What's new in this build, once after an update, each with a Try button.
 struct WhatsNewView: View {
     @Bindable var session: Session
+    /// 58: the build's own art once it is in the catalog; until then the previous build's plate.
+    private var art: String { UIImage(named: "whatsnew-58") != nil ? "whatsnew-58" : "whatsnew-57" }
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    ArtPlate(asset: "whatsnew-57", height: 180)
+                    ArtPlate(asset: art, height: 180)
                     Text("New in La Grilla").font(StudioTypography.display)
                     ForEach(Array(WhatsNew.items.enumerated()), id: \.offset) { index, item in
                         HStack(alignment: .top, spacing: 12) {

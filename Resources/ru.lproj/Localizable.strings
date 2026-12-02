@@ -3594,6 +3594,12 @@
 "Studio" = "Студия";
 "Studio: on" = "Студия: вкл.";
 "Studio: off" = "Студия: выкл.";
+/* 58 · Studio mix: group C (actions, repairs, sheet, Settings). */
+"Studio mix off" = "Сведение как в студии выключено";
+"Studio mix: %@" = "Сведение как в студии: %@";
+"An unknown room “%@” was replaced with “%@”." = "Неизвестная комната «%@» заменена на «%@».";
+"Turn the studio mix on to choose its room and glue." = "Включите сведение как в студии, чтобы выбрать комнату и склейку.";
+"Studio mix for this song…" = "Сведение этой песни как в студии…";
 "Handpan sound on the melody" = "Звук хэндпана на мелодии";
 "The ripple plays with %@. Use the handpan?" = "Рябь играет звуком «%@». Поставить хэндпан?";
 "handpan-sound.use" = "Поставить";
