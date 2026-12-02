@@ -46,6 +46,8 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
     nonisolated private let installer: PackInstaller?
 
     private(set) var catalog: [SoundPack] = []
+    /// 60: the server's speech-model packs (`kind: model`), read by `SpeechModelStore`.
+    private(set) var modelCatalog: [SoundPack] = []
     private(set) var machine = PackMachine()
     private(set) var catalogStatus: CatalogStatus = .idle
     private(set) var online = true
@@ -148,7 +150,11 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
             offered = []
             catalogStatus = .failed
         }
-        catalog = offered + installedOnly(excluding: Set(offered.map(\.id)))
+        // 60 · Voice 2.0 (group G): speech-model packs (`kind: model`) are not instruments; they go to the speech
+        // model store and never show in the sound library.
+        modelCatalog = offered.filter(ModelPacks.isModel)
+        let instruments = offered.filter { !ModelPacks.isModel($0) }
+        catalog = instruments + installedOnly(excluding: Set(instruments.map(\.id)))
         await reconcile()
     }
 
@@ -724,4 +730,129 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
 /// BackgroundTasks hands over a non-Sendable task; it is only touched on the main actor.
 private struct BackgroundTaskBox: @unchecked Sendable {
     let task: BGTask
+}
+
+// MARK: - 60 · Speech model packs (group G, architect A11.5, design §21.1.5)
+
+/// The speech model: a `kind: model` pack from our server, downloaded on first use and installed to
+/// `Application Support/Models/<id>/v<version>/` (out of backup) after its sha256 is checked. Never in the IPA.
+/// The server's `packs.json` entry answers first; `SpeechModel.defaultPack` (the same sha-locked file) before the
+/// catalog loads. UI tests fake the states with `--speech-pack=<none|fast|accurate|downloading|damaged>`.
+@MainActor @Observable
+final class SpeechModelStore: NSObject, URLSessionDownloadDelegate {
+    static let modelKey = "speech.model"
+    private(set) var state: SpeechPackState = .missing
+    var model: SpeechModel {
+        didSet { UserDefaults.standard.set(model.rawValue, forKey: Self.modelKey); refresh() }
+    }
+    @ObservationIgnored private let layout: PackLayout?
+    @ObservationIgnored private var task: URLSessionDownloadTask?
+    @ObservationIgnored private var session: URLSession?
+    @ObservationIgnored private let fixture = Build60Launch.current.speechPack
+
+    override init() {
+        model = SpeechModel(rawValue: UserDefaults.standard.string(forKey: Self.modelKey) ?? "") ?? .fast
+        layout = try? PackLayout.applicationSupport(folder: Luz.uiTesting ? "Models-UITests" : ModelPacks.folder)
+        super.init()
+        refresh()
+    }
+
+    /// The pack for the chosen model: the server's entry when it lists one, else ours.
+    var pack: SoundPack {
+        PackManager.shared.modelCatalog.first { $0.id == model.packID && $0.minAppBuild <= PackManager.appBuild } ?? model.defaultPack
+    }
+    var downloadBytes: Int64 { pack.downloadBytes }
+    var installBytes: Int64 { pack.installBytes }
+    func bytes(_ choice: SpeechModel) -> (download: Int64, install: Int64) {
+        let entry = PackManager.shared.modelCatalog.first { $0.id == choice.packID } ?? choice.defaultPack
+        return (entry.downloadBytes, entry.installBytes)
+    }
+
+    var modelPresent: Bool { layout.flatMap { ModelPacks.installed(pack, layout: $0) } != nil }
+
+    /// The installed model file, or nil.
+    func modelURL() -> URL? {
+        guard fixture == nil, let layout else { return nil }
+        return ModelPacks.installed(pack, layout: layout)
+    }
+
+    func refresh() {
+        if let fixed = SpeechPackState.fixture(fixture) { if case .downloading = state {} else { state = fixed }; return }
+        guard task == nil else { return }
+        state = modelPresent ? .ready : .missing
+    }
+
+    func markDamaged() { state = .damaged }
+
+    /// Downloads the model (the cellular rule of 59 is the caller's: `PackManager.cellularPolicy`).
+    func download() {
+        if fixture != nil {
+            // UI tests: a short fake download that ends ready.
+            state = .downloading(0)
+            Task { @MainActor in
+                for step in 1...5 { try? await Task.sleep(for: .milliseconds(250)); state = .downloading(Double(step) / 5) }
+                state = .ready
+            }
+            return
+        }
+        guard task == nil, let url = packURL() else { return }
+        let configuration = URLSessionConfiguration.default
+        configuration.waitsForConnectivity = true
+        let session = URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
+        self.session = session
+        let task = session.downloadTask(with: url)
+        self.task = task
+        state = .downloading(0)
+        task.resume()
+    }
+
+    func cancel() { task?.cancel(); task = nil; session?.invalidateAndCancel(); session = nil; refresh() }
+
+    /// "Remove the model" (Settings › Voice).
+    func remove() {
+        cancel()
+        guard let layout else { return }
+        for choice in SpeechModel.allCases { ModelPacks.remove(choice.packID, layout: layout) }
+        state = fixture == nil ? .missing : .missing
+    }
+
+    private func packURL() -> URL? {
+        let entry = pack
+        if let url = entry.url.flatMap(URL.init(string:)) { return url }
+        let base = Bundle.main.infoDictionary?[PackSourceChoice.infoKey] as? String
+        guard case .url(let root) = PackSourceChoice.parse(arguments: [], baseURL: base), let file = entry.file else { return nil }
+        return URL(string: root)?.appendingPathComponent(file)
+    }
+
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        let fraction = totalBytesExpectedToWrite > 0 ? Double(totalBytesWritten) / Double(totalBytesExpectedToWrite) : 0
+        Task { @MainActor in self.state = .downloading(min(0.99, fraction)) }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        // The temporary file vanishes when this returns: move it next to the models first.
+        let staging = FileManager.default.temporaryDirectory.appendingPathComponent("speech-model-\(UUID().uuidString).bin")
+        let moved = (try? FileManager.default.moveItem(at: location, to: staging)) != nil
+        Task { @MainActor in self.install(moved ? staging : nil) }
+    }
+
+    nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard error != nil else { return }
+        Task { @MainActor in self.task = nil; self.state = .failed(.network) }
+    }
+
+    private func install(_ file: URL?) {
+        task = nil
+        guard let file, let layout else { state = .failed(.network); return }
+        let pack = self.pack
+        Task.detached {
+            let result = Result { try ModelPacks.install(downloaded: file, pack: pack, layout: layout) }
+            await MainActor.run {
+                switch result {
+                case .success: self.state = .ready
+                case .failure(let error): self.state = .failed((error as? PackInstallError)?.failure ?? .unknown)
+                }
+            }
+        }
+    }
 }

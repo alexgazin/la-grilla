@@ -329,6 +329,9 @@ public struct Track: Codable, Equatable, Identifiable, Sendable {
     /// `padSamples` over the kit (set when the musician replaces a pad). Nil = the kit plays every
     /// pad it has.
     public var studioKitOwnPads: [Int]?
+    /// 60 · Voice 2.0 (group G): on a melody track, the guide voice sings the syllables (our formant synth)
+    /// instead of the "oo" choir. Nil = as before; an absent key.
+    public var guideVoice: GuideVoiceSettings?
     public init(role: TrackRole) { self.role = role }
     public func isPadMuted(_ pad: Int) -> Bool { mutedPads?.contains(pad) == true }
 }
@@ -449,7 +452,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
             if let sound=track.studioSound,!StudioSoundID.isValid(sound){throw MusicError.invalidProject}
             if let lanes=track.automation{guard !lanes.isEmpty,Set(lanes.map(\.parameter)).count==lanes.count else{throw MusicError.invalidProject};for lane in lanes{try lane.validate()}}
             if let muted=track.mutedPads,track.role != .drums || Set(muted).count != muted.count || !muted.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}
-            if let own=track.studioKitOwnPads,track.role != .drums || Set(own).count != own.count || !own.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}}
+            if let own=track.studioKitOwnPads,track.role != .drums || Set(own).count != own.count || !own.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}
+            if track.guideVoice != nil,track.role != .melody{throw MusicError.invalidProject}}
         guard sections.allSatisfy({$0.color.map{(0...3).contains($0)} ?? true}),sections.allSatisfy({$0.filterSweep?.isValid ?? true}) else{throw MusicError.invalidProject}
         try midi?.validate(self)
         try masterEQ?.validate()

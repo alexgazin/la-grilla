@@ -30,11 +30,13 @@ public struct AudioTrack: Codable, Equatable, Identifiable, Sendable {
     public var takeGroups: [TakeGroup]?
     public var harmonies: [HarmonyLine]?
     public var double: DoubleSettings?
+    /// 60 · Voice 2.0 (group G): the vocoder or talkbox insert; nil = off.
+    public var vocoder: VocoderSettings?
     public init(name: String) { self.name = String(name.prefix(40)) }
     /// 60: true when the track uses a build-60 field or holds more clips than a schema-16 track may
     /// (the song is then schema 17).
     public var usesAudio2: Bool {
-        kind != nil || input != nil || inserts != nil || sends != nil || tune != nil || takeGroups != nil || harmonies != nil || double != nil
+        kind != nil || input != nil || inserts != nil || sends != nil || tune != nil || takeGroups != nil || harmonies != nil || double != nil || vocoder != nil
             || clips.count > AudioTrackEditing.classicMaximumClips || clips.contains { $0.pan != nil || $0.fadeShape != nil }
     }
 }
@@ -537,6 +539,7 @@ public enum AudioTrackEditing {
         try track.sends?.validate()
         try track.tune?.validate()
         try track.double?.validate()
+        try track.vocoder?.validate()
         if let groups = track.takeGroups {
             guard groups.count <= 256, Set(groups.map(\.id)).count == groups.count else { throw MusicError.invalidProject }
             for group in groups { try group.validate(songLength: project.length, assets: Set(assets.keys)) }

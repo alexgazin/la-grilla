@@ -26,6 +26,13 @@ SYSTEM_MODEL_MODULE = 'FoundationModels'
 SPEECH_FRAMEWORK = '/Speech.framework/'
 SPEECH_CLASS_PREFIXES = ('SFSpeech', 'SFTranscription', 'SFVoiceAnalytics', 'SFAcousticFeature')
 SPEECH_SWIFT_PREFIXES = ('$s6Speech', '_$s6Speech')
+# 60: no CoreML either. Voice 2.0 recognises speech with our own SpeechDSP (whisper.cpp on the CPU): the module
+# name `SpeechDSP` matches none of the Speech patterns, and whisper.cpp's CoreML encoder (`whisper_coreml_*`) is
+# never built.
+COREML_FRAMEWORK = '/CoreML.framework/'
+COREML_CLASS_PREFIXES = ('MLModel', 'MLFeatureProvider', 'MLMultiArray', 'MLPredictionOptions', 'MLDictionaryFeatureProvider')
+COREML_SWIFT_PREFIXES = ('$s6CoreML', '_$s6CoreML')
+WHISPER_COREML_PREFIXES = ('whisper_coreml_', '_whisper_coreml_')
 # 58: iOS 26 is the minimum (project.yml and scripts/generate_project.py).
 MINIMUM_OS = 26 << 16
 
@@ -49,7 +56,7 @@ def cstring(data, offset, end, context):
 
 def apple_ai_dylibs(dylibs):
     """Load-command paths of Apple AI frameworks (system language model or speech recognition)."""
-    return [name for name in dylibs if SYSTEM_MODEL_MODULE in name or SPEECH_FRAMEWORK in name]
+    return [name for name in dylibs if SYSTEM_MODEL_MODULE in name or SPEECH_FRAMEWORK in name or COREML_FRAMEWORK in name]
 
 
 def apple_ai_symbol(name):
@@ -57,6 +64,10 @@ def apple_ai_symbol(name):
     if SYSTEM_MODEL_MODULE in name:
         return True
     bare = name[len('_OBJC_CLASS_$_'):] if name.startswith('_OBJC_CLASS_$_') else name.lstrip('_')
+    if name.startswith(COREML_SWIFT_PREFIXES) or name.startswith(WHISPER_COREML_PREFIXES):
+        return True
+    if name.startswith('_OBJC_CLASS_$_') and bare.startswith(COREML_CLASS_PREFIXES):
+        return True
     return bare.startswith(SPEECH_CLASS_PREFIXES) or name.startswith(SPEECH_SWIFT_PREFIXES)
 
 
@@ -153,12 +164,12 @@ def audit_binary(data, dsym_data=None):
     require(sdk >= (26 << 16), 'App Store archive requires iOS SDK 26 or later')
     # 59: fail closed if an Apple AI framework comes back (FoundationModels or Speech).
     model_dylibs = apple_ai_dylibs(name for command, name in image.dylibs)
-    require(not model_dylibs, 'Apple AI frameworks (FoundationModels, Speech) must not be linked: ' + ', '.join(model_dylibs))
+    require(not model_dylibs, 'Apple AI frameworks (FoundationModels, Speech, CoreML) must not be linked: ' + ', '.join(model_dylibs))
     model_symbols = [name for name, kind, section, description, value, offset in image.symbols() if apple_ai_symbol(name)]
-    require(not model_symbols, 'Unexpected Apple AI (FoundationModels/Speech) symbols: ' + ', '.join(model_symbols[:5]))
+    require(not model_symbols, 'Unexpected Apple AI (FoundationModels/Speech/CoreML) symbols: ' + ', '.join(model_symbols[:5]))
     imports = chained_imports(image, data)
     ai_imports = [symbol for symbol in imports if apple_ai_symbol(symbol)]
-    require(not ai_imports, 'Unexpected Apple AI (FoundationModels/Speech) chained imports: ' + ', '.join(ai_imports[:5]))
+    require(not ai_imports, 'Unexpected Apple AI (FoundationModels/Speech/CoreML) chained imports: ' + ', '.join(ai_imports[:5]))
     if dsym_data is not None:
         dsym = MachO(dsym_data)
         require(dsym.kind == 10 and dsym.binary_uuid == image.binary_uuid, 'Executable and dSYM LC_UUID mismatch')
@@ -166,7 +177,7 @@ def audit_binary(data, dsym_data=None):
                     if section['flags'] & 255 in (9, 0x16) and section['size']]
     return {'architecture': 'arm64', 'platform': 'iOS', 'minimumOS': version(minimum), 'sdk': version(sdk),
             'uuid': image.binary_uuid, 'dsymUUIDMatches': True if dsym_data is not None else None,
-            'systemModelFrameworkLinked': False, 'speechFrameworkLinked': False, 'chainedImports': len(imports),
+            'systemModelFrameworkLinked': False, 'speechFrameworkLinked': False, 'coreMLLinked': False, 'chainedImports': len(imports),
             'initializerSections': initializers,
             'hasCodeSignatureCommand': any(command == 0x1D for command, _, _ in image.commands),
             'runtimeValidation': 'Static binary checks only; signed-device startup on iOS 26.0 still requires device QA.'}
@@ -183,7 +194,7 @@ def main():
         if args.report:
             args.report.parent.mkdir(parents=True, exist_ok=True)
             args.report.write_text(json.dumps(report, indent=2) + '\n')
-        print(f"Binary audit passed: arm64 iOS {report['minimumOS']}, SDK {report['sdk']}, no FoundationModels or Speech framework, {report['chainedImports']} chained imports, UUID {report['uuid']}")
+        print(f"Binary audit passed: arm64 iOS {report['minimumOS']}, SDK {report['sdk']}, no FoundationModels, Speech or CoreML framework, {report['chainedImports']} chained imports, UUID {report['uuid']}")
     except (OSError, ValueError, UnicodeError, struct.error) as error:
         print('Binary audit failed: ' + str(error), file=sys.stderr)
         return 1

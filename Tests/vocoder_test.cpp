@@ -186,7 +186,26 @@ int main() {
     auto sibilant = fixedNote; sibilant.sibilance = 1;
     const auto without = run(hiss, &fixedNote), with = run(hiss, &sibilant);
     assert(band(with, 24000, 24000, 9000) > 4 * band(without, 24000, 24000, 9000));
+
+    // Group G's knobs: brightness tilts the carrier, glide slides a new note from the last one, the warm
+    // pad is accepted; out-of-range values are refused.
+    auto bright = fixedNote, dark = fixedNote; bright.brightness = 1; dark.brightness = -1;
+    const auto brighter = run(voice, &bright), darker = run(voice, &dark);
+    const double highBright = band(brighter, 24000, 24000, 3520), highPlain = band(robot, 24000, 24000, 3520), highDark = band(darker, 24000, 24000, 3520);
+    assert(highBright > 1.3 * highPlain && highDark < 0.77 * highPlain);
+    auto gliding = follow; gliding.glideMs = 200;
+    const auto glided = run(voice, &gliding, notes);
+    // 30 ms after the change to D4 the glide is still on its way up from A3; by 0.4 s it has arrived.
+    const double early = pitch(glided, 24000 + 1440, 2400), late = pitch(glided, 24000 + 19200, 4800);
+    assert(cents(early, 62) < -100 && std::fabs(cents(late, 62)) <= 10);
+    auto pad = fixedNote; pad.wave = 3;
+    LGKernel *check = lg_create(Rate);
+    assert(lg_audio_vocoder(check, 0, &pad) == 1);
+    auto wrong = fixedNote; wrong.wave = 4; assert(lg_audio_vocoder(check, 0, &wrong) == 0);
+    wrong = fixedNote; wrong.brightness = 1.5f; assert(lg_audio_vocoder(check, 0, &wrong) == 0);
+    wrong = fixedNote; wrong.glideMs = 2000; assert(lg_audio_vocoder(check, 0, &wrong) == 0);
+    lg_destroy(check);
     assert(allocations == 0);
-    std::printf("vocoder: off = byte for byte; carrier %.2f / %.2f / %.2f cents from the fixed note and the source notes, chord tones present, silent without notes; envelope correlation %.3f; talkbox formants /a/ and /i/ within 10 %%; sibilance passes; 0 render allocations\n",
+    std::printf("vocoder: off = byte for byte; carrier %.2f / %.2f / %.2f cents from the fixed note and the source notes, chord tones present, silent without notes; envelope correlation %.3f; talkbox formants /a/ and /i/ within 10 %%; sibilance passes; brightness, glide and warm pad; 0 render allocations\n",
                 fixedCents, firstCents, secondCents, correlation);
 }

@@ -52,7 +52,10 @@ struct AssistantView:View {
                     starters
                     inputArea
                     // Right under the text, so it stays above the keyboard while typing.
-                    Button{generate()}label:{Label(LocalizedStringKey(mode == .claude ? "Ask Claude":"Review command"),systemImage:"sparkles")}.buttonStyle(StudioActionStyle()).disabled(input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || busy).accessibilityIdentifier("assistant.generate").id(Self.generateAnchor)
+                    // 60 · Voice 2.0 (group G): "Speak" next to the lime action; the text lands in the field, the musician sends it.
+                    HStack(spacing:8){SpeechTalkButton(session:session,entry:.assistant,size:48,onPartial:{input=$0}){input=$0}
+                    Button{generate()}label:{Label(LocalizedStringKey(mode == .claude ? "Ask Claude":"Review command"),systemImage:"sparkles")}.buttonStyle(StudioActionStyle()).disabled(input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || busy).accessibilityIdentifier("assistant.generate").id(Self.generateAnchor)}
+                    SpeechStatus(session:session,entry:.assistant)
                     examplesToolbar
                     StudioSegments(title:"Assistant mode",selection:$mode,options:AssistantMode.allCases.map{($0,LocalizedStringKey($0.title))})
                     errorBlock

@@ -18,6 +18,11 @@ import Foundation
 /// - `--loops-fixture=small`: 12 loops instead of the library (group R);
 /// - `--players-defaults=60`: new songs start with session players (manager decision D8 keeps them off
 ///   by default, so older UI tests see classic backing) (group R).
+/// - `--speech-fixture=<text>`: the recognizer's output instead of the microphone and the model (push-to-talk
+///   and hands-free get it as the phrase; partial text word by word every 0.3 s); empty = nothing heard;
+///   `--speech-pack=<none|fast|accurate|downloading|damaged>`: the model pack's state (UI tests default to
+///   `fast`); `--speech-error=<mic-denied|noisy>`; `--speech-hands-free`: hands-free on (off by default, so
+///   older tests hear no commands) (group G).
 public struct Build60Launch: Equatable, Sendable {
     public var uiTesting: Bool
     public var audioFixture: String?
@@ -31,6 +36,12 @@ public struct Build60Launch: Equatable, Sendable {
     public var loopsFixture: String?
     /// New songs start with session players (`--players-defaults=60`); otherwise classic (D8).
     public var playersOnNewSongs: Bool
+    /// 60 · Voice 2.0 (group G): the stubbed recognizer output ("" = nothing heard), the model pack state, a
+    /// listening error and hands-free.
+    public var speechFixture: String?
+    public var speechPack: String?
+    public var speechError: String?
+    public var speechHandsFree: Bool
 
     public init(arguments: [String]) {
         func value(_ name: String) -> String? { PackSourceChoice.value(of: name, in: arguments) }
@@ -45,6 +56,10 @@ public struct Build60Launch: Equatable, Sendable {
         offline = value("--network-fixture") == "offline"
         loopsFixture = value("--loops-fixture")
         playersOnNewSongs = value("--players-defaults") == "60"
+        speechFixture = value("--speech-fixture")
+        speechPack = value("--speech-pack") ?? (uiTesting ? "fast" : nil)
+        speechError = value("--speech-error")
+        speechHandsFree = arguments.contains("--speech-hands-free")
     }
 
     /// The fixture's round trip in milliseconds: "speaker-23" → 23, "12.7" → 12.7; nil for the named

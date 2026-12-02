@@ -1,0 +1,24 @@
+{
+  "comment": "60 · Voice 2.0 (group G): what the speech tests and the gate read from ~/.cache/la-grilla/speech. Never committed: models (OpenAI Whisper weights, MIT, converted by whisper.cpp) and the synthetic corpus (scripts/speech/make_corpus.py).",
+  "default": "ggml-base-q8_0.bin",
+  "accurate": "ggml-small-q5_1.bin",
+  "gateModels": ["ggml-tiny-q5_1.bin", "ggml-base-q5_1.bin", "ggml-base-q8_0.bin", "ggml-small-q5_1.bin"],
+  "models": {
+    "ggml-tiny-q5_1.bin": {"url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin", "bytes": 32152673, "sha256": "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7", "licence": "MIT"},
+    "ggml-base-q5_1.bin": {"url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q5_1.bin", "bytes": 59707625, "sha256": "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898", "licence": "MIT"},
+    "ggml-base-q8_0.bin": {"url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base-q8_0.bin", "bytes": 81768585, "sha256": "c577b9a86e7e048a0b7eada054f4dd79a56bbfa911fbdacf900ac5b567cbb7d9", "licence": "MIT"},
+    "ggml-small-q5_1.bin": {"url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin", "bytes": 190085487, "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb", "licence": "MIT"}
+  },
+  "tts": {
+    "tool": "piper-tts==1.8.0 (MIT; espeak-ng phonemizer GPL-3, CI-only, never shipped)",
+    "voices": {
+      "ru_RU-denis-medium": {"sha256": "879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841", "licence": "CC0"},
+      "ru_RU-dmitri-medium": {"sha256": "9ed9941bac7373f2ec1be36627e0e71a349a59ca5522d4363fd50701db05193a", "licence": "CC0"},
+      "en_US-joe-medium": {"sha256": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2", "licence": "CC0"},
+      "en_GB-northern_english_male-medium": {"sha256": "41199d55776c142c151e018cf77bea80ca5f01b7b834f81cd781df5b751bf2fb", "licence": "CC-BY-SA-4.0"},
+      "en_US-arctic-medium": {"sha256": "9b803538c3d507a8cc74d8df2361419ddd8101a4927b6c6765f86d5dd9fa65a4", "licence": "CMU ARCTIC licence (speakers awb, rms, slt, ksp, clb, bdl, jmk)"}
+    },
+    "source": "https://huggingface.co/rhasspy/piper-voices"
+  },
+  "fixtures": "Packages/MusicDomain/Tests/SpeechTests/Fixtures (tiny clips from the CC0 voices, committed)"
+}

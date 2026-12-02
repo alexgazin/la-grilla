@@ -11,6 +11,19 @@ for language in ('en','ru'):
     catalogs[language]=dict(entries)
 assert catalogs['en'].keys()==catalogs['ru'].keys()
 placeholder=re.compile(r'%(?:\d+\$)?[-+ #0]*(?:\d+)?(?:\.\d+)?(?:ll|l)?[diuoxXfFeEgGaAcsp@%]')
+# 60: each feature has its own table (Vocal, Latency, …, Voice) while Localizable.strings stays frozen; their keys
+# count as translated too, after the same EN = RU and placeholder checks.
+for table in sorted(p.name for p in (root/'Resources/en.lproj').glob('*.strings') if p.name not in ('Localizable.strings','InfoPlist.strings')):
+    tables={}
+    for language in ('en','ru'):
+        entries=[(json.loads(k),json.loads(v)) for k,v in pattern.findall((root/f'Resources/{language}.lproj/{table}').read_text())]
+        assert len(dict(entries))==len(entries),f'Duplicate {language} keys in {table}'
+        tables[language]=dict(entries)
+    assert tables['en'].keys()==tables['ru'].keys(),f'{table}: EN and RU keys differ'
+    for key,value in tables['ru'].items():
+        assert placeholder.findall(key)==placeholder.findall(value),f'Changed formatting in {table}: {key}'
+    for language in ('en','ru'):
+        for key,value in tables[language].items():catalogs[language].setdefault(key,value)
 for key,value in catalogs['ru'].items():
     assert placeholder.findall(key)==placeholder.findall(value),f'Changed formatting: {key}'
 # 60 · Feature tables (Localizable.strings is frozen): each one has RU and EN with the same keys, no

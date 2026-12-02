@@ -47,6 +47,9 @@ struct VocoderDesign {
     bool on = false;
     int mode = 0, bands = 16, carrier = 0, sourceTrack = 0, fixedPitch = 48, wave = 0;
     double sibilance = 0, mix = 1, attack = 0, release = 0, rate = 48000;
+    // Carrier tilt (brightness -1...1, 0 = as is), one-pole split at 1.5 kHz; glide coefficient
+    // (1 = none) for a new note sliding from the last released one (group G's knobs).
+    double tilt = 0, tiltCoef = 0, glide = 1;
     std::array<VocoderBiquad, VocoderMaxBands> analysis{}, synthesis{};
     std::array<double, VocoderMaxBands> bandGain{};
     VocoderBiquad sibilanceHighPass{};
@@ -59,9 +62,10 @@ inline bool vocoderValid(const LGVocoder &v) {
     if (!v.enabled) return true;
     const auto finite = [](float x) { return std::isfinite(x); };
     return (v.mode == 0 || v.mode == 1) && v.bands >= 8 && v.bands <= 32 && v.carrier >= 0 && v.carrier <= 2 && v.sourceTrack >= 0 && v.sourceTrack <= 7
-        && v.fixedPitch >= 24 && v.fixedPitch <= 96 && v.wave >= 0 && v.wave <= 2 && finite(v.formantShift) && v.formantShift >= -12 && v.formantShift <= 12
+        && v.fixedPitch >= 24 && v.fixedPitch <= 96 && v.wave >= 0 && v.wave <= 3 && finite(v.formantShift) && v.formantShift >= -12 && v.formantShift <= 12
         && finite(v.sibilance) && v.sibilance >= 0 && v.sibilance <= 1 && finite(v.mix) && v.mix >= 0 && v.mix <= 1
-        && finite(v.attackMs) && v.attackMs >= 0.1f && v.attackMs <= 200 && finite(v.releaseMs) && v.releaseMs >= 1 && v.releaseMs <= 1000;
+        && finite(v.attackMs) && v.attackMs >= 0.1f && v.attackMs <= 200 && finite(v.releaseMs) && v.releaseMs >= 1 && v.releaseMs <= 1000
+        && finite(v.brightness) && v.brightness >= -1 && v.brightness <= 1 && finite(v.glideMs) && v.glideMs >= 0 && v.glideMs <= 1000;
 }
 
 inline void vocoderDesign(const LGVocoder &v, double rate, VocoderDesign &d) {
@@ -70,6 +74,9 @@ inline void vocoderDesign(const LGVocoder &v, double rate, VocoderDesign &d) {
     if (!d.on) return;
     d.mode = v.mode; d.bands = v.bands; d.carrier = v.carrier; d.sourceTrack = v.sourceTrack; d.fixedPitch = v.fixedPitch; d.wave = v.wave;
     d.sibilance = v.sibilance; d.mix = v.mix;
+    d.tilt = v.brightness; d.tiltCoef = 1 - std::exp(-2 * 3.14159265358979323846 * 1500 / rate);
+    // Within glideMs the slide covers 95 % of the interval (three time constants).
+    d.glide = v.glideMs > 0 ? 1 - std::exp(-3 / (rate * double(v.glideMs) / 1000)) : 1;
     d.attack = 1 - std::exp(-1 / (rate * double(v.attackMs) / 1000));
     d.release = 1 - std::exp(-1 / (rate * double(v.releaseMs) / 1000));
     const double low = 120, high = std::min(8000.0, rate * 0.4), ratio = std::pow(high / low, 1.0 / (d.bands - 1));
@@ -89,12 +96,13 @@ inline void vocoderDesign(const LGVocoder &v, double rate, VocoderDesign &d) {
 
 // One lane's vocoder state (audio thread only).
 struct VocoderState {
-    struct Oscillator { int pitch = -1; double phase = 0, phase2 = 0, phase3 = 0, step = 0; double level = 0; bool held = false; };
+    struct Oscillator { int pitch = -1; double phase = 0, phase2 = 0, phase3 = 0, step = 0, target = 0; double level = 0; bool held = false; };
     std::array<Oscillator, VocoderVoices> voices{};
     std::array<std::array<VocoderFilterState, 2>, VocoderMaxBands> analysisState{}, synthesisState{};
     std::array<double, VocoderMaxBands> envelope{};
     VocoderFilterState sibilanceState{};
     double highPower = 0, allPower = 0, carrierPower = 0;
+    double tiltLow = 0, glide = 1;   // glide: the design's coefficient, refreshed by process()
     // Talkbox.
     std::array<float, TalkboxRing> ring{};
     int ringAt = 0, hopCounter = 0;
@@ -112,11 +120,18 @@ struct VocoderState {
             for (auto &o : voices) if (o.pitch == p) { o.held = true; found = true; break; }
             if (found) continue;
             Oscillator *free = nullptr;
-            for (auto &o : voices) if (!o.held && (!free || o.level < free->level)) free = &o;
+            if (glide < 1) {
+                // Glide: the new note takes over the loudest released voice and slides from its pitch.
+                for (auto &o : voices) if (!o.held && o.pitch >= 0 && (!free || o.level > free->level)) free = &o;
+            }
+            const bool slide = free != nullptr;
+            if (!free) for (auto &o : voices) if (!o.held && (!free || o.level < free->level)) free = &o;
             if (!free) continue;
+            const double from = free->step, level = free->level;
             *free = Oscillator{};
-            free->pitch = p; free->held = true; free->step = 440 * std::exp2((p - 69) / 12.0) / rate;
+            free->pitch = p; free->held = true; free->step = 440 * std::exp2((p - 69) / 12.0) / rate; free->target = free->step;
             free->phase2 = 0.37; free->phase3 = 0.71;
+            if (slide) { free->step = from; free->level = level; }
         }
     }
     static double blep(double t, double dt) {
@@ -129,18 +144,20 @@ struct VocoderState {
         return 2 * phase - 1 - blep(phase, dt);
     }
     double carrier(int wave, double rate) {
-        const double attack = 1 / (0.005 * rate), release = 1 / (0.02 * rate);
+        // The warm pad (wave 3) is the supersaw with a slow attack and release.
+        const double attack = 1 / ((wave == 3 ? 0.08 : 0.005) * rate), release = 1 / ((wave == 3 ? 0.3 : 0.02) * rate);
         double sum = 0;
         for (auto &o : voices) {
             if (o.pitch < 0) continue;
             o.level = o.held ? std::min(1.0, o.level + attack) : std::max(0.0, o.level - release);
             if (o.level <= 0 && !o.held) { o.pitch = -1; continue; }
+            if (o.step != o.target) o.step = glide >= 1 ? o.target : o.step + glide * (o.target - o.step);
             double x;
             if (wave == 1) {
                 const double dt = o.step; o.phase += dt; if (o.phase >= 1) o.phase -= 1;
                 double t = o.phase + 0.5; if (t >= 1) t -= 1;
                 x = (o.phase < 0.5 ? 1.0 : -1.0) + blep(o.phase, dt) - blep(t, dt);
-            } else if (wave == 2) {
+            } else if (wave == 2 || wave == 3) {
                 x = (saw(o.phase, o.step) + saw(o.phase2, o.step * 1.00695) + saw(o.phase3, o.step * 0.99309)) / 1.7;
             } else x = saw(o.phase, o.step);
             sum += x * o.level;
@@ -148,7 +165,10 @@ struct VocoderState {
         return sum * 0.5;
     }
     float process(const VocoderDesign &d, float input) {
-        const double x = input, c = carrier(d.wave, d.rate);
+        glide = d.glide;
+        double c = carrier(d.wave, d.rate);
+        if (d.tilt != 0) { tiltLow += d.tiltCoef * (c - tiltLow); c += d.tilt * (c - tiltLow); }
+        const double x = input;
         double wet = 0;
         if (d.mode == 0) {
             for (int i = 0; i < d.bands; i++) {

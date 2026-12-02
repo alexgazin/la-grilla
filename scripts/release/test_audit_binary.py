@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build 59: the binary audit refuses Apple AI frameworks (FoundationModels and Speech).
+"""Build 59: the binary audit refuses Apple AI frameworks (FoundationModels and Speech); build 60 adds CoreML and
+keeps our own speech recognizer (`SpeechDSP`, whisper.cpp on the CPU) allowed.
 
 The audit normally needs an archived app, which only Xcode builds. These tests feed it a small
 synthetic arm64 iOS Mach-O with the load commands it reads, so the rule runs anywhere.
@@ -16,6 +17,8 @@ SYSTEM = '/usr/lib/libSystem.B.dylib'
 AVFOUNDATION = '/System/Library/Frameworks/AVFoundation.framework/AVFoundation'
 SPEECH = '/System/Library/Frameworks/Speech.framework/Speech'
 MODELS = '/System/Library/Frameworks/FoundationModels.framework/FoundationModels'
+COREML = '/System/Library/Frameworks/CoreML.framework/CoreML'
+ACCELERATE = '/System/Library/Frameworks/Accelerate.framework/Accelerate'
 
 
 def pad8(data):
@@ -83,6 +86,25 @@ class AppleAIFrameworkTests(unittest.TestCase):
     def test_foundation_models_stays_refused(self):
         self.assertRefused(macho(dylibs=(SYSTEM, MODELS)), 'FoundationModels')
         self.assertRefused(macho(imports=('_$s16FoundationModels20LanguageModelSessionCMa',)), 'FoundationModels')
+
+    def test_coreml_is_refused(self):
+        self.assertRefused(macho(dylibs=(SYSTEM, COREML)), 'CoreML')
+        self.assertRefused(macho(weak=(COREML,)), 'CoreML')
+        self.assertRefused(macho(imports=('_OBJC_CLASS_$_MLModel',)), 'CoreML')
+        self.assertRefused(macho(imports=('_$s6CoreML7MLModelC',)), 'CoreML')
+
+    def test_whisper_coreml_encoder_is_refused(self):
+        self.assertRefused(macho(symbols=('_whisper_coreml_init',)), 'CoreML')
+
+    def test_our_speech_recognizer_stays_allowed(self):
+        # 60: SpeechDSP (whisper.cpp, ggml on the CPU with Accelerate) must never look like Apple Speech or CoreML.
+        names = ('_lg_speech_load', '_lg_speech_transcribe', '_lg_front_push', '_whisper_full', '_ggml_graph_compute',
+                 '_$s9SpeechDSP12SpeechEngineC', '_vDSP_vadd', '_cblas_sgemm', '_OBJC_CLASS_$_AVSpeechSynthesizer')
+        report = audit_binary.audit_binary(macho(dylibs=(SYSTEM, AVFOUNDATION, ACCELERATE), symbols=names, imports=names))
+        self.assertFalse(report['coreMLLinked'])
+        self.assertFalse(report['speechFrameworkLinked'])
+        for name in names:
+            self.assertFalse(audit_binary.apple_ai_symbol(name), name)
 
     def test_rule_helpers(self):
         self.assertEqual(audit_binary.apple_ai_dylibs([SYSTEM, AVFOUNDATION]), [])

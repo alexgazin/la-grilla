@@ -400,6 +400,8 @@ import Observation
     }
     /// I90: short confirmation shown over the studio.
     var toast:String?
+    /// 60 · Voice 2.0 (group G): the speech engine's slot (`Session.speech` creates it on first use).
+    @ObservationIgnored var voice:SpeechEngine?
     /// U11 · The demo tour, while it runs.
     var tour:DemoTour?
     /// Set by the tour's "Show me" on the chord step; Grid opens a chord when it is showing.

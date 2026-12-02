@@ -32,12 +32,25 @@ assert set(fragment)=={'BAAppGroupID','BAHasManagedAssetPacks','BAUsesAppleHosti
 SPEECH_KEY='NSSpeechRecognitionUsageDescription'
 assert SPEECH_KEY not in source,'Remove '+SPEECH_KEY+' from App/Info.plist: the app has no speech recognition'
 assert 'NSMicrophoneUsageDescription' in source,'Voice to MIDI, the tuner and recording still need the microphone'
+assert 'voice commands' in source['NSMicrophoneUsageDescription'],'60: the microphone text names voice commands'
 for strings in sorted((ROOT/'Resources').glob('*.lproj/InfoPlist.strings')):
  assert SPEECH_KEY not in strings.read_text(),f'Remove {SPEECH_KEY} from {strings.relative_to(ROOT)}'
 assert 'Speech' not in (ROOT/'Resources/PrivacyInfo.xcprivacy').read_text(),'The privacy manifest must not mention Speech'
-apple_ai=re.compile(r'^\s*(?:@preconcurrency\s+|@_exported\s+)?import\s+(?:struct\s+|class\s+|enum\s+|protocol\s+|func\s+)?(?:Speech|FoundationModels)\b|\bSFSpeech|\bSFTranscription|\bSpeechAnalyzer\b|\bSpeechTranscriber\b|\bLanguageModelSession\b',re.M)
+apple_ai=re.compile(r'^\s*(?:@preconcurrency\s+|@_exported\s+)?import\s+(?:struct\s+|class\s+|enum\s+|protocol\s+|func\s+)?(?:Speech|FoundationModels|CoreML)\b|\bSFSpeech|\bSFTranscription|\bSpeechAnalyzer\b|\bSpeechTranscriber\b|\bLanguageModelSession\b|\bMLModel\b',re.M)
 offenders=[str(f.relative_to(ROOT)) for folder in ('App','Features','AudioRuntime','Packages') for f in sorted((ROOT/folder).rglob('*.swift')) if '.build' not in f.parts and apple_ai.search(f.read_text(errors='replace'))]
 assert not offenders,'Apple AI (Speech/FoundationModels) in app sources: '+', '.join(offenders)
+# 60 · Voice 2.0: our own recognizer (SpeechDSP: whisper.cpp and ggml on the CPU, MIT). CoreML stays banned:
+# whisper.cpp's CoreML encoder is never compiled (WHISPER_USE_COREML / CMake WHISPER_COREML never defined, its
+# coreml folder not vendored), and no model ships in the repository or the IPA (packs download on first use).
+speech_root=ROOT/'Packages/MusicDomain/Sources/SpeechDSP'
+package_text=(ROOT/'Packages/MusicDomain/Package.swift').read_text()
+assert not re.search(r'define\(\s*"(?:WHISPER_USE_COREML|WHISPER_COREML|GGML_USE_METAL|GGML_METAL\w*)"',package_text),'SpeechDSP must not define CoreML or Metal'
+coreml_define=re.compile(r'#\s*define\s+(?:WHISPER_USE_COREML|WHISPER_COREML|GGML_USE_METAL)\b')
+assert not [str(f.relative_to(ROOT)) for f in speech_root.rglob('*') if f.is_file() and f.suffix in ('.c','.cpp','.h','.hpp') and coreml_define.search(f.read_text(errors='replace'))],'SpeechDSP defines CoreML or Metal'
+assert not (speech_root/'ThirdParty/whisper.cpp/src/coreml').exists(),'whisper.cpp CoreML encoder must not be vendored'
+model_file=re.compile(r'(?:^ggml-.*\.bin|\.gguf|\.mlmodelc?|\.mlpackage)$')
+models=[str(f.relative_to(ROOT)) for folder in ('Resources','Packages','App','Features','AudioRuntime') for f in (ROOT/folder).rglob('*') if '.build' not in f.parts and model_file.search(f.name)]
+assert not models,'No speech or CoreML model in the repository (model packs download on first use): '+', '.join(models)
 project=(ROOT/'project.yml').read_text();version=re.search(r"MARKETING_VERSION: '([^']+)'",project)[1];build=re.search(r"CURRENT_PROJECT_VERSION: '(\d+)'",project)[1]
 generator=(ROOT/'scripts/generate_project.py').read_text();pbx=(ROOT/'LaGrilla.xcodeproj/project.pbxproj').read_text()
 assert f"MARKETING_VERSION='{version}'" in generator and f"CURRENT_PROJECT_VERSION='{build}'" in generator
@@ -73,4 +86,6 @@ if a.app:
  assert (a.app/'en.lproj/Localizable.strings').is_file() and (a.app/'ru.lproj/Localizable.strings').is_file()
  assert not [key for key in info if key.startswith('BA')] and info.get('GrillaPackBaseURL')==pack_url,'Archived Info.plist: no Background Assets keys, the pack server URL expanded'
  assert not (a.app/'Extensions').exists() and not (a.app/'PlugIns').exists(),'No extension is embedded while GRILLA_ASSET_PACKS is off'
-print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, three required-reason API categories, the optional AI data types, sound packs from {pack_url} with Apple-hosted packs off, and no Apple AI (Speech, FoundationModels)'+(', archived binary/resources verified' if a.app else ''))
+ bundled=[str(f.relative_to(a.app)) for f in a.app.rglob('*') if model_file.search(f.name)]
+ assert not bundled,'The IPA never bundles a speech or CoreML model: '+', '.join(bundled)
+print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, three required-reason API categories, the optional AI data types, sound packs from {pack_url} with Apple-hosted packs off, and no Apple AI (Speech, FoundationModels, CoreML; speech is our SpeechDSP with downloaded models)'+(', archived binary/resources verified' if a.app else ''))

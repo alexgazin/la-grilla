@@ -417,25 +417,28 @@ int lg_audio_tune(LGKernel *k, int lane, const LGLiveTune *tune);
 typedef struct { int32_t tick, duration, pitchClassMask; } LGTuneChord;
 int lg_tune_chords(LGKernel *k, const LGTuneChord *chords, int count, int revision); // staged like lg_note_curves
 int lg_tune_latency(LGKernel *k, int lane);                                          // frames (= ceil(rate / minHz))
-// 60 · Vocoder and talkbox insert (architect A11.8, C1b; DSP Vocoder.hpp, group K). After the live tune,
-// before the EQ. mode 0 channel vocoder (bands 8...32), 1 talkbox (causal LPC of order rate / 1090, 44 at
-// 48 kHz, every 10 ms; no added latency).
+// 60 · Vocoder and talkbox insert (architect A11.8, C1b; DSP Vocoder.hpp, group K; domain and UI group G).
+// After the live tune, before the EQ. mode 0 channel vocoder (bands 8...32), 1 talkbox (causal LPC of
+// order rate / 1090, 44 at 48 kHz, every 10 ms; no added latency).
 // carrier 0: the pitches the kernel plays on project track `sourceTrack` (0...7, live keys included;
 // an export must then send that track's notes even when it is muted), 1: the chord tones of
-// lg_tune_chords voiced from C3, 2: `fixedPitch` (24...96, "robot"). wave 0 saw, 1 pulse, 2 supersaw;
-// six voices. formantShift -12...12 semitones (band remapping), sibilance 0...1 (the high-passed voice
-// while it is unvoiced), mix 0...1 (dry/wet), attackMs 0.1...200, releaseMs 1...1000 (band followers).
-// NULL or disabled = bit-identical. Returns 0 if invalid.
-typedef struct { int32_t enabled, mode, bands, carrier, sourceTrack, fixedPitch, wave; float formantShift, sibilance, mix, attackMs, releaseMs; } LGVocoder;
+// lg_tune_chords voiced from C3, 2: `fixedPitch` (24...96, "robot"). wave 0 saw, 1 pulse, 2 supersaw,
+// 3 warm pad (supersaw with an 80 ms attack); six voices. formantShift -12...12 semitones (band
+// remapping), sibilance 0...1 (the high-passed voice while it is unvoiced), mix 0...1 (dry/wet),
+// attackMs 0.1...200, releaseMs 1...1000 (band followers). brightness -1...1 tilts the carrier (0 =
+// as is, -1 = darker, 1 = brighter); glideMs 0...1000 slides a new carrier note from the last released
+// one (0 = none). NULL or disabled = bit-identical. Returns 0 if invalid.
+typedef struct { int32_t enabled, mode, bands, carrier, sourceTrack, fixedPitch, wave;
+                 float formantShift, sibilance, mix, attackMs, releaseMs, brightness, glideMs; } LGVocoder;
 int lg_audio_vocoder(LGKernel *k, int lane, const LGVocoder *vocoder);
 // Latency lab, touch stamps, render load, low-latency mode.
 // lg_latency_probe plays `repeats` (1...32; 0 cancels) probes (LG_PROBE_*) `intervalFrames` (at least
 // the probe's length, at most 10 s) apart at levelDB (-60...0) on the output after the master chain,
 // whatever the transport does, and stamps the frame (lg_clock count) and host time of each one's first
 // sample. A new probe replaces a running one. lg_probe_signal writes the exact probe at peak 1 and
-// returns its length (with out NULL: the length; 0 when capacity is too small): LG_PROBE_CHIRP is a
-// 40 ms exponential sweep from 200 Hz to 8 kHz with 5 ms raised-cosine edges, LG_PROBE_CLICK a 1 ms
-// Hann pulse.
+// returns its length (with out NULL: the length; 0 when capacity is too small). The shapes are defined
+// once in LatencyProbe.hpp (group L): LG_PROBE_CHIRP is a 40 ms logarithmic sweep from 200 Hz to 8 kHz
+// with 2 ms raised-cosine edges, LG_PROBE_CLICK a 2 ms Ricker pulse at 3 kHz.
 enum { LG_PROBE_CHIRP = 0, LG_PROBE_CLICK = 1 };
 int lg_latency_probe(LGKernel *k, int kind, float levelDB, int repeats, int intervalFrames);
 typedef struct { int32_t count, done; uint64_t frame[32], hostTime[32]; } LGProbeStamps;

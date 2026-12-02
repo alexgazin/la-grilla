@@ -69,6 +69,7 @@ struct StudioView: View {
         if let error=session.saveError {LuzNotice(kind:.danger,text:LocalizedStringKey(error),actions:[("Retry",{Task{await session.save()}}),("Save copy",{Task{await session.saveCopy()}})]).padding(.horizontal,8).padding(.top,6).transition(Luz.Transition.drop(reduceMotion))}
         // 59: instruments getting ready, light versions, instruments not installed here (group D).
         LibraryNotices(session:session)
+        HandsFreeNotices(session:session).padding(.horizontal,8) // 60 · G: hands-free intro and "headphones only", once a session
     }
     /// The studio with its notices, companions and toast (split from `body` for the type checker).
     /// Each floating bar holds its own GlassEffectContainer (see `topBar`, `bottomBar`, `trailingBar`).
@@ -354,6 +355,7 @@ struct StudioView: View {
                 Button{if session.performance.contextActive{session.sheet = .perform}}label:{TransportReadout(session:session).padding(.leading,18).padding(.trailing,10)}
                     .buttonStyle(StudioQuietButtonStyle(plate:false)).luzZoomSource(Session.Sheet.perform,in:sheetZoom).accessibilityIdentifier("perform.transport")
                     .accessibilityValue(Text(verbatim:session.runtimeTraceReport))
+                    .overlay(alignment:.bottomTrailing){HandsFreeIndicator(session:session).padding(.trailing,8).padding(.bottom,8)} // 60 · G: hands-free glyph, its own element
             }
             LuzPlayKey(playing:session.audio.playing){session.togglePlay()}
             LuzGlassGroup{
@@ -370,6 +372,7 @@ struct StudioView: View {
     private var dock: some View {
         VStack(spacing:LuzGlass.gap){
             if oneHand{oneHandBar}
+            HeardCommandRow(session:session) // 60 · G: "Heard …" with Undo, the console's top row (not an overlay)
             QuickBar(session:session).disabled(recordLocked)
             transport
             StudioTabBar(session:session,puck:tabPuck)

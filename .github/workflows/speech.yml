@@ -1,0 +1,41 @@
+name: Speech gate
+# 60 · Voice 2.0 (group G, architect B1 "Speech tests", A11.2 gate): our recognizer (whisper.cpp, CPU only, no CoreML)
+# on Linux. Manual for now: the base model and the synthetic corpus come from the actions cache and are sha-locked in
+# scripts/speech/corpus.lock.json; nothing is committed. The model packs themselves are uploaded by the lead.
+on:
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: 'Run the full gate (all locked models over the corpus)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  speech:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore models and corpus
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/la-grilla/speech
+          key: speech-${{ hashFiles('scripts/speech/corpus.lock.json', 'scripts/speech/make_corpus.py', 'scripts/speech/prompts.json') }}
+      - name: Fetch the locked models
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: python3 -I scripts/speech/fetch.py --cache ~/.cache/la-grilla/speech
+      - name: Front end and recognizer tests
+        env:
+          GRILLA_SPEECH_REQUIRE: '1'
+        run: bash scripts/test_speech.sh
+      - name: Speech gate
+        if: inputs.bench
+        run: bash scripts/test_speech.sh bench
+      - name: Keep the gate report
+        if: inputs.bench
+        uses: actions/upload-artifact@v4
+        with:
+          name: speech-gate
+          path: ~/.cache/la-grilla/speech/reports/speech-gate.json

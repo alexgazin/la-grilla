@@ -212,7 +212,8 @@ public enum AudioTrackKernel {
     /// rather than rendering the song without it, and sends an empty layout when nothing sounds.
     @discardableResult
     public static func submit(_ project: Project, range: Range<Int>? = nil, kernel: OpaquePointer, takes: any AudioTakeSource, isolated: UUID? = nil, live: Bool) -> Bool {
-        let full = plan(project, range: range, isolated: isolated)
+        // 60 · Voice 2.0 (group G): live playback appends the guide singer's lane; exports leave it out (manager decision).
+        let (full, takes) = live && isolated == nil ? GuideVoiceLive.shared.live(plan(project, range: range, isolated: isolated), project: project, takes: takes) : (plan(project, range: range, isolated: isolated), takes)
         let ids = Set(full.clips.map(\.assetID))
         return takes.withKernelTakes(ids) { available in
             if live {
