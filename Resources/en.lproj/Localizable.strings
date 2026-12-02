@@ -3956,6 +3956,7 @@
 /* 59 · Claude and instruments */
 "Make the chorus with strings and brass" = "Make the chorus with strings and brass";
 "Claude suggested “%@”; there isn’t one, so it used %@." = "Claude suggested “%@”; there isn’t one, so it used %@.";
+"Claude suggested “%@”; there isn’t one, so the track keeps its sound." = "Claude suggested “%@”; there isn’t one, so the track keeps its sound.";
 "The full version of %@ isn't downloaded yet; a similar sound plays for now." = "The full version of %@ isn't downloaded yet; a similar sound plays for now.";
 "Claude gets only the notes, not your voice recording · Claude · %@ · about %@" = "Claude gets only the notes, not your voice recording · Claude · %@ · about %@";
 "Claude removed %lld stray notes, evened the rhythm of %lld and kept the vibrato." = "Claude removed %lld stray notes, evened the rhythm of %lld and kept the vibrato.";

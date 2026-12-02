@@ -155,6 +155,9 @@ public enum ClaudePrimer {
         let textures = ChordTexture.allCases.map { "\($0.rawValue): \($0.summary)" }.joined(separator: "; ")
         let basses = BassStyle.allCases.map { "\($0.rawValue): \($0.summary)" }.joined(separator: "; ")
         let scales = ScaleCatalog.all.map { "\($0.id) (\($0.name): \($0.intervals.map(String.init).joined(separator: " ")))" }.joined(separator: "; ")
+        // 59: the recorded instruments and kits by id (shipped catalog only, so the cached primer
+        // stays byte-identical across requests).
+        let instruments = InstrumentCatalog.shipped.claudeLine
         return """
         You help musicians in La Grilla, an iPhone sketching app. You never write audio. You answer with a plan in the \
         app's own vocabulary; the app checks it, plays it with its own engines and lets the musician change every \
@@ -182,7 +185,10 @@ public enum ClaudePrimer {
         addOutro, setTempo (amount BPM), setScale (value scale id), trackGain (value chords|drums|bass|melody N, \
         the track id as the request names it, amount dB −6…6), trackPan (value the same track id, amount −1…1), masterTweak (value louder|quieter|brighter|warmer|moreSpace|drier), \
         setSpace (value room|hall|plate|spring|none), setLimiter (value on|off), \
-        setStudioMix (value dry|little|spacious|off: one room, gentle glue and the limiter). Unused fields: part 0, bars 0, value "", amount 0.
+        setStudioMix (value dry|little|spacious|off: one room, gentle glue and the limiter), \
+        setInstrument (value "<track id> <instrument id>", e.g. "chords strings-ensemble" or "melody 2 trumpet": the whole \
+        track's sound, an id from INSTRUMENTS that is not a kit), setKit (value a drumKit or percussion id from INSTRUMENTS: \
+        the drum track's recorded kit). Unused fields: part 0, bars 0, value "", amount 0.
 
         RHYTHMS (drum beats, the song keeps its tempo): \(rhythms)
 
@@ -197,6 +203,9 @@ public enum ClaudePrimer {
 
         SCALES (semitones above the key root; handpan tunings keep every note playable on the instrument): \(scales)
         When a song has a scale, keep chords and notes inside it.
+
+        INSTRUMENTS (recorded sounds by id: English name, family; a track plays one, the drum track a drumKit or \
+        percussion kit; pick only ids from this list, never sound settings): \(instruments)
         """
     }()
 }

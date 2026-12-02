@@ -16,7 +16,10 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
     }
 
     public static let kinds = ["setEnergy", "setTexture", "setBass", "setRhythm", "setChords", "addTransition", "removeTransition", "repeatBars",
-                               "addOutro", "setTempo", "setScale", "trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter", "setStudioMix"]
+                               "addOutro", "setTempo", "setScale", "trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter", "setStudioMix",
+                               "setInstrument", "setKit"]
+    /// 59: the actions that choose a recorded instrument (whole tracks, any part).
+    public static let instrumentKinds: Set<String> = ["setInstrument", "setKit"]
     /// 58: `setStudioMix` (value dry|little|spacious turns the studio mix on with that room, off
     /// turns it off) is a mix change like the limiter.
     public static let mixKinds: Set<String> = ["trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter", "setStudioMix"]
@@ -35,6 +38,15 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
     }
 
     public var isMix: Bool { Self.mixKinds.contains(kind) }
+    /// 59: chooses a recorded instrument or kit.
+    public var isInstrument: Bool { Self.instrumentKinds.contains(kind) }
+
+    /// 59 · "setInstrument" names "<track id> <instrument id>": the last word is the instrument.
+    public var instrumentValue: (track: String, instrument: String)? {
+        let words = value.split(whereSeparator: \.isWhitespace).map(String.init)
+        guard kind == "setInstrument", words.count >= 2, let last = words.last else { return nil }
+        return (words.dropLast().joined(separator: " "), last)
+    }
 
     /// A short line for previews (English; the app localizes the verbs).
     public func describe(in project: Project) -> String {
@@ -59,6 +71,17 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
         case "setStudioMix":
             guard let room = StudioRoom(rawValue: value) else { return NSLocalizedString("Studio mix off", comment: "Action") }
             return String(format: NSLocalizedString("Studio mix: %@", comment: "Action"), NSLocalizedString(room.title, comment: "Studio room"))
+        case "setInstrument":
+            // "Chords → String ensemble".
+            guard let named = instrumentValue else { return value }
+            let index = SongActionResolver.track(named.track, in: project)
+            let track = index.map { project.tracks[$0].displayName } ?? named.track
+            let role = index.map { project.tracks[$0].role }
+            let title = InstrumentCatalog.repair(named.instrument, role: role)?.entry.localizedTitle ?? named.instrument
+            return String(format: "%@ → %@", track, title)
+        case "setKit":
+            let title = InstrumentCatalog.repair(value, role: .drums)?.entry.localizedTitle ?? value
+            return String(format: "%@ → %@", NSLocalizedString("Kit", comment: "Drum kit"), title)
         default: return kind
         }
     }
@@ -194,9 +217,42 @@ public enum SongActionResolver {
             if action.value == "off" { project.setStudioMix(nil); break }
             guard let room = StudioRoom(rawValue: action.value) else { throw MusicError.invalidProject }
             project.setStudioMix(StudioMix(room: room, glue: project.studioMix?.glue ?? true))
+        case "setInstrument":
+            // 59: an instrument id from the catalog on a whole track; a kit named here goes to the
+            // drum track. Claude only picks ids; an unknown one is repaired within what the track
+            // can play (`instrumentRepairs` lists it) or the action is skipped.
+            guard let named = action.instrumentValue, let index = track(named.track, in: project) else { throw MusicError.invalidProject }
+            let role = project.tracks[index].role
+            if role == .drums || InstrumentCatalog.entry(named.instrument)?.isKit == true {
+                guard let kit = InstrumentCatalog.repair(named.instrument, role: .drums) else { throw MusicError.invalidProject }
+                try project.setKit(kit.entry.id)
+            } else {
+                guard let found = InstrumentCatalog.repair(named.instrument, role: role) else { throw MusicError.invalidProject }
+                try project.setInstrument(found.entry.id, track: index)
+            }
+        case "setKit":
+            guard let kit = InstrumentCatalog.repair(action.value, role: .drums) else { throw MusicError.invalidProject }
+            try project.setKit(kit.entry.id)
         default:
             throw MusicError.invalidProject
         }
         try project.validate()
+    }
+
+    /// 59 · The repair lines for instrument actions whose id the catalog does not have ("Claude
+    /// suggested “celesta”; there isn’t one, so it used Glockenspiel."), for the preview.
+    public static func instrumentRepairs(_ actions: [SongAction], in project: Project) -> [String] {
+        actions.compactMap { action -> String? in
+            let asked: String, role: TrackRole?
+            if let named = action.instrumentValue {
+                asked = named.instrument
+                role = track(named.track, in: project).map { project.tracks[$0].role }
+            } else if action.kind == "setKit" {
+                asked = action.value; role = .drums
+            } else { return nil }
+            let kit = role == .drums || InstrumentCatalog.entry(asked)?.isKit == true
+            guard let found = InstrumentCatalog.repair(asked, role: kit ? .drums : role), found.repaired else { return nil }
+            return String(format: NSLocalizedString("Claude suggested “%@”; there isn’t one, so it used %@.", comment: "AI repair"), asked, found.entry.localizedTitle)
+        }
     }
 }
