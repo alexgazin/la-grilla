@@ -1,0 +1,51 @@
+name: AU host check
+# Build 61 · group U (BUILD61_ARCHITECT §A3.6, §A3.7, §B4; BUILD61 §3 D10: device checks are replaced by CI and the
+# app's own self-measurement). Apple's DLS synth and AUSampler through the app's hosted-instrument render function
+# (AudioRuntime/HostedUnitRender.swift): directly, sub-block by sub-block; through the kernel's hosted slots with
+# live-style 256-frame blocks against offline 4,096-frame blocks (±0.5 dB envelope, design test 7); the export path
+# (OfflineRenderer with a hosted renderer); the failure path and no heap allocation in the render function.
+# Before group A's slots land the kernel refuses to attach: run by hand with require_kernel=false to skip those paths.
+on:
+  workflow_dispatch:
+    inputs:
+      require_kernel:
+        description: "Fail when the kernel's hosted slots refuse to attach (the step-0 stub)"
+        default: "true"
+  pull_request:
+    paths:
+      - "AudioRuntime/HostedUnitRender.swift"
+      - "Tools/AUHostCheck/**"
+      - "Packages/MusicDomain/Sources/AudioDSP/HostedInstruments.cpp"
+      - "Packages/MusicDomain/Sources/AudioDSP/HostedInstruments.hpp"
+      - "Packages/MusicDomain/Sources/AudioDSP/include/GrillaHosted.h"
+      - "Packages/MusicDomain/Sources/MusicDomain/PluginInstruments.swift"
+      - "Packages/MusicDomain/Sources/MusicDomain/OfflineRenderer.swift"
+      - ".github/workflows/au-host-check.yml"
+permissions:
+  contents: read
+concurrency:
+  group: au-host-check-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apple's instruments through the hosted render path
+        env:
+          REQUIRE_KERNEL: ${{ github.event_name == 'pull_request' && 'true' || inputs.require_kernel }}
+        run: |
+          set -o pipefail
+          flags=()
+          if [ "$REQUIRE_KERNEL" = "true" ]; then flags+=(--require-kernel); fi
+          bash Tools/AUHostCheck/run.sh "${flags[@]+"${flags[@]}"}" 2>&1 | tee au-host-check.log
+      - name: Keep the log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: au-host-check
+          retention-days: 7
+          path: au-host-check.log

@@ -26,6 +26,28 @@ enum PluginCatalog {
         // Apps the person installed first, then Apple's units.
         return result.sorted { ($0.isApple ? 1 : 0, $0.reference.name.lowercased()) < ($1.isApple ? 1 : 0, $1.reference.name.lowercased()) }
     }
+
+    /// 61 · Whether the unit a song names is installed on this device (another iPhone, a room or a removed app may
+    /// not have it).
+    static func isInstalled(_ reference: PluginReference) -> Bool {
+        return !AVAudioUnitComponentManager.shared().components(matching: PluginHost.description(reference)).isEmpty
+    }
+
+    /// 61 · The component keys installed here (for the notices' list).
+    static func installedKeys(_ references: [PluginReference]) -> Set<String> {
+        Set(references.filter { reference in isInstalled(reference) }.map(\.componentKey))
+    }
+
+    /// 61 · Instrument plug-ins for a track: on a drum track, the drum machines (tagged "Drums" or named so).
+    static func instruments(forDrums drums: Bool) -> [Entry] {
+        let all = installed(.instrument)
+        guard drums else { return all }
+        let tagged = Set(AVAudioUnitComponentManager.shared().components(matching: AudioComponentDescription(componentType: kAudioUnitType_MusicDevice, componentSubType: 0,
+                                                                                                            componentManufacturer: 0, componentFlags: 0, componentFlagsMask: 0))
+            .filter { component in component.allTagNames.contains { tag in tag.localizedCaseInsensitiveContains("drum") } || component.name.localizedCaseInsensitiveContains("drum") }
+            .map { component in "\(component.audioComponentDescription.componentType)-\(component.audioComponentDescription.componentSubType)-\(component.audioComponentDescription.componentManufacturer)" })
+        return all.filter { entry in tagged.contains(entry.id) }
+    }
 }
 
 enum PluginHostError: Error, LocalizedError {

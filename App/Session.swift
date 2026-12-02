@@ -378,10 +378,11 @@ import Observation
         // 59: the song's catalog banks join from the cache or decode in the background (next bar).
         prepareInstruments(for:drumPlayback ?? project)
         // 61 · P: karaoke and practice gains, on a copy (never in the song, its history or an export).
-        let playing=practiceOverlay.map{overlay in overlay.applied(to:drumPlayback ?? project)} ?? (drumPlayback ?? project)
+        // 61 · U: plug-in tracks that are not live play their frozen or built-in sound (PluginInstrumentHost.swift).
+        let playing=pluginPlayback(practiceOverlay.map{overlay in overlay.applied(to:drumPlayback ?? project)} ?? (drumPlayback ?? project))
         audio.submit(playing,loop:loop,range:loopRange);audio.metronome(metronome);syncMIDI()
         // 54: an undo can bring back a clip whose take was let go; load it again.
-        if project.hasAudioTracks,audioTakesMissing,!loadingTakes{Task{await loadAudioTakes()}}
+        if project.hasAudioTracks || !PluginInstrumentEditing.frozenAssets(project).isEmpty,audioTakesMissing,!loadingTakes{Task{await loadAudioTakes()}}
         if project.masterPlugins != nil || !audio.masterSignature.isEmpty{syncMasterPlugins()}
         // 61 · U: live AUv3 instruments attach and detach with the song (PluginInstrumentHost.swift).
         syncInstrumentPlugins()
@@ -1576,6 +1577,8 @@ import Observation
             for clip in track.clips{used.insert(clip.assetID)}
             for group in track.takeGroups ?? []{for take in group.takes{used.insert(take.assetID)}}
         }
+        // 61 · U: frozen plug-in sounds play where their plug-in is not live.
+        used.formUnion(PluginInstrumentEditing.frozenAssets(project))
         return used
     }
     /// True while a take the song uses is not in the engine yet.
