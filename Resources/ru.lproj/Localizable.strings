@@ -267,7 +267,7 @@
 "Octave up" = "На октаву выше";
 "Microphone access was denied. You can still write notes in Piano roll." = "Доступ к микрофону запрещён. Ноты можно написать в нотном редакторе.";
 "The recording could not be completed. Try again." = "Не удалось завершить запись. Попробуй снова.";
-"Use a mono recording of up to 30 seconds with a valid sample rate." = "Нужна монозапись до 30 секунд с корректной частотой дискретизации.";
+"Use a mono recording of up to 120 seconds with a valid sample rate." = "Нужна монозапись до 120 секунд с корректной частотой дискретизации.";
 "A project can keep up to eight source recordings." = "В проекте может быть до восьми исходных записей.";
 "Source recording" = "Исходная запись";
 "Play original" = "Слушать исходник";
@@ -461,7 +461,6 @@
 
 /* Release visual-review corrections: conditional text and badges. */
 "A new take. Your last one is undoable." = "Новый дубль. Предыдущий можно вернуть.";
-"BETA · MONO" = "БЕТА · МОНО";
 "Build your beat, layer by layer." = "Создавай бит слой за слоем.";
 "CLIP" = "ПИК";
 "Could not read project" = "Не удалось прочитать проект";
@@ -3954,6 +3953,16 @@
 "Whistling works too." = "Свист тоже работает.";
 "Takes are up to 120 seconds." = "Запись — до 120 секунд.";
 "The voice recording stays in the project and in portable exports." = "Запись голоса остаётся в проекте и в переносимых экспортах.";
+"Free, no beat · up to %lld s" = "Свободно, без бита · до %lld с";
+"Live trace" = "Живая трасса";
+"Overview" = "Обзор";
+"Clear expression" = "Убрать изгибы и вибрато";
+"That sounds like the hat. Try something sharper." = "Похоже на хэт. Попробуйте звук поострее.";
+"A pitch change larger than two semitones was ignored." = "Сдвиг высоты больше чем на два полутона пропущен.";
+"no notes were kept" = "не осталось ни одной ноты";
+"Voice mode" = "Режим";
+"Snapping" = "Привязка";
+"Beatbox %lld" = "Битбокс %lld";
 
 /* 59 · Claude and instruments */
 "Make the chorus with strings and brass" = "Сделай припев со струнными и медью";

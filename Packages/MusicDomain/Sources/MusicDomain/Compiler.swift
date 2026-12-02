@@ -54,7 +54,7 @@ public enum Compiler {
                     } else if track.role == .melody {
                         for note in pattern.notes ?? [] {
                             let local=cycle+note.tick;let start=max(0,local);let end=min(clip.length,local+note.duration)
-                            if end>start{var compiled=CompiledNote(tick:clip.start+start,duration:end-start,pitch:note.pitch,velocity:note.velocity,track:index,instrument:3);if local>=0{compiled.lyric=note.syllable};compiled.expression=note.expression;result.append(compiled)}
+                            if end>start{var compiled=CompiledNote(tick:clip.start+start,duration:end-start,pitch:note.pitch,velocity:note.velocity,track:index,instrument:3);if local>=0{compiled.lyric=note.syllable};compiled.expression=note.expression;compiled.cropExpression(by:start-local);result.append(compiled)}
                         }
                     } else {
                         let mutedTakes = Set((pattern.drumTakes ?? []).filter { $0.muted == true }.map(\.id))
@@ -86,7 +86,7 @@ public enum Compiler {
         }
         return result.compactMap { note in
             let start = max(note.tick, range.lowerBound); let end = min(note.tick + note.duration, range.upperBound)
-            guard end > start else { return nil }; var n = note; n.tick = start - range.lowerBound; n.duration = end-start; return n
+            guard end > start else { return nil }; var n = note; n.tick = start - range.lowerBound; n.duration = end-start; n.cropExpression(by: start - note.tick); return n
         }.sorted { $0.tick == $1.tick ? $0.pitch < $1.pitch : $0.tick < $1.tick }
     }
 }

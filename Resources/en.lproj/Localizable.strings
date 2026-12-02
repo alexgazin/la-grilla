@@ -265,7 +265,7 @@
 "Octave up" = "Octave up";
 "Microphone access was denied. You can still write notes in Piano roll." = "Microphone access was denied. You can still write notes in Piano roll.";
 "The recording could not be completed. Try again." = "The recording could not be completed. Try again.";
-"Use a mono recording of up to 30 seconds with a valid sample rate." = "Use a mono recording of up to 30 seconds with a valid sample rate.";
+"Use a mono recording of up to 120 seconds with a valid sample rate." = "Use a mono recording of up to 120 seconds with a valid sample rate.";
 "A project can keep up to eight source recordings." = "A project can keep up to eight source recordings.";
 "Source recording" = "Source recording";
 "Play original" = "Play original";
@@ -459,7 +459,6 @@
 
 /* Release visual-review corrections: conditional text and badges. */
 "A new take. Your last one is undoable." = "A new take. Your last one is undoable.";
-"BETA · MONO" = "BETA · MONO";
 "Build your beat, layer by layer." = "Build your beat, layer by layer.";
 "CLIP" = "CLIP";
 "Could not read project" = "Could not read project";
@@ -3952,6 +3951,16 @@
 "Whistling works too." = "Whistling works too.";
 "Takes are up to 120 seconds." = "Takes are up to 120 seconds.";
 "The voice recording stays in the project and in portable exports." = "The voice recording stays in the project and in portable exports.";
+"Free, no beat · up to %lld s" = "Free, no beat · up to %lld s";
+"Live trace" = "Live trace";
+"Overview" = "Overview";
+"Clear expression" = "Clear expression";
+"That sounds like the hat. Try something sharper." = "That sounds like the hat. Try something sharper.";
+"A pitch change larger than two semitones was ignored." = "A pitch change larger than two semitones was ignored.";
+"no notes were kept" = "no notes were kept";
+"Voice mode" = "Mode";
+"Snapping" = "Snapping";
+"Beatbox %lld" = "Beatbox %lld";
 
 /* 59 · Claude and instruments */
 "Make the chorus with strings and brass" = "Make the chorus with strings and brass";

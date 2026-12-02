@@ -14,13 +14,13 @@ public struct VoiceAnalysis:Sendable {
 }
 public enum VoiceAnalysisError:Error,LocalizedError {
     case invalidInput
-    public var errorDescription:String?{NSLocalizedString("Use a mono recording of up to 30 seconds with a valid sample rate.",comment:"Voice analysis")}
+    public var errorDescription:String?{NSLocalizedString("Use a mono recording of up to 120 seconds with a valid sample rate.",comment:"Voice analysis")}
 }
 public enum VoiceAnalyzer {
     private static let rate=8000.0,window=512,hop=80,minLag=8,maxLag=123
     /// Both candidate detectors consume identical downsampled, DC-free windows.
     public static func frames(_ input:[Float],sampleRate:Double,detector:PitchDetector = .yin,progress:@Sendable(Double)->Void={_ in})throws->[PitchFrame] {
-        guard sampleRate.isFinite,(8000...192000).contains(sampleRate),!input.isEmpty,Double(input.count)<=sampleRate*30.25,input.allSatisfy(\.isFinite)else{throw VoiceAnalysisError.invalidInput}
+        guard sampleRate.isFinite,(8000...192000).contains(sampleRate),!input.isEmpty,Double(input.count)<=sampleRate*(VoiceTake.maximumSeconds+0.25),input.allSatisfy(\.isFinite)else{throw VoiceAnalysisError.invalidInput}
         let peak=Double(input.map{abs($0)}.max() ?? 0)
         let gain=peak<0.005 ? 1:min(8,0.8/max(0.01,peak))
         var filtered=[Double]();filtered.reserveCapacity(input.count)
@@ -117,5 +117,21 @@ public enum VoiceAnalyzer {
             mono.append(note)
         }
         return mono
+    }
+}
+
+extension VoiceAnalysis {
+    /// 59 · The build-58 summary of a v2 take (segments from its notes) for flows that still read
+    /// `VoiceAnalysis`; `waveform` is up to 256 peak values of the source.
+    public init(transcription:VoiceTranscription,waveform:[Float]) {
+        let segments=transcription.notes.map{note in VoiceSegment(start:note.onset,duration:note.duration,pitch:note.pitch,confidence:note.confidence,cents:0,level:Double(note.velocity)/127)}
+        self.init(segments:segments,duration:transcription.duration,waveform:Array(waveform.prefix(256)),detector:.yin)
+    }
+    /// 59 · Up to 256 peak values of a take, for drawing it.
+    public static func waveform(_ input:[Float])->[Float] {
+        var waveform:[Float]=[]
+        let step=max(1,input.count/256)
+        for i in stride(from:0,to:input.count,by:step){waveform.append(input[i..<min(input.count,i+step)].map{abs($0)}.max() ?? 0)}
+        return Array(waveform.prefix(256))
     }
 }
