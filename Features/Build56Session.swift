@@ -137,7 +137,7 @@ struct HintRail: View {
     private func chipView(_ chip: HintChip) -> some View {
         chipContent(chip)
             .padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 6)
-            .luzGlass(in: chipShape, interactive: true)
+            .luzGlass(in: chipShape)
             .offset(x: drag)
             .opacity(fade)
             .gesture(swipe(chip))
@@ -158,7 +158,7 @@ struct HintRail: View {
             }.buttonStyle(.plain).accessibilityIdentifier("hint.undo")
         }
         .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 6)
-        .luzGlass(in: chipShape, interactive: true)
+        .luzGlass(in: chipShape)
         .accessibilityElement(children: .contain).accessibilityIdentifier("hint.done")
     }
 

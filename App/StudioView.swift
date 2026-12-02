@@ -33,7 +33,8 @@ struct StudioView: View {
     private var solidChrome:Bool{session.tab == 1}
     // U64 · 58-LG: one workspace with floating bars that change on rotation, so the workspace (its
     // selection, scroll, zoom and open sheets) is the same view in portrait and landscape. The
-    // content scrolls under the bars; their glass shares the shell's one GlassEffectContainer.
+    // content scrolls under the bars; each bar has its own GlassEffectContainer (one container for the
+    // whole screen tripped SwiftUI's SDF layer in the build-58 UI run).
     private var studioLayout: some View {
         workspaceStage
             .safeAreaBar(edge:.top,spacing:0){topBar}
@@ -41,17 +42,19 @@ struct StudioView: View {
             .safeAreaBar(edge:.trailing,spacing:0){trailingBar}
     }
     private var topBar: some View {
-        VStack(spacing:6){
-            if landscape{compactHeader}
-            else{header.disabled(recordLocked).opacity(recordLocked ? 0.45:1)}
-            tourCard
+        GlassEffectContainer(spacing:LuzGlass.spacing){
+            VStack(spacing:6){
+                if landscape{compactHeader}
+                else{header.disabled(recordLocked).opacity(recordLocked ? 0.45:1)}
+                tourCard
+            }
         }.modifier(StudioChrome(solid:solidChrome,edge:.top))
     }
     @ViewBuilder private var bottomBar: some View {
-        if !landscape{dock.modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
+        if !landscape{GlassEffectContainer(spacing:LuzGlass.spacing){dock}.modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
     }
     @ViewBuilder private var trailingBar: some View {
-        if landscape{compactSidebar.modifier(StudioChrome(solid:solidChrome,edge:.trailing))}
+        if landscape{GlassEffectContainer(spacing:LuzGlass.spacing){compactSidebar}.modifier(StudioChrome(solid:solidChrome,edge:.trailing))}
     }
     /// Audio and save errors and the I68 recovery offer, above the studio.
     @ViewBuilder private var notices: some View {
@@ -66,14 +69,13 @@ struct StudioView: View {
         if let error=session.saveError {LuzNotice(kind:.danger,text:LocalizedStringKey(error),actions:[("Retry",{Task{await session.save()}}),("Save copy",{Task{await session.saveCopy()}})]).padding(.horizontal,8).padding(.top,6).transition(Luz.Transition.drop(reduceMotion))}
     }
     /// The studio with its notices, companions and toast (split from `body` for the type checker).
-    /// One GlassEffectContainer holds every glass shape of the shell, so they render together and morph.
+    /// Each floating bar holds its own GlassEffectContainer (see `topBar`, `bottomBar`, `trailingBar`).
     private var stage: some View {
-        GlassEffectContainer(spacing:LuzGlass.spacing){
-            VStack(spacing:0){
-                notices
-                studioLayout
-            }.overlay(alignment:.top){toast}
-        }.animation(reduceMotion ? nil:Luz.Motion.morph,value:session.saveError).animation(reduceMotion ? nil:Luz.Motion.morph,value:session.audio.error)
+        VStack(spacing:0){
+            notices
+            studioLayout
+        }.overlay(alignment:.top){toast}
+        .animation(reduceMotion ? nil:Luz.Motion.morph,value:session.saveError).animation(reduceMotion ? nil:Luz.Motion.morph,value:session.audio.error)
         .background(Color.ink).foregroundStyle(Color.studioText)
         .overlay{if AudioRuntimeQA.enabled{AudioRuntimeQAView(session:session)}}
         // U20: UI tests read the launch time from here.
@@ -410,7 +412,7 @@ private struct StudioTabBar: View {
         stack
             .padding(4)
             .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width in length = width }
-            .luzGlass(in: LuzGlass.dock, interactive: true)
+            .luzGlass(in: LuzGlass.dock)
             .simultaneousGesture(slide, including: vertical ? .subviews : .all)
     }
 

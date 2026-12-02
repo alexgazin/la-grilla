@@ -211,16 +211,19 @@ struct GridView: View {
     /// tools below. 58-LG: both float on glass in the scroll view's safeAreaBar; each slot keeps
     /// one glass identity, so a hint becomes the selection bar (and tools the chord entry) by morphing.
     private var bottomPanels:some View {
-        // LuzGlass.gap, not less: two glass shapes closer than the shell container's spacing blend into one.
-        VStack(spacing:LuzGlass.gap){
-            Group{
-                if let barSelection{selectionActions(barSelection)}
-                else{HintRail(session:session)}
-            }.glassEffectID("grid.rail",in:gridGlass)
-            Group{
-                if let cursor=quickChord{chordEntryBar(cursor)}
-                else{tools}
-            }.glassEffectID("grid.tools",in:gridGlass)
+        // LuzGlass.gap, not less: two glass shapes closer than the container's spacing blend into one.
+        // The Grid's panels have their own GlassEffectContainer (the shell no longer wraps the workspace).
+        GlassEffectContainer(spacing:LuzGlass.spacing){
+            VStack(spacing:LuzGlass.gap){
+                Group{
+                    if let barSelection{selectionActions(barSelection)}
+                    else{HintRail(session:session)}
+                }.glassEffectID("grid.rail",in:gridGlass)
+                Group{
+                    if let cursor=quickChord{chordEntryBar(cursor)}
+                    else{tools}
+                }.glassEffectID("grid.tools",in:gridGlass)
+            }
         }
         .padding(.horizontal,12).padding(.top,6).padding(.bottom,7)
         .modifier(GridGlassTransition())
@@ -670,7 +673,7 @@ struct GridView: View {
                 Divider()
                 Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
             }.font(.headline).foregroundStyle(.primary).frame(maxWidth:.infinity,minHeight:44)
-                .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous),interactive:true)
+                .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
         }else{
             HStack(spacing:2){
                 Button{session.openBacking()}label:{Label("Backing",systemImage:"square.stack.3d.up").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("backing.open")
@@ -996,7 +999,7 @@ struct GridView: View {
             Button{barSelection=nil}label:{Image(systemName:"xmark").font(.caption.weight(.bold)).frame(width:44,height:44)}
                 .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear selection").accessibilityIdentifier("grid.selection.clear")
         }.padding(.leading,10).padding(.vertical,4)
-            .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous),interactive:true)
+            .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous))
     }
     private func selectionButton(_ title:LocalizedStringKey,symbol:String,id:String,action:@escaping()->Void)->some View {
         Button(action:action){Label(title,systemImage:symbol).font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44).background(Color.studioText.opacity(0.10),in:Capsule())}

@@ -98,8 +98,8 @@ struct IconButton: View {
     var color: Color = .primary
     /// Luz toggle: when set, on = mint glyph on a 12 % mint circle, plus an accessibility value.
     var isOn: Bool? = nil
-    /// 58-LG: inside a glass group the glass itself shows the press (`interactive`), so the
-    /// grey press plate is left out.
+    /// 58-LG: inside a glass group the grey press plate is left out. The group's glass is not
+    /// interactive: interactive glass takes the touch and the buttons inside never fire.
     var onGlass = false
     let action: () -> Void
 
@@ -504,7 +504,8 @@ struct LuzGlassSurface<S: Shape>: ViewModifier {
 
 extension View {
     /// The only way the app draws its own glass (§1): `.regular`, lime only when `prominent`,
-    /// `interactive` for something pressed. At most six of these a file (audit).
+    /// `interactive` only for a glass shape that is itself the control and holds no buttons or menus
+    /// (interactive glass takes the touch). At most six of these a file (audit).
     func luzGlass(in shape: some Shape = Capsule(), interactive: Bool = false, prominent: Bool = false) -> some View {
         modifier(LuzGlassSurface(shape: shape, interactive: interactive, prominent: prominent))
     }
@@ -570,7 +571,7 @@ struct LuzGlassGroup<Content: View>: View {
     var body: some View {
         HStack(spacing: spacing) { content }
             .padding(padding)
-            .luzGlass(in: Capsule(), interactive: true)
+            .luzGlass(in: Capsule())
     }
 }
 
