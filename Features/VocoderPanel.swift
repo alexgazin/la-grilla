@@ -7,7 +7,8 @@ import MusicDomain
 /// nil on the track = off and the 54 sound.
 private func voiceText(_ key: String) -> String { NSLocalizedString(key, tableName: "Voice", comment: "Vocoder") }
 
-/// The two tiles ("Vocoder", "Talkbox") for the inspector's preset grid.
+/// The two tiles ("Vocoder", "Talkbox") for the inspector's preset grid, drawn as the grid's own `PresetTile`
+/// (60 integration) so the 2 × 4 grid reads as one. A tap on the lit tile turns the vocoder off again.
 struct VocoderPresetTiles: View {
     @Bindable var session: Session
     let trackID: UUID
@@ -22,25 +23,9 @@ struct VocoderPresetTiles: View {
     private func tile(_ preset: VocoderSettings.Preset, art: String, title: String, detail: String, id: String) -> some View {
         let settings = VocoderSettings.preset(preset)
         let selected = current?.enabled == true && current?.kind == settings.kind && current?.carrier == settings.carrier
-        return Button { VocoderEditing.set(settings, track: trackID, session: session) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                if ArtPlate.exists(art) {
-                    Image(art).resizable().scaledToFill().frame(height: 64).frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous)).accessibilityHidden(true)
-                } else {
-                    Image(systemName: preset == .talkbox ? "mouth" : "waveform.path").font(.title2).foregroundStyle(Color.mint)
-                        .frame(maxWidth: .infinity, minHeight: 64).accessibilityHidden(true)
-                }
-                Text(LocalizedStringKey(title), tableName: "Voice").font(.subheadline.weight(.semibold)).foregroundStyle(Color.studioText)
-                Text(LocalizedStringKey(detail), tableName: "Voice").font(.caption).foregroundStyle(Color.muted).lineLimit(2)
-            }
-            .padding(10).frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
-            .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(selected ? Color.mint : Color.outline.opacity(0.7), lineWidth: selected ? 1.5 : 0.75) }
+        return PresetTile(asset: art, title: voiceText(title), line: voiceText(detail), selected: selected) {
+            VocoderEditing.set(selected ? nil : settings, track: trackID, session: session)
         }
-        .buttonStyle(StudioQuietButtonStyle(radius: Luz.Radius.card))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
     }
 }

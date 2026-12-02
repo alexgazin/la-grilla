@@ -24,6 +24,9 @@ private struct AudioTrackLayout:Equatable {
 }
 final class KernelHandle: @unchecked Sendable {
     let pointer: OpaquePointer
+    /// 61 · P, J: the render front between the source node and the kernel (`GrillaFront.h`): the room's scheduled
+    /// start and stop, the practice stretch. Idle (or nil) it renders straight through, bit-identically.
+    let front: OpaquePointer?
     /// 59: the stream engine started (`lg_stream_start`): full packs can play live.
     let streams: Bool
     init(rate: Double) throws {
@@ -37,11 +40,12 @@ final class KernelHandle: @unchecked Sendable {
         // 60: the monitor ring the input's sink node feeds (8,192 stereo frames), allocated here on
         // the control thread before anything renders (group K; 0 until the kernel has it).
         monitorReady=lg_monitor_config(pointer,2,8192)==1
+        front=lg_render_front_create(rate,4096)
         self.pointer=pointer
     }
     /// 60: the kernel accepted the monitor ring, so a recording can hear itself through its lane.
     let monitorReady: Bool
-    deinit { lg_destroy(pointer) }
+    deinit { lg_render_front_destroy(front); lg_destroy(pointer) }   // 61: the front first (nothing renders through either now)
 }
 
 /// Bounded, read-only startup/recovery evidence. It contains no audio, device
@@ -126,7 +130,8 @@ private enum AudioRender {
                 return noErr
             }
             let host=stamp.pointee.mHostTime==0 ? mach_absolute_time():stamp.pointee.mHostTime
-            lg_render_midi(kernel.pointer,hub.pointer,host,ticks,left.assumingMemoryBound(to:Float.self),right.assumingMemoryBound(to:Float.self),Int32(count))
+            // 61 · P: through the render front (an idle or missing front calls lg_render_midi, bit-identical).
+            lg_render_front_render(kernel.front,kernel.pointer,hub.pointer,host,ticks,left.assumingMemoryBound(to:Float.self),right.assumingMemoryBound(to:Float.self),Int32(count))
             return noErr
         }
     }
@@ -670,6 +675,8 @@ private enum AudioRender {
         } catch { self.error = error.localizedDescription; return false }
         guard ok != 0 else{error="Audio update could not be queued. Stop and retry.";return false}
         p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k)
+        // 61 · A, M: the hosted slots and mastering 2.0 (nothing for a song without plug-in instruments or mastering).
+        p.applyHosted(to: k); p.applyMastering(to: k)
         // 59: the same expression and note bends the export sends (count 0 for a classic song).
         p.applyExpression(to: k); p.applyNoteCurves(to: k, notes: compiled, revision: next)
         // 60: the audio tracks' live tune and its chord masks, staged with this revision (group V).
@@ -716,7 +723,7 @@ private enum AudioRender {
         let tracks=trackMix(p)
         let fx=p.masterFX ?? MasterFX()
         let accepted=tracks.withUnsafeBufferPointer{lg_mix_revision_eq(k,$0.baseAddress,Int32($0.count),Float(p.master),Float(fx.filter),Float(fx.delayWet),Int32(generation),p.equalizerBands())} != 0
-        if accepted{p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k); p.applyExpression(to: k)}
+        if accepted{p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k); p.applyExpression(to: k); p.applyHosted(to: k); p.applyMastering(to: k)}
         if !accepted{error="Audio update could not be queued. Stop and retry."};return accepted
     }
     func play(countInBPM: Double? = nil) {

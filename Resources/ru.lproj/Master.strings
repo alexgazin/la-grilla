@@ -1,0 +1,104 @@
+/* 61 · Мастер: мастеринг 2.0 — цели, четыре прибора, ручки простыми словами, A/B при равной громкости, советы и
+   состояния, строка экспорта (BUILD61_DESIGN §5), его строка What's New и мелочи §6 (строка о разрешениях на первом
+   экране). Таблица группы M.
+   Ключи — английский текст (Localizable.strings заморожен с 60). Громкость, пики, децибелы и проценты из примеров
+   дизайна — %@: их форматирует приложение. Знак процента — %%. */
+
+/* §5.1–§5.2 The screen and targets */
+"Mastering" = "Мастеринг";
+"Mastering…" = "Мастеринг…";
+"Where it's going" = "Куда выпускаете";
+"Streaming" = "Стриминг";
+"Spotify, YouTube" = "Spotify, YouTube";
+"Apple Music" = "Apple Music";
+"and other lossless" = "и другие без потерь";
+"Club" = "Клуб";
+"DJ sets" = "диджей-сеты";
+"Podcast" = "Подкаст";
+"voice and music" = "голос и фон";
+"%@ LUFS" = "%@ LUFS";
+"%@ dBTP" = "%@ dBTP";
+"%@, %@, minus %@ LUFS, selected" = "%@, %@, минус %@ LUFS, выбрано";
+"Measure the whole song" = "Послушать всю песню";
+"Measure again" = "Измерить снова";
+"Listening to the whole song… %@%%" = "Слушаю всю песню… %@%%";
+"Apply to the master" = "Применить к мастеру";
+"Listen" = "Слушать";
+"Stop" = "Стоп";
+"One Undo brings the previous master back. Exports sound the same." = "Одна отмена вернёт прежний мастер. Экспорт звучит так же.";
+"Master ready" = "Мастер готов";
+
+/* §5.3 Targets in detail */
+"For speech, loudness is measured over the whole recording. Music beds sit a little under the voice; that's normal." = "Для речи громкость меряется по всей записи. Музыкальные вставки звучат чуть тише голоса — это нормально.";
+
+/* §5.4 The meters */
+"Song loudness" = "Громкость песни";
+"Loudest moment" = "Самый громкий миг";
+"Quiet-to-loud range" = "Разница тихого и громкого";
+"Width and mono" = "Ширина и моно";
+"%@ LU · %@" = "%@ LU · %@";
+"dense" = "плотно";
+"lively" = "живо";
+"very dynamic; quiet parts get lost in a car" = "очень живо, в машине тихие места потеряются";
+"%@%% · %@" = "%@%% · %@";
+"holds up in mono" = "в моно звучит";
+"some of it disappears in mono" = "в моно часть пропадает";
+"louder than the target" = "громче цели";
+"Tap “Measure the whole song”" = "Нажмите «Послушать всю песню»";
+"Song loudness, minus %@ LUFS, target minus %@" = "Громкость песни, минус %@ LUFS, цель минус %@";
+
+/* §5.5 Controls in plain words */
+"Loudness" = "Громкость";
+"+%@ dB" = "+%@ дБ";
+"I match the target; you can go a little quieter or louder." = "Подгоню под цель; можно чуть тише или громче.";
+"Glue" = "Склейка";
+"Off" = "Выкл";
+"Soft" = "Мягко";
+"Medium" = "Средне";
+"Dense" = "Плотно";
+"Glues the instruments: quiet parts up a little, loud parts down a little." = "Склеивает инструменты: тихое чуть громче, громкое чуть тише.";
+"Width" = "Ширина";
+"Bass always centred" = "Бас всегда в центре";
+"Wider feels roomier; narrower is denser and safer in mono." = "Шире — просторнее; уже — плотнее и надёжнее в моно.";
+"Listen in mono" = "Послушать в моно";
+"How the song sounds from one speaker." = "Так песня звучит из одной колонки.";
+"Character" = "Характер";
+"Neutral" = "Нейтрально";
+"Warm" = "Тепло";
+"Bright" = "Ярко";
+"Spacious" = "Просторно";
+"Amount" = "Сила";
+"Warm softens the top; Bright clarifies vocals and cymbals; Dense adds body; Spacious adds air." = "Тепло — мягче верх; Ярко — чётче голос и тарелки; Плотно — больше середины; Просторно — больше воздуха.";
+"Like a reference" = "Как в образце";
+"Choose a reference song…" = "Выбрать песню-образец…";
+"I match the tonal balance to a reference. The reference never goes into the song or exports." = "Подгоню баланс частот под образец. Образец не попадает в песню и экспорт.";
+"Show more" = "Показать ещё";
+
+/* §5.6 A/B at equal loudness */
+"A · Before" = "A · До";
+"B · After" = "B · После";
+"Compare at equal loudness" = "Сравнивать при равной громкости";
+"After plays at Before's loudness, so you hear the difference in sound, not volume." = "«После» играет на громкости «До»: вы слышите только разницу в звуке, а не в громкости.";
+"What to hear" = "Что слушать";
+"Loudest bit" = "Самое громкое";
+"This part" = "Эта часть";
+"Whole song" = "Вся песня";
+
+/* §5.7 Advice and states */
+"Ready for %@: %@ LUFS, peak %@ dBTP." = "Готово для %@: %@ LUFS, пик %@ dBTP.";
+"The master goes up %@ dB to reach the target." = "Мастер поднимется на %@ дБ, чтобы дойти до цели.";
+"The master comes down; the service would turn it down anyway." = "Мастер станет тише: сервис всё равно убавил бы песню.";
+"%@ needs more squeezing than sounds good; I stopped at 6 dB. Turn the loud tracks down or choose Streaming." = "Для «%@» нужно сжать сильнее, чем звучит хорошо: остановился на 6 дБ. Сделайте тише громкие дорожки или выберите «Стриминг».";
+"Part of the sound disappears in mono; reduce the width or turn on Bass always centred." = "В моно часть звука пропадает — уменьшите ширину или включите «Бас всегда в центре».";
+"The song is quiet, so it goes up a lot; listen for noise." = "Песня тихая — громкость поднимется сильно; послушайте, не стало ли шумно.";
+"The song is silent" = "В песне тишина";
+"Finish recording" = "Закончите запись";
+
+/* §5.8 Export */
+"Master: %@ · %@ LUFS · peak %@ dBTP ›" = "Мастер: %@ · %@ LUFS · пик %@ dBTP ›";
+"Master not set · loudness %@ LUFS ›" = "Мастер не настроен · громкость %@ LUFS ›";
+
+/* §6 What's New 61 (mastering row) and the first screen's permissions line (small items) */
+"Mastering 2.0" = "Мастеринг 2.0";
+"Streaming, Apple Music, club and podcast; loudness, width and glue in plain words." = "Стриминг, Apple Music, клуб и подкаст; громкость, ширина и склейка — простыми словами.";
+"Songs save on this iPhone. Microphone, local network and notifications only when you need them, always with an explanation." = "Песни сохраняются на этом iPhone. Микрофон, локальная сеть и уведомления — только когда понадобятся, и всегда с объяснением.";

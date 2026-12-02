@@ -146,6 +146,40 @@ public enum ModelPacks {
     }
 }
 
+/// Which model a phrase decodes with, and which one the download card recommends (manager decision after the speech
+/// gate, BUILD60 §3). The gate missed Russian dictation (WER 47.6 % on "Fast", 28.9 % on "Accurate", target ≤ 22 %) and
+/// hands-free intent (95.2 %, target 97 %): Russian dictation recommends "Accurate", commands keep "Fast" whenever it is
+/// installed, and a Russian dictated phrase lands as an editable draft with a one-line note.
+public enum SpeechModelChoice {
+    /// Russian dictation: the recognition language is Russian, or Auto while the app runs in Russian.
+    public static func russian(language: VoiceLanguage, appLanguage: String) -> Bool {
+        language == .ru || (language == .auto && appLanguage.lowercased().hasPrefix("ru"))
+    }
+
+    /// The model the download card lists first and selects.
+    public static func recommended(for entry: VoiceEntry?, russian: Bool) -> SpeechModel {
+        (entry?.isDictation ?? false) && russian ? .accurate : .fast
+    }
+
+    /// The installed model a phrase uses: Russian dictation takes "Accurate" when it is there, commands take "Fast"
+    /// when it is there, otherwise the chosen model, otherwise whichever is installed. Nil when none is.
+    public static func model(for entry: VoiceEntry, russian: Bool, chosen: SpeechModel, installed: Set<SpeechModel>) -> SpeechModel? {
+        if entry.isDictation, russian, installed.contains(.accurate) { return .accurate }
+        if !entry.isDictation, installed.contains(.fast) { return .fast }
+        if installed.contains(chosen) { return chosen }
+        return SpeechModel.allCases.first { installed.contains($0) }
+    }
+
+    /// "Check the words: Russian dictation is still learning" under a dictated phrase that is mostly Cyrillic.
+    public static func needsCheckNote(_ entry: VoiceEntry, text: String) -> Bool {
+        guard entry.isDictation else { return false }
+        let letters = text.unicodeScalars.filter { CharacterSet.letters.contains($0) }
+        guard !letters.isEmpty else { return false }
+        let cyrillic = letters.filter { (0x0400...0x04FF).contains($0.value) }
+        return cyrillic.count * 2 >= letters.count
+    }
+}
+
 /// When the loaded model is let go (architect A11.4): 2 minutes after its last use, on a memory warning, and
 /// before hands-free when the free memory is short on a 3 GB iPhone.
 public enum SpeechModelPolicy {

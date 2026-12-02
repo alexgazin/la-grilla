@@ -19,7 +19,8 @@ public enum SongPlanTask: ClaudeTask {
     public typealias Plan = WholeSongPlan
     public typealias Output = WholeSongDraft
 
-    public static let profile = ClaudeTaskProfile(id: "song-plan", tier: .heavy, maxTokens: 6000, scopes: [.music])
+    /// `.notes`: a sung idea's notes go into the plan (60 · Voice 2.0); the run asks for that consent before it starts.
+    public static let profile = ClaudeTaskProfile(id: "song-plan", tier: .heavy, maxTokens: 6000, scopes: [.music, .notes])
 
     public static let instructions = """
     TASK: PLAN A WHOLE SONG
@@ -84,7 +85,10 @@ public enum SongPlanTask: ClaudeTask {
         if let genre = brief.genre { lines.append("Genre: " + genre.title) }
         if let mood = brief.mood { lines.append("Mood: " + mood.title.lowercased()) }
         lines.append(brief.writesLyrics ? "Lyrics language: " + brief.language.promptName : "No words: the voice sings the melody without a lyrics draft.")
-        if let locked = brief.lockedMelody { lines += WholeSongPrompt.locked(locked) }
+        // 60 · A hummed idea goes as its own plan line (key, tempo, note for note or not, notes only); a locked melody
+        // without one keeps C's lines. Either way Claude gets notes, never audio.
+        if let idea = brief.sungIdea { lines += [idea.planLine(), "Keep that part's chords singable under it."] }
+        else if let locked = brief.lockedMelody { lines += WholeSongPrompt.locked(locked) }
         return [.text(lines.joined(separator: "\n"))]
     }
 
@@ -160,7 +164,9 @@ public enum GuideMelodyTask: ClaudeTask {
     public static func fixturePlan(_ input: Input) -> GuideMelodyPlan { WholeSongPrompt.rulesMelody(input.draft, variation: 0, fixture: true) }
 
     public static func result(_ plan: GuideMelodyPlan, input: Input) throws -> ClaudeTaskResult<WholeSongDraft> {
-        let draft = try WholeSongMelody.apply(plan, to: input.draft, lockedMelody: input.brief.lockedMelody)
+        var draft = try WholeSongMelody.apply(plan, to: input.draft, lockedMelody: input.brief.lockedMelody)
+        // 60 · Voice 2.0: the hummed idea checked note for note and its chords fitted (free, on this iPhone).
+        if let idea = input.brief.sungIdea { draft.keep(idea) }
         return ClaudeTaskResult(output: draft, explanation: String(plan.explanation.prefix(300)), repairs: draft.repairs, baseRevision: 0)
     }
 }

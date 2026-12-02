@@ -77,6 +77,37 @@ struct VoiceCommandTests {
         #expect(HandsFreePolicy.decide(middling, context: headphones) == .unsure)
     }
 
+    /// 60 integration (the speech gate decision, BUILD60 §3: hands-free intent 95.2 % against 97 %): hands-free stays
+    /// headphones-only, and no command under the confidence threshold runs: it is "unsure" (asked again) or ignored.
+    /// While a vocal records, only "stop" and "again" at ≥ 0.9. A command that runs and changes the song is undoable.
+    @Test func nothingRunsSilentlyUnderTheThreshold() throws {
+        let phrases = ["стоп", "играй", "ещё раз", "запиши", "темп девяносто", "громче барабаны", "отмени", "верни", "хватит слушать",
+                       "stop", "play", "again", "record", "tempo ninety", "louder drums", "undo", "redo", "stop listening"]
+        let playing = HandsFreeContext(headphones: true, playing: true)
+        let recording = HandsFreeContext(headphones: true, playing: true, recordingVocal: true)
+        func heard(_ text: String, _ confidence: Double) -> HeardUtterance {
+            HeardUtterance(text: text, confidence: confidence, start: 4, end: 4.6, quietBefore: 0.6, quietAfter: 0.6)
+        }
+        for phrase in phrases {
+            let command = try #require(HandsFreeGrammar.parse(phrase), "\(phrase) is a command")
+            for step in 0..<12 {
+                let low = Double(step) * HandsFreePolicy.confidence / 12
+                let decision = HandsFreePolicy.decide(heard(phrase, low), context: playing)
+                #expect(decision == .unsure || decision == .ignore, "\(phrase) at \(low) never runs")
+                #expect(HandsFreePolicy.decide(heard(phrase, low), context: recording) == .ignore)
+                let middle = HandsFreePolicy.confidence + Double(step) * (HandsFreePolicy.recordingConfidence - HandsFreePolicy.confidence) / 12
+                #expect(HandsFreePolicy.decide(heard(phrase, middle), context: recording) == .ignore, "\(phrase) at \(middle) during a take")
+            }
+            let sure = HandsFreePolicy.decide(heard(phrase, 0.95), context: playing)
+            #expect(sure == .run(command))
+            if case .tempo = command { #expect(command.changesTheSong, "Undo for \(phrase)") }
+            if case .level = command { #expect(command.changesTheSong, "Undo for \(phrase)") }
+            #expect(HandsFreePolicy.decide(heard(phrase, 0.95), context: recording) == (command.worksWhileRecordingVocal ? .run(command) : .ignore))
+            // No headphones (Bluetooth counts as none in 60): nothing at all.
+            #expect(HandsFreePolicy.decide(heard(phrase, 0.99), context: HandsFreeContext(headphones: false, playing: true)) == .ignore)
+        }
+    }
+
     @Test func stopTrimsItselfFromTheTake() {
         // The take started at 2 s; "stop" began at 14.30 s; recording ended at 15.1 s.
         let end = HandsFreePolicy.trimmedTakeEnd(takeStart: 2, commandOnset: 14.3, recordedEnd: 15.1)

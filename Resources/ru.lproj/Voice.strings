@@ -184,3 +184,10 @@
 "Wake word (noisy places)" = "Слово-ключ (для шумных мест)";
 "Say your word three times, the way you will say it." = "Скажите своё слово три раза — так, как будете говорить.";
 "%1$@ of %2$@" = "%1$@ из %2$@";
+
+/* 60 integration: the speech gate decision (BUILD60 §3) and wired-only hands-free */
+"paused: Bluetooth" = "пауза: Bluetooth";
+"Hands-free needs wired headphones: over Bluetooth the iPhone may switch them to call mode and the song sounds worse. For now, press and speak." = "«Без рук» работает с проводными наушниками: по Bluetooth iPhone может перевести их в режим звонка, и песня зазвучит хуже. Сейчас — «нажми и говори».";
+"Recommended for Russian dictation" = "Лучше для русской диктовки";
+"Check the words: Russian dictation is still learning" = "Проверьте слова: русская диктовка ещё учится";
+"%@: the chords now follow your melody (chosen on this iPhone)." = "%@: аккорды подобраны под вашу мелодию на этом iPhone.";

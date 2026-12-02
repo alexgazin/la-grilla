@@ -31,7 +31,8 @@ def lab_binary() -> Path:
     # 59: the kernel streams full packs through StreamEngine.cpp (group S), so it links too.
     for path in [LAB_SOURCE, LAB_SOURCE.with_name("InstrumentMetrics.hpp"), DSP / "GrillaKernel.cpp", DSP / "MIDIHub.cpp",
                  DSP / "StreamEngine.cpp", DSP / "StreamEngine.hpp", DSP / "TakeFile.cpp", DSP / "AssetHash.cpp",
-                 DSP / "include" / "GrillaKernel.h"]:
+                 DSP / "HostedInstruments.cpp", DSP / "HostedInstruments.hpp", DSP / "Master2.cpp", DSP / "Master2.hpp",
+                 DSP / "include" / "GrillaKernel.h", DSP / "include" / "GrillaHosted.h", DSP / "include" / "GrillaMaster2.h"]:
         digest.update(path.read_bytes())
     cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "la-grilla" / "lgs_lab"
     binary = cache / f"lgs_lab-{digest.hexdigest()[:16]}"
@@ -42,7 +43,9 @@ def lab_binary() -> Path:
         subprocess.check_call([compiler, "-std=c++17", "-O2", "-pthread", "-I", str(DSP), "-I", str(DSP / "include"),
                                str(LAB_SOURCE), str(DSP / "GrillaKernel.cpp"), str(DSP / "MIDIHub.cpp"), str(DSP / "StreamEngine.cpp"),
                                # 60: take streaming (group K) links the take file reader and the streaming SHA-256.
-                               str(DSP / "TakeFile.cpp"), str(DSP / "AssetHash.cpp"), "-o", temporary])
+                               str(DSP / "TakeFile.cpp"), str(DSP / "AssetHash.cpp"),
+                               # 61: the kernel calls the hosted slots (group A) and the mastering 2.0 stage (group M).
+                               str(DSP / "HostedInstruments.cpp"), str(DSP / "Master2.cpp"), "-o", temporary])
         os.replace(temporary, binary)
     return binary
 

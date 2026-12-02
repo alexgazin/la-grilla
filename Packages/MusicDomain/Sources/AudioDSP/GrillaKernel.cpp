@@ -14,6 +14,13 @@
 #include "Vocoder.hpp"
 #include "LatencyProbe.hpp"
 #include "GrillaTake.h"
+// 61 · Hosted instrument slots and the tempo trim (group A) and mastering 2.0 (group M): their stages live in
+// HostedInstruments.cpp and Master2.cpp; every hook below is gated by what their block start answered, so a
+// kernel without an attached slot or an enabled master stage renders exactly as in build 60.
+#include "GrillaHosted.h"
+#include "GrillaMaster2.h"
+#include "HostedInstruments.hpp"
+#include "Master2.hpp"
 // 60 · The live tune insert is group T's LiveTune.hpp. Until it is merged the lanes build without it:
 // lg_audio_tune then refuses an enabled tune and every lane stays untuned (bit-identical).
 #if __has_include("LiveTune.hpp")
@@ -32,6 +39,9 @@
 #include <limits>
 #include <tuple>
 constexpr int MaxNotes=32768, MaxTracks=8, Master=8, Buses=9, MaxVoices=64, LegacyKitFrames=48000;
+// 61 · The longest song: 256 bars of 3840 ticks (MusicDomain's maximumSongBars and songTickLimit). Was 128 bars
+// (491,520); only bounds checks and the seek clamp read it, so songs within 128 bars play exactly as before.
+constexpr int SongTickLimit=983040;
 constexpr double Pi=3.14159265358979323846;
 // 58 · LGS2 limits (the LGS1 limits stay in lg_sample_create_with_release).
 constexpr int V2MaxZones=384, V2MaxFrames=8000000, V2MaxLayers=8, V2MaxVariants=16;
@@ -341,6 +351,14 @@ struct LGKernel {
     std::atomic<float> metroGain{1};std::atomic<int> metroAccent{1},metroSound{0};
     std::array<std::array<std::atomic<int>,16>,MaxTracks> choke{};std::array<std::atomic<float>,MaxTracks> sidechainDepth{},drive{};std::array<std::atomic<int>,MaxTracks> crush{};
     std::atomic<int> limiterOn{0};std::atomic<float> limiterCeiling{0.891f};
+    // 61 · A: the hosted slots (nullptr until group A) and whether the current block takes the hosted branches.
+    grilla::hosted::Slots *hosted=nullptr;bool hostedOn=false;
+    // 61 · A: the room's tempo trim (1 = bit-identical: ticksPerFrame multiplies by exactly 1) and the transport
+    // sample of the last block start (a sequence lock: odd while the render thread writes it).
+    double tempoTrim=1;
+    std::atomic<uint32_t> transportSequence{0};std::atomic<uint64_t> transportHost{0};std::atomic<double> transportTick{0};std::atomic<int> transportPlaying{0};
+    // 61 · M: the mastering 2.0 stage (nullptr until group M) and whether it is engaged for the current block.
+    grilla::master2::Stage *master2=nullptr;bool master2On=false;
     float scEnv=0;int scHold=0;
     static constexpr uint32_t ScopeSize=4096;std::array<float,ScopeSize> scope{};std::atomic<uint32_t> scopeWrite{0};
     std::array<std::atomic<float>,MaxTracks> reverbSend{};SendReverb reverb;
@@ -1469,6 +1487,8 @@ struct LGKernel {
     // `into`: seconds of the note already gone (a note started mid-way), for its curve.
     Voice *trigger(int pitch,int velocity,int track,int pad,int instrument,double duration,bool output=true,int64_t tick=-1,double into=0){
         const bool tracked=track>=0&&track<MaxTracks;
+        // 61 · A: a track played by a hosted slot makes no voice; the note goes to its slot's events.
+        if(hostedOn&&tracked&&grilla::hosted::owns(hosted,track)){grilla::hosted::noteOn(hosted,track,pitch,pad,velocity,duration,int64_t(rendered));return nullptr;}
         const FeelTrack &feeling=tracked?feel[size_t(track)]:noFeel;
         // A sampled melodic track with a glide slides a still-sounding note to the new pitch
         // instead of starting another one (overlapping notes = a slide).
@@ -1585,6 +1605,8 @@ struct LGKernel {
     std::array<double,256> keyBend=[]{std::array<double,256> a{};a.fill(1.0);return a;}();
     std::array<float,256> keyPressure=[]{std::array<float,256> a{};a.fill(-1.f);return a;}();
     void midiEvent(const LGMIDIEvent &e,bool capture=true){
+        // 61 · A: live MIDI for a hosted track goes to its slot as it is (notes, bend, CC64, CC1).
+        if(hostedOn&&e.track>=0&&e.track<MaxTracks&&grilla::hosted::owns(hosted,e.track)){grilla::hosted::midi(hosted,e.track,uint8_t(((e.status&15)<<4)|(e.channel&15)),uint8_t(e.a&127),uint8_t(e.b&127),int64_t(rendered));return;}
         const int key=e.source*16+e.channel;
         if(e.status==14){
             const int value=(((e.b&127)<<7)|(e.a&127))-8192;
@@ -1619,7 +1641,17 @@ struct LGKernel {
         if(current>=0&&slots[current].hasProjectMix){const auto &s=slots[current];for(int i=0;i<s.trackCount;i++)if(s.trackKeys[i]==identity)return i;}
         return -1;
     }
-    double ticksPerFrame() { return current<0?0:slots[current].bpm*960/(60*sr); }
+    // 61 · A: × tempoTrim (exactly 1 unless the room trims; group A re-bases origin and elapsed when it changes).
+    double ticksPerFrame() { return current<0?0:slots[current].bpm*960/(60*sr)*tempoTrim; }
+    // 61 · A: the transport the hosted slots see for the sub-block that starts now.
+    LGHostedTransport hostedTransport()const {
+        LGHostedTransport t{};
+        if(current<0)return t;
+        const auto &s=slots[current];const double tick=position.load(std::memory_order_relaxed);
+        t.bpm=s.bpm;t.beat=tick/960;t.loopStartBeat=double(s.start)/960;t.loopEndBeat=double(s.end)/960;
+        t.sampleTime=int64_t(rendered);t.playing=active?1:0;t.looping=s.loop?1:0;t.changed=0;
+        return t;
+    }
     void resetCursor(double tick){cursor=0;cycle=0;origin=tick;elapsed=0;previous=tick-1;lastBeat=-1;silence();
         if(current<0) return;
         auto&s=slots[current];
@@ -1755,8 +1787,8 @@ static float sampleFrameV3(LGKernel &k,Voice &voice,double bend){
     return value;
 }
 static bool validNotes(LGKernel*k,const LGNote*notes,int count,double bpm,int start,int end){
-    if(!k||(count>0&&!notes)||count<0||count>MaxNotes||!std::isfinite(bpm)||bpm<40||bpm>240||start<0||end<=start||end>491520)return false;
-    for(int n=0;n<count;n++)if(notes[n].tick<0||notes[n].duration<=0||notes[n].duration>491520||notes[n].tick>491520-notes[n].duration||notes[n].pitch<0||notes[n].pitch>127||notes[n].track<0||notes[n].track>=MaxTracks||notes[n].pad < -1||notes[n].pad>15||notes[n].instrument<0||notes[n].instrument>3||notes[n].velocity<1||notes[n].velocity>127)return false;
+    if(!k||(count>0&&!notes)||count<0||count>MaxNotes||!std::isfinite(bpm)||bpm<40||bpm>240||start<0||end<=start||end>SongTickLimit)return false;
+    for(int n=0;n<count;n++)if(notes[n].tick<0||notes[n].duration<=0||notes[n].duration>SongTickLimit||notes[n].tick>SongTickLimit-notes[n].duration||notes[n].pitch<0||notes[n].pitch>127||notes[n].track<0||notes[n].track>=MaxTracks||notes[n].pad < -1||notes[n].pad>15||notes[n].instrument<0||notes[n].instrument>3||notes[n].velocity<1||notes[n].velocity>127)return false;
     return true;
 }
 static bool validMix(LGKernel*k,const LGTrackMix*tracks,int count,float masterDB,float filter,float delay){
@@ -1864,9 +1896,13 @@ LGKernel*lg_create(double sr){
     // Swift callers treat a null result as a recoverable preparation failure.
     // Catch the whole constructor: nothrow new alone does not cover allocations
     // made by the DSP's vector members during construction.
-    try{return new LGKernel(sr);}catch(...){return nullptr;}
+    LGKernel *k=nullptr;
+    try{k=new LGKernel(sr);}catch(...){return nullptr;}
+    // 61 · A, M: their stages (nullptr while a group has none: its C API then refuses and nothing engages).
+    k->hosted=grilla::hosted::create(sr);k->master2=grilla::master2::create(sr);
+    return k;
 }
-void lg_destroy(LGKernel*k){delete k;}
+void lg_destroy(LGKernel*k){if(k){grilla::hosted::destroy(k->hosted);grilla::master2::destroy(k->master2);}delete k;}
 int lg_submit(LGKernel*k,const LGNote*notes,int count,double bpm,int start,int end,int loop,int rev){
     return submitSnapshot(k,notes,count,bpm,start,end,loop,rev,0,nullptr,0,0,0,0,false);
 }
@@ -1886,7 +1922,7 @@ void lg_countin(LGKernel*k,int frames){k->countRequest.store(frames);}
 int lg_countremaining(LGKernel*k){return k->countRemaining.load();}
 void lg_play(LGKernel*k,int play){k->command.store(play?1:-1,std::memory_order_release);}
 void lg_restart(LGKernel*k){k->command.store(2,std::memory_order_release);}
-void lg_seek(LGKernel*k,int tick){if(tick>=0)k->seek.store(std::min(491520,tick));}
+void lg_seek(LGKernel*k,int tick){if(tick>=0)k->seek.store(std::min(SongTickLimit,tick));}
 static int enqueue(LGKernel*k,Input value){unsigned w=k->write.load(std::memory_order_relaxed),r=k->read.load(std::memory_order_acquire);if(w-r>=256){k->overflow.fetch_add(1);return 0;}k->input[w%256]=value;k->write.store(w+1,std::memory_order_release);return 1;}
 int lg_arp(LGKernel*k,uint64_t identity,const int32_t*pitches,int count,int step,int mode,int octaves,int velocity){
     if(!k||count<0||count>16||(count>0&&(!pitches||identity==0))||mode<0||mode>5||octaves<1||octaves>3)return 0;
@@ -1930,7 +1966,7 @@ int lg_track_automation(LGKernel*k,int track,int parameter,const LGAutomationPoi
     int previous=-1;
     for(int i=0;i<count;i++){
         const auto &p=points[i];
-        if(p.tick<0||p.tick>491520||p.tick<=previous||!std::isfinite(p.value))return 0;
+        if(p.tick<0||p.tick>SongTickLimit||p.tick<=previous||!std::isfinite(p.value))return 0;
         if(parameter==0?(p.value< -60||p.value>6):(p.value< -1||p.value>1))return 0;
         previous=p.tick;
     }
@@ -2008,7 +2044,7 @@ int lg_perform_replay_submit(LGKernel*k,const LGPerformanceEvent*events,int coun
     for(int i=0;i<count;i++){
         const auto &e=events[i];if(e.frame<previous||e.frame>duration||!std::isfinite(e.value))return 0;
         sameFrame=e.frame==previous?sameFrame+1:1;if(sameFrame>512)return 0;previous=e.frame;
-        if(e.kind==1){if(e.token<1||e.token>16||e.a<0||e.b<=e.a||e.b>491520||e.a%3840||e.b%3840)return 0;}
+        if(e.kind==1){if(e.token<1||e.token>16||e.a<0||e.b<=e.a||e.b>SongTickLimit||e.a%3840||e.b%3840)return 0;}
         else if(e.kind==2){if(e.value!=1&&e.value!=-1&&e.value!=4&&e.value!=-4)return 0;}
         else if(e.kind==3){if(e.value!=0&&e.value!=240&&e.value!=480&&e.value!=960&&e.value!=1920)return 0;}
         else if(e.kind==4){if(e.value < -1||e.value>1)return 0;}
@@ -2026,7 +2062,7 @@ int lg_perform_replay_submit(LGKernel*k,const LGPerformanceEvent*events,int coun
 }
 uint64_t lg_perform_queue(LGKernel*k,int kind,float value,int start,int end,int token){
     if(!std::isfinite(value))return 0;
-    if(kind==1){if(token<0||token>16||(token!=0&&(start<0||end<=start||end>491520||start%3840!=0||end%3840!=0)))return 0;}
+    if(kind==1){if(token<0||token>16||(token!=0&&(start<0||end<=start||end>SongTickLimit||start%3840!=0||end%3840!=0)))return 0;}
     else if(kind==2){if(value!=1&&value!=-1&&value!=4&&value!=-4)return 0;}
     else if(kind==3){if(value!=0&&value!=240&&value!=480&&value!=960&&value!=1920)return 0;}
     else return 0;
@@ -2134,6 +2170,14 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
     // strip designs, the live tune, vocoder and monitor settings, the take stream pass and priming.
     k->laneBlockStart(begun,frames,hostTime,hostTicksPerSecond);
     k->probeBlockStart();
+    // 61 · A: where the transport is at this block's start, for the room's drift check (lg_transport_sample).
+    {const uint32_t sequence=k->transportSequence.load(std::memory_order_relaxed);k->transportSequence.store(sequence+1,std::memory_order_relaxed);
+     std::atomic_thread_fence(std::memory_order_release);
+     k->transportHost.store(hostTime,std::memory_order_relaxed);k->transportTick.store(k->position.load(std::memory_order_relaxed),std::memory_order_relaxed);
+     k->transportPlaying.store(k->active?1:0,std::memory_order_relaxed);k->transportSequence.store(sequence+2,std::memory_order_release);}
+    // 61 · A, M: the hosted slots and the master stage adopt their settings; false keeps every classic path.
+    k->hostedOn=k->hosted&&k->current>=0&&grilla::hosted::blockStart(k->hosted,k->slots[size_t(k->current)].trackKeys.data(),k->slots[size_t(k->current)].hasProjectMix?k->slots[size_t(k->current)].trackCount:0);
+    k->master2On=k->master2&&grilla::master2::blockStart(k->master2);
     float audioPeak[MaxAudioLanes]={};
     for(int f=0;f<frames;f++){
         k->hostNow=hostTime+uint64_t(double(f)*hostPerSample);
@@ -2266,6 +2310,8 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
                 }
             }
         }
+        // 61 · A: plug-in delay compensation: the internal sum and its send wait D frames, then the hosted strips join.
+        if(k->hostedOn)grilla::hosted::mix(k->hosted,left,right,send);
         {auto *room=k->space.load(std::memory_order_acquire);
          if(room!=k->spaceSeen){if(room)room->reset();k->spaceSeen=room;}
          if(room){if(room->active(send))room->process(send,left,right);}
@@ -2274,15 +2320,17 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
         if(k->sendDelay.active(delayIn))k->sendDelay.process(delayIn,k->current>=0?k->slots[k->current].bpm:120,left,right);
         k->fx.process(left,right);
         left=k->eqChannels[Master].process(left);right=k->eqChannels[Master+1].process(right);
-        if(k->glueActive||k->glueOn.load(std::memory_order_relaxed))k->glue(left,right);   // 58 · before the cue and the fader
+        if(k->master2On)grilla::master2::process(k->master2,left,right);   // 61 · M: mastering 2.0 in place of the glue
+        else if(k->glueActive||k->glueOn.load(std::memory_order_relaxed))k->glue(left,right);   // 58 · before the cue and the fader
         const float cue=buses[Master]*0.65f*0.7071067812f;left+=cue;right+=cue;
         left*=k->smooth[Master];right*=k->smooth[Master];float masterPeak=std::max(std::abs(left),std::abs(right));
         if(k->layoutFadeRemaining>0){const float weight=float(k->layoutFadeRemaining)/float(k->layoutFadeTotal);left=left*(1-weight)+k->layoutFadeLeft*weight;right=right*(1-weight)+k->layoutFadeRight*weight;--k->layoutFadeRemaining;}
-        if(k->limit(left,right))masterPeak=std::max(std::abs(left),std::abs(right));
+        if(!k->master2On&&k->limit(left,right))masterPeak=std::max(std::abs(left),std::abs(right));   // 61 · M: the stage ends in its own true-peak ceiling
         peak[Master]=std::max(peak[Master],masterPeak);
         if(k->probe&&(k->probePos>=0||k->probeIndex<k->probe->repeats)){const float probe=k->probeSample();left+=probe;right+=probe;}   // 60 · latency probe
         l[f]=std::clamp(left,-0.98f,0.98f);r[f]=std::clamp(right,-0.98f,0.98f);k->lastLeft=l[f];k->lastRight=r[f];
         {const uint32_t w=k->scopeWrite.load(std::memory_order_relaxed);k->scope[w%LGKernel::ScopeSize]=0.5f*(l[f]+r[f]);k->scopeWrite.store(w+1,std::memory_order_release);}
+        if(k->hostedOn)grilla::hosted::subBlock(k->hosted,k->hostedTransport(),int64_t(k->rendered));   // 61 · A: every 128 frames
         k->rendered++;k->performance.advance(k->active);
     }
     k->streamBlockEnd();
@@ -2322,7 +2370,7 @@ void lg_audio_release(LGAudioBuffer *buffer){if(buffer&&buffer->references.fetch
 // 60 · One publication path for both entry points: validate everything, then fill a free slot.
 namespace {
 bool clipValid(const LGAudioClip2 &c,int32_t laneCount){
-    return c.lane>=0&&c.lane<laneCount&&std::isfinite(c.startTick)&&std::isfinite(c.endTick)&&c.startTick>=0&&c.endTick>c.startTick&&c.endTick<=491520
+    return c.lane>=0&&c.lane<laneCount&&std::isfinite(c.startTick)&&std::isfinite(c.endTick)&&c.startTick>=0&&c.endTick>c.startTick&&c.endTick<=SongTickLimit
         &&std::isfinite(c.offsetSeconds)&&c.offsetSeconds>=0&&std::isfinite(c.gainDB)&&c.gainDB>=-60&&c.gainDB<=12
         &&std::isfinite(c.fadeInSeconds)&&std::isfinite(c.fadeOutSeconds)&&c.fadeInSeconds>=0&&c.fadeOutSeconds>=0
         &&std::isfinite(c.pan)&&c.pan>=-1&&c.pan<=1&&(c.fadeShape==0||c.fadeShape==1)
@@ -2684,7 +2732,7 @@ int lg_note_curves(LGKernel *k,const LGNoteCurve *curves,int count,const LGCurve
     }
     for(int i=0;i<count;i++){
         const auto &c=curves[i];
-        if(c.track<0||c.track>=MaxTracks||c.tick<0||c.tick>491520||c.pitch<0||c.pitch>127||c.first<0||c.count<0||c.first>pointCount-c.count)return 0;
+        if(c.track<0||c.track>=MaxTracks||c.tick<0||c.tick>SongTickLimit||c.pitch<0||c.pitch>127||c.first<0||c.count<0||c.first>pointCount-c.count)return 0;
         if(!std::isfinite(c.vibratoRateHz)||c.vibratoRateHz<0||c.vibratoRateHz>12||!std::isfinite(c.vibratoCents)||c.vibratoCents<0||c.vibratoCents>200||
            !std::isfinite(c.vibratoDelaySeconds)||c.vibratoDelaySeconds<0||c.vibratoDelaySeconds>4)return 0;
         for(int j=1;j<c.count;j++)if(points[c.first+j].seconds<points[c.first+j-1].seconds)return 0;
@@ -2779,7 +2827,7 @@ int lg_monitor_route(LGKernel *k,const LGMonitorRoute *route){
     if(route){
         value=*route;
         if((value.enabled!=0&&value.enabled!=1)||value.lane<0||value.lane>=MaxAudioLanes||!std::isfinite(value.gainDB)||value.gainDB<-60||value.gainDB>12
-           ||value.punchIn<-1||value.punchIn>491520||value.punchOut<-1||value.punchOut>491520||(value.punchIn>=0&&value.punchOut>=0&&value.punchOut<=value.punchIn)
+           ||value.punchIn<-1||value.punchIn>SongTickLimit||value.punchOut<-1||value.punchOut>SongTickLimit||(value.punchIn>=0&&value.punchOut>=0&&value.punchOut<=value.punchIn)
            ||!std::isfinite(value.crossfadeMs)||value.crossfadeMs<0.5f||value.crossfadeMs>100||(value.hearLane!=0&&value.hearLane!=1))return 0;
         if(value.punchIn<0)value.punchOut=-1;
     }else{value.punchIn=value.punchOut=-1;value.crossfadeMs=10;}
@@ -2833,7 +2881,7 @@ int lg_tune_chords(LGKernel *k,const LGTuneChord *chords,int count,int revision)
     if(!k||count<0||count>MaxTuneChords||(count>0&&!chords)||revision<0)return 0;
     for(int i=0;i<count;i++){
         const auto &c=chords[i];
-        if(c.tick<0||c.tick>491520||c.duration<=0||c.pitchClassMask<0||c.pitchClassMask>4095||(i>0&&c.tick<chords[i-1].tick))return 0;
+        if(c.tick<0||c.tick>SongTickLimit||c.duration<=0||c.pitchClassMask<0||c.pitchClassMask>4095||(i>0&&c.tick<chords[i-1].tick))return 0;
     }
     for(int attempt=0;attempt<8;attempt++){
         TuneChordSlot *chosen=nullptr;
@@ -2957,4 +3005,53 @@ int lg_take_stream_stats(LGKernel *k,LGTakeStreamStats *stats){
     stats->bytesRead=e->takeBytes.load(std::memory_order_relaxed);stats->primeWaits=e->primeWaits.load(std::memory_order_relaxed);
     stats->primeLate=e->primeLate.load(std::memory_order_relaxed);stats->active=e->takeActive.load(std::memory_order_relaxed);stats->peak=e->takePeak.load(std::memory_order_relaxed);
     return 1;
+}
+
+// MARK: - 61 · Hosted instruments, the tempo trim and the transport sample (GrillaHosted.h; group A)
+
+int lg_hosted_attach(LGKernel *k,int32_t slot,uint64_t identity,int32_t latencyFrames,int32_t tailFrames,LGHostedRender render,void *context){
+    if(!k||slot<0||slot>=LG_HOSTED_SLOTS||identity==0||!render||latencyFrames<0||latencyFrames>LG_HOSTED_MAX_LATENCY||tailFrames<0)return 0;
+    return k->hosted?grilla::hosted::attach(k->hosted,slot,identity,latencyFrames,tailFrames,render,context):0;
+}
+int lg_hosted_detach(LGKernel *k,int32_t slot){return k&&k->hosted&&slot>=0&&slot<LG_HOSTED_SLOTS?grilla::hosted::detach(k->hosted,slot):0;}
+int lg_hosted_released(LGKernel *k,int32_t slot){
+    if(!k||slot<0||slot>=LG_HOSTED_SLOTS)return 0;
+    return k->hosted?grilla::hosted::released(k->hosted,slot):1;
+}
+int lg_hosted_compensation(LGKernel *k){return k&&k->hosted?grilla::hosted::compensation(k->hosted):0;}
+int lg_hosted_stats(LGKernel *k,int32_t slot,LGHostedStats *stats){
+    if(!stats)return 0;
+    *stats=LGHostedStats{};
+    return k&&k->hosted&&slot>=0&&slot<LG_HOSTED_SLOTS?grilla::hosted::stats(k->hosted,slot,stats):0;
+}
+// Step 0: exactly 1 is the classic tempo; group A adopts other ratios (0.998…1.002) with a re-base at the next block.
+int lg_tempo_trim(LGKernel *k,double ratio){return k&&ratio==1.0?1:0;}
+int lg_transport_sample(LGKernel *k,LGTransportSample *sample){
+    if(!k||!sample)return 0;
+    for(int attempt=0;attempt<64;attempt++){
+        const uint32_t before=k->transportSequence.load(std::memory_order_acquire);
+        if(before&1u)continue;
+        LGTransportSample value{k->transportHost.load(std::memory_order_relaxed),k->transportTick.load(std::memory_order_relaxed),k->transportPlaying.load(std::memory_order_relaxed)};
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if(k->transportSequence.load(std::memory_order_relaxed)==before){*sample=value;return 1;}
+    }
+    return 0;
+}
+
+// MARK: - 61 · Mastering 2.0 (GrillaMaster2.h; group M owns the stage in Master2.cpp)
+
+int lg_master2(LGKernel *k,const LGMaster2 *settings){
+    if(!k||!settings)return 0;
+    if(!k->master2)return settings->enabled==0?1:0;   // nothing to turn off
+    return grilla::master2::set(k->master2,settings);
+}
+int lg_master2_bypass(LGKernel *k,int bypass,float matchGainDB){
+    if(!k||(bypass!=0&&bypass!=1)||!std::isfinite(matchGainDB))return 0;
+    return k->master2?grilla::master2::bypass(k->master2,bypass,matchGainDB):0;
+}
+int lg_master_latency(LGKernel *k){return k?lg_limiter_latency(k)+(k->master2?grilla::master2::latency(k->master2):0):0;}
+int lg_master2_meter(LGKernel *k,LGMaster2Meter *meter){
+    if(!k||!meter)return 0;
+    if(!k->master2){*meter=LGMaster2Meter{};return 1;}
+    return grilla::master2::meter(k->master2,meter);
 }

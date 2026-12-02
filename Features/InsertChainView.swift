@@ -10,15 +10,8 @@ import MusicDomain
 // loudness-matched A/B. Everything applies at once, one undo a touch; there is no bottom bar and no
 // lime action. Processing never changes the recording.
 
-/// 60 · Group G's vocoder and talkbox (Voice 2.0) take the grid's last row. G's domain lives on
-/// `AudioTrack.vocoder`; at integration G sets `isOn` and `apply` (one line each). Until then the
-/// two tiles are shown but disabled.
-@MainActor enum VocoderTiles {
-    enum Kind: CaseIterable { case vocoder, talkbox }
-    static var isOn: (AudioTrack, Kind) -> Bool = { _, _ in false }
-    /// Turns `kind` on for the track (nil: off), as one undoable edit.
-    static var apply: ((Session, UUID, Kind?) -> Void)?
-}
+/// 60 · Group G's vocoder and talkbox (Voice 2.0) take the grid's last row (`VocoderPresetTiles`, in this
+/// grid's tile style) and the chain's fifth link (`VocoderSlot`). They set `AudioTrack.vocoder`, not the chain.
 
 /// 60 · What the inspector and the track card say about a track's processing.
 enum ChainEditing {
@@ -134,16 +127,15 @@ struct InsertChainView: View {
 
     private var presetSection: some View {
         SwiftUI.Section {
-            Button { edit { ChainEditing.apply(nil, to: &$0) } } label: {
+            Button { edit { track in ChainEditing.apply(nil, to: &track); track.vocoder = nil } } label: {
                 Text(VocalCopy.text("No processing")).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
             }
             .buttonStyle(StudioQuietButtonStyle())
-            .accessibilityAddTraits(chain == nil ? .isSelected : [])
+            .accessibilityAddTraits(chain == nil && track?.vocoder == nil ? .isSelected : [])
             .accessibilityIdentifier("fx.preset.none")
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(ChainEditing.presets, id: \.id) { item in presetTile(item.preset, id: item.id, art: item.art, line: item.line) }
-                vocoderTile(.vocoder)
-                vocoderTile(.talkbox)
+                VocoderPresetTiles(session: session, trackID: trackID)
             }
             if let chain, let preset = chain.preset, ChainEditing.edited(chain) {
                 HStack {
@@ -168,17 +160,6 @@ struct InsertChainView: View {
         }
         .holdToPreview(suppressTap: $held, start: { audition(preset) }, stop: { session.endHarmonyPreview() })
         .accessibilityIdentifier("fx.preset.\(id)")
-    }
-
-    private func vocoderTile(_ kind: VocoderTiles.Kind) -> some View {
-        let on = track.map { VocoderTiles.isOn($0, kind) } ?? false
-        let isVocoder = kind == .vocoder
-        return PresetTile(asset: isVocoder ? "preset-vocoder" : "preset-talkbox", title: VocalCopy.text(isVocoder ? "Vocoder" : "Talkbox"),
-                          line: VocalCopy.text(isVocoder ? "Sings your chords" : "A synth that talks"), selected: on) {
-            VocoderTiles.apply?(session, trackID, on ? nil : kind)
-        }
-        .disabled(VocoderTiles.apply == nil)
-        .accessibilityIdentifier(isVocoder ? "fx.preset.vocoder" : "fx.preset.talkbox")
     }
 
     /// Four bars of this track alone, with `preset`, while a tile is held.
@@ -216,6 +197,7 @@ struct InsertChainView: View {
                          power: { setCompressor(chain?.compressor == nil) }) { compressorKnob }
             ChainSlotRow(id: "saturation", title: VocalCopy.text("Saturation"), summary: VocalCopy.text("Warmth and density"), on: (chain?.saturation ?? 0) > 0, open: binding("saturation"),
                          power: { setSaturation((chain?.saturation ?? 0) == 0) }) { saturationKnob }
+            VocoderSlot(session: session, trackID: trackID)
         } header: {
             SmallHeading(verbatim: VocalCopy.text("Chain"))
         }

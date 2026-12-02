@@ -3,10 +3,15 @@ import Foundation
 public let ppq = 960
 public let barTicks = 3840
 public let masterBus = 8
-/// I38 · longest song (bars) and most sections; the kernel shares the tick limit.
-public let maximumSongBars = 128
+/// I38 · longest song (bars) and most sections; the kernel shares the tick limit (`SongTickLimit`).
+/// 61 (manager decision): 256 bars, so most imported songs fit without taking a range.
+public let maximumSongBars = 256
 public let maximumSections = 16
 public let songTickLimit = maximumSongBars * barTicks
+/// 61 · The limit of builds 38–60. A song longer than this is schema 18 (`Project.uses61`), so a build-60 app
+/// refuses it safely ("made with a newer version") instead of failing its 128-bar validation.
+public let classicMaximumSongBars = 128
+public let classicSongTickLimit = classicMaximumSongBars * barTicks
 public enum TrackRole: String, Codable, CaseIterable, Sendable { case harmony, drums, bass, melody
     public var instrument:Int {switch self{case .harmony:0;case .drums:1;case .bass:2;case .melody:3}}
 }
@@ -332,6 +337,12 @@ public struct Track: Codable, Equatable, Identifiable, Sendable {
     /// 60 · Voice 2.0 (group G): on a melody track, the guide voice sings the syllables (our formant synth)
     /// instead of the "oo" choir. Nil = as before; an absent key.
     public var guideVoice: GuideVoiceSettings?
+    /// 61 · A live AUv3 instrument plays this track (kind `.instrument`, state ≤ 2 MB; group U). The track keeps
+    /// its notes, and `studioSound`/`synth` stay its stand-in sound. Nil = the built-in sound; makes the song 18.
+    public var instrumentPlugin: PluginReference?
+    /// 61 · "Keep the plugin's sound in the song": the rendered audio and the stamp it was rendered from (group U).
+    /// Nil = not frozen; makes the song 18.
+    public var pluginFreeze: FrozenSound?
     public init(role: TrackRole) { self.role = role }
     public func isPadMuted(_ pad: Int) -> Bool { mutedPads?.contains(pad) == true }
 }
@@ -401,6 +412,9 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     public var feel:FeelLevel?
     /// 58: one room, glue and the limiter for the whole mix. Nil = off, as before.
     public var studioMix:StudioMix?
+    /// 61 · Mastering 2.0 (group M): target, glue, width, character and the measured make-up gain. Nil = the
+    /// classic master (58 glue, master gain, limiter); makes the song schema 18.
+    public var mastering:Mastering?
     /// Legacy register for implicit root bass. To change it in an existing project,
     /// use MusicalEditing.setBassRegister: explicit rootBassPitch values are absolute
     /// and must be shifted atomically as well; raw field assignment does not do that.
@@ -454,6 +468,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
             if let muted=track.mutedPads,track.role != .drums || Set(muted).count != muted.count || !muted.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}
             if let own=track.studioKitOwnPads,track.role != .drums || Set(own).count != own.count || !own.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}
             if track.guideVoice != nil,track.role != .melody{throw MusicError.invalidProject}}
+        try PluginInstrumentEditing.validate(self)
+        try mastering?.validate()
         guard sections.allSatisfy({$0.color.map{(0...3).contains($0)} ?? true}),sections.allSatisfy({$0.filterSweep?.isValid ?? true}) else{throw MusicError.invalidProject}
         try midi?.validate(self)
         try masterEQ?.validate()
@@ -580,6 +596,11 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
 public enum MusicError: Error, LocalizedError {
     case invalidChord, invalidProject, unsupportedSchema, limit, tooDense, trackLimit, assetLimit, revisionLimit
     public var errorDescription: String? {
+        // 61: the 256-bar limit is worded in the Stems table (the 38 key named 128 bars; Localizable.strings is frozen).
+        if case .limit = self {
+            let text = "A song can contain up to 16 sections and 256 bars. Remove or shorten a section first."
+            return NSLocalizedString(text, tableName: "Stems", bundle: .main, value: text, comment: "Project validation")
+        }
         let key = switch self {
         case .invalidChord: "Unrecognized chord. Choose a chord from the list."
         case .unsupportedSchema: "This project was made with a newer version. The original has been preserved."
@@ -691,6 +712,9 @@ public enum ProjectDocument {
         guard (1...Project.newestSchemaVersion).contains(p.schemaVersion)else{throw MusicError.unsupportedSchema}
         // Schemas through 10 only knew the two original renderer versions.
         // New palettes require 11 so an older app rejects the document safely.
+        // 61: schema 18 marks songs with stems, plug-in instruments, mastering 2.0 or more than 128 bars; without
+        // them the song is 17, 16 or the current schema (the 60 rule below).
+        if p.schemaVersion==Project.build61SchemaVersion,!p.uses61{p.schemaVersion=p.usesAudio2 ? Project.audio2SchemaVersion:p.hasAudioTracks ? Project.audioSchemaVersion:Project.currentSchemaVersion}
         // 60: schema 17 marks songs with audio 2.0; without it the song is 16 or the current schema.
         if p.schemaVersion==Project.audio2SchemaVersion,!p.usesAudio2{p.schemaVersion=p.hasAudioTracks ? Project.audioSchemaVersion:Project.currentSchemaVersion}
         // 54: schema 16 marks songs with audio tracks; without them the song is the current schema.

@@ -18,7 +18,18 @@ assert source['ITSAppUsesNonExemptEncryption'] is False
 assert source['UIApplicationSceneManifest']['UIApplicationSupportsMultipleScenes'] is False
 # 59: 'processing' lets a downloaded sound pack finish installing (decoding) in a BGProcessingTask.
 assert source['UIBackgroundModes']==['audio','processing']
-assert source['BGTaskSchedulerPermittedIdentifiers']==['com.alexgazin.LaGrilla.pack-install']
+# 61: stems separate in a BGContinuedProcessingTask (iOS 26), one identifier per job under this wildcard.
+assert source['BGTaskSchedulerPermittedIdentifiers']==['com.alexgazin.LaGrilla.pack-install','com.alexgazin.LaGrilla.stems.*']
+# 61 · The room nearby: Bonjour through NWBrowser/NWListener (no multicast entitlement), the local network asked only
+# after the room's own explainer, and its own encryption with CryptoKit (ITSAppUsesNonExemptEncryption stays false,
+# manager decision D7). Audio and video files open as "Alternate", so La Grilla appears in Share and Open in.
+assert source['NSBonjourServices']==['_lagrilla-room._tcp'] and 'internet' in source['NSLocalNetworkUsageDescription']
+for strings in sorted((ROOT/'Resources').glob('*.lproj/InfoPlist.strings')):
+ assert 'NSLocalNetworkUsageDescription' in strings.read_text(),f'{strings.relative_to(ROOT)} needs the local network text'
+documents={tuple(x['LSItemContentTypes']):x.get('LSHandlerRank') for x in source['CFBundleDocumentTypes']}
+assert documents.get(('public.audio',))=='Alternate' and documents.get(('public.movie',))=='Alternate',documents
+assert 'UIRequiresFullScreen' not in source,'iPadOS 26 resizes windows freely; UIRequiresFullScreen is deprecated'
+assert len(source['UISupportedInterfaceOrientations~ipad'])==4
 # 59: packs come from our own HTTPS server (no ATS exception). The URL lives in project.yml, the
 # generator writes it into the project, Info.plist reads the build setting and the domain's fallback
 # matches. Apple-hosted packs stay off (GRILLA_ASSET_PACKS = NO): no Background Assets keys, no App
@@ -64,6 +75,9 @@ assert f'defaultBaseURL = "{pack_url}"' in (ROOT/'Packages/MusicDomain/Sources/M
 minimum='26.0'
 assert re.findall(r"iOS: '([^']+)'",project)==[minimum] and re.findall(r"IPHONEOS_DEPLOYMENT_TARGET: '([^']+)'",project)==[minimum],'project.yml deployment target drift'
 assert re.findall(r"'IPHONEOS_DEPLOYMENT_TARGET':'([^']+)'",generator)==[minimum],'generate_project.py deployment target drift'
+# 61: iPhone and iPad (TARGETED_DEVICE_FAMILY 1,2) in the spec, the generator and the generated project.
+assert re.findall(r"TARGETED_DEVICE_FAMILY: '([^']+)'",project)==['1,2'] and "'TARGETED_DEVICE_FAMILY':'1,2'" in generator,'device family drift'
+assert set(re.findall(r'"TARGETED_DEVICE_FAMILY" = "([^"]+)"',pbx))=={'1,2'},'Regenerate LaGrilla.xcodeproj: device family drift'
 assert set(re.findall(r'"IPHONEOS_DEPLOYMENT_TARGET" = "([^"]+)"',pbx))=={minimum},'Regenerate LaGrilla.xcodeproj: deployment target drift'
 assert re.search(r'\.iOS\((?:"26\.0"|\.v26)\)',(ROOT/'Packages/MusicDomain/Package.swift').read_text()),'MusicDomain package platform drift'
 limits={'name':30,'subtitle':30,'keywords':100,'promotional_text':170,'description':4000,'release_notes':4000}

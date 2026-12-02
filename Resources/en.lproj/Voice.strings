@@ -184,3 +184,10 @@
 "Wake word (noisy places)" = "Wake word (noisy places)";
 "Say your word three times, the way you will say it." = "Say your word three times, the way you will say it.";
 "%1$@ of %2$@" = "%1$@ of %2$@";
+
+/* 60 integration: the speech gate decision (BUILD60 §3) and wired-only hands-free */
+"paused: Bluetooth" = "paused: Bluetooth";
+"Hands-free needs wired headphones: over Bluetooth the iPhone may switch them to call mode and the song sounds worse. For now, press and speak." = "Hands-free needs wired headphones: over Bluetooth the iPhone may switch them to call mode and the song sounds worse. For now, press and speak.";
+"Recommended for Russian dictation" = "Recommended for Russian dictation";
+"Check the words: Russian dictation is still learning" = "Check the words: Russian dictation is still learning";
+"%@: the chords now follow your melody (chosen on this iPhone)." = "%@: the chords now follow your melody (chosen on this iPhone).";

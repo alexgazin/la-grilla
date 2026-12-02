@@ -41,7 +41,8 @@ struct Build60ContractTests {
             #expect(!project.usesAudio2 && project.requiredSchemaVersion == (project.hasAudioTracks ? 16 : 15))
             #expect(try ProjectDocument.decode(try JSONEncoder().encode(project)) == project)
         }
-        #expect(Project.newestSchemaVersion == 17 && Project.audio2SchemaVersion == 17 && Project.audioSchemaVersion == 16)
+        // 61: the newest schema is 18 (stems, plug-in instruments, mastering, past 128 bars); 17 and 16 keep their meaning.
+        #expect(Project.newestSchemaVersion == 18 && Project.audio2SchemaVersion == 17 && Project.audioSchemaVersion == 16)
     }
 
     @Test func everyAudio2FieldMakesTheSongSchema17() throws {
@@ -86,8 +87,10 @@ struct Build60ContractTests {
         #expect(try ProjectDocument.decode(JSONEncoder().encode(labelled)).schemaVersion == 16)
         var empty = Project.demo(); empty.schemaVersion = 17
         #expect(try ProjectDocument.decode(JSONEncoder().encode(empty)).schemaVersion == 15)
-        // A newer schema is still refused.
-        var future = base; future.schemaVersion = 18
+        // 61: a file that says 18 without a 61 feature opens as 16 too; a newer schema is still refused.
+        var eighteen = base; eighteen.schemaVersion = 18
+        #expect(try ProjectDocument.decode(JSONEncoder().encode(eighteen)).schemaVersion == 16)
+        var future = base; future.schemaVersion = 19
         #expect(throws: MusicError.self) { try ProjectDocument.decode(JSONEncoder().encode(future)) }
     }
 
@@ -261,6 +264,15 @@ struct Build60ContractTests {
         let stretchLicence = try text(third.appendingPathComponent("signalsmith/LICENSE.txt"))
         let linearLicence = try text(third.appendingPathComponent("signalsmith/signalsmith-linear/LICENSE.txt"))
         #expect(stretch.contains("\nSignalsmith Stretch\n") && stretch.contains(stretchLicence) && stretch.contains(linearLicence))
+    }
+
+    /// 60 integration: speech recognition's notice (whisper.cpp and ggml, the Whisper weights, CMUdict) opens on the same page.
+    @Test func theSpeechNoticeShipsInTheApp() throws {
+        let root = SoundRealismCompatibilityTests.repository
+        let speech = try String(contentsOf: root.appendingPathComponent("Resources/Acknowledgements/SpeechRecognition-NOTICE.txt"), encoding: .utf8)
+        #expect(speech.contains("\nwhisper.cpp and ggml\n") && speech.contains("OpenAI Whisper") && speech.contains("MIT License"))
+        let page = try String(contentsOf: root.appendingPathComponent("Features/ThirdPartyNotices.swift"), encoding: .utf8)
+        #expect(page.contains("notice(\"SpeechRecognition-NOTICE\", heading: \"whisper.cpp and ggml\""))
     }
 }
 

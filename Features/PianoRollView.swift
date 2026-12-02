@@ -181,6 +181,8 @@ struct PianoRollView: View {
         if let sourceRecord{Button("Original voice",systemImage:"waveform"){pendingOriginal=sourceRecord;showTrackActions=false}.accessibilityIdentifier("notes.track.source")}
         if let track {
             if dynamicType.isAccessibilitySize {TrackSoundButton(session:session,trackID:track.id)}
+            // 60 · G (Voice 2.0): the guide singer sings this melody's words instead of "oo" (design §21.4).
+            if track.role == .melody {GuideVoiceToggle(session:session,trackID:track.id,identifier:"notes.track.guide-voice")}
             // U30 menu: melody track — Rename · Duplicate · … · Delete (last, red).
             Button("Rename track",systemImage:"pencil"){pendingTrackRename=true;showTrackActions=false}.accessibilityIdentifier("notes.track.rename")
             Button("Duplicate track",systemImage:"plus.square.on.square"){session.duplicateMelody(track.id);showTrackActions=false}.disabled(session.project.tracks.count>=8).accessibilityIdentifier("notes.track.duplicate")

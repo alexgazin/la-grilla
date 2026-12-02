@@ -28,7 +28,7 @@ for key,value in catalogs['ru'].items():
     assert placeholder.findall(key)==placeholder.findall(value),f'Changed formatting: {key}'
 # 60 · Feature tables (Localizable.strings is frozen): each one has RU and EN with the same keys, no
 # duplicates, and Russian keeps every format of its key. Their keys are checked against code by each group's tests.
-for table in ('Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops'):
+for table in ('Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops','Stems','Room','Plugins','Tablet','Master'):
     paths={language:root/f'Resources/{language}.lproj/{table}.strings' for language in ('en','ru')}
     if not any(path.exists() for path in paths.values()):continue
     assert all(path.exists() for path in paths.values()),f'{table}.strings needs both RU and EN'
@@ -124,7 +124,8 @@ def localized_expressions(source,ui_source=True):
                 assert not expressions or not needs_translation(parts),'Runtime String interpolation loses localization metadata; use a direct localized literal: '+key
             yield key
 missing=set()
-ui_paths=list((root/'App').glob('*.swift'))+list((root/'Features').glob('*.swift'))
+# 61: the iPad shell (App/Tablet) is UI code too.
+ui_paths=list((root/'App').glob('*.swift'))+list((root/'App/Tablet').glob('*.swift'))+list((root/'Features').glob('*.swift'))
 runtime_paths=list((root/'AudioRuntime').glob('*.swift'))+list((root/'Packages/MusicDomain/Sources/MusicDomain').glob('*.swift'))
 for path in ui_paths+runtime_paths:
     source=path.read_text()

@@ -1,0 +1,67 @@
+/* 61 · Планшет: La Grilla на iPad — строка меню и сочетания клавиш, игра с клавиатуры, боковая панель
+   (BUILD61_DESIGN §4, строка iPad из §6). Таблица группы I.
+   Ключи — английский текст (Localizable.strings заморожен с 60). Команды, которые уже есть в приложении, остаются
+   ключами Localizable; здесь названия меню и новые подписи. */
+
+/* §4.7 Menus */
+"File" = "Файл";
+"Edit" = "Правка";
+"Song" = "Песня";
+"Track" = "Дорожка";
+"Transport" = "Транспорт";
+"View" = "Вид";
+"Room" = "Комната";
+"Help" = "Справка";
+
+/* §4.7 File */
+"New song" = "Новая песня";
+"Projects" = "Проекты";
+"Any song (stems)" = "Любая песня (стемы)";
+"Export…" = "Экспорт…";
+
+/* §4.7 Edit */
+"Undo the last change" = "Отменить последнее изменение";
+"Redo" = "Повторить";
+"Repeat the last action" = "Повторить действие";
+"Copy bars" = "Копировать такты";
+"Paste bars" = "Вставить такты";
+"Duplicate" = "Дублировать";
+"Delete clip" = "Удалить клип";
+
+/* §4.7 Song and Track */
+"Commands…" = "Команды…";
+"Tempo…" = "Темп…";
+"Mastering…" = "Мастеринг…";
+"Mute selected" = "Заглушить выбранную";
+"Solo selected" = "Соло выбранной";
+"Track sound…" = "Звук дорожки…";
+
+/* §4.7 Transport */
+"Play or stop" = "Играть или остановить";
+"Start a drum take" = "Начать запись ударных";
+"Loop on or off" = "Петля вкл/выкл";
+"Back to start" = "К началу";
+"Bar back" = "Такт назад";
+"Bar forward" = "Такт вперёд";
+
+/* §4.7 View, Room, Help */
+"Grid" = "Grid";
+"Jam" = "Jam";
+"Mixer" = "Mixer";
+"Inspector" = "Боковая панель";
+"Zoom in" = "Крупнее";
+"Zoom out" = "Мельче";
+"Focus the section" = "Фокус на части";
+"Room panel" = "Панель комнаты";
+"Karaoke" = "Караоке";
+"Practice" = "Практика";
+"How it all works" = "Как всё устроено";
+"Saves on its own" = "Сохраняется само";
+
+/* §4.4, §4.7 Playing from the keyboard; §4.6 the inspector */
+"Play from the keyboard" = "Играть с клавиатуры";
+"Close the panel" = "Закрыть панель";
+
+/* §6 What's New 61 (iPad row) */
+"La Grilla on iPad" = "La Grilla на iPad";
+"A bigger grid, side panels, keyboard and trackpad." = "Большая сетка, панели сбоку, клавиатура и трекпад.";

@@ -45,7 +45,9 @@ void lg_stems_close(LGStemsModel *m);                                   // after
 // A job over frames44k frames (≥ 1) of the source. mean and std are those of the mono mix
 // (L + R) / 2 over the whole stretch, std unbiased (n − 1), as demucs' separate.py: the job feeds
 // the model (x − mean) / std and returns stems × std + mean. std ≤ 0 or not finite counts as 1.
-// o may be NULL (defaults). NULL on bad arguments or when memory runs out.
+// o may be NULL (defaults). NULL on bad arguments or when memory runs out. The worker threads start here
+// and take the creating thread's QoS on Apple platforms (create the job on a userInitiated thread in the
+// foreground, a utility one in the background; save and restore to change it, or the thread count).
 LGStemsJob *lg_stems_job_create(LGStemsModel *m, int64_t frames44k, float mean, float std, const LGStemsOptions *o);
 int lg_stems_job_segments(const LGStemsJob *j);
 // First input frame of segment `index`: index × stride, or earlier for the last segment when it is
@@ -66,9 +68,9 @@ int64_t lg_stems_job_flush(LGStemsJob *j, float *out, int64_t capacity, int64_t 
 // Checkpoint after a segment (≈ 3 MB: the overlap tail, its weights and the position), written to
 // path + ".partial", synced and renamed over path. 1 on success.
 int lg_stems_job_save(const LGStemsJob *j, const char *path);
-// A job continued from a checkpoint of the same model (its sha256 is checked). o may differ from the
-// saved options except for overlap (another thread count gives the same output). NULL when the file
-// is missing, damaged, from another model or another overlap.
+// A job continued from a checkpoint of the same model (its sha256 is checked). o may differ from the saved
+// options (another thread count gives the same output); the saved overlap is kept whatever o says. NULL
+// when the file is missing, damaged or from another model.
 LGStemsJob *lg_stems_job_restore(LGStemsModel *m, const char *path, const LGStemsOptions *o);
 // peakBytes: the job's peak working memory (arena, weight scratch, overlap tail, buffers), not the
 // mapped weights. lastSegmentSeconds: wall time of the last lg_stems_job_run.

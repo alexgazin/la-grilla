@@ -18,10 +18,15 @@ struct HandsFreeIndicator: View {
     private func glyph(_ listener: HandsFreeListener) -> some View {
         let symbol = switch listener.status {
         case .hearing: "waveform"
-        case .pausedNoHeadphones: "mic.slash"
+        case .pausedNoHeadphones, .pausedBluetooth: "mic.slash"
         default: "ear"
         }
-        let value = listener.status == .pausedNoHeadphones ? "paused: no headphones" : listener.status == .hearing ? "hearing speech" : "listening"
+        let value = switch listener.status {
+        case .pausedNoHeadphones: "paused: no headphones"
+        case .pausedBluetooth: "paused: Bluetooth"
+        case .hearing: "hearing speech"
+        default: "listening"
+        }
         return Image(systemName: symbol)
             .font(.system(size: 13, weight: .semibold))
             .foregroundStyle(listener.flash && !reduceMotion ? Color.mint : Color.muted)
@@ -41,7 +46,13 @@ struct HandsFreeNotices: View {
 
     var body: some View {
         if let listener = session.speech.handsFree {
-            if listener.showHeadphones {
+            if listener.showBluetooth {
+                // 60 integration: hands-free is wired-only (manager decision, BUILD60 §3); push-to-talk still works.
+                LuzNotice(kind: .info, symbol: "headphones",
+                          text: LocalizedStringKey(NSLocalizedString("Hands-free needs wired headphones: over Bluetooth the iPhone may switch them to call mode and the song sounds worse. For now, press and speak.", tableName: "Voice", comment: "")))
+                    .accessibilityIdentifier("speech.hands-free.bluetooth")
+                    .onTapGesture { listener.showBluetooth = false }
+            } else if listener.showHeadphones {
                 LuzNotice(kind: .info, symbol: "headphones",
                           text: LocalizedStringKey(NSLocalizedString("Hands-free listens only with headphones; otherwise the mic hears the song. For now, press and speak.", tableName: "Voice", comment: "")))
                     .accessibilityIdentifier("speech.hands-free.headphones")
