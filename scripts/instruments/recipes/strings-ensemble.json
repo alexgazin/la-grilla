@@ -1,0 +1,89 @@
+{
+ "id": "strings-ensemble",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "standard",
+ "names": {
+  "en": "String ensemble",
+  "ru": "Струнный ансамбль"
+ },
+ "tags": {
+  "en": [
+   "strings",
+   "ensemble",
+   "orchestra",
+   "section",
+   "pad"
+  ],
+  "ru": [
+   "струнные",
+   "оркестр"
+  ]
+ },
+ "genres": [
+  "pop",
+  "rnb",
+  "world"
+ ],
+ "gmProgram": 48,
+ "range": [
+  36,
+  89
+ ],
+ "comfortable": [
+  43,
+  89
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.4
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P07",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Cello Section/susvib",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 0,
+   "maxPitch": 54
+  },
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Viola Section/susvib",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 55,
+   "maxPitch": 64
+  },
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Violin Section/susVib",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 65,
+   "maxPitch": 127
+  }
+ ],
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.6
+ },
+ "minLoop": 0.4,
+ "attack": 0.3
+}

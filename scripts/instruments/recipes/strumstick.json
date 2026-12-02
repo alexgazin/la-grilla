@@ -1,0 +1,67 @@
+{
+ "id": "strumstick",
+ "kind": "melodic",
+ "family": "plucked",
+ "tier": "standard",
+ "names": {
+  "en": "Strumstick",
+  "ru": "Страмстик"
+ },
+ "tags": {
+  "en": [
+   "strumstick",
+   "dulcimer",
+   "folk",
+   "plucked"
+  ],
+  "ru": [
+   "страмстик",
+   "дульцимер",
+   "фолк"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "acoustic"
+ ],
+ "gmProgram": 25,
+ "range": [
+  50,
+  81
+ ],
+ "comfortable": [
+  50,
+  79
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P11",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Chordophones/Composite Chordophones/Strumstick/Finger",
+  "include": "\\.wav$",
+  "pattern": "_Main_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "rr": 1,
+  "seconds": [
+   1.8,
+   1.2
+  ]
+ }
+}

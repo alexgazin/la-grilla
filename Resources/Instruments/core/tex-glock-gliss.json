@@ -1,0 +1,124 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "tex-glock-gliss",
+ "kind": "texture",
+ "tier": "percussion",
+ "file": "tex-glock-gliss.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 219392,
+ "bytes": 77809,
+ "sha256": "42a92752189292c17b62188c129a589907e3466607b249092363d278d2495c85",
+ "pcmSha256": "2adbe150113650496552cb59fc26b679d1d26d8031c34ff99b5888f559f20e59",
+ "flags": 3,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": 10.1,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   62
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -30.09,
+    "lufs": -43.71,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -30.2,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -18.54,
+    "lufs": -33.0,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -35.3,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -25.94,
+    "lufs": -39.5,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -35.1,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   }
+  ],
+  "worstErrorDB": -30.2,
+  "medianSemitoneOffset": null,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 60,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 70400,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Miscellania Raw/Misc 2/glock_glisses/glock_fx_down_chromatic_fast_01.wav",
+   "sourceSha256": "5b554b1db3eff1047c4e013e9dc30230a4399eb997436848b069ccca1fcaf156",
+   "collection": "vsco2ce"
+  },
+  {
+   "pitch": 62,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 74496,
+   "frames": 70400,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Miscellania Raw/Misc 2/glock_glisses/glock_fx_up_chromatic_fast_01.wav",
+   "sourceSha256": "6b6cb6ee0fc804fa69f49a848098056ba9b8488b75d890aaa684f46a34f1023d",
+   "collection": "vsco2ce"
+  },
+  {
+   "pitch": 64,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 146944,
+   "frames": 70400,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Miscellania Raw/Misc 2/glock_glisses/glock_fx_up_chromatic_med_01.wav",
+   "sourceSha256": "36b7c91663eabc6593222dcc960e7e6bd08e5846001555295181bbbeafd17be4",
+   "collection": "vsco2ce"
+  }
+ ]
+}

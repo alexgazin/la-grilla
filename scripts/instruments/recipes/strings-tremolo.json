@@ -1,0 +1,88 @@
+{
+ "id": "strings-tremolo",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "looped",
+ "names": {
+  "en": "Tremolo strings",
+  "ru": "Струнные тремоло"
+ },
+ "tags": {
+  "en": [
+   "strings",
+   "tremolo",
+   "trem",
+   "tension"
+  ],
+  "ru": [
+   "струнные",
+   "оркестр"
+  ]
+ },
+ "genres": [
+  "pop",
+  "rnb",
+  "world"
+ ],
+ "gmProgram": 44,
+ "range": [
+  36,
+  90
+ ],
+ "comfortable": [
+  43,
+  90
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.4
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P07",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Cello Section/trem",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 0,
+   "maxPitch": 54
+  },
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Viola Section/trem",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 55,
+   "maxPitch": 64
+  },
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Strings/Violin Section/Trem",
+   "include": "\\.wav$",
+   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 65,
+   "maxPitch": 127
+  }
+ ],
+ "core": {
+  "step": 5,
+  "layers": 2,
+  "seconds": 1.4
+ },
+ "minLoop": 0.4,
+ "attack": 0.3
+}

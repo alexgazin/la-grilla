@@ -1,0 +1,64 @@
+{
+ "id": "violas",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "looped",
+ "names": {
+  "en": "Violas",
+  "ru": "Альты"
+ },
+ "tags": {
+  "en": [
+   "viola",
+   "violas",
+   "strings",
+   "section"
+  ],
+  "ru": [
+   "струнные",
+   "оркестр"
+  ]
+ },
+ "genres": [
+  "pop",
+  "rnb",
+  "world"
+ ],
+ "gmProgram": 41,
+ "range": [
+  48,
+  88
+ ],
+ "comfortable": [
+  48,
+  81
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.4
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P07",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Strings/Viola Section/susvib",
+  "include": "\\.wav$",
+  "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.5
+ },
+ "minLoop": 0.4,
+ "attack": 0.3
+}

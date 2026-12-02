@@ -1,0 +1,108 @@
+name: Instruments — full sound packs
+# Build 59. Manual only. Fetches the pinned CC0 collections (scripts/instruments/sources.json),
+# builds the full packs pack by pack on a small runner disk (sources are deleted once no later pack
+# needs them) and uploads every pack and packs.json as workflow artifacts. Uploading to the pack
+# server happens only with `publish: true` (default false), through scripts/instruments/upload_packs.py
+# and the repository secrets LA_GRILLA_PACKS_URL / LA_GRILLA_PACKS_ADMIN_PASSWORD. Nothing else is
+# published anywhere.
+on:
+  workflow_dispatch:
+    inputs:
+      packs:
+        description: "Pack codes or ids, space separated (empty = all, P01…P20)"
+        required: false
+        default: ""
+      rebuild_core:
+        description: "Also rebuild the core banks and check they are byte-identical to the committed ones"
+        type: boolean
+        default: false
+      publish:
+        description: "Upload the packs and packs.json to the pack server (needs the two secrets)"
+        type: boolean
+        default: false
+      apple_asset_packs:
+        description: "Run the macOS ba-package hook (group P's scripts/instruments/stage_aar.sh)"
+        type: boolean
+        default: false
+concurrency:
+  group: instruments-${{ github.ref }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  LG_SOUND_SOURCES: ${{ github.workspace }}/../sound-sources
+  LG_SOUND_PACKS: ${{ github.workspace }}/../sound-packs
+jobs:
+  packs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools (ffmpeg is the only external audio tool; its version is recorded in every table)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg
+          ffmpeg -version | head -1
+          df -h "$GITHUB_WORKSPACE"
+      - name: Free disk for the sources
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h "$GITHUB_WORKSPACE"
+      - name: Contract test of the instrument metrics (kernel renders)
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -Werror -pthread -I Packages/MusicDomain/Sources/AudioDSP \
+            -I Packages/MusicDomain/Sources/AudioDSP/include Tests/instrument_contract_test.cpp \
+            Packages/MusicDomain/Sources/AudioDSP/GrillaKernel.cpp Packages/MusicDomain/Sources/AudioDSP/MIDIHub.cpp \
+            -o "$RUNNER_TEMP/instrument_contract"
+          "$RUNNER_TEMP/instrument_contract"
+      - name: Build the packs (fetch → pack → delete sources, one pack at a time)
+        env:
+          PACKS: ${{ inputs.packs }}
+        run: |
+          mkdir -p "$LG_SOUND_SOURCES" "$LG_SOUND_PACKS"
+          # shellcheck disable=SC2086
+          python3 scripts/instruments/build.py ci-packs $PACKS --delete-sources
+          ls -la "$LG_SOUND_PACKS"
+      - name: Read every pack like the installer (sha256 of the file, pack.json and each member)
+        run: python3 scripts/instruments/build.py check-packs
+      - name: Rebuild the core banks and compare (deterministic rebuild check)
+        if: ${{ inputs.rebuild_core }}
+        run: |
+          python3 scripts/instruments/build.py fetch
+          python3 scripts/instruments/build.py verify --rebuild all
+      - name: Upload packs as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sound-packs-${{ github.run_number }}
+          path: |
+            ${{ env.LG_SOUND_PACKS }}/*.tar
+            ${{ env.LG_SOUND_PACKS }}/packs.json
+          compression-level: 0
+          retention-days: 30
+      - name: Publish to the pack server (only with publish true)
+        if: ${{ inputs.publish }}
+        env:
+          LA_GRILLA_PACKS_URL: ${{ secrets.LA_GRILLA_PACKS_URL }}
+          LA_GRILLA_PACKS_ADMIN_PASSWORD: ${{ secrets.LA_GRILLA_PACKS_ADMIN_PASSWORD }}
+        run: python3 scripts/instruments/upload_packs.py --dir "$LG_SOUND_PACKS"
+
+  apple-asset-packs:
+    # Hook for group P: Apple-hosted Background Assets packs are archived with `xcrun ba-package` on
+    # macOS from the same pack folders. Off unless asked; skipped when the script is not there yet.
+    if: ${{ inputs.apple_asset_packs }}
+    needs: packs
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: sound-packs-${{ github.run_number }}
+          path: sound-packs
+      - name: Archive with ba-package (group P)
+        run: |
+          if [ -x scripts/instruments/stage_aar.sh ]; then
+            scripts/instruments/stage_aar.sh sound-packs
+          else
+            echo "scripts/instruments/stage_aar.sh is not in this build yet; nothing to archive."
+          fi

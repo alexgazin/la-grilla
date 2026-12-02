@@ -1,0 +1,66 @@
+{
+ "id": "trombone",
+ "kind": "melodic",
+ "family": "brass",
+ "tier": "looped",
+ "names": {
+  "en": "Trombone",
+  "ru": "Тромбон"
+ },
+ "tags": {
+  "en": [
+   "trombone",
+   "brass",
+   "slide"
+  ],
+  "ru": [
+   "медь",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "funk",
+  "world",
+  "rnb"
+ ],
+ "gmProgram": 57,
+ "range": [
+  34,
+  68
+ ],
+ "comfortable": [
+  40,
+  68
+ ],
+ "roles": [
+  "melody",
+  "harmony",
+  "bass"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.25
+ },
+ "fallback": "synth-synth-brass",
+ "pack": "P08",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Brass/Tenor Trombone/sus",
+  "include": "\\.wav$",
+  "pattern": "_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.4
+ },
+ "minLoop": 0.35,
+ "attack": 0.25,
+ "maxGap": 4
+}

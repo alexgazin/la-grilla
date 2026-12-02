@@ -1,0 +1,1545 @@
+{
+ "format": "LGPACKS",
+ "formatVersion": 1,
+ "baseURL": "https://packs-production-6306167c.up.railway.app/v1/",
+ "container": "tar",
+ "minAppBuild": 59,
+ "packs": [
+  {
+   "id": "steinway-full",
+   "code": "P01",
+   "version": 1,
+   "title": {
+    "en": "Concert grand",
+    "ru": "Концертный рояль"
+   },
+   "file": "steinway-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/steinway-full-v1.tar",
+   "bytes": 51179520,
+   "sha256": "a598a4962018d27e3d332e1125bcba183d6fb0cd102d70a8403bcfc102da257c",
+   "manifestSha256": "30fa265fa58db4ae072b85a17264698f098b778156b6f987521442d3a9c7a9d4",
+   "installBytes": 309720184,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "grand-steinway",
+     "layers": 3,
+     "roundRobin": 1,
+     "zones": 193,
+     "releaseZones": 67,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 309720184
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Versilian Community Sample Library, CC0 1.0"
+   ]
+  },
+  {
+   "id": "pianos-full",
+   "code": "P02",
+   "version": 1,
+   "title": {
+    "en": "Pianos",
+    "ru": "Пианино"
+   },
+   "file": "pianos-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/pianos-full-v1.tar",
+   "bytes": 183255040,
+   "sha256": "31a65ae88381ca25e444916c2a0752ff1155002e5cd845379d748c730e7e7afa",
+   "manifestSha256": "8666d1640d537b397ab2dcb0d32a14eab80e0f149b140b87bba3c63ba1981cbf",
+   "installBytes": 1088014620,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "piano-v2",
+     "layers": 4,
+     "roundRobin": 1,
+     "zones": 352,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 289263312
+    },
+    {
+     "id": "upright-piano",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 135,
+     "releaseZones": 45,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 250119572
+    },
+    {
+     "id": "honky-tonk",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 78,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 98887112
+    },
+    {
+     "id": "grand-kawai",
+     "layers": 4,
+     "roundRobin": 1,
+     "zones": 227,
+     "releaseZones": 83,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 329374528
+    },
+    {
+     "id": "upright-yamaha",
+     "layers": 3,
+     "roundRobin": 3,
+     "zones": 76,
+     "releaseZones": 5,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 120370096
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "FreePats Old Piano FB (honky-tonk), CC0 1.0",
+    "Meta Open Sound (Meta Platforms), CC0 1.0",
+    "Versilian Community Sample Library, CC0 1.0"
+   ]
+  },
+  {
+   "id": "keys-full",
+   "code": "P03",
+   "version": 1,
+   "title": {
+    "en": "Harpsichord, organs and reeds",
+    "ru": "Клавесин, органы и язычковые"
+   },
+   "file": "keys-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/keys-full-v1.tar",
+   "bytes": 67194880,
+   "sha256": "24a0286c0da527878274de7633dae8b33b98d7f854021bff9de8a66fc1cdbf2d",
+   "manifestSha256": "efea4506e162321c143cf21cdc6a02dadecdd3ccc068b155e7f5b7de157dd09a",
+   "installBytes": 382903676,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "harpsichord",
+     "layers": 1,
+     "roundRobin": 2,
+     "zones": 58,
+     "releaseZones": 28,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 58611796
+    },
+    {
+     "id": "organ-church",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 42,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 78562460
+    },
+    {
+     "id": "organ-drawbar",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 16,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 6501860
+    },
+    {
+     "id": "harmonica",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 28,
+     "releaseZones": 9,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 7786830
+    },
+    {
+     "id": "accordion",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 34,
+     "releaseZones": 17,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 6701892
+    },
+    {
+     "id": "harpsichord-flemish",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 56,
+     "releaseZones": 28,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 44089040
+    },
+    {
+     "id": "harpsichord-english",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 56,
+     "releaseZones": 28,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 35552336
+    },
+    {
+     "id": "harpsichord-italian",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 63,
+     "releaseZones": 31,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 58517972
+    },
+    {
+     "id": "organ-renaissance",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 27,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 33066200
+    },
+    {
+     "id": "fm-piano-tx81z",
+     "layers": 3,
+     "roundRobin": 1,
+     "zones": 60,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 38709022
+    },
+    {
+     "id": "clavisynth-tx81z",
+     "layers": 3,
+     "roundRobin": 1,
+     "zones": 51,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 14804268
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "FreePats Button Accordion HN, CC0 1.0",
+    "FreePats Drawbar Organ Emulation (setBfree render), CC0 1.0",
+    "Versilian Community Sample Library, CC0 1.0"
+   ]
+  },
+  {
+   "id": "acoustic-guitars-full",
+   "code": "P04",
+   "version": 1,
+   "title": {
+    "en": "Acoustic guitars",
+    "ru": "Акустические гитары"
+   },
+   "file": "acoustic-guitars-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/acoustic-guitars-full-v1.tar",
+   "bytes": 148162560,
+   "sha256": "254717e64da3c9b483714ecf02a9a980f1f57cc9461dbdc2233f52af78fd262f",
+   "manifestSha256": "bf400b35f8a3d3f1cd59a6e97b2387dbd50383ee6c7da204ca290fbcedb0f87a",
+   "installBytes": 869909156,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "steel-guitar",
+     "layers": 3,
+     "roundRobin": 6,
+     "zones": 513,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 378943970
+    },
+    {
+     "id": "nylon-guitar-v2",
+     "layers": 4,
+     "roundRobin": 16,
+     "zones": 958,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 490965186
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Meta Open Sound (Meta Platforms), CC0 1.0"
+   ]
+  },
+  {
+   "id": "electric-guitars-full",
+   "code": "P05",
+   "version": 1,
+   "title": {
+    "en": "Electric guitars",
+    "ru": "Электрогитары"
+   },
+   "file": "electric-guitars-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/electric-guitars-full-v1.tar",
+   "bytes": 159160320,
+   "sha256": "1f1270597c2318136b793f7de4de5eadc19b623f16d74bc931643952a8b905c1",
+   "manifestSha256": "698afc04e027992dd588d3d7445fbc17357e1296cbdb6f155fd1f1fc9f111ea3",
+   "installBytes": 917156158,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "electric-clean",
+     "layers": 4,
+     "roundRobin": 5,
+     "zones": 221,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 75472614
+    },
+    {
+     "id": "electric-muted",
+     "layers": 1,
+     "roundRobin": 4,
+     "zones": 188,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 9804950
+    },
+    {
+     "id": "electric-overdrive",
+     "layers": 2,
+     "roundRobin": 4,
+     "zones": 120,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 333195844
+    },
+    {
+     "id": "archtop-guitar",
+     "layers": 4,
+     "roundRobin": 4,
+     "zones": 272,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 131051500
+    },
+    {
+     "id": "hollowbody-guitar",
+     "layers": 3,
+     "roundRobin": 4,
+     "zones": 692,
+     "releaseZones": 188,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 218942246
+    },
+    {
+     "id": "electric-di",
+     "layers": 2,
+     "roundRobin": 4,
+     "zones": 120,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 148689004
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Black And Green Guitars by Karoryfer Samples, CC0 1.0",
+    "Emilyguitar by Karoryfer Samples, CC0 1.0",
+    "FreePats FSBS Electric Guitar Direct, CC0 1.0",
+    "FreePats FSBS Electric Guitar Distorted #1, CC0 1.0",
+    "Shinyguitar by Karoryfer Samples, CC0 1.0"
+   ]
+  },
+  {
+   "id": "basses-full",
+   "code": "P06",
+   "version": 1,
+   "title": {
+    "en": "Basses",
+    "ru": "Басы"
+   },
+   "file": "basses-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/basses-full-v1.tar",
+   "bytes": 80957440,
+   "sha256": "c7479ccac4cb6b7bbfc884dca9ee941f5629ca239c08a92d44002456a4cc43b0",
+   "manifestSha256": "e42e88ed87f9d5affdca945e51b1a34b82339db106895a27a330bfcfef86b685",
+   "installBytes": 441328762,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "bass-finger",
+     "layers": 4,
+     "roundRobin": 4,
+     "zones": 208,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 109991420
+    },
+    {
+     "id": "bass-flatwound",
+     "layers": 3,
+     "roundRobin": 4,
+     "zones": 192,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 85512286
+    },
+    {
+     "id": "bass-vintage",
+     "layers": 5,
+     "roundRobin": 3,
+     "zones": 255,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 141534868
+    },
+    {
+     "id": "upright-pizz",
+     "layers": 4,
+     "roundRobin": 4,
+     "zones": 208,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 67409372
+    },
+    {
+     "id": "upright-arco",
+     "layers": 3,
+     "roundRobin": 2,
+     "zones": 96,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 36880816
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Fashionbass by Karoryfer Samples, CC0 1.0",
+    "Growlybass by Karoryfer Samples, CC0 1.0",
+    "Meatbass by Karoryfer Samples, CC0 1.0",
+    "Swagbass by Karoryfer Samples, CC0 1.0"
+   ]
+  },
+  {
+   "id": "strings-full",
+   "code": "P07",
+   "version": 1,
+   "title": {
+    "en": "Strings",
+    "ru": "Струнные"
+   },
+   "file": "strings-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/strings-full-v1.tar",
+   "bytes": 72284160,
+   "sha256": "f70f629a997b279cdcbd822156db44b1b4a3aa49ac2b85050f57a4b6d2c407f2",
+   "manifestSha256": "d9222b872ea2acda8fe1728fa9407ef53ec4f5e1d0d8c6326198137aa378a2b7",
+   "installBytes": 409343966,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "violins",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 22,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 40000592
+    },
+    {
+     "id": "violas",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 26,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 43072192
+    },
+    {
+     "id": "cellos",
+     "layers": 2,
+     "roundRobin": 2,
+     "zones": 27,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 43661552
+    },
+    {
+     "id": "contrabass",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 26,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 40366128
+    },
+    {
+     "id": "strings-ensemble",
+     "layers": 2,
+     "roundRobin": 2,
+     "zones": 33,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 56380568
+    },
+    {
+     "id": "strings-pizz",
+     "layers": 2,
+     "roundRobin": 2,
+     "zones": 60,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 17496280
+    },
+    {
+     "id": "strings-tremolo",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 29,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 41704648
+    },
+    {
+     "id": "strings-spiccato",
+     "layers": 2,
+     "roundRobin": 2,
+     "zones": 64,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 13243380
+    },
+    {
+     "id": "violin-solo",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 30,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 58529704
+    },
+    {
+     "id": "violin-solo-pizz",
+     "layers": 2,
+     "roundRobin": 2,
+     "zones": 43,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 11516816
+    },
+    {
+     "id": "cello-solo",
+     "layers": 4,
+     "roundRobin": 2,
+     "zones": 112,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 43372106
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Karoryfer x Bigcat Cello by Karoryfer Samples, CC0 1.0",
+    "Versilian Studios Chamber Orchestra 2 Community Edition, CC0 1.0"
+   ]
+  },
+  {
+   "id": "brass-full",
+   "code": "P08",
+   "version": 1,
+   "title": {
+    "en": "Brass",
+    "ru": "Медные"
+   },
+   "file": "brass-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/brass-full-v1.tar",
+   "bytes": 38830080,
+   "sha256": "dd0c29c2b9673cc8cbbe87156fcb4f57c7ddf06eb81e44482dfbcb538576aef6",
+   "manifestSha256": "2063523445158ecb63a3c9017c7a586672116b4c9c39ae60728d5e967cf5094b",
+   "installBytes": 222365224,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "trumpet",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 20,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 30686188
+    },
+    {
+     "id": "trumpet-staccato",
+     "layers": 3,
+     "roundRobin": 2,
+     "zones": 66,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 14260756
+    },
+    {
+     "id": "trumpet-muted",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 16,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 20880604
+    },
+    {
+     "id": "trombone",
+     "layers": 3,
+     "roundRobin": 1,
+     "zones": 31,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 44072940
+    },
+    {
+     "id": "french-horn",
+     "layers": 4,
+     "roundRobin": 1,
+     "zones": 29,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 40617148
+    },
+    {
+     "id": "brass-section",
+     "layers": 4,
+     "roundRobin": 1,
+     "zones": 40,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 59614288
+    },
+    {
+     "id": "tuba",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 27,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 12233300
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Versilian Studios Chamber Orchestra 2 Community Edition, CC0 1.0",
+    "War Tuba by Karoryfer Samples, CC0 1.0"
+   ]
+  },
+  {
+   "id": "woodwinds-full",
+   "code": "P09",
+   "version": 1,
+   "title": {
+    "en": "Woodwinds and saxophones",
+    "ru": "Деревянные и саксофоны"
+   },
+   "file": "woodwinds-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/woodwinds-full-v1.tar",
+   "bytes": 76482560,
+   "sha256": "d0cc43b0b5e42db01d297bacdb4a62a117b14014b87bbd995cd74b8584bc2bc7",
+   "manifestSha256": "823468ee7fd796da4e4ba42ed570f01382161e64ca9bd9e47da9db33ad5a732e",
+   "installBytes": 430046946,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "concert-flute",
+     "layers": 1,
+     "roundRobin": 2,
+     "zones": 13,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 14178464
+    },
+    {
+     "id": "piccolo",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 5,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 6838036
+    },
+    {
+     "id": "clarinet",
+     "layers": 3,
+     "roundRobin": 1,
+     "zones": 33,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 51001324
+    },
+    {
+     "id": "oboe",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 18,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 20958004
+    },
+    {
+     "id": "bassoon",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 25,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 30367492
+    },
+    {
+     "id": "sax-alto",
+     "layers": 2,
+     "roundRobin": 4,
+     "zones": 256,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 119415982
+    },
+    {
+     "id": "sax-tenor",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 38,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 49441832
+    },
+    {
+     "id": "sax-baritone",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 64,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 33867368
+    },
+    {
+     "id": "recorder",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 12,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 24066724
+    },
+    {
+     "id": "ocarina",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 11,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 10297104
+    },
+    {
+     "id": "saxello",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 16,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 13664580
+    },
+    {
+     "id": "recorder-soprano",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 13,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 25283820
+    },
+    {
+     "id": "recorder-tenor",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 13,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 18441640
+    },
+    {
+     "id": "recorder-bass",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 12,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 12224576
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Bear Sax by Karoryfer Samples, CC0 1.0",
+    "Versilian Community Sample Library, CC0 1.0",
+    "Versilian Studios Chamber Orchestra 2 Community Edition, CC0 1.0",
+    "Weresax by Karoryfer Samples, CC0 1.0"
+   ]
+  },
+  {
+   "id": "mallets-full",
+   "code": "P10",
+   "version": 1,
+   "title": {
+    "en": "Mallets and bells",
+    "ru": "Маримбы и колокола"
+   },
+   "file": "mallets-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/mallets-full-v1.tar",
+   "bytes": 23848960,
+   "sha256": "85e861114aec5a18c85f77d53e5f59f6f74f9e1af1939c851463d979e74cb6e5",
+   "manifestSha256": "6df08a1297dc933358433222b1d9fcff10f2ecb41d51b8e259b4edfb4d6dbd2d",
+   "installBytes": 141154176,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "concert-marimba",
+     "layers": 3,
+     "roundRobin": 1,
+     "zones": 28,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 13202248
+    },
+    {
+     "id": "vibes",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 22,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 28297388
+    },
+    {
+     "id": "xylophone",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 16,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 2780172
+    },
+    {
+     "id": "glockenspiel",
+     "layers": 3,
+     "roundRobin": 1,
+     "zones": 18,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 13354544
+    },
+    {
+     "id": "tubular-bells",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 22,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 57257748
+    },
+    {
+     "id": "hand-chimes",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 19,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 23981256
+    },
+    {
+     "id": "balafon",
+     "layers": 3,
+     "roundRobin": 1,
+     "zones": 18,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 2280820
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Versilian Community Sample Library, CC0 1.0"
+   ]
+  },
+  {
+   "id": "world-full",
+   "code": "P11",
+   "version": 1,
+   "title": {
+    "en": "Harps and world",
+    "ru": "Арфы и мир"
+   },
+   "file": "world-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/world-full-v1.tar",
+   "bytes": 53647360,
+   "sha256": "391166a398d39ef17d3ca9ddf02add6180d49c89a7870c3adefe84bc8a41fec2",
+   "manifestSha256": "3657e474c9b5e1f17780a51fcf6c21719014678636c22d006200f685788149d8",
+   "installBytes": 313536636,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "concert-harp",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 42,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 64394616
+    },
+    {
+     "id": "folk-harp",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 58,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 72701936
+    },
+    {
+     "id": "psaltery",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 11,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 7324620
+    },
+    {
+     "id": "strumstick",
+     "layers": 3,
+     "roundRobin": 1,
+     "zones": 57,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 52621648
+    },
+    {
+     "id": "kalimba",
+     "layers": 1,
+     "roundRobin": 2,
+     "zones": 15,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 9833768
+    },
+    {
+     "id": "mbira",
+     "layers": 1,
+     "roundRobin": 2,
+     "zones": 24,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 22627996
+    },
+    {
+     "id": "hang",
+     "layers": 1,
+     "roundRobin": 7,
+     "zones": 51,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 21970208
+    },
+    {
+     "id": "dan-tranh",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 31,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 13143622
+    },
+    {
+     "id": "didgeridoo",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 3,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 5336568
+    },
+    {
+     "id": "ukulele",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 13,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 2610890
+    },
+    {
+     "id": "banjo",
+     "layers": 1,
+     "roundRobin": 11,
+     "zones": 58,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 8393528
+    },
+    {
+     "id": "kalimba-tanzania",
+     "layers": 1,
+     "roundRobin": 2,
+     "zones": 24,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 10494068
+    },
+    {
+     "id": "nyunga-nyunga",
+     "layers": 1,
+     "roundRobin": 2,
+     "zones": 19,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 10683104
+    },
+    {
+     "id": "psaltery-bowed",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 11,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 11400064
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "FreePats Hang D minor, CC0 1.0",
+    "FreePats Ukulele, CC0 1.0",
+    "Versilian Community Sample Library, CC0 1.0",
+    "ganjo by itsclipping, CC0 1.0"
+   ]
+  },
+  {
+   "id": "orchestral-percussion-full",
+   "code": "P12",
+   "version": 1,
+   "title": {
+    "en": "Timpani and orchestral percussion",
+    "ru": "Литавры и оркестровая перкуссия"
+   },
+   "file": "orchestral-percussion-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/orchestral-percussion-full-v1.tar",
+   "bytes": 12554240,
+   "sha256": "ce04bf4211c8d3106e0922c6adde9eeb224778ceab18b556275f173daf86bf35",
+   "manifestSha256": "d5767598f0106313b7bb0230cd3ec5b45a64e0f772ed9f1f2ed421062012a2c7",
+   "installBytes": 72189816,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "timpani",
+     "layers": 3,
+     "roundRobin": 5,
+     "zones": 62,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 37690304
+    },
+    {
+     "id": "kit-orchestral",
+     "layers": 5,
+     "roundRobin": 3,
+     "zones": 61,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 34499512
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Versilian Community Sample Library, CC0 1.0"
+   ]
+  },
+  {
+   "id": "metal-full",
+   "code": "P13",
+   "version": 1,
+   "title": {
+    "en": "Cymbals, gongs and metal",
+    "ru": "Тарелки, гонги и металл"
+   },
+   "file": "metal-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/metal-full-v1.tar",
+   "bytes": 4311040,
+   "sha256": "cecc1698046fe8232f98cf7f7f1c256efb0de6ac971d4774f5298c1b188aa7ce",
+   "manifestSha256": "5221ed86f90a433d25b62fd890a5152ce689fe13095cc2214263dd54846a0caa",
+   "installBytes": 24919612,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "tex-gong",
+     "layers": 2,
+     "roundRobin": 1,
+     "zones": 2,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 7056000
+    },
+    {
+     "id": "tex-bowed-cymbal",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 4,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 7703040
+    },
+    {
+     "id": "tex-bell-tree",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 5,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 3633232
+    },
+    {
+     "id": "tex-sleigh-bells",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 3,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 2301352
+    },
+    {
+     "id": "tex-flexatone",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 4,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 4225988
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Versilian Community Sample Library, CC0 1.0"
+   ]
+  },
+  {
+   "id": "percussion-full",
+   "code": "P14",
+   "version": 1,
+   "title": {
+    "en": "Hand percussion",
+    "ru": "Ручная перкуссия"
+   },
+   "file": "percussion-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/percussion-full-v1.tar",
+   "bytes": 9768960,
+   "sha256": "42153e6848a03bb2a294fb258bfd4d1888aff249424dc8bcee16647d4a0f1b6e",
+   "manifestSha256": "eb5e25758d6fb6f3a382551c9fffb18439f2c6adb085d9f014f9e7cce7742cc3",
+   "installBytes": 58490372,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "kit-hand-percussion",
+     "layers": 3,
+     "roundRobin": 6,
+     "zones": 55,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 7641916
+    },
+    {
+     "id": "kit-cajon",
+     "layers": 4,
+     "roundRobin": 6,
+     "zones": 122,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 18296984
+    },
+    {
+     "id": "kit-african",
+     "layers": 8,
+     "roundRobin": 8,
+     "zones": 192,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 32551472
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Gogodze Phu Vol I by Karoryfer Samples, CC0 1.0",
+    "Versilian Community Sample Library, CC0 1.0"
+   ]
+  },
+  {
+   "id": "kit-studio-full",
+   "code": "P15",
+   "version": 1,
+   "title": {
+    "en": "Studio acoustic kit",
+    "ru": "Студийная акустика"
+   },
+   "file": "kit-studio-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/kit-studio-full-v1.tar",
+   "bytes": 18790400,
+   "sha256": "f2ca67abb18ee2a4efff745f5f080ebc3d74687400397bf24d8e366d3e5a0a4b",
+   "manifestSha256": "40e2acc23b7be3cb2cd4ea06795334f403d741bbb21ab57c1f936f124d2a266f",
+   "installBytes": 111028732,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "kit-studio",
+     "layers": 8,
+     "roundRobin": 10,
+     "zones": 215,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 111028732
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Virtuosity Drums, CC0 1.0"
+   ]
+  },
+  {
+   "id": "kit-brushes-full",
+   "code": "P16",
+   "version": 1,
+   "title": {
+    "en": "Jazz brushes",
+    "ru": "Джазовые щётки"
+   },
+   "file": "kit-brushes-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/kit-brushes-full-v1.tar",
+   "bytes": 35952640,
+   "sha256": "835ce0206124720763b79ddaa02c18e4db9ee87cfe6b44344bb8797a8b548f6a",
+   "manifestSha256": "057454082c0f5531a97460dcbbc6f8e521e45d3354b40695ef8058aa2b96c612",
+   "installBytes": 227251920,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "kit-brushes",
+     "layers": 8,
+     "roundRobin": 16,
+     "zones": 592,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 227251920
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Swirly Drums by Karoryfer Samples, CC0 1.0"
+   ]
+  },
+  {
+   "id": "kit-rock-full",
+   "code": "P17",
+   "version": 1,
+   "title": {
+    "en": "Big rock kit",
+    "ru": "Большая рок-установка"
+   },
+   "file": "kit-rock-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/kit-rock-full-v1.tar",
+   "bytes": 34170880,
+   "sha256": "61738a2333c05ab02ae68cdb96f3a7b40c45462eed48e8ca334d1ca475846d53",
+   "manifestSha256": "60a283281dcb0040feb3f8660c1d4be4428c16ec8dbe601a7992a3389b2a3d40",
+   "installBytes": 198075956,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "kit-rock",
+     "layers": 8,
+     "roundRobin": 8,
+     "zones": 318,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 198075956
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Big Rusty Drums by Karoryfer Samples, CC0 1.0"
+   ]
+  },
+  {
+   "id": "kit-lofi-full",
+   "code": "P18",
+   "version": 1,
+   "title": {
+    "en": "Lo-fi kit",
+    "ru": "Лоу-фай установка"
+   },
+   "file": "kit-lofi-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/kit-lofi-full-v1.tar",
+   "bytes": 6881280,
+   "sha256": "632affbe70d8f9ec6f7cb3e5aaca00b74d0ce8887dfc727b518416531a13b346",
+   "manifestSha256": "6759f184d00cd3d8d443e96b36298a0af790286ccad2b1e570dc58a711d8b933",
+   "installBytes": 40685172,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "kit-lofi",
+     "layers": 6,
+     "roundRobin": 4,
+     "zones": 164,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 40685172
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Gogodze Phu Vol II by Karoryfer Samples, CC0 1.0"
+   ]
+  },
+  {
+   "id": "textures-full",
+   "code": "P19",
+   "version": 1,
+   "title": {
+    "en": "Textures",
+    "ru": "Текстуры"
+   },
+   "file": "textures-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/textures-full-v1.tar",
+   "bytes": 5550080,
+   "sha256": "04dc79052498ddfdd67a273184516c30b767f62c49d1af3984b234b1f55e81e1",
+   "manifestSha256": "0cc37fa4e45780f7c7078a4bbd5bab27bec9e4d1d03cea526fb8312e4a859e37",
+   "installBytes": 32115864,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "tex-wine-glasses",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 4,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 7640716
+    },
+    {
+     "id": "tex-ocean-drum",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 3,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 9776068
+    },
+    {
+     "id": "tex-bowed-vibes",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 6,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 10268964
+    },
+    {
+     "id": "tex-nepalese-bells",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 3,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 863320
+    },
+    {
+     "id": "tex-glock-gliss",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 3,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 3566796
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Versilian Community Sample Library, CC0 1.0",
+    "Versilian Studios Chamber Orchestra 2 Community Edition, CC0 1.0"
+   ]
+  },
+  {
+   "id": "rhodes-full",
+   "code": "P20",
+   "version": 1,
+   "title": {
+    "en": "Rhodes electric piano",
+    "ru": "Электропиано Rhodes"
+   },
+   "file": "rhodes-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/rhodes-full-v1.tar",
+   "bytes": 26337280,
+   "sha256": "c4e85451747ecef47efa432e0bc64e519367a2ed2be8bcc38e9277af6714cd6d",
+   "manifestSha256": "fd8eab5d24a416bafd1b9661c39652cf866ce3ae88b7981ad5b1708d0b4739b1",
+   "installBytes": 158305440,
+   "minAppBuild": 59,
+   "instruments": [
+    {
+     "id": "rhodes",
+     "layers": 5,
+     "roundRobin": 1,
+     "zones": 75,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 158305440
+    }
+   ],
+   "licences": [
+    "CC-BY-4.0"
+   ],
+   "credits": [
+    "Rhodes samples from jRhodes3d by Jeff Learman, https://github.com/sfzinstruments/jlearman.jRhodes3d (CC BY 4.0)"
+   ]
+  }
+ ],
+ "totals": {
+  "packs": 20,
+  "bytes": 1109319680,
+  "installBytes": 6448542388
+ }
+}

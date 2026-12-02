@@ -1,0 +1,68 @@
+{
+ "id": "upright-pizz",
+ "kind": "melodic",
+ "family": "bass",
+ "tier": "standard",
+ "names": {
+  "en": "Upright bass",
+  "ru": "Контрабас пиццикато"
+ },
+ "tags": {
+  "en": [
+   "upright bass",
+   "double bass",
+   "pizzicato",
+   "jazz",
+   "acoustic bass"
+  ],
+  "ru": [
+   "контрабас",
+   "пиццикато",
+   "джаз"
+  ]
+ },
+ "genres": [
+  "jazz",
+  "acoustic",
+  "lofi",
+  "boomBap"
+ ],
+ "gmProgram": 32,
+ "range": [
+  28,
+  62
+ ],
+ "comfortable": [
+  28,
+  55
+ ],
+ "roles": [
+  "bass"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.15
+ },
+ "fallback": "synth-finger-bass",
+ "pack": "P06",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-meatbass",
+  "program": "Programs/pizz_basic.sfz",
+  "maxPitch": 59
+ },
+ "core": {
+  "step": 3,
+  "layers": 3,
+  "seconds": [
+   1.8,
+   1.2
+  ]
+ },
+ "level": {
+  "pitch": 40
+ }
+}

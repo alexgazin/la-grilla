@@ -1,0 +1,63 @@
+{
+ "id": "harpsichord-flemish",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "standard",
+ "names": {
+  "en": "Flemish harpsichord",
+  "ru": "Фламандский клавесин"
+ },
+ "tags": {
+  "en": [
+   "harpsichord",
+   "flemish",
+   "baroque"
+  ],
+  "ru": [
+   "клавесин",
+   "фламандский",
+   "барокко"
+  ]
+ },
+ "genres": [
+  "world"
+ ],
+ "gmProgram": 6,
+ "range": [
+  29,
+  89
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.15
+ },
+ "fallback": "piano",
+ "pack": "P03",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Chordophones/Zithers/Harpsichord, Flemish/Sustains",
+   "include": "\\.wav$",
+   "pattern": "HarpsiRH_Low_Far_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
+   "octaveOffset": 1
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Chordophones/Zithers/Harpsichord, Flemish/Releases",
+   "include": "\\.wav$",
+   "pattern": "HarpsiRH_LowRel_Far_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "release": "."
+  }
+ ],
+ "packOnly": true
+}

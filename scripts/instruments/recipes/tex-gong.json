@@ -1,0 +1,64 @@
+{
+ "id": "tex-gong",
+ "kind": "texture",
+ "family": "texture",
+ "tier": "percussion",
+ "names": {
+  "en": "Tam-tam",
+  "ru": "Там-там"
+ },
+ "tags": {
+  "en": [
+   "gong",
+   "tam-tam",
+   "cinematic",
+   "impact"
+  ],
+  "ru": [
+   "гонг",
+   "там-там",
+   "кино"
+  ]
+ },
+ "genres": [
+  "world",
+  "lofi",
+  "pop"
+ ],
+ "range": [
+  46,
+  50
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.8
+ },
+ "fallback": "ambientPad",
+ "pack": "P19",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Gong 1",
+  "include": "\\.wav$",
+  "pattern": "gong_(?P<layer>mf|f)\\.wav",
+  "layers": {
+   "mf": 0,
+   "f": 1
+  },
+  "defaultPitch": 48,
+  "pitched": false
+ },
+ "core": {
+  "step": 2,
+  "layers": 2,
+  "seconds": 4.0
+ },
+ "autoTune": false
+}

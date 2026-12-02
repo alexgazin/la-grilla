@@ -1,0 +1,67 @@
+{
+ "id": "vibes",
+ "kind": "melodic",
+ "family": "mallets",
+ "tier": "standard",
+ "names": {
+  "en": "Vibraphone",
+  "ru": "Вибрафон"
+ },
+ "tags": {
+  "en": [
+   "vibraphone",
+   "vibes",
+   "mallets",
+   "jazz"
+  ],
+  "ru": [
+   "вибрафон",
+   "малеты",
+   "джаз"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 11,
+ "range": [
+  53,
+  89
+ ],
+ "comfortable": [
+  53,
+  89
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "vibraphone",
+ "pack": "P10",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets",
+  "include": "\\.wav$",
+  "pattern": "_hard_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": [
+   3.0,
+   2.0
+  ]
+ }
+}

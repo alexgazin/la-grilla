@@ -1,0 +1,60 @@
+{
+ "id": "trumpet-staccato",
+ "kind": "melodic",
+ "family": "brass",
+ "tier": "standard",
+ "names": {
+  "en": "Trumpet staccato",
+  "ru": "Труба стаккато"
+ },
+ "tags": {
+  "en": [
+   "trumpet",
+   "staccato",
+   "stabs",
+   "brass"
+  ],
+  "ru": [
+   "труба",
+   "стаккато",
+   "медь"
+  ]
+ },
+ "genres": [
+  "funk",
+  "pop",
+  "reggaeton"
+ ],
+ "gmProgram": 56,
+ "range": [
+  54,
+  86
+ ],
+ "roles": [
+  "melody",
+  "harmony"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.1
+ },
+ "fallback": "synth-synth-brass",
+ "pack": "P08",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Brass/Trumpet/stac",
+  "include": "\\.wav$",
+  "pattern": "_stac_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "rr": 1,
+  "seconds": 0.5
+ }
+}

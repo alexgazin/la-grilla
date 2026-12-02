@@ -1,0 +1,69 @@
+{
+ "id": "didgeridoo",
+ "kind": "melodic",
+ "family": "world",
+ "tier": "looped",
+ "names": {
+  "en": "Didgeridoo",
+  "ru": "Диджериду"
+ },
+ "tags": {
+  "en": [
+   "didgeridoo",
+   "drone",
+   "australian"
+  ],
+  "ru": [
+   "диджериду",
+   "дрон",
+   "австралия"
+  ]
+ },
+ "genres": [
+  "world"
+ ],
+ "gmProgram": 111,
+ "range": [
+  30,
+  42
+ ],
+ "comfortable": [
+  33,
+  42
+ ],
+ "roles": [
+  "bass",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "synth-808-sub",
+ "pack": "P11",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Aerophones/Lip Aerophones/Didgeridoo",
+  "include": "\\.wav$",
+  "pattern": "Didgeridoo1_(?P<art>Sus)(?P<rr>\\d)_Main",
+  "defaultPitch": 38,
+  "detectPitch": true
+ },
+ "core": {
+  "step": 6,
+  "layers": 1,
+  "rr": 1,
+  "seconds": 2.4
+ },
+ "level": {
+  "pitch": 38
+ },
+ "minLoop": 0.6,
+ "attack": 0.4,
+ "autoTune": false,
+ "maxGap": 6
+}

@@ -1,0 +1,52 @@
+{
+ "id": "recorder-tenor",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Tenor recorder",
+  "ru": "Теноровая блокфлейта"
+ },
+ "tags": {
+  "en": [
+   "recorder",
+   "tenor",
+   "baroque"
+  ],
+  "ru": [
+   "блокфлейта",
+   "тенор"
+  ]
+ },
+ "genres": [
+  "world"
+ ],
+ "gmProgram": 74,
+ "range": [
+  60,
+  86
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.15
+ },
+ "fallback": "flute",
+ "pack": "P09",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Aerophones/Edge-blown Aerophones/Baroque Tenor Recorder/Sustain",
+  "include": "\\.wav$",
+  "pattern": "_Sus_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "packOnly": true,
+ "minLoop": 0.35,
+ "attack": 0.25
+}

@@ -149,7 +149,8 @@ struct Build59CompatibilityTests {
         var a = base, b = base
         SoundDefaults(instruments: true).apply(to: &a, genre: .jazz)
         SoundDefaults(instruments: false).apply(to: &b, genre: .jazz)
-        #expect(a == b, "The shipped catalog has no recorded kit, bass or lead yet: the 58 new song")
+        #expect(a != b, "The shipped catalog has a jazz kit, bass and lead: they apply only with the flag")
+        #expect(b.tracks.allSatisfy { $0.studioSound == nil || StudioSound(rawValue: $0.studioSound ?? "") != nil }, "Without it: the 58 new song")
         #expect(!Build59Launch(arguments: ["--uitesting"]).genreInstruments && Build59Launch(arguments: ["--uitesting", "--sound-defaults=59"]).genreInstruments)
     }
 

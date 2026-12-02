@@ -1,0 +1,65 @@
+{
+ "id": "electric-clean",
+ "kind": "melodic",
+ "family": "guitar",
+ "tier": "standard",
+ "names": {
+  "en": "Clean electric guitar",
+  "ru": "Чистая электрогитара"
+ },
+ "tags": {
+  "en": [
+   "guitar",
+   "electric",
+   "clean",
+   "strat",
+   "funk"
+  ],
+  "ru": [
+   "электрогитара",
+   "чистая",
+   "фанк"
+  ]
+ },
+ "genres": [
+  "pop",
+  "funk",
+  "rnb",
+  "rock"
+ ],
+ "gmProgram": 27,
+ "range": [
+  40,
+  86
+ ],
+ "comfortable": [
+  40,
+  81
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.25
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P05",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-emilyguitar",
+  "program": "emily_clean.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 3,
+  "seconds": [
+   2.4,
+   1.4
+  ]
+ }
+}

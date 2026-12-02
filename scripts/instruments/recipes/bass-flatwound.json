@@ -1,0 +1,71 @@
+{
+ "id": "bass-flatwound",
+ "kind": "melodic",
+ "family": "bass",
+ "tier": "standard",
+ "names": {
+  "en": "Flatwound bass",
+  "ru": "Бас с плоской навивкой"
+ },
+ "tags": {
+  "en": [
+   "bass",
+   "electric bass",
+   "flatwound",
+   "motown",
+   "vintage",
+   "soul"
+  ],
+  "ru": [
+   "бас",
+   "бас-гитара",
+   "плоская навивка",
+   "соул",
+   "мотаун"
+  ]
+ },
+ "genres": [
+  "rnb",
+  "funk",
+  "pop",
+  "jazz",
+  "lofi"
+ ],
+ "gmProgram": 33,
+ "range": [
+  28,
+  67
+ ],
+ "comfortable": [
+  28,
+  55
+ ],
+ "roles": [
+  "bass"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.12
+ },
+ "fallback": "synth-finger-bass",
+ "pack": "P06",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-swagbass",
+  "program": "swagbass_clean.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 3,
+  "seconds": [
+   2.2,
+   1.4
+  ]
+ },
+ "level": {
+  "pitch": 40
+ }
+}

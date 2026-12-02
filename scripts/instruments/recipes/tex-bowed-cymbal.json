@@ -1,0 +1,62 @@
+{
+ "id": "tex-bowed-cymbal",
+ "kind": "texture",
+ "family": "texture",
+ "tier": "percussion",
+ "names": {
+  "en": "Bowed cymbal",
+  "ru": "Тарелка смычком"
+ },
+ "tags": {
+  "en": [
+   "bowed cymbal",
+   "metal",
+   "drone",
+   "horror"
+  ],
+  "ru": [
+   "тарелка",
+   "смычок",
+   "металл",
+   "дрон"
+  ]
+ },
+ "genres": [
+  "world",
+  "lofi",
+  "pop"
+ ],
+ "range": [
+  58,
+  68
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.8
+ },
+ "fallback": "ambientPad",
+ "pack": "P19",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Suspended Cymbal 1",
+  "include": "\\.wav$",
+  "pattern": "susCymb1_bow_(?P<rr>\\d+)",
+  "sequentialFrom": 60,
+  "pitched": false
+ },
+ "core": {
+  "step": 2,
+  "layers": 1,
+  "rr": 1,
+  "seconds": 2.6
+ },
+ "autoTune": false
+}

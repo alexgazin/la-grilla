@@ -1,0 +1,67 @@
+{
+ "id": "contrabass",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "looped",
+ "names": {
+  "en": "Contrabass",
+  "ru": "Контрабас (оркестр)"
+ },
+ "tags": {
+  "en": [
+   "contrabass",
+   "double bass",
+   "arco",
+   "orchestra"
+  ],
+  "ru": [
+   "струнные",
+   "оркестр"
+  ]
+ },
+ "genres": [
+  "pop",
+  "rnb",
+  "world"
+ ],
+ "gmProgram": 43,
+ "range": [
+  28,
+  62
+ ],
+ "comfortable": [
+  28,
+  55
+ ],
+ "roles": [
+  "bass",
+  "harmony"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.4
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P07",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Strings/Solo Contrabass/SusVib",
+  "include": "\\.wav$",
+  "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.5
+ },
+ "level": {
+  "pitch": 40
+ },
+ "minLoop": 0.4,
+ "attack": 0.3
+}

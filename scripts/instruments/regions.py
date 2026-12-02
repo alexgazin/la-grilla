@@ -1,0 +1,328 @@
+"""Source regions: every recorded sample a recipe can use, from an SFZ program or a folder of files.
+
+A region is one source file (or part of one) with its pitch, velocity layer, round-robin variant,
+kind (note or release), loop points and trims. Recipes select regions; `pick.py` chooses which ones
+become zones in the core and in the full pack.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import sfz
+
+NOTE_PITCH = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+DYNAMICS = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"]
+
+
+@dataclass
+class Region:
+    file: str                    # path relative to the collection root
+    pitch: int                   # key centre (or pad for kits)
+    layer: int = 0               # 0 = softest, after the recipe's layer mapping
+    layer_name: str = ""
+    rr: int = 0
+    kind: int = 0                # 0 note, 1 release
+    lokey: int | None = None
+    hikey: int | None = None
+    lovel: int = 1
+    hivel: int = 127
+    offset: int = 0              # frames into the source file (source rate)
+    end: int = 0                 # 0 = to the end
+    loop: tuple[int, int] | None = None   # source-rate frames, end exclusive
+    tune: float = 0.0            # cents
+    volume: float = 0.0          # dB
+    pitched: bool = True
+    articulation: str = ""
+    extra: dict = field(default_factory=dict)
+
+
+def note_from_name(name: str, octave_offset: int = 0) -> int:
+    """'C#4', 'Db4', 'Cs4', 'A#-1' → MIDI, with C4 = 60 shifted by octave_offset octaves."""
+    match = re.fullmatch(r"([A-Ga-g])(#|b|s|♯|♭)?(-?\d)", name)
+    if not match:
+        raise ValueError(f"Not a note name: {name}")
+    letter, accidental, octave = match.groups()
+    pitch = (int(octave) + 1 + octave_offset) * 12 + NOTE_PITCH[letter.upper()]
+    if accidental in ("#", "s", "♯"):
+        pitch += 1
+    elif accidental in ("b", "♭"):
+        pitch -= 1
+    return pitch
+
+
+# MARK: SFZ
+
+def _cc_ok(region: dict, defaults: dict[int, int]) -> bool:
+    """A sampler at rest: CC conditions are judged against the program's set_cc values (else 0)."""
+    for key, value in region.items():
+        match = re.fullmatch(r"(lo|hi)cc(\d+)", key)
+        if not match:
+            continue
+        cc = int(match.group(2))
+        current = defaults.get(cc, 0)
+        limit = float(value)
+        if match.group(1) == "lo" and current < limit:
+            return False
+        if match.group(1) == "hi" and current > limit:
+            return False
+    return True
+
+
+def from_sfz(collection_root: Path, program: str, spec: dict) -> list[Region]:
+    path = collection_root / program
+    raw = sfz.parse(path, spec.get("defines"))
+    defaults: dict[int, int] = {}
+    for region in raw:
+        for key, value in region.items():
+            match = re.fullmatch(r"set_cc(\d+)", key)
+            if match:
+                defaults.setdefault(int(match.group(1)), int(float(value)))
+    defaults.update({int(k): int(v) for k, v in spec.get("cc", {}).items()})
+    keep = re.compile(spec["include"]) if spec.get("include") else None
+    drop = re.compile(spec["exclude"]) if spec.get("exclude") else None
+    keyswitch = spec.get("keyswitch")
+    octave = int(spec.get("octaveOffset", 0))
+    out: list[Region] = []
+    for region in raw:
+        if "sample" not in region or region["sample"].startswith("*"):
+            continue
+        if not _cc_ok(region, defaults):
+            continue
+        if keyswitch is not None and "sw_last" in region and sfz.note_number(region["sw_last"]) != keyswitch:
+            continue
+        trigger = region.get("trigger", "attack")
+        if trigger in ("legato",) and not spec.get("legato"):
+            continue
+        sample_path = (path.parent / region["sample"]).resolve()
+        try:
+            relative = str(sample_path.relative_to(collection_root.resolve()))
+        except ValueError:
+            continue
+        if keep and not keep.search(relative):
+            continue
+        if drop and drop.search(relative):
+            continue
+        def note(name, fallback=None):
+            return sfz.note_number(region[name], octave) if name in region else fallback
+        key = note("key")
+        lokey = note("lokey", key)
+        hikey = note("hikey", key)
+        centre = note("pitch_keycenter", key if key is not None else lokey)
+        if centre is None:
+            centre = 60
+        if lokey is None:
+            lokey = hikey = centre
+        loop = None
+        mode = region.get("loop_mode", region.get("loopmode", ""))
+        start = region.get("loop_start", region.get("loopstart"))
+        end = region.get("loop_end", region.get("loopend"))
+        if mode in ("loop_continuous", "loop_sustain") and start is not None and end is not None:
+            loop = (int(float(start)), int(float(end)) + 1)
+        elif mode in ("loop_continuous", "loop_sustain"):
+            loop = (-1, -1)   # read the WAV smpl chunk later
+        seq = int(region.get("seq_position", 0) or 0)
+        out.append(Region(
+            file=relative, pitch=centre, lokey=lokey, hikey=hikey,
+            lovel=int(region.get("lovel", 1)), hivel=int(region.get("hivel", 127)),
+            rr=max(0, seq - 1) if seq else 0, kind=1 if trigger == "release" else 0,
+            offset=int(float(region.get("offset", 0))), end=int(float(region.get("end", 0))),
+            loop=loop, tune=float(region.get("tune", 0)) + 100 * float(region.get("transpose", 0)),
+            volume=float(region.get("volume", 0)), pitched=float(region.get("pitch_keytrack", 100)) != 0,
+            extra={"lorand": float(region.get("lorand", 0)), "hirand": float(region.get("hirand", 1)),
+                   "group": region.get("group"), "off_by": region.get("off_by"),
+                   "ampeg_release": float(region["ampeg_release"]) if "ampeg_release" in region else None,
+                   "order": region["_order"], "pan": float(region.get("pan", 0)),
+                   "seq_length": int(region.get("seq_length", 0) or 0)},
+        ))
+    if spec.get("stack"):
+        out = _stack(out, spec)
+    _number_layers_and_rr(out)
+    return out
+
+
+def _stack(regions: list[Region], spec: dict) -> list[Region]:
+    """Multi-mic kits: regions that trigger together (same keys, velocities, round-robin slot and
+    trigger) are one hit recorded by several microphones. They become one region whose `stack`
+    lists every file with its gain and pan; decoding mixes them (`audio.decode_stack`)."""
+    gains = {re.compile(k): float(v) for k, v in spec.get("stackGains", {}).items()}
+    groups: dict[tuple, list[Region]] = {}
+    for region in regions:
+        key = (region.lokey, region.hikey, region.lovel, region.hivel, region.rr, region.extra["seq_length"],
+               round(region.extra["lorand"], 3), round(region.extra["hirand"], 3), region.kind)
+        groups.setdefault(key, []).append(region)
+    out = []
+    for members in groups.values():
+        members.sort(key=lambda r: r.extra["order"])
+        first = members[0]
+        stack = []
+        for member in members:
+            gain = member.volume + sum(v for pattern, v in gains.items() if pattern.search(member.file))
+            stack.append({"file": member.file, "gainDB": gain, "pan": member.extra["pan"], "offset": member.offset,
+                          "end": member.end})
+        first.extra["stack"] = stack
+        first.volume = 0.0
+        out.append(first)
+    return out
+
+
+def _number_layers_and_rr(regions: list[Region]) -> None:
+    """Layers from distinct velocity ranges (soft → hard, per key); RR from seq_position or the
+    random ranges of regions that share key, layer and kind."""
+    # Velocity splits can differ by register, so layers are ranked per key range and then
+    # stretched to the instrument's largest layer count (0 = softest, n-1 = hardest everywhere).
+    per_key: dict[tuple, list[int]] = {}
+    for region in regions:
+        per_key.setdefault((region.lokey, region.hikey, region.kind), set()).add(region.hivel)
+    per_key = {key: sorted(values) for key, values in per_key.items()}
+    most = max((len(v) for (lo, hi, kind), v in per_key.items() if kind == 0), default=1)
+    for region in regions:
+        tops = per_key[(region.lokey, region.hikey, region.kind)]
+        rank = tops.index(region.hivel)
+        region.layer = rank if len(tops) == 1 and most == 1 else round(rank * (most - 1) / max(1, len(tops) - 1)) if len(tops) > 1 else most - 1
+        region.layer_name = f"vel{region.lovel}-{region.hivel}"
+    groups: dict[tuple, list[Region]] = {}
+    for region in regions:
+        groups.setdefault((region.pitch, region.lokey, region.layer, region.kind, region.articulation), []).append(region)
+    for members in groups.values():
+        if len(members) > 1 and all(m.rr == 0 for m in members):
+            members.sort(key=lambda m: (m.extra.get("lorand", 0), m.extra.get("order", 0)))
+            for index, member in enumerate(members):
+                member.rr = index
+
+
+# MARK: Folders
+
+def from_folder(collection_root: Path, spec: dict) -> list[Region]:
+    """Files under `root` matching `include`; `pattern` (a regex with named groups note / midi /
+    layer / rr / pad / kind / art) maps each file name to a region. `layers` maps layer tokens to
+    indices (soft → hard); `pads` maps a token to a pad number for kits; `notes` maps a token to a
+    MIDI note for files without note names."""
+    base = collection_root / spec.get("root", "")
+    include = re.compile(spec.get("include", r"\.(wav|flac|ogg)$"), re.I)
+    exclude = re.compile(spec["exclude"]) if spec.get("exclude") else None
+    pattern = re.compile(spec["pattern"]) if spec.get("pattern") else None
+    layer_map = {str(k): v for k, v in spec.get("layers", {}).items()}
+    pad_map = {str(k): v for k, v in spec.get("pads", {}).items()}
+    note_map = {str(k): v for k, v in spec.get("notes", {}).items()}
+    release = re.compile(spec["release"]) if spec.get("release") else None
+    octave = int(spec.get("octaveOffset", 0))
+    out: list[Region] = []
+    for path in sorted(base.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = str(path.relative_to(collection_root))
+        inner = str(path.relative_to(base))
+        if not include.search(inner) or (exclude and exclude.search(inner)):
+            continue
+        match = pattern.search(inner) if pattern else None
+        if pattern and not match:
+            continue
+        groups = match.groupdict() if match else {}
+        pitch = None
+        if groups.get("note"):
+            pitch = note_from_name(groups["note"].replace("♯", "#"), octave)
+        elif groups.get("midi"):
+            pitch = int(groups["midi"]) + int(spec.get("midiOffset", 0))
+        elif groups.get("token") and groups["token"] in note_map:
+            pitch = note_map[groups["token"]]
+        pad = None
+        if "pad" in spec:   # one folder spec per kit pad
+            pitch = int(spec["pad"])
+        elif "sequentialFrom" in spec:   # unpitched textures: one key per file
+            pitch = int(spec["sequentialFrom"]) + len(out) * int(spec.get("sequentialStep", 2))
+        if pad_map:
+            token = groups.get("pad") or groups.get("token") or inner
+            pad = next((v for k, v in pad_map.items() if re.search(k, token)), None)
+            if pad is None:
+                continue
+            pitch = pad
+        if pitch is None:
+            if spec.get("defaultPitch") is None:
+                continue
+            pitch = int(spec["defaultPitch"])
+        layer_token = groups.get("layer") or ""
+        if layer_map:
+            if layer_token not in layer_map:
+                continue
+            layer = int(layer_map[layer_token])
+        else:
+            layer = int(layer_token) - 1 if layer_token.isdigit() else 0
+        rr_token = groups.get("rr") or ""
+        rr = int(re.sub(r"\D", "", rr_token) or 1) - 1 if rr_token else 0
+        kind = 1 if (release and release.search(inner)) else 0
+        pitched = not pad_map and "pad" not in spec and "sequentialFrom" not in spec and spec.get("pitched", True)
+        out.append(Region(file=relative, pitch=pitch, layer=layer, layer_name=layer_token, rr=max(0, rr), kind=kind,
+                          lokey=pitch, hikey=pitch, pitched=pitched, articulation=groups.get("art") or ""))
+    stretch_layers(out)
+    # Renumber RR densely per (pitch, layer, kind) so variants are 0, 1, 2… as the kernel expects.
+    groups_by_slot: dict[tuple, list[Region]] = {}
+    for region in out:
+        groups_by_slot.setdefault((region.pitch, region.layer, region.kind, region.articulation), []).append(region)
+    for members in groups_by_slot.values():
+        members.sort(key=lambda m: (m.rr, m.file))
+        for index, member in enumerate(members):
+            member.rr = index
+    return out
+
+
+def stretch_layers(regions: list[Region], most: int | None = None) -> None:
+    """Some notes are recorded at fewer dynamics than others. Rank each note's layers and stretch
+    them over the largest count, so layer 0 is the softest and most − 1 the hardest at every pitch."""
+    per_pitch: dict[tuple, list[int]] = {}
+    for region in regions:
+        per_pitch.setdefault((region.pitch, region.kind), set()).add(region.layer)
+    per_pitch = {key: sorted(values) for key, values in per_pitch.items()}
+    most = most or max((len(v) for (p, kind), v in per_pitch.items() if kind == 0), default=1)
+    for region in regions:
+        layers = per_pitch[(region.pitch, region.kind)]
+        rank = layers.index(region.layer)
+        region.layer = round(rank * (most - 1) / (len(layers) - 1)) if len(layers) > 1 else most - 1
+
+
+def load(collection_root: Path, spec: dict) -> list[Region]:
+    kind = spec["type"]
+    if kind == "sfz":
+        regions = from_sfz(collection_root, spec["program"], spec)
+    elif kind == "folder":
+        regions = from_folder(collection_root, spec)
+    else:
+        raise ValueError(f"Unknown parse type {kind}")
+    if "pitchShift" in spec:
+        for region in regions:
+            region.pitch += int(spec["pitchShift"])
+            region.lokey = None if region.lokey is None else region.lokey + int(spec["pitchShift"])
+            region.hikey = None if region.hikey is None else region.hikey + int(spec["pitchShift"])
+    if "minPitch" in spec or "maxPitch" in spec:
+        lo, hi = int(spec.get("minPitch", 0)), int(spec.get("maxPitch", 127))
+        regions = [r for r in regions if lo <= r.pitch <= hi]
+    if "maxLayer" in spec:
+        regions = [r for r in regions if r.layer <= int(spec["maxLayer"])]
+    if spec.get("detectPitch"):
+        for region in regions:
+            region.extra["detectPitch"] = True
+    if "padMap" in spec:   # SFZ kits: GM key → pad
+        mapping = {int(k): v for k, v in spec["padMap"].items()}
+        kept = []
+        for region in regions:
+            pad = mapping.get(region.pitch)
+            if pad is None and region.lokey is not None:
+                pad = next((mapping[k] for k in range(region.lokey, (region.hikey or region.lokey) + 1) if k in mapping), None)
+            if pad is not None:
+                region.pitch = pad
+                region.pitched = False
+                kept.append(region)
+        regions = kept
+        _renumber(regions)
+    return regions
+
+
+def _renumber(regions: list[Region]) -> None:
+    slots: dict[tuple, list[Region]] = {}
+    for region in regions:
+        slots.setdefault((region.pitch, region.layer, region.kind), []).append(region)
+    for members in slots.values():
+        members.sort(key=lambda m: (m.rr, m.file, m.offset))
+        for index, member in enumerate(members):
+            member.rr = index

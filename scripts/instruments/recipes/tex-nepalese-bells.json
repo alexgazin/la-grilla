@@ -1,0 +1,60 @@
+{
+ "id": "tex-nepalese-bells",
+ "kind": "texture",
+ "family": "texture",
+ "tier": "percussion",
+ "names": {
+  "en": "Nepalese bells",
+  "ru": "Непальские колокольчики"
+ },
+ "tags": {
+  "en": [
+   "nepalese bells",
+   "bells",
+   "meditation",
+   "texture"
+  ],
+  "ru": [
+   "непальские колокольчики",
+   "медитация",
+   "текстура"
+  ]
+ },
+ "genres": [
+  "world",
+  "lofi",
+  "pop"
+ ],
+ "range": [
+  58,
+  66
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.8
+ },
+ "fallback": "ambientPad",
+ "pack": "P19",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Hand Bells, Nepalese",
+  "include": "\\.wav$",
+  "pattern": "HB_(?P<rr>\\d)",
+  "sequentialFrom": 60,
+  "pitched": false
+ },
+ "core": {
+  "step": 2,
+  "layers": 1,
+  "seconds": 3.0
+ },
+ "autoTune": false
+}

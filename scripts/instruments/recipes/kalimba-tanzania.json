@@ -1,0 +1,52 @@
+{
+ "id": "kalimba-tanzania",
+ "kind": "melodic",
+ "family": "world",
+ "tier": "standard",
+ "names": {
+  "en": "Tanzanian kalimba",
+  "ru": "Калимба (Танзания)"
+ },
+ "tags": {
+  "en": [
+   "kalimba",
+   "thumb piano",
+   "tanzania"
+  ],
+  "ru": [
+   "калимба",
+   "танзания"
+  ]
+ },
+ "genres": [
+  "world",
+  "afro"
+ ],
+ "gmProgram": 108,
+ "range": [
+  46,
+  86
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "marimba",
+ "pack": "P11",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Plucked Idiophones/Kalimba, Tanzania",
+  "include": "\\.wav$",
+  "pattern": "_pluck_Main_(?P<note>[A-G]#?-?\\d)_k\\d+_\\d+_\\d+_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "packOnly": true
+}
