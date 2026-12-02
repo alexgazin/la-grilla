@@ -235,3 +235,18 @@ struct TrackNamesInRequestsTests {
         #expect(SongActionResolver.track(SongDigest.trackLabel(p, index: melody), in: p) == melody)
     }
 }
+
+/// 57 · A remix link keeps the handpan scale and the transitions between parts.
+struct RemixScaleAndTransitionTests {
+    @Test func aRemixLinkKeepsTheScaleAndTransitions() throws {
+        var project = Project.demo()
+        project.license = SongLicense.attribution.rawValue
+        try ScaleEditing.setScale(ScaleCatalog.kind("kurd"), root: 2, in: &project)
+        project.sections[0].transition = SongActionResolver.transition("riser")
+        let payload = try RemixLink.payload(project, author: "Test")
+        let opened = try RemixLink.project(from: payload)
+        #expect(opened.scale == project.scale, "The handpan tuning travels in the link")
+        #expect(opened.keyRoot == 2)
+        #expect(opened.sections[0].transition == project.sections[0].transition, "So does the transition")
+    }
+}

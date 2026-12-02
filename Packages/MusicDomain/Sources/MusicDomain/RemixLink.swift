@@ -108,8 +108,9 @@ public enum RemixLink {
         var fx: MasterFX?             // master effects
         var fe: FeelLevel?            // 58: song feel (parts carry theirs in their backing)
         var sm: StudioMix?            // 58: studio mix
+        var sc: PitchSet?             // 57: scale or handpan tuning
 
-        struct S: Codable, Equatable { var n: String; var s: Int; var l: Int; var c: Int?; var b: SectionBacking? }
+        struct S: Codable, Equatable { var n: String; var s: Int; var l: Int; var c: Int?; var b: SectionBacking?; var tr: SectionTransition? }
         struct MK: Codable, Equatable { var t: Int; var x: String }
         struct T: Codable, Equatable {
             var r: TrackRole; var n: String?; var g: Double; var p: Double; var m: Bool?
@@ -125,10 +126,10 @@ public enum RemixLink {
             n = String(project.name.prefix(120)); a = author.map { String($0.prefix(60)) }; l = project.license
             b = project.bpm; k = project.keyRoot; m = project.minor; g = project.master
             bo = project.bassOctave == 0 ? nil : project.bassOctave; bg = project.bassGate == 0.9 ? nil : project.bassGate
-            s = project.sections.map { S(n: $0.name, s: $0.start, l: $0.length, c: $0.color, b: $0.backing) }
+            s = project.sections.map { S(n: $0.name, s: $0.start, l: $0.length, c: $0.color, b: $0.backing, tr: $0.transition) }
             mk = project.markers.map { $0.map { MK(t: $0.tick, x: $0.text) } }
             eq = project.masterEQ; fx = project.masterFX
-            fe = project.feel; sm = project.studioMix
+            fe = project.feel; sm = project.studioMix; sc = project.scale
             let index = Dictionary(uniqueKeysWithValues: project.patterns.enumerated().map { ($0.element.id, $0.offset) })
             t = project.tracks.map { track in
                 T(r: track.role, n: track.name, g: track.gain, p: track.pan, m: track.mute ? true : nil,
@@ -160,8 +161,8 @@ public enum RemixLink {
             project.bpm = b; project.keyRoot = k; project.minor = m; project.master = g
             project.bassOctave = bo ?? 0; project.bassGate = bg ?? 0.9
             project.masterEQ = eq; project.masterFX = fx
-            project.feel = fe; project.studioMix = sm
-            project.sections = s.map { var section = Section(name: $0.n, start: $0.s, length: $0.l); section.color = $0.c; section.backing = $0.b; return section }
+            project.feel = fe; project.studioMix = sm; project.scale = sc
+            project.sections = s.map { var section = Section(name: $0.n, start: $0.s, length: $0.l); section.color = $0.c; section.backing = $0.b; section.transition = $0.tr; return section }
             project.markers = mk.map { $0.map { Marker(tick: $0.t, text: $0.x) } }
             let patterns: [Pattern] = try p.map { item in
                 guard item.l > 0, item.l <= songTickLimit else { throw Failure.damaged }
