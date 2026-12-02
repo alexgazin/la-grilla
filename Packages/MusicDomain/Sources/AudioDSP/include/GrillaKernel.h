@@ -20,7 +20,8 @@ LGSampleBank *lg_sample_create_layers(int32_t rate,const LGSampleZone *zones,int
 // the variants of one (pitch, velocityTop) are 0, 1, 2… without gaps (at most 16). The distinct
 // velocityTop values are the layers (at most 8; the highest must be 127). A hit plays the first
 // layer whose velocityTop is not below its velocity, the nearest pitch within that layer (each
-// layer has its own nearest[128]; a tie takes the lower zone) and variant = seed % that zone's
+// layer has its own nearest[128]; a tie takes the lower zone; 59: a layer with no zone within 3
+// semitones borrows the nearest layer's zone that has one) and variant = seed % that zone's
 // variant count, where the seed is the per-hit seed of lg_track_feel (track identity, tick +
 // seedOrigin, pitch). offset, frames and loopStart mean what they mean in LGSampleZone (frames
 // 32…rate·8; a loop needs frames ≥ 1025 and loopStart ≤ frames − 1024). Up to 384 zones and
@@ -30,6 +31,32 @@ LGSampleBank *lg_sample_create_layers(int32_t rate,const LGSampleZone *zones,int
 // NULL when invalid; release with lg_sample_release.
 typedef struct {int32_t pitch,velocityTop,variant,offset,frames,loopStart;} LGSampleZone2;
 LGSampleBank *lg_sample_create_v2(int32_t rate,const LGSampleZone2 *zones,int32_t count,const int16_t *pcm,int32_t frames,int32_t flags);
+// 59 · LGS3: a bank allocated by the kernel, filled in place, sealed before use (group A).
+// lg_sample_alloc_v3 checks the zone table and returns an unsealed bank plus a writable int16 PCM
+// buffer of `residentFrames` frames (× 2 samples, interleaved L R, with LG_V3_STEREO) in *pcm; the
+// caller decodes straight into it (no intermediate copies), then calls lg_sample_seal, which
+// validates the PCM against the table and builds the selection tables. lg_submit_* refuse an
+// unsealed bank; a sealed bank is immutable. Zones are sorted like LGSampleZone2 by
+// (pitch, velocityTop, variant) within each kind (0 note, 1 release sample played at note-off).
+// offset/residentFrames index the resident PCM (in frames); frames is the zone's full length
+// (more than residentFrames only for a streamed zone, whose remainder starts at fileOffset bytes
+// in the stream attached with lg_sample_attach_stream, GrillaStream.h); loopStart/loopEnd are
+// frames of the zone (loopEnd 0 = the zone end); tuneCents (±100) and gainDB (±12) are applied at
+// trigger. Flags: RINGS_OUT as LGS2 bit 0, HERMITE 4-point interpolation, KIT (a pad never falls
+// back to a neighbouring pad, pitch = pad 0…15), STREAMED (zones may be longer than resident),
+// STEREO (2 interleaved channels; full packs). Until group A lands, alloc returns NULL (callers
+// keep lg_sample_create_v2) and seal returns 0. Control thread only; release with lg_sample_release.
+typedef struct { int32_t pitch, velocityTop, variant, kind, offset, frames, residentFrames, loopStart, loopEnd;
+                 float tuneCents, gainDB; int64_t fileOffset; } LGSampleZone3;
+enum { LG_V3_RINGS_OUT = 1, LG_V3_HERMITE = 2, LG_V3_KIT = 4, LG_V3_STREAMED = 8, LG_V3_STEREO = 16 };
+enum { LG_ZONE_NOTE = 0, LG_ZONE_RELEASE = 1 };
+LGSampleBank *lg_sample_alloc_v3(int32_t rate, const LGSampleZone3 *zones, int32_t count, int32_t residentFrames,
+                                 int32_t flags, int16_t **pcm);
+// Validates and builds tables; returns 1 when the bank may be submitted.
+int lg_sample_seal(LGSampleBank *bank);
+// Bytes of PCM and tables the bank keeps in memory (resident PCM for a streamed bank); 0 for NULL.
+// For the instrument memory budget (InstrumentBankCache).
+int64_t lg_sample_bytes(const LGSampleBank *bank);
 void lg_sample_release(LGSampleBank *bank);
 int lg_sha256(const uint8_t *data, int32_t count, char *hex);
 typedef struct { int32_t tick, duration, pitch, velocity, track, pad, instrument; } LGNote;
@@ -206,6 +233,32 @@ int lg_space(LGKernel *k, int space);
 typedef struct { float releaseSeconds, sameNoteFadeMs, velocityCurve, velocityTone,
                  pitchCents, gainDB, toneSpread, loopReleaseSeconds; int32_t seedOrigin; uint64_t identity; } LGTrackFeel;
 int lg_track_feel(LGKernel *k, const LGTrackFeel *tracks, int count);
+// 59 · Per-track expression, index order following the project tracks (up to 8; tracks past
+// `count` are all zero). Every field 0 = the classic behaviour, so count 0 or all-zero tracks
+// leave the output bit-identical (group A):
+// - vibratoRateHz (0…12), vibratoCents (0…200), vibratoDelaySeconds (0…4): a per-voice vibrato
+//   LFO (rate ±3 % per voice, seeded) ramping in after the delay; tremoloDB (0…6) its loudness
+//   wobble;
+// - legatoSeconds (0…0.2): with mono, a note starting less than this before the previous one
+//   ends slurs: the new voice starts attackSkipSeconds (0…0.2) into its zone with an equal-power
+//   crossfade, or glides the old voice over portamentoSeconds (0…2);
+// - releaseGainDB (−60…12): level of release samples (LGS3 kind 1 zones) triggered at note-off;
+// - chokeFadeMs (0…500): a choked pad fades over this time instead of the 3 ms cut;
+// - mono (0/1): one voice at a time on the track.
+// Control thread; adopted at the next block. Returns 0 if invalid.
+typedef struct { float vibratoRateHz, vibratoCents, vibratoDelaySeconds, tremoloDB, legatoSeconds,
+                 attackSkipSeconds, portamentoSeconds, releaseGainDB, chokeFadeMs; int32_t mono; } LGTrackExpression;
+int lg_track_expression(LGKernel *k, const LGTrackExpression *tracks, int count);
+// 59 · Per-note curves (bends and vibrato from the voice, drawn bends), keyed by (track, tick,
+// pitch) of the final performed notes, sorted by that key (group A). A curve's points are
+// points[first ..< first + count]: seconds from the note start (rising), cents (±2400) and gainDB
+// (−60…12), linear between points and held after the last; its vibrato fields override the
+// track's when vibratoCents > 0. Staged like lg_mix_snapshot_for_revision: adopted with the music
+// snapshot whose revision equals `revision`; count 0 clears (bit-identical). Up to 4096 curves and
+// 65536 points. A note started mid-way offsets its curve time. Returns 0 if invalid.
+typedef struct { int32_t track, tick, pitch, first, count; float vibratoRateHz, vibratoCents, vibratoDelaySeconds; } LGNoteCurve;
+typedef struct { float seconds, cents, gainDB; } LGCurvePoint;
+int lg_note_curves(LGKernel *k, const LGNoteCurve *curves, int count, const LGCurvePoint *points, int pointCount, int revision);
 // 58 · Voices sounding at the end of the last rendered block on a track (0…7), or on all buses
 // for -1 (at most 64). A diagnostic for tests and the stress fixtures.
 int lg_voices(LGKernel *k, int track);

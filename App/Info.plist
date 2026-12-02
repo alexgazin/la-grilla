@@ -102,7 +102,14 @@
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>
+		<string>processing</string>
 	</array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.alexgazin.LaGrilla.pack-install</string>
+	</array>
+	<key>GrillaPackBaseURL</key>
+	<string>$(GRILLA_PACK_BASE_URL)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSMotionUsageDescription</key>

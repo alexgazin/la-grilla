@@ -9,8 +9,10 @@ let package = Package(
     targets: [
         .target(name: "AudioDSP", publicHeadersPath: "include"),
         .target(name: "MusicDomain", dependencies: ["AudioDSP"]),
+        // 59: the synthetic voice corpus (group E) is test-only: not a product, so it never ships.
+        .target(name: "VoiceCorpus", dependencies: ["AudioDSP"], publicHeadersPath: "include"),
         // 58: build-57 goldens are read and rewritten in place (#filePath), not bundled.
-        .testTarget(name: "MusicDomainTests", dependencies: ["MusicDomain", "AudioDSP"], exclude: ["Fixtures"])
+        .testTarget(name: "MusicDomainTests", dependencies: ["MusicDomain", "AudioDSP", "VoiceCorpus"], exclude: ["Fixtures"])
     ],
     cxxLanguageStandard: .cxx17
 )

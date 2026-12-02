@@ -234,6 +234,8 @@ private enum AudioRender {
     private var performanceBuffer=[LGPerformanceEvent](repeating:LGPerformanceEvent(),count:512)
     private var sentRevisions: [Int:Int] = [:]
     private var submittedLayout:[AudioTrackLayout]=[]
+    /// 59: the banks routed with the last submit (`SampleLibrary.routesToken`).
+    private var submittedRoutes:UInt64=0
     private var routing:[Int:AudioMIDIRouting]=[:]
     private var pendingPreviews:[(UUID,Int)]=[]
     init(inputPriming:InputPrimingPolicy = .platformDefault){
@@ -589,7 +591,10 @@ private enum AudioRender {
         // 58: the feel (PlaybackFeel) moves timing and velocity the same way the export does; a song
         // on the grid submits its compiled notes unchanged.
         let compiled=musicCompilationCache.performedNotes(p,loopStart:range.lowerBound),layout=trackLayout(p)
-        if compiled==submittedNotes,p.bpm==submittedBPM,range==submittedRange,loop==submittedLoop,p.id==submittedProject,layout==submittedLayout {
+        // 59: the routed banks are part of what was submitted, so a studio bank that finishes loading
+        // (or an instrument swapped on a track) reaches the kernel even when the notes are unchanged.
+        let routes=(auditionSamples ?? samples).routesToken(for:p)
+        if compiled==submittedNotes,p.bpm==submittedBPM,range==submittedRange,loop==submittedLoop,p.id==submittedProject,layout==submittedLayout,routes==submittedRoutes {
             sentRevisions[generation]=p.revision;routing[generation]=midiRouting(p)
             if Int(lg_revision(k))==generation{appliedRevision=p.revision};let mixed=mix(p);submitAudio(p);return mixed
         }
@@ -608,10 +613,12 @@ private enum AudioRender {
         } catch { self.error = error.localizedDescription; return false }
         guard ok != 0 else{error="Audio update could not be queued. Stop and retry.";return false}
         p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k)
+        // 59: the same expression and note bends the export sends (count 0 for a classic song).
+        p.applyExpression(to: k); p.applyNoteCurves(to: k, notes: compiled, revision: next)
         lg_tail_on_end(k, !loop && p.hasComposedEnding == true ? 1 : 0)
         generation=next;sentRevisions[next]=p.revision;routing[next]=midiRouting(p)
         pruneRouting(k)
-        submittedNotes=compiled;submittedBPM=p.bpm;submittedRange=range;submittedLoop=loop;submittedProject=p.id;submittedLayout=layout
+        submittedNotes=compiled;submittedBPM=p.bpm;submittedRange=range;submittedLoop=loop;submittedProject=p.id;submittedLayout=layout;submittedRoutes=routes
         submitAudio(p)
         return true
     }
@@ -650,7 +657,7 @@ private enum AudioRender {
         let tracks=trackMix(p)
         let fx=p.masterFX ?? MasterFX()
         let accepted=tracks.withUnsafeBufferPointer{lg_mix_revision_eq(k,$0.baseAddress,Int32($0.count),Float(p.master),Float(fx.filter),Float(fx.delayWet),Int32(generation),p.equalizerBands())} != 0
-        if accepted{p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k)}
+        if accepted{p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k); p.applyExpression(to: k)}
         if !accepted{error="Audio update could not be queued. Stop and retry."};return accepted
     }
     func play(countInBPM: Double? = nil) {

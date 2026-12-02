@@ -98,6 +98,8 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
         public static let studioMix = "sound.new-songs.studio-mix"
         public static let feel = "sound.new-songs.feel"
         public static let touchStrength = "sound.new-songs.touch-strength"
+        /// 59: "Recorded instruments by genre".
+        public static let instruments = "sound.new-songs.instruments"
     }
     /// New songs start with the studio mix on.
     public var studioMix: Bool
@@ -105,22 +107,28 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
     public var feel: FeelLevel
     /// The handpan map plays louder near the centre of a field (off = velocity 100, as in 57).
     public var touchStrength: Bool
+    /// 59: new songs take recorded instruments and kits by genre (`InstrumentCatalog.defaults(for:)`;
+    /// group C wires it into `apply`). Off under UI tests unless `--sound-defaults=59`
+    /// (`Build59Launch.genreInstruments`).
+    public var instruments: Bool
 
-    public init(studioMix: Bool = true, feel: FeelLevel = .natural, touchStrength: Bool = true) {
-        self.studioMix = studioMix; self.feel = feel; self.touchStrength = touchStrength
+    public init(studioMix: Bool = true, feel: FeelLevel = .natural, touchStrength: Bool = true, instruments: Bool = true) {
+        self.studioMix = studioMix; self.feel = feel; self.touchStrength = touchStrength; self.instruments = instruments
     }
 
     public static func load(from defaults: UserDefaults = .standard) -> SoundDefaults {
         let fallback = SoundDefaults()
         return SoundDefaults(studioMix: defaults.object(forKey: Key.studioMix) as? Bool ?? fallback.studioMix,
                              feel: defaults.string(forKey: Key.feel).flatMap(FeelLevel.init(rawValue:)) ?? fallback.feel,
-                             touchStrength: defaults.object(forKey: Key.touchStrength) as? Bool ?? fallback.touchStrength)
+                             touchStrength: defaults.object(forKey: Key.touchStrength) as? Bool ?? fallback.touchStrength,
+                             instruments: defaults.object(forKey: Key.instruments) as? Bool ?? fallback.instruments)
     }
 
     public func save(to defaults: UserDefaults = .standard) {
         defaults.set(studioMix, forKey: Key.studioMix)
         defaults.set(feel.rawValue, forKey: Key.feel)
         defaults.set(touchStrength, forKey: Key.touchStrength)
+        defaults.set(instruments, forKey: Key.instruments)
     }
 
     /// The song-level feel of a new song: the genre's preset when the genre is known, else

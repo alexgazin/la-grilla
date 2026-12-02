@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 59 · Apple-hosted Background Assets keys, merged into the app's Info.plist only when the project
+     is generated with GRILLA_ASSET_PACKS=YES (scripts/generate_project.py writes
+     App/Info-AssetPacks.plist). Off by default and in every CI and IPA build: the owner first needs a
+     paid Apple Developer account and a registered App Group (BUILD59_ARCHITECT §A8). Apple's rule
+     for Apple hosting: these three keys and no other BA keys. The group id is a placeholder. -->
+<plist version="1.0">
+<dict>
+	<key>BAAppGroupID</key>
+	<string>group.com.alexgazin.LaGrilla.packs</string>
+	<key>BAHasManagedAssetPacks</key>
+	<true/>
+	<key>BAUsesAppleHosting</key>
+	<true/>
+</dict>
+</plist>

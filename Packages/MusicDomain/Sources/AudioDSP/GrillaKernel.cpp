@@ -1449,9 +1449,41 @@ LGSampleBank *lg_sample_create_v2(int32_t rate,const LGSampleZone2 *zones,int32_
                 bank->v2Nearest[size_t(l)][size_t(pitch)]=groups[size_t(nearest)];
             }
         }
+        // 59 · A layer with no zone within 3 semitones of a key borrows the zone of the nearest
+        // layer that has one (the closer pitch at equal layer distance, ties the softer layer)
+        // instead of stretching a far zone. Banks whose layers cover the same pitches (every 58
+        // bank) are unchanged.
+        const auto own=bank->v2Nearest;
+        for(int l=0;l<layers;l++)for(int pitch=0;pitch<128;pitch++){
+            const auto away=[&](int layer){return std::abs(zones[own[size_t(layer)][size_t(pitch)]].pitch-pitch);};
+            if(away(l)<=3)continue;
+            for(int d=1;d<layers;d++){
+                int best=-1;
+                for(const int c:{l-d,l+d})if(c>=0&&c<layers&&away(c)<=3&&(best<0||away(c)<away(best)))best=c;
+                if(best>=0){bank->v2Nearest[size_t(l)][size_t(pitch)]=own[size_t(best)][size_t(pitch)];break;}
+            }
+        }
         // The LGS1 table points at the top layer's first variants, for any path that reads it.
         for(int pitch=0;pitch<128;pitch++)bank->nearest[size_t(pitch)]=table[size_t(bank->v2Nearest[size_t(layers-1)][size_t(pitch)])];
         bank->v2Zones=std::move(table);bank->v2Variants=std::move(variants);
         return bank;
     }catch(...){return nullptr;}
+}
+// 59 · Step-0 contract (GrillaKernel.h): stubs until group A replaces them. They change nothing:
+// no LGS3 bank can be made yet, so callers keep lg_sample_create_v2; expression and curves are
+// accepted when well-formed and ignored, which is exactly what all-zero values will mean.
+LGSampleBank *lg_sample_alloc_v3(int32_t,const LGSampleZone3*,int32_t,int32_t,int32_t,int16_t **pcm){
+    if(pcm)*pcm=nullptr;
+    return nullptr;
+}
+int lg_sample_seal(LGSampleBank*){return 0;}
+int64_t lg_sample_bytes(const LGSampleBank *bank){
+    if(!bank)return 0;
+    return int64_t(bank->pcm.size()*sizeof(int16_t)+bank->v2Zones.size()*sizeof(LGSampleZone)+bank->v2Variants.size()+sizeof(LGSampleBank));
+}
+int lg_track_expression(LGKernel *k,const LGTrackExpression *tracks,int count){
+    return k&&count>=0&&count<=MaxTracks&&(count==0||tracks)?1:0;
+}
+int lg_note_curves(LGKernel *k,const LGNoteCurve *curves,int count,const LGCurvePoint *points,int pointCount,int revision){
+    return k&&count>=0&&count<=4096&&pointCount>=0&&pointCount<=65536&&(count==0||curves)&&(pointCount==0||points)&&revision>=0?1:0;
 }

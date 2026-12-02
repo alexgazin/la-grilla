@@ -82,5 +82,385 @@
 			<string>%lld uncertain notes</string>
 		</dict>
 	</dict>
+	<!-- 59 · designer strings with counts -->
+	<key>%lld instruments · %lld full in the %@ pack</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@instruments@ · %lld full in the %@ pack</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld instrument</string>
+			<key>other</key>
+			<string>%lld instruments</string>
+		</dict>
+	</dict>
+	<key>Light: built in · %@ · %lld velocity layers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Light: built in · %@ · %#@layers@</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld velocity layer</string>
+			<key>other</key>
+			<string>%lld velocity layers</string>
+		</dict>
+	</dict>
+	<key>%lld layers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@layers@</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld layer</string>
+			<key>other</key>
+			<string>%lld layers</string>
+		</dict>
+	</dict>
+	<key>Recording · %lld layers · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Recording · %#@layers@ · %@</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld layer</string>
+			<key>other</key>
+			<string>%lld layers</string>
+		</dict>
+	</dict>
+	<key>Full · %lld layers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Full · %#@layers@</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld layer</string>
+			<key>other</key>
+			<string>%lld layers</string>
+		</dict>
+	</dict>
+	<key>%@ · %lld layers · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@ · %#@layers@ · %@</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld layer</string>
+			<key>other</key>
+			<string>%lld layers</string>
+		</dict>
+	</dict>
+	<key>%lld pads · %lld with your own samples</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@pads@ · %lld with your own samples</string>
+		<key>pads</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pad</string>
+			<key>other</key>
+			<string>%lld pads</string>
+		</dict>
+	</dict>
+	<key>%lld pads keep your own samples.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@pads@</string>
+		<key>pads</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pad keeps your own sample.</string>
+			<key>other</key>
+			<string>%lld pads keep your own samples.</string>
+		</dict>
+	</dict>
+	<key>Download %lld packs · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Download %#@packs@ · %@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld pack</string>
+			<key>other</key>
+			<string>%lld packs</string>
+		</dict>
+	</dict>
+	<key>%lld instruments · version %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@instruments@ · version %lld</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld instrument</string>
+			<key>other</key>
+			<string>%lld instruments</string>
+		</dict>
+	</dict>
+	<key>%lld notes × %lld layers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@notes@ × %#@layers@</string>
+		<key>notes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld note</string>
+			<key>other</key>
+			<string>%lld notes</string>
+		</dict>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld layer</string>
+			<key>other</key>
+			<string>%lld layers</string>
+		</dict>
+	</dict>
+	<key>%lld instruments play their light versions. Full: %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@instruments@ %@.</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld instrument plays its light version. Full:</string>
+			<key>other</key>
+			<string>%lld instruments play their light versions. Full:</string>
+		</dict>
+	</dict>
+	<key>The light version plays: %lld velocity layers, a note every %@ semitones.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>The light version plays: %#@layers@, a note every %@ semitones.</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld velocity layer</string>
+			<key>other</key>
+			<string>%lld velocity layers</string>
+		</dict>
+	</dict>
+	<key>Full: every note, %lld layers, release and the room, %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Full: every note, %#@layers@, release and the room, %@.</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld layer</string>
+			<key>other</key>
+			<string>%lld layers</string>
+		</dict>
+	</dict>
+	<key>%lld instruments will use their light versions: %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@instruments@ %@.</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld instrument will use its light version:</string>
+			<key>other</key>
+			<string>%lld instruments will use their light versions:</string>
+		</dict>
+	</dict>
+	<key>%lld instruments aren't installed; similar built-in sounds play for now.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@instruments@</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld instrument isn't installed; a similar built-in sound plays for now.</string>
+			<key>other</key>
+			<string>%lld instruments aren't installed; similar built-in sounds play for now.</string>
+		</dict>
+	</dict>
+	<key>%lld notes are below the range of %@ (%@) and may sound unnatural.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@notes@ below the range: %@ starts at %@. It may sound unnatural.</string>
+		<key>notes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld note</string>
+			<key>other</key>
+			<string>%lld notes</string>
+		</dict>
+	</dict>
+	<key>%lld notes are above the range of %@ (%@) and may sound unnatural.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@notes@ above the range: %@ reaches %@. It may sound unnatural.</string>
+		<key>notes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld note</string>
+			<key>other</key>
+			<string>%lld notes</string>
+		</dict>
+	</dict>
+	<key>%lld hits · kick %lld · snare %lld · hat %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@hits@ · kick %lld · snare %lld · hat %lld</string>
+		<key>hits</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld hit</string>
+			<key>other</key>
+			<string>%lld hits</string>
+		</dict>
+	</dict>
+	<key>%lld chords · %lld worth checking</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@chords@ · %lld worth checking</string>
+		<key>chords</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld chord</string>
+			<key>other</key>
+			<string>%lld chords</string>
+		</dict>
+	</dict>
+	<key>A lot of noise: %lld notes are unsure. Check them or record somewhere quieter.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>A lot of noise: %#@notes@. Check them or record somewhere quieter.</string>
+		<key>notes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld note is unsure</string>
+			<key>other</key>
+			<string>%lld notes are unsure</string>
+		</dict>
+	</dict>
+	<key>Claude removed %lld stray notes, evened the rhythm of %lld and kept the vibrato.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Claude removed %#@stray@, evened the rhythm of %lld and kept the vibrato.</string>
+		<key>stray</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld stray note</string>
+			<key>other</key>
+			<string>%lld stray notes</string>
+		</dict>
+	</dict>
+	<key>%@, %lld instruments, %lld full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@, %#@instruments@, %lld full</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld instrument</string>
+			<key>other</key>
+			<string>%lld instruments</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
