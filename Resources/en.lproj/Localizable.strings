@@ -3612,3 +3612,8 @@
 "Notes already written stay as they are. Chords, hints, generators and Claude follow the scale." = "Notes already written stay as they are. Chords, hints, generators and Claude follow the scale.";
 "Use it in Claude requests" = "Use it in Claude requests";
 "Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude." = "Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude.";
+
+/* 59 · Sound packs (step 0) */
+"Sound packs" = "Sound packs";
+"Light and full versions" = "Light and full versions";
+"Light versions are built in: they play right away, offline." = "Light versions are built in: they play right away, offline.";

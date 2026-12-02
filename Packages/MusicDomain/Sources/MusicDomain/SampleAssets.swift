@@ -221,6 +221,28 @@ public struct SampleLibrary: Sendable {
     /// True when `track` plays a studio bank of this library rather than its `instrumentSample`.
     public func playsStudioSound(_ track: Track) -> Bool { track.studioSound.map { studio[$0] != nil } ?? false }
 
+    /// 59 · A token of the 24 banks `withRoutes` would route for `project` (8 tracks, 16 pads): it
+    /// changes when a studio bank finishes loading, is replaced or dropped, or a sample changes. Live
+    /// playback compares it in its early return, so a bank that arrives after the notes still reaches
+    /// the kernel at the next submit. A route that cannot be resolved counts as empty.
+    public func routesToken(for project: Project) -> UInt64 {
+        func pointer(_ asset: SampleAsset?) -> OpaquePointer? { asset.flatMap { banks[$0]?.pointer } }
+        var routes: [OpaquePointer?] = (0..<8).map { index in
+            guard project.tracks.indices.contains(index) else { return nil }
+            let track = project.tracks[index]
+            if let id = track.studioSound, let bank = studio[id] { return bank.pointer }
+            return pointer(track.instrumentSample)
+        }
+        let drum = project.tracks.first(where: { $0.role == .drums })
+        routes += (0..<16).map { pointer(drum?.padSamples?[$0]) }
+        var value: UInt64 = 14_695_981_039_346_656_037
+        for route in routes {
+            let bits = UInt64(UInt(bitPattern: route.map { Int(bitPattern: UnsafeRawPointer($0)) } ?? 0))
+            value = (value ^ bits) &* 1_099_511_628_211
+        }
+        return value
+    }
+
     public func withRoutes<T>(for project: Project, _ body: (UnsafePointer<OpaquePointer?>?, UnsafePointer<OpaquePointer?>?) throws -> T) throws -> T {
         func lookup(_ asset: SampleAsset?) throws -> OpaquePointer? {
             guard let asset else { return nil }

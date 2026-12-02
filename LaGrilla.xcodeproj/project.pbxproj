@@ -914,6 +914,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "0599F6792112F88A77130FF1";
 		};
+		"756C07DA072FD67BF21F545D" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Features/SoundPacksView.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"E01E3E2C251ABFBC59434C23" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "756C07DA072FD67BF21F545D";
+		};
 		"38C722B4D05AFF91C439E3F1" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1154,6 +1164,7 @@
 				"E5F2E0908152E1ABD82D2344",
 				"587E4C16DCAACEFF0C367127",
 				"0599F6792112F88A77130FF1",
+				"756C07DA072FD67BF21F545D",
 				"38C722B4D05AFF91C439E3F1",
 				"3DD94AD1F3282668638276CC",
 				"1CA45D5BF2C2B9C01D6BD806",
@@ -1976,6 +1987,29 @@
 			"name" = "Localizable.stringsdict";
 			"sourceTree" = "<group>";
 		};
+		"3E6E0FC22A28C9D9BB0BC2CD" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/en.lproj/Instruments.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "en";
+		};
+		"5B4AC116B848C84F05B79D34" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.plist.strings";
+			"path" = "Resources/ru.lproj/Instruments.strings";
+			"sourceTree" = "SOURCE_ROOT";
+			"name" = "ru";
+		};
+		"6C43D7D64CBFF52FEA7727A3" = {
+			"isa" = "PBXVariantGroup";
+			"children" = (
+				"3E6E0FC22A28C9D9BB0BC2CD",
+				"5B4AC116B848C84F05B79D34",
+			);
+			"name" = "Instruments.strings";
+			"sourceTree" = "<group>";
+		};
 		"8029127E551BAB08D992563E" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "folder";
@@ -2001,6 +2035,7 @@
 				"E967D16DAE74A49B5E0E0512",
 				"6F6C01DCC67E25B65DE9B2A3",
 				"8D936EED4E2FD5186B0FD2BE",
+				"6C43D7D64CBFF52FEA7727A3",
 				"8029127E551BAB08D992563E",
 				"D00486511F3AA5C7B179590F",
 				"392BDC3F55CEC1885F16285B",
@@ -2091,6 +2126,8 @@
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation" = "YES";
 				"INFOPLIST_KEY_UISupportedInterfaceOrientations" = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				"INFOPLIST_KEY_UILaunchStoryboardName" = "LaunchScreen";
+				"GRILLA_ASSET_PACKS" = "NO";
+				"GRILLA_PACK_BASE_URL" = "https://packs-production-6306167c.up.railway.app/v1/";
 				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
 				"GCC_OPTIMIZATION_LEVEL" = "0";
 				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
@@ -2125,6 +2162,8 @@
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation" = "YES";
 				"INFOPLIST_KEY_UISupportedInterfaceOrientations" = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				"INFOPLIST_KEY_UILaunchStoryboardName" = "LaunchScreen";
+				"GRILLA_ASSET_PACKS" = "NO";
+				"GRILLA_PACK_BASE_URL" = "https://packs-production-6306167c.up.railway.app/v1/";
 				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
 				"GCC_OPTIMIZATION_LEVEL" = "s";
 			};
@@ -2232,6 +2271,7 @@
 				"2B0F9CC158C7AC2A104BD510",
 				"8E398EDC12B09F6F2DC70BCE",
 				"C937DBAECD7C39C04831B8CA",
+				"E01E3E2C251ABFBC59434C23",
 				"1E27F350D62F6DB039C6B1FE",
 				"C155C0E9399BD8C1E4646C6D",
 				"1108AC00104DD36CAAC325B2",
@@ -2317,6 +2357,10 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "8D936EED4E2FD5186B0FD2BE";
 		};
+		"F92E095CE22DBD6794E45177" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "6C43D7D64CBFF52FEA7727A3";
+		};
 		"4AF390E44ED9557FDE889EEF" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "8029127E551BAB08D992563E";
@@ -2337,6 +2381,7 @@
 				"2A1AA518DE147C0C49F1D6D2",
 				"80C276DD338F236B50A8A129",
 				"D42AC26CCAD22272CFCA7965",
+				"F92E095CE22DBD6794E45177",
 				"4AF390E44ED9557FDE889EEF",
 				"E0BCB76FA72A98908855E966",
 				"EAC16AEDDD3E496199402A8D",

@@ -8,9 +8,12 @@ public struct AudioAssetRecord:Codable,Equatable,Identifiable,Sendable {
     public var sha256:String;public var byteCount:Int;public var sampleRate:Double;public var duration:Double
     public var relativePath:String{"Assets/"+id.uuidString+".caf"}
     public init(id:UUID=UUID(),sha256:String,byteCount:Int,sampleRate:Double,duration:Double,origin:Origin = .microphone,recordedAt:Date?=nil,inputLatencySeconds:Double?=nil,tempoBPM:Double?=nil){self.origin=origin;self.recordedAt=recordedAt;self.inputLatencySeconds=inputLatencySeconds;self.tempoBPM=tempoBPM;self.id=id;self.sha256=sha256;self.byteCount=byteCount;self.sampleRate=sampleRate;self.duration=duration}
+    /// 59: takes are recorded up to 120 s (audio takes since 54, voice takes from 59); a quarter
+    /// second of margin. Was 30.25 s, which refused every audio take longer than 30 s.
+    public static let maximumDuration=120.25
     public func validate()throws {
         guard recordedAt==nil || recordedAt!.timeIntervalSinceReferenceDate.isFinite,inputLatencySeconds==nil || (inputLatencySeconds!.isFinite && (0...2).contains(inputLatencySeconds!)),tempoBPM==nil || (tempoBPM!.isFinite && (40...240).contains(tempoBPM!))else{throw MusicError.invalidProject}
-        guard sha256.utf8.count==64,sha256.utf8.allSatisfy({(48...57).contains($0)||(97...102).contains($0)}),(64...32_000_000).contains(byteCount),sampleRate.isFinite,[44100.0,48000.0].contains(sampleRate),duration.isFinite,(0.05...30.25).contains(duration)else{throw MusicError.invalidProject}
+        guard sha256.utf8.count==64,sha256.utf8.allSatisfy({(48...57).contains($0)||(97...102).contains($0)}),(64...32_000_000).contains(byteCount),sampleRate.isFinite,[44100.0,48000.0].contains(sampleRate),duration.isFinite,(0.05...Self.maximumDuration).contains(duration)else{throw MusicError.invalidProject}
     }
 }
 public enum AssetIntegrity {

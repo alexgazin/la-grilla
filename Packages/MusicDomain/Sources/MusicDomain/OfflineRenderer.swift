@@ -83,6 +83,9 @@ public enum OfflineRenderer {
         lg_metronome(kernel, 0); lg_tail_on_end(kernel, settings.tailSeconds > 0 ? 1 : 0)
         guard project.applyDynamics(to: kernel, includeMaster: isolatedTrack == nil) else { throw ExportError.renderUnavailable }
         guard project.applyFeel(to: kernel, seedOrigin: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable }
+        // 59: the instruments' expression and the notes' bends, exactly as live playback sends them
+        // (a song without either sends count 0, which is bit-identical).
+        guard project.applyExpression(to: kernel), project.applyNoteCurves(to: kernel, notes: compiled, revision: project.revision) else { throw ExportError.renderUnavailable }
         project.applySynths(to: kernel)
         if isolatedTrack == nil { guard project.applyAutomation(to: kernel, rangeStart: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable } }
         var left = [Float](repeating: 0, count: 4096), right = left

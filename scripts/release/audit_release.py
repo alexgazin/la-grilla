@@ -12,14 +12,30 @@ collected={x['NSPrivacyCollectedDataType']:x for x in manifest['NSPrivacyCollect
 assert set(collected)=={'NSPrivacyCollectedDataTypeOtherUserContent','NSPrivacyCollectedDataTypePhotosorVideos'},collected
 assert all(x['NSPrivacyCollectedDataTypeLinked'] is False and x['NSPrivacyCollectedDataTypeTracking'] is False and x['NSPrivacyCollectedDataTypePurposes']==['NSPrivacyCollectedDataTypePurposeAppFunctionality'] for x in collected.values())
 reasons={x['NSPrivacyAccessedAPIType']:x['NSPrivacyAccessedAPITypeReasons'] for x in manifest['NSPrivacyAccessedAPITypes']}
-assert reasons=={'NSPrivacyAccessedAPICategoryUserDefaults':['CA92.1'],'NSPrivacyAccessedAPICategorySystemBootTime':['35F9.1']}
+# 59: sound packs check free space before a download (E174.1) and show it on the packs screen (85F4.1).
+assert reasons=={'NSPrivacyAccessedAPICategoryUserDefaults':['CA92.1'],'NSPrivacyAccessedAPICategorySystemBootTime':['35F9.1'],'NSPrivacyAccessedAPICategoryDiskSpace':['E174.1','85F4.1']},reasons
 assert source['ITSAppUsesNonExemptEncryption'] is False
 assert source['UIApplicationSceneManifest']['UIApplicationSupportsMultipleScenes'] is False
-assert source['UIBackgroundModes']==['audio']
+# 59: 'processing' lets a downloaded sound pack finish installing (decoding) in a BGProcessingTask.
+assert source['UIBackgroundModes']==['audio','processing']
+assert source['BGTaskSchedulerPermittedIdentifiers']==['com.alexgazin.LaGrilla.pack-install']
+# 59: packs come from our own HTTPS server (no ATS exception). The URL lives in project.yml, the
+# generator writes it into the project, Info.plist reads the build setting and the domain's fallback
+# matches. Apple-hosted packs stay off (GRILLA_ASSET_PACKS = NO): no Background Assets keys, no App
+# Group, no downloader extension in the committed project, CI or the IPA.
+assert source['GrillaPackBaseURL']=='$(GRILLA_PACK_BASE_URL)' and 'NSAppTransportSecurity' not in source
+assert not [key for key in source if key.startswith('BA')],'Background Assets keys belong in App/AssetPacks.plist (GRILLA_ASSET_PACKS only)'
+fragment=plistlib.loads((ROOT/'App/AssetPacks.plist').read_bytes())
+assert set(fragment)=={'BAAppGroupID','BAHasManagedAssetPacks','BAUsesAppleHosting'},'Apple hosting allows exactly these three BA keys'
 project=(ROOT/'project.yml').read_text();version=re.search(r"MARKETING_VERSION: '([^']+)'",project)[1];build=re.search(r"CURRENT_PROJECT_VERSION: '(\d+)'",project)[1]
 generator=(ROOT/'scripts/generate_project.py').read_text();pbx=(ROOT/'LaGrilla.xcodeproj/project.pbxproj').read_text()
 assert f"MARKETING_VERSION='{version}'" in generator and f"CURRENT_PROJECT_VERSION='{build}'" in generator
 assert f'"MARKETING_VERSION" = "{version}"' in pbx and f'"CURRENT_PROJECT_VERSION" = "{build}"' in pbx
+pack_url=re.search(r"GRILLA_PACK_BASE_URL: '(https://[^']+/)'",project)[1]
+assert re.findall(r"GRILLA_ASSET_PACKS: '([^']+)'",project)==['NO'],'GRILLA_ASSET_PACKS must stay NO in project.yml'
+assert set(re.findall(r'"GRILLA_ASSET_PACKS" = "([^"]+)"',pbx))=={'NO'} and set(re.findall(r'"GRILLA_PACK_BASE_URL" = "([^"]+)"',pbx))=={pack_url},'Regenerate LaGrilla.xcodeproj with GRILLA_ASSET_PACKS off'
+assert 'SoundPackDownloader' not in pbx and 'CODE_SIGN_ENTITLEMENTS' not in pbx and 'Info-AssetPacks' not in pbx,'The committed project never embeds the downloader extension or signs with the App Group'
+assert f'defaultBaseURL = "{pack_url}"' in (ROOT/'Packages/MusicDomain/Sources/MusicDomain/SoundPacks.swift').read_text(),'PackSourceChoice.defaultBaseURL drift'
 # 58: iOS 26 is the minimum. The spec, the generator, the generated project and the package agree.
 minimum='26.0'
 assert re.findall(r"iOS: '([^']+)'",project)==[minimum] and re.findall(r"IPHONEOS_DEPLOYMENT_TARGET: '([^']+)'",project)==[minimum],'project.yml deployment target drift'
@@ -41,4 +57,6 @@ if a.app:
  assert plistlib.loads((a.app/'PrivacyInfo.xcprivacy').read_bytes())==manifest
  assert (a.app/info['CFBundleExecutable']).is_file() and (a.app/'Assets.car').is_file()
  assert (a.app/'en.lproj/Localizable.strings').is_file() and (a.app/'ru.lproj/Localizable.strings').is_file()
-print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, two required-reason API categories and the optional AI data types'+(', archived binary/resources verified' if a.app else ''))
+ assert not [key for key in info if key.startswith('BA')] and info.get('GrillaPackBaseURL')==pack_url,'Archived Info.plist: no Background Assets keys, the pack server URL expanded'
+ assert not (a.app/'Extensions').exists() and not (a.app/'PlugIns').exists(),'No extension is embedded while GRILLA_ASSET_PACKS is off'
+print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, three required-reason API categories, the optional AI data types, sound packs from {pack_url} with Apple-hosted packs off'+(', archived binary/resources verified' if a.app else ''))

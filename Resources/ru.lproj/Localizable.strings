@@ -3614,3 +3614,8 @@
 "Notes already written stay as they are. Chords, hints, generators and Claude follow the scale." = "Написанные ноты не меняются. Аккорды, подсказки, генераторы и Claude держатся лада.";
 "Use it in Claude requests" = "Учитывать в запросах к Claude";
 "Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude." = "Никогда не отправляются: звук, название проекта, ваше имя, контакты и другие проекты. Отозвать разрешение можно в Настройках › Claude.";
+
+/* 59 · Sound packs (step 0) */
+"Sound packs" = "Звуковые паки";
+"Light and full versions" = "Лёгкие и полные версии";
+"Light versions are built in: they play right away, offline." = "Лёгкие версии встроены: играют сразу и без интернета.";
