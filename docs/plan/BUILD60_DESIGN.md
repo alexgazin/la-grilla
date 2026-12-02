@@ -11,11 +11,13 @@
 - `PlayerCard` — карточка сессионного музыканта;
 - `LuzStepList` — шаги долгой работы с состоянием каждого шага.
 
+Ещё два — в «Голосе 2.0» (§21): `SpeechTalkButton` и `HeardCommandRow`.
+
 Расчёт под 375 pt (iPhone SE) с полями 16 pt, то есть 343 pt контента; проверка на 393, 402 и 440 pt (Pro Max, 408 pt контента).
 
 **Пять правил**
 1. **Совместимость.** Песни 54–59 звучат как раньше. У аудиодорожки `chain == nil` и `roomSend == nil` — сухой звук 54, ни одного другого сэмпла. `players == nil` — поведение 58–59. Тюнинг, комп, гармонии и слоги — списки правок поверх записи: запись не меняется, каждое действие снимается одной отменой. Старые id (`audio.*`, `welcome.*`, `grid.empty-claude`, `settings.latency.*`) сохранены.
-2. **Голос — ваш.** Синтетических голосов нет. Гармонии — это ваши ноты и ваш тембр, сдвинутые по аккордам. Claude никогда не получает звук: только описание, тональность, темп, форму и ноты. Слово «Claude» стоит везде, где он работает, рядом с ценой.
+2. **Голос — ваш.** Гармонии — это ваши ноты и ваш тембр, сдвинутые по аккордам. Синтетический голос один — голос-подсказка (§21.4): свой формантный синтез, подписанный как синтез, не для релиза. Речь распознаётся на iPhone своей моделью (§21), звук не уходит с телефона. Claude никогда не получает звук: только описание, тональность, темп, форму, ноты и распознанный текст. Слово «Claude» стоит везде, где он работает, рядом с ценой.
 3. **Стекло и цвет — с уроками CI 58.**
    - Стекло — только у кнопок нижних панелей шторок (`safeAreaBar` + `luzFloatingAction`) и у системных тулбаров, меню и алертов. Своего стекла в новых экранах нет.
    - **Никакого интерактивного стекла вокруг кнопок и меню**: `luzGlass(interactive: true)` в 60 не появляется.
@@ -42,6 +44,11 @@
 | **Сессионные музыканты** (`PlayerCard`) | Подложка › страницы «Ритм», «Бас», «Фактура»; меню ярлыка дорожки в Grid; меню дорожки в Микшере | на месте в Подложке; из Grid и Микшера — `.backing` на нужной странице | прежняя `.backing` (`.glass`) |
 | **Лупы** | Grid «…» › «Лупы»; деталь инструмента в браузере; пустая песня | новая шторка `.loops` [Ар]; из браузера — push в навигации «Звука» | `.large`, `.content` |
 | **Первый экран** «Сочинить / Бит / Спеть» | первый запуск, Настройки › «Начало работы» | прежняя шторка онбординга | `.large`, `.content` |
+| **Нажми и говори** (§21.1) | Ассистент, поиск команд, редактор аккордов, поле «Песни целиком» | на месте; загрузка модели — карточкой на месте | — |
+| **Без рук** (§21.2) | Настройки › Голос, поиск команд | индикатор в транспорте и строка «Услышал…» в доке | — |
+| **Своя мелодия** (§21.3) | «Песня целиком», результат Голоса в MIDI | карточка; Голос в MIDI — push в навигации «Песни целиком» | та же |
+| **Голос-подсказка** (§21.4) и **вокодер** (§21.5) | предпросмотр «Песни целиком», Piano Roll; инспектор аудиодорожки | на месте | — |
+| **Настройки › Голос** (§21.6) | Настройки | push | прежняя |
 
 Новые случаи `Session.Sheet` — `.vocalStudio`, `.latencyLab`, `.wholeSong`, `.loops` — в `luzSheetStyle` получают `.content`: это полноэкранные редакторы. Шторки на шторке нет нигде: внутри шторки всё открывается push-ем.
 
@@ -109,7 +116,7 @@ push, заголовок — имя дорожки («Голос»). `List`, м�
 | radio | `fx.preset.radio` | Радио | Radio | «Узко и плотно, как в эфире» / "Narrow and dense, on air" | `preset-radio` |
 | wide-double | `fx.preset.wide-double` | Широкий дабл | Wide double | «Голос шире: копии слева и справа» / "A wider voice: copies left and right" | `preset-wide-double` |
 
-«Широкий дабл» включает даблинг дорожки (§3.4) на 60 %; выключение пресета возвращает даблинг к прежнему значению.
+«Широкий дабл» включает даблинг дорожки (§3.4) на 60 %; выключение пресета возвращает даблинг к прежнему значению. Третий ряд сетки — «Вокодер» и «Токбокс» (§21.5).
 
 2. **Цепочка** (`SmallHeading` «Цепочка» / "Chain"). Четыре `ChainSlotRow` в постоянном порядке. Свёрнутая строка 56 pt: кнопка питания 44 (`power`, лайм при «вкл.», value «Вкл./Выкл.», `fx.slot.<id>.on`), имя, сводка (caption), шеврон раскрытия. Раскрытая — ряд `LuzKnob` по 56 pt (до трёх), значения моноширинным шрифтом.
 
@@ -433,7 +440,7 @@ push, заголовок «Лучший дубль» / "Best take" — как у
 
 1. `ArtPlate("whole-song-hero", height: 120)` — при первом открытии.
 2. «Опишите песню словами. Claude напишет форму, аккорды, инструменты, мелодию и черновик текста. Поёте вы.» / "Describe the song in words. Claude writes the form, chords, instruments, melody and a lyrics draft. You sing it."
-3. **Описание** (`song.text`): поле в 3–6 строк, минимум 120 pt. Подсказка «Например: тёплый инди-поп про лето у моря, на русском, не быстро» / "For example: warm indie pop about summer by the sea, in English, not too fast". Диктовка 44 pt (`song.dictate`).
+3. **Описание** (`song.text`): поле в 3–6 строк, минимум 120 pt. Подсказка «Например: тёплый инди-поп про лето у моря, на русском, не быстро» / "For example: warm indie pop about summer by the sea, in English, not too fast". Диктовка 44 pt (`song.dictate`) — своё распознавание на iPhone (§21.1), не Apple.
 4. **Жанр** — `ChipFlow`, чипы 44 pt с обложкой жанра 24 pt: Поп, Лоу-фай, R&B, Рок, Акустика и хэндпан, Хаус, Трэп, Джаз и босса (`song.genre.<raw>`, существующие `genre-*` и имена жанров), «Ещё…» / "More…" (`song.genre.more`, меню из 24). Необязательно: текст главнее.
 5. **Настроение** — `ChipFlow`: «Светлое» / "Bright", «Грустное» / "Sad", «Энергичное» / "Energetic", «Спокойное» / "Calm", «Мечтательное» / "Dreamy", «Дерзкое» / "Bold" (`song.mood.0…5`).
 6. **Язык текста** — `StudioSegments(identifier: "song.language")` «Русский / English / Без слов» / "Russian / English / No words" (`song.language.0…2`). По умолчанию — язык iPhone. «Без слов» убирает шаг текста.
@@ -680,6 +687,7 @@ push, заголовок «Лучший дубль» / "Best take" — как у
 
 - **Настройки › Время**: «Замер задержки» (`settings.latency.lab`); прежняя строка настукивания уезжает в лабораторию (§4.2, п. 10).
 - **Настройки › Звук**: «Режим низкой задержки» (`settings.audio.low-latency`) — то же значение, что в лаборатории.
+- **Настройки › Голос** — новый раздел (§21.6): модель речи, язык, «без рук», приватность.
 - **Настройки › Звук новых песен** (раздел 58): «Обработка нового голоса» / "Processing for a new voice" — `Picker(.menu)` с пресетами, по умолчанию «Чистый вокал» (`settings.sound.vocal-chain`).
 - **What's New 60** (`whatsnew-60`, три пункта, `whatsnew.try.0…2`):
   - «Вокальная студия: обработка, тюнинг в ладу и гармонии из ваших нот» / "Vocal studio: processing, in-key tuning and harmonies from your own notes";
@@ -708,7 +716,7 @@ push, заголовок «Лучший дубль» / "Best take" — как у
 | ручки музыкантов | детенты с хаптикой | так же |
 | онбординг | без входной анимации плиток | так же |
 
-Хаптики остаются при Reduce Motion, кроме замера задержки, где их нет вовсе. Эффекты не читают тик транспорта. Уход в фон, отмена и закрытие останавливают всё необязательное.
+Движение «Голоса 2.0» — в §21.7. Хаптики остаются при Reduce Motion, кроме замера задержки, где их нет вовсе. Эффекты не читают тик транспорта. Уход в фон, отмена и закрытие останавливают всё необязательное.
 
 ## 12. Доступность и VoiceOver
 
@@ -765,11 +773,20 @@ push, заголовок «Лучший дубль» / "Best take" — как у
 | `preset-radio` | A narrow band of ivory waveform squeezed between two tall bars like an old radio dial; the dial needle lime. |
 | `preset-wide-double` | Two mirrored ivory hairline waveforms spreading left and right from a centre line; the right one traced in lime. |
 
-Всего **14 картинок**. Перед генерацией проверить цену через `openart_model_cost` (§19, вопрос 11). Где картинок нет: график высоты, дорожки дублей, метры, пэд и кольцо замера, Grid, Jam, Микшер. На графитовой плите картинки скрыты от VoiceOver, как в 58–59.
+**П4 — Голос 2.0 (4).** `speech-hero` — 3:2, 1536 × 1024, показ 120 pt; остальные — 1:1, 1024², показ 48–52 pt, *subject inside the central 60 %*.
+
+| Ассет | Промпт |
+|---|---|
+| `speech-hero` | A single ivory hairline speech wave flowing from the left into three plain transport shapes (a square, a triangle, a circle); the triangle glows lime. |
+| `speech-pack` | A closed ivory hairline case with a speech waveform coiled inside like a folded cable; one lime crest peeking out of the lid. |
+| `preset-vocoder` | A vertical ivory waveform passing through a comb of thin vertical filter bands; three of the bands glow lime. |
+| `preset-talkbox` | A thin ivory hairline tube curling from a small keyboard outline into a rounded horn-like opening; the opening's rim lime. |
+
+Всего **18 картинок**. Перед генерацией проверить цену через `openart_model_cost` (§19, вопрос 11). Где картинок нет: график высоты, дорожки дублей, метры, пэд и кольцо замера, Grid, Jam, Микшер. На графитовой плите картинки скрыты от VoiceOver, как в 58–59.
 
 ## 14. Строки
 
-Подсчёт по этому документу (пары «RU» / "EN", подписи сегментов по одной): **≈ 415 новых строк**, около 395 уникальных ключей. Ключи — английский текст, как сейчас в `Localizable.strings`. В ru.lproj сейчас 3 840 ключей, прирост около 10 %.
+Подсчёт по этому документу (пары «RU» / "EN", подписи сегментов по одной): **≈ 415 новых строк** в §1–10, около 395 уникальных ключей, и ещё **≈ 114** в новой таблице `Voice.strings` (§21) — всего около 529. Ключи — английский текст, как сейчас в `Localizable.strings`. В ru.lproj сейчас 3 840 ключей, прирост около 10 %.
 
 | Раздел | Строк |
 |---|---|
@@ -783,8 +800,10 @@ push, заголовок «Лучший дубль» / "Best take" — как у
 | §8 Лупы | 35 |
 | §9 Первый экран | 15 |
 | §10 Настройки и What's New | 4 |
-| **Всего** | **415** |
+| §21 Голос 2.0 — таблица `Voice.strings` | 114 |
+| **Всего** | **529** |
 
+- **`Voice.strings`** — новая таблица для всего «Голоса 2.0» (§21), как `Instruments.strings` для инструментов: около 114 строк. Это 98 строк интерфейса из §21 и 16 строк экрана «Что я понимаю» (8 команд-примеров и 8 описаний). Прежняя строка «Listening… say an action, for example “tempo ninety”» (её ключ ещё лежит в `Localizable.strings`) переезжает сюда из `Localizable.strings`. Слова, по которым парсер 45 узнаёт команды, остаются в коде парсера, а не в таблице.
 - **Без новых ключей** переиспользуются: имена ладов и строёв хэндпана (`ScaleCatalog`), 24 жанра, «Добавить аудиодорожку», «Стоп», «Готово», «Отмена», подсказки метра 59, строки замен Claude 59, строки 54 о дублях и доступе к микрофону.
 - **`Localizable.stringsdict`** — 14 новых форм множественного числа: дубли («4 дубля»), записи («22 записи из 24»), аудиодорожки, голоса гармонии, ноты («24 ноты», «6 нот под вопросом»), слоги («2 слога лишние»), щелчки, удары, запросы Claude, строки текста, части, лупы, такты.
 - **Числа и единицы** — через форматтеры: «23 мс» / "23 ms", «$0,21» / "$0.21", «≈ 41 000 токенов» / "≈ 41,000 tokens", проценты — `NumberFormatter` (RU «20 %», EN "20%").
@@ -823,6 +842,16 @@ push, заголовок «Лучший дубль» / "Best take" — как у
 - **Лупы:** `tools.loops`, `grid.empty-loops`, `sound-bank.detail.<id>.loops`; `loops.search`, `loops.fit`, `loops.role.0…4`, `loops.genre.<id>`, `loops.genre.clear`, `loops.tempo`, `loops.row.<id>`, `loops.preview.<id>`, `loops.add.<id>`, `loops.detail.<id>`, `loops.instrument.<id>`, `loops.with-song`, `loops.add`, `loops.add.menu`, `loops.chords-clash`, `loops.fit-chords`, `loops.toast`, `loops.loading`, `loops.empty`, `loops.reset`, `loops.error`.
 - **Онбординг:** ★`welcome.title`, ★`welcome.skip`, ★`welcome.start`, ★`welcome.tour`, ★`welcome.level.<level>`, ★`welcome.pages` (на втором экране); `welcome.question`, `welcome.path.compose`, `welcome.path.beat`, `welcome.path.sing`, `welcome.mic-note`, `welcome.whole-song`, `welcome.more`.
 - **Настройки:** `settings.sound.vocal-chain`; What's New — ★`whatsnew.try.N`, ★`whatsnew.done`.
+- **Голос 2.0 (§21).** Распознавание речи — префикс `speech.*`. Id Голоса в MIDI 59 (`voice.*`) не меняются. Своя мелодия, голос-подсказка и вокодер живут на экранах «Песни целиком», Piano Roll и инспектора, поэтому берут их префиксы (`song.*`, `notes.*`, `fx.*`), чтобы тесты находили их рядом с соседями.
+  - нажми и говори: `speech.talk.assistant`, `speech.talk.commands`, `speech.talk.chord`, `speech.privacy`, `speech.listening`, `speech.partial`, `speech.working`, `speech.understood`, `speech.limit`;
+  - ошибки: `speech.error.mic`, `speech.error.silent`, `speech.error.noisy`, `speech.error.unknown`, `speech.error.chord`;
+  - модель: `speech.pack.offer`, `speech.pack.fast`, `speech.pack.accurate`, `speech.pack.download`, `speech.pack.later`, `speech.pack.progress`, `speech.pack.repair`;
+  - без рук: `speech.hands-free.indicator`, `speech.hands-free.intro`, `speech.hands-free.intro.more`, `speech.hands-free.headphones`, `speech.heard`, `speech.heard.undo`, `speech.heard.off`, `speech.heard.unsure`, `speech.trimmed`;
+  - Настройки: `settings.voice`, `settings.storage.speech`, `speech.settings.pack`, `speech.settings.model.0…1`, `speech.settings.language.0…2`, `speech.settings.hands-free`, `speech.settings.commands`, `speech.settings.privacy`, `speech.settings.remove`;
+  - своя мелодия: `song.melody.card`, `song.melody.sing`, `song.melody.role`, `song.melody.exact`, `song.melody.play`, `song.melody.redo`, `song.melody.remove`, `song.melody.kept`, `song.melody.short`, `song.melody.limit`; `voice.to-whole-song`; ★`voice.apply` (в этом режиме — «Взять в песню»);
+  - голос-подсказка: `song.guide-voice`, `song.guide-voice.preview`, `song.guide-voice.failed`, `notes.track.guide-voice`, `export.guide-voice`;
+  - вокодер: `fx.preset.vocoder`, `fx.preset.talkbox`, `fx.slot.vocoder`, `fx.slot.vocoder.on`, `fx.vocoder.kind.0…1`, `fx.vocoder.carrier`, `fx.vocoder.mix`, `fx.vocoder.bright`, `fx.vocoder.glide`, `fx.vocoder.no-chords`.
+  - Id, удалённые в 59 (`assistant.dictate`, `assistant.dictation-stop`, `assistant.dictation-error`, `commands.voice`, `chord.voice`) не возвращаются: проверки 59 об их отсутствии остаются верными.
 
 ## 16. UI-тесты
 
@@ -834,7 +863,11 @@ push, заголовок «Лучший дубль» / "Best take" — как у
 - `--claude-stub` (59) и новый `--claude-stub-fail=<lyrics|step-2>`;
 - `--network-fixture=offline`;
 - `--loops-fixture=small` — 12 лупов вместо 2 000;
-- `--players-defaults=60` — новые песни сразу с музыкантами (по умолчанию в тестах выключено, чтобы старые тесты не менялись).
+- `--players-defaults=60` — новые песни сразу с музыкантами (по умолчанию в тестах выключено, чтобы старые тесты не менялись);
+- `--speech-fixture=<text>` — подставляет распознанный текст вместо микрофона и модели: «нажми и говори» и «без рук» получают его как итог фразы (частичный текст — по словам, раз в 0,3 с). Пустое значение — «ничего не услышал»;
+- `--speech-pack=<none|fast|accurate|downloading|damaged>` — состояние пака модели (по умолчанию в тестах `fast`, чтобы кнопки «Сказать» работали без загрузки);
+- `--speech-error=<mic-denied|noisy>` — ошибки прослушивания;
+- `--speech-hands-free` — «без рук» включён (по умолчанию в тестах выключен: старые тесты не слышат команд).
 
 **`UITests/Build60AudioUITests.swift`** (группа A):
 1. `testLegacyTrackUnchanged` (`take`): песня 59 → `audio.fx.0` value «No processing», `audio.room.0` = 0 %, `audio.clip.0.0` и «Bar 1, beat 1» на месте. `testATakeSitsOnItsTrack…` 54 проходит без правок.
@@ -901,7 +934,28 @@ push, заголовок «Лучший дубль» / "Best take" — как у
 5. `testTourAndMore`: `welcome.tour` → «STEP 1 OF 5»; новый запуск → `welcome.more` → `welcome.pages`.
 6. `testAccessibilityAudit`: `performAccessibilityAudit` на первом экране, «Аудиодорожках», инспекторе, вокальной студии (три режима), лаборатории, «Песне целиком» (запрос и предпросмотр), лупах и `PlayerCard`. Исключения — только с комментарием причины.
 
+**`UITests/Build60SpeechUITests.swift`** (группа G, `--speech-pack=fast`):
+1. `testAssistantPushToTalk` (`--speech-fixture="темп 90"`): `assistant.open` → `speech.talk.assistant` → `speech.listening` → `speech.partial` → в `assistant.input` текст «темп 90» → `speech.understood` «On this iPhone: tempo 90» → `assistant.generate` → применить → темп 90; Undo — прежний темп. Claude не вызывается.
+2. `testAssistantLongRequestGoesToClaudeOnlyOnTap` (`--claude-stub`, фикстура «сделай припев плотнее и добавь струнные»): `speech.understood` с «Claude» и «$»; без нажатия `assistant.generate` запроса к заглушке нет.
+3. `testSayAnActionRunsWithUndo` (`--speech-fixture="tempo 92"`): поиск команд → `speech.talk.commands` → `speech.heard` «Heard “tempo 92”» → темп 92 → `speech.heard.undo` → прежний.
+4. `testSayAnActionUnknown` (`--speech-fixture="banana"`): `speech.error.unknown`; список действий отфильтрован, ничего не выполнено.
+5. `testChordByVoice` (`--speech-fixture="D minor seven"`): редактор аккорда → `speech.talk.chord` → `chord.symbol` = «Dm7», «Got it: Dm7» → `chord.apply` → аккорд в такте; без `chord.apply` песня не меняется.
+6. `testFirstUseDownload` (`--speech-pack=none`): `speech.talk.assistant` → `speech.pack.offer`; у `speech.pack.fast` и `speech.pack.accurate` по два размера («Download … · uses …») → `speech.pack.download` → `speech.pack.progress` → «The model is ready» → кнопка слушает; `speech.privacy` виден.
+7. `testDownloadingStillTypes` (`--speech-pack=downloading`): кнопка неактивна, `speech.pack.progress`; набранная команда применяется.
+8. `testErrors`: `--speech-error=mic-denied` → `speech.error.mic`; `--speech-fixture=""` → `speech.error.silent`; `--speech-error=noisy` → `speech.error.noisy`; `--speech-pack=damaged` → `speech.pack.repair`.
+9. `testHandsFreeCommands` (`--speech-hands-free --route-fixture=wired --speech-fixture="громче барабаны"`): Play → `speech.hands-free.indicator` value «listening» → `speech.heard` «drums +3 dB» → `speech.heard.undo` возвращает уровень. Статус транспорта по-прежнему «PLAYING».
+10. `testHandsFreeNeedsHeadphones` (`--speech-hands-free --route-fixture=speaker`): Play → value индикатора «paused: no headphones», `speech.hands-free.headphones`; команд не слышно.
+11. `testHandsFreeStopTrimsTake` (`--speech-hands-free --route-fixture=wired --audio-fixture=take`, фикстура «стоп»): запись аудио → остановлена → `speech.trimmed`, дубль на дорожке.
+12. `testStopListening` (фикстура «хватит слушать»): индикатора нет; `speech.settings.hands-free` выключен.
+13. `testSungIdeaToWholeSong` (`--claude-stub --voice-fixture=melody-free`): `project.whole-song` → `song.melody.sing` → `voice.record` → `voice.apply` «Use in the song» → `song.melody.card` «24 notes» → `song.build` → шаг «Your melody» с подписью «yours» → в предпросмотре ноты мелодии совпадают со спетыми (`song.melody.kept` при правке заглушкой).
+14. `testVoiceResultToWholeSong` (`--voice-fixture=melody-vibrato`): результат → `voice.to-whole-song` → «Песня целиком» с заполненной `song.melody.card`.
+15. `testGuideVoiceSingsWords` (`--claude-stub`): предпросмотр с текстом → `song.guide-voice` → удержание `song.guide-voice.preview` → value «playing»; без текста (`song.language.2`) переключатель неактивен.
+16. `testVocoderPreset`: инспектор → `fx.preset.vocoder` → `fx.slot.vocoder.on` value «On», `fx.vocoder.carrier` «the song's chords»; песня без аккордов → `fx.vocoder.no-chords`.
+17. `testSettingsVoice`: Настройки → `settings.voice` → `speech.settings.language.1` → `speech.settings.hands-free` → `speech.settings.privacy` содержит «Audio stays on this iPhone»; `speech.settings.remove` → диалог.
+18. `testSpeechAccessibilityAudit`: `performAccessibilityAudit` на Ассистенте в прослушивании, карточке загрузки, Настройках › Голос и с индикатором «без рук».
+
 **Существующие тесты:**
+- `Build53UITests` (строка 69) и `DeviceRecoveryTests.testAssistantHasNoDictationAndTypedCommandsStillWork` проверяют, что удалённые в 59 id (`chord.voice`, `assistant.dictate`…) не вернулись: это остаётся верным. Группа G переименовывает второй тест (например, `testTypedCommandsWorkWithoutSpeech`) и добавляет в оба проверку, что при `--speech-pack=none` кнопка `speech.talk.*` предлагает загрузку, а не слушает. `audit_release.py` и `audit_binary.py` без изменений: Apple Speech по-прежнему запрещён.
 - `Build54UITests.testATakeSitsOnItsTrack…`, `StudioTests` (онбординг), `SplashScreenTests`, `InterfaceWaveUITests.testTourIsCompleted…`, `ClaudeEverywhereUITests` (строка 189, `grid.empty-claude`) должны пройти **без правок**.
 - `ScreenshotTests.testCaptureCompactScreens` — проверка на SE после новых карточек «Аудиодорожек» и пустой песни (кнопка «Песня целиком» выше прежних).
 - `RouteWarningUITests` — кнопка «Calibrate» теперь «Check latency»: правка в том же коммите группы L.
@@ -929,6 +983,12 @@ Night и Light × EN и RU × iPhone SE (375 pt) и 16 Pro Max (440 pt); плю�
 17. Лупы: главная, деталь, нижняя панель; «Ничего не нашлось». *
 18. Деталь инструмента со строкой лупов.
 19. What's New 60.
+20. Ассистент: слушаю, живой текст, «Понял»; карточка загрузки модели с двумя размерами. *
+21. Поиск команд: «Скажи действие» и строка «Услышал…»; редактор аккордов с «Понял: Dm7».
+22. Транспорт с индикатором «без рук» (в Grid и на Jam); подсказка о наушниках. *
+23. «Песня целиком» с карточкой «Своя мелодия»; шаг «Ваша мелодия».
+24. Предпросмотр с «Голос-подсказка поёт слова»; инспектор с вокодером. *
+25. Настройки › Голос.
 
 ## 18. Риски
 
@@ -948,10 +1008,15 @@ Night и Light × EN и RU × iPhone SE (375 pt) и 16 Pro Max (440 pt); плю�
 14. **Онбординг.** Пять страниц 57 уходят на второй экран; тур остаётся на первом. Тесты онбординга проверены по id (§16).
 15. **Русские строки на 375 pt.** «Перезапись», «Аккомпаниатор», «Миксолидийский (хэндпан)» и подписи плиток — проверка по скриншотам SE в RU.
 16. **Новые шторки** `.vocalStudio`, `.latencyLab`, `.wholeSong`, `.loops` нужны в `Session.Sheet` и `luzSheetStyle` (`.content`).
+17. **«Без рук» срабатывает не вовремя.** Только короткая фраза целиком после паузы, только в наушниках, во время записи голоса — только «стоп» и «ещё раз». Каждая команда отменяется из строки «Услышал…».
+18. **Батарея и CPU.** Постоянное слушание с моделью Whisper тяжелее метров; слушаем только при игре и записи и 30 с после, короткие команды — быстрой моделью [Ар]. Замер на iPhone 11 обязателен.
+19. **Bluetooth-микрофон.** Если iOS переключит AirPods в режим гарнитуры, звук песни испортится. Дизайн требует слушать встроенным микрофоном при выходе в Bluetooth [Ар]; если не выйдет — «без рук» только с проводными наушниками.
+20. **Голос-подсказка и принцип «без синтетических голосов».** Это формантный синтез по правилам, подписанный как подсказка, и он глохнет под вашим дублем. Если владелец сочтёт это нарушением принципа — резать (§20).
+21. **Строка «Услышал…» в доке** добавляет 44 pt консоли на 4 с. Плавает в `safeAreaBar`, поэтому Grid получает отступ, а не перекрытие; проверка `testCaptureCompactScreens` на SE.
 
 ## 19. Открытые вопросы
 
-1. **Пресеты.** В задаче четыре («Чистый вокал», «Тёплый», «Радио», «Широкий дабл»), у аналитика шесть («Чисто», «Поп», «Рэп», «Тёплый», «Радио», «Лоу-фай»). Дизайн рассчитан на 2 × 2; шесть — сетка 2 × 3 (+76 pt). Что выпускаем?
+1. **Пресеты.** В задаче четыре («Чистый вокал», «Тёплый», «Радио», «Широкий дабл»), у аналитика шесть («Чисто», «Поп», «Рэп», «Тёплый», «Радио», «Лоу-фай»). С «Голосом 2.0» сетка уже 2 × 3: четыре пресета задачи плюс «Вокодер» и «Токбокс» (§21.5). Пресеты аналитика — ещё ряд или нет?
 2. **Предел записей.** `maximumTakes = 24` на песню. Для «По кругу» на восьми дорожках нужно 96 или предел на дорожку. Решает архитектор (диск и память).
 3. **Согласие на текст.** Нынешний текст согласия говорит «никогда не отправляются: … тексты песен». «Песня целиком» отправляет тему и получает черновик; «Другой текст» может отправить черновик обратно. Нужен новый объём согласия «тема и черновик текста».
 4. **Порядок ИИ-листа.** В «Песне целиком» главный путь — Claude (выбор плитками), а не «Сделать на этом iPhone». Принять как исключение?
@@ -960,9 +1025,13 @@ Night и Light × EN и RU × iPhone SE (375 pt) и 16 Pro Max (440 pt); плю�
 7. **Замер через Bluetooth:** запретить (как в дизайне) или мерить с оговоркой?
 8. **Лупы аккордов:** писать ли их аккорды в дорожку аккордов, когда там пусто (переключатель §8.3)?
 9. **«Напор» и «Версия»:** оставить две вещи или в 60 убрать «Версию» в пользу осей музыкантов?
-10. **Диктовка** в поле описания использует `SFSpeechRecognizer` (аналитик §13, п. 4). Если владелец уберёт распознавание Apple, кнопка `song.dictate` исчезает.
+10. **Диктовка** — решено (BUILD60 §3): свой распознаватель на iPhone (§21), Apple Speech не возвращается. Кнопка `song.dictate` работает через пак модели.
 11. **OpenArt:** 14 картинок — бюджет кредитов? Если мало, сначала П1 и П2 (10), пресеты — символами.
-12. **Новый проект или замена:** «Песня целиком» из непустой песни создаёт новый проект. Нужен ли вариант «заменить эту песню» со сдвигом для подтверждения?
+12. **Новый проект или замена:** «Песня целиком» из непустой песни создаёт новый проект. Нужен ли вариант «заменить эту песню» со сдвигом для подтверждения? (BUILD60 §3: всегда новый проект.)
+13. **Модели речи:** две («Быстрая» около 60 МБ, «Точная» около 250 МБ) или одна? И какая для «без рук» — всегда быстрая? Размеры в §21.1.5 — заглушки до архитектора (A11).
+14. **«Без рук» после остановки:** слушать ещё 30 секунд (чтобы «играй» и «ещё раз» работали) или сразу засыпать?
+15. **Голос-подсказка в экспорте:** глохнуть под дублем автоматически (как в дизайне) или всегда спрашивать в Экспорте?
+16. **Текст доступа к микрофону** в `Info.plist` и в App Privacy: назвать голосовые команды и то, что звук не уходит с телефона.
 
 ## 20. Что резать первым
 
@@ -976,6 +1045,7 @@ Night и Light × EN и RU × iPhone SE (375 pt) и 16 Pro Max (440 pt); плю�
 8. Слоги в Piano Roll: оставить слоги в вокальной студии и в Голосе в MIDI.
 9. Картинки П3: пресеты с символами.
 10. Обработка нового голоса в Настройках.
+11. Голос 2.0: «Токбокс» (оставить вокодер), потом голос-подсказку (оставить хор «у»), потом «без рук» (оставить «нажми и говори»), потом «Точную» модель (оставить быструю).
 
 **Не резать:**
 - `chain == nil` и `players == nil` как прежний звук;
@@ -986,7 +1056,229 @@ Night и Light × EN и RU × iPhone SE (375 pt) и 16 Pro Max (440 pt); плю�
 - петлю замера, автокалибровку и предупреждение о Bluetooth;
 - цену Claude до, во время и после, и путь на iPhone;
 - три пути первого экрана;
-- `performAccessibilityAudit` новых экранов.
+- `performAccessibilityAudit` новых экранов;
+- «нажми и говори» в Ассистенте, поиске команд и аккордах, строку «Звук остаётся на этом iPhone» и оба размера пака перед загрузкой;
+- мелодию «нота в ноту» в «Песне целиком».
+
+## 21. Голос 2.0: голосовой ввод без Apple
+
+В 59 владелец убрал весь ИИ Apple «и ввод голосом тоже»: исчезли микрофон Ассистента, «Скажи действие» в поиске команд и «Изменить голосом» в редакторе аккордов. 2 декабря владелец попросил вернуть работу с голосом по последнему слову рынка. Решения менеджера ([BUILD60 §2, п. 9 и §3](BUILD60.md)):
+- **распознавание своё, на iPhone**: whisper.cpp (MIT) и многоязычная модель Whisper (веса MIT), RU и EN, из пака модели с нашего сервера через машину паков 59;
+- **звук не уходит с телефона**; Claude остаётся единственным генерирующим ИИ и получает только текст или ноты, никогда звук; распознаватель ничего не сочиняет, как Basic Pitch в 59;
+- Apple Speech, FoundationModels и CoreML по-прежнему запрещены: `audit_release.py` и `audit_binary.py` не меняются;
+- **«без рук» — только в наушниках**; без наушников — «нажми и говори», и песня на это время тише;
+- короткие команды разбирает локальный парсер фраз 45 без сети, длинные просьбы уходят к Claude текстом и только по кнопке;
+- клонирования чужого голоса нет; синтезаторы пения в AUv3 (VoiSona, Mobile VOCALOID) — через плагины вживую в 61.
+
+Рынок (декабрь 2026): голосом управляют Splice Create (Rheo) и LIA для Ableton; ассистент Logic Pro 13 понимает только текст; «напой → песня» есть у многих, но мелодию пользователя нота в ноту сохраняют немногие — это наше отличие.
+
+Новых компонентов два: `SpeechTalkButton` (нажми и говори, с состояниями §21.1.4) и `HeardCommandRow` (строка «Услышал…» с отменой). Все строки раздела — в новой таблице `Voice.strings` (§14).
+
+### 21.1 Нажми и говори
+
+#### 21.1.1 Где
+
+| Где | Раскладка (375 pt) | Что делает распознанный текст | Id |
+|---|---|---|---|
+| **Ассистент** | под полем ввода (343 × 110) ряд: кнопка «Сказать» / "Speak" 48 × 48 (тихая, `mic`) и лайм «Ask Claude» на остаток — 285 pt на 375, 350 на 440 | ложится в поле; отправляет музыкант. Claude никогда не получает текст без нажатия | `speech.talk.assistant` |
+| **Поиск команд** («Скажи действие») | кнопка 44 pt справа в поле `commands.field`, после «Очистить» | точное совпадение парсера 45 выполняется сразу, со строкой «Услышал…» и отменой; иначе фильтрует список действий | `speech.talk.commands` |
+| **Редактор аккордов** («Изменить голосом») | круглая кнопка 44 pt слева в нижней панели, рядом с «Послушать» и «Применить»: `luzFloatingAction()`, `.buttonBorderShape(.circle)` | меняет поля аккорда и играет его; «Применить» по-прежнему нужно нажать | `speech.talk.chord` |
+| **«Песня целиком»** | прежняя кнопка диктовки 44 pt у поля описания (§5.2) | дописывает текст в поле | `song.dictate` |
+
+**Жест.** Удержание — говорить, отпускание — конец фразы. Касание тоже начинает слушать; конец — второе касание или 1,5 с тишины. С VoiceOver — двойное касание; в Ассистенте ещё и «волшебное касание» (двумя пальцами дважды).
+
+**Примеры под кнопкой** при первом использовании (caption):
+- Ассистент: «Скажите, например: «сделай припев плотнее и добавь струнные»» / "Say, for example: “make the chorus fuller and add strings”";
+- поиск команд — прежняя строка, удалённая в 59: «Слушаю… скажите действие, например «темп девяносто»» / "Listening… say an action, for example “tempo ninety”";
+- аккорды: «Скажите аккорд: «ре минор септ», «сделай мажор», «добавь девятую», «бас ми»» / "Say a chord: “D minor seven”, “make it major”, “add the ninth”, “bass E”".
+
+**Строка приватности** — под кнопкой при первом использовании и всегда в Настройках (`speech.privacy`): `lock.circle` и «Звук остаётся на этом iPhone» / "Audio stays on this iPhone".
+
+#### 21.1.2 Слушаю
+
+- Кнопка становится коралловой (микрофон занят — цвет записи), глиф `stop.fill`, value «слушаю» / "listening".
+- Над полем — полоса 32 pt (`speech.listening`): «Слушаю · RU» / "Listening · EN", маленький `LuzLevelMeter` на 8 сегментов (120 pt), таймер «0:03» моно. Язык — из Настроек (§21.6); при «Авто» после первой фразы стоит определённый язык.
+- **Живой текст** (`speech.partial`): появляется в поле приглушённым цветом (`muted`) по мере распознавания, раз в 0,5–1 с; итог заменяет его обычным цветом. В поиске команд — вместо подсказки поля; в редакторе аккордов — в полосе над полями.
+- Песня играет через динамик — на время прослушивания она тише на 12 дБ: «Песня тише, пока я слушаю» / "The song is quieter while I listen".
+- Пока iOS слушает микрофон, горит её оранжевая точка — так и должно быть.
+- Длинная фраза: предел 30 с (`speech.limit`): «30 секунд — я остановился. Скажите остальное ещё раз.» / "30 seconds: I stopped. Say the rest again."
+
+#### 21.1.3 Понял
+
+Строка `speech.understood` под полем, 44 pt, сразу после итогового текста:
+- Ассистент: «На iPhone: темп 90» / "On this iPhone: tempo 90" (парсер 45 узнал команду) или «Отправлю Claude текстом · около $0,004» / "I'll send it to Claude as text · about $0.004" (цена — `AICost`). Дальше — прежний разбор правки, «Применить», одна отмена.
+- Поиск команд: действие выполнено → `HeardCommandRow` (§21.2.3): «Услышал «темп 92» · темп 92» / "Heard “tempo 92” · tempo 92" [Отменить] / [Undo].
+- Аккорды: «Понял: Dm7» / "Got it: Dm7"; поля аккорда меняются, аккорд звучит (как при выборе в каталоге).
+- VoiceOver объявляет «Понял: …» только после конца прослушивания: речь VoiceOver из динамика иначе попала бы в микрофон.
+
+#### 21.1.4 Состояния `SpeechTalkButton`
+
+| Состояние | Кнопка | Что видно | Id |
+|---|---|---|---|
+| Готово | `mic` | ничего, кроме примеров при первом использовании | — |
+| Модели нет | `mic` с бейджем `arrow.down.circle` | касание раскрывает карточку загрузки на месте (§21.1.5) | `speech.pack.offer` |
+| Модель скачивается | кольцо прогресса вокруг `mic`, касание неактивно | «Модель речи скачивается · 42 % — пока можно печатать» / "The speech model is downloading · 42%: you can type meanwhile" | `speech.pack.progress` |
+| Слушаю | коралл, `stop.fill`, без пульса при Reduce Motion | §21.1.2 | `speech.listening`, `speech.partial` |
+| Разбираю | спиннер не дольше 1 с | «Разбираю…» / "Working it out…" | `speech.working` |
+| Нет доступа к микрофону | `mic.slash` | `LuzNotice(.caution)`: «Нужен доступ к микрофону, чтобы слышать вас. Печатать можно и так.» / "I need the microphone to hear you. You can type anyway." [Открыть Настройки] / [Open Settings] | `speech.error.mic` |
+| Ничего не услышал | `mic` | «Ничего не услышал. Говорите ближе к iPhone.» / "I didn't hear anything. Speak closer to the iPhone." | `speech.error.silent` |
+| Шумно | `mic` | «Шумно: песня или комната мешают. Наденьте наушники или говорите громче.» / "Too noisy: the song or the room gets in the way. Put on headphones or speak up." | `speech.error.noisy` |
+| Не понял команду | `mic` | «Не понял «…». Попробуйте: «темп 90», «громче барабаны», «отмени».» / "I didn't get “…”. Try “tempo 90”, “louder drums”, “undo”." В Ассистенте этого нет: любой текст годится как просьба | `speech.error.unknown` |
+| Не аккорд | `mic` | «Не узнал аккорд в «…». Скажите, например: «ля минор».» / "I didn't find a chord in “…”. Say, for example: “A minor”." | `speech.error.chord` |
+| Модель повреждена | `mic` с бейджем `exclamationmark.triangle` | «Модель речи повреждена. Скачать заново · 58 МБ» / "The speech model is damaged. Download again · 58 MB" | `speech.pack.repair` |
+| Без сети | как «Готово» | распознавание работает без сети; без модели — «Модель скачается, когда появится интернет» / "The model downloads once you're back online" | — |
+
+#### 21.1.5 Первая загрузка модели
+
+Карточка раскрывается на месте, над полем: шторки на шторке нет, Ассистент и поиск команд уже шторки. `speech.pack.offer`, матовая, 343 × ~260 pt:
+1. Обложка `speech-pack` 52 pt и «Распознавание речи на этом iPhone» / "Speech recognition on this iPhone".
+2. «Речь распознаётся на телефоне, звук никуда не уходит. Модель нужно скачать один раз.» / "Speech is recognised on the phone and the audio goes nowhere. Download the model once."
+3. Две `SelectableTile` друг под другом, 343 × 64 (408 × 64 на 440):
+   - **Быстрая** / "Fast" (`speech.pack.fast`): «Скачать 58 МБ · займёт 60 МБ» / "Download 58 MB · uses 60 MB", ниже «Команды и короткие фразы» / "Commands and short phrases";
+   - **Точная** / "Accurate" (`speech.pack.accurate`): «Скачать 245 МБ · займёт 252 МБ» / "Download 245 MB · uses 252 MB", ниже «Длинные просьбы и шумные комнаты» / "Long requests and noisy rooms".
+   - Размеры — заглушки [А]: интерфейс берёт `downloadBytes` и `installBytes` из каталога паков, как у звуковых паков 59.
+4. Тихая кнопка «Скачать · 58 МБ» / "Download · 58 MB" (`speech.pack.download`); лайм на экране уже занят («Ask Claude», «Применить»). Сотовая сеть и нехватка места — диалоги звуковых паков 59 §3.6.
+5. Строка приватности и «Не сейчас» / "Not now" (`speech.pack.later`).
+
+Во время загрузки карточка сворачивается в строку прогресса; печатать можно. Готово — хаптика `success` и «Модель готова — говорите» / "The model is ready: go ahead".
+
+### 21.2 Без рук
+
+#### 21.2.1 Что и когда
+
+- Включается в Настройках › Голос (§21.6) или командой поиска «Без рук» / "Hands-free" (`commands`). Кодового слова нет.
+- Слушает, **пока песня играет или пишется**, и ещё 30 секунд после остановки, — только в наушниках (проводных, USB или Bluetooth). Слушает встроенный микрофон iPhone: Bluetooth-наушники не переключаются в режим гарнитуры, звук в них не портится [Ар].
+- Понимает **только короткую фразу целиком**, после паузы: «стоп» посреди строки песни не сработает. Остальное игнорирует молча.
+- Расходует батарею, пока слушает: это сказано в подвале Настроек.
+
+| Команда RU | EN | Что делает |
+|---|---|---|
+| «стоп», «стой» | "stop" | останавливает игру или запись |
+| «играй» | "play" | играет с плейхеда |
+| «ещё раз», «сначала» | "again", "from the top" | к началу части или петли и играет |
+| «запиши» | "record" | запись на выбранную дорожку со следующего такта |
+| «темп 90» | "tempo 90" | темп песни, одна отмена |
+| «громче барабаны», «тише бас» | "louder drums", "softer bass" | ±3 дБ на роль: барабаны, бас, аккорды, мелодия, голос |
+| «отмени», «верни» | "undo", "redo" | отмена и повтор |
+| «хватит слушать» | "stop listening" | выключает «без рук» |
+
+**Во время записи голоса** (аудиодорожка) слышны только «стоп» и «ещё раз»: остальные слова — часть дубля. «Стоп» останавливает запись и вырезает своё слово из конца дубля; в панели записи строка «Слово «стоп» вырезано из дубля» / "The word “stop” was cut from the take" (`speech.trimmed`).
+
+#### 21.2.2 Индикатор в транспорте
+
+- В статусной строке счётчика транспорта (`TransportReadout`), справа от «PLAYING», — глиф 16 pt (`speech.hands-free.indicator`): `ear` — слушаю, `waveform` — слышу речь, `mic.slash` — пауза (нет наушников). Текст статуса не меняется: тесты сравнивают «PLAYING» и «STOPPED».
+- Глиф — не кнопка и не новая цель касания: стекло счётчика и Play не трогаем (урок CI 58).
+- На Jam (сплошная оболочка) — тот же глиф в сплошном счётчике; в ландшафтной колонке — тоже.
+- VoiceOver: отдельный элемент «Без рук» / "Hands-free", value «слушаю» / "listening" или «пауза: нет наушников» / "paused: no headphones".
+- Когда команда узнана, глиф 0,4 с лаймовый; при Reduce Motion — без вспышки, только строка §21.2.3.
+
+#### 21.2.3 «Услышал…» (`HeardCommandRow`)
+
+- **Где:** верхним рядом консоли студии (внутри `safeAreaBar` дока, над QuickBar), поэтому она не закрывает Grid: контент получает отступ, как от остальной консоли. В шторке — рядом над мини-транспортом. Не `overlay`.
+- **Вид:** капсула 44 pt на стекле **без** `interactive` (`luzGlass()`), внутри — текст и кнопка-заливка (`Color.studioText.opacity(0.10)`), как в `LuzGlassGroup`.
+- Текст: «Услышал «громче барабаны» · барабаны +3 дБ» / "Heard “louder drums” · drums +3 dB"; кнопка «Отменить» / "Undo" 44 pt (`speech.heard.undo`).
+- В первый раз за сеанс — вторая кнопка «Выключить» / "Turn off" (`speech.heard.off`).
+- Живёт 4 с (`glassIn` / `glassOut`; при Reduce Motion — без пружины). В UI-тестах переход `.identity`.
+- Фраза похожа на команду, но неуверенно: «Не расслышал — повторите?» / "Didn't catch that; say it again?" (`speech.heard.unsure`), не чаще раза в 10 с.
+
+#### 21.2.4 Наушники и как выключить
+
+- Без наушников «без рук» на паузе. Один раз в сеанс — `LuzNotice(.info, symbol: "headphones")` в области баннеров: «Без рук слушает только в наушниках, иначе микрофон слышит песню. Сейчас — «нажми и говори».» / "Hands-free listens only with headphones; otherwise the mic hears the song. For now, press and speak." (`speech.hands-free.headphones`).
+- Первое включение — `LuzNotice(.info, symbol: "ear")`: «Без рук: «стоп», «ещё раз», «запиши», «темп 90», «громче барабаны», «отмени». Выключить — «хватит слушать».» / "Hands-free: “stop”, “again”, “record”, “tempo 90”, “louder drums”, “undo”. To turn it off, say “stop listening”." [Все команды] / [All commands] (`speech.hands-free.intro`, `speech.hands-free.intro.more`).
+- **Выключить** можно четырьмя способами: сказать «хватит слушать»; «Выключить» в строке «Услышал…»; Настройки › Голос; поиск команд «Без рук». Уход в фон и закрытие студии ставят на паузу.
+
+### 21.3 Напой идею → песня целиком с вашей мелодией
+
+#### 21.3.1 В «Песне целиком»
+
+Новая карточка «Своя мелодия» / "Your melody" (`song.melody.card`) — сразу под описанием (§5.2, п. 3), 343 pt:
+- **Пусто** (88 pt): `waveform.badge.mic`, «Напойте мелодию — песня вырастет вокруг неё, нота в ноту.» / "Hum a melody and the song grows around it, note for note." Тихая кнопка «Напеть · до 60 с» / "Hum it · up to 60 s" (`song.melody.sing`).
+- Касание открывает Голос в MIDI push-ем в навигации «Песни целиком»: режим «Мелодия» закреплён, запись свободная, без бита. Лайм в нижней панели — «Взять в песню» / "Use in the song" (тот же `voice.apply`, другая подпись); выбора дорожки и «+ подложки» нет.
+- **С мелодией** (≈ 164 pt):
+  - миниатюра мини-ролла 343 × 56 (лаймовые полосы, без правки);
+  - «24 ноты · Ре минор · ≈ 96 BPM» / "24 notes · D minor · ≈ 96 BPM" — тональность и темп песни берутся из мелодии;
+  - меню «Это: Припев ▾» / "This is: Chorus ▾" (`song.melody.role`): «Припев» / "Chorus", «Куплет» / "Verse", «Решит Claude» / "Claude decides";
+  - переключатель «Нота в ноту» / "Note for note" (`song.melody.exact`, включён); выключенный — «Claude может поправить ритм и пару нот» / "Claude may adjust the rhythm and a few notes";
+  - тихие «Послушать» / "Play" (`song.melody.play`), «Перепеть» / "Hum again" (`song.melody.redo`), «Убрать» / "Remove" (`song.melody.remove`).
+- Строка приватности меняется: «Claude получит ноты мелодии, не запись голоса.» / "Claude gets the melody's notes, not your voice recording."
+- Путь «На этом iPhone» тоже берёт мелодию: аккорды подбираются под неё по правилам.
+
+**Шаги** (§5.3): строка «Мелодия» становится «Ваша мелодия» / "Your melody" с подписью «ваша» / "yours" вместо «Claude»; готово — «24 ноты — без изменений» / "24 notes, unchanged". Если Claude всё же сдвинул ноты, приложение возвращает их и пишет в замены: «Claude сдвинул 2 ноты — вернул как вы спели.» / "Claude moved 2 notes; I put them back as you sang." (`song.melody.kept`).
+
+#### 21.3.2 Из Голоса в MIDI
+
+В результате мелодии, под «Слушать как…», — тихая строка «Песня целиком из этой мелодии ›» / "A whole song from this melody ›" (`voice.to-whole-song`). Шторка голоса сменяется шторкой «Песни целиком» с заполненной карточкой мелодии.
+
+#### 21.3.3 Состояния
+
+| Состояние | Что видно | Id |
+|---|---|---|
+| Нот не нашлось, шумно, тихо | ошибки Голоса в MIDI 59 (§5.8 дизайна 59) | `voice.notice.*` |
+| Мелодия короче двух тактов | «Мелодия короче двух тактов — песня повторит её.» / "The melody is shorter than two bars; the song will repeat it." | `song.melody.short` |
+| Длиннее 60 с | запись останавливается: «60 секунд — хватит для припева и куплета.» / "60 seconds: enough for a chorus and a verse." | `song.melody.limit` |
+| Без сети | путь iPhone с мелодией работает; плитка Claude неактивна (§5.6) | `song.offline` |
+
+### 21.4 Голос-подсказка поёт слова
+
+Когда у части есть текст, направляющая мелодия может петь его слоги вместо «у-у». Это **свой формантный синтез на DSP**: правила, без нейросети и без чьего-либо голоса.
+
+- **Переключатель** «Голос-подсказка поёт слова» / "The guide voice sings the words" (`song.guide-voice`) заменяет «Хор «у»» в предпросмотре «Песни целиком» (§5.4, п. 6) и в строке звука дорожки-подсказки в Piano Roll (`notes.track.guide-voice`). Выключен — поёт хор «у», как раньше.
+- **Предпросмотр:** тихая кнопка 44 pt «Послушать припев» / "Hear the chorus" (`song.guide-voice.preview`), удержание играет 4 такта, отпускание останавливает.
+- Подпись: «Свой синтез на iPhone — не ИИ и не чей-то голос. Это подсказка, чтобы выучить мелодию, а не вокал для релиза.» / "Our own synth on the iPhone: not AI, not anyone's voice. It's a guide for learning the melody, not a release vocal."
+- Текст меняется — подсказка поёт новые слова со следующего такта.
+- Языки: русский и английский; другой язык текста — «у» и подпись «Этот язык подсказка пока не поёт — звучит «у».» / "The guide can't sing this language yet; it sings “oo”."
+- **Экспорт:** когда дубль голоса закрывает такты подсказки, она глохнет сама («Подсказка выключена там, где есть ваш голос» / "The guide is muted where your voice is"). Если подсказка всё же звучит, Экспорт предупреждает: «Голос-подсказка звучит в экспорте.» / "The guide voice plays in the export." [Без подсказки] / [Without the guide] (`export.guide-voice`).
+
+| Состояние | Что видно | Id |
+|---|---|---|
+| Текста нет | переключатель неактивен: «Нет текста — поёт хор «у».» / "No lyrics, so the “oo” choir sings." | — |
+| Готовлю | «Готовлю голос-подсказку…» / "Getting the guide voice ready…" на кнопке предпросмотра | — |
+| Не вышло | `LuzNotice(.caution)`: «Подсказка не спела слова — звучит хор «у».» / "The guide couldn't sing the words; the “oo” choir plays." | `song.guide-voice.failed` |
+| Без сети | ничего: всё на iPhone | — |
+
+Правило 2 «Голос — ваш» уточняется: синтетический голос в приложении один — эта подсказка, подписанная как синтез.
+
+### 21.5 Вокодер и токбокс
+
+- **Пресеты:** сетка инспектора (§1.4) становится 2 × 3 — третий ряд «Вокодер» / "Vocoder" («Голос играет аккорды песни» / "Your voice plays the song's chords", обложка `preset-vocoder`, `fx.preset.vocoder`) и «Токбокс» / "Talkbox" («Синт, который говорит вашими словами» / "A synth that speaks your words", обложка `preset-talkbox`, `fx.preset.talkbox`). Сетка +76 pt.
+- **Звено** пятым, после сатурации: `ChainSlotRow` «Вокодер» / "Vocoder" (`fx.slot.vocoder`, выключено по умолчанию). Раскрытое:
+  - `StudioSegments(identifier: "fx.vocoder.kind")` «Вокодер / Токбокс» / "Vocoder / Talkbox" (`fx.vocoder.kind.0…1`);
+  - строка 44 pt «Несущая: аккорды песни · Тёплый пэд ▾» / "Carrier: the song's chords · Warm pad ▾" (`fx.vocoder.carrier`, меню наших синтезаторов);
+  - три `LuzKnob` 56 pt: «Смесь» / "Mix" (`fx.vocoder.mix`), «Яркость» / "Brightness" (`fx.vocoder.bright`), «Плавность» / "Glide" (`fx.vocoder.glide`).
+- Несущую играет аккордовая дорожка песни через наши синтезаторы; в экспорте — так же.
+- Без аккордов: `LuzNotice(.info)` «В этих тактах нет аккордов — несущая держит тонику Ре.» / "No chords in these bars, so the carrier holds D." (`fx.vocoder.no-chords`).
+- Вживую при записи — как тюнинг вживую: только проводные наушники, та же подсказка о Bluetooth (§1.5).
+- В Микшере слот обработки — «Обработка · Вокодер» / "Processing · Vocoder".
+
+### 21.6 Настройки › Голос
+
+Новый раздел «Голос» / "Voice" (`settings.voice`) в обоих режимах, простом и полном. Push, `luzForm`:
+1. `ArtPlate("speech-hero", height: 120)`.
+2. **Распознавание речи** / "Speech recognition" (`speech.settings.pack`): обложка `speech-pack` 52 pt, «Быстрая модель · 60 МБ на iPhone» / "Fast model · 60 MB on iPhone" и состояние пака по таблице 59 §3.4 (скачать, прогресс, повторить, починить). Тот же пак — строкой в Настройки › Хранилище (`settings.storage.speech`).
+3. **Модель** — `StudioSegments(identifier: "speech.settings.model")` «Быстрая / Точная» / "Fast / Accurate" (`.model.0…1`); подпись с двумя размерами выбранной.
+4. **Язык** — `StudioSegments(identifier: "speech.settings.language")` «Авто / Русский / English» / "Auto / Russian / English" (`.language.0…2`).
+5. **Без рук** / "Hands-free" (`speech.settings.hands-free`). Подвал: «Слушаю только в наушниках, пока песня играет или пишется, и 30 секунд после. Короткие команды, без кодового слова. Расходует батарею, пока слушает.» / "I listen only with headphones, while the song plays or records and for 30 seconds after. Short commands, no wake word. Uses battery while listening."
+6. «Что я понимаю» / "What I understand" (`speech.settings.commands`) → push со списком команд §21.2.1.
+7. **Приватность** (`speech.settings.privacy`): «Звук остаётся на этом iPhone: речь распознаётся на телефоне и сразу забывается. Claude получает только текст — и только когда вы просите Claude.» / "Audio stays on this iPhone: speech is recognised on the phone and forgotten right away. Claude gets only text, and only when you ask Claude."
+8. «Удалить модель» / "Remove the model" (`speech.settings.remove`), разрушительная тихая кнопка; `confirmationDialog` «Удалить модель речи? Освободится 60 МБ. Печатать можно и без неё.» / "Remove the speech model? Frees 60 MB. You can still type."
+
+Текст доступа к микрофону в `Info.plist` называет и голосовые команды [Ар]; ключа распознавания речи Apple по-прежнему нет.
+
+### 21.7 Движение, VoiceOver, графика
+
+| Что | Движение | Reduce Motion |
+|---|---|---|
+| кнопка «Сказать» слушает | коралл и `symbolEffect(.pulse)` | коралл без пульса |
+| живой текст | появляется кусками, без эффекта печати | так же |
+| карточка загрузки | `morph` | сразу |
+| глиф «без рук» узнал команду | лайм 0,4 с | без вспышки |
+| «Услышал…» | `glassIn` / `glassOut` | без пружины |
+| метр прослушивания | 30 Гц из снимка | без изменений: прибор |
+
+- **VoiceOver:** «Сказать», value «слушаю» или «не слушаю», подсказка «Удерживайте и говорите или коснитесь дважды»; во время прослушивания приложение ничего не объявляет; «Понял: …» — после. Строка «Услышал…» объявляется после команды. Индикатор «без рук» — отдельный элемент без действий.
+- **44 pt:** кнопки «Сказать» 44–48 pt; «Отменить» и «Выключить» в строке «Услышал…» — 44 pt.
+- **Стекло:** своего стекла нет, кроме строки «Услышал…» — и она без `interactive`. Новых `GlassEffectContainer` нет. Сегменты — только текст.
+- **Графика:** `speech-hero` (Настройки › Голос), `speech-pack` (карточка загрузки и строка пака), `preset-vocoder`, `preset-talkbox` (§13, П4).
 
 Файлы, на которые опирается дизайн:
 /home/user/la-grilla/docs/plan/BUILD60_ANALYST.md,
@@ -1014,4 +1306,9 @@ Night и Light × EN и RU × iPhone SE (375 pt) и 16 Pro Max (440 pt); плю�
 /home/user/la-grilla/Features/JamView.swift,
 /home/user/la-grilla/Packages/MusicDomain/Sources/MusicDomain/AudioTracks.swift,
 /home/user/la-grilla/Packages/MusicDomain/Sources/MusicDomain/HandpanScales.swift,
-/home/user/la-grilla/Design/2026/openart-build59.json.
+/home/user/la-grilla/Design/2026/openart-build59.json,
+/home/user/la-grilla/docs/plan/BUILD60.md,
+/home/user/la-grilla/Features/CommandPaletteView.swift,
+/home/user/la-grilla/scripts/release/audit_release.py,
+/home/user/la-grilla/UITests/DeviceRecoveryTests.swift,
+/home/user/la-grilla/UITests/Build53UITests.swift.

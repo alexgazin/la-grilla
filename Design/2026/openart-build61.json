@@ -314,6 +314,20 @@
         "format": "jpeg"
       },
       "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215770611_ef2a4ad5.png"
+    },
+    {
+      "asset": "onboard-any-song",
+      "historyId": "t33QorNkWK8JWHGRtdZC",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796216003297_a74c0ff6.png"
     }
   ]
 }
