@@ -44,6 +44,7 @@ struct PublishTextView: View {
                 }.padding(StudioMetrics.standard)
             }
             .background(Color.ink)
+            .overlay(alignment: .top) { if copied { copiedBadge } }
             .navigationTitle("Words for sharing").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("publish.done") } }
         }
@@ -109,11 +110,18 @@ struct PublishTextView: View {
                 ShareLink(item: shareText) { Label("Share…", systemImage: "square.and.arrow.up") }
                     .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("publish.send")
             }
-            if copied {
-                Label("Copied", systemImage: "checkmark.circle").font(.caption.weight(.semibold)).foregroundStyle(Color.mint)
-                    .frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("publish.copied")
-            }
         }
+    }
+
+    /// Shown on top of the sheet for two seconds, wherever the Copy button was.
+    private var copiedBadge: some View {
+        Label("Copied", systemImage: "checkmark.circle").font(.caption.weight(.semibold)).foregroundStyle(Color.mint)
+            .padding(.horizontal, StudioMetrics.standard).frame(minHeight: StudioMetrics.hitTarget)
+            .background(Color.raised, in: Capsule())
+            .padding(.top, StudioMetrics.tight)
+            .transition(.opacity)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("publish.copied")
     }
 
     private var saveSection: some View {

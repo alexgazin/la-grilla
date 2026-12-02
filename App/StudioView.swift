@@ -143,7 +143,9 @@ struct StudioView: View {
         .modifier(SheetZoom(sheet:sheet,namespace:sheetZoom)).modifier(StudioQATypeSize()).scrollContentBackground(.hidden).tint(.mint).presentationDragIndicator(.visible).presentationBackground(Color.panel).presentationCornerRadius(Luz.Radius.sheet)}
         .sheet(isPresented:Binding(get:{session.shareURL != nil},set:{if !$0 {session.shareURL=nil}}),onDismiss:{session.finishSharing()}){if let url=session.shareURL{ShareView(url:url)}}
         // 56 · A quick export has no sheet to close, so its file goes to the share sheet here.
-        .onChange(of:session.exportedURL){_,url in if session.quickExporting,let url{session.quickExporting=false;session.exportedURL=nil;session.shareURL=url}}
+        // A quick export from the Export button's menu: a MIDI file can be ready before the menu
+        // has finished closing, and a share sheet presented then never appears. Wait for it.
+        .onChange(of:session.exportedURL){_,url in if session.quickExporting,let url{session.quickExporting=false;session.exportedURL=nil;Task{@MainActor in try? await Task.sleep(for:.milliseconds(600));session.shareURL=url}}}
         .onChange(of:session.exportError){_,error in if session.quickExporting,let error{session.quickExporting=false;session.message=error;session.exportError=nil}}
         .alert("La Grilla",isPresented:Binding(get:{session.message != nil},set:{if !$0{session.message=nil}})){
             // U46: a message with a fix offers it as a button.

@@ -64,6 +64,24 @@ final class Build57UITests: XCTestCase {
         button.tap()
     }
 
+    /// Splits the one-part demo song at bar 2, so a transition marker sits between two parts.
+    @MainActor private func splitIntoTwoParts(_ app: XCUIApplication) {
+        let number = app.staticTexts["grid.bar.1"]
+        XCTAssertTrue(number.waitForExistence(timeout: 10), "Bar numbers sit on the ruler")
+        number.tap()
+        let label = any(app, "grid.selection"), clear = app.buttons["grid.selection.clear"]
+        XCTAssertTrue(label.waitForExistence(timeout: 5), "Tapping a bar number selects the bar")
+        let split = app.buttons["grid.selection.split"]
+        XCTAssertTrue(split.waitForExistence(timeout: 5), "A part can be split at a bar inside it")
+        for _ in 0..<6 where !split.isHittable && clear.exists {
+            let y = clear.frame.midY, origin = app.coordinate(withNormalizedOffset: .zero)
+            origin.withOffset(CGVector(dx: clear.frame.minX - 16, dy: y))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: label.frame.maxX + 16, dy: y)))
+        }
+        split.tap()
+        XCTAssertTrue(eventually { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.section.'")).count >= 2 }, "Two parts")
+    }
+
     // MARK: 1 · Handpan scale: picker → Jam map → keyboard map
 
     @MainActor func testAHandpanScaleShowsItsMapInJamAndOnTheKeyboard() {
@@ -125,8 +143,9 @@ final class Build57UITests: XCTestCase {
 
     @MainActor func testATransitionFromTheFormBandAndUndo() {
         let app = launch()
+        splitIntoTwoParts(app)
         let marker = app.buttons["grid.transition.0"]
-        XCTAssertTrue(marker.waitForExistence(timeout: 10), "Every part has a transition marker on the form band")
+        XCTAssertTrue(marker.waitForExistence(timeout: 10), "A part followed by another has a transition marker on the form band")
         let before = marker.label
         marker.tap()
         let riser = app.buttons["Riser"]
@@ -140,15 +159,15 @@ final class Build57UITests: XCTestCase {
 
     @MainActor func testAddTransitionsBetweenEveryPartFromTools() {
         let app = launch()
+        XCTAssertFalse(app.buttons["grid.transition.0"].exists, "One part: nothing to go into, so no marker")
+        splitIntoTwoParts(app)
         let marker = app.buttons["grid.transition.0"]
         XCTAssertTrue(marker.waitForExistence(timeout: 10))
         let before = marker.label
         tool(app, "tools.transitions")
-        let parts = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.section.'")).count
-        if parts > 1 {
-            XCTAssertTrue(eventually { marker.label != before }, "The first part gets a transition into the next")
-            XCTAssertTrue(eventually { app.buttons["Undo"].firstMatch.isEnabled }, "All transitions are one Undo")
-        }
+        XCTAssertTrue(eventually { marker.label != before }, "The first part gets a transition into the next: \(marker.label)")
+        undo(app)
+        XCTAssertTrue(eventually { marker.label == before }, "All transitions are one Undo")
     }
 
     // MARK: 4 · Your style

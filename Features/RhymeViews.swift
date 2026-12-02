@@ -199,7 +199,7 @@ struct RhymeHelperView: View {
             }
             Spacer(minLength: 4)
             Button("Use") { use(line: suggestion.text) }.font(.footnote.weight(.semibold)).frame(minWidth: 44, minHeight: 44).accessibilityIdentifier("rhyme.use.\(index)")
-        }.accessibilityIdentifier("rhyme.suggestion.\(index)")
+        }.accessibilityElement(children: .contain).accessibilityIdentifier("rhyme.suggestion.\(index)")
     }
 
     // MARK: Actions

@@ -104,15 +104,8 @@ struct MixerView: View {
                 .accessibilityIdentifier("mixer.show-more")
             }
             MixPresetMenu(session: session)
-            VStack(spacing: 5) {
-                Image(systemName: "headphones")
-                    .font(.system(size: 18, weight: .medium))
-                Text("STEREO")
-                    .font(.system(.caption2, design: .monospaced, weight: .semibold))
-                    .tracking(0.8)
-            }
-            .foregroundStyle(Color.muted)
-            .accessibilityHidden(true)
+            // 57: the decorative "STEREO" mark gave its place to "Mix in words", so the
+            // heading still fits a small iPhone and the strips below keep their position.
         }
     }
 

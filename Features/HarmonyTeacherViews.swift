@@ -191,6 +191,9 @@ private struct TeacherReportCard: View {
         let symbol = report.verdict == .passed ? "checkmark.seal.fill" : report.verdict == .almost ? "circle.lefthalf.filled" : "circle.dashed"
         return Label(LocalizedStringKey(report.verdict.title), systemImage: symbol)
             .font(.headline).foregroundStyle(color)
+            // One element read as the verdict (not the symbol's own name).
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(LocalizedStringKey(report.verdict.title)))
             .accessibilityIdentifier("teacher.verdict")
     }
 

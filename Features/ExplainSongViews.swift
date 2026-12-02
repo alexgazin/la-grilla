@@ -111,7 +111,7 @@ struct ExplainSongView: View {
             }
         }
         .padding(StudioMetrics.compact).frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(StudioSurface()).accessibilityIdentifier("explain.try.\(suggestion.id)")
+        .modifier(StudioSurface()).accessibilityElement(children: .contain).accessibilityIdentifier("explain.try.\(suggestion.id)")
     }
 
     // MARK: Actions
