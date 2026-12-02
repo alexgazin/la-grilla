@@ -94,6 +94,13 @@ import Observation
     private let runtimeTraceStart=ProcessInfo.processInfo.systemUptime
     let personalKits: PersonalKitStore
     let store: ProjectStore
+    /// 59 · The packs a sound-packs screen opened from the song or Export puts first ("For this song").
+    var packsFocus:[String]?
+    /// 59 · The tier each catalog track played in the last audio export (`RenderReceipt.tiers`).
+    var lastExportTiers:[UUID:InstrumentTier]=[:]
+    /// 59 · "Export after download": the export that starts on its own once its packs are installed.
+    @ObservationIgnored var pendingTierExport:(@MainActor ()->Void)?
+    var waitingForPacks:[String]=[]
     enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks; var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
@@ -143,6 +150,8 @@ import Observation
         store = ProjectStore(root: root)
         audio.onPoll={ [weak self] in self?.pollRecording() }
         if runtimeTraceEnabled{audio.onRuntimeTrace={ [weak self] event in self?.runtimeTrace(event) }}
+        // 59: a pack installed or removed moves the open song's instruments to their new tier at the next bar.
+        InstrumentLibrary.shared.onPacksChanged={ [weak self] _ in self?.refreshInstrumentTiers() }
     }
     func runtimeTrace(_ event:String){
         guard runtimeTraceEnabled else{return}
@@ -184,7 +193,7 @@ import Observation
                     do{
                         let previous=try await store.load(entry.id)
                         guard previous.id==entry.id else{throw MusicError.invalidProject}
-                        audio.samples = try await store.loadSamples(for: previous)
+                        audio.samples = try await loadSongSamples(previous)
                         project=previous;savedRevision=previous.revision
                         // I68: unsaved edits from a session that stopped before its save.
                         if let data=try? Data(contentsOf:journalURL),let found=EditJournal.decode(data),found.recovery(over:previous) != nil{recoverable=found}
@@ -214,6 +223,8 @@ import Observation
             launchMilliseconds=LaunchClock.elapsedMilliseconds()
             // 58 UI-test fixture: What's New as after an update (it never shows itself under --uitesting).
             if Luz.uiTesting,ProcessInfo.processInfo.arguments.contains("--whats-new"){sheet = .whatsNew}
+            // 59 UI-test fixture: the drum track plays a recorded kit and pad 0 keeps its own sample.
+            if Luz.uiTesting,ProcessInfo.processInfo.arguments.contains("--library-own-pads"){applyLibraryOwnPadsFixture()}
             ready=true
             runtimeTrace("bootstrap.ready")
         }
@@ -344,6 +355,8 @@ import Observation
         if performance.contextActive{if let p=performance.runtimeProject{audio.mix(p)};syncMIDI();return}
         restorePreviewTransport()
         if let drumDraft{drumPlayback=try? drumDraft.candidate(for:project)}else{drumPlayback=nil}
+        // 59: the song's catalog banks join from the cache or decode in the background (next bar).
+        prepareInstruments(for:drumPlayback ?? project)
         audio.submit(drumPlayback ?? project,loop:loop,range:loopRange);audio.metronome(metronome);syncMIDI()
         // 54: an undo can bring back a clip whose take was let go; load it again.
         if project.hasAudioTracks,audioTakesMissing,!loadingTakes{Task{await loadAudioTakes()}}
@@ -1099,7 +1112,7 @@ import Observation
         do{
             try p.validate()
             let expected=try await prepareProjectChange(token,checkpoint:true)
-            let samples = try await store.loadSamples(for: p)
+            let samples = try await loadSongSamples(p)
             try verifyProjectChange(token,expected:expected)
             activateProject(p,savedRevision:p.revision,samples:samples)
         }catch{message=error.localizedDescription}
@@ -1114,7 +1127,7 @@ import Observation
             let expected=try await prepareProjectChange(token,checkpoint:!active)
             let stored=try await store.load(id)
             guard stored.id==id else{throw MusicError.invalidProject}
-            let samples = try await store.loadSamples(for: stored)
+            let samples = try await loadSongSamples(stored)
             try await projectChangeBoundary(token,expected:expected,stage:"stored.loaded")
             if active {
                 let hasUnsavedWork=project.revision>savedRevision || saveError != nil
@@ -1195,6 +1208,7 @@ import Observation
     }
     private func activateProject(_ p:Project,savedRevision:Int,samples:SampleLibrary=SampleLibrary()){
         audio.samples = samples
+        if p.id != project.id{InstrumentLibrary.shared.songChanged()}
         restoringWorkspace=true
         project=p;history=History();noteTrackID=nil;noteClipID=nil;drumClipID=nil;selectedSection=p.sections[0].id;self.savedRevision=savedRevision
         openedSnapshot=p;openedAt=Date();savedAt=savedRevision==p.revision ? Date():nil
@@ -1276,7 +1290,8 @@ import Observation
             }
             // 58: a new song opens with the studio banks its tracks name (others load with the song).
             var samples=preparedDraft?.samples ?? SampleLibrary()
-            samples.insertStudioSounds(for:p)
+            // 59: banks not decoded yet load in the background (prepareInstruments) while the song opens.
+            InstrumentLoading.$deferred.withValue(true){samples.insertStudioSounds(for:p)}
             activateProject(p,savedRevision:revision,samples:samples)
         }catch{if written{await retainUnopenedProject(p)}else{message=error.localizedDescription};return false}
         await refreshLibraryEntry(p.id,validated:true)
@@ -1374,20 +1389,30 @@ import Observation
     func export(format:ExportFormat,settings:WAVSettings,range:Range<Int>,tracks:Set<UUID>,performance:PerformanceTake?=nil) {
         if performance != nil && format != .midi && format != .wav && format != .aac{exportError="Choose WAV or MIDI for a performance.";return}
         finishTake();cancelExport();exportGeneration+=1;let generation=exportGeneration
-        let snapshot=performance?.source ?? project;let samples=audio.samples;let takes=audio.takes;let effects=PluginEditing.activeMasterEffects(snapshot);exportInProgress=true;exportProgress=0;exportWarning=nil
+        let snapshot=performance?.source ?? project;let liveSamples=audio.samples;let takes=audio.takes;let effects=PluginEditing.activeMasterEffects(snapshot);exportInProgress=true;exportProgress=0;exportWarning=nil
+        // 59: audio exports render every catalog instrument at the best tier installed now (never a
+        // silent wait or downgrade) and record each track's tier; notes-only formats need no banks.
+        let rendersAudio=format != .midi && format != .project && format != .musicxml
+        let lightNames=rendersAudio ? InstrumentLibrary.shared.notice(snapshot).lightInstruments.compactMap { id in InstrumentNames.title(id) } : []
         let folder=FileManager.default.temporaryDirectory.appendingPathComponent("GrillaExport-"+UUID().uuidString)
         let safe=String((performance?.name ?? snapshot.name).prefix(80)).components(separatedBy:CharacterSet(charactersIn:"/\\").union(.controlCharacters)).joined(separator:"-").trimmingCharacters(in:CharacterSet(charactersIn:". "))
         let url=folder.appendingPathComponent(safe.isEmpty ? "La Grilla":safe).appendingPathExtension(format.fileExtension)
         exportError=nil
         exportTask=Task { @MainActor in
+            defer{if rendersAudio{finishExportInstruments()}}
             do {
                 try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+                var samples=liveSamples
+                if rendersAudio{samples=await exportInstruments(for:snapshot,samples:liveSamples)}
+                // What each catalog track really plays with these banks (group C): never hides a stand-in.
+                let tiers=rendersAudio ? samples.tiers(for:snapshot) : [:]
                 let progress:@Sendable(Double)->Void={ [weak self] value in Task { @MainActor in guard let self,self.exportGeneration==generation else{return};self.exportProgress=value } }
                 switch format {
                 case .midi:let data=try await Task.detached(priority:.userInitiated){if let performance{return try PerformanceTimeline.midi(performance)};return try MIDIExporter.data(snapshot,range:range)}.value;try Task.checkCancellation();try data.write(to:url,options:.atomic)
                 case .project:try await store.portable(snapshot,to:url)
                 case .wav:
-                    let receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:url,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:url,settings:settings,range:range,samples:samples,takes:takes,progress:progress)}
+                    var receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:url,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:url,settings:settings,range:range,samples:samples,takes:takes,progress:progress)}
+                    receipt=receipt.with(tiers:tiers)
                     if receipt.clipped{exportWarning="Clipping was detected. Lower track or master gain for a cleaner export."}
                     // 54: the song's effect plugins process the mix, as heard live.
                     if !effects.isEmpty{try await PluginHost.process(url,through:effects)}
@@ -1418,7 +1443,8 @@ import Observation
                     _ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:nil,samples:samples,takes:takes,extras:extras,progress:progress)
                 case .aac:
                     let wav=folder.appendingPathComponent("mix.wav")
-                    let receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:wav,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:takes,progress:progress)}
+                    var receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:wav,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:takes,progress:progress)}
+                    receipt=receipt.with(tiers:tiers)
                     if receipt.clipped{exportWarning="Clipping was detected. Lower track or master gain for a cleaner export."}
                     // 54: the song's effect plugins process the mix, as heard live.
                     if !effects.isEmpty{try await PluginHost.process(wav,through:effects)}
@@ -1428,7 +1454,8 @@ import Observation
                     // I67: the same mix as WAV, then frames drawn offline and joined into an MP4.
                     let wav=folder.appendingPathComponent("mix.wav")
                     let half:@Sendable(Double)->Void={value in progress(value*0.5)}
-                    let receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:takes,progress:half)
+                    var receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:takes,progress:half)
+                    receipt=receipt.with(tiers:tiers)
                     if receipt.clipped{exportWarning="Clipping was detected. Lower track or master gain for a cleaner export."}
                     let style=videoStyle,credit=videoCredit
                     if !effects.isEmpty{try await PluginHost.process(wav,through:effects)}
@@ -1436,7 +1463,10 @@ import Observation
                     try? FileManager.default.removeItem(at:wav)
                 }
                 try Task.checkCancellation();guard generation==exportGeneration else{return}
+                lastExportTiers=tiers
                 exportProgress=1;exportInProgress=false;exportedFolder=folder;exportedURL=url;if sheet == .export{sheet=nil};exportTask=nil;if exportWarning==nil{Luz.Haptics.success()}else{Luz.Haptics.warning()}
+                // 59: an export with light versions says which, once it is ready.
+                if !lightNames.isEmpty{showToast(String(format:NSLocalizedString("Export ready · %@ in light versions",comment:"Export tier notice"),ListFormatter.localizedString(byJoining:lightNames)))}
             } catch {
                 try? FileManager.default.removeItem(at:folder)
                 if generation==exportGeneration{exportInProgress=false;exportTask=nil;if !(error is CancellationError){exportError=error.localizedDescription}}
@@ -1725,14 +1755,16 @@ import Observation
         sync()
         scheduleSave()
     }
+    /// 59 · `kit`: the drum track's recorded kit (catalog id, nil for a built-in kit) and the pads
+    /// that keep their own samples, set in the same edit as the pads (one Undo).
     func assignSounds(_ changes: [(pad: Int?, sound: PreparedSound)], trackID: UUID,
-                      projectID: UUID, revision: Int, padEdit: PadSampleEditRecord? = nil) async throws {
+                      projectID: UUID, revision: Int, padEdit: PadSampleEditRecord? = nil, kit: KitAssignment? = nil) async throws {
         func matches() -> Bool {
             project.id == projectID && project.revision == revision && projectChangeToken == nil &&
                 !recording && !armed && !performance.contextActive
         }
         guard matches(), let index = project.tracks.firstIndex(where: { $0.id == trackID }) else { throw SampleError.stale }
-        guard !changes.isEmpty, Set(changes.map { $0.pad }).count == changes.count else { throw SampleError.invalid }
+        guard !changes.isEmpty || kit != nil, Set(changes.map { $0.pad }).count == changes.count else { throw SampleError.invalid }
         if let padEdit {
             guard changes.count == 1, let pad = changes[0].pad,
                   let current = project.tracks[index].padSamples?[pad],
@@ -1747,7 +1779,19 @@ import Observation
             } else {
                 candidate.tracks[index].instrumentSample = sound.asset
                 candidate.tracks[index].studioSound = sound.studioSound   // 58: same edit, one Undo
+                // 59: a catalog instrument (not a 58 id, which stays exactly as in 58) goes through
+                // group C's rule: its recorded bank plays instead of the track's synth voice.
+                if let id = sound.studioSound, StudioSound(rawValue: id) == nil, InstrumentCatalog.entry(id) != nil {
+                    try candidate.setInstrument(id, track: index)
+                }
             }
+        }
+        if let kit {
+            // 59: group C's setKit (choke groups into the dynamics); the pads kept are the musician's choice.
+            try candidate.setKit(kit.id)
+            candidate.tracks[index].studioKitOwnPads = kit.ownPads
+        } else {
+            KitAssignment.markOwnPads(changes.compactMap { change in change.pad }, on: &candidate.tracks[index])
         }
         try candidate.validate()
         let retained = history.retainedSamples.union(project.referencedSamples).union(candidate.referencedSamples)

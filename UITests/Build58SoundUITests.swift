@@ -1,9 +1,10 @@
 import XCTest
 
 /// Build 58 · Instruments: the handpan sound in the scale picker, touch strength on the Jam map,
-/// the sound bank's Recorded / Modeled / Synth sections with badges, and the studio recording
-/// offer. The studio rows need the LGS2 kernel (group A); without it they are hidden and those
-/// checks are skipped, not failed.
+/// the sound bank's recordings, models and synths with badges, and the studio recording offer.
+/// The studio rows need the LGS2 kernel (group A); without it they are hidden and those checks are
+/// skipped, not failed. 59: the bank is the instrument browser; rows are `sound-bank.row.<id>`
+/// inside their family page (keys, world, synths, guitars).
 final class Build58SoundUITests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
@@ -54,6 +55,15 @@ final class Build58SoundUITests: XCTestCase {
         XCTAssertTrue(kurd.waitForExistence(timeout: 10))
         reveal(kurd, in: app)
         kurd.tap()
+    }
+
+    /// 59: a family page of the instrument browser, from its home or from another family page.
+    @MainActor private func openFamily(_ app: XCUIApplication, _ family: String) {
+        let tile = app.buttons["sound-bank.family.\(family)"]
+        if !tile.exists, app.navigationBars.buttons.count > 0 { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        XCTAssertTrue(tile.waitForExistence(timeout: 10), "The \(family) family")
+        reveal(tile, in: app)
+        tile.tap()
     }
 
     @MainActor private func harmonySound(_ app: XCUIApplication) -> XCUIElement {
@@ -136,25 +146,29 @@ final class Build58SoundUITests: XCTestCase {
         let harmony = harmonySound(app)
         XCTAssertTrue(harmony.waitForExistence(timeout: 10)); harmony.tap()
         app.buttons["sound.banks"].tap()
-        let piano = app.buttons["sound-bank.recorded.piano"]
+        openFamily(app, "keys")
+        let piano = app.buttons["sound-bank.row.piano"]
         XCTAssertTrue(piano.waitForExistence(timeout: 10), "The v1 piano is a recording")
         XCTAssertTrue(piano.label.contains("Recording ·"), piano.label)
-        XCTAssertTrue(app.staticTexts["Recorded"].exists || app.otherElements["Recorded"].exists)
-        let handpan = app.buttons["sound-bank.modeled.handpan"]
+        XCTAssertTrue(app.navigationBars["Keys"].exists, "Recordings sit in their family")
+        openFamily(app, "world")
+        let handpan = app.buttons["sound-bank.row.handpan"]
         reveal(handpan, in: app)
         XCTAssertTrue(handpan.waitForExistence(timeout: 5), "The handpan is modeled on this iPhone")
         XCTAssertTrue(handpan.label.contains("Model · 0 MB"), handpan.label)
-        let sub = app.buttons["sound-bank.synth.synth-808-sub"]
+        openFamily(app, "synth")
+        let sub = app.buttons["sound-bank.row.synth-808-sub"]
         reveal(sub, in: app)
         XCTAssertTrue(sub.waitForExistence(timeout: 5))
         XCTAssertTrue(sub.label.contains("Synth · 0 MB"), sub.label)
         shoot("58-sound-bank-sections")
 
-        app.swipeDown(); app.swipeDown()
-        let studio = app.buttons["sound-bank.recorded.piano-v2"]
+        openFamily(app, "keys")
+        let studio = app.buttons["sound-bank.row.piano-v2"]
         try XCTSkipUnless(studio.waitForExistence(timeout: 3), "The studio piano needs the LGS2 kernel (group A)")
         XCTAssertTrue(studio.label.contains("3 layers"), studio.label)
-        XCTAssertTrue(app.buttons["sound-bank.recorded.steel-guitar"].exists)
+        openFamily(app, "guitar")
+        XCTAssertTrue(app.buttons["sound-bank.row.steel-guitar"].waitForExistence(timeout: 5))
     }
 
     // MARK: Р8 · A studio recording is available
@@ -165,7 +179,8 @@ final class Build58SoundUITests: XCTestCase {
         let harmony = harmonySound(app)
         XCTAssertTrue(harmony.waitForExistence(timeout: 10)); harmony.tap()
         app.buttons["sound.banks"].tap()
-        let piano = app.buttons["sound-bank.recorded.piano"]
+        openFamily(app, "keys")
+        let piano = app.buttons["sound-bank.row.piano"]
         XCTAssertTrue(piano.waitForExistence(timeout: 10)); piano.tap()
         // 58: Use instrument floats on the sheet's glass bar; the picker's Cancel is found by its identifier,
         // wherever the glass toolbar groups it.

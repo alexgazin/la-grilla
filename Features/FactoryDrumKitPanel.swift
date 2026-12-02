@@ -134,3 +134,61 @@ extension DrumSamplePreparation {
         try kit.previewWAV()
     }
 }
+
+// MARK: - 59 · The drum track's kit card (BUILD59_DESIGN §2.2)
+
+/// "Kit": the cover, the kit's name and tier badge and "16 pads · 3 with your own samples", opening
+/// the kit browser; under it "Give the pads back to the kit" while pads keep their own samples.
+struct RecordedKitCard: View {
+    let session: Session
+    let track: Track
+    let enabled: Bool
+    let open: () -> Void
+
+    private var kit: InstrumentEntry? { KitPads.kit(of: track) }
+
+    var body: some View {
+        let own = track.studioKitOwnPads ?? []
+        VStack(alignment: .leading, spacing: 6) {
+            Button(action: open) { label(own: own) }
+                .buttonStyle(StudioQuietButtonStyle(radius: Luz.Radius.card)).disabled(!enabled)
+                .accessibilityIdentifier("sound.kit")
+            if kit != nil, !own.isEmpty {
+                Button("Give the pads back to the kit") { giveBack() }
+                    .buttonStyle(StudioActionStyle(prominent: false)).disabled(!enabled)
+                    .accessibilityIdentifier("sound.kit.reset-own")
+            }
+        }
+    }
+
+    private func label(own: [Int]) -> some View {
+        HStack(spacing: 12) {
+            InstrumentThumbnail(asset: kit.map { entry in BrowserItem.catalog(entry.id).artwork } ?? InstrumentFamily.drumKit.artwork,
+                                symbol: "square.grid.2x2.fill")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Kit").font(.caption).foregroundStyle(Color.muted)
+                Text(verbatim: TrackSoundNames.current(track)).font(.headline).foregroundStyle(Color.studioText).lineLimit(2)
+                TrackTierBadge(session: session, track: track)
+                if let kit {
+                    Text(verbatim: String.localizedStringWithFormat(NSLocalizedString("%lld pads · %lld with your own samples", comment: "Kit card"),
+                                                                    Int64(kit.range.count), Int64(own.count)))
+                        .font(.caption).foregroundStyle(Color.muted)
+                }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
+        }
+        .padding(12).frame(minHeight: 76)
+        .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(Color.outline.opacity(0.75), lineWidth: 0.5) }
+    }
+
+    /// One Undo: the kit plays every pad it has again.
+    private func giveBack() {
+        let id = track.id
+        session.edit { project in
+            guard let index = project.tracks.firstIndex(where: { candidate in candidate.id == id }) else { throw SampleError.stale }
+            project.tracks[index].studioKitOwnPads = nil
+        }
+    }
+}

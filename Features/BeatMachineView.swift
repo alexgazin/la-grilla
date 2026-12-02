@@ -30,6 +30,10 @@ struct BeatMachineView: View {
     @State private var error: String?
     @State private var applying = false
     @State private var varySeed: UInt64 = 1
+    /// 59: Recorded (0) or Synth (1) kits. The recorded kit itself is `draft.recordedKit` (group C):
+    /// a catalog id played over the beat's built-in kit, which the pads keep as the fallback.
+    @State private var kitSource = 1
+    @State private var showMoreKits = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -55,13 +59,21 @@ struct BeatMachineView: View {
                     Button("Close") { close() }.accessibilityIdentifier("beat.close")
                 }
             }
+            // 59: "More…" opens the kit browser inside this navigation.
+            .navigationDestination(isPresented: $showMoreKits) {
+                if let drums = drumTrack { InstrumentBrowser(session: session, mode: .kits(drums.id), onFinish: { showMoreKits = false }) }
+            }
         }
         .tint(.mint)
         .onAppear {
             if let id = session.beatMachinePreset, let preset = BeatPreset.preset(id) { genre = preset.genre; draft = BeatDraft(preset); wholeSong = true }
             session.beatMachinePreset = nil
+            // 59: a drum track that plays a recorded kit opens on it.
+            if let kit = KitPads.kit(of: drumTrack), recordedKits.contains(where: { entry in entry.id == kit.id }) { draft.recordedKit = kit.id }
+            if !recordedKits.isEmpty, draft.recordedKit != nil { kitSource = 0 }
         }
         .task(id: draft.kit) { await loadKit(draft.kit) }
+        .task(id: draft.recordedKit) { await loadRecordedKit() }
         .task(id: draft.bass) { if let bass = draft.bass { await loadBass(bass) } }
         .onChange(of: draft) { _, _ in if session.harmonyPreview { play() } }
         .onDisappear { session.endHarmonyPreview(); player?.stop() }
@@ -174,6 +186,9 @@ struct BeatMachineView: View {
 
     private func choose(_ item: BeatPreset) {
         withAnimation(reduceMotion ? nil : Luz.Motion.morph) { draft = BeatDraft(item); page = 0; bassStep = nil }
+        // 59: rock, funk, jazz, pop, R&B and acoustic beats switch to their recorded kit by themselves.
+        // (BeatDraft takes the beat's recorded kit itself, off under UI tests; the segment follows.)
+        if !recordedKits.isEmpty { kitSource = draft.recordedKit == nil ? 1 : 0 }
         Luz.Haptics.selection()
     }
 
@@ -186,10 +201,10 @@ struct BeatMachineView: View {
                 ForEach(Self.padOrder, id: \.self) { pad in
                     Button { tapPad(pad) } label: {
                         BeatPad(pad: pad, selected: selectedPad == pad, used: draft.grid[pad] != nil, flashing: flash == pad,
-                                session: session, draft: draft, active: session.harmonyPreview)
+                                session: session, draft: draft, active: session.harmonyPreview, name: KitPads.name(pad, labels: kitLabels))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(LocalizedStringKey(Compiler.padNames[pad]))
+                    .accessibilityLabel(Text(verbatim: KitPads.name(pad, labels: kitLabels)))
                     .accessibilityAddTraits(selectedPad == pad ? .isSelected : [])
                     .accessibilityIdentifier("beat.pad.\(pad)")
                 }
@@ -252,7 +267,7 @@ struct BeatMachineView: View {
             Button { tapPad(pad) } label: {
                 HStack(spacing: 5) {
                     Circle().fill(BeatPad.color(pad)).frame(width: 8, height: 8)
-                    Text(LocalizedStringKey(Compiler.padNames[pad])).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(verbatim: KitPads.name(pad, labels: kitLabels)).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
                         .foregroundStyle(selectedPad == pad ? Color.studioText : Color.muted)
                 }.frame(width: 62, alignment: .leading)
             }.buttonStyle(.plain)
@@ -264,7 +279,7 @@ struct BeatMachineView: View {
                     }
                     .buttonStyle(StudioQuietButtonStyle(radius: 4, plate: false))
                     .contextMenu { stepMenu(pad: pad, step: step) }
-                    .accessibilityLabel(Text(verbatim: "\(NSLocalizedString(Compiler.padNames[pad], comment: "Pad")) \(step + 1)"))
+                    .accessibilityLabel(Text(verbatim: "\(KitPads.name(pad, labels: kitLabels)) \(step + 1)"))
                     .accessibilityValue(LocalizedStringKey(Self.hitName(draft.hit(pad: pad, step: step))))
                     .accessibilityIdentifier("beat.step.\(pad).\(step)")
                 }
@@ -364,24 +379,35 @@ struct BeatMachineView: View {
     private var kitPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
             header("Drum kit")
+            // 59: recorded kits sit next to the synths, one row either way.
+            if !recordedKits.isEmpty {
+                StudioSegments(title: "Drum kit", selection: $kitSource, options: [(0, "Recorded"), (1, "Synth")], identifier: "beat.kits")
+            }
+            if kitSource == 0 && !recordedKits.isEmpty { recordedRow } else { synthRow }
+            kitNotice
+        }
+    }
+
+    private var synthRow: some View {
             // 55: the row follows the kit a ready beat chose, so the choice is always in view.
             ScrollViewReader { row in
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: 8) {
                     ForEach(FactoryDrumKit.allCases, id: \.self) { kit in
-                        Button { draft.kit = kit; tapPad(selectedPad) } label: {
+                        let chosen = draft.recordedKit == nil && kit == draft.kit
+                        Button { draft.recordedKit = nil; draft.kit = kit; tapPad(selectedPad) } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Image(systemName: kit == draft.kit ? "checkmark.circle.fill" : "square.grid.2x2.fill")
-                                    .foregroundStyle(kit == draft.kit ? Color.mint : Color.drums)
+                                Image(systemName: chosen ? "checkmark.circle.fill" : "square.grid.2x2.fill")
+                                    .foregroundStyle(chosen ? Color.mint : Color.drums)
                                 Text(verbatim: kit.title).font(.subheadline.weight(.semibold)).foregroundStyle(Color.studioText)
                                 Text(LocalizedStringKey(kit.brief)).font(.caption2).foregroundStyle(Color.muted).lineLimit(2)
                             }
                             .padding(10).frame(width: 150, height: 96, alignment: .topLeading)
                             .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
-                            .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(kit == draft.kit ? Color.mint : Color.outline, lineWidth: kit == draft.kit ? 2 : 0.75) }
+                            .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(chosen ? Color.mint : Color.outline, lineWidth: chosen ? 2 : 0.75) }
                         }
                         .buttonStyle(.plain)
-                        .accessibilityAddTraits(kit == draft.kit ? .isSelected : [])
+                        .accessibilityAddTraits(chosen ? .isSelected : [])
                         .accessibilityIdentifier("beat.kit.\(kit.rawValue)")
                         .id(kit)
                     }
@@ -391,6 +417,91 @@ struct BeatMachineView: View {
                 withAnimation(reduceMotion ? nil : Luz.Motion.snap) { row.scrollTo(kit, anchor: .center) }
             }
             }
+    }
+
+    // MARK: 59 · Recorded kits
+
+    private var drumTrack: Track? { session.project.tracks.first { track in track.role == .drums } }
+
+    /// Recorded kits and percussion this iPhone can play now or a pack can bring.
+    private var recordedKits: [InstrumentEntry] {
+        InstrumentCatalog.all.filter { entry in entry.isKit && (entry.core == nil ? entry.full != nil : StudioInstruments.isPlayable(entry)) }
+    }
+
+    private var kitLabels: [Int: String] { KitPads.labels(of: InstrumentCatalog.entry(draft.recordedKit)) }
+
+    private var recordedRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            LazyHStack(spacing: 8) {
+                ForEach(recordedKits) { entry in recordedCard(entry) }
+                if drumTrack != nil {
+                    Button { showMoreKits = true } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Image(systemName: "ellipsis.circle").foregroundStyle(Color.drums)
+                            Text("More…").font(.subheadline.weight(.semibold)).foregroundStyle(Color.studioText)
+                        }
+                        .padding(10).frame(width: 110, height: 112, alignment: .topLeading)
+                        .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
+                        .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(Color.outline, lineWidth: 0.75) }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("beat.kit.more")
+                }
+            }.padding(.vertical, 2)
+        }
+    }
+
+    /// 150 × 112: cover, check, name, "Brushes · 4 layers · jazz" and the tier line (§2.1).
+    private func recordedCard(_ entry: InstrumentEntry) -> some View {
+        let selected = draft.recordedKit == entry.id
+        return Button { chooseRecorded(entry) } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    ArtCover(asset: BrowserItem.catalog(entry.id).artwork, symbol: "square.grid.2x2.fill", width: 32, height: 32, corner: 8)
+                    Spacer(minLength: 0)
+                    if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.mint) }
+                }
+                Text(verbatim: InstrumentNames.title(entry)).font(.subheadline.weight(.semibold)).foregroundStyle(Color.studioText).lineLimit(1)
+                Text(verbatim: kitDescription(entry)).font(.caption2).foregroundStyle(Color.muted).lineLimit(1)
+                Text(verbatim: TierBadge.text(InstrumentLibrary.shared.badge(entry))).font(.caption2).foregroundStyle(Color.muted).lineLimit(1)
+            }
+            .padding(10).frame(width: 150, height: 112, alignment: .topLeading)
+            .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(selected ? Color.mint : Color.outline, lineWidth: selected ? 2 : 0.75) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("beat.kit.\(entry.id)")
+        .overlay(alignment: .topLeading) { TestProbe(identifier: "beat.kit.\(entry.id).tier", text: TierBadge.text(InstrumentLibrary.shared.badge(entry))) }
+    }
+
+    private func kitDescription(_ entry: InstrumentEntry) -> String {
+        let layers = entry.core?.layers ?? entry.full?.layers ?? 1
+        let genre = entry.genres.first.map { genre in NSLocalizedString(genre.title, comment: "Genre").lowercased() } ?? ""
+        return String.localizedStringWithFormat(NSLocalizedString("%@ · %lld layers · %@", comment: "Recorded kit"),
+                                                NSLocalizedString(entry.family.titleKey, comment: "Instrument family"), Int64(layers), genre)
+    }
+
+    /// The recorded kit plays over its genre's built-in kit, which the pads keep as the fallback.
+    private func chooseRecorded(_ entry: InstrumentEntry) {
+        draft.recordedKit = entry.id
+        if let fallback = FactoryDrumKit(rawValue: entry.fallback) { draft.kit = fallback }
+        if let clip = StudioInstruments.preview(entry.id), session.ensureAudio(), let audio = try? AVAudioPlayer(contentsOf: clip) {
+            player?.stop(); player = audio; audio.play()
+        } else { tapPad(selectedPad) }
+        Luz.Haptics.selection()
+    }
+
+    /// A pack-only kit without its pack: the beat plays the built-in kit until it is downloaded.
+    @ViewBuilder private var kitNotice: some View {
+        if let entry = InstrumentCatalog.entry(draft.recordedKit), entry.core == nil, let full = entry.full,
+           InstrumentLibrary.shared.state(full.packID)?.isPlayable != true {
+            let bytes = InstrumentLibrary.shared.downloadBytes(full.packID) ?? full.installBytes
+            let text = String(format: NSLocalizedString("Until the pack is downloaded, the beat plays the %@ kit.", comment: "Kit notice"), InstrumentNames.fallback(entry))
+            let download = String(format: NSLocalizedString("Download · %@", comment: "Kit notice"), InstrumentNames.bytes(bytes))
+            LuzNotice(kind: .info, symbol: "arrow.down.circle", text: LocalizedStringKey(text),
+                      actions: [(LocalizedStringKey(download), { InstrumentLibrary.shared.download([full.packID]) })])
+                .accessibilityIdentifier("beat.kit.notice")
         }
     }
 
@@ -538,6 +649,7 @@ struct BeatMachineView: View {
         guard ready, let kit = kits[draft.kit] else { return nil }
         let assets = Dictionary(uniqueKeysWithValues: kit.map { ($0.pad, $0.asset) })
         let bass = useOwnBass ? ownBass?.asset : draft.bass.flatMap { basses[$0]?.asset }
+        // 59: the draft's recorded kit goes on the drum track over the built-in pads (group C's setKit).
         return try BeatMachine.candidate(session.project, draft: draft, scope: wholeSong ? .song : .section(session.section.id), kit: assets, bass: bass,
                                          options: .init(useTempo: useTempo, muteChordBass: muteChordBass))
     }
@@ -547,7 +659,9 @@ struct BeatMachineView: View {
             guard let project = try candidate() else { return }
             error = nil
             let section = session.section
-            session.previewPalette(project, range: section.start..<min(project.length, section.start + section.length), samples: try session.paletteLibrary(sounds))
+            var samples = try session.paletteLibrary(sounds)
+            if let id = draft.recordedKit, let bank = InstrumentBankCache.shared.bank(id) { samples.insertStudio(bank) }
+            session.previewPalette(project, range: section.start..<min(project.length, section.start + section.length), samples: samples)
         } catch { self.error = error.localizedDescription }
     }
 
@@ -581,6 +695,19 @@ struct BeatMachineView: View {
             kits[kit] = made
             if session.harmonyPreview { play() }
         } catch { self.error = error.localizedDescription }
+    }
+
+    /// 59: decodes the chosen recorded kit, so the preview and the song hear it; a kit that does not
+    /// open says which built-in kit plays.
+    private func loadRecordedKit() async {
+        guard let id = draft.recordedKit, let entry = InstrumentCatalog.entry(id) else { return }
+        do {
+            _ = try await InstrumentLoader.shared.load(id, availability: InstrumentLibrary.shared.availability)
+            if session.harmonyPreview { play() }
+        } catch {
+            guard entry.core != nil else { return }
+            self.error = String(format: NSLocalizedString("The kit didn't open; %@ plays.", comment: "Beat machine"), InstrumentNames.fallback(entry))
+        }
     }
 
     private func loadBass(_ synth: FactorySynth) async {
@@ -690,6 +817,8 @@ private struct BeatPad: View {
     let session: Session
     let draft: BeatDraft
     let active: Bool
+    /// 59: the kit's own name for the pad ("Cajón · bass"), else the classic one.
+    let name: String
 
     static func color(_ pad: Int) -> Color {
         switch pad {
@@ -706,7 +835,7 @@ private struct BeatPad: View {
         let lit = flashing || playingNow
         VStack(spacing: 4) {
             Circle().fill(used ? color : color.opacity(0.25)).frame(width: 6, height: 6)
-            Text(LocalizedStringKey(Compiler.padNames[pad])).font(StudioTypography.pad).foregroundStyle(lit ? Color.ink : Color.studioText)
+            Text(verbatim: name).font(StudioTypography.pad).foregroundStyle(lit ? Color.ink : Color.studioText)
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity).frame(height: 64)

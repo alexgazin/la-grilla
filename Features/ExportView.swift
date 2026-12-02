@@ -19,6 +19,8 @@ struct ExportView:View {
     @State private var clip:ShareClip.Length = .whole
     @AppStorage("video.style") private var videoStyle=VideoStyle.map.rawValue
     @AppStorage("video.credit") private var videoCredit=true
+    /// 59: "More about packs" opens the packs inside this navigation.
+    @State private var showPacks=false
     private var take:PerformanceTake?{session.exportTake}
     private var project:Project{take?.source ?? session.project}
     private var formats:[Session.ExportFormat]{take==nil ? Session.ExportFormat.allCases:[.wav,.aac,.midi]}
@@ -47,15 +49,38 @@ struct ExportView:View {
                 Text(description).font(.system(.caption)).foregroundStyle(Color.muted).lineSpacing(4)
                 HStack{Text("\(project.tracks.count) tracks");Spacer();Text("\(Int(project.bpm)) BPM · 4/4")}.font(.system(.caption,design:.monospaced)).foregroundStyle(Color.muted)
                 if session.exportInProgress {VStack(alignment:.leading,spacing:8){ProgressView(value:session.exportProgress).tint(.mint);Text("\(Int(session.exportProgress*100))%").luzNumeric(session.exportProgress).animation(.snappy,value:Int(session.exportProgress*100)).font(.system(.caption,design:.monospaced))}.accessibilityIdentifier("export.progress")}
-                Button{lastFormat=format.rawValue;session.videoStyle=VideoStyle(rawValue:videoStyle) ?? .map;session.videoCredit=videoCredit;session.export(format:format,settings:WAVSettings(sampleRate:sampleRate,bitDepth:bits,tailSeconds:tail,normalizeStemsDBFS:format == .stems && normalizeStems ? -1:nil),range:range,tracks:tracks,performance:take)}label:{HStack{if session.exportInProgress{ProgressView()};Text(LocalizedStringKey(session.exportInProgress ? "Exporting…":format == .midi ? "Export MIDI":"Export"));Image(systemName:"arrow.up.right")}}.buttonStyle(StudioActionStyle()).accessibilityIdentifier("export.confirm").disabled(session.exportInProgress || (format == .stems && tracks.isEmpty))
+                // 59: light versions are said before an audio export: download, wait, or export now (the default).
+                if let summary=tierSummary{ExportTierNotice(session:session,summary:summary,start:startExport,showPacks:$showPacks)}
+                exportButton
                 // 54: share the song as a link others open with "Make your version".
                 if take==nil{RemixShareSection(session:session)}
             }.padding(18)}.background(Color.ink)
             .navigationTitle("Export").navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(isPresented:$showPacks){SoundPacksView(session:session)}
             .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){session.cancelExport();session.sheet=nil}}}
         }.presentationDetents([.large])
         .onAppear{if take != nil{tail=0};if let preset=session.exportClip{clip=preset;session.exportClip=nil};if let preset=session.exportPreset,let selected=Session.ExportFormat(rawValue:preset){format=selected;session.exportPreset=nil}else if !Luz.uiTesting,take==nil,let last=Session.ExportFormat(rawValue:lastFormat){format=last};lastBar=session.project.length/barTicks;tracks=Set(project.tracks.map(\.id));if let bars=session.exportBarsPreset{scope=2;firstBar=bars.lowerBound+1;lastBar=min(session.project.length/barTicks,bars.upperBound+1);session.exportBarsPreset=nil}}
-        .onDisappear{if session.exportInProgress{session.cancelExport()}}
+        .onDisappear{if session.exportInProgress{session.cancelExport()};session.waitingForPacks=[];session.pendingTierExport=nil}
+    }
+    /// 59: the audio formats render instruments; MIDI, MusicXML and the project carry none.
+    private var tierSummary:TierNotice?{
+        let library=InstrumentLibrary.shared
+        _ = library.revision
+        let notice=ExportTier.plan(project,availability:library.availability,memory:InstrumentBankCache.shared.memory,audio:format != .midi && format != .project && format != .musicxml)
+        return notice.isNeeded ? notice:nil
+    }
+    private func startExport(){
+        lastFormat=format.rawValue;session.videoStyle=VideoStyle(rawValue:videoStyle) ?? .map;session.videoCredit=videoCredit
+        session.export(format:format,settings:WAVSettings(sampleRate:sampleRate,bitDepth:bits,tailSeconds:tail,normalizeStemsDBFS:format == .stems && normalizeStems ? -1:nil),range:range,tracks:tracks,performance:take)
+    }
+    /// The main lime action: "Export now" while light versions would play (`export.anyway`), else
+    /// the export as before (`export.confirm`); waiting for packs, "Waiting for packs…".
+    @ViewBuilder private var exportButton:some View{
+        let notice=tierSummary != nil, waiting = !session.waitingForPacks.isEmpty
+        let title:LocalizedStringKey=session.exportInProgress ? "Exporting…":waiting ? "Waiting for packs…":notice ? "Export now":format == .midi ? "Export MIDI":"Export"
+        Button{startExport()}label:{HStack{if session.exportInProgress{ProgressView()};Text(title);Image(systemName:"arrow.up.right")}}
+            .buttonStyle(StudioActionStyle()).accessibilityIdentifier(notice ? "export.anyway":"export.confirm")
+            .disabled(session.exportInProgress || waiting || (format == .stems && tracks.isEmpty))
     }
     /// 54: how long the clip is, what it shows and whether it carries the credit.
     private var videoSettings:some View {
@@ -129,5 +154,67 @@ final class ProjectShareItem:NSObject,UIActivityItemSource {
               let primary=icons["CFBundlePrimaryIcon"] as? [String:Any],
               let files=primary["CFBundleIconFiles"] as? [String],let name=files.last else{return UIImage(named:"AppIcon")}
         return UIImage(named:name)
+    }
+}
+
+/// 59 · The export's version notice (BUILD59_DESIGN §4.4): which instruments play light, "Download
+/// full · 690 MB" right here, then "Export after download" while the packs come in, and the export
+/// starts by itself once they are installed. "Export now" stays the main action.
+struct ExportTierNotice:View {
+    @Bindable var session:Session
+    let summary:TierNotice
+    let start:()->Void
+    @Binding var showPacks:Bool
+
+    private var names:[String]{summary.instruments.compactMap{id in InstrumentNames.title(id)}}
+    /// The packs' way to playable together (group C: download 80 %, check and install 20 %).
+    private var progress:Int64{
+        let packs=session.waitingForPacks.isEmpty ? summary.packsInProgress:session.waitingForPacks
+        return Int64((ExportTier.progress(packs,availability:InstrumentLibrary.shared.availability)*100).rounded())
+    }
+    private var choices:[ExportTier.Choice]{ExportTier.choices(summary)}
+
+    /// "2 instruments will use their light versions: Piano, Strings."
+    private var headline:String{
+        String.localizedStringWithFormat(NSLocalizedString("%lld instruments will use their light versions: %@.",comment:"Export tier notice"),
+                                         Int64(names.count),ListFormatter.localizedString(byJoining:names))
+    }
+
+    var body:some View {
+        VStack(alignment:.leading,spacing:8){
+            LuzNotice(kind:.info,symbol:"circle.lefthalf.filled",text:LocalizedStringKey(headline))
+            if !session.waitingForPacks.isEmpty {
+                waitingRow
+            } else if choices.contains(.downloadFull) && !choices.contains(.wait) {
+                Button{InstrumentLibrary.shared.download(summary.packsToDownload)}label:{
+                    Label(String(format:NSLocalizedString("Download full · %@",comment:"Export tier notice"),InstrumentNames.bytes(summary.downloadBytes)),systemImage:"arrow.down.circle")
+                        .frame(maxWidth:.infinity,minHeight:44)
+                }.buttonStyle(StudioActionStyle(prominent:false)).accessibilityIdentifier("export.download-full")
+            } else if choices.contains(.wait) {
+                HStack(spacing:8){
+                    Text(verbatim:String(format:NSLocalizedString("Downloading · %lld%%",comment:"Export tier notice"),progress)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
+                    Spacer(minLength:8)
+                    Button("Export after download"){wait()}.buttonStyle(StudioActionStyle(prominent:false)).accessibilityIdentifier("export.wait")
+                }
+            }
+            Button("More about packs"){showPacks=true}.font(.caption.weight(.semibold)).foregroundStyle(Color.mint).frame(minHeight:44)
+        }
+        .accessibilityElement(children:.contain)
+        .accessibilityIdentifier("export.tier-notice")
+    }
+
+    private var waitingRow:some View {
+        VStack(alignment:.leading,spacing:6){
+            Text(verbatim:String(format:NSLocalizedString("Export starts on its own once the packs are installed · %lld%%. Keep the app open.",comment:"Export tier notice"),progress))
+                .font(.caption).foregroundStyle(Color.studioText).accessibilityIdentifier("export.waiting")
+            Button("Don't wait"){session.waitingForPacks=[];session.pendingTierExport=nil}
+                .buttonStyle(StudioActionStyle(prominent:false)).accessibilityIdentifier("export.waiting.cancel")
+        }
+    }
+
+    /// The export starts by itself when every pack it waits for is installed (Session.refreshInstrumentTiers).
+    private func wait(){
+        session.waitingForPacks=summary.packsInProgress
+        session.pendingTierExport={start()}
     }
 }
