@@ -17,6 +17,8 @@
 #include <limits>
 constexpr int MaxNotes=32768, MaxTracks=8, Master=8, Buses=9, MaxVoices=64, LegacyKitFrames=48000;
 constexpr double Pi=3.14159265358979323846;
+// 58 · LGS2 limits (the LGS1 limits stay in lg_sample_create_with_release).
+constexpr int V2MaxZones=384, V2MaxFrames=8000000, V2MaxLayers=8, V2MaxVariants=16;
 struct LGSampleBank {
     std::atomic<int> references{1};
     int rate;
@@ -25,6 +27,39 @@ struct LGSampleBank {
     std::array<LGSampleZone,128> nearest{};
     // I34: a pad bank with 2…4 layers (zone pitch = layer); 0 velocity split, 1 round robin.
     int layers=0,layerMode=0;
+    // 58 · LGS2: velocity layers (ascending tops, the last 127), each with its own nearest
+    // table of the variant-0 zone index, and the variant count of every zone's group.
+    int v2Layers=0;
+    std::array<int32_t,V2MaxLayers> v2Top{};
+    std::array<std::array<int16_t,128>,V2MaxLayers> v2Nearest{};
+    std::vector<LGSampleZone> v2Zones;
+    std::vector<uint8_t> v2Variants;
+    const LGSampleZone &v2Zone(int pitch,int velocity,uint64_t seed) const {
+        int layer=0;const int v=std::clamp(velocity,1,127);
+        while(layer<v2Layers-1&&v2Top[size_t(layer)]<v)layer++;
+        const int first=v2Nearest[size_t(layer)][size_t(std::clamp(pitch,0,127))];
+        const int variants=v2Variants[size_t(first)];
+        return v2Zones[size_t(first+(variants>1?int(seed%uint64_t(variants)):0))];
+    }
+};
+// 58 · SplitMix64 finaliser: the per-hit seed of (identity, tick + seedOrigin, pitch).
+static inline uint64_t mix64(uint64_t z){z+=0x9E3779B97F4A7C15ull;z=(z^(z>>30))*0xBF58476D1CE4E5B9ull;z=(z^(z>>27))*0x94D049BB133111EBull;return z^(z>>31);}
+// A uniform value in [-1, 1) drawn from the seed for one purpose (salt).
+static inline double spread(uint64_t seed,uint64_t salt){return double(mix64(seed^(salt*0xD1B54A32D192ED03ull))>>11)*0x1p-52-1;}
+// 58 · A smooth release, g = (1 + u)·e^−u with u running from 0 to RampEnd = 10 over the length:
+// zero slope at the start (no click), −6 dB a sixth of the way in, below −60 dB over the last
+// 8 % and −66 dB at the end, where the voice stops.
+constexpr double RampEnd=10;
+struct FeelRamp {
+    double e=1,m=0,a=1,c=0,scale=1,last=1,end=0;bool on=false;
+    // Restarting a running ramp continues from its current gain, so the level never jumps up.
+    void start(double seconds,double rate,double age){scale=on?last:1;c=RampEnd/(std::max(1e-4,seconds)*rate);a=std::exp(-c);e=1;m=0;on=true;end=age+seconds;}
+    double next(){last=scale*(1+m)*e;e*=a;m+=c;return last;}
+};
+// 58 · One track's feel (lg_track_feel), as the audio thread adopted it for this block.
+struct FeelTrack {
+    float release=0,sameFade=0,curve=0,tone=0,cents=0,gainDB=0,toneSpread=0,loopRelease=0;int32_t seedOrigin=0;uint64_t identity=0;
+    bool hit() const {return release>0||curve>0||tone>0||cents>0||gainDB>0||toneSpread>0;}
 };
 namespace {
 template<size_t N>
@@ -65,6 +100,10 @@ struct Voice { bool on=false; int pitch=0,track=0,pad=-1,instrument=0; double ph
     double sampleCursor=0;
     // I55 synth voice state.
     bool synth=false;int wave=0;double svfA1=1,svfA2=0,svfA3=0,ic1=0,ic2=0;float lastEnv=0,releaseLevel=-1;double sA=0.005,sD=0.3,sS=0.7,sR=0.3,noteEnd=1e9;
+    // 58 · Feel (lg_track_feel). A classic voice never sets any of these: `shaped` routes the
+    // voice through the feel render path (release, fade, velocity tone).
+    bool shaped=false,toneOn=false;double release=0,noteOff=1e9;FeelRamp rel{},fade{};float envGain=1;int noteVelocity=0;
+    bool releasing() const {return (release>0&&age>=noteOff)||fade.on;}
 };
 // I55: band-limited oscillator (polyBLEP), TPT state-variable low-pass (stable at any cutoff), ADSR.
 static float synthFrame(Voice &v,double bend){
@@ -245,7 +284,114 @@ struct LGKernel {
     }
     std::array<std::atomic<float>,MaxTracks> glideTime{};
     std::array<std::atomic<int>,MaxTracks> synthOn{},synthWave{};std::array<std::atomic<float>,MaxTracks> synthCutoff{},synthResonance{},synthAttack{},synthDecay{},synthSustain{},synthRelease{};
-    void releaseVoice(Voice &v){if(v.synth){v.noteEnd=std::min(v.noteEnd,v.age);v.duration=std::min(v.duration,v.age+v.sR);}else v.duration=std::min(v.duration,v.age+0.008);}
+    void releaseVoice(Voice &v){if(v.synth){v.noteEnd=std::min(v.noteEnd,v.age);v.duration=std::min(v.duration,v.age+v.sR);}else if(v.release>0){v.noteOff=std::min(v.noteOff,v.age);v.duration=std::min(v.duration,v.noteOff+v.release);}else v.duration=std::min(v.duration,v.age+0.008);}
+    // 58 · Per-track feel. lg_track_feel publishes under a sequence lock (one control writer);
+    // the audio thread adopts a consistent copy at the start of a block, never mid-block.
+    std::array<std::array<std::atomic<float>,8>,MaxTracks> feelValues{};std::array<std::atomic<int32_t>,MaxTracks> feelOrigin{};std::array<std::atomic<uint64_t>,MaxTracks> feelIdentity{};
+    std::atomic<uint32_t> feelSequence{0};uint32_t feelSeen=0;std::array<FeelTrack,MaxTracks> feel{};const FeelTrack noFeel{};std::array<uint32_t,MaxTracks> liveHits{};
+    void adoptFeel(){
+        const uint32_t before=feelSequence.load(std::memory_order_acquire);
+        if(before==feelSeen||(before&1u))return;
+        std::array<FeelTrack,MaxTracks> next{};
+        for(int t=0;t<MaxTracks;t++){
+            auto &f=next[size_t(t)];const auto &v=feelValues[size_t(t)];
+            f.release=v[0].load(std::memory_order_relaxed);f.sameFade=v[1].load(std::memory_order_relaxed);f.curve=v[2].load(std::memory_order_relaxed);f.tone=v[3].load(std::memory_order_relaxed);
+            f.cents=v[4].load(std::memory_order_relaxed);f.gainDB=v[5].load(std::memory_order_relaxed);f.toneSpread=v[6].load(std::memory_order_relaxed);f.loopRelease=v[7].load(std::memory_order_relaxed);
+            f.seedOrigin=feelOrigin[size_t(t)].load(std::memory_order_relaxed);f.identity=feelIdentity[size_t(t)].load(std::memory_order_relaxed);
+        }
+        std::atomic_thread_fence(std::memory_order_acquire);
+        if(feelSequence.load(std::memory_order_relaxed)!=before)return;   // a write raced the copy: next block
+        feel=next;feelSeen=before;
+    }
+    // The per-hit seed: (identity, tick + seedOrigin, pitch or pad). A note without a song tick
+    // (keyboard, MIDI, pads, arpeggio) takes the track's live counter instead.
+    uint64_t hitSeed(int track,int pitch,int pad,int64_t tick){
+        const auto &f=feel[size_t(track)];
+        const uint64_t identity=f.identity?f.identity:uint64_t(track+1);
+        const uint64_t when=tick>=0?uint64_t(tick+f.seedOrigin):(uint64_t(1)<<62)+liveHits[size_t(track)]++;
+        return mix64(mix64(identity^mix64(when))^uint64_t(pad>=0?128+pad:pitch));
+    }
+    float velocityGain(const FeelTrack &f,int velocity) const {
+        if(f.curve<=0)return float(velocity/127.0);
+        return float(std::pow(velocity/100.0,double(f.curve))*100.0/127.0);
+    }
+    // A1 · A2 · A3 on a voice that trigger() has just set up classically.
+    void applyHitFeel(Voice &v,const FeelTrack &f,int velocity,uint64_t seed){
+        v.noteVelocity=velocity;
+        if(f.curve>0)v.velocity=velocityGain(f,velocity);
+        if(f.gainDB>0)v.velocity*=float(std::pow(10.0,double(f.gainDB)*spread(seed,1)/20));
+        if(f.cents>0){
+            const double ratio=std::exp2(double(f.cents)*spread(seed,2)/1200);
+            if(v.sample){v.playbackRatio*=ratio;if(v.pad<0&&v.sample->ringsOut)v.duration=std::min(8.,double(v.zone.frames)/(sr*v.playbackRatio));}
+            else if(v.synth||v.pad<0)v.phaseStep*=ratio;
+            else if(v.presetVersion>=3)v.playbackRatio*=ratio;
+        }
+        // Built-in v3/v4 kit pads already use toneState for their own tone.
+        if(f.tone>0&&!(v.pad>=0&&!v.sample&&v.presetVersion>=3)){
+            const double reference=v.pad>=0?120.0:440*std::exp2((v.pitch-69)/12.0);
+            const double b=std::clamp(velocity/127.0,0.0,1.0),open=1+9*b*b;
+            const double octaves=open+(1-std::min(1.0,double(f.tone)))*std::max(0.0,12-open);
+            const double cutoff=reference*std::exp2(octaves)*(1+double(f.toneSpread)*spread(seed,3));
+            if(cutoff<sr*0.45){v.toneAlpha=1-std::exp(-2*Pi*cutoff/sr);v.toneState=0;v.toneOn=true;v.shaped=true;}
+        }
+        if(f.release>0&&v.sample&&v.pad<0&&!v.sample->ringsOut){v.release=f.release;v.noteOff=v.duration;v.duration+=double(f.release);v.shaped=true;}
+    }
+    // A fade over `seconds` (a repeated note, the loop seam); a shorter running fade wins.
+    void fadeOut(Voice &v,double seconds){
+        if(v.fade.on&&v.fade.end<=v.age+seconds)return;
+        endOutput(v);v.fade.start(seconds,sr,v.age);v.duration=std::min(v.duration,v.age+seconds);v.shaped=true;
+    }
+    float shapedSample(Voice &v,double bend,double remaining){
+        double envelope=std::min(1.,v.age/0.001)*std::min(1.,remaining/0.008),shape=1;
+        if(v.release>0&&v.age>=v.noteOff){if(!v.rel.on)v.rel.start(v.release,sr,v.age);shape*=v.rel.next();}
+        if(v.fade.on)shape*=v.fade.next();
+        v.envGain=float(shape);
+        // A one-shot zone that has played out ends its voice instead of holding it silent.
+        if(v.zone.loopStart<=0&&v.sampleCursor>=v.zone.frames)v.duration=std::min(v.duration,v.age);
+        float sample=sampleFrame(v,bend)*v.velocity*float(envelope*shape);
+        if(v.toneOn){v.toneState+=float(v.toneAlpha)*(sample-v.toneState);sample=v.toneState;}
+        return sample;
+    }
+    float shapeOther(Voice &v,float sample){
+        if(v.fade.on){const double gain=v.fade.next();v.envGain=float(gain);sample*=float(gain);}
+        if(v.toneOn){v.toneState+=float(v.toneAlpha)*(sample-v.toneState);sample=v.toneState;}
+        return sample;
+    }
+    // A11 · the loop seam: song voices of a track with loopReleaseSeconds fade over it; the rest
+    // retire in 3 ms exactly as silence() does.
+    void loopSeam(){
+        for(auto &v:voices)if(v.sourceKey<0){
+            const float seconds=v.on&&v.track>=0&&v.track<MaxTracks?feel[size_t(v.track)].loopRelease:0;
+            if(seconds>0){fadeOut(v,double(seconds));continue;}
+            retire(v);endOutput(v);v.on=false;
+        }
+    }
+    // 58 · glue: the master bus compressor (lg_glue), off = never touched. A stereo-linked RMS
+    // detector (attack 20 ms, release 250 ms) against a threshold that sits GlueOffsetDB under the
+    // mix's own slow loudness (attack 0.4 s, release 3 s, floor −60 dBFS): 2:1 with a 6 dB soft
+    // knee, at most 4 dB, no make-up. The reduction follows the music, not the song's level, so a
+    // quiet ballad and a loud beat both lose about 2 dB.
+    static constexpr double GlueOffsetDB=3,GlueFloorDB=-60,GlueKneeDB=6,GlueRatio=2,GlueMaxDB=4;
+    std::atomic<int> glueOn{0};bool glueActive=false;double glueLevel=0,glueLoudness=0,glueReduction=0,glueAttack=0,glueRelease=0,glueRise=0,glueFall=0;
+    void glue(float &left,float &right){
+        const bool on=glueOn.load(std::memory_order_relaxed)!=0;
+        if(!glueActive){glueActive=true;glueLevel=0;glueLoudness=0;glueReduction=0;}
+        const double peak=std::max(std::abs(double(left)),std::abs(double(right))),power=peak*peak;
+        glueLevel+=(power>glueLevel?glueAttack:glueRelease)*(power-glueLevel);
+        glueLoudness+=(power>glueLoudness?glueRise:glueFall)*(power-glueLoudness);
+        if(on){
+            const double threshold=std::max(GlueFloorDB,10*std::log10(glueLoudness+1e-30)-GlueOffsetDB);
+            const double over=10*std::log10(glueLevel+1e-30)-threshold;
+            const double above=over<=-GlueKneeDB/2?0:over>=GlueKneeDB/2?over:(over+GlueKneeDB/2)*(over+GlueKneeDB/2)/(2*GlueKneeDB);
+            glueReduction=std::min(GlueMaxDB,above*(1-1/GlueRatio));
+        }else{
+            glueReduction-=glueRelease*glueReduction;
+            if(glueReduction<1e-4){glueActive=false;return;}
+        }
+        const float gain=float(std::pow(10.0,-glueReduction/20));
+        left*=gain;right*=gain;
+    }
+    std::array<std::atomic<int>,MaxTracks+1> voiceCounts{};
     std::atomic<int> clockOut{0};bool clockRunning=false;double clockNext=0;
     void clockEmit(int status,int a=0,int b=0){renderHub->outputEvent(outputState,hostNow,status,a,b);}
     void clockTick(){
@@ -386,6 +532,7 @@ struct LGKernel {
     bool active=false,pendingInitialPlay=false; double origin=0; uint64_t elapsed=0,rendered=0; double previous=-1; long long cycle=0; int cursor=0; int lastBeat=-1;
     uint64_t trackLayoutToken=0;std::array<uint64_t,MaxTracks> trackLayoutKeys{};int trackLayoutCount=0;float lastLeft=0,lastRight=0,layoutFadeLeft=0,layoutFadeRight=0;int layoutFadeRemaining=0,layoutFadeTotal=1;
     explicit LGKernel(double rate):sr(rate),fx(rate),kitFrames(int(std::ceil(rate))),reverb(rate) {
+        glueAttack=1-std::exp(-1/(rate*0.020));glueRelease=1-std::exp(-1/(rate*0.250));glueRise=1-std::exp(-1/(rate*0.4));glueFall=1-std::exp(-1/(rate*3.0));
         panValue.fill(std::numeric_limits<float>::quiet_NaN());
         for(int i=0;i<Buses;i++){presets[i].store(1);gains[i].store(i==Master?0.708f:0.5f);pans[i].store(0);meters[i].store(0);smooth[i]=gains[i].load(); }
         auto generate=[&](std::array<std::vector<float>,16>&bank,int frames){
@@ -406,7 +553,7 @@ struct LGKernel {
         };generate(kit,LegacyKitFrames);if(kitFrames!=LegacyKitFrames)generate(kitV2,kitFrames);
     }
     void endOutput(Voice &v){if(renderHub&&v.outputChannel>=0&&v.outputEpoch==uint32_t(outputState>>33))renderHub->outputOff(outputState,hostNow,v.outputChannel,v.outputPitch);v.outputChannel=-1;}
-    void startOutput(Voice &v){if(!renderHub||!v.outputAllowed)return;const auto remainingFrames=uint64_t(std::max(0.0,std::round((v.duration-v.age)*sr)));if(remainingFrames==0)return;constexpr int map[16]={36,38,42,46,39,37,45,47,50,49,51,54,56,75,70,82};v.outputPitch=v.pad>=0?map[v.pad]:v.pitch;v.outputEpoch=uint32_t(outputState>>33);v.outputEndFrame=rendered+remainingFrames;v.outputChannel=renderHub->outputOn(outputState,hostNow,v.track,v.outputPitch,int(v.velocity*127+0.5f));}
+    void startOutput(Voice &v){if(!renderHub||!v.outputAllowed)return;const auto remainingFrames=uint64_t(std::max(0.0,std::round((std::min(v.duration,v.noteOff)-v.age)*sr)));if(remainingFrames==0)return;constexpr int map[16]={36,38,42,46,39,37,45,47,50,49,51,54,56,75,70,82};v.outputPitch=v.pad>=0?map[v.pad]:v.pitch;v.outputEpoch=uint32_t(outputState>>33);v.outputEndFrame=rendered+remainingFrames;v.outputChannel=renderHub->outputOn(outputState,hostNow,v.track,v.outputPitch,v.noteVelocity>0?v.noteVelocity:int(v.velocity*127+0.5f));}
     void retire(const Voice &v){
         if(!v.on||(!v.sample&&v.presetVersion<2)||v.lastSample==0)return;
         auto *tail=&*std::min_element(retirements.begin(),retirements.end(),[](const auto &a,const auto &b){return std::abs(a.sample)*a.remaining/a.total<std::abs(b.sample)*b.remaining/b.total;});
@@ -422,16 +569,20 @@ struct LGKernel {
         if(bank.layerMode==1)return int(padRobin[size_t(pad)]++%uint32_t(bank.layers));
         return std::min(bank.layers-1,std::clamp(velocity,1,127)*bank.layers/128);
     }
-    Voice *trigger(int pitch,int velocity,int track,int pad,int instrument,double duration,bool output=true){
+    // `tick` is the song tick of a scheduled note (the per-hit seed); -1 for live notes.
+    Voice *trigger(int pitch,int velocity,int track,int pad,int instrument,double duration,bool output=true,int64_t tick=-1){
+        const bool tracked=track>=0&&track<MaxTracks;
+        const FeelTrack &feeling=tracked?feel[size_t(track)]:noFeel;
         // A sampled melodic track with a glide slides a still-sounding note to the new pitch
         // instead of starting another one (overlapping notes = a slide).
-        if(pad<0&&track>=0&&track<MaxTracks){
+        if(pad<0&&tracked){
             const float glide=glideTime[size_t(track)].load(std::memory_order_relaxed);
-            if(glide>0)for(auto &x:voices)if(x.on&&x.track==track&&x.pad<0&&x.sample&&!x.synth&&x.age<x.duration-0.012){
+            if(glide>0)for(auto &x:voices)if(x.on&&x.track==track&&x.pad<0&&x.sample&&!x.synth&&x.age<x.duration-0.012&&x.age<x.noteOff){
                 const double target=double(x.sample->rate)/sr*std::exp2(double(pitch-x.zone.pitch)/12);
                 const int frames=std::max(1,int(double(glide)*sr));
                 x.glideStep=std::pow(target/x.playbackRatio,1.0/frames);x.glideFrames=frames;
-                x.pitch=pitch;x.duration=x.age+duration;x.velocity=std::max(x.velocity,float(velocity/127.0));
+                x.pitch=pitch;x.duration=x.age+duration;x.velocity=std::max(x.velocity,velocityGain(feeling,velocity));
+                if(x.release>0){x.noteOff=x.duration;x.duration+=x.release;}
                 return &x;
             }
         }
@@ -442,7 +593,20 @@ struct LGKernel {
             if(pad==0)scHold=std::max(1,int(sr*0.01));
         }
         if(pad>=0&&pad<16)padHits[size_t(pad)].fetch_add(1,std::memory_order_relaxed);
+        // A1 · a repeat of the same pitch (the same pad) fades the newest earlier voice and
+        // retires any older one, so a (track, pitch) never holds more than 2 voices.
+        if(tracked&&feeling.sameFade>0){
+            const auto same=[&](const Voice &x){return x.on&&x.track==track&&(pad>=0?x.pad==pad:(x.pad<0&&x.pitch==pitch));};
+            Voice *newest=nullptr;
+            for(auto &x:voices)if(same(x)&&(!newest||x.age<newest->age))newest=&x;
+            if(newest){
+                for(auto &x:voices)if(&x!=newest&&same(x)){retire(x);endOutput(x);x.on=false;}
+                fadeOut(*newest,double(feeling.sameFade)/1000);
+            }
+        }
         Voice *v=nullptr; for(auto &x:voices)if(!x.on){v=&x;break;}
+        // Steal a voice in release (or fading) first, the quietest; none exist without feel.
+        if(!v)for(auto &x:voices)if(x.releasing()&&(!v||x.envGain<v->envGain))v=&x;
         if(!v) v=&*std::min_element(voices.begin(),voices.end(),[](auto&a,auto&b){return a.level<b.level;});
         retire(*v);endOutput(*v);*v=Voice{true,pitch,track,pad,instrument,0,0,duration,float(velocity/127.0),0};v->outputAllowed=output;v->presetVersion=presets[track].load(std::memory_order_relaxed);
         v->phaseStep=440*std::pow(2.,(pitch-69)/12.)/sr;
@@ -467,10 +631,12 @@ struct LGKernel {
                 v->decayStep=std::exp(-decay/sr);
             }
         }
+        const uint64_t seed=tracked?hitSeed(track,pitch,pad,tick):0;
         if(current>=0){
             v->sample=slots[current].sampleAt(track,pad);
             if(v->sample){
-                v->zone=v->sample->nearest[pad>=0?padLayer(pad,velocity,*v->sample):pitch];
+                if(v->sample->v2Layers>0)v->zone=v->sample->v2Zone(pad>=0?pad:pitch,velocity,mix64(seed^0x5EEDu));
+                else v->zone=v->sample->nearest[pad>=0?padLayer(pad,velocity,*v->sample):pitch];
                 v->playbackRatio=double(v->sample->rate)/sr;
                 if(pad>=0)v->duration=double(v->zone.frames)/v->sample->rate;
                 else {
@@ -488,6 +654,7 @@ struct LGKernel {
             v->sS=double(synthSustain[size_t(track)].load(std::memory_order_relaxed));v->sR=std::max(0.005,double(synthRelease[size_t(track)].load(std::memory_order_relaxed)));
             v->noteEnd=duration;v->duration=duration+v->sR;
         }
+        if(tracked&&feeling.hit())applyHitFeel(*v,feeling,velocity,seed);
         startOutput(*v);return v;
     }
     void midiClear(int source,bool capture=true){
@@ -540,7 +707,7 @@ struct LGKernel {
     void resetCursor(double tick){cursor=0;cycle=0;origin=tick;elapsed=0;previous=tick-1;lastBeat=-1;silence();
         if(current<0) return;
         auto&s=slots[current];
-        while(cursor<s.count&&s.notes[cursor].tick<tick){auto&n=s.notes[cursor];if(active&&n.pad<0&&n.tick+n.duration>tick)trigger(n.pitch,n.velocity,n.track,-1,n.instrument,(std::min(n.tick+n.duration,s.end)-tick)/960*60/s.bpm);cursor++;}
+        while(cursor<s.count&&s.notes[cursor].tick<tick){auto&n=s.notes[cursor];if(active&&n.pad<0&&n.tick+n.duration>tick)trigger(n.pitch,n.velocity,n.track,-1,n.instrument,(std::min(n.tick+n.duration,s.end)-tick)/960*60/s.bpm,true,n.tick);cursor++;}
     }
     bool performAction(PerformanceControl control){
         if(current<0){return false;}auto &s=slots[current];
@@ -958,6 +1125,7 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
     if(hub){const auto state=hub->outputConfiguration();if((state>>32)!=(k->outputState>>32)){outputChanged=true;hub->resetOutputRefs();for(auto &voice:k->voices)voice.outputChannel=-1;}k->outputState=state;}
     const double hostPerSample=hostTicksPerSecond/k->sr;
     if(hub)hub->prepare([&](int source){k->midiClear(source);});
+    k->adoptFeel();
     k->adoptMix();const bool panic=k->panicRequest.exchange(false,std::memory_order_acq_rel);if(panic){k->filterTarget.store(0);k->delayTarget.store(0);}
     int cmd=k->command.exchange(0);
     // A producer can temporarily own the only ready initial snapshot. Keep one
@@ -1029,7 +1197,7 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
         if(k->counting>0){int beatFrames=int(k->sr*60/k->slots[k->current].bpm);if(k->counting%beatFrames==0)k->click(k->counting>beatFrames*3);k->counting--;k->countRemaining.store(k->counting);}
         else if(k->active&&k->current>=0){
             auto*s=&k->slots[k->current];double tp=k->ticksPerFrame();double raw=k->origin+k->elapsed*tp;double tick=raw-k->cycle*(s->end-s->start);bool looped=false;
-            if(tick>=s->end-0.5*tp){if(s->loop){k->cycle++;tick-=s->end-s->start;k->cursor=0;k->silence();while(k->cursor<s->count&&s->notes[k->cursor].tick<s->start)k->cursor++;k->lastBeat=-1;looped=true;}else{k->active=false;if(!k->tailOnEnd.load()){k->silence(true);k->fx.reset();k->resetReverbs();}tick=s->end;}}
+            if(tick>=s->end-0.5*tp){if(s->loop){k->cycle++;tick-=s->end-s->start;k->cursor=0;k->loopSeam();while(k->cursor<s->count&&s->notes[k->cursor].tick<s->start)k->cursor++;k->lastBeat=-1;looped=true;}else{k->active=false;if(!k->tailOnEnd.load()){k->silence(true);k->fx.reset();k->resetReverbs();}tick=s->end;}}
             int old=k->current;k->adopt(looped||!k->active,tick);if(k->current!=old){
                 s=&k->slots[k->current];tick=k->origin;tp=k->ticksPerFrame();
                 // Adoption can occur inside a render block. Refresh local mix
@@ -1039,7 +1207,7 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
                 k->fx.prepare(k->filterTarget.load(),k->delayTarget.load(),s->bpm);
             }
             if(k->active){
-                while(k->cursor<s->count&&s->notes[k->cursor].tick<=tick+0.5*tp){auto&n=s->notes[k->cursor++];if(n.tick>=s->start&&n.tick<s->end)k->trigger(n.pitch,n.velocity,n.track,n.pad,n.instrument,n.pad>=0?LegacyKitFrames/k->sr:std::min(n.duration,s->end-n.tick)/960.0*60/s->bpm);}
+                while(k->cursor<s->count&&s->notes[k->cursor].tick<=tick+0.5*tp){auto&n=s->notes[k->cursor++];if(n.tick>=s->start&&n.tick<s->end)k->trigger(n.pitch,n.velocity,n.track,n.pad,n.instrument,n.pad>=0?LegacyKitFrames/k->sr:std::min(n.duration,s->end-n.tick)/960.0*60/s->bpm,true,n.tick);}
                 int beat=int(tick/960);if(beat!=k->lastBeat){if(k->metro.load())k->click(beat%4==0);k->lastBeat=beat;}
                 k->position.store(tick,std::memory_order_relaxed);k->previous=tick;k->elapsed++;
             }else k->position.store(tick);
@@ -1072,13 +1240,14 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
             if(remaining<=0){k->endOutput(v);v.on=false;continue;}
             if(v.synth){
                 sample=synthFrame(v,voiceBend)*float(std::min(1.,remaining/0.004));
+                if(v.shaped)sample=k->shapeOther(v,sample);
                 v.age=double(++v.ageFrames)/k->sr;
                 v.lastSample=sample;v.level=std::abs(sample);
                 buses[v.track]+=sample*expression;
                 continue;
             }
             if(v.sample){
-                sample=sampleFrame(v,voiceBend)*v.velocity*float(std::min(1.,v.age/0.001)*std::min(1.,remaining/0.008));
+                sample=v.shaped?k->shapedSample(v,voiceBend,remaining):sampleFrame(v,voiceBend)*v.velocity*float(std::min(1.,v.age/0.001)*std::min(1.,remaining/0.008));
                 v.age=double(++v.ageFrames)/k->sr;
                 v.lastSample=sample;v.level=std::abs(sample);
                 buses[v.track]+=sample*expression;
@@ -1087,7 +1256,7 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
             if(v.pad>=0){const auto &bank=v.presetVersion>=2&&k->kitFrames!=LegacyKitFrames?k->kitV2:k->kit;int frame=v.presetVersion>=3?int(double(v.ageFrames)*v.playbackRatio):v.presetVersion>=2?int(v.ageFrames):int(v.age*k->sr);if(frame>=int(bank[v.pad].size())){k->endOutput(v);v.on=false;continue;}sample=bank[v.pad][frame];if(v.presetVersion>=3){v.toneState+=float(v.toneAlpha)*(sample-v.toneState);sample=v.presetVersion==3?v.toneState:float((sample+0.65*(sample-v.toneState))*0.85);}}
             else {v.phase+=v.phaseStep*voiceBend;if(v.phase>=1)v.phase-=1;if(v.presetVersion<=2){sample=float((std::sin(2*Pi*v.phase)+(v.instrument==3?0.35:0.22)*std::sin(4*Pi*v.phase)+(v.instrument==3?0.12*std::sin(6*Pi*v.phase):0))*0.17);}else{const double sine=std::sin(2*Pi*v.phase),cosine=std::cos(2*Pi*v.phase),second=2*sine*cosine;sample=float((v.partials[0]*sine+v.partials[1]*second+v.partials[2]*sine*(3-4*sine*sine)+v.partials[3]*2*second*(1-2*sine*sine))*0.17);}}
             double envelope=std::min(1.,v.age/(v.presetVersion>=3?v.attack:0.004))*std::min(1.,remaining/0.008);if(v.pad<0)envelope*=v.presetVersion>=2?v.decay:std::exp(-v.age*(v.instrument==2?1.5:0.7));
-            sample*=float(envelope)*v.velocity;v.level=std::abs(sample);if(v.presetVersion>=2){v.age=double(++v.ageFrames)/k->sr;v.decay*=v.decayStep;}else{v.age+=1/k->sr;}
+            sample*=float(envelope)*v.velocity;if(v.shaped)sample=k->shapeOther(v,sample);v.level=std::abs(sample);if(v.presetVersion>=2){v.age=double(++v.ageFrames)/k->sr;v.decay*=v.decayStep;}else{v.age+=1/k->sr;}
             v.lastSample=sample;
             buses[v.track]+=sample*expression;
         }
@@ -1134,6 +1303,7 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
          else if(k->reverb.active(send))k->reverb.process(send,left,right);}
         k->fx.process(left,right);
         left=k->eqChannels[Master].process(left);right=k->eqChannels[Master+1].process(right);
+        if(k->glueActive||k->glueOn.load(std::memory_order_relaxed))k->glue(left,right);   // 58 · before the cue and the fader
         const float cue=buses[Master]*0.65f*0.7071067812f;left+=cue;right+=cue;
         left*=k->smooth[Master];right*=k->smooth[Master];float masterPeak=std::max(std::abs(left),std::abs(right));
         if(k->layoutFadeRemaining>0){const float weight=float(k->layoutFadeRemaining)/float(k->layoutFadeTotal);left=left*(1-weight)+k->layoutFadeLeft*weight;right=right*(1-weight)+k->layoutFadeRight*weight;--k->layoutFadeRemaining;}
@@ -1145,6 +1315,8 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
     }
     for(int t=0;t<Buses;t++)k->meters[t].store(std::max(peak[t],k->meters[t].load()*float(std::exp(-double(frames)/(k->sr*0.12)))));
     for(int lane=0;lane<MaxAudioLanes;lane++)k->audioMeters[size_t(lane)].store(std::max(audioPeak[lane],k->audioMeters[size_t(lane)].load()*float(std::exp(-double(frames)/(k->sr*0.12)))));
+    {std::array<int,MaxTracks+1> counts{};for(const auto &voice:k->voices)if(voice.on){counts[MaxTracks]++;if(voice.track>=0&&voice.track<MaxTracks)counts[size_t(voice.track)]++;}
+     for(int t=0;t<=MaxTracks;t++)k->voiceCounts[size_t(t)].store(counts[size_t(t)],std::memory_order_relaxed);}
     k->performance.publish();k->clock.store(k->rendered);k->playing.store(k->active?1:0);
 }
 double lg_tick(LGKernel*k){return k->position.load();}uint64_t lg_clock(LGKernel*k){return k->clock.load();}
@@ -1203,23 +1375,83 @@ int lg_audio_submit(LGKernel *k,const LGAudioClip *clips,LGAudioBuffer *const *b
     return 0;
 }
 float lg_audio_meter(LGKernel *k,int lane){return k&&lane>=0&&lane<MaxAudioLanes?k->audioMeters[size_t(lane)].load():0;}
-// 58 · Step 0 contract stubs (group A fills them in). They validate their arguments and change
-// nothing, so every existing render stays bit-identical.
+// 58 · Sound realism: per-track feel, the glue compressor and LGS2 banks (control thread).
 int lg_track_feel(LGKernel*k,const LGTrackFeel*tracks,int count){
     if(!k||count<0||count>MaxTracks||(count>0&&!tracks))return 0;
     for(int t=0;t<count;t++){
         const auto &f=tracks[t];
         const float values[]={f.releaseSeconds,f.sameNoteFadeMs,f.velocityCurve,f.velocityTone,f.pitchCents,f.gainDB,f.toneSpread,f.loopReleaseSeconds};
-        for(float value:values)if(!std::isfinite(value)||value<0)return 0;
+        const float limits[]={4,500,4,1,50,6,0.5f,1};
+        for(int i=0;i<8;i++)if(!std::isfinite(values[i])||values[i]<0||values[i]>limits[i])return 0;
         if(f.seedOrigin<0)return 0;
     }
+    // One serialized writer: odd while the fields change, even once they are complete.
+    const uint32_t sequence=k->feelSequence.load(std::memory_order_relaxed);
+    k->feelSequence.store(sequence+1,std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+    for(int t=0;t<MaxTracks;t++){
+        const LGTrackFeel f=t<count?tracks[t]:LGTrackFeel{};
+        const float values[]={f.releaseSeconds,f.sameNoteFadeMs,f.velocityCurve,f.velocityTone,f.pitchCents,f.gainDB,f.toneSpread,f.loopReleaseSeconds};
+        for(int i=0;i<8;i++)k->feelValues[size_t(t)][size_t(i)].store(values[i],std::memory_order_relaxed);
+        k->feelOrigin[size_t(t)].store(f.seedOrigin,std::memory_order_relaxed);k->feelIdentity[size_t(t)].store(f.identity,std::memory_order_relaxed);
+    }
+    k->feelSequence.store(sequence+2,std::memory_order_release);
     return 1;
+}
+int lg_voices(LGKernel*k,int track){
+    if(!k||track< -1||track>=MaxTracks)return 0;
+    return k->voiceCounts[size_t(track<0?MaxTracks:track)].load(std::memory_order_relaxed);
 }
 int lg_glue(LGKernel*k,int enabled){
     if(!k||enabled<0||enabled>1)return 0;
-    return 1;
+    k->glueOn.store(enabled,std::memory_order_relaxed);return 1;
 }
 LGSampleBank *lg_sample_create_v2(int32_t rate,const LGSampleZone2 *zones,int32_t count,const int16_t *pcm,int32_t frames,int32_t flags){
-    (void)rate;(void)zones;(void)count;(void)pcm;(void)frames;(void)flags;
-    return nullptr;
+    if(rate<8000||rate>48000||count<1||count>V2MaxZones||frames<32||frames>V2MaxFrames||!zones||!pcm||(flags&~1))return nullptr;
+    const bool ringsOut=(flags&1)!=0;
+    std::array<int32_t,V2MaxLayers> tops{};int layers=0;
+    for(int i=0;i<count;i++){
+        const auto &z=zones[i];
+        if(z.pitch<0||z.pitch>127||z.velocityTop<1||z.velocityTop>127||z.variant<0||z.variant>=V2MaxVariants||
+           (ringsOut&&z.loopStart!=0)||z.offset<0||z.frames<32||z.frames>rate*8||z.frames>frames||z.offset>frames-z.frames||z.loopStart<0||
+           (z.loopStart&&(z.frames<1025||z.loopStart>z.frames-1024)))return nullptr;
+        // Strictly increasing (pitch, velocityTop, variant), the variants of a group 0, 1, 2…
+        if(i==0){if(z.variant!=0)return nullptr;}
+        else{
+            const auto &p=zones[i-1];
+            if(z.pitch<p.pitch||(z.pitch==p.pitch&&z.velocityTop<p.velocityTop))return nullptr;
+            const bool sameGroup=z.pitch==p.pitch&&z.velocityTop==p.velocityTop;
+            if(z.variant!=(sameGroup?p.variant+1:0))return nullptr;
+        }
+        // The layer tops, kept in ascending order.
+        int at=0;while(at<layers&&tops[size_t(at)]<z.velocityTop)at++;
+        if(at<layers&&tops[size_t(at)]==z.velocityTop)continue;
+        if(layers==V2MaxLayers)return nullptr;
+        for(int l=layers;l>at;l--)tops[size_t(l)]=tops[size_t(l-1)];
+        tops[size_t(at)]=z.velocityTop;layers++;
+    }
+    if(tops[size_t(layers-1)]!=127)return nullptr;
+    try{
+        auto pcmCopy=std::vector<int16_t>(pcm,pcm+frames);
+        std::vector<LGSampleZone> table(static_cast<size_t>(count));std::vector<uint8_t> variants(static_cast<size_t>(count));
+        for(int i=0;i<count;i++)table[size_t(i)]={zones[i].pitch,zones[i].offset,zones[i].frames,zones[i].loopStart};
+        for(int i=0;i<count;){int n=1;while(i+n<count&&zones[i+n].variant!=0)n++;for(int j=0;j<n;j++)variants[size_t(i+j)]=uint8_t(n);i+=n;}
+        auto *bank=new LGSampleBank;
+        bank->rate=rate;bank->ringsOut=ringsOut;bank->pcm=std::move(pcmCopy);
+        bank->v2Layers=layers;bank->v2Top=tops;
+        for(int l=0;l<layers;l++){
+            // The variant-0 zones of this layer, in pitch order; the nearest one per key (ties low).
+            std::array<int16_t,128> groups{};int n=0;
+            for(int i=0;i<count;i++)if(zones[i].velocityTop==tops[size_t(l)]&&zones[i].variant==0)groups[size_t(n++)]=int16_t(i);
+            int nearest=0;
+            for(int pitch=0;pitch<128;pitch++){
+                while(nearest+1<n&&std::abs(zones[groups[size_t(nearest+1)]].pitch-pitch)<std::abs(zones[groups[size_t(nearest)]].pitch-pitch))nearest++;
+                bank->v2Nearest[size_t(l)][size_t(pitch)]=groups[size_t(nearest)];
+            }
+        }
+        // The LGS1 table points at the top layer's first variants, for any path that reads it.
+        for(int pitch=0;pitch<128;pitch++)bank->nearest[size_t(pitch)]=table[size_t(bank->v2Nearest[size_t(layers-1)][size_t(pitch)])];
+        bank->v2Zones=std::move(table);bank->v2Variants=std::move(variants);
+        return bank;
+    }catch(...){return nullptr;}
 }
