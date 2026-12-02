@@ -96,7 +96,7 @@
 "Where it runs" = "Where it runs";
 "Only on this iPhone. No audio is sent anywhere." = "Only on this iPhone. No audio is sent anywhere.";
 "Source" = "Source";
-"Demucs (Meta AI) and the demucs.cpp port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose." = "Demucs (Meta AI) and the demucs.cpp port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose.";
+"Demucs (Meta AI), in our own C++ port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose." = "Demucs (Meta AI), in our own C++ port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose.";
 "Downloading · %@%% · %@ of %@" = "Downloading · %@%% · %@ of %@";
 "Waiting for Wi-Fi · %@" = "Waiting for Wi-Fi · %@";
 "Offline: the model downloads when you're back online. The song waits in Recent." = "Offline: the model downloads when you're back online. The song waits in Recent.";

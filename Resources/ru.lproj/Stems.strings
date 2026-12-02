@@ -96,7 +96,7 @@
 "Where it runs" = "Где работает";
 "Only on this iPhone. No audio is sent anywhere." = "Только на этом iPhone. Звук никуда не отправляется.";
 "Source" = "Источник";
-"Demucs (Meta AI) and the demucs.cpp port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose." = "Demucs (Meta AI) и порт demucs.cpp · MIT. Модель обучена на открытом наборе MUSDB18-HQ и песнях, которые авторы не раскрыли.";
+"Demucs (Meta AI), in our own C++ port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose." = "Demucs (Meta AI), собственный перенос на C++ · MIT. Модель обучена на открытом наборе MUSDB18-HQ и песнях, которые авторы не раскрыли.";
 "Downloading · %@%% · %@ of %@" = "Скачивается · %@%% · %@ из %@";
 "Waiting for Wi-Fi · %@" = "Ждёт Wi-Fi · %@";
 "Offline: the model downloads when you're back online. The song waits in Recent." = "Нет интернета: модель скачается, когда он появится. Песня подождёт в «Недавних».";

@@ -34,7 +34,8 @@ struct StemsModelPackTests {
         // The honest card: the licence and the undisclosed training data.
         let pack = StemsModel.defaultPack
         #expect(pack.licences == ["MIT"] && pack.credits.first?.contains("did not disclose") == true && pack.model?.engine == "StemsDSP")
-        #expect(StemsModel.isPlaceholder(pack), "no weights to download until group S exports them")
+        // Group S's export is the built-in entry now (84,046,464 bytes), so the card can download it.
+        #expect(!StemsModel.isPlaceholder(pack) && pack.model?.bytes == StemsModel.modelBytes && pack.archiveSha256 == StemsModel.modelSha256)
     }
 
     @Test func theServersEntryAnswersFirstWhenThisBuildMayInstallIt() {

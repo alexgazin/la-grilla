@@ -840,7 +840,7 @@ struct StemsModelDetailView: View {
                 Text(verbatim: StemsCopy.text("Only on this iPhone. No audio is sent anywhere.")).font(.callout)
             } header: { Text(verbatim: StemsCopy.text("Where it runs")) }
             SwiftUI.Section {
-                Text(verbatim: StemsCopy.text("Demucs (Meta AI) and the demucs.cpp port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose."))
+                Text(verbatim: StemsCopy.text("Demucs (Meta AI), in our own C++ port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose."))
                     .font(.callout)
             } header: { Text(verbatim: StemsCopy.text("Source")) }
             actions

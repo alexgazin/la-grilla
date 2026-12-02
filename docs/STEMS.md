@@ -10,8 +10,8 @@ about rights. Design: `docs/plan/BUILD61_DESIGN.md` §1. Architecture: `docs/pla
 | | |
 |---|---|
 | Model | HTDemucs v4, 4 stems (`htdemucs`), by researchers at Meta AI (Demucs) |
-| Port | Our own C++ (`Packages/MusicDomain/Sources/StemsDSP`, group S), following demucs.cpp. No CoreML |
-| Licence | MIT, for the code (demucs, demucs.cpp) and the published weights |
+| Port | Our own C++ (`Packages/MusicDomain/Sources/StemsDSP`, group S), written from the Demucs reference; no demucs.cpp code. No CoreML |
+| Licence | MIT, for the Demucs code and the published weights |
 | Training data | MUSDB18-HQ (open) and about 800 further songs that **the authors did not disclose** |
 | Where it runs | Only on this iPhone. No audio is sent anywhere. Claude never receives audio |
 | Size | About 81 MB (f16 weights, `.lgdm`), downloaded once, the same on disk |

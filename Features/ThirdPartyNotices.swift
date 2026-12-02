@@ -22,7 +22,7 @@ enum ThirdPartyNotice {
     /// singer's CMU Pronouncing Dictionary subset (BSD-style), `SpeechRecognition-NOTICE.txt`.
     static let speechCredit = "whisper.cpp and ggml © 2023–2026 The ggml authors, MIT License · OpenAI Whisper © 2022 OpenAI, MIT License"
     /// 61 · Stems (group T): the model card, honest about the training data the authors did not disclose (manager
-    /// decision); group S's `StemSeparation-NOTICE.txt` carries the full demucs and demucs.cpp licences.
+    /// decision); group S's `HTDemucs-NOTICE.txt` carries the Demucs MIT licence (no demucs.cpp code is used).
     static let stemsCredit = StemsModel.credit
 
     /// The bundled notice from its "Basic Pitch" heading on (the file's first lines are a note to
@@ -35,7 +35,7 @@ enum ThirdPartyNotice {
          notice("WORLD-NOTICE", heading: "WORLD", fallback: worldCredit),
          notice("SignalsmithStretch-NOTICE", heading: "Signalsmith Stretch", fallback: signalsmithCredit),
          notice("SpeechRecognition-NOTICE", heading: "whisper.cpp and ggml", fallback: speechCredit),
-         notice("StemSeparation-NOTICE", heading: "Stem separation", fallback: stemsCredit)]
+         notice("HTDemucs-NOTICE", heading: "Demucs and HTDemucs v4", fallback: stemsCredit)]
             .joined(separator: "\n\n" + String(repeating: "=", count: 80) + "\n\n")
     }
 

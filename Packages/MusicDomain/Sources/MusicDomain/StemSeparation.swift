@@ -504,7 +504,7 @@ public struct StemNormalizer: Codable, Equatable, Sendable {
 /// 61 · The stems model pack (integrator decision, BUILD61 §3): one `kind: "model"` entry in the existing
 /// `packs.json`, id `stems-model`, installed by `ModelPacks` like the speech models (verify, move into
 /// `Models/stems-model/v1/`, never decoded). `minAppBuild` 61, so build 60 never offers it. The sha256 and sizes
-/// below are placeholders until group S exports the `.lgdm` and group T uploads it; the server's entry answers first.
+/// below are group S's exported `.lgdm` (84,046,464 bytes); the server's entry answers first.
 public enum StemsModel {
     public static let packID = "stems-model"
     public static let modelID = "htdemucs-4s"
@@ -513,12 +513,15 @@ public enum StemsModel {
     /// About 81 MB of f16 weights (design: "Download 81 MB · uses 81 MB").
     public static let placeholderBytes: Int64 = 81_000_000
     public static let placeholderSha256 = String(repeating: "0", count: 64)
+    /// Group S's export of the HTDemucs v4 checkpoint (`scripts/stems/README.md`): file size and sha256.
+    public static let modelBytes: Int64 = 84_046_464
+    public static let modelSha256 = "6d559157107769372dbe73c4626d0d3fe7eb32e29347cc15b16642044e30d156"
     /// The model card's licence line (pack detail, Settings › About, docs/STEMS.md).
-    public static let credit = "HTDemucs v4 (Demucs, Meta AI researchers) and the demucs.cpp port, MIT. Trained on MUSDB18-HQ and about 800 further songs its authors did not disclose."
+    public static let credit = "HTDemucs v4 (Demucs, Meta AI researchers), MIT, in our own C++ port. Trained on MUSDB18-HQ and about 800 further songs its authors did not disclose."
 
     public static var defaultPack: SoundPack {
-        let model = ModelInfo(engine: "StemsDSP", engineVersion: "1", file: file, sha256: placeholderSha256, bytes: placeholderBytes, languages: [],
-                              parameters: 41_000_000, quantization: "f16", licence: "MIT", memoryBytes: 350_000_000)
+        let model = ModelInfo(engine: "StemsDSP", engineVersion: "1", file: file, sha256: modelSha256, bytes: modelBytes, languages: [],
+                              parameters: 41_984_456, quantization: "f16", licence: "MIT", memoryBytes: 200_000_000)
         return SoundPack(id: packID, version: version, instruments: [], downloadBytes: model.bytes, installBytes: model.bytes, manifestSha256: "",
                          minAppBuild: 61, file: "\(packID)-v\(version).lgdm", archiveSha256: model.sha256,
                          titles: ["en": "Stem separation", "ru": "Разделение на стемы"], credits: [credit], licences: ["MIT"],
