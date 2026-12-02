@@ -137,7 +137,9 @@ struct StudioView: View {
             .environment(\.luzSolidChrome,sheet == .perform)
     }
     @ViewBuilder private func sheetTransport(_ sheet:Session.Sheet)->some View {
-        if [.bass,.palettes,.lyrics,.harmony].contains(sheet){SheetMiniTransport(session:session)}
+        // Harmony, Palettes and Lyrics have their own lime action (Apply, Apply palette, Save and place), so
+        // Play stays regular glass there: one lime action per screen. On Bass, Play is the one.
+        if [.bass,.palettes,.lyrics,.harmony].contains(sheet){SheetMiniTransport(session:session,prominentPlay:sheet == .bass)}
     }
     @ViewBuilder private func sheetScreen(_ sheet:Session.Sheet)->some View {
         switch sheet {
@@ -233,7 +235,9 @@ struct StudioView: View {
         Button("More…",systemImage:"ellipsis"){session.finishTake();session.exportTake=nil;session.sheet = .export}
     }
     /// Landscape: the transport and tabs in a column of glass groups on the right.
-    private var compactSidebar:some View {VStack(spacing:8){
+    // 58-LG: the glass shapes stand LuzGlass.gap apart, wider than the container's blend spacing, so they
+    // stay separate at rest (closer than LuzGlass.spacing they would melt into one).
+    private var compactSidebar:some View {VStack(spacing:LuzGlass.gap){
         LuzPlayKey(playing:session.audio.playing,diameter:52){session.togglePlay()}
         LuzGlassGroup{
             IconButton(symbol:"backward.end.fill",label:"Return to start",onGlass:true){session.rewind()}
@@ -359,7 +363,7 @@ struct StudioView: View {
     }
     /// The console: one-hand bar, quick bar, transport and tabs, each floating on its own glass.
     private var dock: some View {
-        VStack(spacing:8){
+        VStack(spacing:LuzGlass.gap){
             if oneHand{oneHandBar}
             QuickBar(session:session).disabled(recordLocked)
             transport
@@ -512,6 +516,8 @@ private struct TransportReadout: View {
 /// sheet's safeAreaBar without a plate; Undo/Redo share a glass capsule, Play is the lime action.
 struct SheetMiniTransport: View {
     @Bindable var session: Session
+    /// Lime Play only where the sheet has no lime action of its own.
+    var prominentPlay = true
     var body: some View {
         HStack(spacing: LuzGlass.gap) {
             LuzGlassGroup {
@@ -528,13 +534,13 @@ struct SheetMiniTransport: View {
     }
 
     private var playButton: some View {
-        let playing = session.audio.playing
+        let playing = session.audio.playing, lime = prominentPlay && !playing
         return Button { session.togglePlay() } label: {
             Image(systemName: playing ? "stop.fill" : "play.fill").font(.headline).contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(playing ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.ink))
+                .foregroundStyle(lime ? AnyShapeStyle(Color.ink) : AnyShapeStyle(.primary))
                 .frame(width: 44, height: 44)
         }
-        .luzFloatingAction(prominent: !playing)
+        .luzFloatingAction(prominent: lime)
         .buttonBorderShape(.circle)
         .disabled(session.harmonyPreview)
         .accessibilityLabel(LocalizedStringKey(playing ? "Stop" : "Play"))
