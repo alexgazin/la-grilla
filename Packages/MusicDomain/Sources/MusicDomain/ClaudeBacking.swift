@@ -53,11 +53,24 @@ public struct BackingPlan: Codable, Equatable, Sendable {
         /// 58: tight|normal|lazy, used only with the strum texture.
         public var strumHand: String?
     }
+    /// 59: catalog ids Claude picked for the song's roles ("strings-section", "brush-kit"…). Plain
+    /// strings, repaired through `InstrumentCatalog.search` within the family; unknown ones are
+    /// dropped and noted. Optional so plans written before 59 still read.
+    public struct Instruments: Codable, Equatable, Sendable {
+        public var chords: String?
+        public var bass: String?
+        public var melody: String?
+        public var drums: String?
+        public init(chords: String? = nil, bass: String? = nil, melody: String? = nil, drums: String? = nil) {
+            self.chords = chords; self.bass = bass; self.melody = melody; self.drums = drums
+        }
+    }
     public var title: String
     public var tempo: Int
     public var key: Key
     public var sections: [Part]
     public var explanation: String
+    public var instruments: Instruments? = nil
 }
 
 public enum ClaudeBacking {

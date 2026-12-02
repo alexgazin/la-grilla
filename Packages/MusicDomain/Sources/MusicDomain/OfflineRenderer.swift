@@ -37,6 +37,9 @@ public struct RenderReceipt: Sendable, Equatable {
     public let frames: Int
     public let peak: Float
     public let clipped: Bool
+    /// 59: the version each track with a catalog instrument played (track id → tier), filled by the
+    /// caller that resolved the instruments (`InstrumentResolver.tiers`). Empty for classic songs.
+    public var tiers: [UUID: InstrumentTier] = [:]
 }
 public enum OfflineRenderer {
     public static func renderPerformance(_ take:PerformanceTake,to url:URL,settings:WAVSettings=WAVSettings(tailSeconds:0),samples:SampleLibrary=SampleLibrary(),progress:@Sendable(Double)->Void={_ in})async throws->RenderReceipt {

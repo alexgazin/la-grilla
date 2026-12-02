@@ -3,6 +3,9 @@ public struct CompiledNote: Equatable, Sendable {
     public var tick: Int; public var duration: Int; public var pitch: Int; public var velocity: Int; public var track: Int; public var pad: Int = -1;public var instrument:Int=0
     /// I9: a sung syllable, written to MIDI as a lyric event.
     public var lyric: String? = nil
+    /// 59: the note's bends and vibrato (`NoteEvent.expression`), carried through `PlaybackFeel` to
+    /// the kernel's note curves and to MIDI bends. Nil for every note before 59.
+    public var expression: NoteExpression? = nil
 }
 public enum Compiler {
     public static let drumMap = [36,38,42,46,39,37,45,47,50,49,51,54,56,75,70,82]
@@ -51,7 +54,7 @@ public enum Compiler {
                     } else if track.role == .melody {
                         for note in pattern.notes ?? [] {
                             let local=cycle+note.tick;let start=max(0,local);let end=min(clip.length,local+note.duration)
-                            if end>start{var compiled=CompiledNote(tick:clip.start+start,duration:end-start,pitch:note.pitch,velocity:note.velocity,track:index,instrument:3);if local>=0{compiled.lyric=note.syllable};result.append(compiled)}
+                            if end>start{var compiled=CompiledNote(tick:clip.start+start,duration:end-start,pitch:note.pitch,velocity:note.velocity,track:index,instrument:3);if local>=0{compiled.lyric=note.syllable};compiled.expression=note.expression;result.append(compiled)}
                         }
                     } else {
                         let mutedTakes = Set((pattern.drumTakes ?? []).filter { $0.muted == true }.map(\.id))
