@@ -13,7 +13,7 @@ struct ExplainSongView: View {
     @State private var repairs: [String] = []
     @State private var fromClaude = false
     /// Suggestions already applied (so one can't be applied twice).
-    @State private var applied: Set<String> = []
+    @State private var applied: Set<Int> = []
     @State private var request = AIRequest()
 
     var body: some View {
