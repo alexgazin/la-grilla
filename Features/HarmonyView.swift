@@ -471,7 +471,7 @@ struct DoublingCard: View {
                 Spacer()
                 Text(verbatim: VocalText.percent(double?.amount ?? 0)).font(StudioTypography.index).foregroundStyle(Color.muted)
             }
-            Slider(value: Binding(get: { double == nil ? 0 : double?.amount ?? 0 }, set: setAmount), in: 0...1, label: { Text(VocalText.t("Doubling")) },
+            Slider(value: Binding(get: { double == nil ? 0 : double?.amount ?? 0 }, set: { amount in setAmount(amount) }), in: 0...1, label: { Text(VocalText.t("Doubling")) },
                    onEditingChanged: { editing in if !editing { session.mixerGesture = false; TuneRenderQueue.shared.schedule(session) } })
                 .accessibilityValue(Text(verbatim: VocalText.percent(double?.amount ?? 0)))
                 .accessibilityIdentifier("vocal.double.amount")
