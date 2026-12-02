@@ -30,9 +30,12 @@ struct CommandPaletteView: View {
                         Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.muted) }
                             .accessibilityLabel("Clear").frame(minWidth: 44, minHeight: 44)
                     }
+                    // 60 · Voice 2.0 (group G): "Say an action": a clear match runs with Undo (the 59 rule), else the list stays.
+                    SpeechTalkButton(session: session, entry: .commands, onPartial: { query = $0 }) { heard in query = VoiceCommandPolicy.query(heard); session.speech.paletteHeard(heard) { match in run(match) } }
                 }
                 .padding(.horizontal, 12).frame(minHeight: 48)
                 .background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
+                SpeechStatus(session: session, entry: .commands)
                 Text(query.isEmpty ? "Recent and suggested" : "Best matches").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 ScrollView {
                     VStack(spacing: 6) {

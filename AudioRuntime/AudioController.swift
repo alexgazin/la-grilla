@@ -594,7 +594,8 @@ private enum AudioRender {
         guard let k = handle?.pointer else { return false }
         // 58: the feel (PlaybackFeel) moves timing and velocity the same way the export does; a song
         // on the grid submits its compiled notes unchanged.
-        let compiled=musicCompilationCache.performedNotes(p,loopStart:range.lowerBound),layout=trackLayout(p)
+        let silenced=GuideVoiceLive.shared.silenced(p) // 60 · G: melody tracks the guide singer sings (live only; empty without it)
+        let compiled=musicCompilationCache.performedNotes(p,loopStart:range.lowerBound).filter{silenced.isEmpty || !silenced.contains($0.track)},layout=trackLayout(p)
         // 59: the routed banks are part of what was submitted, so a studio bank that finishes loading
         // (or an instrument swapped on a track) reaches the kernel even when the notes are unchanged.
         let routes=(auditionSamples ?? samples).routesToken(for:p)

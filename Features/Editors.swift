@@ -68,7 +68,9 @@ struct ChordEditor: View {
         }.animation(Luz.Motion.snap,value:error).padding(22)}.background(Color.panel)
             // 58: Preview and Apply float on a bar without its own fill; only the buttons are glass.
             .safeAreaBar(edge:.bottom,spacing:0){
-                chordActions.padding(.horizontal,22).padding(.vertical,8)
+                // 60 · Voice 2.0 (group G): "Change by voice" changes the fields and plays the chord; Apply still applies.
+                VStack(spacing:6){SpeechStatus(session:session,entry:.chord,showsPrivacy:false).padding(.horizontal,22)
+                HStack(spacing:12){SpeechTalkButton(session:session,entry:.chord){heard in if let symbol=session.speech.chordHeard(heard,current:text){text=symbol;parse();audition()}}.luzFloatingAction().buttonBorderShape(.circle);chordActions}.padding(.horizontal,22).padding(.vertical,8)}
             }
             .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}}
                 if storedChord{ToolbarItem(placement:.primaryAction){moreMenu}}}}
@@ -234,6 +236,8 @@ struct SettingsView: View {
             Text("Names and degrees change the display, not the sound. Auto keeps the chord spelling you entered and otherwise follows the key. Minor degrees use the natural minor scale.").font(.caption).foregroundStyle(.secondary)
         }
         Section("Transport"){Toggle("Loop",isOn:Binding(get:{session.loop},set:{session.setLoop(enabled:$0)}));Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0)})){ForEach(session.loopLengthOptions,id:\.self){n in Text("\(n) bars").tag(n)}}}
+        // 60 · Voice 2.0 (group G): Settings › Voice, in simple and full mode.
+        Section{NavigationLink{VoiceSettingsView(session:session)}label:{Label{Text("Voice",tableName:"Voice")}icon:{Image(systemName:"waveform")}}.accessibilityIdentifier("settings.voice")}
         // U60: simple mode keeps MIDI, timing and backup behind "Show more".
         if advanced{
             Section("MIDI"){Button("MIDI devices"){session.sheet = .midiDevices}.accessibilityIdentifier("settings.midi")}
