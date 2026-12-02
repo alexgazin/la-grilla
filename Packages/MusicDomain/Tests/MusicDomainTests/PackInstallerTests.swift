@@ -3,9 +3,9 @@ import Foundation
 import AudioDSP
 @testable import MusicDomain
 
-/// 59 · Pack install: hashes, the fixture pack, verify, decode into caches, the 1.5× storage
-/// check, resume after a kill, damage and repair, updates, and the kernel's GrillaPack.h writer
-/// (exercised for real once group A replaces the step-0 stubs).
+/// 59 · Pack install in group B's format: hashes, the archive, the fixture pack, verify in B's
+/// order, decode into caches (a stand-in writer, and group A's real one), the 1.5× storage check,
+/// resume after a kill, damage and repair, updates, and the whole cycle with the machine.
 struct PackInstallerTests {
     /// A fresh folder with the fixture "server" in `server/` and the pack root in `SoundPacks/`.
     struct Sandbox {
@@ -95,14 +95,14 @@ struct PackInstallerTests {
         #expect(files.files.keys.sorted() == ["LICENSES/fixture.txt", "fixture-keys.json", "fixture-keys.wav", "fixture-pad.json", "fixture-pad.wav", "pack.json"])
         let archive = try Data(contentsOf: sandbox.server.appendingPathComponent(pack.archiveName))
         #expect(pack.file == "fixture-v1.tar" && pack.downloadBytes == Int64(archive.count), "The catalog's download size is the archive's")
-        #expect(pack.archiveSha256 == PackSHA256.hex(archive) && pack.downloadBytes < 100_000 && pack.code == "P00")
+        #expect(pack.archiveSha256 == PackSHA256.hex(archive) && pack.downloadBytes < 200_000 && pack.code == "P00")
         #expect(pack.title(language: "ru") == "Тестовый пак" && pack.title == "Fixture" && pack.licences == ["CC0-1.0"])
         #expect(pack.instrumentDetails.map(\.zones) == [3, 2])
         let entries = try PackArchive.entries(of: sandbox.server.appendingPathComponent(pack.archiveName)).map(\.name)
         #expect(entries == ["pack.json", "fixture-keys.wav", "fixture-keys.json", "fixture-pad.wav", "fixture-pad.json", "LICENSES/fixture.txt"],
                 "Group B's order: pack.json first, then audio and table per instrument, then the licences")
         let (table, audio) = PackFixture.content(of: "fixture-pad")
-        let flags = Int32(LG_V3_KIT) | Int32(LG_V3_STEREO) | Int32(LG_V3_RINGS_OUT) | Int32(LG_V3_HERMITE) | Int32(LG_V3_STREAMED)
+        let flags = Int32(LG_V3_KIT) | Int32(LG_V3_STEREO) | Int32(LG_V3_RINGS_OUT) | Int32(LG_V3_HERMITE)
         #expect(table.channels == 2 && table.headerFlags == flags && audio.count % 2 == 0)
         #expect(table.zones[0].start == 2_048, "2,048 frames of silence before and between zones")
         // Deterministic: a second write is byte-identical.
@@ -158,7 +158,7 @@ struct PackInstallerTests {
         let groupBTable = #"{"format":"LGS3","formatVersion":1,"id":"tex-gong","rate":44100,"channels":2,"priming":1024,"flags":19,"pcmSha256":"ab","zones":[{"pitch":48,"velocityTop":88,"variant":0,"kind":0,"offset":2048,"frames":882000,"loopStart":0,"loopEnd":0,"tuneCents":0.0,"gainDB":0.0,"source":"gong_mf.wav"}]}"#
         let table = try PackZoneTable.decode(Data(groupBTable.utf8), name: "tex-gong")
         #expect(table.zones[0].start == 2_048 && table.flags == 19 && table.channels == 2 && table.pcmSha256 == "ab")
-        #expect(table.headerFlags == 19 | Int32(LG_V3_STREAMED))
+        #expect(table.headerFlags == 19, "B's flags go straight to the writer")
         #expect(throws: PackInstallError.self) { try PackZoneTable.decode(Data(#"{"format":"LGS2","rate":48000,"zones":[]}"#.utf8), name: "z") }
         #expect(try PackZoneTable.decode(JSONEncoder().encode(table), name: "again") == table)
     }
@@ -445,33 +445,40 @@ struct PackInstallerTests {
 
     // MARK: The kernel's writer (GrillaPack.h)
 
-    /// Against the real kernel API. While GrillaPack.h is group S/A's step-0 stub the writer is
-    /// unavailable and the installer says so; once it lands the same fixture must install, pass
-    /// `lg_pack_check`, and hash its PCM exactly like the contract in GrillaPack.h.
-    @Test func theKernelWriterInstallsTheFixtureOnceItLands() throws {
+    /// Against group A's real writer (`PackCacheWriter`, `PackCache`): the fixture archive is checked,
+    /// unpacked and decoded into page-aligned `.lgs3` caches that pass `lg_pack_check`, hash their
+    /// PCM exactly like the GrillaPack.h contract, and open as streamed banks.
+    @Test func theKernelWriterInstallsTheFixtureArchive() throws {
+        #expect(KernelPackCache.isAvailable, "Group A's writer is in")
         let sandbox = try Sandbox(); defer { sandbox.cleanUp() }
-        let (pack, files) = try sandbox.fixture()
+        let (pack, archive) = try sandbox.archive()
         let installer = sandbox.installer(KernelPackCache())
-        let manifest = try installer.verify(pack, files: files)
-        guard KernelPackCache.isAvailable else {
-            #expect(throws: PackInstallError.cacheUnavailable) { try installer.install(pack, manifest: manifest, files: files) }
-            #expect(KernelPackCache().check(sandbox.root.appendingPathComponent("missing.lgs3")) == nil)
-            var flac = manifest
-            flac.instruments[0].codec = .flac
-            #expect(throws: PackInstallError.cacheUnavailable) { try installer.install(pack, manifest: flac, files: files) }
-            return
-        }
-        let record = try installer.install(pack, manifest: manifest, files: files)
+        let manifest = try installer.verify(pack, files: archive)
+        let record = try installer.install(pack, manifest: manifest, files: PackFiles(root: archive.root, manifest: manifest))
         for instrument in record.instruments {
-            #expect(instrument.pcmSha256 == PackFixture.pcmSha256(of: instrument.id))
-            let info = try #require(KernelPackCache().check(sandbox.layout.cache(pack.id, 1, file: instrument.file)))
+            #expect(instrument.pcmSha256 == PackFixture.pcmSha256(of: instrument.id), "\(instrument.id)")
+            let url = sandbox.layout.cache(pack.id, 1, file: instrument.file)
+            let info = try #require(PackCache.check(url))
             let table = PackFixture.content(of: instrument.id).table
             #expect(info.channels == table.channels && info.zoneCount == table.zones.count && info.rate == table.rate)
             #expect(info.pcmFrames == table.zones.reduce(Int64(0)) { $0 + Int64($1.frames) })
-            let bank = lg_pack_load(sandbox.layout.cache(pack.id, 1, file: instrument.file).path, 0)
-            if let bank { lg_sample_release(bank) }
+            let long = instrument.id == "fixture-keys"
+            #expect(info.flags.contains(.hermite) && info.flags.contains(.streamed) == long, "The writer streams only the zone longer than its head")
+            #expect(info.fileBytes == instrument.bytes)
+            let bank = try #require(PackCache.load(url, id: instrument.id))
+            #expect(bank.isStreamed == long)
         }
         #expect(installer.check(pack.id, deep: true).healthy)
+        // A cache with a changed byte in its table fails the kernel's check, so the pack is damaged.
+        let keys = sandbox.layout.cache(pack.id, 1, file: "fixture-keys.lgs3")
+        try Self.flipByte(in: keys, at: 70)
+        #expect(PackCache.check(keys) == nil && !installer.check(pack.id).healthy)
+        // FLAC goes through lg_pack_decode; the fixture's WAV is not FLAC, so it is refused cleanly.
+        var flac = manifest
+        flac.instruments[0].codec = .flac
+        let fresh = try Sandbox(); defer { fresh.cleanUp() }
+        let (freshPack, freshFiles) = try fresh.fixture()
+        #expect(throws: PackInstallError.decode("fixture-keys")) { try fresh.installer(KernelPackCache()).install(freshPack, manifest: flac, files: freshFiles) }
     }
 
     // MARK: The whole cycle on Linux
@@ -481,7 +488,7 @@ struct PackInstallerTests {
     @Test func theMachineAndTheInstallerRunTheWholeCycle() throws {
         let sandbox = try Sandbox(); defer { sandbox.cleanUp() }
         let (pack, files) = try sandbox.fixture()
-        let installer = sandbox.installer()
+        let installer = sandbox.installer(KernelPackCache())
         let context = PackContext(freeBytes: 10_000_000_000)
         var machine = PackMachine()
         var resolves = 0, ready: [String] = []

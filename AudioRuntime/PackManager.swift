@@ -632,8 +632,8 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
         let decoders: [PackCodec: any PackAudioDecoding] = [.aac: AudioToolboxPackDecoder(), .wav: WAVPackDecoder()]
         let lowStorage = fixture == .lowStorage
         let free: @Sendable () -> Int64? = { lowStorage ? 50_000_000 : PackManager.volumeFreeBytes() }
-        // Until group A's lg_pack_write_* land, tests and fixtures write stand-in caches (they never
-        // load as banks, so songs keep the core tier); the real transports always use the kernel.
+        // Tests and fixtures use the kernel's writer (group A) when this build has it, else stand-in
+        // caches that never load as banks; the real transports always use the kernel.
         let testCache: any PackCacheBackend
         if KernelPackCache.isAvailable { testCache = KernelPackCache() } else { testCache = StandInPackCache() }
         switch choice {

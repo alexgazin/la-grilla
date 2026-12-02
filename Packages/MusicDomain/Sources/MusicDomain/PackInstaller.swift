@@ -207,8 +207,8 @@ public struct PackZoneTable: Codable, Equatable, Sendable {
     public var rate: Int
     /// 1 or 2 (interleaved L R).
     public var channels: Int
-    /// `LG_V3_*` header flags of the bank (rings out, Hermite, kit, stereo); the installer adds
-    /// LG_V3_STREAMED.
+    /// `LG_V3_*` flags of the bank (rings out, Hermite, kit, stereo), passed straight to the
+    /// kernel's writer, which sets LG_V3_STREAMED itself when a zone is longer than its head.
     public var flags: Int
     public var zones: [PackZone]
     /// The decoded PCM's hash as group B's ffmpeg decoded it (informative for AAC).
@@ -250,9 +250,9 @@ public struct PackZoneTable: Codable, Equatable, Sendable {
         return zones.allSatisfy(\.isValid)
     }
 
-    /// `.lgs3` header flags: the table's own, LG_V3_STEREO for two channels, and LG_V3_STREAMED
-    /// (a pack streams its long zones from disk).
-    public var headerFlags: Int32 { Int32(flags) | (channels == 2 ? Int32(LG_V3_STEREO) : 0) | Int32(LG_V3_STREAMED) }
+    /// Flags for the cache writer: the table's own, plus LG_V3_STEREO for two channels (the writer
+    /// decides LG_V3_STREAMED from the zone lengths).
+    public var headerFlags: Int32 { Int32(flags) | (channels == 2 ? Int32(LG_V3_STEREO) : 0) }
 
     public var pcmBytes: Int64 { zones.reduce(0) { $0 + Int64($1.frames) } * Int64(channels) * 2 }
 }
@@ -765,35 +765,35 @@ public protocol PackCacheSink: AnyObject {
     func cancel()
 }
 
-/// The kernel's writer and checker (GrillaPack.h, group A).
+/// The kernel's writer and checker, through group A's wrappers (`PackCacheWriter`, `PackCache`,
+/// InstrumentKernel.swift; GrillaPack.h): page-aligned `.lgs3` with a checksummed table.
 public struct KernelPackCache: PackCacheBackend {
     public init() {}
 
-    /// The kernel can write caches (false while GrillaPack.h is the step-0 stub).
+    /// The kernel can write caches (false only while GrillaPack.h was the step-0 stub).
     public static let isAvailable: Bool = {
         let probe = FileManager.default.temporaryDirectory.appendingPathComponent("lgs3-probe-\(UUID().uuidString).lgs3")
-        guard let writer = lg_pack_write_begin(probe.path, 44_100, 1, 1, 200, 0) else { return false }
-        lg_pack_write_cancel(writer)
+        guard let writer = PackCacheWriter(output: probe, rate: 44_100, channels: 1, zoneCount: 1) else { return false }
+        writer.cancel()
         try? FileManager.default.removeItem(at: probe)
         return true
     }()
 
     public func decodeFLAC(_ flac: URL, zones: URL, to out: URL, headMs: Int) -> String? {
-        var hex = [CChar](repeating: 0, count: 65)
-        guard lg_pack_decode(flac.path, zones.path, out.path, Int32(headMs), &hex) == 1 else { return nil }
-        return Self.string(hex)
+        (try? PackCache.decode(flac: flac, zones: zones, to: out, headMs: headMs)).flatMap { PackSHA256.isHex($0) ? $0 : nil }
     }
 
+    /// Group B's table flags go straight through (A ignores the zones' offsets and fills them in).
     public func beginWrite(_ out: URL, rate: Int, channels: Int, zoneCount: Int, headMs: Int, flags: Int32) -> (any PackCacheSink)? {
-        guard let writer = lg_pack_write_begin(out.path, Int32(rate), Int32(channels), Int32(zoneCount), Int32(headMs), flags) else { return nil }
+        guard let writer = PackCacheWriter(output: out, rate: rate, channels: channels, zoneCount: zoneCount, headMs: headMs,
+                                           flags: InstrumentBankFlags(rawValue: flags)) else { return nil }
         return KernelPackWriter(writer)
     }
 
     public func check(_ cache: URL) -> PackCacheInfo? {
-        var info = LGPackInfo()
-        guard lg_pack_check(cache.path, &info) == 1 else { return nil }
-        return PackCacheInfo(version: Int(info.version), rate: Int(info.rate), channels: Int(info.channels), zoneCount: Int(info.zoneCount),
-                             headFrames: Int(info.headFrames), flags: Int(info.flags), pcmFrames: info.pcmFrames, fileBytes: info.fileBytes)
+        guard let info = PackCache.check(cache) else { return nil }
+        return PackCacheInfo(version: info.version, rate: info.rate, channels: info.channels, zoneCount: info.zoneCount, headFrames: info.headFrames,
+                             flags: Int(info.flags.rawValue), pcmFrames: info.pcmFrames, fileBytes: info.fileBytes)
     }
 
     static func string(_ hex: [CChar]) -> String? {
@@ -803,31 +803,19 @@ public struct KernelPackCache: PackCacheBackend {
 }
 
 final class KernelPackWriter: PackCacheSink {
-    private var writer: OpaquePointer?
-    init(_ writer: OpaquePointer) { self.writer = writer }
-    deinit { cancel() }
+    private let writer: PackCacheWriter
+    init(_ writer: PackCacheWriter) { self.writer = writer }
 
     func append(zone: PackZone?, pcm: UnsafePointer<Int16>, frames: Int, channels: Int) -> Bool {
-        guard let writer else { return false }
-        if var kernel = zone?.kernelZone {
-            return lg_pack_write_zone(writer, &kernel, pcm, Int32(frames), Int32(channels)) == 1
-        }
-        return lg_pack_write_zone(writer, nil, pcm, Int32(frames), Int32(channels)) == 1
+        guard channels == writer.channels else { return false }
+        let buffer = UnsafeBufferPointer(start: pcm, count: frames * channels)
+        if let zone { return writer.begin(zone: zone.kernelZone, pcm: buffer) }
+        return writer.append(buffer)
     }
 
-    func finish() -> String? {
-        guard let writer else { return nil }
-        self.writer = nil
-        var hex = [CChar](repeating: 0, count: 65)
-        guard lg_pack_write_end(writer, &hex) == 1 else { return nil }
-        return KernelPackCache.string(hex)
-    }
+    func finish() -> String? { writer.finish().flatMap { PackSHA256.isHex($0) ? $0 : nil } }
 
-    func cancel() {
-        guard let writer else { return }
-        self.writer = nil
-        lg_pack_write_cancel(writer)
-    }
+    func cancel() { writer.cancel() }
 }
 
 /// A stand-in cache for tests and UI fixtures while the kernel's writer is a stub: magic "LGSX",
@@ -1170,7 +1158,7 @@ public struct PackInstaller: Sendable {
 
 /// A small generated pack in group B's exact format: `packs.json` and one ustar archive
 /// (`fixture-v<n>.tar`: `pack.json`, two instruments as WAV, one mono keys and one stereo kit,
-/// with their `LGS3` zone tables, then `LICENSES/fixture.txt`). About 70 KB.
+/// with their `LGS3` zone tables, then `LICENSES/fixture.txt`). About 120 KB.
 public enum PackFixture {
     public static let packID = "fixture"
     public static let instrumentIDs = ["fixture-keys", "fixture-pad"]
@@ -1245,13 +1233,16 @@ public enum PackFixture {
         let stereo = instrument == "fixture-pad"
         let channels = stereo ? 2 : 1, gap = 2_048
         let pitches: [Int32] = stereo ? [0, 1] : [48, 60, 72]
-        let lengths: [Int] = stereo ? [rate / 8, rate / 10] : [rate / 5, rate / 5, rate / 6]
+        // The first keys zone is 1.2 s and not looped, so the kernel streams it past its head
+        // (zones up to 1 s, and looped ones, stay resident).
+        let lengths: [Int] = stereo ? [rate / 8, rate / 10] : [rate * 6 / 5, rate / 5, rate / 6]
         var zones: [PackZone] = [], audio: [Int16] = [], cursor: Int64 = Int64(gap)
         audio += [Int16](repeating: 0, count: gap * channels)
         for (index, (pitch, frames)) in zip(pitches, lengths).enumerated() {
             if index > 0 { audio += [Int16](repeating: 0, count: gap * channels); cursor += Int64(gap) }
-            zones.append(PackZone(pitch: pitch, start: cursor, frames: Int32(frames), loopStart: stereo ? 0 : Int32(frames / 2),
-                                  loopEnd: stereo ? 0 : Int32(frames)))
+            let looped = !stereo && index > 0
+            zones.append(PackZone(pitch: pitch, start: cursor, frames: Int32(frames), loopStart: looped ? Int32(frames / 2) : 0,
+                                  loopEnd: looped ? Int32(frames) : 0))
             audio += tone(pitch: Int(pitch), frames: frames, channels: channels, seed: UInt32(index + 1))
             cursor += Int64(frames)
         }
