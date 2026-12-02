@@ -47,6 +47,11 @@ public struct BackingPlan: Codable, Equatable, Sendable {
         public var bass: String
         public var texture: String
         public var energy: String
+        /// 58: none|light|natural|loose. Required in the schema; optional here so plans written
+        /// before 58 (fixtures, the offline composer) still read.
+        public var feel: String?
+        /// 58: tight|normal|lazy, used only with the strum texture.
+        public var strumHand: String?
     }
     public var title: String
     public var tempo: Int
@@ -88,6 +93,8 @@ public enum ClaudeBacking {
             "bass": Schema.oneOf(BassStyle.allCases.map(\.rawValue)),
             "texture": Schema.oneOf(ChordTexture.allCases.map(\.rawValue)),
             "energy": Schema.oneOf(SectionEnergy.allCases.map(\.rawValue)),
+            "feel": Schema.oneOf(FeelLevel.allCases.map(\.rawValue), description: "How freely the part is played; none is exactly on the grid"),
+            "strumHand": Schema.oneOf(StrumHand.allCases.map(\.rawValue), description: "The strumming hand; only the strum texture uses it"),
         ])
         return Schema.object([
             "title": Schema.string(), "tempo": Schema.int(),

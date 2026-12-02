@@ -106,12 +106,15 @@ public enum RemixLink {
         var mk: [MK]?                 // markers
         var eq: StudioEQ?             // master EQ
         var fx: MasterFX?             // master effects
+        var fe: FeelLevel?            // 58: song feel (parts carry theirs in their backing)
+        var sm: StudioMix?            // 58: studio mix
 
         struct S: Codable, Equatable { var n: String; var s: Int; var l: Int; var c: Int?; var b: SectionBacking? }
         struct MK: Codable, Equatable { var t: Int; var x: String }
         struct T: Codable, Equatable {
             var r: TrackRole; var n: String?; var g: Double; var p: Double; var m: Bool?
             var c: [C]; var y: SynthPatch?; var q: StudioEQ?; var d: TrackDynamics?; var o: Int?; var gl: Double?; var mp: [Int]?
+            var ss: String?           // 58: studio sound id (the recording itself is in the app)
         }
         struct C: Codable, Equatable { var p: Int; var s: Int; var l: Int; var o: Int?; var m: Bool?; var c: Int? }
         struct H: Codable, Equatable { var t: Int; var d: Int; var c: Chord; var v: Int? }
@@ -125,13 +128,14 @@ public enum RemixLink {
             s = project.sections.map { S(n: $0.name, s: $0.start, l: $0.length, c: $0.color, b: $0.backing) }
             mk = project.markers.map { $0.map { MK(t: $0.tick, x: $0.text) } }
             eq = project.masterEQ; fx = project.masterFX
+            fe = project.feel; sm = project.studioMix
             let index = Dictionary(uniqueKeysWithValues: project.patterns.enumerated().map { ($0.element.id, $0.offset) })
             t = project.tracks.map { track in
                 T(r: track.role, n: track.name, g: track.gain, p: track.pan, m: track.mute ? true : nil,
                   c: track.clips.compactMap { clip in
                       index[clip.patternID].map { C(p: $0, s: clip.start, l: clip.length, o: clip.offset == 0 ? nil : clip.offset, m: clip.muted, c: clip.color) }
                   },
-                  y: track.synth, q: track.equalizer, d: track.dynamics, o: track.color, gl: track.glide, mp: track.mutedPads)
+                  y: track.synth, q: track.equalizer, d: track.dynamics, o: track.color, gl: track.glide, mp: track.mutedPads, ss: track.studioSound)
             }
             p = project.patterns.map { pattern in
                 var lastDrum = 0, lastNote = 0
@@ -156,6 +160,7 @@ public enum RemixLink {
             project.bpm = b; project.keyRoot = k; project.minor = m; project.master = g
             project.bassOctave = bo ?? 0; project.bassGate = bg ?? 0.9
             project.masterEQ = eq; project.masterFX = fx
+            project.feel = fe; project.studioMix = sm
             project.sections = s.map { var section = Section(name: $0.n, start: $0.s, length: $0.l); section.color = $0.c; section.backing = $0.b; return section }
             project.markers = mk.map { $0.map { Marker(tick: $0.t, text: $0.x) } }
             let patterns: [Pattern] = try p.map { item in
@@ -184,6 +189,7 @@ public enum RemixLink {
                 var track = Track(role: item.r)
                 track.name = item.n; track.gain = item.g; track.pan = item.p; track.mute = item.m ?? false
                 track.synth = item.y; track.equalizer = item.q; track.dynamics = item.d; track.color = item.o; track.glide = item.gl; track.mutedPads = item.mp
+                track.studioSound = item.ss
                 track.clips = try item.c.map { clip in
                     guard patterns.indices.contains(clip.p) else { throw Failure.damaged }
                     var made = Clip(patternID: patterns[clip.p].id, start: clip.s, length: clip.l)

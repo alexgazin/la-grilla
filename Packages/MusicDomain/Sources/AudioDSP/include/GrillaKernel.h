@@ -15,6 +15,17 @@ LGSampleBank *lg_sample_create_with_release(int32_t rate,const LGSampleZone *zon
 // I34: a pad bank of 2…4 one-shot layers (zone i has pitch i, no loop); mode 0 picks a layer by an
 // equal velocity split (soft → hard), mode 1 plays them in turn (round robin).
 LGSampleBank *lg_sample_create_layers(int32_t rate,const LGSampleZone *zones,int32_t zoneCount,const int16_t *pcm,int32_t frameCount,int32_t mode);
+// 58 · LGS2: a melodic bank with velocity layers and variants (recorded piano v2, steel guitar).
+// Zones are sorted strictly by (pitch, velocityTop, variant); velocityTop is 1…127 and the
+// distinct velocityTop values are the layers (the highest must be 127). A hit plays the first
+// layer whose velocityTop is not below its velocity, the nearest pitch within that layer (each
+// layer has its own nearest[128]) and variant = seed % that zone's variant count. offset, frames
+// and loopStart mean what they mean in LGSampleZone. Up to 384 zones and 8 000 000 frames; flags
+// bit 0 = rings out after note-off (as lg_sample_create_with_release), other bits must be 0.
+// The LGS1 path and its limits are unchanged. Returns NULL when invalid; release with
+// lg_sample_release. Step 0: a stub that always returns NULL (callers keep the LGS1 bank).
+typedef struct {int32_t pitch,velocityTop,variant,offset,frames,loopStart;} LGSampleZone2;
+LGSampleBank *lg_sample_create_v2(int32_t rate,const LGSampleZone2 *zones,int32_t count,const int16_t *pcm,int32_t frames,int32_t flags);
 void lg_sample_release(LGSampleBank *bank);
 int lg_sha256(const uint8_t *data, int32_t count, char *hex);
 typedef struct { int32_t tick, duration, pitch, velocity, track, pad, instrument; } LGNote;
@@ -161,6 +172,31 @@ int lg_dynamics(LGKernel *k, const LGTrackDynamics *tracks, int count, int limit
 // impulse responses generated on the device (≤ 2 s), partitioned FFT convolution, 512 frames late.
 // The first use of a space prepares it on the calling (control) thread. Returns 0 if invalid.
 int lg_space(LGKernel *k, int space);
+// 58 · Per-track feel, index order following the project tracks (up to 8; tracks past `count`
+// are all zero). Every field 0 = the classic behaviour of that stage:
+// - releaseSeconds: exponential release of a sampled voice after note-off instead of the 8 ms
+//   fade (piano 0.6, guitars 0.25); voices in release are stolen first.
+// - sameNoteFadeMs: a repeat of the same pitch on the track fades the previous voice over this
+//   time (40); at most 2 voices per (track, pitch).
+// - velocityCurve: gain = (velocity/100)^γ · 100/127 (γ 1.8 for LGS1 and synths, 1.2 for LGS2);
+//   0 keeps the linear velocity/127.
+// - velocityTone: depth 0…1 of the per-voice low-pass that darkens soft notes.
+// - pitchCents, gainDB, toneSpread: per-hit spread ranges (±5 cents, ±1.5 dB, ±0.10 tone),
+//   seeded by (track identity, tick + seedOrigin, pitch); live notes without a tick use a
+//   per-track counter.
+// - loopReleaseSeconds: on the loop seam these voices release over this time instead of the
+//   3 ms silence() (0.15).
+// - seedOrigin: ticks added to the seed so a range export hears the same spread as the song.
+// count 0 or all-zero tracks leave the output bit-identical to never calling it. Control thread;
+// adopted at the next block. Returns 0 if invalid (non-finite or negative values, count > 8).
+// Step 0: a stub that validates and changes nothing.
+typedef struct { float releaseSeconds, sameNoteFadeMs, velocityCurve, velocityTone,
+                 pitchCents, gainDB, toneSpread, loopReleaseSeconds; int32_t seedOrigin; } LGTrackFeel;
+int lg_track_feel(LGKernel *k, const LGTrackFeel *tracks, int count);
+// 58 · Master glue compressor ahead of the limiter: 2:1, attack 20 ms, release 250 ms, about
+// 2 dB of reduction on the reference mix (never more than 4 dB). 0 (the default) leaves the
+// output bit-identical. Returns 0 if invalid. Step 0: a stub that validates and changes nothing.
+int lg_glue(LGKernel *k, int enabled);
 // I32: offline voice treatment of a mono sound in place (control thread) — preset 1 Podcast,
 // 2 Vocal, 3 Warm: low cut and tone EQ, compressor, de-esser, peak kept under −1 dBFS.
 int lg_voice_treat(float *samples, int frames, int rate, int preset);

@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import AudioDSP
 @testable import MusicDomain
 
 /// 58 · Step 0 goldens, taken on build-57 code before any sound-realism change.
@@ -331,5 +332,169 @@ enum GoldenAudio {
         golden.count == actual.count && zip(golden, actual).allSatisfy { expected, value in
             abs(expected - value) <= 2e-4 + 0.01 * max(expected, value)
         }
+    }
+}
+
+// MARK: - 58 · The data contract
+
+struct SoundRealismContractTests {
+    static let keys58 = ["\"feel\"", "\"studioMix\"", "\"strumHand\"", "\"studioSound\""]
+
+    /// A song using every field of the contract.
+    static func song58() throws -> Project {
+        var project = try GoldenSongs.handpan()
+        project.license = "cc-by"
+        project.feel = .loose
+        project.studioMix = StudioMix(room: .spacious, glue: false)
+        project.sections[1].backing?.feel = FeelLevel.none
+        project.sections[2].backing?.strumHand = .lazy
+        project.tracks[0].studioSound = "piano-v2"
+        try project.validate()
+        return project
+    }
+
+    @Test func classicSongsSaveWithoutBuild58Keys() throws {
+        for project in [Project.demo(), try GoldenSongs.handpan(), try GoldenSongs.cycle()] {
+            #expect(project.isClassicSound && !project.playsWithFeel)
+            let json = String(decoding: try JSONEncoder().encode(project), as: UTF8.self)
+            #expect(Self.keys58.allSatisfy { !json.contains($0) }, "A classic song's JSON has no 58 keys")
+            let reopened = try PortableProject.decode(try PortableProject.data(project), asCopy: false)
+            #expect(reopened == project && reopened.schemaVersion == 15)
+        }
+        var licensed = try GoldenSongs.handpan()
+        licensed.license = "cc-by"
+        let payload = try RemixLink.payload(licensed, author: nil)
+        let packed = try #require(Base64URL.decode(payload)).dropFirst()
+        let json = String(decoding: try #require(LZW.decode(Array(packed))), as: UTF8.self)
+        let shortKeys = ["\"fe\"", "\"sm\"", "\"ss\""]
+        #expect((shortKeys + Self.keys58).allSatisfy { !json.contains($0) }, "A classic song's remix link has no 58 keys")
+    }
+
+    @Test func build58FieldsRoundTripThroughFilesLinksAndMerges() throws {
+        let project = try Self.song58()
+        #expect(!project.isClassicSound && project.playsWithFeel)
+        #expect(project.resolvedFeel(for: project.sections[0]) == .loose)
+        #expect(project.resolvedFeel(for: project.sections[1]) == FeelLevel.none)
+        #expect(project.sections[2].backing?.resolvedStrumHand == .lazy && SectionBacking().resolvedStrumHand == .normal)
+        let decoded = try JSONDecoder().decode(Project.self, from: JSONEncoder().encode(project))
+        #expect(decoded == project)
+        #expect(try PortableProject.decode(try PortableProject.data(project), asCopy: false) == project)
+        let remix = try RemixLink.project(from: try RemixLink.payload(project, author: "A"))
+        #expect(remix.feel == .loose && remix.studioMix == project.studioMix && remix.tracks[0].studioSound == "piano-v2")
+        #expect(remix.sections.map(\.backing) == project.sections.map(\.backing))
+        var base = project
+        base.feel = nil
+        base.studioMix = nil
+        base.tracks[0].studioSound = nil
+        base.sections[1].backing?.feel = nil
+        base.sections[2].backing?.strumHand = nil
+        #expect(base.isClassicSound)
+        let merged = try ProjectMerge.merge(base: base, mine: base, theirs: project).project
+        #expect(merged.feel == .loose && merged.studioMix == project.studioMix && merged.tracks[0].studioSound == "piano-v2")
+    }
+
+    @Test func aPartsOwnFeelOrHandIsStoredAndStudioSoundIdsAreChecked() throws {
+        #expect(SectionBacking(feel: .light).stored != nil && SectionBacking(strumHand: .tight).stored != nil && SectionBacking().stored == nil)
+        var project = Project.demo()
+        project.tracks[0].studioSound = "steel-guitar-v9"
+        try project.validate()
+        for bad in ["", "Piano V2", "piano/v2", String(repeating: "a", count: 65)] {
+            project.tracks[0].studioSound = bad
+            #expect(throws: MusicError.self) { try project.validate() }
+        }
+    }
+
+    @Test func theCacheRecompilesForFeelTempoAndHandpanLayout() throws {
+        var cache = MusicCompilationCache()
+        var project = try GoldenSongs.handpan()
+        _ = cache.notes(project)
+        project.bpm = 100
+        _ = cache.notes(project)
+        #expect(cache.compileCount == 1, "Without a feel the tempo does not change the notes")
+        project.feel = .natural
+        _ = cache.notes(project)
+        project.bpm = 110
+        _ = cache.notes(project)
+        #expect(cache.compileCount == 3, "The feel and then the tempo under a feel recompile")
+        project.feel = nil
+        project.sections[0].backing?.feel = .loose
+        _ = cache.notes(project)
+        project.bpm = 96
+        _ = cache.notes(project)
+        project.sections[2].backing?.strumHand = .tight
+        _ = cache.notes(project)
+        #expect(cache.compileCount == 6, "A part's feel, the tempo under it and the strum hand recompile")
+        project.keyRoot = 4
+        _ = cache.notes(project)
+        project.scale = ScaleCatalog.kind("pygmy")?.pitchSet()
+        _ = cache.notes(project)
+        #expect(cache.compileCount == 8, "Key and handpan layout reach the ripple through instrumentPitches")
+    }
+
+    @Test func theBackingPlanCarriesFeelAndHandWithoutNumericSchemaBounds() throws {
+        let old = #"{"name":"Verse","bars":4,"chords":[{"symbol":"C","beats":4}],"rhythm":"none","bass":"held","texture":"strum","energy":"normal"}"#
+        let part = try JSONDecoder().decode(BackingPlan.Part.self, from: Data(old.utf8))
+        #expect(part.feel == nil && part.strumHand == nil, "Plans written before 58 still read")
+        let new = old.replacingOccurrences(of: #""energy":"normal""#, with: #""energy":"normal","feel":"loose","strumHand":"lazy""#)
+        let part58 = try JSONDecoder().decode(BackingPlan.Part.self, from: Data(new.utf8))
+        #expect(part58.feel == "loose" && part58.strumHand == "lazy")
+        let schema = try #require(ClaudeBacking.planSchema.foundation as? [String: Any])
+        let sections = (schema["properties"] as? [String: Any])?["sections"] as? [String: Any]
+        let item = sections?["items"] as? [String: Any] ?? [:]
+        let properties = item["properties"] as? [String: Any] ?? [:]
+        #expect((properties["feel"] as? [String: Any])?["enum"] as? [String] == ["none", "light", "natural", "loose"])
+        #expect((properties["strumHand"] as? [String: Any])?["enum"] as? [String] == ["tight", "normal", "lazy"])
+        #expect(Set(item["required"] as? [String] ?? []).isSuperset(of: ["feel", "strumHand"]))
+        let text = String(decoding: try JSONSerialization.data(withJSONObject: schema), as: UTF8.self)
+        for bound in ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems"] {
+            #expect(!text.contains("\"\(bound)\""), "No numeric bounds in the schema: \(bound)")
+        }
+    }
+
+    @Test func theStudioMixIsAMixEditAndNewSongDefaultsFillIt() throws {
+        var history = History()
+        var project = Project.demo()
+        try history.applyMix(&project) { song in
+            song.studioMix = StudioMix(room: .dry, glue: true)
+            var fx = song.masterFX ?? MasterFX()
+            fx.limiter = true
+            song.masterFX = fx
+        }
+        #expect(project.studioMix?.room == .dry && project.masterFX?.limiter == true)
+        history.undo(&project)
+        #expect(project.studioMix == nil, "One Undo brings the previous sound back")
+        var fresh = Project.demo()
+        SoundDefaults(studioMix: true, feel: .natural).apply(to: &fresh, genre: nil)
+        #expect(fresh.feel == .natural && fresh.studioMix != nil && fresh.masterFX?.limiter == true)
+        var plain = Project.demo()
+        SoundDefaults(studioMix: false, feel: FeelLevel.none).apply(to: &plain, genre: nil)
+        #expect(plain.isClassicSound && plain.masterFX == nil, "On the grid and no studio leave a new song classic")
+        let suite = "grilla.sound-defaults.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(SoundDefaults.load(from: defaults) == SoundDefaults())
+        let custom = SoundDefaults(studioMix: false, feel: .loose, touchStrength: false)
+        custom.save(to: defaults)
+        #expect(SoundDefaults.load(from: defaults) == custom)
+    }
+
+    @Test func theKernelWrappersAcceptTheContract() throws {
+        let kernel = try #require(lg_create(48000))
+        defer { lg_destroy(kernel) }
+        #expect(SoundKernel.trackFeel(kernel, Array(repeating: LGTrackFeel(), count: 8)))
+        #expect(SoundKernel.trackFeel(kernel, []))
+        #expect(!SoundKernel.trackFeel(kernel, Array(repeating: LGTrackFeel(), count: 9)))
+        #expect(SoundKernel.glue(kernel, enabled: true) && SoundKernel.glue(kernel, enabled: false))
+        #expect(Project.demo().applyFeel(to: kernel, seedOrigin: 0))
+        let zones = [LGSampleZone2(pitch: 60, velocityTop: 127, variant: 0, offset: 0, frames: 1024, loopStart: 0)]
+        lg_sample_release(SoundKernel.sampleBankV2(rate: 32000, zones: zones, pcm: Array(repeating: 0, count: 1024), ringsOut: true))
+        #expect(SoundKernel.sampleBankV2(rate: 32000, zones: [], pcm: [0], ringsOut: false) == nil)
+    }
+
+    @Test func feelHandAndRoomTitlesHaveTheirOwnKeys() {
+        #expect(FeelLevel.allCases.map(\.title) == ["On the grid", "Light", "Natural", "Loose"])
+        #expect(FeelLevel.allCases.map(\.titleKey) == ["On the grid", "feel.light", "feel.natural", "Loose"])
+        #expect(StrumHand.allCases.map(\.titleKey) == ["Tight", "strum-hand.normal", "Lazy"])
+        #expect(StudioRoom.allCases.map(\.title) == ["Dry", "A little", "Spacious"])
     }
 }

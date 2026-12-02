@@ -1203,3 +1203,23 @@ int lg_audio_submit(LGKernel *k,const LGAudioClip *clips,LGAudioBuffer *const *b
     return 0;
 }
 float lg_audio_meter(LGKernel *k,int lane){return k&&lane>=0&&lane<MaxAudioLanes?k->audioMeters[size_t(lane)].load():0;}
+// 58 · Step 0 contract stubs (group A fills them in). They validate their arguments and change
+// nothing, so every existing render stays bit-identical.
+int lg_track_feel(LGKernel*k,const LGTrackFeel*tracks,int count){
+    if(!k||count<0||count>MaxTracks||(count>0&&!tracks))return 0;
+    for(int t=0;t<count;t++){
+        const auto &f=tracks[t];
+        const float values[]={f.releaseSeconds,f.sameNoteFadeMs,f.velocityCurve,f.velocityTone,f.pitchCents,f.gainDB,f.toneSpread,f.loopReleaseSeconds};
+        for(float value:values)if(!std::isfinite(value)||value<0)return 0;
+        if(f.seedOrigin<0)return 0;
+    }
+    return 1;
+}
+int lg_glue(LGKernel*k,int enabled){
+    if(!k||enabled<0||enabled>1)return 0;
+    return 1;
+}
+LGSampleBank *lg_sample_create_v2(int32_t rate,const LGSampleZone2 *zones,int32_t count,const int16_t *pcm,int32_t frames,int32_t flags){
+    (void)rate;(void)zones;(void)count;(void)pcm;(void)frames;(void)flags;
+    return nullptr;
+}

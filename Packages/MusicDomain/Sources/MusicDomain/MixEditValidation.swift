@@ -13,6 +13,8 @@ enum MixEditValidation {
         normalized.master=baseline.master
         normalized.masterEQ=baseline.masterEQ
         normalized.masterFX=baseline.masterFX
+        // 58: the studio mix is a mix edit (its limiter is masterFX.limiter above).
+        normalized.studioMix=baseline.studioMix
         normalized.revision=baseline.revision
         normalized.modified=baseline.modified
         for index in candidate.tracks.indices {

@@ -1,0 +1,179 @@
+import Foundation
+
+// MARK: - 58 · Sound realism: the data contract (step 0)
+//
+// Every new field is optional and nil means classic: a song saved before build 58 compiles the
+// same notes, renders the same WAV and saves without new keys. The schema version stays 15.
+// Claude only ever picks the raw values below; DSP tables live in code (PlaybackFeel, TrackFeel,
+// StudioMix).
+
+/// How freely a part is played. The feel moves timing and velocity in playback and export only
+/// (`AudioController.submit`, `OfflineRenderer.render`); the Grid, piano roll, analysis and MIDI
+/// export stay on the grid. Note decisions that come with it (strum, guitar shapes, voice leading,
+/// bass articulation) go through `BackingRender`.
+///
+/// A part plays `section.backing?.feel ?? project.feel ?? .none` (`Project.resolvedFeel(for:)`).
+/// Careful with `.none` on an optional: `feel == .none` on a `FeelLevel?` compares with nil; write
+/// `feel == FeelLevel.none` or resolve the optional first.
+public enum FeelLevel: String, Codable, CaseIterable, Identifiable, Sendable {
+    case none, light, natural, loose
+    public var id: String { rawValue }
+    /// English name: "On the grid", "Light", "Natural", "Loose".
+    public var title: String {
+        switch self {
+        case .none: "On the grid"
+        case .light: "Light"
+        case .natural: "Natural"
+        case .loose: "Loose"
+        }
+    }
+    /// The key the app localizes. "Light" and "Natural" already name other things in the catalog
+    /// (the light appearance, the natural bass register), so those two have their own keys.
+    public var titleKey: String {
+        switch self {
+        case .none: "On the grid"
+        case .light: "feel.light"
+        case .natural: "feel.natural"
+        case .loose: "Loose"
+        }
+    }
+    /// VoiceOver value (English; the app localizes it).
+    public var spokenSummary: String {
+        switch self {
+        case .none: "Exactly on the grid, as before"
+        case .light: "Slight timing and velocity drift"
+        case .natural: "Snare a touch behind, chords roll"
+        case .loose: "Wider drift, lazy strum"
+        }
+    }
+}
+
+/// How fast the strumming hand crosses the strings (the strum texture only; nil = normal).
+public enum StrumHand: String, Codable, CaseIterable, Identifiable, Sendable {
+    case tight, normal, lazy
+    public var id: String { rawValue }
+    /// English name: "Tight", "Normal", "Lazy".
+    public var title: String {
+        switch self {
+        case .tight: "Tight"
+        case .normal: "Normal"
+        case .lazy: "Lazy"
+        }
+    }
+    /// The key the app localizes ("Normal" is already a feminine «Обычная» in the catalog).
+    public var titleKey: String { self == .normal ? "strum-hand.normal" : title }
+}
+
+/// The shared room of the studio mix.
+public enum StudioRoom: String, Codable, CaseIterable, Identifiable, Sendable {
+    case dry, little, spacious
+    public var id: String { rawValue }
+    /// English name, also the key the app localizes: "Dry", "A little", "Spacious".
+    public var title: String {
+        switch self {
+        case .dry: "Dry"
+        case .little: "A little"
+        case .spacious: "Spacious"
+        }
+    }
+}
+
+/// 58 · "Studio mix": one room for every track, gentle glue on the master and the limiter.
+/// `Project.studioMix == nil` is off (every song before 58). The sheet's rows map to:
+/// on = non-nil, Room = `room`, Glue = `glue`, Limiter = the existing `masterFX.limiter` flag
+/// (turning the studio on sets it in the same edit; turning it off leaves it).
+/// Track levels, pans and their own sends stay as they are.
+public struct StudioMix: Codable, Equatable, Hashable, Sendable {
+    public var room: StudioRoom
+    /// Master glue compressor (2:1, 20 ms / 250 ms, about −2 dB): `lg_glue`.
+    public var glue: Bool
+    public init(room: StudioRoom = .little, glue: Bool = true) { self.room = room; self.glue = glue }
+}
+
+/// 58 · Settings › "Sound for new songs". App-wide preferences, never stored in a project: they
+/// decide only what a new song starts with. Older songs keep their sound.
+public struct SoundDefaults: Codable, Equatable, Sendable {
+    /// UserDefaults keys.
+    public enum Key {
+        public static let studioMix = "sound.new-songs.studio-mix"
+        public static let feel = "sound.new-songs.feel"
+        public static let touchStrength = "sound.new-songs.touch-strength"
+    }
+    /// New songs start with the studio mix on.
+    public var studioMix: Bool
+    /// The feel of a new song whose genre has no preset (`.none` = on the grid).
+    public var feel: FeelLevel
+    /// The handpan map plays louder near the centre of a field (off = velocity 100, as in 57).
+    public var touchStrength: Bool
+
+    public init(studioMix: Bool = true, feel: FeelLevel = .natural, touchStrength: Bool = true) {
+        self.studioMix = studioMix; self.feel = feel; self.touchStrength = touchStrength
+    }
+
+    public static func load(from defaults: UserDefaults = .standard) -> SoundDefaults {
+        let fallback = SoundDefaults()
+        return SoundDefaults(studioMix: defaults.object(forKey: Key.studioMix) as? Bool ?? fallback.studioMix,
+                             feel: defaults.string(forKey: Key.feel).flatMap(FeelLevel.init(rawValue:)) ?? fallback.feel,
+                             touchStrength: defaults.object(forKey: Key.touchStrength) as? Bool ?? fallback.touchStrength)
+    }
+
+    public func save(to defaults: UserDefaults = .standard) {
+        defaults.set(studioMix, forKey: Key.studioMix)
+        defaults.set(feel.rawValue, forKey: Key.feel)
+        defaults.set(touchStrength, forKey: Key.touchStrength)
+    }
+
+    /// The song-level feel of a new song: the genre's preset when the genre is known, else
+    /// `feel`. Nil stands for on the grid (a song never stores `.none`).
+    /// Step 0: the genre table is not here yet (group B: `RulesBackingComposer.feel(for:)`).
+    public func feel(for genre: BeatPreset.Genre?) -> FeelLevel? {
+        feel == FeelLevel.none ? nil : feel
+    }
+
+    /// The studio mix of a new song (room by genre), or nil when the setting is off.
+    /// Step 0: every genre gets "A little" (group C: the genre table in `StudioMix.swift`).
+    public func studioMix(for genre: BeatPreset.Genre?) -> StudioMix? {
+        studioMix ? StudioMix() : nil
+    }
+
+    /// Fills in a freshly made song (`Session.create`, "a track in a minute"). Remixes and lessons
+    /// keep the values of their source song and do not call this. Group C wires it; group D adds
+    /// the studio sounds (`Track.studioSound`) it picks.
+    public func apply(to project: inout Project, genre: BeatPreset.Genre?) {
+        project.feel = feel(for: genre)
+        project.studioMix = studioMix(for: genre)
+        if project.studioMix != nil {
+            var fx = project.masterFX ?? MasterFX()
+            fx.limiter = true
+            project.masterFX = fx
+        }
+    }
+}
+
+public extension Project {
+    /// 58 · The feel a part plays with: its own, else the song's, else on the grid.
+    func resolvedFeel(for section: Section) -> FeelLevel {
+        section.backing?.feel ?? feel ?? FeelLevel.none
+    }
+
+    /// True when any part plays with a feel other than on the grid.
+    var playsWithFeel: Bool {
+        sections.contains { resolvedFeel(for: $0) != FeelLevel.none }
+    }
+
+    /// True when nothing of build 58 is set: such a song must sound exactly as in build 57.
+    var isClassicSound: Bool {
+        feel == nil && studioMix == nil && tracks.allSatisfy { $0.studioSound == nil }
+            && sections.allSatisfy { $0.backing?.feel == nil && $0.backing?.strumHand == nil }
+    }
+}
+
+/// 58 · Ids of recorded studio sounds (`Track.studioSound`, e.g. "piano-v2", "steel-guitar").
+/// An id this build does not know is still valid: the track plays its `instrumentSample` (v1).
+public enum StudioSoundID {
+    public static func isValid(_ id: String) -> Bool {
+        (1...64).contains(id.utf8.count) && id.utf8.allSatisfy { byte in
+            (97...122).contains(byte) || (48...57).contains(byte) || byte == 45 || byte == 46 || byte == 95
+        }
+    }
+}

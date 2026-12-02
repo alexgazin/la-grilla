@@ -88,15 +88,25 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     /// The rhythm template last placed here (a `BeatPreset` id). Shown in the tables; playback
     /// uses the drum clips themselves.
     public var rhythm: String?
-    public init(texture: ChordTexture? = nil, bass: BassStyle? = nil, energy: SectionEnergy? = nil, rhythm: String? = nil) {
-        self.texture = texture; self.bass = bass; self.energy = energy; self.rhythm = rhythm
+    /// 58: this part's own feel; nil = the song's (`Project.resolvedFeel(for:)`).
+    public var feel: FeelLevel?
+    /// 58: the strumming hand of the strum texture; nil = normal.
+    public var strumHand: StrumHand?
+    public init(texture: ChordTexture? = nil, bass: BassStyle? = nil, energy: SectionEnergy? = nil, rhythm: String? = nil, feel: FeelLevel? = nil, strumHand: StrumHand? = nil) {
+        self.texture = texture; self.bass = bass; self.energy = energy; self.rhythm = rhythm; self.feel = feel; self.strumHand = strumHand
     }
     public var resolvedTexture: ChordTexture { texture ?? .sustain }
     public var resolvedEnergy: SectionEnergy { energy ?? .normal }
-    /// True when the section plays exactly as it did before build 56.
+    public var resolvedStrumHand: StrumHand { strumHand ?? .normal }
+    /// True when the section plays exactly as it did before build 56 (texture, bass and energy;
+    /// 58's feel and strum hand are not part of it yet).
     public var isClassic: Bool { resolvedTexture == .sustain && bass == nil && resolvedEnergy == .normal }
     /// Nil when nothing is chosen, so classic sections store nothing.
-    public var stored: SectionBacking? { texture == nil && bass == nil && energy == nil && rhythm == nil ? nil : self }
+    public var stored: SectionBacking? {
+        let chosen56 = texture != nil || bass != nil || energy != nil || rhythm != nil
+        let chosen58 = feel != nil || strumHand != nil
+        return chosen56 || chosen58 ? self : nil
+    }
 }
 
 // MARK: - Rendering

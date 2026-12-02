@@ -32,6 +32,8 @@ public enum ProjectMerge {
         result.master = pick(b.master, mine.master, theirs.master, twoWay, &report)
         result.masterFX = pick(b.masterFX, mine.masterFX, theirs.masterFX, twoWay, &report)
         result.masterEQ = pick(b.masterEQ, mine.masterEQ, theirs.masterEQ, twoWay, &report)
+        result.feel = pick(b.feel, mine.feel, theirs.feel, twoWay, &report)
+        result.studioMix = pick(b.studioMix, mine.studioMix, theirs.studioMix, twoWay, &report)
         result.sections = list(base.map(\.sections), mine.sections, theirs.sections, &report, combine: nil)
         // I47: both sides' notes are kept; the same note edited on both keeps the newer resolution.
         let mergedNotes = list(base?.notes ?? [], mine.notes ?? [], theirs.notes ?? [], &report, combine: nil)
@@ -58,6 +60,7 @@ public enum ProjectMerge {
             track.locked = pick(original.locked, m.locked, t.locked, two, &r)
             track.dynamics = pick(original.dynamics, m.dynamics, t.dynamics, two, &r)
             track.equalizer = pick(original.equalizer, m.equalizer, t.equalizer, two, &r)
+            track.studioSound = pick(original.studioSound, m.studioSound, t.studioSound, two, &r)
             if t.instrumentSample != original.instrumentSample || t.padSamples != original.padSamples || t.padEdits != original.padEdits { r.keptSounds += 1 }
             track.clips = list(o?.clips, m.clips, t.clips, &r, combine: nil).filter { $0.sourceAssetID.map(assets.contains) ?? true }
             return track

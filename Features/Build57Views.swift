@@ -307,7 +307,7 @@ struct StyleMemoryView: View {
             ForEach(StyleMemoryProfile.Category.allCases, id: \.self) { category in
                 let entries = (profile.weights[category] ?? [:]).sorted { $0.value > $1.value }
                 if !entries.isEmpty {
-                    SwiftUI.Section(LocalizedStringKey(category.title)) {
+                    SwiftUI.Section {
                         ForEach(entries, id: \.key) { entry in
                             HStack {
                                 Text(LocalizedStringKey(entry.key)).font(.subheadline)
@@ -316,6 +316,9 @@ struct StyleMemoryView: View {
                             }
                             .swipeActions { Button("Forget", role: .destructive) { StyleMemoryStore.shared.remove(category, entry.key); profile = StyleMemoryStore.shared.profile } }
                         }
+                    } header: {
+                        // 58: one identifier per category (`style.feel`, `style.texture`…) for UI tests.
+                        Text(LocalizedStringKey(category.title)).accessibilityIdentifier("style.\(category.rawValue)")
                     }
                 }
             }

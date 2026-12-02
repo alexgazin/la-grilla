@@ -30,7 +30,17 @@ public struct MusicCompilationCache:Sendable {
         /// (names, colours and lyrics do not).
         let sections:[SectionInput]
         /// 57: a handpan scale's notes (from the scale and key) shape the handpan ripple texture.
+        /// They cover `scale` and `keyRoot`: a new layout or key changes these pitches.
         let instrument:[Int]?
+        /// 58: the song's feel (parts' own feels are in `sections`), and the tempo while any feel is
+        /// set, since strum spreads are milliseconds turned into ticks.
+        let feel:FeelLevel?
+        let feelTempo:Double?
+
+        static func feelTempo(_ project:Project)->Double? {
+            let anyFeel=project.feel != nil || project.sections.contains { $0.backing?.feel != nil }
+            return anyFeel ? project.bpm:nil
+        }
 
         init(_ project:Project,range:Range<Int>){
             patterns=project.patterns
@@ -38,12 +48,14 @@ public struct MusicCompilationCache:Sendable {
             length=project.length;self.range=range
             bassOctave=project.bassOctave;bassGate=project.bassGate;sections=project.sections.map(SectionInput.init)
             instrument=project.instrumentPitches
+            feel=project.feel;feelTempo=Self.feelTempo(project)
         }
         func matches(_ project:Project,range:Range<Int>)->Bool {
             guard self.range==range,length==project.length,
                   bassOctave==project.bassOctave,bassGate==project.bassGate,sections.count==project.sections.count,
                   patterns==project.patterns,tracks.count==project.tracks.count,
                   instrument==project.instrumentPitches else{return false}
+            guard feel==project.feel,feelTempo==Self.feelTempo(project) else{return false}
             // Do not build a temporary [TrackInput] on every fader move. Exact
             // array equality keeps COW's fast path while detecting in-place
             // musical edits even when project UUID/revision did not change.

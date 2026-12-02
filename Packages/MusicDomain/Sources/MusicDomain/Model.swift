@@ -316,6 +316,10 @@ public struct Track: Codable, Equatable, Identifiable, Sendable {
     public var glide: Double?
     /// I37: recorded or drawn level and pan movement (one lane per parameter); nil = none.
     public var automation: [AutomationLane]?
+    /// 58: a recorded studio sound ("piano-v2", "steel-guitar") played instead of `instrumentSample`,
+    /// which keeps the v1 recording for older builds and for an id this build does not know.
+    /// A reference only: the recording is not copied into the project. Nil = as before.
+    public var studioSound: String?
     public init(role: TrackRole) { self.role = role }
     public func isPadMuted(_ pad: Int) -> Bool { mutedPads?.contains(pad) == true }
 }
@@ -377,6 +381,10 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     public var scale:PitchSet?
     /// 57: title ideas, description and hashtags written for sharing. Nil in older files.
     public var publishing:PublishingInfo?
+    /// 58: how freely the song is played (parts may have their own). Nil = on the grid, as before.
+    public var feel:FeelLevel?
+    /// 58: one room, glue and the limiter for the whole mix. Nil = off, as before.
+    public var studioMix:StudioMix?
     /// Legacy register for implicit root bass. To change it in an existing project,
     /// use MusicalEditing.setBassRegister: explicit rootBassPitch values are absolute
     /// and must be shifted atomically as well; raw field assignment does not do that.
@@ -424,6 +432,7 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
         for track in tracks{try track.dynamics?.validate();try track.synth?.validate();if track.synth != nil,track.role == .drums{throw MusicError.invalidProject}
             if let color=track.color,!(0..<5).contains(color){throw MusicError.invalidProject}
             if let glide=track.glide,!glide.isFinite || !(0...0.5).contains(glide) || track.role != .melody{throw MusicError.invalidProject}
+            if let sound=track.studioSound,!StudioSoundID.isValid(sound){throw MusicError.invalidProject}
             if let lanes=track.automation{guard !lanes.isEmpty,Set(lanes.map(\.parameter)).count==lanes.count else{throw MusicError.invalidProject};for lane in lanes{try lane.validate()}}
             if let muted=track.mutedPads,track.role != .drums || Set(muted).count != muted.count || !muted.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}}
         guard sections.allSatisfy({$0.color.map{(0...3).contains($0)} ?? true}),sections.allSatisfy({$0.filterSweep?.isValid ?? true}) else{throw MusicError.invalidProject}
