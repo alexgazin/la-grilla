@@ -49,13 +49,13 @@ int main() {
     assert(lg_render_load(nullptr, &untouched, 0) == 0 && untouched.blocks == 0 && lg_render_load(k, &load, 2) == 0);
 
     // The probe: exact signal, level and stamps (frame and host time of each probe's first sample).
-    assert(lg_probe_signal(LG_PROBE_CHIRP, Rate, nullptr, 0) == 1920 && lg_probe_signal(LG_PROBE_CLICK, Rate, nullptr, 0) == 49);
+    assert(lg_probe_signal(LG_PROBE_CHIRP, Rate, nullptr, 0) == 1920 && lg_probe_signal(LG_PROBE_CLICK, Rate, nullptr, 0) == 96);
     assert(lg_probe_signal(LG_PROBE_CHIRP, 44100, nullptr, 0) == 1764 && lg_probe_signal(2, Rate, nullptr, 0) == 0);
-    std::vector<float> chirp(1920), click(49);
+    std::vector<float> chirp(1920), click(96);
     assert(lg_probe_signal(LG_PROBE_CHIRP, Rate, chirp.data(), 1000) == 0);
-    assert(lg_probe_signal(LG_PROBE_CHIRP, Rate, chirp.data(), 1920) == 1920 && lg_probe_signal(LG_PROBE_CLICK, Rate, click.data(), 49) == 49);
+    assert(lg_probe_signal(LG_PROBE_CHIRP, Rate, chirp.data(), 1920) == 1920 && lg_probe_signal(LG_PROBE_CLICK, Rate, click.data(), 96) == 96);
     float chirpPeak = 0; for (float v : chirp) chirpPeak = std::max(chirpPeak, std::fabs(v));
-    assert(chirp[0] == 0 && chirpPeak <= 1 && chirpPeak > 0.99f && click[24] == 1 && click[0] == 0);
+    assert(chirp[0] == 0 && chirpPeak <= 1 && chirpPeak > 0.99f && click[48] == 1 && std::fabs(click[0]) < 1e-6f);
     // Zero crossings rise from about 200 Hz to about 8 kHz.
     int early = 0, late = 0; for (int i = 241; i < 480; i++) early += (chirp[size_t(i - 1)] < 0) != (chirp[size_t(i)] < 0); for (int i = 1681; i < 1920; i++) late += (chirp[size_t(i - 1)] < 0) != (chirp[size_t(i)] < 0);
     assert(early < 10 && late > 50);

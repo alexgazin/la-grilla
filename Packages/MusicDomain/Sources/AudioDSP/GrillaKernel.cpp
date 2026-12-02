@@ -12,6 +12,7 @@
 #include "AudioStrip.hpp"
 #include "SendDelay.hpp"
 #include "Vocoder.hpp"
+#include "LatencyProbe.hpp"
 #include "GrillaTake.h"
 // 60 · The live tune insert is group T's LiveTune.hpp. Until it is merged the lanes build without it:
 // lg_audio_tune then refuses an enabled tune and every lane stays untuned (bit-identical).
@@ -2869,27 +2870,13 @@ int lg_audio_vocoder(LGKernel *k,int lane,const LGVocoder *vocoder){
     return 1;
 }
 namespace {
-int probeLength(int kind,double rate){return kind==LG_PROBE_CHIRP?int(std::lround(0.04*rate)):std::max(3,int(std::lround(0.001*rate))|1);}
-void probeWrite(int kind,double rate,float *out,int frames){
-    if(kind==LG_PROBE_CHIRP){
-        const double seconds=double(frames)/rate,low=200,high=8000,k=std::log(high/low),edge=0.005*rate;
-        for(int i=0;i<frames;i++){
-            const double t=double(i)/rate,phase=2*Pi*low*seconds/k*(std::exp(t/seconds*k)-1);
-            double gain=1;
-            if(i<edge)gain=0.5-0.5*std::cos(Pi*i/edge);
-            else if(frames-1-i<edge)gain=0.5-0.5*std::cos(Pi*(frames-1-i)/edge);
-            out[i]=float(std::sin(phase)*gain);
-        }
-    }else for(int i=0;i<frames;i++){const double s=std::sin(Pi*i/(frames-1));out[i]=float(s*s);}
-}
+// The probe is defined once in LatencyProbe.hpp (group L) so the analysis matches exactly what plays.
+int probeLength(int kind,double rate){return grilla::latency::probeLength(kind,rate);}
+void probeWrite(int kind,double rate,float *out,int frames){for(int i=0;i<frames;i++)out[i]=float(grilla::latency::probeValue(kind,double(i)/rate,rate));}
 }
 int lg_probe_signal(int kind,double rate,float *out,int capacity){
-    if((kind!=LG_PROBE_CHIRP&&kind!=LG_PROBE_CLICK)||!std::isfinite(rate)||rate<8000||rate>192000)return 0;
-    const int frames=probeLength(kind,rate);
-    if(!out)return frames;
-    if(capacity<frames)return 0;
-    probeWrite(kind,rate,out,frames);
-    return frames;
+    if((kind!=LG_PROBE_CHIRP&&kind!=LG_PROBE_CLICK)||!std::isfinite(rate))return 0;
+    return grilla::latency::probeSignal(kind,rate,out,capacity);
 }
 int lg_latency_probe(LGKernel *k,int kind,float levelDB,int repeats,int intervalFrames){
     if(!k||(kind!=LG_PROBE_CHIRP&&kind!=LG_PROBE_CLICK)||!std::isfinite(levelDB)||levelDB<-60||levelDB>0||repeats<0||repeats>32)return 0;
