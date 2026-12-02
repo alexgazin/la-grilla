@@ -5,7 +5,12 @@ import MusicDomain
     @State private var session = Session()
     @AppStorage("studio.appearance") private var appearance=0
     @Environment(\.scenePhase) private var phase
-    init(){LaunchClock.mark();InterfacePreferences.prepareForTesting();StudioInstruments.register()}
+    init(){
+        LaunchClock.mark();InterfacePreferences.prepareForTesting();StudioInstruments.register()
+        // 59: the pack install task, the launch's pack source for the library (`InstrumentLibrary.makePacks`)
+        // and the launch check. BackgroundTasks needs it before launch ends; nothing under `--pack-source=none`.
+        PackManager.registerBackgroundTasks()
+    }
     var body: some Scene {WindowGroup {AppStartView(session:session).modifier(StudioDensityModifier()).modifier(StudioQATypeSize()).preferredColorScheme(appearance==1 ? .light:appearance==2 ? .dark:nil).tint(.mint).task {
         if ProcessInfo.processInfo.arguments.contains("--uitesting") && !ProcessInfo.processInfo.arguments.contains("--respect-appearance"){appearance=2}
         if let index=ProcessInfo.processInfo.arguments.firstIndex(of:"--appearance"),ProcessInfo.processInfo.arguments.count>index+1{appearance=ProcessInfo.processInfo.arguments[index+1]=="light" ? 1:2}
@@ -96,5 +101,8 @@ import MusicDomain
         if let raw, let reason=AVAudioSession.RouteChangeReason(rawValue:raw), reason == .oldDeviceUnavailable || reason == .newDeviceAvailable {session.interrupt(reason:"route reason=\(raw)")}
     }
     .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.mediaServicesWereResetNotification).receive(on:RunLoop.main)){_ in session.interrupt(reason:"media services reset")}
-    }}
+    }
+    // 59: the pack downloads' background URLSession woke the app; return once it delivered its events.
+    .backgroundTask(.urlSession(URLSessionPackSource.sessionIdentifier)){await PackManager.handleBackgroundURLSession()}
+    }
 }

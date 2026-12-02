@@ -28,6 +28,13 @@ import UIKit
     func download(_ packIDs: [String])
     /// Set by the library; called after any change of a pack's state, the installed set or the network.
     var onChange: (@MainActor () -> Void)? { get set }
+    /// Set by the library: before a pack's files are deleted, the open song moves to core banks.
+    var beforeRemoving: (@MainActor (String) async -> Void)? { get set }
+    /// The installed cache of a full instrument (pack id, `PackRef.file`), callable from the
+    /// loader's control threads; nil when the pack has no such cache.
+    var cacheLocator: @Sendable (String, String) -> URL? { get }
+    /// A cache that did not open: the pack is checked again (and marked damaged, so songs play core).
+    func reportUnreadable(packID: String)
 }
 
 // MARK: The bank cache
@@ -52,6 +59,7 @@ final class InstrumentBankCache: @unchecked Sendable {
     private var pins: [Pin: Set<String>] = [:]
     private var clock: UInt64 = 0
     private var installed = InstrumentAvailability.coreOnly
+    private var locator: (@Sendable (String, String) -> URL?)?
 
     /// The resident budget for this device.
     let budgetBytes = InstrumentMemory.budget(physicalMemory: ProcessInfo.processInfo.physicalMemory)
@@ -88,6 +96,22 @@ final class InstrumentBankCache: @unchecked Sendable {
     var availability: InstrumentAvailability {
         get { locked { installed } }
         set { locked { installed = newValue } }
+    }
+
+    /// Where the pack source keeps installed caches (group P's `PackManager.cacheLocator`); nil
+    /// without a source, and then no full instrument opens.
+    var cacheLocator: (@Sendable (String, String) -> URL?)? {
+        get { locked { locator } }
+        set { locked { locator = newValue } }
+    }
+
+    /// The installed cache of a full instrument: `PackRef.file` inside its installed pack.
+    func cacheURL(packID: String, file: String) -> URL? { cacheLocator?(packID, file) }
+
+    /// Drops every bank built from `packID`'s caches (its files are about to go).
+    func removeFull(packID: String) {
+        let ids = locked { entries.filter { $0.value.bank.tier == .full && InstrumentCatalog.entry($0.key)?.full?.packID == packID }.map(\.key) }
+        for id in ids { remove(id) }
     }
 
     /// How much of a bank of `bytes` fits after dropping unpinned banks: 0 the whole bank, 1 without
@@ -240,8 +264,18 @@ actor InstrumentLoader {
         source = newSource
         actions = newSource as? any InstrumentPackActions
         actions?.onChange = { [weak self] in self?.packsChanged() }
+        actions?.beforeRemoving = { [weak self] packID in await self?.beforeRemovingPack?(packID) }
+        InstrumentBankCache.shared.cacheLocator = actions?.cacheLocator
         watch()
         packsChanged()
+    }
+
+    /// The session moves the open song off a pack before its files go (`Session.movePackToCore`).
+    @ObservationIgnored var beforeRemovingPack: (@MainActor (String) async -> Void)?
+
+    /// A full pack's cache did not open on a control thread: the pack manager checks it again.
+    nonisolated static func reportUnreadable(packID: String) {
+        Task { @MainActor in shared.actions?.reportUnreadable(packID: packID) }
     }
 
     /// Follows an @Observable source's availability (no-op for a source that is not observable).
@@ -449,6 +483,35 @@ enum InstrumentNames {
     /// cache; the rest decode in the background (`prepareInstruments`) while the fallbacks play.
     func loadSongSamples(_ project: Project) async throws -> SampleLibrary {
         try await InstrumentLoading.$deferred.withValue(true) { try await store.loadSamples(for: project) }
+    }
+
+    /// 59 · Before a pack's files go (group P's `PackManager.beforeRemoving`): the open song's
+    /// instruments from that pack are rebuilt from their core banks and submitted (a pack-only one
+    /// falls back to its stand-in), then this waits, at most 5 s (about a bar), until the kernel
+    /// adopted them. Banks built from the pack leave the cache. A note still sounding keeps its
+    /// cache open, and POSIX keeps an unlinked file readable, so nothing breaks either way.
+    func movePackToCore(_ packID: String) async {
+        let cache = InstrumentBankCache.shared
+        cache.removeFull(packID: packID)
+        var availability = InstrumentLibrary.shared.availability
+        availability.installedPacks[packID] = nil
+        let ids = Set(project.tracks.compactMap(\.studioSound)).filter { id in InstrumentCatalog.entry(id)?.full?.packID == packID }
+        guard !ids.isEmpty else { return }
+        var dropped: Set<String> = []
+        for id in ids.sorted() {
+            if let loaded = try? await InstrumentLoader.shared.load(id, availability: availability), loaded.bank.tier != .full {
+                audio.samples.insertStudio(loaded.bank)
+            } else {
+                dropped.insert(id)
+            }
+        }
+        if !dropped.isEmpty { audio.samples.retainStudio(audio.samples.studioSounds.subtracting(dropped)) }
+        sync()
+        var waited = 0
+        while audio.pendingSnapshot, waited < 50 {
+            try? await Task.sleep(for: .milliseconds(100))
+            waited += 1
+        }
     }
 
     /// 59 · Packs changed (installed, removed, damaged): every bank of the open song whose tier

@@ -24,12 +24,14 @@ private struct AudioTrackLayout:Equatable {
 }
 final class KernelHandle: @unchecked Sendable {
     let pointer: OpaquePointer
+    /// 59: the stream engine started (`lg_stream_start`): full packs can play live.
+    let streams: Bool
     init(rate: Double) throws {
         guard let pointer=lg_create(rate) else {
             throw NSError(domain:"LaGrilla.Audio",code:2,userInfo:[NSLocalizedDescriptionKey:"Could not allocate the audio renderer."])
         }
         // 59: full packs stream from disk through the reader thread (export reads synchronously).
-        InstrumentKernel.startStreaming(pointer, live: true)
+        streams=InstrumentKernel.startStreaming(pointer, live: true)
         self.pointer=pointer
     }
     deinit { lg_destroy(pointer) }
@@ -327,6 +329,8 @@ private enum AudioRender {
             let output=try outputFormat(e)
             sampleRate=output.sampleRate
             let h=try KernelHandle(rate:sampleRate)
+            // 59: the resolver offers full packs only once the kernel streams from disk.
+            if h.streams{PackManager.shared.setStreaming(true)}
             // Preserve position only when creating a new kernel after an idle
             // reset. Recovery of an existing graph never resets/seeks it.
             lg_seek(h.pointer,Int32(max(0,tick).rounded(.down)))

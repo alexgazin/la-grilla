@@ -152,6 +152,8 @@ import Observation
         if runtimeTraceEnabled{audio.onRuntimeTrace={ [weak self] event in self?.runtimeTrace(event) }}
         // 59: a pack installed or removed moves the open song's instruments to their new tier at the next bar.
         InstrumentLibrary.shared.onPacksChanged={ [weak self] _ in self?.refreshInstrumentTiers() }
+        // 59: before a pack's files are deleted, the open song moves to its core banks.
+        InstrumentLibrary.shared.beforeRemovingPack={ [weak self] packID in await self?.movePackToCore(packID) }
     }
     func runtimeTrace(_ event:String){
         guard runtimeTraceEnabled else{return}

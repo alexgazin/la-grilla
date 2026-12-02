@@ -89,7 +89,7 @@ enum StudioInstruments {
         if let bank = cache.bank(id) { return LoadedInstrument(bank: bank, lite: false) }
         guard let entry = InstrumentCatalog.entry(id) else { throw Failure.unavailable }
         if let resolution = InstrumentResolver.resolve(id, availability: availability, memory: cache.memory),
-           resolution.tier == .full, let version = resolution.packVersion, let bank = fullBank(entry, version: version) {
+           resolution.tier == .full, let bank = fullBank(entry) {
             cache.insert(bank)
             return LoadedInstrument(bank: bank, lite: false)
         }
@@ -264,27 +264,20 @@ enum StudioInstruments {
 
     // MARK: Full packs
 
-    /// Where group P installs pack caches: Application Support/SoundPacks/<pack>/v<version>/.
-    static var packsRoot: URL? {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("SoundPacks", isDirectory: true)
-    }
-
-    /// An installed pack's instrument, opened by the kernel (resident heads, the rest streamed). Nil
-    /// when the cache is missing or damaged or the kernel cannot stream yet: the core version plays.
-    private static func fullBank(_ entry: InstrumentEntry, version: Int) -> PreparedStudioBank? {
-        guard let full = entry.full, let root = packsRoot else { return nil }
-        let url = root.appendingPathComponent(full.packID, isDirectory: true).appendingPathComponent("v\(version)", isDirectory: true)
-            .appendingPathComponent(full.file)
-        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        let flags = entry.isKit ? Int32(LG_V3_KIT) : 0
-        guard let pointer = lg_pack_load(url.path, flags) else { return nil }
-        let pads = entry.isKit ? (entry.kitPads ?? Set(0..<16)) : nil
-        guard let bank = PreparedStudioBank.adopting(pointer, id: entry.id, frameCount: Int(lg_sample_bytes(pointer) / 2), layerCount: full.layers,
-                                                     tier: .full, kitPads: pads) else {
-            lg_sample_release(pointer)
+    /// An installed pack's instrument, opened by the kernel (resident heads, the rest streamed):
+    /// group A's `PackCache.load` on the cache group P's manager locates
+    /// (`PackManager.cacheURL(packID:file:)`, through `InstrumentBankCache.cacheLocator`, which
+    /// follows the launch's layout, UI tests included). Nil when the pack has no such cache (it is
+    /// going away) or the cache does not open: the core version plays, and for a cache that does not
+    /// open the manager checks the pack again (it turns "damaged", with Repair).
+    private static func fullBank(_ entry: InstrumentEntry) -> PreparedStudioBank? {
+        guard let full = entry.full, let url = InstrumentBankCache.shared.cacheURL(packID: full.packID, file: full.file) else { return nil }
+        guard let bank = PackCache.load(url, id: entry.id, flags: entry.isKit ? .kit : []) else {
+            InstrumentLibrary.reportUnreadable(packID: full.packID)
             return nil
         }
-        return bank
+        let pads = entry.isKit ? (entry.kitPads ?? Set(0..<16)) : nil
+        return PreparedStudioBank.wrapping(bank, layerCount: full.layers, tier: .full, kitPads: pads)
     }
 
     // MARK: Preview clips

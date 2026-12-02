@@ -15,8 +15,9 @@ import UserNotifications
 /// The resolver (group C, `InstrumentAvailabilitySource`) and the instrument library (group D,
 /// `InstrumentPackActions`: `online`, `download`, `onChange`) read it; `InstrumentLibrary.makePacks`
 /// is registered by `registerBackgroundTasks()`. Changes also bump `availabilityRevision` and post
-/// `.packAvailabilityChanged`. D sets `streaming` once the kernel streams and `beforeRemoving` to
-/// move the open song to core banks before a pack's files go.
+/// `.packAvailabilityChanged`. `AudioController` sets `streaming` once the kernel streams; D's
+/// library sets `beforeRemoving` (the open song moves to core banks before a pack's files go) and
+/// opens full instruments through `cacheLocator`.
 @MainActor @Observable
 final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
     static let installTaskID = "com.alexgazin.LaGrilla.pack-install"
@@ -42,7 +43,7 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
     let fixture: PackFixtureScript?
     let layout: PackLayout?
     private let source: (any PackSource)?
-    private let installer: PackInstaller?
+    nonisolated private let installer: PackInstaller?
 
     private(set) var catalog: [SoundPack] = []
     private(set) var machine = PackMachine()
@@ -162,6 +163,13 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
     func cacheURL(packID: String, file: String) -> URL? {
         guard instrumentAvailability.installedPacks[packID] != nil else { return nil }
         return installer?.cacheURL(packID, file: file)
+    }
+
+    /// `cacheURL` for group D's loader on its control threads: the installer's record of the pack,
+    /// without the main actor (the resolver has already decided the pack plays).
+    nonisolated var cacheLocator: @Sendable (String, String) -> URL? {
+        let installer = installer
+        return { packID, file in installer?.cacheURL(packID, file: file) }
     }
 
     func download(packID: String) { userDownload(packID) }
@@ -632,10 +640,8 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
         let decoders: [PackCodec: any PackAudioDecoding] = [.aac: AudioToolboxPackDecoder(), .wav: WAVPackDecoder()]
         let lowStorage = fixture == .lowStorage
         let free: @Sendable () -> Int64? = { lowStorage ? 50_000_000 : PackManager.volumeFreeBytes() }
-        // Tests and fixtures use the kernel's writer (group A) when this build has it, else stand-in
-        // caches that never load as banks; the real transports always use the kernel.
-        let testCache: any PackCacheBackend
-        if KernelPackCache.isAvailable { testCache = KernelPackCache() } else { testCache = StandInPackCache() }
+        // Tests and fixtures use the kernel's writer (group A), as the real transports do.
+        let testCache: any PackCacheBackend = KernelPackCache()
         switch choice {
         case .none:
             return (nil, nil)
