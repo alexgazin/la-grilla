@@ -102,5 +102,546 @@
 			<string>%lld сомнительные ноты</string>
 		</dict>
 	</dict>
+	<!-- 59 · designer strings with counts -->
+	<key>%lld · %lld full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%lld · %#@full@</string>
+		<key>full</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld полная</string>
+			<key>few</key>
+			<string>%lld полных</string>
+			<key>many</key>
+			<string>%lld полных</string>
+			<key>other</key>
+			<string>%lld полных</string>
+		</dict>
+	</dict>
+	<key>%lld instruments · %lld full in the %@ pack</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@instruments@ · %#@full@ в паке «%@»</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld инструмент</string>
+			<key>few</key>
+			<string>%lld инструмента</string>
+			<key>many</key>
+			<string>%lld инструментов</string>
+			<key>other</key>
+			<string>%lld инструмента</string>
+		</dict>
+		<key>full</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld полный</string>
+			<key>few</key>
+			<string>%lld полных</string>
+			<key>many</key>
+			<string>%lld полных</string>
+			<key>other</key>
+			<string>%lld полных</string>
+		</dict>
+	</dict>
+	<key>Light: built in · %@ · %lld velocity layers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Лёгкая: встроена · %@ · %#@layers@</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld слой силы</string>
+			<key>few</key>
+			<string>%lld слоя силы</string>
+			<key>many</key>
+			<string>%lld слоёв силы</string>
+			<key>other</key>
+			<string>%lld слоя силы</string>
+		</dict>
+	</dict>
+	<key>%lld layers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@layers@</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld слой</string>
+			<key>few</key>
+			<string>%lld слоя</string>
+			<key>many</key>
+			<string>%lld слоёв</string>
+			<key>other</key>
+			<string>%lld слоя</string>
+		</dict>
+	</dict>
+	<key>Recording · %lld layers · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Запись · %#@layers@ · %@</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld слой</string>
+			<key>few</key>
+			<string>%lld слоя</string>
+			<key>many</key>
+			<string>%lld слоёв</string>
+			<key>other</key>
+			<string>%lld слоя</string>
+		</dict>
+	</dict>
+	<key>Full · %lld layers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Полная · %#@layers@</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld слой</string>
+			<key>few</key>
+			<string>%lld слоя</string>
+			<key>many</key>
+			<string>%lld слоёв</string>
+			<key>other</key>
+			<string>%lld слоя</string>
+		</dict>
+	</dict>
+	<key>%@ · %lld layers · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@ · %#@layers@ · %@</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld слой</string>
+			<key>few</key>
+			<string>%lld слоя</string>
+			<key>many</key>
+			<string>%lld слоёв</string>
+			<key>other</key>
+			<string>%lld слоя</string>
+		</dict>
+	</dict>
+	<key>%lld pads · %lld with your own samples</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@pads@ · %lld со своими сэмплами</string>
+		<key>pads</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld пэд</string>
+			<key>few</key>
+			<string>%lld пэда</string>
+			<key>many</key>
+			<string>%lld пэдов</string>
+			<key>other</key>
+			<string>%lld пэда</string>
+		</dict>
+	</dict>
+	<key>%lld pads keep your own samples.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@pads@</string>
+		<key>pads</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld пэд со своим сэмплом останется.</string>
+			<key>few</key>
+			<string>%lld пэда со своими сэмплами останутся.</string>
+			<key>many</key>
+			<string>%lld пэдов со своими сэмплами останутся.</string>
+			<key>other</key>
+			<string>%lld пэда со своими сэмплами останутся.</string>
+		</dict>
+	</dict>
+	<key>Download %lld packs · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Скачать %#@packs@ · %@</string>
+		<key>packs</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld пак</string>
+			<key>few</key>
+			<string>%lld пака</string>
+			<key>many</key>
+			<string>%lld паков</string>
+			<key>other</key>
+			<string>%lld пака</string>
+		</dict>
+	</dict>
+	<key>%lld instruments · version %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@instruments@ · версия %lld</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld инструмент</string>
+			<key>few</key>
+			<string>%lld инструмента</string>
+			<key>many</key>
+			<string>%lld инструментов</string>
+			<key>other</key>
+			<string>%lld инструмента</string>
+		</dict>
+	</dict>
+	<key>%lld notes × %lld layers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@notes@ × %#@layers@</string>
+		<key>notes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld нота</string>
+			<key>few</key>
+			<string>%lld ноты</string>
+			<key>many</key>
+			<string>%lld нот</string>
+			<key>other</key>
+			<string>%lld ноты</string>
+		</dict>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld слой</string>
+			<key>few</key>
+			<string>%lld слоя</string>
+			<key>many</key>
+			<string>%lld слоёв</string>
+			<key>other</key>
+			<string>%lld слоя</string>
+		</dict>
+	</dict>
+	<key>%lld instruments play their light versions. Full: %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@instruments@ %@.</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld инструмент играет лёгкую версию. Полная —</string>
+			<key>few</key>
+			<string>%lld инструмента играют лёгкие версии. Полные —</string>
+			<key>many</key>
+			<string>%lld инструментов играют лёгкие версии. Полные —</string>
+			<key>other</key>
+			<string>%lld инструмента играют лёгкие версии. Полные —</string>
+		</dict>
+	</dict>
+	<key>The light version plays: %lld velocity layers, a note every %@ semitones.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Играет лёгкая версия: %#@layers@, ноты через %@ полутона.</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld слой силы</string>
+			<key>few</key>
+			<string>%lld слоя силы</string>
+			<key>many</key>
+			<string>%lld слоёв силы</string>
+			<key>other</key>
+			<string>%lld слоя силы</string>
+		</dict>
+	</dict>
+	<key>Full: every note, %lld layers, release and the room, %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Полная: каждая нота, %#@layers@, отпускание и комната — %@.</string>
+		<key>layers</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld слой</string>
+			<key>few</key>
+			<string>%lld слоя</string>
+			<key>many</key>
+			<string>%lld слоёв</string>
+			<key>other</key>
+			<string>%lld слоя</string>
+		</dict>
+	</dict>
+	<key>%lld instruments will use their light versions: %@.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@instruments@ %@.</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld инструмент прозвучит в лёгкой версии:</string>
+			<key>few</key>
+			<string>%lld инструмента прозвучат в лёгкой версии:</string>
+			<key>many</key>
+			<string>%lld инструментов прозвучат в лёгкой версии:</string>
+			<key>other</key>
+			<string>%lld инструмента прозвучат в лёгкой версии:</string>
+		</dict>
+	</dict>
+	<key>%lld instruments aren't installed; similar built-in sounds play for now.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@instruments@</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Не установлен %lld инструмент — сейчас играет похожий встроенный звук.</string>
+			<key>few</key>
+			<string>Не установлено %lld инструмента — сейчас играют похожие встроенные звуки.</string>
+			<key>many</key>
+			<string>Не установлено %lld инструментов — сейчас играют похожие встроенные звуки.</string>
+			<key>other</key>
+			<string>Не установлено %lld инструмента — сейчас играют похожие встроенные звуки.</string>
+		</dict>
+	</dict>
+	<key>%lld notes are below the range of %@ (%@) and may sound unnatural.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@notes@ ниже диапазона: %@ — от %@. Это может звучать неестественно.</string>
+		<key>notes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld нота</string>
+			<key>few</key>
+			<string>%lld ноты</string>
+			<key>many</key>
+			<string>%lld нот</string>
+			<key>other</key>
+			<string>%lld ноты</string>
+		</dict>
+	</dict>
+	<key>%lld notes are above the range of %@ (%@) and may sound unnatural.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@notes@ выше диапазона: %@ — до %@. Это может звучать неестественно.</string>
+		<key>notes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld нота</string>
+			<key>few</key>
+			<string>%lld ноты</string>
+			<key>many</key>
+			<string>%lld нот</string>
+			<key>other</key>
+			<string>%lld ноты</string>
+		</dict>
+	</dict>
+	<key>%lld hits · kick %lld · snare %lld · hat %lld</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@hits@ · бочка %lld · малый %lld · хэт %lld</string>
+		<key>hits</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld удар</string>
+			<key>few</key>
+			<string>%lld удара</string>
+			<key>many</key>
+			<string>%lld ударов</string>
+			<key>other</key>
+			<string>%lld удара</string>
+		</dict>
+	</dict>
+	<key>%lld chords · %lld worth checking</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@chords@ · %lld стоит проверить</string>
+		<key>chords</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld аккорд</string>
+			<key>few</key>
+			<string>%lld аккорда</string>
+			<key>many</key>
+			<string>%lld аккордов</string>
+			<key>other</key>
+			<string>%lld аккорда</string>
+		</dict>
+	</dict>
+	<key>A lot of noise: %lld notes are unsure. Check them or record somewhere quieter.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Много шума: %#@notes@ под вопросом. Проверьте их или запишите в месте потише.</string>
+		<key>notes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld нота</string>
+			<key>few</key>
+			<string>%lld ноты</string>
+			<key>many</key>
+			<string>%lld нот</string>
+			<key>other</key>
+			<string>%lld ноты</string>
+		</dict>
+	</dict>
+	<key>Claude removed %lld stray notes, evened the rhythm of %lld and kept the vibrato.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Claude убрал %#@stray@, выровнял ритм %#@even@ и оставил вибрато.</string>
+		<key>stray</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld случайную ноту</string>
+			<key>few</key>
+			<string>%lld случайные ноты</string>
+			<key>many</key>
+			<string>%lld случайных нот</string>
+			<key>other</key>
+			<string>%lld случайной ноты</string>
+		</dict>
+		<key>even</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ноты</string>
+			<key>few</key>
+			<string>%lld нот</string>
+			<key>many</key>
+			<string>%lld нот</string>
+			<key>other</key>
+			<string>%lld ноты</string>
+		</dict>
+	</dict>
+	<key>%@, %lld instruments, %lld full</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%@, %#@instruments@, %#@full@</string>
+		<key>instruments</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld инструмент</string>
+			<key>few</key>
+			<string>%lld инструмента</string>
+			<key>many</key>
+			<string>%lld инструментов</string>
+			<key>other</key>
+			<string>%lld инструмента</string>
+		</dict>
+		<key>full</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld полный</string>
+			<key>few</key>
+			<string>%lld полных</string>
+			<key>many</key>
+			<string>%lld полных</string>
+			<key>other</key>
+			<string>%lld полных</string>
+		</dict>
+	</dict>
 </dict>
 </plist>
