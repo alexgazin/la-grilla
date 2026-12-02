@@ -913,7 +913,7 @@ import Observation
     @discardableResult func hit(_ pad:Int,touchTime:TimeInterval?=nil,velocity:Int?=nil)->Bool {
         guard !backgrounded,!performance.replaying,(0..<16).contains(pad),audio.isPrepared || ensureAudio() else{return false}
         let strength=min(127,max(1,velocity ?? 100))
-        guard audio.pad(pad,velocity:strength) else{return false}
+        guard audio.pad(pad,velocity:strength,touchTime:touchTime) else{return false}
         lastPadVelocity=strength
         acceptedPadHits+=1
         if tour != nil{tourEvent(.padHit)}
@@ -1530,6 +1530,12 @@ import Observation
     /// True while a take the song uses is not in the engine yet.
     var audioTakesMissing:Bool { (project.audioTracks ?? []).contains{$0.clips.contains{!audio.hasTake($0.assetID) && !unreadableTakes.contains($0.assetID)}} }
 
+    /// 60 · The vocal studio (group A): with `arm`, a new vocal track armed, the first chorus looped
+    /// and the teleprompter on ("Whole song" › "Sing", the first screen's "Sing"). Step 0: opens the
+    /// audio tracks sheet, which is where the studio lives until group A replaces it.
+    func openVocalStudio(arm:Bool) {
+        presentEditor(.audioTracks)
+    }
     @discardableResult func addAudioTrack() -> UUID? {
         var made:UUID?
         let name=String(format:NSLocalizedString("Audio %d",comment:"Audio track name"),(project.audioTracks?.count ?? 0)+1)

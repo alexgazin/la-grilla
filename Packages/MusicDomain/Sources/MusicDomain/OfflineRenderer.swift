@@ -46,7 +46,9 @@ public enum OfflineRenderer {
         try take.validate();return try await render(take.source,to:url,settings:settings,performance:take,samples:samples,progress:progress)
     }
     /// Compiles an immutable value snapshot; the live AVAudioEngine is never touched.
-    public static func render(_ project: Project, to url: URL, settings: WAVSettings = WAVSettings(), range requested: Range<Int>? = nil, isolatedTrack: UUID? = nil, performance:PerformanceTake?=nil, samples: SampleLibrary = SampleLibrary(), takes: AudioTakeLibrary = AudioTakeLibrary(), progress: @Sendable (Double) -> Void = { _ in }) async throws -> RenderReceipt {
+    /// 60: `takes` is any `AudioTakeSource` (decoded 54/59 takes in an `AudioTakeLibrary`, or 60 takes
+    /// read from disk), handed to `AudioTrackKernel.submit`.
+    public static func render(_ project: Project, to url: URL, settings: WAVSettings = WAVSettings(), range requested: Range<Int>? = nil, isolatedTrack: UUID? = nil, performance:PerformanceTake?=nil, samples: SampleLibrary = SampleLibrary(), takes: any AudioTakeSource = AudioTakeLibrary(), progress: @Sendable (Double) -> Void = { _ in }) async throws -> RenderReceipt {
         try Task.checkCancellation(); try project.validate(); try settings.validate()
         let range = requested ?? 0..<project.length
         guard range.lowerBound >= 0, range.upperBound <= project.length, !range.isEmpty else { throw ExportError.invalidRange }
@@ -56,6 +58,8 @@ public enum OfflineRenderer {
         defer { lg_destroy(kernel) }
         // 59: full packs stream synchronously here, byte-identical to live playback without underruns.
         InstrumentKernel.startStreaming(kernel, live: false)
+        // 60: so do build-60 takes (group K; the stub changes nothing).
+        AudioTrackKernel.startTakeStreaming(kernel, live: false)
         for (index,track) in project.tracks.enumerated(){_ = lg_preset_version(kernel,Int32(index),Int32(track.presetVersion))}
         let anySolo=project.tracks.contains(where: \.solo) || (project.audioTracks ?? []).contains(where: \.solo)
         let audible=Set(project.tracks.enumerated().filter { _,track in !track.mute && (!anySolo || track.solo) && (isolatedTrack == nil || track.id==isolatedTrack) }.map(\.offset))
@@ -74,7 +78,7 @@ public enum OfflineRenderer {
         guard submitted != 0 else { throw ExportError.renderUnavailable }
         let solo = project.tracks.contains(where: \.solo) || (project.audioTracks ?? []).contains(where: \.solo)
         // 54: recorded audio tracks play with the song (not in performance replays).
-        if performance == nil { guard AudioTakeLibrary.submit(project, range: range, kernel: kernel, takes: takes, isolated: isolatedTrack) else { throw ExportError.renderUnavailable } }
+        if performance == nil { guard AudioTrackKernel.submit(project, range: range, kernel: kernel, takes: takes, isolated: isolatedTrack, live: false) else { throw ExportError.renderUnavailable } }
         for (index, track) in project.tracks.enumerated() {
             let audible = !track.mute && (!solo || track.solo) && (isolatedTrack == nil || isolatedTrack == track.id)
             lg_mix(kernel, Int32(index), Float(track.gain), Float(track.pan), audible ? 1 : 0)
@@ -88,6 +92,8 @@ public enum OfflineRenderer {
         // 59: the instruments' expression and the notes' bends, exactly as live playback sends them
         // (a song without either sends count 0, which is bit-identical).
         guard project.applyExpression(to: kernel), project.applyNoteCurves(to: kernel, notes: compiled, revision: project.revision) else { throw ExportError.renderUnavailable }
+        // 60: the audio tracks' live tune and the chord masks it follows, as live playback sends them.
+        guard project.applyAudioTune(to: kernel, revision: project.revision) else { throw ExportError.renderUnavailable }
         project.applySynths(to: kernel)
         if isolatedTrack == nil { guard project.applyAutomation(to: kernel, rangeStart: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable } }
         var left = [Float](repeating: 0, count: 4096), right = left

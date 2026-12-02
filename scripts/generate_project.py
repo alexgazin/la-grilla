@@ -54,6 +54,12 @@ if all((ROOT/f'Resources/{lang}.lproj/Instruments.strings').exists() for lang in
  instrument_localized=[ref('Resources/'+lang+'.lproj/Instruments.strings','text.plist.strings') for lang in ['en','ru']]
  for f,lang in zip(instrument_localized,['en','ru']):objects[f]['name']=lang
  resource_refs.append(obj('instrument_strings','PBXVariantGroup',children=instrument_localized,name='Instruments.strings',sourceTree='<group>'))
+# 60: each build-60 feature has its own table (owned by one group), so Localizable.strings stays frozen.
+for table in ['Vocal','Latency','WholeSong','Players','Loops']:
+ if all((ROOT/f'Resources/{lang}.lproj/{table}.strings').exists() for lang in ['en','ru']):
+  table_localized=[ref('Resources/'+lang+f'.lproj/{table}.strings','text.plist.strings') for lang in ['en','ru']]
+  for f,lang in zip(table_localized,['en','ru']):objects[f]['name']=lang
+  resource_refs.append(obj(f'{table.lower()}_strings','PBXVariantGroup',children=table_localized,name=f'{table}.strings',sourceTree='<group>'))
 factory=ROOT/'Resources/FactoryInstruments'
 if factory.is_dir():resource_refs.append(ref(str(factory.relative_to(ROOT)),'folder'))
 # 59: the core instrument library (group B), a folder reference like FactoryInstruments.
@@ -62,6 +68,9 @@ if library.is_dir():resource_refs.append(ref(str(library.relative_to(ROOT)),'fol
 # 59: third-party notices shown in Settings › About (the Basic Pitch NOTICE), a folder reference.
 notices=ROOT/'Resources/Acknowledgements'
 if notices.is_dir():resource_refs.append(ref(str(notices.relative_to(ROOT)),'folder'))
+# 60: the note loops (group R's LoopForge output, CC0), a folder reference read as Loops/loops.json.
+loops=ROOT/'Resources/Loops'
+if loops.is_dir():resource_refs.append(ref(str(loops.relative_to(ROOT)),'folder'))
 launch=ROOT/'Resources/LaunchScreen.storyboard'
 if launch.exists():resource_refs.append(ref(str(launch.relative_to(ROOT)),'file.storyboard'))
 privacy=ROOT/'Resources/PrivacyInfo.xcprivacy'
@@ -83,7 +92,7 @@ productgroup=obj('products','PBXGroup',children=product_refs,name='Products',sou
 rootgroup=obj('rootgroup','PBXGroup',children=groups+[productgroup],sourceTree='<group>')
 app_id=ident('target:LaGrilla');test_id=ident('target:LaGrillaUITests');demo_id=ident('target:LaGrillaDemoTests')
 def phase(key,isa,files):return obj('phase:'+key,isa,buildActionMask=2147483647,files=files,runOnlyForDeploymentPostprocessing=0)
-appsettings=dict(base,PRODUCT_BUNDLE_IDENTIFIER='com.alexgazin.LaGrilla',PRODUCT_NAME='$(TARGET_NAME)',GENERATE_INFOPLIST_FILE='NO',INFOPLIST_FILE='App/Info.plist',MARKETING_VERSION='1.0.0',CURRENT_PROJECT_VERSION='59',ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon',INFOPLIST_KEY_CFBundleDisplayName='La Grilla',INFOPLIST_KEY_LSApplicationCategoryType='public.app-category.music',INFOPLIST_KEY_UIApplicationSceneManifest_Generation='YES',INFOPLIST_KEY_UISupportedInterfaceOrientations='UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight')
+appsettings=dict(base,PRODUCT_BUNDLE_IDENTIFIER='com.alexgazin.LaGrilla',PRODUCT_NAME='$(TARGET_NAME)',GENERATE_INFOPLIST_FILE='NO',INFOPLIST_FILE='App/Info.plist',MARKETING_VERSION='1.0.0',CURRENT_PROJECT_VERSION='60',ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon',INFOPLIST_KEY_CFBundleDisplayName='La Grilla',INFOPLIST_KEY_LSApplicationCategoryType='public.app-category.music',INFOPLIST_KEY_UIApplicationSceneManifest_Generation='YES',INFOPLIST_KEY_UISupportedInterfaceOrientations='UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight')
 if launch.exists():appsettings['INFOPLIST_KEY_UILaunchStoryboardName']='LaunchScreen'
 # 59: the pack server fills Info.plist GrillaPackBaseURL; the asset-pack switch is visible to code.
 appsettings.update(GRILLA_ASSET_PACKS='YES' if ASSET_PACKS else 'NO',GRILLA_PACK_BASE_URL=PACK_BASE_URL)

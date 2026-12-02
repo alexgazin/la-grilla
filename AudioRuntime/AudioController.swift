@@ -32,6 +32,8 @@ final class KernelHandle: @unchecked Sendable {
         }
         // 59: full packs stream from disk through the reader thread (export reads synchronously).
         streams=InstrumentKernel.startStreaming(pointer, live: true)
+        // 60: so do build-60 takes (group K; the step-0 stub changes nothing).
+        AudioTrackKernel.startTakeStreaming(pointer, live: true)
         self.pointer=pointer
     }
     deinit { lg_destroy(pointer) }
@@ -130,7 +132,7 @@ private enum AudioRender {
     /// per take so a sync never copies a recording again.
     @ObservationIgnored private(set) var takes = AudioTakeLibrary()
     @ObservationIgnored private var liveTakes:[UUID:OpaquePointer]=[:]
-    @ObservationIgnored private var submittedAudio:(kernel:OpaquePointer,clips:[AudioTrackEditing.KernelClip],lanes:[[Float]])?
+    @ObservationIgnored private var submittedAudio:(kernel:OpaquePointer,plan:AudioTrackKernel.Plan)?
     func insertTake(_ id:UUID,samples:[Float],rate:Double){
         takes.insert(id,samples:samples,rate:rate)
         if liveTakes[id]==nil,let buffer=samples.withUnsafeBufferPointer({lg_audio_create($0.baseAddress,Int32(clamping:$0.count),Int32(rate.rounded()))}){liveTakes[id]=buffer}
@@ -142,19 +144,14 @@ private enum AudioRender {
     }
     func hasTake(_ id:UUID)->Bool{liveTakes[id] != nil}
     /// Hands the audio clips to the kernel when they changed (missing takes wait for loading).
+    /// 60: `AudioTrackKernel` builds and sends the lanes (group V); this keeps the live cache.
     @discardableResult func submitAudio(_ p:Project)->Bool {
         guard let k=handle?.pointer else{return false}
-        let clips=AudioTrackEditing.kernelClips(p).filter{liveTakes[$0.assetID] != nil}
-        let lanes=(p.audioTracks ?? []).prefix(AudioTrackEditing.maximumTracks).map{track in
-            LGTrackMix(gainDB:Float(track.gain),pan:Float(track.pan),audible:AudioTrackEditing.audible(track,in:p) ? 1:0)}
-        let signature=lanes.map{[$0.gainDB,$0.pan,Float($0.audible)]}
-        if let last=submittedAudio,last.kernel==k,last.clips==clips,last.lanes==signature{return true}
-        let kernelClips=clips.map{LGAudioClip(lane:Int32($0.lane),startTick:$0.startTick,endTick:$0.endTick,offsetSeconds:$0.offset,gainDB:Float($0.gain),fadeInSeconds:Float($0.fadeIn),fadeOutSeconds:Float($0.fadeOut))}
-        let pointers:[OpaquePointer?]=clips.map{liveTakes[$0.assetID]}
-        let ok=kernelClips.withUnsafeBufferPointer{c in pointers.withUnsafeBufferPointer{b in lanes.withUnsafeBufferPointer{l in
-            lg_audio_submit(k,c.baseAddress,b.baseAddress,Int32(kernelClips.count),l.baseAddress,Int32(lanes.count))}}}
-        guard ok==1 else{return false}
-        submittedAudio=(k,clips,signature);return true
+        var plan=AudioTrackKernel.plan(p)
+        plan.clips=plan.clips.filter{liveTakes[$0.assetID] != nil}
+        if let last=submittedAudio,last.kernel==k,last.plan==plan{return true}
+        guard AudioTrackKernel.submit(plan,kernel:k,takes:liveTakes.mapValues{AudioKernelTake.buffer($0)}) else{return false}
+        submittedAudio=(k,plan);return true
     }
     func audioMeter(_ lane:Int)->Float{guard let k=handle?.pointer else{return 0};return lg_audio_meter(k,Int32(lane))}
 
@@ -313,7 +310,8 @@ private enum AudioRender {
             // These are preferences, not requirements. Use the negotiated
             // hardware format even when a route rejects the requested hints.
             preference("sample-rate"){try session.setPreferredSampleRate(48000)}
-            preference("io-buffer"){try session.setPreferredIOBufferDuration(0.0053)}
+            // 60: the low-latency mode (group L) chooses the buffer; 5.3 ms until it is on.
+            preference("io-buffer"){try session.setPreferredIOBufferDuration(LowLatencyMode.preferredBuffer)}
             stage="activate-playback"
             try session.setActive(true)
             let e=AVAudioEngine();pendingEngine=e
@@ -621,6 +619,8 @@ private enum AudioRender {
         p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k)
         // 59: the same expression and note bends the export sends (count 0 for a classic song).
         p.applyExpression(to: k); p.applyNoteCurves(to: k, notes: compiled, revision: next)
+        // 60: the audio tracks' live tune and its chord masks, staged with this revision (group V).
+        p.applyAudioTune(to: k, revision: next)
         lg_tail_on_end(k, !loop && p.hasComposedEnding == true ? 1 : 0)
         generation=next;sentRevisions[next]=p.revision;routing[next]=midiRouting(p)
         pruneRouting(k)
@@ -685,11 +685,23 @@ private enum AudioRender {
     }
     func stop() {if let k = handle?.pointer {lg_play(k,0)}; playing = false}
     func seek(_ tick: Int) {if let k = handle?.pointer {lg_seek(k,Int32(tick))}; self.tick = Double(tick)}
-    @discardableResult func pad(_ pad: Int, velocity: Int = 100)->Bool {
+    /// `touchTime` is the touch's `systemUptime` timestamp: with `LatencyLab.stampTouches` (the latency
+    /// lab's touch test, group L) the kernel stamps when the hit sounds; scheduling is the same.
+    @discardableResult func pad(_ pad: Int, velocity: Int = 100, touchTime: TimeInterval? = nil)->Bool {
         guard (0..<16).contains(pad),let k=handle?.pointer else{return false}
-        let accepted=lg_pad(k,Int32(pad),Int32(velocity)) != 0
+        let accepted:Bool
+        if let touchTime,touchTime.isFinite,touchTime>0,LatencyLab.stampTouches {
+            accepted=lg_pad_at(k,Int32(pad),Int32(velocity),Self.hostTime(uptime:touchTime)) != 0
+        } else {
+            accepted=lg_pad(k,Int32(pad),Int32(velocity)) != 0
+        }
         if !accepted{error=NSLocalizedString("A pad hit could not be queued. Try again.",comment:"Live drum input")}
         return accepted
+    }
+    /// 60: a `systemUptime` time (a touch's timestamp) in host-time ticks, the render callback's clock.
+    nonisolated static func hostTime(uptime:TimeInterval)->UInt64 {
+        var info=mach_timebase_info_data_t();mach_timebase_info(&info)
+        return UInt64(max(0,uptime)*1_000_000_000*Double(info.denom)/Double(info.numer))
     }
     func preview(_ chord: Chord) {if let k = handle?.pointer {for n in chord.notes {lg_preview(k,Int32(n))}}}
     func previewNote(_ pitch:Int,track:Int){

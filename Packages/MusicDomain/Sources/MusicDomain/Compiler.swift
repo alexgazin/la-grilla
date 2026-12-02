@@ -71,6 +71,9 @@ public enum Compiler {
                 }
             }
         }
+        // 60: session players (group R) play the parts that have them, before the drums are shaped;
+        // a song without players compiles exactly as before.
+        if project.sections.contains(where: { $0.backing?.players != nil }) { result = SessionPlayers.apply(result, project: project) }
         if shaped { result = BackingRender.shapeDrums(result, project: project) }
         // 57: fills, stops and crashes at the ends of parts.
         if project.sections.contains(where: { $0.transition != nil }) { result = TransitionRender.apply(result, project: project) }
@@ -131,6 +134,19 @@ public enum MIDIExtras {
     public static func noteChannels(_ project: Project, notes: [CompiledNote]) -> [Int: Int] {
         MIDIBendExport.noteChannels(project, notes: notes)
     }
+    /// 60 · Tracks a build-60 feature adds after the song's own (the sung line with its lyric events,
+    /// group H's `MIDISungLine`). Step 0: none, so every MIDI file stays byte-identical.
+    public static func extraTracks(_ project: Project, range: Range<Int>) -> [MIDIExtraTrack] { [] }
+}
+
+/// 60 · A whole track a build-60 feature adds to a MIDI export, after the song's tracks: its name, its
+/// channel and notes (ticks from the start of the exported range; a note's `lyric` becomes a lyric
+/// event, `track` is ignored).
+public struct MIDIExtraTrack: Equatable, Sendable {
+    public var name: String
+    public var channel: Int
+    public var notes: [CompiledNote]
+    public init(name: String, channel: Int, notes: [CompiledNote]) { self.name = name; self.channel = channel; self.notes = notes }
 }
 public enum MIDIExporter {
     private struct Event { var tick: Int; var priority: Int; var bytes: [UInt8] }
@@ -143,11 +159,13 @@ public enum MIDIExporter {
         let markers=(sectionMarkers+noteMarkers).sorted{$0.tick<$1.tick}
         let notes=Compiler.notes(project,range:range)
         // 59: program changes and bends of the song's instruments and sung notes (none for a classic song).
-        return try sequence(project,notes:notes,duration:range.count,markers:markers,extras:MIDIExtras.events(project,notes:notes,range:range),noteChannels:MIDIExtras.noteChannels(project,notes:notes))
+        // 60: tracks of build-60 features after the song's own (none for a classic song).
+        return try sequence(project,notes:notes,duration:range.count,markers:markers,extras:MIDIExtras.events(project,notes:notes,range:range),noteChannels:MIDIExtras.noteChannels(project,notes:notes),extraTracks:MIDIExtras.extraTracks(project,range:range))
     }
-    public static func sequence(_ project:Project,notes:[CompiledNote],duration:Int,markers:[MIDIMarker]=[],controls:[MIDIControl]=[],extras:[MIDIExtraEvent]=[],noteChannels:[Int:Int]=[:])throws->Data {
+    public static func sequence(_ project:Project,notes:[CompiledNote],duration:Int,markers:[MIDIMarker]=[],controls:[MIDIControl]=[],extras:[MIDIExtraEvent]=[],noteChannels:[Int:Int]=[:],extraTracks:[MIDIExtraTrack]=[])throws->Data {
         try project.validate()
-        guard (1...songTickLimit).contains(duration),notes.count<=200_000,markers.count<=16384,controls.count<=150_000,extras.count<=200_000 else{throw MusicError.limit}
+        guard (1...songTickLimit).contains(duration),notes.count<=200_000,markers.count<=16384,controls.count<=150_000,extras.count<=200_000,extraTracks.count<=8 else{throw MusicError.limit}
+        guard extraTracks.allSatisfy({track in (0...15).contains(track.channel) && track.name.utf8.count<=512 && track.notes.count<=200_000 && track.notes.allSatisfy{$0.tick>=0 && $0.tick<duration && $0.duration>0 && $0.duration<=duration-$0.tick && (0...127).contains($0.pitch) && (1...127).contains($0.velocity)}})else{throw MusicError.invalidProject}
         guard extras.allSatisfy({$0.isValid && (0...duration).contains($0.tick) && project.tracks.indices.contains($0.track)}),noteChannels.allSatisfy({notes.indices.contains($0.key) && (0...15).contains($0.value)})else{throw MusicError.invalidProject}
         guard notes.allSatisfy({$0.tick>=0 && $0.tick<duration && $0.duration>0 && $0.duration<=duration-$0.tick && (0...127).contains($0.pitch) && (1...127).contains($0.velocity) && project.tracks.indices.contains($0.track)}),markers.allSatisfy({(0...duration).contains($0.tick) && $0.text.utf8.count<=512}),controls.allSatisfy({(0...duration).contains($0.tick) && project.tracks.indices.contains($0.track) && (0...127).contains($0.number) && (0...127).contains($0.value)})else{throw MusicError.invalidProject}
         let tempo = Int((60_000_000 / project.bpm).rounded())
@@ -158,7 +176,7 @@ public enum MIDIExporter {
         let fifths = project.minor ? minorFifths[project.keyRoot] : majorFifths[project.keyRoot]
         var conductor = [Event(tick: 0, priority: 0, bytes: meta(3, Array(project.name.utf8))), Event(tick: 0, priority: 1, bytes: meta(0x51, [UInt8((tempo>>16)&255),UInt8((tempo>>8)&255),UInt8(tempo&255)])), Event(tick: 0, priority: 2, bytes: meta(0x58,[4,2,24,8])), Event(tick: 0, priority: 3, bytes: meta(0x59,[UInt8(bitPattern: Int8(fifths)),project.minor ? 1 : 0]))]
         for marker in markers {conductor.append(Event(tick:marker.tick,priority:4,bytes:meta(6,Array(marker.text.utf8))))}
-        var result = Data(Array("MThd".utf8) + be(6,4) + be(1,2) + be(project.tracks.count+1,2) + be(ppq,2))
+        var result = Data(Array("MThd".utf8) + be(6,4) + be(1,2) + be(project.tracks.count+1+extraTracks.count,2) + be(ppq,2))
         func chunk(_ events: [Event]) -> Data {
             var bytes: [UInt8] = []; var previous = 0
             for e in events.sorted(by: { $0.tick == $1.tick ? $0.priority < $1.priority : $0.tick < $1.tick }) { bytes += vlq(e.tick - previous) + e.bytes; previous = e.tick }
@@ -178,6 +196,15 @@ public enum MIDIExporter {
                 if let lyric = n.lyric, !lyric.isEmpty { events.append(Event(tick: n.tick, priority: 1, bytes: meta(5, Array(lyric.utf8.prefix(64))))) }
                 events.append(Event(tick: n.tick, priority: 2, bytes: [UInt8(0x90|noteChannel),UInt8(n.pitch),UInt8(n.velocity)]))
                 events.append(Event(tick: n.tick+n.duration, priority: 0, bytes: [UInt8(0x80|noteChannel),UInt8(n.pitch),0]))
+            }
+            result.append(chunk(events))
+        }
+        for track in extraTracks {
+            var events = [Event(tick: 0, priority: -1, bytes: meta(3,Array(track.name.utf8)))]
+            for n in track.notes {
+                if let lyric = n.lyric, !lyric.isEmpty { events.append(Event(tick: n.tick, priority: 1, bytes: meta(5, Array(lyric.utf8.prefix(64))))) }
+                events.append(Event(tick: n.tick, priority: 2, bytes: [UInt8(0x90|track.channel),UInt8(n.pitch),UInt8(n.velocity)]))
+                events.append(Event(tick: n.tick+n.duration, priority: 0, bytes: [UInt8(0x80|track.channel),UInt8(n.pitch),0]))
             }
             result.append(chunk(events))
         }
