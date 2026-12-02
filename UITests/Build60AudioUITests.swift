@@ -184,7 +184,7 @@ final class Build60AudioUITests: XCTestCase {
         let strip = any(app, "mixer.audio.0")
         XCTAssertTrue(strip.waitForExistence(timeout: 10), "The audio track has a strip")
         let mute = any(app, "mixer.audio-mute.0")
-        for _ in 0..<6 where !mute.isHittable { app.scrollViews.element(boundBy: 0).swipeLeft() }
+        for _ in 0..<6 where !mute.isHittable { any(app, "mixer.solo.0").swipeLeft() }
         mute.tap()
         XCTAssertTrue(eventually { (mute.value as? String) == "On" })
         app.buttons["Grid"].firstMatch.tap()

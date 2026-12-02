@@ -56,8 +56,8 @@ enum CompEditing {
     @discardableResult static func purge(group id: UUID, track trackID: UUID, in project: inout Project) -> Int {
         guard let t = project.audioTracks?.firstIndex(where: { $0.id == trackID }),
               let g = project.audioTracks![t].takeGroups?.firstIndex(where: { $0.id == id }) else { return 0 }
-        let unused = Set(unused(project.audioTracks![t].takeGroups![g]).map(\.id))
-        project.audioTracks![t].takeGroups![g].takes.removeAll { unused.contains($0.id) }
+        let dropped = Set(unused(project.audioTracks![t].takeGroups![g]).map(\.id))
+        project.audioTracks![t].takeGroups![g].takes.removeAll { dropped.contains($0.id) }
         var used = Set<UUID>()
         for track in project.audioTracks ?? [] {
             used.formUnion(track.clips.map(\.assetID))
