@@ -63,7 +63,7 @@ struct Analysis {
 
 static Analysis analyze(const Clip &c, int mode, const std::vector<float> &bounds = {}) {
     Analysis r;
-    LGVoiceAnalyzer *a = lg_voice_create(c.spec.sampleRate, mode, int(std::ceil(c.spec.seconds)) + 1);
+    LGVoiceAnalyzer *a = lg_voice_create(c.spec.sampleRate, mode, std::min(int(LG_VOICE_MAX_SECONDS), int(std::ceil(c.spec.seconds)) + 1));
     for (size_t i = 0; i < c.audio.size(); i += 1024) lg_voice_push(a, c.audio.data() + i, int(std::min<size_t>(1024, c.audio.size() - i)));
     lg_voice_finish(a);
     r.frames.resize(static_cast<size_t>(lg_voice_frames(a, nullptr, 0)));
@@ -410,6 +410,114 @@ int main() {
             metric("poly.basic_pitch_note_f1", basic.f1(), ">=", 0.80);
             CHECK(basic.f1() >= 0.80, "Basic Pitch poly note F1 %.4f", basic.f1());
         }
+    }
+
+    // 60 · A 600 s take (group T): a 10-minute corpus melody (16 kHz to keep the test light) is
+    // transcribed as well as the 20 s clips over its whole length.
+    {
+        Clip c = render(LG_CORPUS_SUNG, 600, 16000, 600);
+        Analysis a = analyze(c, LG_VOICE_MELODY);
+        std::vector<LGCorpusEvent> est = asEvents(a.notes);
+        LGCorpusScore score = lg_corpus_note_score(c.truth.data(), int(c.truth.size()), est.data(), int(est.size()), 0.05f, 50, 0);
+        std::vector<float> f0(a.frames.size());
+        for (size_t i = 0; i < f0.size(); ++i) f0[i] = a.frames[i].f0;
+        LGCorpusPitchScore ps = lg_corpus_pitch_score(c.f0.data(), f0.data(), int(std::min(f0.size(), c.f0.size())), 50);
+        metric("long_take_600s.note_f1", score.f1, ">=", 0.95);
+        metric("long_take_600s.raw_pitch_accuracy", ps.rawPitchAccuracy, ">=", 0.95);
+        CHECK(a.frames.size() == 60000 && score.f1 >= 0.95 && ps.rawPitchAccuracy >= 0.95, "600 s take: %zu frames, note F1 %.3f, RPA %.3f", a.frames.size(),
+              score.f1, ps.rawPitchAccuracy);
+        std::printf("voice_accuracy: 600 s take: %d notes, F1 %.3f, raw pitch accuracy %.3f, %zu frames\n", score.reference, score.f1, ps.rawPitchAccuracy, a.frames.size());
+    }
+
+    // 60 · The tune, harmony, formant and latency corpora (group T).
+    {
+        LGCorpusSpec spec{};
+        spec.kind = LG_CORPUS_SUNG; spec.seed = 12; spec.sampleRate = 48000; spec.seconds = 10; spec.voice = 1;
+        std::vector<float> plain(static_cast<size_t>(lg_corpus_length(&spec))), same(plain.size()), detuned(plain.size());
+        int count = 0, notes = 0;
+        lg_corpus_render(&spec, plain.data(), int(plain.size()), nullptr, 0, &count, nullptr, 0);
+        std::vector<LGCorpusEvent> truth(static_cast<size_t>(count));
+        lg_corpus_render(&spec, plain.data(), int(plain.size()), truth.data(), count, &count, nullptr, 0);
+        LGCorpusDetune zero{0, 0, 1, 1}, wide{10, 45, 3, 1};
+        std::vector<LGCorpusTunedNote> tuned(256);
+        int32_t mask = 0;
+        lg_corpus_render_detuned(&spec, &zero, same.data(), int(same.size()), tuned.data(), 256, &notes, &mask, nullptr, 0);
+        CHECK(same == plain && notes == count, "no detune = the plain clip");
+        lg_corpus_render_detuned(&spec, &wide, detuned.data(), int(detuned.size()), tuned.data(), 256, &notes, &mask, nullptr, 0);
+        bool inRange = notes == count, inMask = __builtin_popcount(unsigned(mask)) == 7;
+        for (int i = 0; i < notes; ++i) {
+            double cents = std::fabs(tuned[size_t(i)].sung - tuned[size_t(i)].intended) * 100;
+            inRange = inRange && cents >= 9.99 && cents <= 45.01 && tuned[size_t(i)].intended == truth[size_t(i)].pitch;
+            inMask = inMask && ((mask >> (int(std::lround(tuned[size_t(i)].intended)) % 12)) & 1);
+        }
+        CHECK(inRange && inMask && detuned != plain, "detuned notes within 10-45 cents, intended pitches in the 7-note scale mask");
+        std::vector<LGCorpusEvent> third(256), octave(256);
+        int t = lg_corpus_harmony(&spec, LG_CORPUS_THIRD_ABOVE, third.data(), 256), o = lg_corpus_harmony(&spec, LG_CORPUS_OCTAVE_BELOW, octave.data(), 256);
+        bool thirds = t == count && o == count && lg_corpus_harmony(&spec, 9, third.data(), 256) == 0;
+        for (int i = 0; i < t; ++i) {
+            int d = int(std::lround(third[size_t(i)].pitch - truth[size_t(i)].pitch));
+            thirds = thirds && (d == 3 || d == 4) && ((mask >> (int(third[size_t(i)].pitch) % 12)) & 1) && octave[size_t(i)].pitch == truth[size_t(i)].pitch - 12;
+        }
+        lg_corpus_harmony(&spec, LG_CORPUS_THIRD_ABOVE, third.data(), 256);
+        CHECK(thirds, "harmony truths: thirds of 3 or 4 semitones in the scale, octaves 12 below");
+        // Vowels: the truth carries the SUNG formants of /a/ /i/ /u/ (x 1.15 for the high voice).
+        LGCorpusVowelSpec vs{48000, 1, 3, 0.6f, 0, 0};
+        const int32_t vowels[3] = {0, 2, 4};
+        const float pitches[3] = {60, 62, 64};
+        std::vector<float> va(static_cast<size_t>(lg_corpus_vowels_length(&vs, 3)));
+        std::vector<float> vt(400);
+        CHECK(lg_corpus_vowels(&vs, vowels, pitches, 3, va.data(), int(va.size()), vt.data(), 200) == int(va.size()), "vowels render");
+        CHECK(std::fabs(vt[2 * 40] - 730 * 1.15f) < 0.5f && std::fabs(vt[2 * 40 + 1] - 1090 * 1.15f) < 0.5f && std::fabs(vt[2 * 120] - 270 * 1.15f) < 0.5f &&
+              vt[2 * 10] == 0, "vowel truth F1/F2");
+        // Acoustic loop: a 1 kHz tone comes back delayMs later (fractional) and the delay grows by the
+        // drift; measured by the tone's phase over 0.5 s windows at 1 s and 11 s.
+        std::vector<float> sine(48000 * 12), back(sine.size());
+        const double w = 2 * M_PI * 1000.0 / 48000;
+        for (size_t i = 0; i < sine.size(); ++i) sine[i] = float(0.5 * std::sin(w * double(i)));
+        LGCorpusLoopSpec loop{48000, 12.7f, 50.0f, 0, 0, 0, 0, 0, 0, 7};
+        lg_corpus_acoustic_loop(&loop, sine.data(), int(sine.size()), back.data());
+        auto delayAt = [&](double seconds, double expected) {
+            double si = 0, co = 0;
+            for (size_t i = size_t((seconds - 0.25) * 48000); i < size_t((seconds + 0.25) * 48000); ++i) { si += back[i] * std::sin(w * double(i)); co += back[i] * std::cos(w * double(i)); }
+            double phase = std::atan2(-co, si), d = phase / w;  // delay modulo one period (48 frames)
+            return d + 48.0 * std::round((expected - d) / 48.0);
+        };
+        const double expected1 = 12.7e-3 * 48000 + 50e-6 * 48000 * 1.0, expected2 = 12.7e-3 * 48000 + 50e-6 * 48000 * 11.0;
+        const double first = delayAt(1.0, expected1), second = delayAt(11.0, expected2);
+        CHECK(std::fabs(first - expected1) < 0.01 && std::fabs(second - expected2) < 0.01, "loop delay %.4f and %.4f frames (expected %.4f and %.4f)", first, second,
+              expected1, expected2);
+        loop.invert = 1;
+        std::vector<float> inverted(sine.size());
+        lg_corpus_acoustic_loop(&loop, sine.data(), int(sine.size()), inverted.data());
+        CHECK(std::fabs(inverted[48000] + back[48000]) < 1e-6f && std::fabs(back[48000]) > 0.01f, "polarity inversion");
+        // Noise at 20 dB SNR under a tone: the noise power is 20 dB under the tone's.
+        std::vector<float> tone(48000 * 4), noisy(tone.size()), quiet(tone.size());
+        for (size_t i = 0; i < tone.size(); ++i) tone[i] = float(0.3 * std::sin(2 * M_PI * 1000.0 * double(i) / 48000));
+        LGCorpusLoopSpec n20{48000, 3.1f, 0, 300, 8000, 0.3f, -6, 20, 0, 9}, n0 = n20;
+        n0.snrDB = 0;
+        lg_corpus_acoustic_loop(&n20, tone.data(), int(tone.size()), noisy.data());
+        lg_corpus_acoustic_loop(&n0, tone.data(), int(tone.size()), quiet.data());
+        double ps2 = 0, pn = 0;
+        for (size_t i = 48000; i < tone.size(); ++i) { ps2 += double(quiet[i]) * quiet[i]; pn += double(noisy[i] - quiet[i]) * (noisy[i] - quiet[i]); }
+        const double snr = 10 * std::log10(ps2 / pn);
+        CHECK(std::fabs(snr - 20) < 1.0, "loop noise at %.2f dB SNR (20)", snr);
+        // Tap pairs: a finger transient, then the pad 18-40 ms later plus the acoustic delay.
+        LGCorpusTapSpec taps{48000, 16, 0.6f, -30, -12, 18, 40, 5};
+        LGCorpusLoopSpec room{48000, 2.0f, 0, 300, 8000, 0.3f, 0, 0, 0, 11};
+        std::vector<float> rec(static_cast<size_t>(lg_corpus_taps_length(&taps))), contact(16), sound(16);
+        CHECK(lg_corpus_taps(&taps, &room, rec.data(), int(rec.size()), contact.data(), sound.data()) == int(rec.size()), "taps render");
+        bool gaps = true;
+        for (int i = 0; i < 16; ++i) {
+            double gap = (sound[size_t(i)] - contact[size_t(i)]) * 1000 - 2.0;
+            gaps = gaps && gap >= 18 && gap <= 40;
+            float atContact = 0, before = 0;
+            for (int k = 0; k < 48; ++k) atContact = std::max(atContact, std::fabs(rec[size_t(contact[size_t(i)] * 48000) + size_t(k)]));
+            for (int k = 1; k <= 48; ++k) before = std::max(before, std::fabs(rec[size_t(contact[size_t(i)] * 48000) - size_t(k)]));
+            gaps = gaps && atContact > 0.02f && before < 0.005f;
+        }
+        CHECK(gaps, "tap pairs: contacts heard, gaps of 18-40 ms plus the acoustic delay");
+        std::printf("voice_accuracy: tune corpora: detune 10-45 cents in the scale mask, harmony truths, vowel formants, loop delay %.3f frames at 1 s (%.3f at 11 s with 50 ppm), %.1f dB SNR, 16 tap pairs\n",
+                    first, second, snr);
     }
 
     // Speed: a 120 s melody take at 48 kHz (CPU time, analysis only).

@@ -166,7 +166,8 @@ struct Build60ContractTests {
         defer { lg_destroy(kernel) }
         #expect(song.applyAudioTune(to: kernel, revision: 1))
         #expect(!AudioTrackKernel.startTakeStreaming(kernel, live: false), "No take streams before group K")
-        #expect(lg_tune_available(Int32(LG_TUNE_PSOLA)) == 0 && lg_tune_available(Int32(LG_TUNE_WORLD)) == 0)
+        // Group T: PSOLA renders; WORLD stays off (it missed its build-60 gate, tune_render_test).
+        #expect(lg_tune_available(Int32(LG_TUNE_PSOLA)) == 1 && lg_tune_available(Int32(LG_TUNE_WORLD)) == 0)
         #expect(lg_tune_latency(kernel, 0) == 0 && lg_low_latency(kernel, 1) == 0)
         // A MIDI file grows by the extra tracks a feature adds, and only then.
         let notes = Compiler.notes(song)

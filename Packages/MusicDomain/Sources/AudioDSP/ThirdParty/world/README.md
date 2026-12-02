@@ -4,6 +4,13 @@ WORLD, the speech analysis and synthesis system by Masanori Morise, used in buil
 "studio quality" pitch and formant renderer (CheapTrick, D4C and Synthesis fed with our own pYIN f0).
 It sits behind the day-5 gate of `docs/plan/BUILD60_ARCHITECT.md` §A2.1; group T owns this folder.
 
+**Build 60 gate: missed.** It compiles under `-Wall -Wextra -Werror` and renders a 3-minute take in
+about 8–9 s of CPU on the Linux box (D4C runs on a 16 kHz copy; 16 s at 48 kHz), but its formant
+error at +7 semitones reads 6.03 % against the 6 % limit (F1 alone 8.4 %). So
+`lg_tune_available(LG_TUNE_WORLD)` is 0 (`kWorldPassedGate` in `TuneRender.cpp`) and TD-PSOLA renders
+every edit; `Tests/tune_render_test.cpp` keeps measuring WORLD on every run, so a later build can
+switch it on when it passes.
+
 - Source: <https://github.com/mmorise/World>
 - Pinned commit: `c794856b537758a3d300757db2e5e31685a822c2` (9 October 2026, "Update README.md")
 - Licence: modified BSD, `LICENSE.txt` (copyright 2010 M. Morise). The notice ships in the app:

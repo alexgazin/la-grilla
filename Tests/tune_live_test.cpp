@@ -9,6 +9,7 @@
 #include "LiveTune.hpp"
 #include "GrillaVoice.h"
 #include "GrillaVoiceCorpus.h"
+#include "GrillaTune.h"
 
 #include <algorithm>
 #include <atomic>
@@ -357,6 +358,41 @@ int main() {
         }
         CHECK(worst <= 6.0, "seam burst %.2f dB (≤ +6)", worst);
         std::printf("tune_live: worst 5 ms high-band burst against the dry voice %+.2f dB\n", worst);
+    }
+
+    // --- Formant shift: +3 semitones moves F1/F2 by about x1.19 and leaves the pitch --------------
+    {
+        const int32_t vowels[6] = {0, 2, 4, 0, 2, 4};
+        const float pitches[6] = {48, 50, 52, 53, 55, 57};
+        LGCorpusVowelSpec vs{int(kRate), 0, 7, 1.2f, 0, 0};
+        std::vector<float> x(size_t(lg_corpus_vowels_length(&vs, 6)));
+        const int frames = int(std::ceil(double(x.size()) / kRate / 0.01));
+        std::vector<float> truth(size_t(frames) * 2);
+        lg_corpus_vowels(&vs, vowels, pitches, 6, x.data(), int(x.size()), truth.data(), frames);
+        std::vector<float> y = tune(x, params(70, 0, 0, 0xFFF, 3.0f));
+        const int L = lgtune::latencyFrames(kRate, 70);
+        std::vector<float> aligned(y.begin() + L, y.end());
+        auto formants = [](const std::vector<float> &v) {
+            std::vector<float> f(size_t(lg_formants(v.data(), int(v.size()), kRate, nullptr, 0)) * 2);
+            lg_formants(v.data(), int(v.size()), kRate, f.data(), int(f.size() / 2));
+            return f;
+        };
+        std::vector<float> fx = formants(x), fy = formants(aligned);
+        std::vector<double> moves;
+        for (int k = 0; k < frames && 2 * k + 1 < int(std::min(fx.size(), fy.size())); ++k)
+            if (truth[size_t(2 * k)] > 0 && fx[size_t(2 * k)] > 0 && fy[size_t(2 * k)] > 0)
+                moves.push_back(0.5 * (fy[size_t(2 * k)] / fx[size_t(2 * k)] + fy[size_t(2 * k + 1)] / fx[size_t(2 * k + 1)]));
+        std::vector<double> pitchErr;
+        auto fo = analyze(aligned);
+        for (int i = 0; i < 6; ++i) {
+            double on = 0.2 + i * 1.4;
+            for (int k = int((on + 0.1) / 0.01); k < int((on + 1.1) / 0.01) && k < int(fo.size()); ++k)
+                if (fo[size_t(k)].f0 > 0) pitchErr.push_back(std::fabs(midiOf(fo[size_t(k)].f0) - pitches[i]) * 100);
+        }
+        const double move = percentile(moves, 0.5), expected = std::pow(2.0, 3.0 / 12.0);
+        CHECK(std::fabs(move / expected - 1) <= 0.06 && percentile(pitchErr, 0.5) <= 5, "live formant +3 st: F1/F2 x%.3f (expected x%.3f), pitch median %.2f cents",
+              move, expected, percentile(pitchErr, 0.5));
+        std::printf("tune_live: formant +3 st moves F1/F2 by x%.3f (expected x%.3f); pitch stays (median %.2f cents)\n", move, expected, percentile(pitchErr, 0.5));
     }
 
     // --- CPU, allocations, block-size independence, stereo ------------------------------------
