@@ -478,7 +478,7 @@ enum LuzGlass {
     static let gap: CGFloat = 10
     /// The tab capsule: concentric with the display corners, never tighter than the old dock.
     static var dock: ConcentricRectangle {
-        ConcentricRectangle(corners: .concentric(minimum: StudioMetrics.navigationRadius), isUniform: true)
+        ConcentricRectangle(corners: .concentric(minimum: .fixed(StudioMetrics.navigationRadius)), isUniform: true)
     }
 }
 
