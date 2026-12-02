@@ -114,6 +114,8 @@ final class InterfaceWaveUITests: XCTestCase {
             XCTAssertGreaterThan(element.frame.midY, middle, "\(element.label) sits in the bottom half")
         }
         XCTAssertTrue(app.otherElements["studio.one-hand-bar"].exists || app.descendants(matching: .any)["studio.one-hand-bar"].exists)
+        // 58-LG: the one-hand row is the console's first row, above the glass transport.
+        XCTAssertLessThan(app.buttons["commands.open"].frame.maxY, app.buttons["Play"].frame.minY, "The one-hand row sits above the transport")
         shoot("U14-one-hand")
         // The setting is in Settings → Comfort.
         let form = openSettings(app)

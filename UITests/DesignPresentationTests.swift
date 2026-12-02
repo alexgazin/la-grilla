@@ -48,6 +48,10 @@ final class DesignPresentationTests: XCTestCase {
         for title in ["Grid", "Jam", "Mixer", "Play"] {
             try requireReachable(app.buttons[title], minimumTarget: true)
         }
+        // 58-LG: the header's glass capsules keep 44 pt targets for each of their buttons.
+        for identifier in ["commands.open", "export.open"] {
+            try requireReachable(app.buttons[identifier], minimumTarget: true)
+        }
         try requireReachable(app.buttons["grid.mode.clips"], minimumTarget: true)
         try keepScreen(app, name: "Design26-" + name + "-grid", light: appearance == "light")
 
