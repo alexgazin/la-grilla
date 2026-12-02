@@ -53,14 +53,16 @@ public enum AssetIntegrity {
         let bytes=[UInt8](data)
         func integer(_ position:Int,_ count:Int)throws->UInt64{guard position>=0,position+count<=bytes.count else{throw ExportError.invalidArchive};return bytes[position..<position+count].reduce(0){($0<<8)|UInt64($1)}}
         guard try integer(4,2)==1 else{throw ExportError.invalidArchive}
+        // 61: the record's own format (a stem is Int16 stereo); a 54 take is mono Float32, 4 bytes a frame, as before.
+        let channels=UInt64(record.channels ?? 1),bits:UInt64=record.encoding == .pcm16 ? 16:record.encoding == .pcm24 ? 24:32,frameBytes=channels*bits/8
         var cursor=8,foundFormat=false,foundData=false,steps=0
         while cursor+12<=bytes.count,steps<64 {
             let name=String(bytes:bytes[cursor..<cursor+4],encoding:.ascii),rawSize=try integer(cursor+4,8)
             let size=(rawSize==UInt64.max && name=="data") ? UInt64(bytes.count-cursor-12):rawSize
             guard size<=UInt64(bytes.count-cursor-12)else{throw ExportError.invalidArchive}
             let start=cursor+12
-            if name=="desc"{guard size==32 else{throw ExportError.invalidArchive};let rate=Double(bitPattern:try integer(start,8));guard abs(rate-record.sampleRate)<0.5,Array(bytes[start+8..<start+12])==Array("lpcm".utf8),try integer(start+24,4)==1,try integer(start+28,4)==32 else{throw ExportError.invalidArchive};foundFormat=true}
-            if name=="data"{guard size>=4,(size-4)%4==0 else{throw ExportError.invalidArchive};let duration=Double(size-4)/(record.sampleRate*4);guard abs(duration-record.duration)<0.1 else{throw ExportError.invalidArchive};foundData=true}
+            if name=="desc"{guard size==32 else{throw ExportError.invalidArchive};let rate=Double(bitPattern:try integer(start,8));guard abs(rate-record.sampleRate)<0.5,Array(bytes[start+8..<start+12])==Array("lpcm".utf8),try integer(start+24,4)==channels,try integer(start+28,4)==bits else{throw ExportError.invalidArchive};foundFormat=true}
+            if name=="data"{guard size>=4,(size-4)%frameBytes==0 else{throw ExportError.invalidArchive};let duration=Double(size-4)/(record.sampleRate*Double(frameBytes));guard abs(duration-record.duration)<0.1 else{throw ExportError.invalidArchive};foundData=true}
             cursor=start+Int(size);steps+=1
         }
         guard foundFormat,foundData,cursor==bytes.count else{throw ExportError.invalidArchive}
