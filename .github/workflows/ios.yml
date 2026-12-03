@@ -68,10 +68,8 @@ jobs:
         run: python3 scripts/audit_presentation.py && python3 scripts/audit_menus.py && plutil -lint Resources/en.lproj/Localizable.strings Resources/ru.lproj/Localizable.strings
       - name: Screenshot collector regression
         run: python3 scripts/test_collect_native_screenshots.py
-      - name: Audio kernel tests
-        env:
-          GRILLA_CXX_BIN: clang++
-        run: bash scripts/test_audio.sh
+      # 61: the C++ audio tests run in their own macOS job (audio-macos.yml, every failure listed), so a real-time
+      # check that a busy runner misses can no longer stop the app build and the UI tests before they start.
       - name: Record host-native Simulator toolchain
         timeout-minutes: 2
         run: |
@@ -466,7 +464,8 @@ jobs:
   iphone:
     # Generic iPhone builds cross-compile arm64; reserve ARM hosts for native UI.
     runs-on: macos-15-intel
-    timeout-minutes: 15
+    # 61: the speech and stems engines doubled the compile; 15 minutes was no longer enough on this host.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - name: Verify current App Store toolchain
@@ -483,7 +482,8 @@ jobs:
 
   release-archive:
     runs-on: macos-15-intel
-    timeout-minutes: 20
+    # 61: the optimized speech and stems engines no longer archive within 20 minutes on this host.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Verify current App Store toolchain
