@@ -481,9 +481,10 @@ jobs:
           path: iphone-build.log
 
   release-archive:
-    runs-on: macos-15-intel
-    # 61: the optimized speech and stems engines no longer archive within 20 minutes on this host.
-    timeout-minutes: 45
+    # 61: the optimized Release build of the domain module ran past 40 minutes on the Intel host (its optimizer is
+    # single-threaded); the ARM host is several times faster, and the job gets 90 minutes.
+    runs-on: macos-26
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Verify current App Store toolchain
