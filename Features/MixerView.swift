@@ -17,17 +17,25 @@ struct MixerView: View {
     @AppStorage(InterfacePreferences.featureLevelKey) private var featureLevel = FeatureLevel.full.rawValue
     @State private var showMore = false
     private var advanced: Bool { showMore || (FeatureLevel(rawValue: featureLevel) ?? .full) == .full }
+    /// 61 · I: the iPad shell's class (`.phone` everywhere else: 120 pt strips that scroll, as before).
+    @Environment(\.tablet) private var tablet
+    /// 61 · I: the travel scale of the current fader drag (×0.1 with ⌥ on iPad, else 1).
+    @State private var dragScale = 1.0
 
     var body: some View {
         Group {
             if dynamicType.isAccessibilitySize { accessibleMixer }
             else { standardMixer }
         }
-        .sheet(item:$equalizer) { EqualizerView(session:session,destination:$0) }
+        // 61 · I: the EQ and the synth are panels: sheets on the iPhone, the inspector from a 1,000 pt iPad window.
+        .luzPanel(item:$equalizer) { destination in EqualizerView(session:session,destination:destination) }
         .renameAlert("Rename track", item: $renamingTrack, text: $renameText, limit: 40) { id, name in
             session.edit { p in if let i = p.tracks.firstIndex(where: { $0.id == id }) { p.tracks[i].name = name } }
         }
-        .sheet(item:$synthTrack) { SynthEditorView(session: session, trackID: $0.id) }
+        .luzPanel(item:$synthTrack) { target in SynthEditorView(session: session, trackID: target.id) }
+        .onChange(of: tablet.requests) { old, new in tabletRequest(old, new) }
+        .onChange(of: equalizer != nil) { _, open in if open, tablet.inspectorIsColumn { synthTrack = nil } }
+        .onChange(of: synthTrack != nil) { _, open in if open, tablet.inspectorIsColumn { equalizer = nil } }
         .onAppear { StudioSignposts.endMixer() }
         .onDisappear { finishGesture() }
         .onChange(of: session.performance.replaying) { _, replaying in
@@ -41,18 +49,22 @@ struct MixerView: View {
             // Small iPhones: strips follow the visible height so Mute, Solo and Pan stay on screen.
             let tight = geometry.size.height < 560
             let stripHeight = tight ? max(300, geometry.size.height - 92) : min(500, max(464, geometry.size.height - 88))
+            // 61 · I: on the iPad shell every channel fits (120, 104 or 88 pt); the iPhone keeps 120 and 108.
+            let strips = TabletLayout.mixerStrips(layout: tablet.layout, canvasWidth: Double(geometry.size.width), tracks: session.displayProject.tracks.count)
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
                     deskHeading
-                    console(height: stripHeight, tight: tight)
+                    console(height: stripHeight, tight: tight, strip: CGFloat(strips.strip), master: CGFloat(strips.master))
                     MasterSpectrum(audio: session.audio)
                     deskFootnote
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, tablet.layout.isTablet ? CGFloat(TabletLayout.mixerTabletMargin) : 16)
                 .padding(.top, 16)
                 .padding(.bottom, 18)
                 .disabled(session.performance.replaying)
             }
+            // 58: the strips stay sharp where they meet the floating console (an instrument, never blurred).
+            .scrollEdgeEffectStyle(.hard, for: .bottom)
         }
     }
 
@@ -71,6 +83,13 @@ struct MixerView: View {
                     .frame(minHeight: 44).padding(.horizontal, 10)
                     .background(Color.raised.opacity(0.55), in: RoundedRectangle(cornerRadius: StudioMetrics.controlRadius, style: .continuous))
             }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("mixer.palettes")
+                .disabled(session.performance.contextActive)
+            // 57: "vocals louder, drums further back" → a previewed mix change, one Undo.
+            Button { session.endHarmonyPreview(); session.presentEditor(.mixWords) } label: {
+                Label("Mix in words", systemImage: "text.bubble").labelStyle(.iconOnly).font(.system(size: 17, weight: .medium))
+                    .frame(width: 44, height: 44)
+                    .background(Color.raised.opacity(0.55), in: RoundedRectangle(cornerRadius: StudioMetrics.controlRadius, style: .continuous))
+            }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("mixer.say")
                 .disabled(session.performance.contextActive)
             // I37: write level and pan moves into automation while playing.
             if advanced {
@@ -97,32 +116,38 @@ struct MixerView: View {
                 .accessibilityIdentifier("mixer.show-more")
             }
             MixPresetMenu(session: session)
-            VStack(spacing: 5) {
-                Image(systemName: "headphones")
-                    .font(.system(size: 18, weight: .medium))
-                Text("STEREO")
-                    .font(.system(.caption2, design: .monospaced, weight: .semibold))
-                    .tracking(0.8)
-            }
-            .foregroundStyle(Color.muted)
-            .accessibilityHidden(true)
+            // 57: the decorative "STEREO" mark gave its place to "Mix in words", so the
+            // heading still fits a small iPhone and the strips below keep their position.
+            // 58: the studio mix lives on the master strip (its "STEREO OUT" box and its menu),
+            // not here: one more 44 pt button would push the heading past a 375 pt screen.
         }
     }
 
-    private func console(height: CGFloat, tight: Bool = false) -> some View {
+    /// `strip` and `master`: the strip widths (120 and 108 on the iPhone; 61 · I: narrower on an iPad that shows
+    /// every channel, where strips under 120 pt stack M over S to keep 44 pt keys).
+    private func console(height: CGFloat, tight: Bool = false, strip: CGFloat = 120, master: CGFloat = 108) -> some View {
         HStack(spacing: 0) {
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
                     ForEach(Array(session.displayProject.tracks.enumerated()), id: \.element.id) { index, track in
-                        channel(index: index, track: track, height: height, tight: tight)
-                            .frame(width: 120)
+                        channel(index: index, track: track, height: height, tight: tight, narrow: strip < 120)
+                            .frame(width: strip)
                             .overlay(alignment: .trailing) { consoleSeam }
+                    }
+                    // 60: audio tracks after the MIDI tracks, before the master, behind a thin divider.
+                    if !(session.displayProject.audioTracks ?? []).isEmpty {
+                        Rectangle().fill(Color.outline).frame(width: 2).padding(.vertical, 8).accessibilityHidden(true)
+                        ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()), id: \.element.id) { lane, track in
+                            MixerAudioStrip(session: session, track: track, lane: lane, height: height, tight: tight)
+                                .frame(width: strip)
+                                .overlay(alignment: .trailing) { consoleSeam }
+                        }
                     }
                 }
             }
             .scrollIndicators(.visible)
-            channel(index: masterBus, track: nil, height: height, tight: tight)
-                .frame(width: 108)
+            channel(index: masterBus, track: nil, height: height, tight: tight, narrow: master < 108)
+                .frame(width: master)
                 .background(Color.raised.opacity(0.45))
                 .overlay(alignment: .leading) { consoleSeam }
         }
@@ -162,7 +187,7 @@ struct MixerView: View {
 
     /// `tight`: compact height; the per-track sound slot moves out (it stays on the Jam
     /// screen and the grid's track labels) and the pan row is shorter.
-    private func channel(index: Int, track: Track?, height: CGFloat, tight: Bool = false) -> some View {
+    private func channel(index: Int, track: Track?, height: CGFloat, tight: Bool = false, narrow: Bool = false) -> some View {
         let color = track.map { Color.track($0) } ?? .mint
         let gain = track?.gain ?? session.displayProject.master
         return VStack(spacing: 0) {
@@ -173,14 +198,14 @@ struct MixerView: View {
                     .frame(height: 56)
             }
             if advanced { eqButton(track) }
-            gainReadout(index: index, gain: gain, color: color)
+            gainReadout(index: index, gain: gain, color: color, narrow: narrow)
                 .padding(.vertical, tight ? 0 : 4)
             fader(index: index, track: track, gain: gain, color: color)
                 .padding(.vertical, tight ? 4 : 8)
             panSlot(index: index, track: track, color: color)
                 .frame(height: tight ? 66 : 84)
             if let track {
-                channelSwitches(index: index, track: track, color: color)
+                channelSwitches(index: index, track: track, color: color, narrow: narrow)
             } else {
                 outputState.frame(height: 44)
             }
@@ -202,6 +227,10 @@ struct MixerView: View {
                 }.accessibilityIdentifier("mixer.track.listen")
                 Button("Rename…", systemImage: "pencil") { renameText = track.displayName; renamingTrack = track.id }
                     .accessibilityIdentifier("mixer.track.rename")
+                // 60: the session player of this track (group R).
+                if let player = PlayerRole(trackRole: track.role) {
+                    Button(PlayersText.string("Player…"), systemImage: "person.fill") { session.openPlayer(player) }.accessibilityIdentifier("mixer.track.player")
+                }
                 if track.role == .melody {
                     Button("Duplicate", systemImage: "plus.square.on.square") { session.duplicateMelody(track.id) }
                         .disabled(session.project.tracks.count >= masterBus).accessibilityIdentifier("mixer.track.duplicate")
@@ -236,6 +265,9 @@ struct MixerView: View {
         } else {
             // I59: a look-ahead limiter keeps the master under −1 dBFS (live and export).
             Menu {
+                // 58: one room, glue and the limiter, compared at equal loudness.
+                Button("Studio mix…", systemImage: "music.note.house") { session.openStudioMix() }
+                    .accessibilityIdentifier("mixer.master.studio")
                 Toggle("Limiter at −1 dBFS", isOn: Binding(get: { session.project.masterFX?.limiter == true }, set: { on in
                     session.edit { p in var fx = p.masterFX ?? MasterFX(); fx.limiter = on ? true : nil; p.masterFX = fx }
                 }))
@@ -246,7 +278,9 @@ struct MixerView: View {
                     Text("Classic").tag(0)
                     ForEach(ReverbSpace.allCases, id: \.self) { space in Text(LocalizedStringKey(space.title)).tag(space.rawValue) }
                 }
-                Button("Prepare for release…", systemImage: "gauge.with.dots.needle.67percent") { session.presentEditor(.master) }
+                // 61 · M: "Prepare for release…" became mastering 2.0 (design §5.1).
+                Button(MasterCopy.key("Mastering…"), systemImage: "gauge.with.dots.needle.67percent") { session.presentEditor(.master) }
+                    .accessibilityIdentifier("mixer.master.mastering")
                 // I58: a starting mix by role (one Undo).
                 Button("Balance by role", systemImage: "slider.horizontal.3") { session.mixerImmediate { RoleBalance.apply(to: &$0) } }
                 // 54: AUv3 effects after the mix and instrument plugins.
@@ -327,17 +361,9 @@ struct MixerView: View {
         if let track {
             TrackSoundButton(session: session, trackID: track.id, compact: true)
         } else {
-            VStack(spacing: 5) {
-                Text("STEREO")
-                    .font(.system(.caption2, design: .monospaced, weight: .medium))
-                    .tracking(0.4)
-                Text("OUT")
-                    .font(.system(.caption, design: .monospaced, weight: .semibold))
-                    .foregroundStyle(color)
-            }
-            .foregroundStyle(Color.muted)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background(Color.ink.opacity(0.7), in: RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous))
+            // 58: the decorative "STEREO OUT" box became the studio mix button (same size, so the
+            // strips keep their layout). On a short screen this row hides and the master menu has it.
+            StudioMixButton(session: session)
         }
     }
 
@@ -357,7 +383,7 @@ struct MixerView: View {
         .accessibilityIdentifier("mixer.eq."+(track?.id.uuidString ?? "master"))
     }
 
-    private func gainReadout(index: Int, gain: Double, color: Color, largeType: Bool = false) -> some View {
+    private func gainReadout(index: Int, gain: Double, color: Color, largeType: Bool = false, narrow: Bool = false) -> some View {
         Button {
             finishGesture()
             setGain(index, 0)
@@ -367,6 +393,7 @@ struct MixerView: View {
                 Text(verbatim: gain <= -61 ? "−∞" : String(format: "%.1f", gain))
                     .font(largeType ? .headline.monospaced() : .system(.title3, design: .monospaced, weight: .medium))
                     .monospacedDigit()
+                    .minimumScaleFactor(narrow ? 0.7 : 1)
                 Text("dB")
                     .font(largeType ? .caption : .system(.caption2, design: .monospaced, weight: .medium))
                     .foregroundStyle(Color.muted)
@@ -397,10 +424,11 @@ struct MixerView: View {
                                     session.mixerGesture = false
                                     activeFader = index
                                     dragStartGain = gain
+                                    dragScale = TabletPointer.faderScale(tablet)
                                 }
                                 let travel = max(1, geometry.size.height - 32)
-                                // Luz: relative drag; the cap never jumps to the finger.
-                                var target = min(6, max(-61, (dragStartGain ?? gain) - Double(value.translation.height / travel) * 67))
+                                // Luz: relative drag; the cap never jumps to the finger. 61 · I: ⌥ on iPad, ×0.1.
+                                var target = min(6, max(-61, (dragStartGain ?? gain) - Double(value.translation.height / travel) * 67 * dragScale))
                                 // Luz detent: 0 dB catches the cap and ticks once.
                                 if abs(target) < 0.75 { target = 0 }
                                 if (target == 0) != (gain == 0) && target == 0 { Luz.Haptics.selection() }
@@ -441,22 +469,35 @@ struct MixerView: View {
         }
     }
 
-    private func channelSwitches(index: Int, track: Track, color: Color) -> some View {
-        HStack(spacing: 6) {
-            // Luz: mute reads as "off" (light on lifted), solo lights in the track colour.
-            channelSwitch(title: "M", active: track.mute, color: .studioText) {
-                session.mixerImmediate { $0.tracks[index].mute.toggle() }
-            }
-            .accessibilityLabel("Mute \(track.displayName)")
-            .accessibilityIdentifier("mixer.mute.\(index)")
-            .accessibilityValue(LocalizedStringKey(track.mute ? "On" : "Off"))
-            channelSwitch(title: "S", active: track.solo, color: color) {
-                session.mixerImmediate { $0.tracks[index].solo.toggle() }
-            }
-            .accessibilityLabel("Solo \(track.displayName)")
-            .accessibilityIdentifier("mixer.solo.\(index)")
-            .accessibilityValue(LocalizedStringKey(track.solo ? "On" : "Off"))
+    /// 61 · I: `narrow` (an iPad strip under 120 pt) stacks M over S, so each key keeps 44 pt.
+    @ViewBuilder private func channelSwitches(index: Int, track: Track, color: Color, narrow: Bool = false) -> some View {
+        if narrow {
+            VStack(spacing: 6) { switchPair(index: index, track: track, color: color) }
+        } else {
+            HStack(spacing: 6) { switchPair(index: index, track: track, color: color) }
         }
+    }
+
+    @ViewBuilder private func switchPair(index: Int, track: Track, color: Color) -> some View {
+        // Luz: mute reads as "off" (light on lifted), solo lights in the track colour.
+        channelSwitch(title: "M", active: track.mute, color: .studioText) {
+            session.mixerImmediate { $0.tracks[index].mute.toggle() }
+        }
+        .accessibilityLabel("Mute \(track.displayName)")
+        .accessibilityIdentifier("mixer.mute.\(index)")
+        .accessibilityValue(LocalizedStringKey(track.mute ? "On" : "Off"))
+        channelSwitch(title: "S", active: track.solo, color: color) {
+            session.mixerImmediate { $0.tracks[index].solo.toggle() }
+        }
+        .accessibilityLabel("Solo \(track.displayName)")
+        .accessibilityIdentifier("mixer.solo.\(index)")
+        .accessibilityValue(LocalizedStringKey(track.solo ? "On" : "Off"))
+    }
+
+    /// 61 · I: ⌘I on the iPad shell closes the open panel, or opens the master's EQ in the inspector.
+    private func tabletRequest(_ old: TabletRequests, _ new: TabletRequests) {
+        guard new.inspector != old.inspector, tablet.inspectorIsColumn else { return }
+        if equalizer != nil || synthTrack != nil { equalizer = nil; synthTrack = nil } else { finishGesture(); equalizer = .master }
     }
 
     private func channelSwitch(title: LocalizedStringKey, active: Bool, color: Color,
@@ -518,7 +559,16 @@ struct MixerView: View {
                 }
                 .listRowBackground(Color.panel)
             }
+            // 60: audio tracks, as in the strips.
+            ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()), id: \.element.id) { lane, track in
+                SwiftUI.Section { MixerAudioRows(session: session, track: track, lane: lane) } header: { Text(verbatim: track.name) }
+                    .listRowBackground(Color.panel)
+            }
             SwiftUI.Section("Master") {
+                Button { session.openStudioMix() } label: {
+                    LabeledContent("Studio mix", value: NSLocalizedString(session.project.studioMix == nil ? "Off" : "On", comment: "Toggle value"))
+                }
+                .accessibilityIdentifier("mixer.studio").disabled(session.performance.contextActive)
                 if advanced { eqButton(nil) }
                 gainReadout(index: masterBus, gain: session.displayProject.master, color: .mint, largeType: true)
                 Slider(value: gainBinding(masterBus), in: -61...6, step: 1,
@@ -709,6 +759,8 @@ private struct SynthEditorView: View {
     @Bindable var session: Session
     let trackID: UUID
     @Environment(\.dismiss) private var dismiss
+    /// 61 · I: in the iPad inspector column the panel closes itself (`luzPanel`); elsewhere `dismiss`.
+    @Environment(\.luzPanelClose) private var panelClose
     @State private var patch = SynthPatch()
     private var index: Int? { session.project.tracks.firstIndex { $0.id == trackID } }
     private var track: Track? { index.map { session.project.tracks[$0] } }
@@ -763,7 +815,7 @@ private struct SynthEditorView: View {
             }
             .navigationTitle(track?.displayName ?? "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { if let panelClose { panelClose() } else { dismiss() } } } }
         }
         .onAppear { if let synth = track?.synth { patch = synth } }
         .onDisappear { session.midi.learning = nil; if let index { session.audio.previewSynth(track: index, session.project.tracks[index].synth) } }
@@ -861,5 +913,150 @@ struct MIDIAssignButton: View {
             session.showToast("Move a knob on your MIDI controller")
         }
         .accessibilityIdentifier("midi.assign.\(target.rawValue)")
+    }
+}
+
+// MARK: - 60 · Audio strips (design §1.7; group A)
+
+/// 60 · An audio track in the console: the mic glyph and name, the processing slot (opens the track's
+/// inspector), the fader, pan, Mute and Solo. Mute and Solo are the same state as in Grid and on the
+/// audio tracks screen. An instrument: no glass.
+private struct MixerAudioStrip: View {
+    @Bindable var session: Session
+    let track: AudioTrack
+    let lane: Int
+    let height: CGFloat
+    let tight: Bool
+    @State private var dragStart: Double?
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        VStack(spacing: 0) {
+            heading.frame(height: 34)
+            if !tight { processingSlot.frame(height: 56) }
+            Text(verbatim: track.gain <= -61 ? "−∞ dB" : String(format: "%.1f dB", track.gain))
+                .font(.system(.callout, design: .monospaced, weight: .medium)).foregroundStyle(Color.record)
+                .frame(maxWidth: .infinity, minHeight: 44)
+            fader.padding(.vertical, tight ? 4 : 8)
+            pan.frame(height: tight ? 66 : 84)
+            switches
+        }
+        .padding(.horizontal, 9).padding(.top, 12).padding(.bottom, 14)
+        .frame(height: height)
+    }
+
+    private var heading: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "mic.fill").font(.system(.caption, weight: .semibold)).foregroundStyle(Color.record).accessibilityHidden(true)
+            Text(verbatim: track.name).font(.system(.caption, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("mixer.audio.\(lane)")
+    }
+
+    private var processingSlot: some View {
+        Button { session.openAudioInspector(track.id) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(VocalCopy.text("Processing")).font(.caption2).foregroundStyle(Color.muted)
+                Text(verbatim: ChainEditing.presetTitle(track.inserts)).font(.caption.weight(.semibold)).foregroundStyle(Color.studioText).lineLimit(2)
+            }
+            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.horizontal, 6)
+            .background(Color.ink, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(StudioQuietButtonStyle())
+        .disabled(session.performance.contextActive)
+        .accessibilityLabel(Text(verbatim: VocalCopy.format("Processing · %@", ChainEditing.presetTitle(track.inserts))))
+        .accessibilityIdentifier("mixer.audio.\(lane).fx")
+    }
+
+    private var fader: some View {
+        let level = session.audio.audioMeter(lane)
+        return MixerFaderFace(gain: track.gain, level: level, peak: level, color: Color.record, active: dragStart != nil, increasedContrast: contrast == .increased)
+            .contentShape(Rectangle())
+            .overlay {
+                GeometryReader { geometry in
+                    Color.clear.contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                if dragStart == nil { session.mixerGesture = false; dragStart = track.gain }
+                                let travel = max(1, geometry.size.height - 32)
+                                var target = min(6, max(-61, (dragStart ?? track.gain) - Double(value.translation.height / travel) * 67))
+                                if abs(target) < 0.75 { target = 0 }
+                                setGain(target)
+                            }
+                            .onEnded { _ in dragStart = nil; session.mixerGesture = false })
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: track.name))
+            .accessibilityValue(Text(verbatim: "\(Int(track.gain)) dB"))
+            .accessibilityAdjustableAction { direction in
+                session.mixerGesture = false
+                setGain(min(6, max(-61, track.gain + (direction == .increment ? 1 : -1))))
+                session.mixerGesture = false
+            }
+            .accessibilityIdentifier("mixer.audio-fader.\(lane)")
+    }
+
+    private var pan: some View {
+        VStack(spacing: 0) {
+            Text("Pan").font(.system(.caption2, weight: .medium)).foregroundStyle(Color.muted).accessibilityHidden(true)
+            LuzKnob(title: "Pan", value: Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }),
+                    range: -1...1, defaultValue: 0, detents: [0], bipolar: true, tint: Color.record,
+                    format: { v in abs(v) < 0.01 ? "C" : v < 0 ? "L\(Int((-v * 50).rounded()))" : "R\(Int((v * 50).rounded()))" },
+                    onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.audio-pan.\(lane)", size: 44, showsTitle: false)
+        }
+    }
+
+    private var switches: some View {
+        HStack(spacing: 6) {
+            key("M", on: track.mute, color: .studioText) { session.mixerImmediate { AudioTrackEditing.setMix(track.id, mute: !track.mute, in: &$0) } }
+                .accessibilityLabel(Text(LocalizedStringKey(track.mute ? "Unmute" : "Mute")))
+                .accessibilityValue(Text(LocalizedStringKey(track.mute ? "On" : "Off")))
+                .accessibilityIdentifier("mixer.audio-mute.\(lane)")
+            key("S", on: track.solo, color: Color.record) { session.mixerImmediate { AudioTrackEditing.setMix(track.id, solo: !track.solo, in: &$0) } }
+                .accessibilityLabel("Solo")
+                .accessibilityValue(Text(LocalizedStringKey(track.solo ? "On" : "Off")))
+                .accessibilityIdentifier("mixer.audio-solo.\(lane)")
+        }
+    }
+
+    private func key(_ title: String, on: Bool, color: Color, action: @escaping () -> Void) -> some View {
+        Button { action(); Luz.Haptics.selection() } label: {
+            Text(verbatim: title).font(.system(.footnote, design: .monospaced, weight: .semibold))
+                .foregroundStyle(on ? Color.ink : Color.muted)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(on ? color : Color.ink, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous).stroke(on ? color : Color.outline.opacity(0.75), lineWidth: 1) }
+        }
+        .buttonStyle(StudioQuietButtonStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private func setGain(_ value: Double) { session.mixerEdit { AudioTrackEditing.setMix(track.id, gain: value, in: &$0) } }
+}
+
+/// 60 · The same controls for accessibility text sizes (a form).
+private struct MixerAudioRows: View {
+    @Bindable var session: Session
+    let track: AudioTrack
+    let lane: Int
+
+    var body: some View {
+        Button { session.openAudioInspector(track.id) } label: {
+            LabeledContent(VocalCopy.text("Processing"), value: ChainEditing.presetTitle(track.inserts))
+        }
+        .accessibilityIdentifier("mixer.audio.\(lane).fx")
+        Slider(value: Binding(get: { track.gain }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, gain: value, in: &p) } }), in: -61...6, step: 1,
+               onEditingChanged: { _ in session.mixerGesture = false })
+            .accessibilityLabel(Text(verbatim: track.name)).accessibilityIdentifier("mixer.audio-fader.\(lane)")
+        Slider(value: Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }), in: -1...1,
+               onEditingChanged: { _ in session.mixerGesture = false })
+            .accessibilityLabel("Pan").accessibilityIdentifier("mixer.audio-pan.\(lane)")
+        Toggle("Mute", isOn: Binding(get: { track.mute }, set: { value in session.mixerImmediate { p in AudioTrackEditing.setMix(track.id, mute: value, in: &p) } }))
+            .accessibilityIdentifier("mixer.audio-mute.\(lane)")
+        Toggle("Solo", isOn: Binding(get: { track.solo }, set: { value in session.mixerImmediate { p in AudioTrackEditing.setMix(track.id, solo: value, in: &p) } }))
+            .accessibilityIdentifier("mixer.audio-solo.\(lane)")
     }
 }

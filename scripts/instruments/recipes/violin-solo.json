@@ -1,0 +1,66 @@
+{
+ "id": "violin-solo",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "looped",
+ "names": {
+  "en": "Solo violin",
+  "ru": "Скрипка соло"
+ },
+ "tags": {
+  "en": [
+   "violin",
+   "solo",
+   "fiddle",
+   "lead"
+  ],
+  "ru": [
+   "струнные",
+   "оркестр"
+  ]
+ },
+ "genres": [
+  "pop",
+  "rnb",
+  "world"
+ ],
+ "gmProgram": 40,
+ "range": [
+  55,
+  99
+ ],
+ "comfortable": [
+  55,
+  93
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.4
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P07",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Strings/Solo Violin/Arco Vib",
+  "include": "\\.wav$",
+  "pattern": "_ArcoVib_(?P<note>[A-G]#?-?\\d)_(?P<layer>p|f)",
+  "layers": {
+   "p": 0,
+   "f": 1
+  }
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "seconds": 1.5
+ },
+ "minLoop": 0.4,
+ "attack": 0.3
+}

@@ -1,0 +1,56 @@
+{
+ "id": "organ-renaissance",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "looped",
+ "names": {
+  "en": "Renaissance organ",
+  "ru": "Ренессансный орган"
+ },
+ "tags": {
+  "en": [
+   "organ",
+   "renaissance",
+   "positive organ",
+   "early music"
+  ],
+  "ru": [
+   "орган",
+   "ренессанс",
+   "позитив"
+  ]
+ },
+ "genres": [
+  "world"
+ ],
+ "gmProgram": 19,
+ "range": [
+  26,
+  88
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.4
+ },
+ "fallback": "organ",
+ "pack": "P03",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'",
+  "include": "\\.wav$",
+  "pattern": "RenOrgan_8foot_Room_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "packOnly": true,
+ "minLoop": 0.4,
+ "attack": 0.3,
+ "autoTune": false
+}

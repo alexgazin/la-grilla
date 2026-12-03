@@ -1,0 +1,124 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "tex-sleigh-bells",
+ "kind": "texture",
+ "tier": "percussion",
+ "file": "tex-sleigh-bells.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 171514,
+ "bytes": 82811,
+ "sha256": "d410ebaae6cad7a1908a123349c481a616c266bcdd228eb1208dac63e5145280",
+ "pcmSha256": "0d8608760bb5561f05faa73a67e5ab8fb48a2a1f8b674672d25738b6b6264a84",
+ "flags": 3,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": 11.72,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   60
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -18.56,
+    "lufs": -33.0,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -33.4,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -12.04,
+    "lufs": -29.33,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -33.1,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -20.76,
+    "lufs": -32.45,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -32.1,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   }
+  ],
+  "worstErrorDB": -32.1,
+  "medianSemitoneOffset": null,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 60,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 57600,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Sleigh Bells/sleighbell1_shake1.wav",
+   "sourceSha256": "25aa6a5aa83b31835f4d6066d5cd0e5c06c7c3144d9b39ffa7854cb148a20786",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 62,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 61696,
+   "frames": 48122,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Sleigh Bells/sleighbell2_hit_loud.wav",
+   "sourceSha256": "356166c87916ef63bba6539a0d4eda1881d1ddb1ba8045668058e62b91fbcf17",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 64,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 111866,
+   "frames": 57600,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Sleigh Bells/sleighbell2_shake1.wav",
+   "sourceSha256": "e34644affa5dd56af5e2a93c8330b39f96c74b0671d69878815a5f14f6704b89",
+   "collection": "vcsl"
+  }
+ ]
+}

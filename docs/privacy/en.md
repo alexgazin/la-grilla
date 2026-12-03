@@ -1,16 +1,26 @@
 # La Grilla privacy policy
 
-Effective November 15, 2026. Applies to the iPhone app published from this repository by alexgazin.
+Effective December 2, 2026. Applies to the iPhone app published from this repository by alexgazin.
 
-La Grilla does not collect, transmit or sell personal data. The app has no account system, advertising, analytics, tracking identifiers or developer-operated server. No third-party SDK receives your projects or recordings.
+La Grilla does not sell personal data. The app has no account system, advertising, analytics or tracking identifiers, and no third-party SDK receives your projects or recordings. Everything stays on your iPhone unless you share a file or turn on the optional Claude features described below.
 
 Projects, musical notes, controller mappings and voice recordings are stored in the app's local container. iOS device backups may include these files according to your Apple settings. Removing the app deletes its local container; separately exported files and backups follow the storage provider's rules. Delete a project in Projects to remove its local files. Portable project exports contain the original voice recordings saved with that project; choose whom you share them with.
 
 Imported SoundFont banks and pad samples are stored on your iPhone. Assigned sounds can be included when you export and share a portable project. Removing a sample from the shared library leaves project copies available to songs that use it.
 
-Microphone access starts only after you choose to record a melody or dictate a command. Melody recordings are analyzed on the device. Command dictation requires Apple's on-device speech recognition and is unavailable when the selected language's local recognition is unsupported. La Grilla does not fall back to server speech recognition. You can type commands without granting microphone or speech permissions. Manage permissions in iOS Settings.
+Microphone access starts only after you choose to record a melody or a sound, or open the tuner. Recordings are analyzed on the device by La Grilla's own audio code; no speech recognition is used and the app does not ask for speech-recognition permission. Commands are typed. Manage permissions in iOS Settings.
 
-The optional generative Assistant uses Apple's on-device model on eligible iPhones with iOS 26 and Apple Intelligence. Your prompt and the musical context used for a proposal are processed locally. The app does not send them to a cloud AI service or developer server. If the model or selected language is unavailable, the local Commands mode remains available. Model availability and downloads are managed by iOS.
+The Assistant's exact commands (tempo, key, chords, transpose, jazz harmony and song-form commands) and the offline arranger run on your iPhone without a network, and nothing is sent. Requests in your own words that need more than those rules (changing the song or the mix, composing a new song, or reading a track description) use the optional Claude features below. Without Claude connected, the Assistant says so and sends nothing.
+
+**Optional Claude features.** Composing a backing or a whole track, the Assistant's edits and new songs in words, reading a track description in the track builder, writing a melody, editing bars with words, lyrics, rhymes, explanations, the arrangement doctor, mixing in words, publishing text, the harmony teacher and reading chords from a photo can use Claude, an AI model by Anthropic. They are off until you connect Claude in Settings › Claude (with your own Anthropic API key, or a server address you enter; test builds come connected to the La Grilla test server) and allow each kind of data the first time a feature needs it:
+
+- **Music**: tempo, key or scale, chords, section names and lengths, beat and backing settings, and the instrument names of the tracks.
+- **Notes**: the notes of the part or bars you are working on.
+- **Lyrics**: the lyrics of the song, only for lyrics features.
+- **Photo**: the picture you choose for chord reading, only for that request.
+- **Style memory**: a short summary of what you usually pick (tempo range, beats, textures), only when you allow it.
+
+Never sent: audio or voice recordings, the project name, your name, contacts, location or other projects. Requests go over HTTPS directly to Anthropic's API (or to the server address you entered) and are answered in real time. In test builds they pass through the La Grilla test server, which forwards them to Anthropic without logging or storing their content and only counts requests per access code for the daily limit. Anthropic processes the request under its own terms and privacy policy and may keep it for a limited time; with your own key, the developer of La Grilla does not receive it. The data is not linked to your identity by the app and is not used for tracking or advertising. Your API key is kept in the iOS Keychain on this iPhone. The app keeps a local count of requests and approximate cost per day. You can withdraw each kind of data, clear style memory or disconnect Claude in Settings › Claude at any time; every feature still works with its on-device version.
 
 Bluetooth permission supports the MIDI device picker you open. Connected MIDI devices supply musical events and receive events only when you select an output destination. The app does not use Bluetooth to track location. Local instrument audio and effects are processed on your iPhone.
 

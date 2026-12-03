@@ -12,6 +12,15 @@ struct AudioAssetTests {
         for sample in samples{data.little(sample.bitPattern)}
         return (data,AudioAssetRecord(sha256:try! AssetIntegrity.sha256(data),byteCount:data.count,sampleRate:48000,duration:0.2,origin:.syntheticFixture))
     }
+    /// 54 · An audio take records for up to 120 s; voice to MIDI keeps its own 30 s limit elsewhere.
+    @Test func audioTakesOfTwoMinutesAreValidRecordings()throws {
+        func record(_ seconds:Double)->AudioAssetRecord {
+            AudioAssetRecord(sha256:String(repeating:"a",count:64),byteCount:Int(seconds*48000*4)+4096,sampleRate:48000,duration:seconds)
+        }
+        try record(45).validate()
+        try record(120).validate()
+        #expect(throws:MusicError.self){try record(121).validate()}
+    }
     @Test func sha256MatchesPublishedKnownVectors()throws {
         #expect(try AssetIntegrity.sha256(Data())=="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
         #expect(try AssetIntegrity.sha256(Data("abc".utf8))=="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")

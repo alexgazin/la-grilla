@@ -1,0 +1,67 @@
+{
+ "id": "folk-harp",
+ "kind": "melodic",
+ "family": "plucked",
+ "tier": "standard",
+ "names": {
+  "en": "Folk harp",
+  "ru": "Кельтская арфа"
+ },
+ "tags": {
+  "en": [
+   "harp",
+   "folk harp",
+   "celtic",
+   "lever harp"
+  ],
+  "ru": [
+   "арфа",
+   "кельтская",
+   "фолк"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "acoustic"
+ ],
+ "gmProgram": 46,
+ "range": [
+  36,
+  95
+ ],
+ "comfortable": [
+  41,
+  89
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P11",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Chordophones/Composite Chordophones/Folk Harp",
+  "include": "\\.wav$",
+  "pattern": "_Normal_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_RR(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "rr": 1,
+  "seconds": [
+   2.2,
+   1.4
+  ]
+ }
+}

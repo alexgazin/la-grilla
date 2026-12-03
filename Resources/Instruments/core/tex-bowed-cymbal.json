@@ -1,0 +1,150 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "tex-bowed-cymbal",
+ "kind": "texture",
+ "tier": "percussion",
+ "file": "tex-bowed-cymbal.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 336769,
+ "bytes": 146413,
+ "sha256": "c220ba6a6f789903338a7f7aeca31e2de6392571fdec5a3f8a546043bdc19d9e",
+ "pcmSha256": "a2fa0893106a458e4c204c3a30fb5bf65d96a9c0de7126dd2921d6d84c36d88d",
+ "flags": 3,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": 2.6,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   62
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -26.67,
+    "lufs": -40.75,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -30.3,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -12.4,
+    "lufs": -33.0,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -37.0,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -20.47,
+    "lufs": -38.67,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -36.4,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -21.06,
+    "lufs": -33.44,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -32.7,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   }
+  ],
+  "worstErrorDB": -30.3,
+  "medianSemitoneOffset": null,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 60,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 76929,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_bow_13.wav",
+   "sourceSha256": "41b06b2b7b5648574483f3dee1e7a6bdc72806fe54227ec1763779edd7d9d616",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 62,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 81025,
+   "frames": 83200,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_bow_17.wav",
+   "sourceSha256": "cf4685cc2014df328166ff9c73f3b89f49106cdf41737d228ba1b3d78b3e9e79",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 64,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 166273,
+   "frames": 83200,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_bow_20.wav",
+   "sourceSha256": "4ec73e84299046317728c76df50c5d69acb356ecb3b6dea032ee275a33ba4628",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 66,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 251521,
+   "frames": 83200,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Suspended Cymbal 1/susCymb1_bow_7.wav",
+   "sourceSha256": "5aa306be3e18db90c8ddcd40714687f5e89001c7f8cd7e26a11f10bc6fc7250b",
+   "collection": "vcsl"
+  }
+ ]
+}

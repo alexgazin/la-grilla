@@ -1,0 +1,55 @@
+{
+ "id": "psaltery-bowed",
+ "kind": "melodic",
+ "family": "plucked",
+ "tier": "looped",
+ "names": {
+  "en": "Bowed psaltery",
+  "ru": "Смычковый псалтерий"
+ },
+ "tags": {
+  "en": [
+   "psaltery",
+   "bowed",
+   "medieval",
+   "drone"
+  ],
+  "ru": [
+   "псалтерий",
+   "смычок",
+   "средневековье"
+  ]
+ },
+ "genres": [
+  "world"
+ ],
+ "gmProgram": 110,
+ "range": [
+  67,
+  88
+ ],
+ "roles": [
+  "melody",
+  "harmony"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.4
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P11",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Chordophones/Zithers/Psaltery, Bowed and Plucked/LongBow",
+  "include": "\\.wav$",
+  "pattern": "Psaltery_(?P<note>[A-G]#?-?\\d)_Main_LongBow_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "packOnly": true,
+ "minLoop": 0.4,
+ "attack": 0.4
+}

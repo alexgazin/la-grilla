@@ -1,6 +1,10 @@
 import Foundation
 public enum StemExporter {
-    public static func render(_ project:Project,to destination:URL,settings:WAVSettings=WAVSettings(),range:Range<Int>?=nil,selected:Set<UUID>?=nil,samples:SampleLibrary=SampleLibrary(),takes:AudioTakeLibrary=AudioTakeLibrary(),extras:[ProjectArchive.Entry]=[],progress:@Sendable(Double)->Void={_ in})async throws->URL {
+    /// 60: `takes` is any `AudioTakeSource` (build-60 takes stream from their files). An audio track's
+    /// stem is its lane as heard: chain, live tune, comps, doubles and its room and echo sends; the
+    /// manifest names the chain's preset and sends ("chain", "roomSend", "delaySend") only for a track
+    /// that has them, so the manifest of a song made before 60 is unchanged.
+    public static func render(_ project:Project,to destination:URL,settings:WAVSettings=WAVSettings(),range:Range<Int>?=nil,selected:Set<UUID>?=nil,samples:SampleLibrary=SampleLibrary(),takes:any AudioTakeSource=AudioTakeLibrary(),extras:[ProjectArchive.Entry]=[],progress:@Sendable(Double)->Void={_ in})async throws->URL {
         try project.validate();let tracks=project.tracks.filter{selected == nil || selected!.contains($0.id)}
         // 54: recorded audio tracks get stems of their own after the instrument tracks.
         let audioTracks=(project.audioTracks ?? []).filter{selected == nil || selected!.contains($0.id)}
@@ -24,10 +28,25 @@ public enum StemExporter {
             let name=String(format:"%02d",index+1)+"-audio.wav";let url=folder.appendingPathComponent(name)
             let receipt=try await OfflineRenderer.render(project,to:url,settings:settings,range:range,isolatedTrack:track.id,samples:samples,takes:takes){value in progress((Double(index)+value)/total)}
             let normalizedGain=try settings.normalizeStemsDBFS.map{try WAVNormalizer.normalize(url,targetDBFS:$0)} ?? 0
-            files.append((name,url));info.append(["file":name,"trackID":track.id.uuidString,"role":"audio","name":track.name,"gainDB":track.gain,"pan":track.pan,"audible":AudioTrackEditing.audible(track,in:project),"frames":receipt.frames,"peak":receipt.peak,"clipped":receipt.clipped,"normalizedGainDB":normalizedGain])
+            var entry:[String:Any]=["file":name,"trackID":track.id.uuidString,"role":"audio","name":track.name,"gainDB":track.gain,"pan":track.pan,"audible":AudioTrackEditing.audible(track,in:project),"frames":receipt.frames,"peak":receipt.peak,"clipped":receipt.clipped,"normalizedGainDB":normalizedGain]
+            entry.merge(chainInfo(track,index:(project.audioTracks ?? []).firstIndex{$0.id==track.id} ?? 0,in:project)){_,new in new}
+            files.append((name,url));info.append(entry)
         }
         let manifest:[String:Any] = ["format":"La Grilla aligned stems","version":1,"tempoBPM":project.bpm,"key":project.keyName,"ppq":ppq,"timeSignature":"4/4","sampleRate":settings.sampleRate,"bitDepth":settings.bitDepth,"channels":2,"tailSeconds":settings.tailSeconds,"startTick":range?.lowerBound ?? 0,"endTick":range?.upperBound ?? project.length,"projectRevision":project.revision,"masterGainApplied":false,"peakNormalizedDBFS":settings.normalizeStemsDBFS as Any,"muteSoloApplied":true,"mixNote":"Track gain/pan applied. Master gain excluded. Output protection/PCM rounding can prevent an exact sum when clipping occurs.","tracks":info]
         try Task.checkCancellation();try ProjectArchive.writeFiles(files,extras:[.init("manifest.json",try JSONSerialization.data(withJSONObject:manifest,options:[.sortedKeys,.prettyPrinted]))]+extras,to:destination);progress(1);return destination
+    }
+}
+
+extension StemExporter {
+    /// 60 · What an audio stem has baked in, for the manifest (empty for a track made before 60).
+    static func chainInfo(_ track:AudioTrack,index:Int,in project:Project)->[String:Any] {
+        var info:[String:Any]=[:]
+        if let chain=track.inserts{info["chain"]=chain.bypass == true ? "bypass":(chain.preset?.rawValue ?? "custom");if chain.isEdited{info["chainEdited"]=true}}
+        if track.sends != nil{info["roomSend"]=project.roomSend(audioTrack:index);info["delaySend"]=track.sends?.delay ?? 0}
+        if let tune=track.tune,tune.enabled{info["liveTune"]=tune.scale.rawValue}
+        if let double=track.double{info["double"]=double.mode.rawValue}
+        if let kind=track.kind{info["kind"]=kind.rawValue}
+        return info
     }
 }
 

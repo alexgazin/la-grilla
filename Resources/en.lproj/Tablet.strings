@@ -1,0 +1,68 @@
+/* 61 · Tablet: La Grilla on iPad — the menu bar and keyboard commands, playing from the keyboard, the inspector
+   (BUILD61_DESIGN §4, the iPad row of §6). Group I owns the table.
+   Keys are the English text (Localizable.strings is frozen since 60). Commands that already exist in the app keep
+   their Localizable keys; these are the menu titles and the new labels. */
+
+/* §4.7 Menus */
+"File" = "File";
+"Edit" = "Edit";
+"Song" = "Song";
+"Track" = "Track";
+"Transport" = "Transport";
+"View" = "View";
+"Room" = "Room";
+"Help" = "Help";
+
+/* §4.7 File */
+"New song" = "New song";
+"Projects" = "Projects";
+"Any song (stems)" = "Any song (stems)";
+"Export…" = "Export…";
+
+/* §4.7 Edit */
+"Undo the last change" = "Undo the last change";
+"Redo" = "Redo";
+"Repeat the last action" = "Repeat the last action";
+"Copy bars" = "Copy bars";
+"Paste bars" = "Paste bars";
+"Duplicate" = "Duplicate";
+"Delete clip" = "Delete clip";
+
+/* §4.7 Song and Track */
+"Commands…" = "Commands…";
+"Tempo…" = "Tempo…";
+"Mastering…" = "Mastering…";
+"Mute selected" = "Mute selected";
+"Solo selected" = "Solo selected";
+"Track sound…" = "Track sound…";
+
+/* §4.7 Transport */
+"Play or stop" = "Play or stop";
+"Start a drum take" = "Start a drum take";
+"Loop on or off" = "Loop on or off";
+"Back to start" = "Back to start";
+"Bar back" = "Bar back";
+"Bar forward" = "Bar forward";
+
+/* §4.7 View, Room, Help */
+"Grid" = "Grid";
+"Jam" = "Jam";
+"Mixer" = "Mixer";
+"Inspector" = "Inspector";
+"Zoom in" = "Zoom in";
+"Zoom out" = "Zoom out";
+"Focus the section" = "Focus the section";
+"Room panel" = "Room panel";
+"Karaoke" = "Karaoke";
+"Practice" = "Practice";
+"How it all works" = "How it all works";
+"Saves on its own" = "Saves on its own";
+
+/* §4.4, §4.7 Playing from the keyboard; §4.6 the inspector */
+"Play from the keyboard" = "Play from the keyboard";
+"Close the panel" = "Close the panel";
+"Keyboard" = "Keyboard";
+
+/* §6 What's New 61 (iPad row) */
+"La Grilla on iPad" = "La Grilla on iPad";
+"A bigger grid, side panels, keyboard and trackpad." = "A bigger grid, side panels, keyboard and trackpad.";

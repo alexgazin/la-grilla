@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 #include "MIDIHub.hpp"
 #include <new>
 static void configureConnection(LGMIDIHub*h,uint32_t handle,uint64_t identity,int track,int instrument,int channels,bool keyboard=false){

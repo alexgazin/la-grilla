@@ -1,0 +1,70 @@
+{
+ "id": "glockenspiel",
+ "kind": "melodic",
+ "family": "mallets",
+ "tier": "standard",
+ "names": {
+  "en": "Glockenspiel",
+  "ru": "Глокеншпиль"
+ },
+ "tags": {
+  "en": [
+   "glockenspiel",
+   "glock",
+   "bells",
+   "music box"
+  ],
+  "ru": [
+   "глокеншпиль",
+   "колокольчики"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 9,
+ "range": [
+  79,
+  108
+ ],
+ "comfortable": [
+  79,
+  105
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "synth-bell-keys",
+ "pack": "P10",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Glockenspiel",
+  "include": "\\.wav$",
+  "pattern": "glock_(?P<layer>soft|medium|loud)_(?P<note>[A-G]#?-?\\d)_(?P<rr>\\d+)",
+  "octaveOffset": 1,
+  "layers": {
+   "soft": 0,
+   "medium": 1,
+   "loud": 2
+  }
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.6
+ },
+ "autoTune": false,
+ "maxGap": 4
+}

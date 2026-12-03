@@ -1,6 +1,12 @@
 import SwiftUI
 import MusicDomain
-import AVFoundation
+
+/// 59 · Who answers: Claude (exact commands still go first, on this iPhone) or only the commands
+/// on this iPhone.
+enum AssistantMode: String, CaseIterable {
+    case claude, commands
+    var title: String { switch self { case .claude: "Claude"; case .commands: "Commands" } }
+}
 
 struct AssistantView:View {
     @Bindable var session:Session
@@ -26,101 +32,35 @@ struct AssistantView:View {
     @State private var ambiguous=false
     @State private var previewB=false
     @State private var language="ru-RU"
-    @State private var aiLanguage="ru-RU"
-    @State private var dictation=DictationController()
-    @State private var ai=AIComposerController()
-    @State private var mode:AssistantMode = .automatic
-    @State private var generatedWithAI=false
+    /// 59: Claude for edits, mix words and new songs; exact commands stay on this iPhone.
+    @State private var claude=AssistantClaude()
+    @State private var mode:AssistantMode = .claude
+    @State private var showClaudeSetup=false
+    /// A new song asked while Claude isn't connected: what the offline builder would read.
+    @State private var offlineBrief:TrackBrief?
     /// U19: how far "Another way" may move from the first answer (0 careful … 1 bold).
     @AppStorage("assistant.boldness") private var boldness=0.5
     @State private var variationAttempt=0
-    @State private var usedUnavailableAIFallback=false
-    @State private var availabilityError=false
-    @State private var generationID=0
-    @State private var generationTask:Task<Void,Never>?
-    @State private var timeoutTask:Task<Void,Never>?
-    @State private var microphoneLease:UUID?
     @State private var showExamples=false
-    @State private var showAIOptions=false
-    var body:some View {
+    private var busy:Bool{claude.request.isWorking}
+    var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment:.leading,spacing:18){
-                    Text("An idea, in your words.").font(.headline)
-                    Text("Describe a song form, chords or a harmonic change. Review every change before applying.").font(.caption).foregroundStyle(Color.muted)
-                    HStack{Text(session.section.name).fontWeight(.medium);Spacer();Text("\(session.section.length/barTicks) bars · \(Int(session.project.bpm)) BPM").font(.caption.monospaced()).foregroundStyle(Color.muted);CapsuleLabel(text:proposal != nil && generatedWithAI ? "ON-DEVICE AI":"LOCAL",color:.mint)}
-                    Text(LocalizedStringKey(session.audio.playing ? "PLAYING":"STOPPED")).font(.caption.monospaced()).foregroundStyle(Color.muted)
-                        .accessibilityValue(LocalizedStringKey(session.harmonyPreview ? "Preview":"Original")).accessibilityIdentifier("assistant.preview-state")
-                    Button { session.openTrackBuilder(idea:input) } label: {
-                        Label("Build a track",systemImage:"slider.horizontal.3")
-                    }.buttonStyle(StudioActionStyle(prominent:false)).disabled(dictation.recording || dictation.requesting || dictation.finalizing || generationTask != nil)
-                    SongFormTemplateMenu{template in useTemplate(template)}
-                        .disabled(dictation.recording || dictation.requesting || dictation.finalizing || generationTask != nil)
-                    if session.project.arrangementRecipe != nil {
-                        Button("Edit saved arrangement as a copy") { TrackBuilderView.openSavedArrangement(in: session) }
-                            .disabled(dictation.recording || dictation.requesting || dictation.finalizing || generationTask != nil)
-                            .accessibilityIdentifier("assistant.edit-saved-arrangement")
-                    }
-                    TextEditor(text:$input).focused($focused).disabled(dictation.recording || dictation.requesting || dictation.finalizing).frame(height:110).scrollContentBackground(.hidden).padding(8).modifier(StudioSurface()).overlay(alignment:.topLeading){if input.isEmpty && !focused{Text("Try: Tempo 110").font(.subheadline).foregroundStyle(Color.muted).padding(16).allowsHitTesting(false).accessibilityHidden(true)}}.accessibilityLabel("Command").accessibilityIdentifier("assistant.input")
-                        .onChange(of:input){_,value in
-                            if value.count>2000{input=String(value.prefix(2000))}
-                            if focused,!dictation.recording,!dictation.requesting,!dictation.finalizing{dictation.error=nil}
-                            if value != generatedInput{cancelGeneration();proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();usedUnavailableAIFallback=false}
-                            session.endHarmonyPreview()
-                        }
-                    // U69: hints from what you asked before and phrases the assistant understands.
-                    if proposal==nil,songEditPlan==nil,input.count<40{QueryHintsRow(hints:assistantHints,identifier:"assistant.hint"){input=$0}}
+                    AssistantClaudeHeader(ready:claude.ready,commandsOnly:mode == .commands)
+                    sectionLine
+                    starters
+                    inputArea
                     // Right under the text, so it stays above the keyboard while typing.
-                    Button{generate()}label:{Label("Review command",systemImage:"sparkles")}.buttonStyle(StudioActionStyle()).disabled(input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || dictation.requesting || dictation.recording || dictation.finalizing || generationTask != nil).accessibilityIdentifier("assistant.generate").id(Self.generateAnchor)
-                    dictationToolbar
-                    if dictation.requesting{ProgressView("Preparing dictation…")}
-                    if dictation.finalizing{ProgressView("Finishing dictation…")}
-                    if dictation.recording{Label("LISTENING · COMMAND",systemImage:"waveform").font(.caption.monospaced()).foregroundStyle(Color.record)}
-                    StudioSegments(title:"Assistant mode",selection:$mode,options:AssistantMode.allCases.map{($0,LocalizedStringKey($0.title))}).disabled(dictation.recording || dictation.requesting || dictation.finalizing)
-                    aiAvailability
-                    if let error=dictation.error{Text(LocalizedStringKey(error)).font(.caption).foregroundStyle(Color.record).accessibilityIdentifier("assistant.dictation-error")}
-                    if mode != .commands{aiOptions}
-                    DisclosureGroup{Text("Dictation uses on-device recognition. You can always type. Humming has a separate melody recording.").font(.caption).foregroundStyle(Color.muted).padding(.vertical,8)}label:{Text("Dictation details").frame(maxWidth:.infinity,minHeight:44,alignment:.leading)}.font(.caption).foregroundStyle(Color.muted)
-                    if generationTask != nil{HStack{ProgressView("Preparing proposal…");Spacer();Button("Cancel generation"){cancelGeneration()}.frame(minHeight:44)}}
-                    if let error{
-                        Text(LocalizedStringKey(error)).font(.callout).foregroundStyle(Color.record).luzShake(error).transition(Luz.Transition.pop(reduceMotion)).accessibilityIdentifier("assistant.error")
-                        if mode == .onDeviceAI, SongFormBrief.recognizes(input) {
-                            Button("Review with the offline arranger") {
-                                do { session.openTrackBuilder(idea:input,suggestion:try TrackBrief().suggesting(input)) }
-                                catch { self.error=error.localizedDescription }
-                            }.accessibilityIdentifier("assistant.review-offline")
-                        }
-                        // Musician feedback: when the wording is not understood, a table is one tap away.
-                        if SongFormBrief.recognizes(input) {
-                            Button("Fill in the parts as a table") {
-                                var brief = TrackBrief()
-                                brief.songForm = SongFormBrief.starter(keyRoot: brief.root, minor: brief.minor)
-                                session.openTrackBuilder(idea: "", suggestion: brief)
-                            }.frame(minHeight:44).accessibilityIdentifier("assistant.table")
-                        }
-                        if error==SketchError.requiresEmpty.localizedDescription{Button("Create an empty project"){session.endHarmonyPreview();session.sheet = .newProject}.frame(minHeight:44).accessibilityIdentifier("assistant.sketch.empty-project")}
-                        if Arrangement.harmony(session.project,section:session.section).isEmpty{
-                            Button("Try a chord progression"){useProgressionExample()}.frame(minHeight:44).accessibilityIdentifier("assistant.empty-harmony-example")
-                        }
-                    }
-                    if ambiguous {VStack(spacing:8){Button("Stretch chords evenly"){generate(.stretch)};Button("Repeat, one bar per chord"){generate(.repeatBars)}}.buttonStyle(StudioActionStyle(prominent:false)).frame(maxWidth:.infinity)}
-                    if let proposal,let candidate,let proposalSource{review(proposal,source:proposalSource,candidate:candidate).transition(Luz.Transition.rise(reduceMotion))}
-                    if songEditPlan==nil,proposal==nil,let log=session.project.editLog,!log.isEmpty{
-                        // I41: recent phrase edits of this project; tap one to reuse it.
-                        VStack(alignment:.leading,spacing:6){
-                            SmallHeading(text:"RECENT EDITS")
-                            ForEach(Array(log.suffix(5).reversed().enumerated()),id:\.offset){_,text in
-                                Button{input=text}label:{Text(verbatim:text).font(.caption).lineLimit(2).frame(maxWidth:.infinity,minHeight:44,alignment:.leading)}
-                                    .buttonStyle(StudioQuietButtonStyle())
-                            }
-                        }.accessibilityIdentifier("assistant.recent-edits")
-                    }
-                    if let songEditPlan,let songEditSource{
-                        SongEditReview(session:session,plan:songEditPlan,source:songEditSource,candidate:songEditCandidate,
-                                       choose:{reviewSongEdit(songEditPlan.choosing($0),source:songEditSource)},
-                                       recalculate:{generate()},apply:{applySongEdit(songEditPlan)},discard:{clearSongEdit()})
-                            .transition(Luz.Transition.rise(reduceMotion))
-                    }
+                    // 60 · Voice 2.0 (group G): "Speak" next to the lime action; the text lands in the field, the musician sends it.
+                    HStack(spacing:8){SpeechTalkButton(session:session,entry:.assistant,size:48,onPartial:{input=$0}){input=$0}
+                    Button{generate()}label:{Label(LocalizedStringKey(mode == .claude ? "Ask Claude":"Review command"),systemImage:"sparkles")}.buttonStyle(StudioActionStyle()).disabled(input.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || busy).accessibilityIdentifier("assistant.generate").id(Self.generateAnchor)}
+                    SpeechStatus(session:session,entry:.assistant)
+                    examplesToolbar
+                    StudioSegments(title:"Assistant mode",selection:$mode,options:AssistantMode.allCases.map{($0,LocalizedStringKey($0.title))})
+                    errorBlock
+                    claudeBlock
+                    reviews
                 }
                 // Luz: proposals rise in; the motion follows the state, never the typing.
                 .animation(reduceMotion ? .easeOut(duration:0.15):Luz.Motion.morph,value:proposal==nil)
@@ -129,20 +69,120 @@ struct AssistantView:View {
                 .padding(18)
             }
             .accessibilityIdentifier("assistant.review-scroll")
-            .scrollDismissesKeyboard(.interactively).background(Color.ink).navigationTitle("Assistant").navigationBarTitleDisplayMode(.inline)
-                .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){closeEditor()}}}
+            .scrollDismissesKeyboard(.interactively).background(Color.ink).navigationTitle("Claude").navigationBarTitleDisplayMode(.inline)
+            .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){closeEditor()}}}
+            .sheet(isPresented:$showClaudeSetup,onDismiss:{claude.refresh();if claude.ready{claude.needsConnection=false}}){ClaudeSetupSheet{showClaudeSetup=false}}
         }.tint(.mint)
-        .sheet(isPresented:$showExamples){AssistantExamplesView(language:language){text,requiresAI in input=text;if requiresAI{mode = .onDeviceAI}else if SongFormBrief.recognizes(text){mode = .automatic};showExamples=false}}
-        .onChange(of:dictation.text){_,value in if !value.isEmpty{input=value}}
+        .aiConsent(claude.request)
+        .sheet(isPresented:$showExamples){AssistantExamplesView(language:language,wholeSong:{text in showExamples=false;Task{@MainActor in try? await Task.sleep(for:.milliseconds(450));session.openWholeSong(text)}}){text,claudeExample in input=text;if claudeExample{mode = .claude};showExamples=false}}
+        .modifier(SheetMessageAlert(session:session))
         .onChange(of:error){_,value in if value != nil{Luz.Haptics.error()}}
-        .onChange(of:mode){_,_ in resetReview();refreshAIStatus()}
-        .onChange(of:language){_,_ in resetReview();refreshAIStatus()}
-        .onChange(of:aiLanguage){_,_ in resetReview();refreshAIStatus()}
-        .onChange(of:dictation.recording){_,recording in if !recording{restoreAudio()}}
-        .onChange(of:phase){_,p in if p == .background{cancelGeneration();dictation.cancel();restoreAudio()}else if p == .active{refreshAIStatus()}}
-        .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification).receive(on:RunLoop.main)){_ in dictation.cancel();restoreAudio()}
-        .onDisappear{cancelGeneration();dictation.cancel();restoreAudio();session.endHarmonyPreview()}
-        .onAppear{refreshAIStatus();if session.assistantListens{session.assistantListens=false;startDictation()};if let i=ProcessInfo.processInfo.arguments.firstIndex(of:"--screen"),ProcessInfo.processInfo.arguments.count>i+1{let target=ProcessInfo.processInfo.arguments[i+1];if target=="assistant-proposal"{input="Tempo 110; Chorus 8 bars: Am F C G each 2 bars";generate()}else if target=="assistant-song-edit"{input=Locale.preferredLanguages.first?.hasPrefix("ru")==true ? "Бас и аккорды оставь. Убери бочку в первых двух тактах и добавь короткую сбивку перед первым припевом.":"Keep the bass and chords. Remove the kick in the first two bars and add a short fill before the first chorus.";generate()}else if target=="assistant-song-proposal"{input="Song: Tempo 108; Key D minor; Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars";generate()}}}
+        .onChange(of:mode){_,_ in resetReview()}
+        .onChange(of:language){_,_ in resetReview()}
+        .onChange(of:phase){_,p in if p == .background{claude.request.cancel()}else if p == .active{claude.refresh()}}
+        .onDisappear{claude.request.cancel();session.endHarmonyPreview()}
+        .onAppear{appear()}
+    }
+    private var sectionLine:some View {
+        VStack(alignment:.leading,spacing:6){
+            HStack{Text(session.section.name).fontWeight(.medium);Spacer();Text("\(session.section.length/barTicks) bars · \(Int(session.project.bpm)) BPM").font(.caption.monospaced()).foregroundStyle(Color.muted);CapsuleLabel(text:claude.answeredByClaude && claude.request.phase == .ready ? "CLAUDE":"LOCAL",color:.mint)}
+            Text(LocalizedStringKey(session.audio.playing ? "PLAYING":"STOPPED")).font(.caption.monospaced()).foregroundStyle(Color.muted)
+                .accessibilityValue(LocalizedStringKey(session.harmonyPreview ? "Preview":"Original")).accessibilityIdentifier("assistant.preview-state")
+        }
+    }
+    @ViewBuilder private var starters:some View {
+        Button { session.openTrackBuilder(idea:input) } label: {
+            Label("Build a track",systemImage:"slider.horizontal.3")
+        }.buttonStyle(StudioActionStyle(prominent:false)).disabled(busy)
+        SongFormTemplateMenu{template in useTemplate(template)}.disabled(busy)
+        if session.project.arrangementRecipe != nil {
+            Button("Edit saved arrangement as a copy") { TrackBuilderView.openSavedArrangement(in: session) }
+                .disabled(busy)
+                .accessibilityIdentifier("assistant.edit-saved-arrangement")
+        }
+    }
+    @ViewBuilder private var inputArea:some View {
+        TextEditor(text:$input).focused($focused).frame(height:110).scrollContentBackground(.hidden).padding(8).modifier(StudioSurface()).overlay(alignment:.topLeading){if input.isEmpty && !focused{Text(LocalizedStringKey(mode == .claude ? "Try: make the chorus sadder":"Try: Tempo 110")).font(.subheadline).foregroundStyle(Color.muted).padding(16).allowsHitTesting(false).accessibilityHidden(true)}}.accessibilityLabel("Command").accessibilityIdentifier("assistant.input")
+            .onChange(of:input){_,value in inputChanged(value)}
+        // U69: hints from what you asked before and phrases the assistant understands.
+        if proposal==nil,songEditPlan==nil,input.count<40{QueryHintsRow(hints:assistantHints,identifier:"assistant.hint"){input=$0}}
+    }
+    @ViewBuilder private var errorBlock:some View {
+        if let error{
+            Text(LocalizedStringKey(error)).font(.callout).foregroundStyle(Color.record).luzShake(error).transition(Luz.Transition.pop(reduceMotion)).accessibilityIdentifier("assistant.error")
+            // Musician feedback: when the wording is not understood, a table is one tap away.
+            if SongFormBrief.recognizes(input) {
+                Button("Fill in the parts as a table") {
+                    var brief = TrackBrief()
+                    brief.songForm = SongFormBrief.starter(keyRoot: brief.root, minor: brief.minor)
+                    session.openTrackBuilder(idea: "", suggestion: brief)
+                }.frame(minHeight:44).accessibilityIdentifier("assistant.table")
+            }
+            if error==SketchError.requiresEmpty.localizedDescription{Button("Create an empty project"){session.endHarmonyPreview();session.sheet = .newProject}.frame(minHeight:44).accessibilityIdentifier("assistant.sketch.empty-project")}
+            if Arrangement.harmony(session.project,section:session.section).isEmpty{
+                Button("Try a chord progression"){useProgressionExample()}.frame(minHeight:44).accessibilityIdentifier("assistant.empty-harmony-example")
+            }
+        }
+        if ambiguous {VStack(spacing:8){Button("Stretch chords evenly"){generate(.stretch)};Button("Repeat, one bar per chord"){generate(.repeatBars)}}.buttonStyle(StudioActionStyle(prominent:false)).frame(maxWidth:.infinity)}
+    }
+    /// 59: the card when Claude isn't connected, then Claude's preview (Listen → Apply → Try again).
+    @ViewBuilder private var claudeBlock:some View {
+        if claude.needsConnection {
+            ClaudeConnectCard(offlineTitle:offlineBrief == nil ? nil:"Build it on this iPhone",settings:{focused=false;showClaudeSetup=true},offline:offlineBuilder)
+                .transition(Luz.Transition.rise(reduceMotion))
+        }
+        AIResultPanel(session:session,request:claude.request,offline:offlineEdit,
+                      apply:{variant in applyClaude(variant)},listen:{variant in listenClaude(variant)},details:instrumentChips)
+            .transition(Luz.Transition.rise(reduceMotion))
+    }
+    /// 59: "Instruments" in the edit's review: a chip per track whose instrument the edit chooses,
+    /// to swap or remove (BUILD59_DESIGN §6).
+    private var instrumentChips:AnyView? {
+        let actions=claude.editActions
+        guard actions.contains(where:\.isInstrument),let base=claude.request.preview?.baseRevision,base==session.project.revision else{return nil}
+        return AnyView(InstrumentChangeChips(session:session,source:session.project,actions:actions){edited in claude.revise(edited)})
+    }
+    /// The offline builder for a new song it can read, while Claude isn't connected.
+    private var offlineBuilder:(()->Void)? {
+        guard let brief=offlineBrief else{return nil}
+        return {session.openTrackBuilder(idea:input,suggestion:brief)}
+    }
+    /// "Do it on this iPhone" for a bar edit (the words this iPhone knows).
+    private var offlineEdit:(()->Void)? {
+        guard claude.bars != nil else{return nil}
+        return {editOnThisIPhone()}
+    }
+    @ViewBuilder private var reviews:some View {
+        if let proposal,let candidate,let proposalSource{review(proposal,source:proposalSource,candidate:candidate).transition(Luz.Transition.rise(reduceMotion))}
+        if songEditPlan==nil,proposal==nil,let log=session.project.editLog,!log.isEmpty{
+            // I41: recent phrase edits of this project; tap one to reuse it.
+            VStack(alignment:.leading,spacing:6){
+                SmallHeading(text:"RECENT EDITS")
+                ForEach(Array(log.suffix(5).reversed().enumerated()),id:\.offset){_,text in
+                    Button{input=text}label:{Text(verbatim:text).font(.caption).lineLimit(2).frame(maxWidth:.infinity,minHeight:44,alignment:.leading)}
+                        .buttonStyle(StudioQuietButtonStyle())
+                }
+            }.accessibilityIdentifier("assistant.recent-edits")
+        }
+        if let songEditPlan,let songEditSource{
+            SongEditReview(session:session,plan:songEditPlan,source:songEditSource,candidate:songEditCandidate,
+                           choose:{reviewSongEdit(songEditPlan.choosing($0),source:songEditSource)},
+                           recalculate:{generate()},apply:{applySongEdit(songEditPlan)},discard:{clearSongEdit()})
+                .transition(Luz.Transition.rise(reduceMotion))
+        }
+    }
+    private func appear(){
+        claude.refresh()
+        guard let i=ProcessInfo.processInfo.arguments.firstIndex(of:"--screen"),ProcessInfo.processInfo.arguments.count>i+1 else{return}
+        let target=ProcessInfo.processInfo.arguments[i+1]
+        if target=="assistant-proposal"{input="Tempo 110; Chorus 8 bars: Am F C G each 2 bars";generate()}
+        else if target=="assistant-song-edit"{input=Locale.preferredLanguages.first?.hasPrefix("ru")==true ? "Бас и аккорды оставь. Убери бочку в первых двух тактах и добавь короткую сбивку перед первым припевом.":"Keep the bass and chords. Remove the kick in the first two bars and add a short fill before the first chorus.";generate()}
+        else if target=="assistant-song-proposal"{input="Song: Tempo 108; Key D minor; Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars";generate()}
+    }
+    private func inputChanged(_ value:String){
+        if value.count>2000{input=String(value.prefix(2000))}
+        if value != generatedInput{proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();claude.reset();offlineBrief=nil}
+        session.endHarmonyPreview()
     }
     private func useProgressionExample(){
         let bars=session.section.length/barTicks
@@ -152,74 +192,27 @@ struct AssistantView:View {
         input="\(bars) "+(language.hasPrefix("ru") ? "такта: ":"bars: ")+symbols
         focused=false
     }
-    private var aiAvailability:some View {
-        VStack(alignment:.leading,spacing:8){
-            Text(mode == .commands ? NSLocalizedString("Commands work without Apple Intelligence.",comment:"Assistant availability"):ai.availabilityMessage)
-                .font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("assistant.ai-status")
-                .accessibilityValue(Text(verbatim:aiAvailabilityDiagnostic))
-            if mode != .commands {
-                if !ai.available {
-                    if ai.availabilityReason == .unsupportedLanguage, aiLanguage != "en-US", ai.supportsEnglishRequests() {
-                        Button("Use English for AI requests") { aiLanguage = "en-US" }
-                            .frame(minHeight:44).accessibilityIdentifier("assistant.use-english-ai")
-                            .disabled(dictation.recording || dictation.requesting || dictation.finalizing)
-                    }
-                    Button("Use Commands"){mode = .commands}.frame(minHeight:44)
-                        .accessibilityIdentifier("assistant.use-commands")
-                        .disabled(dictation.recording || dictation.requesting || dictation.finalizing)
-                }
-            }
-        }
-    }
-    private var aiOptions:some View {
-        VStack(alignment:.leading,spacing:0){
-            Button{withAnimation(Luz.Motion.morph){showAIOptions.toggle()}}label:{HStack{Text("AI language and setup");Spacer();Image(systemName:"chevron.down").rotationEffect(.degrees(showAIOptions ? 180:0)).accessibilityHidden(true)}.frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())}
-                .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("assistant.ai-options")
-                .accessibilityValue(LocalizedStringKey(showAIOptions ? "Expanded":"Collapsed"))
-            if showAIOptions{VStack(alignment:.leading,spacing:10){
-                HStack{Text("AI request language").font(.caption);Spacer();languageSelector($aiLanguage,title:"AI request language",identifier:"assistant.ai-language.")}
-                Text("AI requests and dictation have separate languages. Neither changes automatically.")
-                    .font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("assistant.ai-language-guidance")
-                if let guidance=ai.availabilityGuidance{Text(guidance).font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("assistant.ai-setup")}
-                Button("Recheck AI"){refreshAIStatus()}.frame(minHeight:44).accessibilityIdentifier("assistant.ai-recheck")
-            }.padding(.vertical,8)}
-        }.font(.caption).foregroundStyle(Color.muted).disabled(dictation.recording || dictation.requesting || dictation.finalizing)
-    }
-    private var aiAvailabilityDiagnostic:String {
-        guard ProcessInfo.processInfo.arguments.contains("--uitesting")else{return ""}
-        return mode == .commands ? "commands":ai.availabilityReason.rawValue
-    }
     private var languageControl:some View {
-        languageSelector($language,title:"Dictation language",identifier:"assistant.language.")
+        languageSelector($language,title:"Examples language",identifier:"assistant.language.")
     }
-    @ViewBuilder private var dictationToolbar:some View {
+    /// Examples and the language they are written in. Commands are typed (no voice input).
+    @ViewBuilder private var examplesToolbar:some View {
         if dynamicType.isAccessibilitySize {
             VStack(alignment:.leading,spacing:12){
                 examplesButton
-                HStack(alignment:.bottom,spacing:12){dictationLanguage;Spacer(minLength:0);dictationControls}
+                examplesLanguage
             }
         }else{
-            HStack{examplesButton;Spacer();dictationLanguage;dictationControls}
+            HStack{examplesButton;Spacer();examplesLanguage}
         }
     }
     private var examplesButton:some View {
-        Button("Examples"){focused=false;showExamples=true}.frame(minHeight:44).disabled(dictation.recording || dictation.requesting || dictation.finalizing).accessibilityIdentifier("assistant.examples")
+        Button("Examples"){focused=false;showExamples=true}.frame(minHeight:44).accessibilityIdentifier("assistant.examples")
     }
-    private var dictationLanguage:some View {
+    private var examplesLanguage:some View {
         VStack(alignment:.leading,spacing:2){
-            Text("Dictation language").font(.caption2).foregroundStyle(Color.muted).fixedSize(horizontal:false,vertical:true)
+            Text("Examples language").font(.caption2).foregroundStyle(Color.muted).fixedSize(horizontal:false,vertical:true)
             languageControl
-        }.disabled(dictation.recording || dictation.requesting || dictation.finalizing)
-    }
-    private var dictationControls:some View {
-        HStack(spacing:8){
-            IconButton(symbol:"mic.fill",label:"Dictate a command",color:.mint){startDictation()}
-                .accessibilityIdentifier("assistant.dictate")
-                .accessibilityValue(Text(verbatim:dictation.diagnosticState))
-                .disabled(dictation.recording || dictation.requesting || dictation.finalizing)
-            IconButton(symbol:"stop.circle.fill",label:"Stop dictation",color:.record){stopDictation()}
-                .accessibilityIdentifier("assistant.dictation-stop")
-                .disabled(dictation.finalizing || (!dictation.recording && !dictation.requesting))
         }
     }
     private func languageSelector(_ selection:Binding<String>,title:LocalizedStringKey,identifier:String)->some View {
@@ -241,17 +234,12 @@ struct AssistantView:View {
             HStack{
                 SmallHeading(text:"PROPOSAL")
                 Spacer()
-                // U19: who built this proposal.
-                CapsuleLabel(text:generatedWithAI ? "APPLE INTELLIGENCE":"OFFLINE BUILDER",color:generatedWithAI ? .harmony:.mint)
+                // U19: who built this proposal: the rules on this iPhone (Claude answers in its own preview).
+                CapsuleLabel(text:"OFFLINE BUILDER",color:.mint)
                     .accessibilityIdentifier("assistant.engine-badge")
             }
-            AssistantWhy(rationale:AssistantRationale.explain(proposal,project:source,engine:generatedWithAI ? .appleIntelligence:.offline),
+            AssistantWhy(rationale:AssistantRationale.explain(proposal,project:source),
                          canVary:AssistantVariation.canVary(proposal),boldness:$boldness){anotherWay(proposal,source:source)}
-            if usedUnavailableAIFallback && !ai.available {
-                Text("Reviewed with Commands because on-device AI is unavailable.")
-                    .font(.caption).foregroundStyle(Color.muted)
-                    .accessibilityIdentifier("assistant.local-fallback")
-            }
             if proposal.operations.contains(where:{$0.type == .arrangeSong}){
                 Text("Creates form and chords. Existing drum and melody parts are reused; new parts are not generated.").font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("assistant.composition-scope")
                 if reusedPartsContainEmptySections(proposal,source:source,role:.drums){Label("Source sections without drum notes stay empty. Add a beat in Jam.",systemImage:"exclamationmark.triangle").font(.caption).foregroundStyle(Color.studioText).accessibilityIdentifier("assistant.empty-drums")}
@@ -334,7 +322,7 @@ struct AssistantView:View {
         let melody=notes.filter{candidate.tracks[$0.track].role == .melody}.count
         return VStack(alignment:.leading,spacing:10){
             SmallHeading(text:"NEW EDITABLE SKETCH")
-            Text(LocalizedStringKey(generatedWithAI ? "On-device AI interpreted the parameters. The notes are composed locally from the displayed style and seed.":"Composed locally from style and seed. New chords, drums, root bass and melody; no Apple Intelligence required."))
+            Text("Composed on this iPhone from the style and seed: new chords, drums, root bass and melody.")
                 .font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("assistant.sketch.provenance")
             Text(String(format:NSLocalizedString("%d chords · %d drum hits · %d bass notes · %d melody notes",comment:"Actual sketch score"),chords,drums,bass,melody))
                 .font(.caption.monospaced()).fixedSize(horizontal:false,vertical:true)
@@ -346,86 +334,101 @@ struct AssistantView:View {
     }
     private func sketchDiagnostics(plan:SketchPlan,chords:Int,drums:Int,bass:Int,melody:Int)->String {
         guard ProcessInfo.processInfo.arguments.contains("--uitesting")else{return ""}
-        let facts:[String:Any]=["style":plan.style.rawValue,"bpm":plan.bpm,"root":plan.root,"minor":plan.minor,"bars":plan.bars,"seed":Int(plan.seed),"chords":chords,"drums":drums,"bass":bass,"melody":melody,"modelInterpretedParameters":generatedWithAI]
+        // The sketch's parameters come from the words, read on this iPhone; no model is involved.
+        let facts:[String:Any]=["style":plan.style.rawValue,"bpm":plan.bpm,"root":plan.root,"minor":plan.minor,"bars":plan.bars,"seed":Int(plan.seed),"chords":chords,"drums":drums,"bass":bass,"melody":melody,"modelInterpretedParameters":false]
         guard let data=try? JSONSerialization.data(withJSONObject:facts,options:.sortedKeys)else{return ""}
         return String(decoding:data,as:UTF8.self)
     }
     private func chordLabel(_ chord:Chord,project:Project)->String {
         MusicalNotation.chordSymbol(chord,keyRoot:project.keyRoot,minor:project.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic)
     }
+
+    // MARK: Asking
+
+    /// Exact commands on this iPhone first (free); edits, mix words and new songs to Claude (59).
     func generate(_ distribution:ChordDistribution?=nil){
         rememberPrompt(input)
-        cancelGeneration();focused=false;session.endHarmonyPreview();ambiguous=false;generatedInput=input;proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;generatedWithAI=false;usedUnavailableAIFallback=false;availabilityError=false
+        focused=false;session.endHarmonyPreview();ambiguous=false;generatedInput=input
+        proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;offlineBrief=nil
+        claude.reset();claude.refresh()
         let snapshot=session.project,scope=session.section.id
-        ai.refresh(localeIdentifier:aiLanguage)
-        let songRequest = SongFormBrief.recognizes(input)
-        // An edit of the open song works through local musical logic in every
-        // mode, offline and without the system model.
-        if !songRequest, SongEditParser.intent(input,project:snapshot) == .edit {
-            reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot)
-            return
-        }
-        if songRequest && (mode != .onDeviceAI || !ai.available) {
-            do {
-                let brief = try TrackBrief().suggesting(input)
-                session.openTrackBuilder(idea: input, suggestion: brief)
-                return
-            } catch {
-                if mode == .commands || !ai.available { self.error = error.localizedDescription; return }
-                // Automatic can ask the system model to interpret unfamiliar section wording.
-            }
-        }
-        // A disabled/unavailable model must not block an understood command.
-        // Keep the proposal explicitly LOCAL and explain the fallback; never
-        // describe the parser's result as a model-generated arrangement.
-        if !songRequest && (mode != .onDeviceAI || !ai.available) {
-            do{let p=try AssistantEngine.propose(input,project:snapshot,sectionID:scope,distribution:distribution);candidate=try p.candidate(for:snapshot);proposalSource=snapshot;proposal=p;usedUnavailableAIFallback=mode == .onDeviceAI && !ai.available;return}
-            catch{if case AssistantError.ambiguous=error{self.error=error.localizedDescription;ambiguous=true;return};if mode == .commands{self.error=error.localizedDescription;return};if !(error is AssistantError){self.error=error.localizedDescription;return};if case AssistantError.unsupported=error{}else{self.error=error.localizedDescription;return}}
-        }
-        guard ai.available else {
-            if mode == .automatic {
-                do {
-                    if let brief = try TrackBrief.offlineCreationRequest(input) {
-                        session.openTrackBuilder(idea: input, suggestion: brief)
-                        return
-                    }
-                } catch {
-                    self.error = error.localizedDescription
-                    return
-                }
-            }
-            error=ai.availabilityMessage;availabilityError=true;return
-        }
-        let request=input,locale=aiLanguage,attempt=generationID
-        generationTask=Task { @MainActor in
-            do {
-                if songRequest {
-                    let brief=try await ai.interpretBrief(request,current:TrackBrief(),language:locale)
-                    try Task.checkCancellation()
-                    guard generationID==attempt,input==request else { return }
-                    session.openTrackBuilder(idea:request,suggestion:brief,usesApple:true)
-                } else {
-                    let p=try await ai.propose(request,project:snapshot,sectionID:scope,localeIdentifier:locale)
-                    guard !Task.isCancelled,generationID==attempt,input==request else{return}
-                    candidate=try p.candidate(for:session.project);proposalSource=snapshot;proposal=p;generatedWithAI=true;error=nil
-                }
-            }catch{
-                guard generationID==attempt,!Task.isCancelled else{return}
-                if let failure=error as? AIComposerFailure,case .unavailable=failure{self.error=ai.availabilityMessage;availabilityError=true}
-                else{self.error=error.localizedDescription;availabilityError=false}
-                proposal=nil;candidate=nil;proposalSource=nil
-            }
-            guard generationID==attempt else{return};generationTask=nil;timeoutTask?.cancel();timeoutTask=nil
-        }
-        timeoutTask=Task { @MainActor in
-            do{try await Task.sleep(for:.seconds(45))}catch{return}
-            guard generationID==attempt,generationTask != nil else{return}
-            cancelGeneration();error=NSLocalizedString("The AI proposal timed out. Try a shorter description or use Commands.",comment:"Assistant")
+        let route:AssistantRoute = distribution != nil ? .command:AssistantRoute.route(input,project:snapshot,selectedSectionID:scope)
+        if mode == .commands && route.usesClaude{answerWithCommands(route,snapshot:snapshot,scope:scope);return}
+        switch route {
+        case .command:proposeLocally(distribution,snapshot:snapshot,scope:scope)
+        case .transpose(let semitones):transpose(semitones,snapshot:snapshot)
+        case .localEdit:reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot)
+        case .offlineBuilder:openOfflineBuilder()
+        case .claudeEdit(let bars):askClaudeToEdit(bars,snapshot:snapshot,scope:scope)
+        case .claudeMix:claude.mix(input,project:snapshot)
+        case .composer:compose()
         }
     }
-    func cancelGeneration(){generationID+=1;generationTask?.cancel();generationTask=nil;timeoutTask?.cancel();timeoutTask=nil}
+    private func proposeLocally(_ distribution:ChordDistribution?,snapshot:Project,scope:UUID){
+        do{let p=try AssistantEngine.propose(input,project:snapshot,sectionID:scope,distribution:distribution);candidate=try p.candidate(for:snapshot);proposalSource=snapshot;proposal=p}
+        catch{if case AssistantError.ambiguous=error{ambiguous=true};self.error=error.localizedDescription}
+    }
+    /// Commands only: what this iPhone can do with the words, or why it can't.
+    private func answerWithCommands(_ route:AssistantRoute,snapshot:Project,scope:UUID){
+        if SongEditParser.intent(input,project:snapshot) == .edit{reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot);return}
+        if case .claudeMix=route,MixWordsTask.offlinePlan(.init(text:input,project:snapshot,language:ClaudeRunner.language)) != nil{claude.mix(input,project:snapshot);return}
+        if case .composer=route,let brief=try? TrackBrief.offlineCreationRequest(input){session.openTrackBuilder(idea:input,suggestion:brief);return}
+        proposeLocally(nil,snapshot:snapshot,scope:scope)
+    }
+    private func transpose(_ semitones:Int,snapshot:Project){
+        do{
+            let result=try MusicalEditing.transpose(snapshot,semitones:semitones)
+            let row=String(format:NSLocalizedString("The whole song moves %+lld semitones.",comment:"Assistant transpose"),Int64(semitones))
+            claude.showLocal(result.candidate,rows:[row],explanation:NSLocalizedString("Done on this iPhone from your words.",comment:"Bar edit"),base:snapshot.revision)
+        }catch{self.error=error.localizedDescription}
+    }
+    private func openOfflineBuilder(){
+        do{session.openTrackBuilder(idea:input,suggestion:try TrackBrief().suggesting(input))}
+        catch{self.error=error.localizedDescription}
+    }
+    private func askClaudeToEdit(_ bars:ClosedRange<Int>,snapshot:Project,scope:UUID){
+        guard claude.ready else {
+            claude.needsConnection=true
+            // What the parser on this iPhone made of the words, and what it couldn't do.
+            if SongEditParser.intent(input,project:snapshot) == .edit{reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot)}
+            return
+        }
+        claude.edit(input,project:snapshot,bars:bars)
+    }
+    /// A new song: the Claude composer with these words; without Claude, the card (and the
+    /// offline builder when it reads them).
+    private func compose(){
+        guard claude.ready else {
+            offlineBrief=try? TrackBrief.offlineCreationRequest(input)
+            claude.needsConnection=true
+            return
+        }
+        session.openComposer(idea:input)
+    }
+    private func editOnThisIPhone(){
+        guard !claude.editOnThisIPhone() else{return}
+        claude.request.reset()
+        error=NSLocalizedString("This iPhone doesn't know these words. Ask Claude, or try a command.",comment:"Assistant")
+    }
+    private func listenClaude(_ variant:AIVariant){
+        guard let candidate=variant.candidate else{return}
+        if let bars=claude.bars{GeneratorPreview.play(candidate,bars:bars,session:session)}
+        else{WordsTools.listen(candidate,session:session)}
+    }
+    private func applyClaude(_ variant:AIVariant)->Bool{
+        if !claude.mixActions.isEmpty {
+            let skipped=session.applyActions(claude.mixActions,toast:NSLocalizedString("Mix changed",comment:"Mix words"))
+            if !skipped.isEmpty{session.message=skipped.joined(separator:"\n")}
+        } else {
+            guard let candidate=variant.candidate,let base=claude.request.preview?.baseRevision,
+                  session.applyAI(candidate,base:base,toast:NSLocalizedString("Changed: one Undo brings it back",comment:"Assistant"))else{return false}
+        }
+        if let bars=claude.bars,let part=session.project.sections.first(where:{$0.start<=bars.lowerBound*barTicks && bars.lowerBound*barTicks<$0.start+$0.length}){session.select(part)}
+        closeEditor()
+        return true
+    }
     private func resetReview(){
-        session.endHarmonyPreview();cancelGeneration();proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();usedUnavailableAIFallback=false;error=nil;availabilityError=false
+        session.endHarmonyPreview();proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;offlineBrief=nil;claude.reset()
     }
     /// I31: a whole-song form built from the current sections, reviewed before applying.
     private func useTemplate(_ template:SongFormTemplate){
@@ -460,13 +463,6 @@ struct AssistantView:View {
         if let section=session.project.sections.first(where:{$0.start<=firstBar*barTicks && $0.start+$0.length>firstBar*barTicks}){session.select(section)}
         closeEditor()
     }
-    private func refreshAIStatus(){
-        ai.refresh(localeIdentifier:aiLanguage)
-        if availabilityError {
-            error=ai.available ? nil:ai.availabilityMessage
-            availabilityError = !ai.available
-        }
-    }
     private func closeEditor(){
         // Studio owns this editor's presentation. After changing mode or
         // removing a proposal, the environment dismiss action can leave the
@@ -483,26 +479,8 @@ struct AssistantView:View {
             closeEditor()
         }
     }
-    func startDictation(){
-        guard !dictation.recording,!dictation.requesting,!dictation.finalizing else{return}
-        focused=false
-        guard session.ensureAudio()else{dictation.error=session.audio.error;return}
-        guard let lease=session.beginMicrophone(stop:{dictation.cancel()})else{return};microphoneLease=lease
-        Task{
-            guard session.ownsMicrophone(lease)else{return}
-            let previousEngine=session.audio.captureEngine
-            await dictation.start(locale:language,audio:session.audio)
-            if session.audio.captureEngine !== previousEngine,session.audio.isPrepared{session.sync()}
-            if !dictation.recording{session.endMicrophone(lease);if microphoneLease==lease{microphoneLease=nil}}
-        }
-    }
-    func stopDictation(){
-        // A delayed Stop remains a Stop even if Speech or the capture timer
-        // already ended the session. stop() also cancels an authorization request.
-        focused=false;dictation.stop();restoreAudio()
-    }
-    func restoreAudio(){if let lease=microphoneLease{microphoneLease=nil;session.endMicrophone(lease)}}
 }
+
 
 /// Read the exact proposal snapshots, including clip offsets/repeats, rather
 /// than consulting a project that may change through MIDI while review is open.
@@ -615,9 +593,15 @@ private struct AssistantHarmonyColumn:View {
 /// A sheet also lets VoiceOver and larger type browse the complete commands.
 private struct AssistantExamplesView:View {
     let language:String
+    /// 60 · Opens "Whole song" with the example's words.
+    var wholeSong:((String)->Void)? = nil
     let choose:(String,Bool)->Void
     @Environment(\.dismiss) private var dismiss
     var body:some View {NavigationStack{List{
+        if let wholeSong {
+            let example=language.hasPrefix("ru") ? "Целая песня: грустный инди-поп про море":"A whole song: sad indie pop about the sea"
+            Button{wholeSong(example)}label:{Label(WS.t("A whole song: sad indie pop about the sea"),systemImage:"sparkles")}.accessibilityIdentifier("assistant.example.whole-song")
+        }
         ForEach(ArrangementExample.allCases) { example in
             Button(LocalizedStringKey(example.title)) { choose(example.prompt(language:language),false) }
                 .accessibilityIdentifier("assistant.example."+example.rawValue)
@@ -629,7 +613,7 @@ private struct AssistantExamplesView:View {
         Button("Припев 8 тактов: Am F C G по два такта"){choose("Припев 8 тактов: Am F C G по два такта",false)}
         Button("Jazz up this section"){choose("Поджазуй",false)}.accessibilityIdentifier("assistant.example.jazzify")
         Button("Song: Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars"){choose("Song: Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars",false)}.accessibilityIdentifier("assistant.example.song-form")
-        Button{choose(language.hasPrefix("ru") ? "Создай форму: интро 4 такта, куплет 8 тактов и припев 8 тактов. Тональность Ре минор, темп 108. Используй Dm7 Gm7 A7 Dm7.":"Create a song form: 4-bar intro, 8-bar verse and 8-bar chorus in D minor at 108 BPM, using Dm7 Gm7 A7 Dm7.",true)}label:{Label("Create a complete song form",systemImage:"sparkles")}.accessibilityIdentifier("assistant.example.ai-song")
+        Button{choose(language.hasPrefix("ru") ? "Создай форму: интро 4 такта, куплет 8 тактов и припев 8 тактов. Тональность Ре минор, темп 108. Используй Dm7 Gm7 A7 Dm7.":"Create a song form: 4-bar intro, 8-bar verse and 8-bar chorus in D minor at 108 BPM, using Dm7 Gm7 A7 Dm7.",true)}label:{Label("Compose a whole song with Claude",systemImage:"sparkles")}.accessibilityIdentifier("assistant.example.ai-song")
     }.environment(\.defaultMinListRowHeight,52).navigationTitle("Examples").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}}}}
     .presentationDetents([.large]).tint(.mint)}
 }

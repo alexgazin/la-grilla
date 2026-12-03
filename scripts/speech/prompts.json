@@ -1,0 +1,10 @@
+{
+  "commands": {
+    "ru": "Стоп. Играй. Ещё раз. Запиши. Темп 90. Громче барабаны. Тише бас. Отмени. Верни. Хватит слушать.",
+    "en": "Stop. Play. Again. Record. Tempo 90. Louder drums. Softer bass. Undo. Redo. Stop listening."
+  },
+  "dictation": {
+    "ru": "Припев, куплет, бридж, интро. Аккорды Am, Dm7, G, C. Темп 90. Сделай припев плотнее и добавь струнные.",
+    "en": "Chorus, verse, bridge, intro. Chords Am, Dm7, G, C. Tempo 90. Make the chorus fuller and add strings."
+  }
+}

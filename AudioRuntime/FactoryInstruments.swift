@@ -4,6 +4,13 @@ import MusicDomain
 enum FactoryInstrument: String, CaseIterable, Identifiable, Sendable {
     case piano
     case nylonGuitar = "nylon-guitar"
+    /// 58 · Recorded studio sounds with velocity layers (LGS2). A track keeps the v1 recording
+    /// (`studio.fallbackInstrument`) in `instrumentSample` and names the studio sound in
+    /// `Track.studioSound`.
+    case pianoStudio = "piano-v2"
+    case steelGuitar = "steel-guitar"
+    /// 58 · The handpan of its own, modeled on this iPhone (`HandpanVoice`).
+    case handpan
 
     case flute, bansuri, gong, ambientPad
     case electricPiano = "electric-piano"
@@ -22,7 +29,13 @@ enum FactoryInstrument: String, CaseIterable, Identifiable, Sendable {
     /// The on-device synth behind this instrument, if it is one.
     var synth: FactorySynth? { rawValue.hasPrefix("synth-") ? FactorySynth(rawValue: String(rawValue.dropFirst(6))) : nil }
 
-    var artwork: String { self == .ambientPad ? "instrument-ambient-pad" : (saxVoice == nil ? "instrument-" + id : "instrument-sax") }
+    var artwork: String {
+        switch self {
+        case .ambientPad: "instrument-ambient-pad"
+        case .pianoStudio: "instrument-piano"
+        default: saxVoice == nil ? "instrument-" + id : "instrument-sax"
+        }
+    }
 
     private var saxVoice: ReedVoice? {
         switch self {
@@ -34,7 +47,97 @@ enum FactoryInstrument: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var isRecorded: Bool { self == .piano || self == .nylonGuitar }
+    var isRecorded: Bool { family == .recorded }
+
+    /// 58 · The sound bank's sections: recordings, models of acoustic instruments rendered on this
+    /// iPhone, and synths.
+    enum Family: String, CaseIterable, Sendable {
+        case recorded, modeled, synth
+        /// English title; the app localizes it.
+        var title: String {
+            switch self {
+            case .recorded: "Recorded"
+            case .modeled: "Modeled on this iPhone"
+            case .synth: "Synth"
+            }
+        }
+    }
+
+    var family: Family {
+        switch self {
+        case .piano, .nylonGuitar, .pianoStudio, .steelGuitar: .recorded
+        case .ambientPad: .synth
+        default: synth == nil ? .modeled : .synth
+        }
+    }
+
+    /// 58 · The studio sound behind this instrument, if it is one.
+    var studio: StudioSound? { StudioSound(rawValue: rawValue) }
+
+    init?(studio: StudioSound) { self.init(rawValue: studio.rawValue) }
+
+    /// Shown in lists: a studio sound only once its recording is in the app and the kernel plays it.
+    var isListed: Bool { studio.map(StudioInstruments.isAvailable) ?? true }
+
+    static var listed: [FactoryInstrument] { allCases.filter(\.isListed) }
+
+    /// True when `track` plays this instrument: a studio sound by its id, any other by the name of
+    /// the track's instrument (and then only while no known studio sound replaces it).
+    func plays(on track: Track) -> Bool {
+        if let studio { return track.studioSound == studio.rawValue }
+        // 59: any catalog instrument on the track replaces its fallback recording.
+        guard InstrumentCatalog.entry(track.studioSound) == nil else { return false }
+        return matches(name: track.instrumentSample?.name)
+    }
+
+    /// The factory instrument `track` plays, if any.
+    static func current(on track: Track) -> FactoryInstrument? {
+        if let studio = track.studioSound.flatMap(StudioSound.init(rawValue:)) { return FactoryInstrument(studio: studio) }
+        guard InstrumentCatalog.entry(track.studioSound) == nil else { return nil }
+        return allCases.first { $0.studio == nil && $0.matches(name: track.instrumentSample?.name) }
+    }
+
+    /// 59 · The browser family this instrument sits in. Ids the catalog also knows (the 58 studio
+    /// sounds, or a recorded version under the same id) are listed from the catalog instead.
+    var libraryFamily: InstrumentFamily {
+        if synth != nil || self == .ambientPad { return .synth }
+        switch self {
+        case .piano, .pianoStudio, .electricPiano, .organ: return .keys
+        case .nylonGuitar, .steelGuitar: return .guitar
+        case .flute, .altoSax, .tenorSax, .sopranoSax, .baritoneSax: return .woodwinds
+        case .marimba, .vibraphone: return .mallets
+        case .handpan, .bansuri, .gong: return .world
+        default: return .synth
+        }
+    }
+
+    /// 59 · The tracks it suits: 808s and synth basses play bass lines, everything else chords and melodies.
+    var libraryRoles: Set<TrackRole> {
+        if let synth, synth.family == .bass { return [.bass] }
+        return [.harmony, .melody]
+    }
+
+    /// 59 · Listed in the browser as itself (not shadowed by a catalog entry with its id).
+    var isBrowsable: Bool { isListed && InstrumentCatalog.entry(rawValue) == nil }
+
+    /// 58 · The badge under the name: «Запись · 3 слоя · 2,6 МБ», «Модель · 0 МБ», «Синтез · 0 МБ».
+    var badge: String {
+        switch family {
+        case .recorded:
+            if let studio, let manifest = StudioInstruments.manifest(studio) {
+                return String(format: NSLocalizedString("Recording · 3 layers · %@ MB", comment: "Sound badge"), StudioInstruments.megabytes(manifest.bytes))
+            }
+            return String(format: NSLocalizedString("Recording · %@ MB", comment: "Sound badge"), StudioInstruments.megabytes(Self.bundledBytes[self] ?? 0))
+        case .modeled: return NSLocalizedString("Model · 0 MB", comment: "Sound badge")
+        case .synth: return NSLocalizedString("Synth · 0 MB", comment: "Sound badge")
+        }
+    }
+
+    /// Sizes of the bundled v1 recordings, read once.
+    private static let bundledBytes: [FactoryInstrument: Int] = Dictionary(uniqueKeysWithValues: [FactoryInstrument.piano, .nylonGuitar].map { instrument in
+        let url = StudioInstruments.folder?.appendingPathComponent(instrument.rawValue).appendingPathExtension("lgpcm")
+        return (instrument, (url.flatMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize }) ?? 0)
+    })
 
     var id: String { rawValue }
 
@@ -43,6 +146,9 @@ enum FactoryInstrument: String, CaseIterable, Identifiable, Sendable {
         return switch self {
         case .piano: "Acoustic piano"
         case .nylonGuitar: "Nylon guitar"
+        case .pianoStudio: "Studio piano"
+        case .steelGuitar: "Acoustic guitar"
+        case .handpan: HandpanVoice.title
         case .flute: "Synth flute"
         case .bansuri: "Bansuri"
         case .gong: "Gong"
@@ -78,6 +184,60 @@ enum FactoryInstrument: String, CaseIterable, Identifiable, Sendable {
 
 }
 
+@MainActor extension Session {
+    /// 59 · Puts a catalog instrument on a track in one edit (one Undo): the fallback recording or
+    /// synth goes into `instrumentSample` and the id into `studioSound`. The bank is decoded first
+    /// (the browser shows "Getting the instrument ready…"), so the track switches at the next bar.
+    /// A pack-only instrument without its pack, or a recording that does not open, still lands: the
+    /// track plays the similar built-in sound and the result says so (`false`).
+    @discardableResult
+    func assignCatalogInstrument(_ entry: InstrumentEntry, trackID: UUID, projectID: UUID, revision: Int) async throws -> Bool {
+        let sound = try await SoundBankLibrary.shared.prepareCatalogInstrument(entry)
+        var ready = false
+        if let loaded = try? await InstrumentLoader.shared.load(entry.id, availability: InstrumentLibrary.shared.availability) {
+            try Task.checkCancellation()
+            audio.samples.insertStudio(loaded.bank)
+            ready = true
+        }
+        try Task.checkCancellation()
+        try await assignSounds([(nil, sound)], trackID: trackID, projectID: projectID, revision: revision)
+        if audio.playing, ready { showToast(String(format: NSLocalizedString("%@ comes in from the next bar", comment: "Instrument browser"), InstrumentNames.title(entry))) }
+        return ready || entry.core == nil
+    }
+
+    /// 59 · Puts a kit on the drum track in one edit: a recorded kit (catalog id in `studioSound`,
+    /// its genre's built-in kit on the pads as the fallback) or a built-in kit. Pads with the
+    /// musician's own samples keep them unless `replaceOwn`.
+    func assignKit(recorded entry: InstrumentEntry?, builtIn: FactoryDrumKit?, replaceOwn: Bool, trackID: UUID, projectID: UUID, revision: Int) async throws {
+        guard let track = project.tracks.first(where: { $0.id == trackID }), track.role == .drums else { throw SampleError.stale }
+        let fallback = builtIn ?? entry.flatMap { FactoryDrumKit(rawValue: $0.fallback) } ?? .pocket
+        let own = replaceOwn ? [] : Set(track.studioKitOwnPads ?? [])
+        let pads = try await DrumSamplePreparation.shared.kit(fallback).filter { change in change.pad.map { pad in !own.contains(pad) } ?? false }
+        if let entry, let loaded = try? await InstrumentLoader.shared.load(entry.id, availability: InstrumentLibrary.shared.availability) {
+            try Task.checkCancellation()
+            audio.samples.insertStudio(loaded.bank)
+        }
+        try Task.checkCancellation()
+        let ownPads: [Int]? = entry == nil || own.isEmpty ? nil : own.sorted()
+        try await assignSounds(pads, trackID: trackID, projectID: projectID, revision: revision,
+                               kit: KitAssignment(id: entry?.id, ownPads: ownPads))
+    }
+
+    /// 58 · Puts a factory instrument on a track in one edit (one Undo). A studio sound's bank is
+    /// built first and joins the live library, so the next submit plays it; when it cannot be
+    /// opened nothing changes and the error says the previous sound plays.
+    func assignFactoryInstrument(_ instrument: FactoryInstrument, trackID: UUID, projectID: UUID, revision: Int) async throws {
+        let sound = try await SoundBankLibrary.shared.prepareFactoryInstrument(instrument)
+        if let id = sound.studioSound {
+            let bank = try await SoundBankLibrary.shared.prepareStudioSound(id)
+            try Task.checkCancellation()
+            audio.samples.insertStudio(bank)
+        }
+        try Task.checkCancellation()
+        try await assignSounds([(nil, sound)], trackID: trackID, projectID: projectID, revision: revision)
+    }
+}
+
 extension SoundBankLibrary {
     func prepareTrackDraft(brief: TrackBrief, name: String, sourcePrompt: String = "") throws -> PreparedTrackDraft {
         let directory = Bundle.main.resourceURL?.appendingPathComponent("FactoryInstruments", isDirectory: true)
@@ -91,6 +251,16 @@ extension SoundBankLibrary {
 
     func prepareFactoryInstrument(_ instrument: FactoryInstrument, directory: URL? = nil) throws -> PreparedSound {
         let factoryDirectory = directory ?? Bundle.main.resourceURL?.appendingPathComponent("FactoryInstruments", isDirectory: true)
+        // 58: a studio sound is assigned as its v1 recording plus the studio id; the caller builds
+        // the bank (`prepareStudioSound`) before the edit.
+        if let studio = instrument.studio, let fallback = FactoryInstrument(rawValue: studio.fallbackInstrument) {
+            var sound = try prepareFactoryInstrument(fallback, directory: directory)
+            sound.studioSound = studio.rawValue
+            return sound
+        }
+        if instrument == .handpan {
+            return try PreparedSound(name: instrument.displayName, instrumentData: HandpanVoice.instrumentData(), ringsOut: true)
+        }
         if let timbre = ArrangerTimbre(rawValue: instrument.rawValue) {
             return try PreparedSound(name: instrument.displayName, instrumentData: timbre.sampleData(factoryDirectory: factoryDirectory), ringsOut: timbre == .gong)
         }
@@ -112,6 +282,32 @@ extension SoundBankLibrary {
         return sound
     }
 
+    /// 59 · A catalog instrument as a track sound: its fallback (a v1 recording or an on-device
+    /// synth, `entry.fallback`) in `instrumentSample`, the catalog id in `studioSound`.
+    func prepareCatalogInstrument(_ entry: InstrumentEntry) throws -> PreparedSound {
+        let fallback = FactoryInstrument(rawValue: entry.fallback) ?? FactoryInstrument(rawValue: "synth-" + entry.fallback) ?? .piano
+        var sound = try prepareFactoryInstrument(fallback)
+        sound.studioSound = entry.id
+        return sound
+    }
+
+    /// 59 · A short example of a catalog instrument rendered on this iPhone with its real bank, for
+    /// instruments the app has no bundled preview clip of.
+    func auditionCatalogInstrument(_ entry: InstrumentEntry) async throws -> URL {
+        let prepared = try prepareCatalogInstrument(entry)
+        var project = Project.demo(), library = SampleLibrary()
+        let harmony = project.tracks[0].id
+        project = try TrackSoundPreview.project(from: project, trackID: harmony, palette: .classic)
+        project.tracks[0].instrumentSample = prepared.asset
+        library.insert(try PreparedSampleBank(asset: prepared.asset, data: prepared.data))
+        library.insertStudio(try prepareStudioSound(entry.id))
+        project.tracks[0].studioSound = entry.id
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("wav")
+        let settings = WAVSettings(sampleRate: 48_000, bitDepth: 16, tailSeconds: 0, dither: false)
+        _ = try await OfflineRenderer.render(project, to: path, settings: settings, isolatedTrack: harmony, samples: library)
+        return path
+    }
+
     func auditionFactoryInstrument(_ instrument: FactoryInstrument) async throws -> URL {
         let prepared = try prepareFactoryInstrument(instrument)
         var project = Project.demo(), library = SampleLibrary()
@@ -119,6 +315,11 @@ extension SoundBankLibrary {
         project = try TrackSoundPreview.project(from: project, trackID: harmony, palette: .classic)
         project.tracks[0].instrumentSample = prepared.asset
         library.insert(try PreparedSampleBank(asset: prepared.asset, data: prepared.data))
+        if let id = prepared.studioSound {
+            // 58: a studio sound is heard as itself or not at all (never its v1 in its place).
+            library.insertStudio(try prepareStudioSound(id))
+            project.tracks[0].studioSound = id
+        }
         let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("wav")
         let settings = WAVSettings(sampleRate: 48_000, bitDepth: 16, tailSeconds: 0, dither: false)
         _ = try await OfflineRenderer.render(project, to: path, settings: settings, isolatedTrack: harmony, samples: library)

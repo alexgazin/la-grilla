@@ -136,6 +136,9 @@ struct SongEditReview: View {
         case .delay: "clock.arrow.circlepath"
         case .fadeIn: "speaker.wave.1"
         case .fadeOut: "speaker.slash"
+        case .darker: "moon"
+        case .brighter: "sun.max"
+        case .tension: "arrow.up.forward"
         }
     }
 
@@ -220,5 +223,101 @@ private struct ScoreCell: View {
         RoundedRectangle(cornerRadius:3,style:.continuous)
             .fill(highlighted ? Color.mint : Color.raised.opacity(0.6))
             .frame(width: width, height: 14)
+    }
+}
+
+// MARK: - 59 · Instruments in the edit's review
+
+/// "Instruments" in the review of an edit (BUILD59_DESIGN §6): one chip per track whose instrument
+/// the edit chooses (group C's `setInstrument` / `setKit`, from Claude or the words this iPhone
+/// knows), "Chords → String ensemble" with the instrument's tier badge. Tapping a chip swaps the
+/// instrument (the browser in pick mode, or another recorded kit) or removes that change; `revise`
+/// recomputes the preview with the edited actions. An id the catalog lacks shows its repair line.
+struct InstrumentChangeChips: View {
+    let session: Session
+    let source: Project
+    /// Every action of the edit, in order; only the instrument ones get a chip.
+    let actions: [SongAction]
+    let revise: ([SongAction]) -> Void
+    @State private var swapping: Int? = nil
+
+    private var chips: [(index: Int, action: SongAction)] {
+        actions.enumerated().filter { $0.element.isInstrument }.map { ($0.offset, $0.element) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            SmallHeading(text: "Instruments")
+            ChipFlow(spacing: StudioMetrics.tight) {
+                ForEach(Array(chips.enumerated()), id: \.offset) { number, chip in
+                    chipMenu(chip.index, action: chip.action, number: number)
+                }
+            }
+            ForEach(Array(SongActionResolver.instrumentRepairs(chips.map(\.action), in: source).enumerated()), id: \.offset) { number, line in
+                Text(verbatim: line).font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("assistant.edit.instrument-repair.\(number)")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("assistant.edit.instruments")
+        .sheet(isPresented: Binding(get: { swapping != nil }, set: { shown in if !shown { swapping = nil } })) {
+            NavigationStack {
+                InstrumentBrowser(session: session, mode: .pick, onPick: { id in swap(to: id) }, onFinish: { swapping = nil })
+            }
+        }
+    }
+
+    private func chipMenu(_ index: Int, action: SongAction, number: Int) -> some View {
+        Menu {
+            if isKit(action) {
+                ForEach(InstrumentCatalog.all.filter { $0.isKit && $0.id != chosen(action)?.id }) { kit in
+                    Button(InstrumentNames.title(kit)) { replace(index, with: kit.id) }
+                }
+            } else {
+                Button("Choose another sound…") { swapping = index }
+            }
+            Button("Remove", role: .destructive) { remove(index) }.disabled(actions.count < 2)
+        } label: {
+            chipLabel(action)
+        }
+        .accessibilityIdentifier("assistant.edit.instrument.\(number)")
+    }
+
+    private func chipLabel(_ action: SongAction) -> some View {
+        HStack(spacing: 6) {
+            Text(verbatim: action.describe(in: source)).font(.subheadline).foregroundStyle(Color.studioText).lineLimit(2)
+            if let entry = chosen(action) { TierBadge(state: InstrumentLibrary.shared.badge(entry)) }
+        }
+        .padding(.horizontal, StudioMetrics.compact)
+        .frame(minHeight: StudioMetrics.hitTarget)
+        .background(Color.raised, in: Capsule())
+    }
+
+    /// The catalog instrument an action ends up with (its id, or the repair the resolver applies).
+    private func chosen(_ action: SongAction) -> InstrumentEntry? { action.instrumentEntry(in: source) }
+
+    private func isKit(_ action: SongAction) -> Bool { chosen(action)?.isKit == true }
+
+    private func swap(to id: String) {
+        guard let index = swapping else { return }
+        replace(index, with: id)
+    }
+
+    private func replace(_ index: Int, with id: String) {
+        guard actions.indices.contains(index) else { return }
+        var edited = actions
+        if let named = edited[index].instrumentValue {
+            edited[index].value = named.track + " " + id
+        } else {
+            edited[index].value = id
+        }
+        revise(edited)
+    }
+
+    private func remove(_ index: Int) {
+        guard actions.indices.contains(index), actions.count > 1 else { return }
+        var edited = actions
+        edited.remove(at: index)
+        revise(edited)
     }
 }

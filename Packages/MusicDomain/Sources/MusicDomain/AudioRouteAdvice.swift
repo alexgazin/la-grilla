@@ -48,6 +48,18 @@ public enum AudioRouteAdvice {
         return (typicalLatency(kind), false)
     }
 
+    /// 60 · What Bluetooth headphones typically add, for the lab's banner (design §4.2: 150–250 ms).
+    public static let bluetoothLagMilliseconds = 150...250
+
+    /// 60 · The port type a route kind stands for when a launch fixture names the route
+    /// (`--route-fixture`, `--latency-fixture=speaker-23`): the key `Session.routeLatency` uses.
+    public static func portKey(_ kind: AudioRouteKind) -> String {
+        switch kind {
+        case .speaker: "Speaker"; case .wired: "Headphones"; case .usb: "USBAudio"
+        case .bluetooth: "BluetoothA2DPOutput"; case .airPlay: "AirPlay"; case .other: "unknown"
+        }
+    }
+
     /// Recording through this route would land noticeably late.
     public static func warnsBeforeRecording(_ kind: AudioRouteKind, measured: Double?) -> Bool {
         if kind == .bluetooth || kind == .airPlay { return true }

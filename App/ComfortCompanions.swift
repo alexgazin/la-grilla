@@ -59,7 +59,8 @@ private struct HitCaptions: View {
         HStack(spacing: 6) {
             ForEach(Array(names), id: \.self) { name in
                 Text(verbatim: name).font(.caption.weight(.semibold)).padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    // 58-LG: solid, not material: captions change 30 times a second over Jam.
+                    .background(Color.panel.opacity(0.92), in: Capsule())
             }
         }
         .transaction { $0.animation = nil }

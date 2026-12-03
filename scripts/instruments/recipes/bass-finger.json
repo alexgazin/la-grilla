@@ -1,0 +1,67 @@
+{
+ "id": "bass-finger",
+ "kind": "melodic",
+ "family": "bass",
+ "tier": "standard",
+ "names": {
+  "en": "Finger bass",
+  "ru": "Бас пальцами"
+ },
+ "tags": {
+  "en": [
+   "bass",
+   "electric bass",
+   "finger",
+   "jazz bass"
+  ],
+  "ru": [
+   "бас",
+   "бас-гитара",
+   "пальцами"
+  ]
+ },
+ "genres": [
+  "pop",
+  "funk",
+  "rnb",
+  "rock",
+  "jazz"
+ ],
+ "gmProgram": 33,
+ "range": [
+  34,
+  67
+ ],
+ "comfortable": [
+  34,
+  55
+ ],
+ "roles": [
+  "bass"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.12
+ },
+ "fallback": "synth-finger-bass",
+ "pack": "P06",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-growlybass",
+  "program": "growlybass_clean.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 3,
+  "seconds": [
+   2.2,
+   1.4
+  ]
+ },
+ "level": {
+  "pitch": 40
+ }
+}

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Audit the actual thin arm64 iPhone Mach-O with Python's standard library.
 
-FoundationModels is iOS 26-only while the app supports iOS 18. The framework
-load command AND symbol/chained imports must stay weak; SDK compilation alone
-cannot verify that an older OS can load the executable. This is a static gate,
-not a replacement for launching the signed app on iOS 18.
+Build 59: the app's AI is Claude, reached over the network with the musician's consent. Apple's
+AI frameworks must not be linked at all: neither the system language model (FoundationModels) nor
+speech recognition (Speech, used by the removed voice dictation). No load command, no symbol and no
+chained import may name them. Deployment target (iOS 26.0 since build 58), SDK and UUID are
+checked too. This is a static gate, not a replacement for launching the signed app on the
+minimum iOS.
 """
 import argparse
 import json
@@ -18,7 +20,21 @@ CPU_TYPE_ARM64 = 0x0100000C
 LC_LOAD_DYLIB = 0xC
 LC_LOAD_WEAK_DYLIB = 0x80000018
 DYLIB_COMMANDS = {LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, 0x8000001F, 0x80000023, 0x20}
-FOUNDATION_MODELS = '/System/Library/Frameworks/FoundationModels.framework/FoundationModels'
+SYSTEM_MODEL_MODULE = 'FoundationModels'
+# 59: no Apple speech recognition. Matched precisely: AVFoundation's AVSpeechSynthesizer (the
+# spoken count-in) also contains "Speech" and stays allowed.
+SPEECH_FRAMEWORK = '/Speech.framework/'
+SPEECH_CLASS_PREFIXES = ('SFSpeech', 'SFTranscription', 'SFVoiceAnalytics', 'SFAcousticFeature')
+SPEECH_SWIFT_PREFIXES = ('$s6Speech', '_$s6Speech')
+# 60: no CoreML either. Voice 2.0 recognises speech with our own SpeechDSP (whisper.cpp on the CPU): the module
+# name `SpeechDSP` matches none of the Speech patterns, and whisper.cpp's CoreML encoder (`whisper_coreml_*`) is
+# never built.
+COREML_FRAMEWORK = '/CoreML.framework/'
+COREML_CLASS_PREFIXES = ('MLModel', 'MLFeatureProvider', 'MLMultiArray', 'MLPredictionOptions', 'MLDictionaryFeatureProvider')
+COREML_SWIFT_PREFIXES = ('$s6CoreML', '_$s6CoreML')
+WHISPER_COREML_PREFIXES = ('whisper_coreml_', '_whisper_coreml_')
+# 58: iOS 26 is the minimum (project.yml and scripts/generate_project.py).
+MINIMUM_OS = 26 << 16
 
 
 def require(condition, message):
@@ -36,6 +52,23 @@ def cstring(data, offset, end, context):
     terminator = data.find(b'\0', offset, end)
     require(terminator >= 0, 'Unterminated string: ' + context)
     return data[offset:terminator].decode('utf-8', errors='strict')
+
+
+def apple_ai_dylibs(dylibs):
+    """Load-command paths of Apple AI frameworks (system language model or speech recognition)."""
+    return [name for name in dylibs if SYSTEM_MODEL_MODULE in name or SPEECH_FRAMEWORK in name or COREML_FRAMEWORK in name]
+
+
+def apple_ai_symbol(name):
+    """True for a symbol from FoundationModels or the Speech framework (ObjC class or Swift API)."""
+    if SYSTEM_MODEL_MODULE in name:
+        return True
+    bare = name[len('_OBJC_CLASS_$_'):] if name.startswith('_OBJC_CLASS_$_') else name.lstrip('_')
+    if name.startswith(COREML_SWIFT_PREFIXES) or name.startswith(WHISPER_COREML_PREFIXES):
+        return True
+    if name.startswith('_OBJC_CLASS_$_') and bare.startswith(COREML_CLASS_PREFIXES):
+        return True
+    return bare.startswith(SPEECH_CLASS_PREFIXES) or name.startswith(SPEECH_SWIFT_PREFIXES)
 
 
 def version(value):
@@ -99,32 +132,8 @@ class MachO:
             yield name, kind, section, description, value, offset
 
 
-def audit_binary(data, dsym_data=None):
-    image = MachO(data)
-    require(image.kind == 2, 'Expected MH_EXECUTE application binary')
-    build = image.only_command(0x32, 24)
-    platform, minimum, sdk, tool_count = struct.unpack_from('<IIII', data, build + 8)
-    require(platform == 2, 'Expected PLATFORM_IOS, not Simulator/macOS')
-    require(minimum == (18 << 16), f'Deployment target drift: expected iOS 18.0.0, found {version(minimum)}')
-    require(sdk >= (26 << 16), 'App Store archive requires iOS SDK 26 or later')
-    model_dylibs = [(index + 1, command, name) for index, (command, name) in enumerate(image.dylibs)
-                    if 'FoundationModels.framework/' in name]
-    require(len(model_dylibs) == 1, 'Expected exactly one FoundationModels dependency')
-    ordinal, command, name = model_dylibs[0]
-    require(name == FOUNDATION_MODELS and command == LC_LOAD_WEAK_DYLIB,
-            'FoundationModels must use LC_LOAD_WEAK_DYLIB for iOS 18 startup')
-    model_symbols = []
-    for name, kind, section, description, value, offset in image.symbols():
-        if kind & 0xE0 or kind & 0x0E != 0:
-            continue
-        library = description >> 8
-        if library == ordinal or 'FoundationModels' in name:
-            require(library == ordinal, 'FoundationModels symbol has an unexpected library ordinal: ' + name)
-            require(description & 0x40, 'FoundationModels import is not N_WEAK_REF: ' + name)
-            model_symbols.append(name)
-    require(model_symbols, 'Expected FoundationModels imports in this release build')
-    # Modern Xcode also records binding in dyld chained fixups. Check those
-    # actual loader imports, rather than trusting symbol-table annotations alone.
+def chained_imports(image, data):
+    """The symbol names of the dyld chained-fixup imports (what the loader actually binds)."""
     fixups = image.only_command(0x80000034, 16)
     offset, size = struct.unpack_from('<II', data, fixups + 8)
     bounds(data, offset, size, 'dyld chained fixups')
@@ -134,21 +143,33 @@ def audit_binary(data, dsym_data=None):
     stride = {1: 4, 2: 8, 3: 16}.get(format_id)
     require(stride is not None, 'Unsupported chained-import format')
     require(imports <= size and count <= (size - imports) // stride and strings < size, 'Invalid chained-import bounds')
-    weak_bindings = []
+    names = []
     for index in range(count):
         entry = offset + imports + index * stride
         if format_id in (1, 2):
-            value = struct.unpack_from('<I', data, entry)[0]
-            library, weak, name_offset = value & 255, (value >> 8) & 1, value >> 9
+            name_offset = struct.unpack_from('<I', data, entry)[0] >> 9
         else:
-            value = struct.unpack_from('<Q', data, entry)[0]
-            library, weak, name_offset = value & 65535, (value >> 16) & 1, value >> 32
-        symbol = cstring(data, offset + strings + name_offset, offset + size, 'chained-import name')
-        if library == ordinal or 'FoundationModels' in symbol:
-            require(library == ordinal and weak == 1, 'FoundationModels dyld binding is not weak: ' + symbol)
-            weak_bindings.append(symbol)
-    require(weak_bindings, 'Expected FoundationModels chained imports')
-    require(set(weak_bindings) == set(model_symbols), 'FoundationModels symbol-table/chained-import mismatch')
+            name_offset = struct.unpack_from('<Q', data, entry)[0] >> 32
+        names.append(cstring(data, offset + strings + name_offset, offset + size, 'chained-import name'))
+    return names
+
+
+def audit_binary(data, dsym_data=None):
+    image = MachO(data)
+    require(image.kind == 2, 'Expected MH_EXECUTE application binary')
+    build = image.only_command(0x32, 24)
+    platform, minimum, sdk, tool_count = struct.unpack_from('<IIII', data, build + 8)
+    require(platform == 2, 'Expected PLATFORM_IOS, not Simulator/macOS')
+    require(minimum == MINIMUM_OS, f'Deployment target drift: expected iOS {version(MINIMUM_OS)}, found {version(minimum)}')
+    require(sdk >= (26 << 16), 'App Store archive requires iOS SDK 26 or later')
+    # 59: fail closed if an Apple AI framework comes back (FoundationModels or Speech).
+    model_dylibs = apple_ai_dylibs(name for command, name in image.dylibs)
+    require(not model_dylibs, 'Apple AI frameworks (FoundationModels, Speech, CoreML) must not be linked: ' + ', '.join(model_dylibs))
+    model_symbols = [name for name, kind, section, description, value, offset in image.symbols() if apple_ai_symbol(name)]
+    require(not model_symbols, 'Unexpected Apple AI (FoundationModels/Speech/CoreML) symbols: ' + ', '.join(model_symbols[:5]))
+    imports = chained_imports(image, data)
+    ai_imports = [symbol for symbol in imports if apple_ai_symbol(symbol)]
+    require(not ai_imports, 'Unexpected Apple AI (FoundationModels/Speech/CoreML) chained imports: ' + ', '.join(ai_imports[:5]))
     if dsym_data is not None:
         dsym = MachO(dsym_data)
         require(dsym.kind == 10 and dsym.binary_uuid == image.binary_uuid, 'Executable and dSYM LC_UUID mismatch')
@@ -156,11 +177,10 @@ def audit_binary(data, dsym_data=None):
                     if section['flags'] & 255 in (9, 0x16) and section['size']]
     return {'architecture': 'arm64', 'platform': 'iOS', 'minimumOS': version(minimum), 'sdk': version(sdk),
             'uuid': image.binary_uuid, 'dsymUUIDMatches': True if dsym_data is not None else None,
-            'foundationModelsLoadCommand': 'LC_LOAD_WEAK_DYLIB', 'foundationModelsOrdinal': ordinal,
-            'foundationModelsWeakSymbols': len(model_symbols), 'foundationModelsWeakChainedImports': len(weak_bindings),
+            'systemModelFrameworkLinked': False, 'speechFrameworkLinked': False, 'coreMLLinked': False, 'chainedImports': len(imports),
             'initializerSections': initializers,
             'hasCodeSignatureCommand': any(command == 0x1D for command, _, _ in image.commands),
-            'runtimeValidation': 'Static binary checks only; signed-device startup on iOS 18 still requires device QA.'}
+            'runtimeValidation': 'Static binary checks only; signed-device startup on iOS 26.0 still requires device QA.'}
 
 
 def main():
@@ -174,7 +194,7 @@ def main():
         if args.report:
             args.report.parent.mkdir(parents=True, exist_ok=True)
             args.report.write_text(json.dumps(report, indent=2) + '\n')
-        print(f"Binary audit passed: arm64 iOS {report['minimumOS']}, SDK {report['sdk']}, FoundationModels weak load and {report['foundationModelsWeakSymbols']} weak symbol/dyld imports, UUID {report['uuid']}")
+        print(f"Binary audit passed: arm64 iOS {report['minimumOS']}, SDK {report['sdk']}, no FoundationModels, Speech or CoreML framework, {report['chainedImports']} chained imports, UUID {report['uuid']}")
     except (OSError, ValueError, UnicodeError, struct.error) as error:
         print('Binary audit failed: ' + str(error), file=sys.stderr)
         return 1

@@ -1,0 +1,64 @@
+{
+ "id": "balafon",
+ "kind": "melodic",
+ "family": "mallets",
+ "tier": "standard",
+ "names": {
+  "en": "Balafon",
+  "ru": "Балафон"
+ },
+ "tags": {
+  "en": [
+   "balafon",
+   "african",
+   "xylophone",
+   "wood"
+  ],
+  "ru": [
+   "балафон",
+   "африка",
+   "ксилофон"
+  ]
+ },
+ "genres": [
+  "afro",
+  "world"
+ ],
+ "gmProgram": 12,
+ "range": [
+  58,
+  84
+ ],
+ "comfortable": [
+  58,
+  84
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "marimba",
+ "pack": "P10",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Balafon/Hard Mallet",
+  "include": "\\.wav$",
+  "pattern": "_hardM_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "rr": 1,
+  "seconds": 0.9
+ },
+ "maxGap": 4
+}

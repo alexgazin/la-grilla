@@ -1,0 +1,294 @@
+/* 61 · Стемы: «Любая песня», разделение, пульт стемов, караоке, практика 2.0, аккорды и ноты из стема, права и
+   хранилище (BUILD61_DESIGN §1, строки стемов из §6–§7, предел 256 тактов из §15). Таблица группы T; группа P
+   передаёт свои ключи (§1.8 караоке, §1.9 практика) через T.
+   Ключи — английский текст (Localizable.strings заморожен с 60). Числа, имена, размеры и время из примеров дизайна —
+   %@: их форматирует приложение. Знак процента — %%. Счётные строки — %@, пока группа не добавит формы множественного
+   числа (Stems.stringsdict). */
+
+/* §1.1 Entries */
+"From a song…" = "Из песни…";
+"Any song" = "Любая песня";
+"Song to stems…" = "Песня на стемы…";
+"Stems" = "Стемы";
+"Karaoke" = "Караоке";
+"Practice" = "Практика";
+"What should La Grilla do with “%@”?" = "Что сделать с «%@»?";
+"Separate into stems" = "Разделить на стемы";
+"Practice without separating" = "Практика без разделения";
+"Cancel" = "Отмена";
+
+/* §1.2 Any song */
+"Done" = "Готово";
+"Take any song apart" = "Разберите любую песню";
+"Vocals, drums, bass and everything else on their own tracks. Mute the vocals for karaoke or your own part for practice, slow down without changing pitch." = "Голос, барабаны, бас и всё остальное — на отдельных дорожках. Убирайте голос для караоке, свой инструмент для практики, замедляйте без смены высоты.";
+"Choose a song" = "Выбрать песню";
+"MP3, M4A, WAV, AIFF, FLAC or a video · up to 10 minutes" = "MP3, M4A, WAV, AIFF, FLAC или видео · до 10 минут";
+"For personal practice. Share only what you have the rights to." = "Для личной практики. Делитесь только тем, на что у вас есть права.";
+"Separation model" = "Модель разделения";
+"Download %@ · uses %@" = "Скачать %@ · займёт %@";
+"Downloads once, when you choose a song. Works offline." = "Скачается один раз, когда вы выберете песню. Работает без интернета.";
+"More ›" = "Подробнее ›";
+"Recent" = "Недавние";
+"Song stems use %@ · Storage ›" = "Стемы песен занимают %@ · Хранилище ›";
+"%@ · %@ BPM · %@" = "%@ · %@ BPM · %@";
+"4 stems · %@" = "4 стема · %@";
+"Vocals and backing · %@" = "Голос и минус · %@";
+"Not separated" = "Не разделена";
+"Separating · %@%% · ~%@" = "Разделяю · %@%% · ~%@";
+"Stopped at %@%%" = "Остановлено на %@%%";
+"Waiting for the model · %@%%" = "Ждёт модель · %@%%";
+"Stems removed · original kept" = "Стемы удалены · оригинал на месте";
+"Open" = "Открыть";
+"Remove stems (keep the original)" = "Удалить стемы (оригинал останется)";
+"Remove completely" = "Удалить совсем";
+"Frees %@. You can separate the song again." = "Освободится %@. Песню можно разделить снова.";
+"No songs yet" = "Пока ни одной песни";
+"Choose a file: separating takes a couple of minutes, right on this iPhone." = "Выберите файл — разделение займёт пару минут прямо на iPhone.";
+
+/* §1.3 The song: check and settings */
+"Reading the song…" = "Читаю песню…";
+"%@ · %@ · %@ kHz · %@" = "%@ · %@ · %@ кГц · %@";
+"Result" = "Результат";
+"4 stems" = "4 стема";
+"Vocals + backing" = "Голос и минус";
+"Vocals, drums, bass and everything else: four tracks." = "Голос, барабаны, бас и остальное — четыре дорожки.";
+"Vocals and everything else, for karaoke. Half the space, same time." = "Голос и всё остальное — для караоке. Места вдвое меньше, время то же.";
+"Take %@–%@ ›" = "Взять отрезок %@–%@ ›";
+"The song is longer than a project holds: %@ bars at %@ BPM." = "Песня длиннее, чем помещается в проект: %@ тактов при %@ BPM.";
+"Take this part" = "Взять этот отрезок";
+"Find right away" = "Сразу найти";
+"Tempo and bar grid" = "Темп и сетку тактов";
+"Key" = "Тональность";
+"Chords · draft" = "Аккорды · черновик";
+"What's found goes into the song as normal, editable data." = "Найденное ляжет в песню как обычные правимые данные.";
+"Time on this iPhone" = "Время на этом iPhone";
+"about %@ min" = "около %@ мин";
+"Stems will use" = "Стемы займут";
+"≈ %@" = "≈ %@";
+"Free" = "Свободно";
+"Model" = "Модель";
+"downloaded" = "скачана";
+"download %@" = "скачать %@";
+"The song never leaves this iPhone: everything runs on it." = "Песня никуда не отправляется: всё считается на этом iPhone.";
+"Stems are for practice, karaoke and learning. Respect copyright when you publish the result." = "Стемы для практики, караоке и разбора. Публикуя результат, соблюдайте авторские права.";
+"Got it" = "Понятно";
+"Separate" = "Разделить";
+"Download model and separate · %@" = "Скачать модель и разделить · %@";
+"Separation starts on its own once the model is downloaded." = "Разделение начнётся само, как только модель скачается.";
+"This song is protected" = "Эта песня защищена";
+"Subscription songs can't be opened. Unprotected MP3, M4A, WAV, AIFF or FLAC files work." = "Песни из подписки не открываются. Подойдут MP3, M4A, WAV, AIFF или FLAC без защиты.";
+"Choose another" = "Выбрать другой";
+"This file didn't open as audio" = "Файл не открылся как звук";
+"Try MP3, M4A, WAV, AIFF, FLAC or a video with sound." = "Попробуйте MP3, M4A, WAV, AIFF, FLAC или видео со звуком.";
+"Too short" = "Слишком коротко";
+"Stems need at least 10 seconds." = "Для стемов нужна хотя бы 10-секундная запись.";
+"Longer than 10 minutes" = "Длиннее 10 минут";
+"Take a part up to 10 minutes." = "Возьмите отрезок до 10 минут.";
+"Choose a part" = "Выбрать отрезок";
+"Not enough space" = "Не хватает места";
+"Needs %@: %@ of stems, the %@ model and %@ to spare. %@ is free." = "Нужно %@: стемы %@, модель %@ и запас %@. Свободно %@.";
+"Storage" = "Хранилище";
+
+/* §1.4 The separation model pack */
+"Stem separation" = "Разделение на стемы";
+"Inside" = "Что внутри";
+"HTDemucs v4 model · 4 stems: vocals, drums, bass, other" = "Модель HTDemucs v4 · 4 стема: голос, барабаны, бас, остальное";
+"Where it runs" = "Где работает";
+"Only on this iPhone. No audio is sent anywhere." = "Только на этом iPhone. Звук никуда не отправляется.";
+"Source" = "Источник";
+"Demucs (Meta AI), in our own C++ port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose." = "Demucs (Meta AI), собственный перенос на C++ · MIT. Модель обучена на открытом наборе MUSDB18-HQ и песнях, которые авторы не раскрыли.";
+"Downloading · %@%% · %@ of %@" = "Скачивается · %@%% · %@ из %@";
+"Waiting for Wi-Fi · %@" = "Ждёт Wi-Fi · %@";
+"Offline: the model downloads when you're back online. The song waits in Recent." = "Нет интернета: модель скачается, когда он появится. Песня подождёт в «Недавних».";
+
+/* §1.5 Separating: progress and background */
+"Separating “%@”" = "Разделяю «%@»";
+"%@%%" = "%@%%";
+"%@ percent, about %@ left" = "%@ процентов, осталось около %@";
+"Reading the song" = "Читаю песню";
+"Separating · chunk %@ of %@" = "Разделяю на стемы · кусок %@ из %@";
+"Saving the tracks" = "Сохраняю дорожки";
+"Finding tempo, key and chords" = "Ищу темп, тональность и аккорды";
+"Working out the time left…" = "Считаю, сколько осталось…";
+"About %@ left" = "Осталось около %@";
+"Your iPhone is warm, so I'm going slower to keep it cool." = "iPhone нагрелся — разделяю медленнее, чтобы не перегреть.";
+"Low Power Mode is on, so this takes longer." = "Режим энергосбережения: займёт дольше.";
+"%@%% battery: plug in for a long song." = "Заряд %@%% — для длинной песни лучше подключить зарядку.";
+"Separation is slower than usual on this iPhone." = "На этом iPhone разделение медленнее обычного.";
+"You can leave La Grilla: iOS shows the progress and lets it finish." = "Можно свернуть La Grilla — iOS покажет прогресс и даст закончить.";
+"If you leave, iOS may pause the separation. It continues from the same place when you're back." = "Если свернуть, iOS может приостановить разделение. Оно продолжится с того же места, когда вы вернётесь.";
+"La Grilla: stems for “%@”" = "La Grilla: стемы «%@»";
+"%@%% · about %@" = "%@%% · около %@";
+"Minimize" = "Свернуть";
+"Stop" = "Остановить";
+"Stop separating? Finished chunks are kept; you can continue later." = "Остановить разделение? Готовые куски сохранятся — продолжить можно позже.";
+"Stems for “%@” are ready" = "Стемы «%@» готовы";
+"Separating “%@” · %@%% · ~%@" = "Разделяю «%@» · %@%% · ~%@";
+"Done in %@" = "Готово за %@";
+"Open the song" = "Открыть песню";
+"Not enough memory. Close other apps and I'll try smaller chunks." = "Не хватило памяти. Закройте другие приложения — я попробую меньшими кусками.";
+"Try again" = "Ещё раз";
+"Separation stopped at %@%%." = "Разделение остановилось на %@%%.";
+"Continue" = "Продолжить";
+"The song file is gone. Choose it again." = "Файл песни пропал. Выберите его снова.";
+"Choose" = "Выбрать";
+"The model files are damaged; I'll download them again (%@)." = "Файлы модели повреждены — скачаю заново (%@).";
+"Download" = "Скачать";
+"There's hardly any voice; it sounds like an instrumental. The Vocals track is quiet." = "Голоса почти нет — похоже, это инструментал. Дорожка «Голос» тихая.";
+"No steady tempo found: the grid is off and the stems play as they are." = "Темп не нашёлся: сетка выключена, стемы играют как есть.";
+"Set tempo" = "Задать темп";
+"about 1–2 min" = "около 1–2 мин";
+"about 2–3 min" = "около 2–3 мин";
+"about 3–6 min" = "около 3–6 мин";
+
+/* §1.6 Stems as tracks */
+"Vocals" = "Голос";
+"Drums" = "Барабаны";
+"Bass" = "Бас";
+"Other" = "Остальное";
+"Backing" = "Минус";
+"Song" = "Песня";
+"stems · %@ BPM · %@" = "стемы · %@ BPM · %@";
+"Stems panel" = "Пульт стемов";
+"Chords and notes…" = "Аккорды и ноты…";
+"These are the song's stems. In Stems you can mute the vocals, slow down or find the chords." = "Это стемы песни. В «Стемах» можно убрать голос, замедлить или найти аккорды.";
+"Chords found: you can play your own backing" = "Аккорды есть — можно сыграть свою подложку";
+"Backing track" = "Подложка";
+
+/* §1.7 The stems panel */
+"Mute vocals" = "Убрать голос";
+"Vocals only" = "Только голос";
+"Back to all" = "Всё вернуть";
+"%@ dB · %@" = "%@ дБ · %@";
+"centre" = "по центру";
+"%@ dB" = "%@ дБ";
+"Only this one" = "Только этот";
+"3 dB louder" = "Громче на 3 дБ";
+"3 dB quieter" = "Тише на 3 дБ";
+"Chords and notes from this stem…" = "Аккорды и ноты из этого стема…";
+"Reset volume" = "Сбросить громкость";
+"Export stem…" = "Экспорт стема…";
+"Remove stem" = "Удалить стем";
+"Chords and notes from a stem…" = "Аккорды и ноты из стема…";
+"Stems use %@ · remove them in Settings › Storage." = "Стемы занимают %@ · удалить можно в Настройках › Хранилище.";
+"Mute" = "Заглушить";
+"Solo" = "Соло";
+"%@, minus %@ decibels" = "%@, минус %@ децибел";
+
+/* §1.8 Karaoke (group P) */
+"Text size" = "Размер текста";
+"Normal" = "Обычный";
+"Large" = "Крупный";
+"Huge" = "Огромный";
+"Off" = "Выкл";
+"Quiet" = "Тихо";
+"As is" = "Как есть";
+"−10 s" = "−10 с";
+"+10 s" = "+10 с";
+"Shift for your voice" = "Сдвиг для вашего голоса";
+"Sing and record" = "Спеть и записать";
+"My voice" = "Мой голос";
+"No lyrics yet" = "Текста пока нет";
+"Paste or type them: La Grilla doesn't look lyrics up online." = "Вставьте или наберите текст — La Grilla не ищет тексты в интернете.";
+"Add lyrics" = "Добавить текст";
+"Lines aren't timed. Fit them to the vocal stem?" = "Строки не привязаны ко времени. Привязать к голосу из стема?";
+"Fit" = "Привязать";
+"Listening to the vocals… %@%%" = "Слушаю голос… %@%%";
+"Fitted %@ of %@ syllables. Check the marked lines." = "Привязал %@ из %@ слогов. Отмеченные строки стоит проверить.";
+"Vocals as notes" = "Голос нотами";
+"Read the line" = "Прочитать строку";
+"Read lines aloud" = "Читать строки вслух";
+
+/* §1.9 Practice 2.0 (group P) */
+"%@ · 4 stems" = "%@ · 4 стема";
+"%@ · not separated" = "%@ · без разделения";
+"Separate ›" = "Разделить ›";
+"whole song" = "вся песня";
+"Loop %@–%@ · %@ bars" = "Петля %@–%@ · %@ тактов";
+"This part" = "Эта часть";
+"4 bars" = "4 такта";
+"8 bars" = "8 тактов";
+"Whole song" = "Вся песня";
+"‹ Bar" = "‹ Такт";
+"Bar ›" = "Такт ›";
+"Speed" = "Скорость";
+"Pitch stays the same" = "Высота не меняется";
+"Speed up on its own: +5%% every 2 loops up to 100%%" = "Разгоняться самому: +5%% каждые 2 круга до 100%%";
+"I'm playing" = "Я играю";
+"Nothing" = "Ничего";
+"Quiet is 15 dB down, so you still hear a guide." = "Тихо — на 15 дБ, чтобы слышать подсказку.";
+"To mute your own part, separate the song into stems." = "Чтобы убрать свой инструмент, разделите песню на стемы.";
+"To suit your instrument or voice" = "Под ваш инструмент или голос";
+"Count-in before each loop" = "Отсчёт перед кругом";
+"Click" = "Метроном";
+"Needs the song's tempo" = "Нужен темп песни";
+"Speed, loop and key are for practice only: the song and exports don't change." = "Скорость, петля и тональность — только для практики: песня и экспорт не меняются.";
+"Play loop" = "Играть петлю";
+"Loop start, %@, bar %@" = "Начало петли, %@, такт %@";
+"Loop end, %@, bar %@" = "Конец петли, %@, такт %@";
+
+/* §1.10 Chords and notes from a stem */
+"Chords and notes" = "Аккорды и ноты";
+"Melody" = "Мелодия";
+"Bass line" = "Басовая линия";
+"Chords" = "Аккорды";
+"Top line" = "Верхний голос";
+"Rhythm · draft" = "Ритм · черновик";
+"Loop %@–%@" = "Петля %@–%@";
+"Part “%@”" = "Часть «%@»";
+"Works best on a clean voice. Backing vocals and effects give unsure notes; they're marked." = "Лучше всего на чистом голосе. Бэк-вокал и эффекты дают ноты под вопросом — они отмечены.";
+"Works best when guitar or keys play steadily. Each chord shows how sure I am." = "Лучше всего, когда гитара или клавиши звучат ровно. У каждого аккорда видно, насколько я уверен.";
+"A draft: kick, snare and hats. Check the fills yourself." = "Черновик: бочка, малый и хэты. Сбивки проверьте сами.";
+"Find chords" = "Найти аккорды";
+"Find notes" = "Найти ноты";
+"Listening to “%@”… %@%%" = "Слушаю «%@»… %@%%";
+"From the “%@” stem" = "Из стема «%@»";
+"Use chords" = "Поставить аккорды";
+"Add melody" = "Добавить мелодию";
+"Chords go on the chord track; the stem stays as it is. One Undo brings back what was there." = "Аккорды лягут на дорожку аккордов; стем не изменится. Одна отмена вернёт прежнее.";
+
+/* §1.11 Rights */
+"This song contains audio from an imported recording. Publish only if you have the rights." = "В песне есть звук из импортированной записи. Публикуйте, только если у вас есть права.";
+"The link doesn't carry the song's audio, only your notes and chords." = "Ссылка не содержит звук песни — только ваши ноты и аккорды.";
+"Source: your import “%@”, stems made on this iPhone" = "Источник: ваш импорт «%@», стемы сделаны на этом iPhone";
+"Stem separation: Demucs (Meta AI) and demucs.cpp, MIT" = "Разделение на стемы: Demucs (Meta AI) и demucs.cpp — MIT";
+
+/* §1.12 Stem storage, §7 Settings */
+"Song stems" = "Стемы песен";
+"%@ · %@ · %@" = "%@ · %@ · %@";
+"The original stays, so you can separate again. The project and your edits don't change." = "Оригинал остаётся: песню можно разделить снова. Проект и ваши правки не меняются.";
+"audio removed" = "звук удалён";
+"Separate again" = "Разделить снова";
+"Tell me when stems are ready" = "Сообщать, когда стемы готовы";
+
+/* §6 What's New 61 and the fourth path (stems rows) */
+"Any song, four stems" = "Любая песня — на четыре стема";
+"Vocals, drums, bass and the rest, right on your iPhone, offline." = "Голос, барабаны, бас и остальное — прямо на iPhone, без интернета.";
+"Karaoke and practice" = "Караоке и практика";
+"Mute the vocals or your own part, slow to 50%% without changing pitch, loop the hard bit." = "Уберите голос или свой инструмент, замедлите до 50%% без смены высоты, зациклите трудное место.";
+"Take a song apart" = "Разобрать песню";
+"Stems, karaoke and practice from your file" = "Стемы, караоке и практика из вашего файла";
+"needs a song file" = "нужен файл песни";
+
+/* §15.1 Song length (step 0: the 256-bar limit; the 38 key in Localizable.strings named 128 bars) */
+"A song can contain up to 16 sections and 256 bars. Remove or shorten a section first." = "Песня может содержать до 16 секций и 256 тактов. Сначала удалите или укоротите секцию.";
+
+/* Group T: the runner's honest states, the model's section, notes from a stem, export with stems */
+"%@ percent" = "%@ процентов";
+"Needs %@: %@ of stems and %@ to spare. %@ is free." = "Нужно %@: стемы %@ и запас %@. Свободно %@.";
+"Separating “%@” · %@%%" = "Разделяю «%@» · %@%%";
+"Separation didn't finish" = "Разделение не закончилось";
+"Stem separation isn't ready on this iPhone yet. The song waits in Recent." = "Разделение на стемы пока не готово на этом iPhone. Песня подождёт в «Недавних».";
+"The separation model can't be downloaded yet. The song waits in Recent." = "Модель разделения пока нельзя скачать. Песня подождёт в «Недавних».";
+"Start of the part" = "Начало отрезка";
+"Models" = "Модели";
+"Remove the model" = "Удалить модель";
+"Remove stems" = "Удалить стемы";
+"audio on the original device" = "звук на исходном устройстве";
+"Include stems" = "Включить стемы";
+"Stems from your import go into the file. Share it only if you have the rights to the song." = "Стемы из вашего импорта попадут в файл. Делитесь им, только если у вас есть права на песню.";
+"From which stem" = "Из какого стема";
+"What to find" = "Что получить";
+"Where" = "Где";
+"Nothing found in this part. Try another stem or part." = "В этой части ничего не нашлось. Попробуйте другой стем или часть.";
+"Only the first 5 minutes are analysed. Choose a part for the rest." = "Разбираются только первые 5 минут. Для остального выберите часть.";

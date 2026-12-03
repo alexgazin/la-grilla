@@ -470,6 +470,7 @@ struct AudioRuntimeQAView:View {
             }
             if ProcessInfo.processInfo.arguments.contains("--audio-runtime-midi-policy"){details=try await AudioRuntimeQA.midiPolicy(session)}
             else if ProcessInfo.processInfo.arguments.contains("--audio-runtime-drum-clip"){details=try await DrumClipRuntimeQA.run(session)}
+            else if ProcessInfo.processInfo.arguments.contains("--audio-runtime-studio-sounds"){details=try StudioInstruments.qaReport()}  // 58
             else if voiceCaptureCase{details=try await VoiceCaptureRuntimeQA.run(session)}
             else if microphoneCase{details=try await AudioRuntimeQA.microphone(session)}
             else{details=try await AudioRuntimeQA.snapshots(session)}

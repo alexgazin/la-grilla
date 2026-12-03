@@ -1,46 +1,39 @@
 # La Grilla development
 
-Native iPhone studio: iOS 18+, Swift 6, SwiftUI, AVAudioEngine and a C++17 render kernel. The [archived product specification](PRODUCT_SPECIFICATION.md) and [DESIGN_PROMPT](../DESIGN_PROMPT.txt) preserve the original requirements; the [README](../README.md) presents the current app, and delivery plans are in [ROADMAP](../ROADMAP.md), with historical source-scoped evidence in [release QA](RELEASE_QA.md). The single current candidate/source/verification summary is [CURRENT](release/CURRENT.md). Signing and publishing are described in [release procedure](release/RELEASE.md).
+Native iPhone studio: iOS 26+, Swift 6, SwiftUI, AVAudioEngine and a C++17 render kernel. The [archived product specification](PRODUCT_SPECIFICATION.md) and [DESIGN_PROMPT](../DESIGN_PROMPT.txt) preserve the original requirements; the [README](../README.md) presents the current app, and delivery plans are in [ROADMAP](../ROADMAP.md), with historical source-scoped evidence in [release QA](RELEASE_QA.md). The single current candidate/source/verification summary is [CURRENT](release/CURRENT.md). Signing and publishing are described in [release procedure](release/RELEASE.md).
 
 
 ## Run on your own iPhone
 
 Use **Xcode 26.3 or newer** for the complete feature set and release workflow;
-the iPhone can run **iOS 18 or newer**. Local development builds are also checked
-with Xcode **16.4** and **26.0.1**. The Xcode version must support the OS installed
-on the connected phone; source compatibility does not establish device pairing.
+the iPhone must run **iOS 26 or newer** (build 58 raised the minimum from iOS 18).
+Local development builds are also checked with Xcode **26.0.1**. The Xcode version
+must support the OS installed on the connected phone; source compatibility does not
+establish device pairing.
 
 ### Xcode compatibility
 
 | Toolchain | Recorded build scope |
 | --- | --- |
 | Xcode 26.3 | Complete iPhone Debug build and optimized Release archive, including resources and binary audits. This remains the release CI baseline. |
-| Xcode 26.0.1 / SDK 26.0 | Complete unsigned iPhone Debug app, including all resources. |
-| Xcode 16.4 / SDK 18.5 | Complete unsigned iPhone Debug app, including all resources. Uses the existing StudioSurface fallback and does not compile FoundationModels. |
-| Xcode 16.2 / Swift 6.0.3 / SDK 18.2 — historical probe | Earlier scoped checks compiled/linked the actual Swift/C++ target with the asset catalog and launch storyboard omitted. That historical PASS does **not** validate packaging, icons, launch resources or installation, and is no longer a default matrix row. |
+| Xcode 26.0.1 / SDK 26.0 | Complete unsigned iPhone Debug app, including all resources. The oldest Xcode that can build an iOS 26 app. |
 
-The current default [compatibility workflow](../.github/workflows/xcode-compatibility.yml)
-builds complete apps with all resources on **16.4 / 26.0.1**. After the earlier
-16.2 scoped PASS, [main run 43836782541](https://github.com/alexgazin/la-grilla/actions/runs/43836782541)
-failed because the hosted image could not supply a generic iOS destination:
-`iOS 18.2 is not installed`. Source `01fb8b7` adds an optional manual
-`legacy_xcode_16_2` input: it installs and verifies the iOS 18.2 runtime, then
-attempts a **full-resource** 16.2 build. This new optional path has not yet been
-executed; it does not inherit acceptance from the historical source-only check.
-
-The older SDK build retains local Commands, audio and editing; it does not
-contain the optional FoundationModels adapter, even if later installed on an
-eligible iOS 26 phone. Current SDK builds retain their existing Glass and
-Reduce Transparency behavior. Compatibility builds publish logs, not installable
-IPAs, and do not replace current-SDK distribution checks. The original failed
-16.2 resource attempts and successful scoped checks are recorded in the
+The [compatibility workflow](../.github/workflows/xcode-compatibility.yml) builds
+complete apps with all resources on **26.0.1 / 26.3**. Its optional manual
+`minimum_runtime` input also installs the iOS 26.0 platform and confirms that it is
+available. Xcode 16.x can no longer build the app: the deployment target is iOS 26.0,
+and the Xcode 16.4 job and the optional Xcode 16.2 / iOS 18.2 path were removed in
+build 58. Their historical results stay in the
 [implementation log](IMPLEMENTATION_LOG.md).
+
+Compatibility builds publish logs, not installable IPAs, and do not replace
+current-SDK distribution checks.
 
 ### Install and run
 
 1. Pull the latest `main` and open the committed `LaGrilla.xcodeproj` in Xcode. Select the **LaGrilla** scheme and app target.
 2. In **Xcode → Settings → Accounts**, add your Apple ID. In the app target's **Signing & Capabilities**, enable **Automatically manage signing** and select your own **Team**.
-3. Connect an iPhone running **iOS 18 or later** by USB. Complete pairing and **Trust** prompts; enable **Settings → Privacy & Security → Developer Mode** on the iPhone if Xcode requests it.
+3. Connect an iPhone running **iOS 26 or later** by USB. Complete pairing and **Trust** prompts; enable **Settings → Privacy & Security → Developer Mode** on the iPhone if Xcode requests it.
 4. Select that iPhone as the run destination and press **Run**. Xcode builds and signs a local development app. If Xcode says the bundle identifier is unavailable for your team, use a unique identifier for your local build.
 
 A free **Personal Team** can support local development installation; its provisioning normally expires after seven days and can be renewed by running from Xcode again. App Store/TestFlight distribution uses the owner's distribution certificate and provisioning profile. The unsigned CI device archive is evidence of compilation, **not an installable IPA**. Actual installed-device results belong in [device acceptance](release/DEVICE_ACCEPTANCE.md); opening the project does not fill those pending fields.
@@ -89,7 +82,7 @@ On Linux, `scripts/test_domain.sh` supports `GRILLA_SWIFT_BIN` for a locally ins
 | --- | --- |
 | `Packages/MusicDomain` | Schema 8, notes/chords/custom formulas/sections, validation/history, compiler, harmony/whole-song proposals, clip operations, local commands, voice analysis, project store, safe portable archives, MIDI/WAV/stems/finite performance exports |
 | `Packages/MusicDomain/Sources/AudioDSP` | Bounded render kernel, triple snapshots, synthesized versioned instruments, sample clock, master effects, performance capture/replay and timestamped MIDI queues |
-| `AudioRuntime` | AVAudioEngine, on-device dictation, microphone recording, Core MIDI/BLE adapters, performance and system transport controllers |
+| `AudioRuntime` | AVAudioEngine, microphone recording, Core MIDI/BLE adapters, performance and system transport controllers |
 | `App`, `Features` | Shared session, autosave/recovery, Grid/Jam/Mixer/editors, explicit capture ownership and native share/import flows |
 | `Tests`, `UITests` | Host DSP/stress tests and actual iOS user-flow/screenshot tests |
 | `Resources`, `Design` | EN/RU strings/plurals/purpose strings, adaptive colors, privacy manifest, icon and OpenArt provenance |
@@ -102,9 +95,9 @@ The render callback performs no file/network access, locking, actor work or dyna
 
 Projects live in `Documents/Projects/<UUID>.grilla` with atomic `manifest.json`, a prior valid backup and optional validated original voice assets. Autosave is debounced; completed takes/lifecycle changes checkpoint immediately. Source originals remain attached to portable exports. Import creates an independent project, validates limits/path/CRC/hash/schema and never extracts arbitrary paths. See [schema](SCHEMA.md).
 
-The Assistant supports local RU/EN commands and optional Foundation Models guided generation on eligible iOS 26 devices. Availability, global model readiness and the separately selected AI request language are checked; Recheck refreshes that state. Per-app Siri suggestions are not evidence of global Apple Intelligence readiness. Commands remain available without the model. Section/whole-song proposals are scoped to a project/revision and applied as one Undo transaction. No cloud service or client API credential is used. Dictation uses only on-device Apple Speech; unavailable speech models fall back to typed input. Voice-to-MIDI is monophonic, preserves original audio and exposes uncertainty/correction. Synthetic fixtures do not establish human-voice or model quality.
+The Assistant runs exact RU/EN commands on the device (free, offline) and sends requests in words to Claude (build 59): edits go through `BarEditTask`, mix words through `MixWordsTask`, new songs open the Claude composer with the words, and `AssistantRoute` decides which, as a pure domain function. Claude needs the owner's key in the Keychain or a server address and per-kind consent; without them the Assistant shows a "Connect Claude" card and Commands keep working. Section/whole-song proposals are scoped to a project/revision and applied as one Undo transaction. There is no voice dictation (build 59 removed Apple Speech; `scripts/release/audit_release.py` and `audit_binary.py` refuse Speech and FoundationModels), so commands are typed. Voice-to-MIDI is monophonic, preserves original audio and exposes uncertainty/correction. Synthetic fixtures do not establish human-voice or model quality.
 
-Playback can continue in the background after the user starts it, with system Play/Pause/Stop. Idle background graphs stop and release MIDI/audio resources. One microphone consumer owns the common input/output graph during capture. Physical output-only activation stops that graph before changing category or first accessing its lazy input node. After capture, input-using I/O can be retired and replaced by an input-free graph while retaining the DSP/kernel, music/MIDI state and one active rendering graph. I/O identity is therefore not the persistent musical-state contract. These controlled transitions may interrupt output wall time; zero-gap input activation/retirement and the physical microphone indicator remain device gates. Real hardware/engine formats are validated; the configuration permits HFP input separately from A2DP output. Granted permissions alone do not establish usable input; Settings → Copy audio diagnostics includes sanitized failure details. A bounded SPSC ring moves real PCM to serial CAF/conversion/Speech workers. Voice placement is scheduled from a fresh clock after route preparation and bounded to the target section/loop edge. Background/interruption stops capture; returning does not automatically resume recording. A changed project requires explicit draft review while retaining original audio and manual notes.
+Playback can continue in the background after the user starts it, with system Play/Pause/Stop. Idle background graphs stop and release MIDI/audio resources. One microphone consumer owns the common input/output graph during capture. Physical output-only activation stops that graph before changing category or first accessing its lazy input node. After capture, input-using I/O can be retired and replaced by an input-free graph while retaining the DSP/kernel, music/MIDI state and one active rendering graph. I/O identity is therefore not the persistent musical-state contract. These controlled transitions may interrupt output wall time; zero-gap input activation/retirement and the physical microphone indicator remain device gates. Real hardware/engine formats are validated; the configuration permits HFP input separately from A2DP output. Granted permissions alone do not establish usable input; Settings → Copy audio diagnostics includes sanitized failure details. A bounded SPSC ring moves real PCM to serial CAF/conversion workers. Voice placement is scheduled from a fresh clock after route preparation and bounded to the target section/loop edge. Background/interruption stops capture; returning does not automatically resume recording. A changed project requires explicit draft review while retaining original audio and manual notes.
 
 ### Loading screen and native visual previews
 
@@ -120,6 +113,6 @@ The default verification run captures the complete native design. A commit messa
 
 For the real input-tap acceptance test, hosted macOS CI configures a signed official BlackHole HAL loopback through `scripts/setup_ci_audio.sh` before booting Simulator. This is an ephemeral test-machine dependency, never an iOS app dependency; local Xcode builds do not install it. Reviewed Homebrew package versions, selected duplex UIDs and CoreAudio reload results are saved in `ci-audio.log`. CI requires actual finite microphone PCM and does not accept an unavailable-input skip. Route JSON distinguishes absent host input from an advertised input with an invalid graph format, and checks that output kernel/engine/clock/phase survive failure as well as capture. This fixture does not establish human singing, physical USB/Bluetooth or iPhone latency/thermal performance; those remain in device acceptance.
 
-The optimized archive runs `scripts/release/audit_binary.py` against the actual arm64 Mach-O: deployment/SDK, UUID and weak FoundationModels load/imports/chained bindings are checked. This verifies static back-deployment constraints; signed startup on older physical devices is a separate acceptance test.
+The optimized archive runs `scripts/release/audit_binary.py` against the actual arm64 Mach-O: deployment/SDK and UUID are checked, and the build fails if the system language-model framework is linked again (build 59: the AI is Claude). This verifies static back-deployment constraints; signed startup on older physical devices is a separate acceptance test.
 
 All instrument audio is synthesized by the app. The icon was generated through OpenArt; provenance is retained. No downloaded sample pack, telemetry SDK, account backend, client API key or repository-wide open-source license is included.

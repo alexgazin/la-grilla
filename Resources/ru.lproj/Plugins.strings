@@ -1,0 +1,96 @@
+/* 61 · Плагины: AUv3-инструменты вживую — где выбрать, «Звук» дорожки, экран плагина, живая игра, задержка, плагина
+   нет на этом устройстве, заморозка звука, состояния плагина (BUILD61_DESIGN §3, строки плагинов из §6, §7 и §9).
+   Таблица группы U.
+   Ключи — английский текст (Localizable.strings заморожен с 60). Имена плагинов и дорожек, производители, числа и
+   миллисекунды из примеров дизайна — %@: их форматирует приложение. */
+
+/* §3.1 Where to choose */
+"AUv3 plugins" = "Плагины AUv3";
+"%@ installed" = "%@ установлено";
+"%@ · %@" = "%@ · %@";
+"MIDI 2.0" = "MIDI 2.0";
+"MPE" = "MPE";
+"Loading the plugin…" = "Загружаю плагин…";
+"Use “%@”" = "Взять «%@»";
+"The %@ track now plays “%@”" = "Дорожка «%@» играет плагином «%@»";
+"No instrument plugins" = "Плагинов-инструментов нет";
+"Install AUv3 instruments from the App Store; they show up here." = "Установите AUv3-инструменты из App Store — они появятся здесь.";
+"Open the App Store" = "Открыть App Store";
+"Instruments on tracks" = "Инструменты на дорожках";
+"Screen" = "Экран";
+"Remove" = "Убрать";
+"Put a plugin on a track…" = "Поставить плагин на дорожку…";
+
+/* §3.2 The track's sound with a plug-in */
+"Plugin · %@" = "Плагин · %@";
+"Latency %@ ms · compensated" = "Задержка %@ мс · учтена";
+"Plugin screen" = "Экран плагина";
+"Change" = "Сменить";
+"Remove plugin" = "Убрать плагин";
+
+/* §3.3 The plug-in screen */
+"Done" = "Готово";
+"Keyboard" = "Клавиатура";
+"More" = "Ещё";
+"Plugin presets ›" = "Пресеты плагина ›";
+"Keep the sound in the song" = "Хранить звук в песне";
+"Restart plugin" = "Перезапустить плагин";
+"The plugin's screen is wider; turn your iPhone." = "Экран плагина шире — поверните iPhone.";
+"Latency %@ ms · compensated when recording" = "Задержка %@ мс · учтена при записи";
+"Octave −" = "Октава −";
+"Octave +" = "Октава +";
+"This plugin has no screen of its own; its sound works." = "У плагина нет своего экрана — звук работает.";
+
+/* §3.4 Live playing */
+"Playing “%@” · +%@ ms" = "Играет плагин «%@» · +%@ мс";
+
+/* §3.5 Latency */
+"Plugin %@ ms + iPhone audio %@ ms = %@ ms" = "Плагин %@ мс + звук iPhone %@ мс = %@ мс";
+"Touch → sound ≈ %@ ms (measured in the Latency lab)" = "Касание → звук ≈ %@ мс (замер в Лаборатории задержки)";
+"Touch → sound not measured · Measure ›" = "Касание → звук не измерено · Измерить ›";
+"Recorded notes are shifted by this latency, so they land on the beat." = "Записанные ноты сдвигаются на эту задержку — они ложатся в такт.";
+"good for playing live" = "хорошо для живой игры";
+"noticeable on fast parts" = "заметно на быстрых партиях";
+"The plugin adds %@ ms, which makes live playing hard. Record notes and listen back; the latency is compensated." = "Плагин добавляет %@ мс — играть вживую будет тяжело. Запишите ноты и слушайте после: задержка учитывается.";
+"Bluetooth adds another 150–250 ms." = "С Bluetooth звук опаздывает ещё на 150–250 мс.";
+
+/* §3.6 The plug-in is not on this device */
+"“%@” (%@) isn't installed. The %@ track plays the plugin's saved sound; you can edit notes, and the sound updates where the plugin is installed." = "Нет плагина «%@» (%@). Дорожка «%@» играет сохранённым звуком плагина; ноты можно править, звук обновится там, где плагин есть.";
+"“%@” (%@) isn't installed. The %@ track plays a similar built-in sound, %@." = "Нет плагина «%@» (%@). Дорожка «%@» играет похожим встроенным звуком «%@».";
+"Find in the App Store" = "Найти в App Store";
+"Not now" = "Не сейчас";
+"%@ plugins aren't installed; the tracks play similar built-in sounds." = "Не установлено %@ плагина — дорожки играют похожими встроенными звуками.";
+"Which ones?" = "Какие?";
+"Sound · stand-in" = "Звук · замена";
+"The %@ track will use a stand-in: “%@” isn't on this iPhone." = "Дорожка «%@» прозвучит заменой: плагина «%@» нет на этом iPhone.";
+
+/* §3.7 Freezing the sound */
+"Keep the plugin's sound in the song" = "Хранить звук плагина в песне";
+"So the song sounds the same where the plugin isn't installed: another iPhone, a room, an export. ≈ %@." = "Чтобы песня звучала так же там, где плагина нет: на другом iPhone, в комнате, в экспорте. ≈ %@.";
+"The sound is out of date after edits · Update" = "Звук устарел после правок · Обновить";
+
+/* §3.8 Plug-in states */
+"The plugin didn't open; the track plays a similar built-in sound." = "Плагин не открылся — дорожка играет похожим встроенным звуком.";
+"Try again" = "Ещё раз";
+"“%@” stopped responding. The %@ track is silent; the song plays on." = "Плагин «%@» перестал отвечать. Дорожка «%@» молчит, песня играет дальше.";
+"Restart" = "Перезапустить";
+"The plugin can't keep up, so the iPhone paused it. Try a bigger buffer." = "Плагин не успевает — iPhone отключил его на время. Попробуйте буфер побольше.";
+"Audio settings" = "Настройки звука";
+"This plugin needs an update." = "Этот плагин требует обновления.";
+
+/* §6 What's New 61 (plug-in row), §7 Settings, §9 Accessibility */
+"Plugins play live" = "Плагины играют вживую";
+"AUv3 instruments on tracks: play from the keyboard, pads and controllers." = "AUv3-инструменты на дорожках: играйте с клавиатуры, пэдов и контроллера.";
+"Plugins" = "Плагины";
+"Keep plugin sound in songs" = "Хранить звук плагинов в песне";
+"Songs take more space but sound the same where the plugins aren't installed." = "Песни займут больше места, зато прозвучат так же там, где плагинов нет.";
+"“%@” plugin screen. Accessibility depends on the plugin; you can play from the keyboard below." = "Экран плагина «%@». Доступность зависит от плагина; играть можно с клавиатуры ниже.";
+
+/* Group U · limits, the live states and the engine-level mix (not in the design's tables; worded like them) */
+"Up to %@ tracks can play plug-ins. Remove one first." = "Плагинами могут играть до %@ дорожек. Сначала уберите один.";
+"This plugin is an effect, not an instrument." = "Это плагин-эффект, а не инструмент.";
+"The plugin's settings are over 2 MB, so they stay in this session only." = "Настройки плагина больше 2 МБ — они сохранятся только до закрытия приложения.";
+"A frozen sound can be up to 10 minutes long." = "Сохранённый звук может длиться до 10 минут.";
+"This plugin can't play live right now; the track plays its built-in sound." = "Этот плагин сейчас не может играть вживую — дорожка играет встроенным звуком.";
+"This iPhone plays %@ plug-in tracks best; more may stutter." = "Этому iPhone лучше всего даются %@ дорожки с плагинами; больше — может заикаться.";
+"Plays through the simple mix on this iPhone: volume and pan only." = "На этом iPhone играет через простой микс: только громкость и панорама.";

@@ -2,7 +2,8 @@ import XCTest
 import UIKit
 final class ScreenshotTests:XCTestCase {
     override func setUp(){super.setUp();executionTimeAllowance=600}
-    @MainActor func testCaptureNativeScreens(){capture(["grid","jam","mixer","projects","export","export-wav","export-stems","notes","notes-mixer","harmony","harmony-proposal","harmony-custom","harmony-custom-ru","assistant","assistant-proposal","assistant-song-proposal","voice","voice-draft","perform","perform-take","perform-export","midi","grid-light","jam-light","mixer-light","notes-light","export-light","grid-ru","assistant-ru","mixer-ru","voice-ru","notes-large","mixer-large","jam-large","settings"])}
+    // 58-LG §9: Backing and Studio mix are the glass sheets on a medium detent, over the studio.
+    @MainActor func testCaptureNativeScreens(){capture(["grid","jam","mixer","projects","export","export-wav","export-stems","notes","notes-mixer","harmony","harmony-proposal","harmony-custom","harmony-custom-ru","assistant","assistant-proposal","assistant-song-proposal","voice","voice-draft","perform","perform-take","perform-export","midi","grid-light","jam-light","mixer-light","notes-light","export-light","grid-ru","assistant-ru","mixer-ru","voice-ru","notes-large","mixer-large","jam-large","settings","backing","backing-light","studio-mix","studio-mix-light"])}
     private var russianRecapture:Bool{ProcessInfo.processInfo.environment["GRILLA_RU_RECAPTURE"]=="1"}
     @MainActor func testCaptureStoreScreens(){
         let locales=russianRecapture ? ["ru"]:["en-US","ru"]
@@ -22,15 +23,21 @@ final class ScreenshotTests:XCTestCase {
             if screen.hasPrefix("store-ru-"){target=String(screen.dropFirst(9));language="ru";locale="ru_RU"}
             let customHarmony=target=="harmony-custom"
             let harmonyOptions=target=="harmony-options",arrangementClips=target=="arrangement-clips"
-            if customHarmony || harmonyOptions || arrangementClips{target="grid"}
+            let backing=target=="backing",studioMix=target=="studio-mix"
+            if customHarmony || harmonyOptions || arrangementClips || backing{target="grid"}
+            if studioMix{target="mixer"}
             let app=XCUIApplication();app.launchArguments=args+["--screen",target,"-AppleLanguages","(\(language))","-AppleLocale",locale];app.launch()
             guard app.buttons["perform.transport"].waitForExistence(timeout:20)else{XCTFail("The app did not open for \(screen)");continue}
             if screen.hasPrefix("compact-"){
                 for label in language=="ru" ? ["Сетка","Джем","Микшер","Играть"]:["Grid","Jam","Mixer","Play"]{XCTAssertTrue(app.buttons[label].isHittable)}
                 if target=="jam"{XCTAssertTrue(app.buttons[language=="ru" ? "Перкуссия":"Perc"].isHittable)}
                 if target=="mixer"{XCTAssertTrue(app.buttons["mixer.mute.0"].isHittable);XCTAssertTrue(app.buttons["mixer.solo.0"].isHittable);XCTAssertTrue(app.sliders["mixer.pan.0"].isHittable)}
+                // 58-LG: the Grid's tools float on glass above the dock and stay reachable on 375 pt.
+                if target=="grid"{XCTAssertTrue(app.buttons["notes.open"].isHittable)}
             }
             if customHarmony,!prepareCustomHarmony(app,russian:language=="ru"){continue}
+            if backing,!openGlassSheet(app,opener:app.buttons["backing.open"],done:app.buttons["backing.done"]){continue}
+            if studioMix,!openGlassSheet(app,opener:studioMixOpener(app),done:app.buttons["studio-mix.done"]){continue}
             if harmonyOptions,!prepareHarmonyOptions(app){continue}
             if arrangementClips,!prepareClipInspector(app){continue}
             if target=="midi",!prepareMIDICapture(app,mapped:false){continue}
@@ -144,6 +151,22 @@ final class ScreenshotTests:XCTestCase {
         }
         XCTFail("Capture controls did not fit the real presented viewport: "+elements.map(\.debugDescription).joined(separator:"; "))
         return false
+    }
+    /// 58-LG · Opens a glass sheet from its real control and waits for its Done button (by identifier:
+    /// a glass toolbar may group it with other items).
+    @MainActor private func openGlassSheet(_ app:XCUIApplication,opener:XCUIElement,done:XCUIElement)->Bool {
+        guard opener.waitForExistence(timeout:10),opener.isHittable else{XCTFail("The control that opens the glass sheet is unavailable: "+opener.debugDescription);return false}
+        opener.tap()
+        guard done.waitForExistence(timeout:10)else{XCTFail("The glass sheet did not open: "+done.debugDescription);return false}
+        return true
+    }
+    /// The Mixer's studio button, or the master menu's item on a short screen.
+    @MainActor private func studioMixOpener(_ app:XCUIApplication)->XCUIElement {
+        let button=app.buttons["mixer.studio"]
+        if button.waitForExistence(timeout:10),button.isHittable{return button}
+        let master=app.buttons["mixer.master-menu"]
+        if master.waitForExistence(timeout:5){master.tap()}
+        return app.buttons["mixer.master.studio"]
     }
     @MainActor private func prepareHarmonyOptions(_ app:XCUIApplication)->Bool {
         let open=app.buttons["harmony.open"]

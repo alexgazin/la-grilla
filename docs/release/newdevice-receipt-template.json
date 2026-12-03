@@ -13,7 +13,7 @@
   "installedCandidates": [
     {
       "id": "minimum-device",
-      "role": "minimum-ios18",
+      "role": "minimum-ios26",
       "physicalDevice": false,
       "model": null,
       "iOSVersion": null,
@@ -72,7 +72,7 @@
       "evidenceIDs": []
     },
     {
-      "id": "voice-human-and-dictation",
+      "id": "voice-human",
       "status": "pending",
       "testedBy": null,
       "testedAtUTC": null,
@@ -81,7 +81,7 @@
       "evidenceIDs": []
     },
     {
-      "id": "actual-foundation-models",
+      "id": "actual-claude-answers",
       "status": "pending",
       "testedBy": null,
       "testedAtUTC": null,
@@ -117,7 +117,7 @@
       "evidenceIDs": []
     },
     {
-      "id": "minimum-ios18-runtime",
+      "id": "minimum-ios26-runtime",
       "status": "pending",
       "testedBy": null,
       "testedAtUTC": null,
@@ -200,7 +200,6 @@
   },
   "humanVoice": {
     "sourceSHA256": null,
-    "successfulDictationLocales": [],
     "noteOnsetPitchF1": null,
     "declaredMinimumF1": null,
     "protocolDeclaredBeforeSession": false,

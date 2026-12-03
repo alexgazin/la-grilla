@@ -1,0 +1,128 @@
+{
+ "id": "kit-african",
+ "kind": "kit",
+ "family": "percussion",
+ "tier": "percussion",
+ "names": {
+  "en": "African drums",
+  "ru": "Африканские барабаны"
+ },
+ "tags": {
+  "en": [
+   "african drums",
+   "bobobo",
+   "djembe",
+   "darbuka",
+   "ghana"
+  ],
+  "ru": [
+   "африканские барабаны",
+   "джембе",
+   "дарбука",
+   "гана"
+  ]
+ },
+ "genres": [
+  "afro",
+  "world",
+  "house"
+ ],
+ "range": [
+  0,
+  15
+ ],
+ "roles": [
+  "drums"
+ ],
+ "articulations": [
+  "roundRobin"
+ ],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "afro",
+ "pack": "P14",
+ "parse": [
+  {
+   "type": "sfz",
+   "collection": "karoryfer-gogodze-1",
+   "program": "Programs/Bobobo.sfz",
+   "stack": true,
+   "padMap": {
+    "36": 0,
+    "38": 1,
+    "40": 6,
+    "43": 7,
+    "45": 8,
+    "46": 15
+   },
+   "tune": 1200,
+   "tuneNote": "The SFZ tunes everything an octave down (global tune=-1200) and back up with tune_oncc at its default CC (63 of 127), which the pipeline does not read: +1200 plays the pads at their recorded pitch"
+  },
+  {
+   "type": "sfz",
+   "collection": "karoryfer-swirly-drums",
+   "program": "Programs/Full_kit.sfz",
+   "stack": true,
+   "exclude": "wetter/",
+   "padMap": {
+    "65": 10,
+    "70": 9
+   },
+   "tune": 1200,
+   "tuneNote": "The SFZ tunes everything an octave down (global tune=-1200) and back up with tune_oncc at its default CC (63 of 127), which the pipeline does not read: +1200 plays the pads at their recorded pitch"
+  }
+ ],
+ "core": {
+  "layers": 2,
+  "rr": 2,
+  "seconds": {
+   "default": 0.8
+  }
+ },
+ "level": {
+  "pads": [
+   0,
+   1
+  ]
+ },
+ "padLabels": {
+  "0": {
+   "en": "Bobobo bass",
+   "ru": "Бобобо · бас"
+  },
+  "1": {
+   "en": "Bobobo tenor",
+   "ru": "Бобобо · тенор"
+  },
+  "6": {
+   "en": "Bobobo tenor, short",
+   "ru": "Бобобо · тенор коротко"
+  },
+  "7": {
+   "en": "Bobobo treble",
+   "ru": "Бобобо · дискант"
+  },
+  "8": {
+   "en": "Bobobo treble, short",
+   "ru": "Бобобо · дискант коротко"
+  },
+  "9": {
+   "en": "Darbuka",
+   "ru": "Дарбука"
+  },
+  "10": {
+   "en": "Djembe",
+   "ru": "Джембе"
+  },
+  "15": {
+   "en": "Bobobo treble 2",
+   "ru": "Бобобо · дискант 2"
+  }
+ },
+ "gmProgram": 0,
+ "autoTune": false
+}

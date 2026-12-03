@@ -1,6 +1,7 @@
 // Ideas I5, I10, I56, I57, I59: choke groups, metronome settings, sidechain
-// ducking, track drive/bit depth and the master look-ahead limiter. Every
-// block is bit-identical when off; each one is measured against that baseline.
+// ducking, track drive/bit depth and the master look-ahead limiter; 58: the
+// master glue compressor (lg_glue). Every block is bit-identical when off;
+// each one is measured against that baseline.
 #include "GrillaKernel.h"
 #include <algorithm>
 #include <array>
@@ -45,6 +46,36 @@ void sweepOpen(LGKernel*k){LGFilterRamp ramp{0,3840*2,-0.9f,0.f};assert(lg_filte
 void noSweep(LGKernel*k){assert(lg_filter_automation(k,nullptr,0));}
 void quietClick(LGKernel*k){assert(lg_metronome_config(k,-12,1,0));}
 void flatClick(LGKernel*k){assert(lg_metronome_config(k,0,0,0));}
+
+// 58 · glue. The reference mix: chords, a bass line and a beat at the default levels (tracks −6 dB,
+// master −3 dB, Classic v2 voices), four bars at 100 BPM.
+std::vector<LGNote> referenceMix(int velocityBoost=0){
+    std::vector<LGNote> notes;const auto v=[&](int x){return std::clamp(x+velocityBoost,1,127);};
+    const int roots[4]={48,43,45,41};
+    for(int bar=0;bar<4;bar++){
+        const int r=roots[bar],t=bar*3840;
+        for(int p:{r+12,r+16,r+19})notes.push_back({t,3700,p,v(84),0,-1,0});
+        for(int q=0;q<4;q++){notes.push_back({t+q*960,840,r-12,v(96),2,-1,2});notes.push_back({t+q*960,240,36,v(q%2?90:110),1,q%2?1:0,1});}
+        for(int e=0;e<8;e++)notes.push_back({t+e*480,120,42,v(e%2?64:84),1,2,1});
+    }
+    return notes;
+}
+struct GlueRun {std::vector<float> l,r;};
+GlueRun runGlue(const std::vector<LGNote>&input,int frames,int glue,float masterDB=-3,int offAtFrame=-1,int limiter=0,int toggleBeforePlay=0,float trackDB=-6){
+    auto*k=lg_create(rate);std::vector<LGNote> notes=input;std::sort(notes.begin(),notes.end(),[](auto&a,auto&b){return a.tick<b.tick;});
+    std::array<LGProjectTrack,3> tracks{{{{trackDB,-0.2f,1},2,0,0,301},{{trackDB,0,1},2,1,9,302},{{trackDB,0.1f,1},2,2,1,303}}};
+    assert(lg_submit_project(k,notes.data(),int(notes.size()),100,0,3840*4,0,1,1,tracks.data(),3,masterDB,0,0));
+    if(limiter){std::array<LGTrackDynamics,3> d{none(),none(),none()};assert(lg_dynamics(k,d.data(),3,1,-1));}
+    if(toggleBeforePlay){assert(lg_glue(k,1));assert(lg_glue(k,0));}
+    assert(lg_glue(k,glue));
+    lg_seek(k,0);std::array<float,1> a{},b{};lg_render(k,a.data(),b.data(),1);lg_play(k,1);
+    GlueRun out{std::vector<float>(size_t(frames)),std::vector<float>(size_t(frames))};
+    for(int pos=0;pos<frames;pos+=256){
+        if(offAtFrame>=0&&pos==offAtFrame)assert(lg_glue(k,0));
+        const int n=std::min(256,frames-pos);lg_render(k,out.l.data()+pos,out.r.data()+pos,n);
+    }
+    lg_destroy(k);return out;
+}
 }
 
 int main(){
@@ -147,6 +178,43 @@ int main(){
     for(int i=0;i<1600;i++){accentDiff+=std::abs(clickNormal.l[size_t(i+8)]-clickNormal.l[size_t(q1+i+8)]);flatDiff+=std::abs(clickFlat.l[size_t(i+8)]-clickFlat.l[size_t(q1+i+8)]);}
     assert(accentDiff>1&&flatDiff<accentDiff*0.05);
 
-    std::printf("Studio dynamics: bypass bit-identical; send reverb return %.1f dB; filter sweep %.2f -> %.2f of open level; choke leaves only the new pad; sidechain dip %.1f dB, recovery %.2f dB; drive crest %.2f -> %.2f; 4-bit bus %ld levels; limiter peak %.3f <= %.3f (no rail); click -12 dB = %.2f dB\n",
-        roomLevel,early,late,dip,recover,crestDry,crestDriven,long(distinct),peak(limited.l,0,frames),double(ceiling),db(ratio));
+    // 58 · glue. Off (never set, set then cleared) is bit-identical; on, the reference mix comes
+    // down by about 2 dB (1.5…2.5), a loud mix by no more than 4 dB at any sample, a quiet mix by
+    // almost nothing, the limiter still holds its ceiling behind it, and turning it off mid-song
+    // releases smoothly and then bypasses exactly.
+    const auto mix=referenceMix();const int glueFrames=int(rate*9.6);  // four bars at 100 BPM
+    const auto glueOff=runGlue(mix,glueFrames,0),glueCleared=runGlue(mix,glueFrames,0,-3,-1,0,1),glued=runGlue(mix,glueFrames,1);
+    assert(glueOff.l==glueCleared.l&&glueOff.r==glueCleared.r);
+    const int g0=int(rate*0.5),g1=glueFrames;
+    const double glueDrop=db(rms(glued.l,g0,g1)/rms(glueOff.l,g0,g1));
+    assert(glueDrop< -1.5&&glueDrop> -2.5);
+    const auto loudMix=referenceMix(40);
+    const auto loudOff=runGlue(loudMix,glueFrames,0,6),loudOn=runGlue(loudMix,glueFrames,1,6);
+    const float floor4=std::pow(10.f,-4.f/20)*0.9999f;double deepest=0;
+    for(int i=0;i<glueFrames;i++){
+        const float x=loudOff.l[size_t(i)],y=loudOn.l[size_t(i)];
+        assert(std::abs(y)>=std::abs(x)*floor4);
+        if(std::abs(x)>1e-3f&&std::abs(x)<0.98f)deepest=std::min(deepest,db(std::abs(y)/std::abs(x)));
+    }
+    assert(deepest< -3);                                               // it does reach the 4 dB cap
+    // The same mix 20 dB softer (tracks at −26 dB) loses the same: the threshold follows the music.
+    const auto quietOff=runGlue(mix,glueFrames,0,-3,-1,0,0,-26),quietOn=runGlue(mix,glueFrames,1,-3,-1,0,0,-26);
+    const double quietDrop=db(rms(quietOn.l,g0,g1)/rms(quietOff.l,g0,g1));
+    assert(std::abs(quietDrop-glueDrop)<0.3);
+    // The master fader comes after the glue and the metronome cue is not compressed.
+    const auto masterDown=runGlue(mix,glueFrames,1,-15);
+    assert(std::abs(db(rms(masterDown.l,g0,g1)/rms(glued.l,g0,g1))+12)<0.05);
+    const auto limitedGlue=runGlue(loudMix,glueFrames,1,6,-1,1);
+    for(int i=0;i<glueFrames;i++)assert(std::abs(limitedGlue.l[size_t(i)])<=ceiling+1e-6f&&std::abs(limitedGlue.r[size_t(i)])<=ceiling+1e-6f);
+    const int offAt=int(rate*4)/256*256;
+    const auto released=runGlue(mix,glueFrames,1,-3,offAt);
+    for(int i=0;i<offAt;i++)assert(released.l[size_t(i)]==glued.l[size_t(i)]);
+    double gainStep=0;for(int i=offAt;i<offAt+int(rate*0.5);i++)if(std::abs(glueOff.l[size_t(i)])>1e-2f)gainStep=std::max(gainStep,std::abs(double(released.l[size_t(i)])/glueOff.l[size_t(i)]-double(released.l[size_t(i-1)])/glueOff.l[size_t(i-1)]));
+    assert(gainStep<0.01);                                             // no gain jump on release
+    const int bypassFrom=offAt+int(rate*3.5);
+    for(int i=bypassFrom;i<glueFrames;i++)assert(released.l[size_t(i)]==glueOff.l[size_t(i)]&&released.r[size_t(i)]==glueOff.r[size_t(i)]);
+    {auto*k=lg_create(rate);assert(!lg_glue(k,2)&&!lg_glue(k,-1)&&!lg_glue(nullptr,1)&&lg_glue(k,1));lg_destroy(k);}
+
+    std::printf("Studio dynamics: bypass bit-identical; send reverb return %.1f dB; filter sweep %.2f -> %.2f of open level; choke leaves only the new pad; sidechain dip %.1f dB, recovery %.2f dB; drive crest %.2f -> %.2f; 4-bit bus %ld levels; limiter peak %.3f <= %.3f (no rail); click -12 dB = %.2f dB; glue %.2f dB on the reference mix, %.2f dB on it 20 dB softer, at most %.2f dB at any sample of a loud one\n",
+        roomLevel,early,late,dip,recover,crestDry,crestDriven,long(distinct),peak(limited.l,0,frames),double(ceiling),db(ratio),glueDrop,quietDrop,deepest);
 }

@@ -1,0 +1,26 @@
+{
+ "id": "fixture-stereo",
+ "hermite": true,
+ "rate": 22050,
+ "channels": 2,
+ "frames": 31973,
+ "pcmSha256": "c77abd777352ca17bb42e7deb78712ed0e751bd6605286bfd684e23020a40742",
+ "zones": [
+  {
+   "pitch": 50,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": "note",
+   "frames": 8820,
+   "start": 0
+  },
+  {
+   "pitch": 55,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": "note",
+   "frames": 23153,
+   "start": 8820
+  }
+ ]
+}

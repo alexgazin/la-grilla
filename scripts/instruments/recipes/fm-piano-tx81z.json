@@ -1,0 +1,56 @@
+{
+ "id": "fm-piano-tx81z",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "standard",
+ "names": {
+  "en": "FM piano (TX81Z)",
+  "ru": "FM-пиано (TX81Z)"
+ },
+ "tags": {
+  "en": [
+   "fm piano",
+   "tx81z",
+   "dx",
+   "80s",
+   "electric piano"
+  ],
+  "ru": [
+   "fm-пиано",
+   "80-е",
+   "электропиано"
+  ]
+ },
+ "genres": [
+  "synthwave",
+  "pop",
+  "rnb"
+ ],
+ "gmProgram": 5,
+ "range": [
+  24,
+  108
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "synth-fm-epiano",
+ "pack": "P03",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Electrophones/TX81Z/FM Piano",
+  "include": "\\.wav$",
+  "pattern": "FMPiano_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)"
+ },
+ "packOnly": true,
+ "autoTune": false
+}

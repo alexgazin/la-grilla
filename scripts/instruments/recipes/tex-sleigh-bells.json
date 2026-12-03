@@ -1,0 +1,60 @@
+{
+ "id": "tex-sleigh-bells",
+ "kind": "texture",
+ "family": "texture",
+ "tier": "percussion",
+ "names": {
+  "en": "Sleigh bells",
+  "ru": "Бубенцы"
+ },
+ "tags": {
+  "en": [
+   "sleigh bells",
+   "christmas",
+   "jingle",
+   "texture"
+  ],
+  "ru": [
+   "бубенцы",
+   "новый год",
+   "звон"
+  ]
+ },
+ "genres": [
+  "world",
+  "lofi",
+  "pop"
+ ],
+ "range": [
+  58,
+  64
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.8
+ },
+ "fallback": "ambientPad",
+ "pack": "P19",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Sleigh Bells",
+  "include": "\\.wav$",
+  "pattern": "sleighbell(?P<rr>\\d)_(shake1|hit_loud)",
+  "sequentialFrom": 60,
+  "pitched": false
+ },
+ "core": {
+  "step": 2,
+  "layers": 1,
+  "seconds": 1.8
+ },
+ "autoTune": false
+}

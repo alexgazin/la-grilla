@@ -1,0 +1,49 @@
+/* 60 · Лупы: браузер лупов и вставка (BUILD60_DESIGN §8).
+   Таблица группы R.
+   Ключи — английский текст, как в Localizable.strings (в 60 заморожен). Числа, имена, цены и модели из примеров
+   дизайна — %@: их форматирует приложение (дизайн §14). Счётные строки — %@, пока группа не добавит формы множественного числа. */
+
+/* §8 Loops */
+"Loops…" = "Лупы…";
+"Loops with this instrument · %@ ›" = "Лупы с этим инструментом · %@ ›";
+"Instrument: %@ ›" = "Инструмент: %@ ›";
+"Start from a loop" = "Начать с лупа";
+"Loops" = "Лупы";
+"Search: lo-fi piano, 808, funk bass…" = "Поиск: лоу-фай пиано, 808, фанк-бас…";
+"Fit the song: %@ · %@ BPM" = "Под песню: %@ · %@ BPM";
+"Loops move to the key and tempo on their own." = "Лупы сами встают в тональность и темп.";
+"All" = "Все";
+"Beat" = "Бит";
+"Bass" = "Бас";
+"Chords" = "Аккорды";
+"Melody" = "Мелодия";
+"Close to the song (%@)" = "Близко к песне (%@)";
+"Any" = "Любой";
+"Slow — under %@" = "Медленные — до %@";
+"Mid — %@–%@" = "Средние — %@–%@";
+"Fast — %@ and up" = "Быстрые — от %@";
+"%@ bars · %@ · %@ → %@ BPM" = "%@ такта · %@ · %@ → %@ BPM";
+"Notes stay editable" = "Ноты можно править";
+"With the song" = "С песней";
+"Drop at bar %@" = "Положить в такт %@";
+"At bar %@" = "В такт %@";
+"At the start of %@" = "В начало %@";
+"On a new track" = "На новую дорожку";
+"The loop's chords differ from yours in bars %@–%@." = "Аккорды лупа не совпадают с вашими в тактах %@–%@.";
+"Fit to your chords" = "Подогнать под ваши аккорды";
+"Take the loop's chords too: %@" = "Взять и аккорды лупа: %@";
+"The loop landed in bars %@–%@ on the %@ track. One Undo removes it." = "Луп лёг в такты %@–%@ на дорожку %@. Одна отмена уберёт.";
+"The loop is %@ bars and %@ are left in the part, so %@ bars land." = "Луп на %@ тактов, до конца части %@ — лягут %@ такта.";
+"Gathering loops…" = "Собираю лупы…";
+"Nothing found" = "Ничего не нашлось";
+"Try another word or turn off Fit the song." = "Попробуйте другое слово или выключите «Под песню».";
+"Clear filters" = "Сбросить фильтры";
+"This loop didn't open" = "Луп не открылся";
+
+/* Группа R: такты по счёту (Loops.stringsdict), кнопки строки и ошибки */
+"%@ · %@ · %@ → %@ BPM" = "%@ · %@ · %@ → %@ BPM";
+"The loop is %@ and %@ are left in the part, so %@ land." = "Луп на %@, до конца части %@ — лягут %@.";
+"Listen" = "Послушать";
+"Drop the loop" = "Положить луп";
+"The song already has eight tracks. Drop the loop on a track you have, or delete a track." = "В песне уже восемь дорожек. Положите луп на одну из них или удалите дорожку.";
+"This track is locked. Unlock it to drop a loop on it." = "Дорожка закреплена. Снимите закрепление, чтобы положить на неё луп.";

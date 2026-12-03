@@ -1,0 +1,151 @@
+/* 61 · Комната: комната рядом — знакомство и локальная сеть, создать и войти, код, полоса комнаты, участники,
+   присутствие, общий транспорт, где звучит песня, мягкие конфликты, обрыв и слияние, выход, приватность, панель комнаты
+   (BUILD61_DESIGN §2, строки комнаты из §6–§7). Таблица группы J.
+   Ключи — английский текст (Localizable.strings заморожен с 60). Имена, коды, размеры и числа из примеров дизайна —
+   %@: их форматирует приложение. */
+
+/* §2.1 Entries */
+"Play together nearby" = "Играть вместе рядом";
+"Invite to a room" = "Позвать в комнату";
+"Room nearby" = "Комната рядом";
+
+/* §2.2 Intro and the local network */
+"Write together, side by side" = "Сочиняйте вместе рядом";
+"Up to four iPhones and iPads in one room edit one song: chords, beat, melody, lyrics." = "До четырёх iPhone и iPad в одной комнате правят одну песню: аккорды, бит, мелодию, текст.";
+"Shared Play and tempo: everyone hears the same bar." = "Общий Play и темп: все слышат один такт.";
+"No internet, no accounts: devices talk directly, encrypted." = "Без интернета и аккаунтов: устройства связаны напрямую, связь зашифрована.";
+"First, iOS will ask about the local network" = "Сначала iOS спросит про локальную сеть";
+"That's how La Grilla finds devices near you on your Wi-Fi or directly. Tap Allow in the iOS prompt. Nothing goes to the internet." = "Так La Grilla найдёт устройства рядом в вашей Wi-Fi-сети или напрямую. Нажмите «Разрешить» в окне iOS. В интернет ничего не уходит.";
+"Continue" = "Продолжить";
+"Not now" = "Не сейчас";
+"No local network access" = "Нет доступа к локальной сети";
+"Turn it on: Settings › Privacy & Security › Local Network › La Grilla." = "Включите: Настройки › Конфиденциальность и безопасность › Локальная сеть › La Grilla.";
+"Open Settings" = "Открыть Настройки";
+"Check again" = "Проверить снова";
+
+/* §2.3 Create or join */
+"Done" = "Готово";
+"What name should the room show?" = "Как подписать вас в комнате?";
+"Musician" = "Музыкант";
+"Song: “%@” ›" = "Песня: «%@» ›";
+"%@ with sounds · guests get a copy" = "%@ со звуками · откроется у гостей копией";
+"Open a room" = "Открыть комнату";
+"Nearby" = "Рядом";
+"%@'s room" = "Комната %@";
+"%@ · %@ of %@" = "%@ · %@ из %@";
+"Join" = "Войти";
+"%@ of %@ · full" = "%@ из %@ · заполнена";
+"closed to new people" = "вход закрыт";
+"No one nearby yet" = "Рядом пока никого";
+"Ask a friend to open Room nearby on their iPhone. Wi-Fi and Bluetooth must be on; a router isn't needed." = "Попросите друга открыть «Комната рядом» на своём iPhone. Wi-Fi и Bluetooth должны быть включены; роутер не обязателен.";
+"Or point your iPhone camera at the QR code on the host's screen." = "Или наведите камеру iPhone на QR-код на экране хозяина.";
+
+/* §2.4 Joining: the code and admission */
+"Join %@'s room? “%@” · %@" = "Войти в комнату %@? Песня «%@» · %@";
+"Waiting for %@ to let you in" = "Ждём, пока %@ пустит";
+"%@ sees the same code" = "Этот же код видит %@";
+"Cancel" = "Отмена";
+"Getting the song · %@ of %@" = "Получаю песню · %@ из %@";
+"%@ (%@'s room)" = "%@ (комната %@)";
+"%@ wants to join · code %@" = "%@ хочет войти · код %@";
+"Let in" = "Пустить";
+"Decline" = "Не пускать";
+"%@ didn't let you in." = "%@ не пустил(а) в комнату.";
+"Show QR code" = "Показать QR-код";
+"Point an iPhone camera at it; La Grilla opens" = "Наведите камеру iPhone — откроется La Grilla";
+"%@ joined with the QR code" = "%@ вошёл(а) по QR-коду";
+
+/* §2.5 The room strip */
+"together" = "вместе";
+"catching up…" = "догоняю…";
+"weak connection" = "связь слабая";
+"offline · retrying" = "нет связи · пробую снова";
+"▶ %@" = "▶ %@";
+"%@'s room, %@ participants, %@. Open the room panel" = "Комната %@, участников: %@, %@. Открыть панель комнаты";
+
+/* §2.6–§2.7 Participants and presence */
+"you" = "вы";
+"host" = "хозяин";
+"editing chords · %@" = "правит аккорды · %@";
+"in Piano Roll · %@" = "в Piano Roll · %@";
+"listening" = "слушает";
+"%@ is editing bars %@–%@" = "%@ сейчас правит такты %@–%@";
+"Participants" = "Участники";
+
+/* §2.8 Shared transport and tempo */
+"Only I control the transport" = "Транспорт только у меня";
+"%@ controls the transport" = "Транспортом управляет %@";
+"%@: %@ BPM" = "%@: %@ BPM";
+"Undo undoes only your own changes." = "Отмена отменяет только ваши правки.";
+"Couldn't undo: %@ has already changed that spot." = "Не получилось отменить: %@ уже изменил(а) это место.";
+
+/* §2.9 Where the song plays */
+"Where the song plays" = "Где звучит песня";
+"Everywhere" = "Везде";
+"Host only" = "Только у хозяина";
+"Everywhere: each device plays the song." = "Везде — каждый слышит песню со своего устройства.";
+"Host only: handy when the host is on a speaker." = "Только у хозяина — удобно, если хозяин подключён к колонке.";
+"Mute on my device" = "Заглушить у меня";
+"Stems stay on the host. Send them to guests · %@? Share only if you have the rights." = "Стемы остаются у хозяина. Отправить участникам · %@? Делитесь, только если у вас есть права.";
+"Send" = "Отправить";
+"audio on host's device" = "звук у хозяина";
+
+/* §2.10 Gentle conflicts */
+"%@ changed this chord a moment earlier — now %@." = "%@ изменил(а) этот аккорд чуть раньше — сейчас %@.";
+"Bring mine back · %@" = "Вернуть мой · %@";
+"%@ deleted this clip. Your edits in it are saved in Versions." = "%@ удалил(а) этот клип. Ваши правки в нём сохранены в «Версиях».";
+"Show" = "Показать";
+"This part is no longer in the room. Close the editor; your notes are saved in Versions." = "Этой части больше нет в комнате. Закройте редактор — ваши ноты сохранены в «Версиях».";
+
+/* §2.11 Reconnect and merge */
+"Lost the room. Keep editing; your changes go back to the room on their own." = "Нет связи с комнатой. Правьте дальше — правки вернутся в комнату сами.";
+"Mine before merge" = "Моё до слияния";
+"You're back in the room. Your %@ changes were added. %@ spot was changed by both, the tempo: the room's %@ BPM stays; your %@ is in Versions." = "Вы снова в комнате. Ваши %@ правок добавлены. %@ место меняли оба — темп: остался %@ BPM комнаты, ваши %@ — в «Версиях».";
+"Show my version" = "Показать мою версию";
+"Got it" = "Понятно";
+"You're back in the room · %@ changes added" = "Вы снова в комнате · %@ правок добавлены";
+"The room is closed. Your copy “%@” is saved with all your changes." = "Комната закрыта. Ваша копия «%@» сохранена со всеми правками.";
+"%@ left La Grilla; the room is waiting" = "%@ свернул(а) La Grilla — комната ждёт";
+
+/* §2.12 Leaving and closing */
+"Leave the room" = "Выйти из комнаты";
+"Leave? You keep a copy, “%@”. You can come back while the room is open." = "Выйти? Песня останется у вас копией «%@». Вернуться можно, пока комната открыта.";
+"Leave" = "Выйти";
+"Close the room" = "Закрыть комнату";
+"Close the room for everyone? Everyone keeps a copy." = "Закрыть комнату для всех? У каждого останется копия.";
+"Close" = "Закрыть";
+"Remove from the room" = "Удалить из комнаты";
+"%@ removed you from the room. You keep a copy of the song." = "%@ удалил(а) вас из комнаты. Копия песни у вас.";
+
+/* §2.13 Privacy */
+"Only this room: devices connect directly, with no internet or accounts. Only participants get the notes, edits and sounds. The connection is encrypted with a key from the code." = "Только эта комната: устройства связаны напрямую, без интернета и аккаунтов. Ноты, правки и звуки песни получают только участники. Связь зашифрована ключом из кода.";
+"In a room, Claude runs from the device of whoever asked and gets only notes and chords." = "Claude в комнате работает с устройства того, кто попросил, и получает только ноты и аккорды.";
+
+/* §2.14 The room panel */
+"Room panel" = "Панель комнаты";
+"%@ of %@ · %@" = "%@ из %@ · %@";
+"or let them open Room nearby on their iPhone" = "или пусть откроют «Комната рядом» на своём iPhone";
+"Let new people in" = "Впускать новых";
+
+/* §2.15 States */
+"%@ has a different La Grilla version. Update to the same build." = "У %@ другая версия La Grilla. Обновитесь до одной сборки.";
+"The room's song needs %@. %@ is free." = "Для песни комнаты нужно %@. Свободно %@.";
+"Turn on Wi-Fi and Bluetooth so devices can find each other." = "Включите Wi-Fi и Bluetooth — так устройства найдут друг друга.";
+
+/* §6 What's New 61 (room row), §7 Settings */
+"A room nearby" = "Комната рядом";
+"Write together on iPhones side by side, with no internet or accounts." = "Сочиняйте вместе на соседних iPhone — без интернета и аккаунтов.";
+"Name in rooms" = "Имя в комнате";
+
+/* Group J · честные сообщения, которых не было в таблицах дизайна: Wi-Fi, который разделяет устройства (кафе,
+   гостиницы), мягкий конфликт и слияние в общем виде, правка, которую комната не приняла, нечего отменять, сбой связи. */
+"Can't reach this room. Public Wi-Fi in cafés and hotels often keeps devices apart. Disconnect both devices from this Wi-Fi (keep Wi-Fi and Bluetooth on) to connect directly, or join one iPhone's Personal Hotspot." = "Не получается подключиться. Общий Wi-Fi в кафе и гостиницах часто не даёт устройствам видеть друг друга. Отключите оба устройства от этой сети (Wi-Fi и Bluetooth не выключайте), чтобы связаться напрямую, или подключитесь к режиму модема одного iPhone.";
+"Still no one? Public Wi-Fi in cafés and hotels often hides devices from each other. Disconnect both devices from this Wi-Fi (keep Wi-Fi and Bluetooth on), or join one iPhone's Personal Hotspot." = "Всё ещё никого? Общий Wi-Fi в кафе и гостиницах часто прячет устройства друг от друга. Отключите оба устройства от этой сети (Wi-Fi и Bluetooth не выключайте) или подключитесь к режиму модема одного iPhone.";
+"%@ changed this a moment earlier." = "%@ изменил(а) это чуть раньше.";
+"Bring mine back" = "Вернуть моё";
+"You're back in the room. Your %@ changes were added. %@ spots were changed by both: the room's version stays; yours is in Versions." = "Вы снова в комнате. Ваши правки добавлены: %@. Мест, которые меняли оба: %@ — осталась версия комнаты, ваша — в «Версиях».";
+"The room couldn't take your last edit. Your version is in Versions." = "Комната не смогла принять вашу последнюю правку. Ваша версия — в «Версиях».";
+"Nothing of yours to undo." = "Отменять из ваших правок нечего.";
+"The connection to the room failed." = "Связь с комнатой не установилась.";
+"%@ joined" = "%@ вошёл(ла)";
+"Room: %@" = "Комната: %@";

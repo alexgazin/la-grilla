@@ -16,9 +16,9 @@ import sys
 
 GATES = (
     "phone-startup-and-privacy", "audio-live-loads-and-routes",
-    "voice-human-and-dictation", "actual-foundation-models",
+    "voice-human", "actual-claude-answers",
     "editing-accessibility-and-persistence", "external-midi",
-    "two-daw-export-import", "minimum-ios18-runtime", "signed-candidate-and-upgrade",
+    "two-daw-export-import", "minimum-ios26-runtime", "signed-candidate-and-upgrade",
 )
 ROOT = Path(__file__).resolve().parents[2]
 PLACEHOLDER = re.compile(r"^(pending|todo|tbd|unknown|unmeasured|not tested|not recorded|replace|example)(?:\b|:)", re.I)
@@ -108,16 +108,16 @@ def validate_device_acceptance(document, repo, sha, version, build, evidence_roo
         ios = text(device.get("iOSVersion"), "Physical iOS version")
         require(re.fullmatch(r"\d+(?:\.\d+){1,2}(?: \([A-Za-z0-9]+\))?", ios) is not None, "Record the physical iOS version/build.")
         role = device.get("role")
-        require(role in ("minimum-ios18", "current-model-eligible") and role not in roles, "Installed candidate roles must be explicit and unique.")
+        require(role in ("minimum-ios26", "current-model-eligible") and role not in roles, "Installed candidate roles must be explicit and unique.")
         major = int(ios.split(".")[0])
-        require(major == 18 if role == "minimum-ios18" else major >= 26 and device.get("modelAvailable") is True, "Physical candidate does not satisfy its claimed OS/model role.")
+        require(major == 26 if role == "minimum-ios26" else major >= 26 and device.get("modelAvailable") is True, "Physical candidate does not satisfy its claimed OS/model role.")
         roles[role] = identifier
         require(device.get("installationMethod") in ("xcode-personal-team", "xcode-development", "ad-hoc", "testflight", "app-store"), "Record the actual installation method.")
         text(device.get("installedBuildID"), "Installed signed build identifier", 3)
         digest(device.get("binarySHA256"), "Installed binary hash")
         require(timestamp(device.get("testedAtUTC"), "Installed candidate testedAtUTC") <= accepted_at, "Receipt predates an installed-candidate session.")
         references(device.get("evidenceIDs"), "Installed candidate")
-    require(set(roles) == {"minimum-ios18", "current-model-eligible"}, "Minimum-iOS/current-model physical acceptance is incomplete.")
+    require(set(roles) == {"minimum-ios26", "current-model-eligible"}, "Minimum-iOS/current-model physical acceptance is incomplete.")
 
     gates = document.get("gates")
     require(isinstance(gates, list) and len(gates) == len(GATES), "Physical receipt must cover every required acceptance gate.")
@@ -132,10 +132,10 @@ def validate_device_acceptance(document, repo, sha, version, build, evidence_roo
         references(gate.get("evidenceIDs"), "Gate")
         identifiers = gate.get("deviceIDs")
         require(isinstance(identifiers, list) and identifiers and all(isinstance(item, str) and item in device_ids for item in identifiers), "Gate needs actual recorded candidate references.")
-        if gate["id"] == "minimum-ios18-runtime":
-            require(roles["minimum-ios18"] in identifiers, "Minimum-iOS gate must reference the iOS 18 candidate.")
-        if gate["id"] == "actual-foundation-models":
-            require(roles["current-model-eligible"] in identifiers, "Model gate must reference the eligible physical candidate.")
+        if gate["id"] == "minimum-ios26-runtime":
+            require(roles["minimum-ios26"] in identifiers, "Minimum-iOS gate must reference the iOS 26 candidate.")
+        if gate["id"] == "actual-claude-answers":
+            require(roles["current-model-eligible"] in identifiers, "Claude gate must reference the current physical candidate.")
 
     loads = document.get("audioLoadSessions")
     require(isinstance(loads, list) and len(loads) == 3 and {item.get("fixture") for item in loads if isinstance(item, dict)} == {"P1", "P2", "P3"}, "Record all three physical audio load sessions.")
@@ -164,14 +164,15 @@ def validate_device_acceptance(document, repo, sha, version, build, evidence_roo
         references(daw.get("evidenceIDs"), "DAW import")
     require(len(names) >= 2, "Two entries for one DAW do not satisfy independent imports.")
     model = document.get("actualModel")
-    require(isinstance(model, dict) and model.get("availability") == "available", "Actual Foundation Models generation has not been recorded.")
+    require(isinstance(model, dict) and model.get("availability") == "available", "An actual Claude answer has not been recorded.")
     text(model.get("requestLocale"), "Actual model request locale")
     digest(model.get("proposalSHA256"), "Actual model proposal hash")
     references(model.get("evidenceIDs"), "Actual model")
     voice = document.get("humanVoice")
     require(isinstance(voice, dict), "Recorded human voice results are missing.")
     digest(voice.get("sourceSHA256"), "Recorded human source hash")
-    require(set(voice.get("successfulDictationLocales", [])) >= {"ru-RU", "en-US"}, "Successful live RU/EN dictation has not been recorded.")
+    # 59: voice dictation (Apple Speech) is gone; the human-voice gate is voice to MIDI only.
+    require("successfulDictationLocales" not in voice, "Dictation was removed in build 59; drop successfulDictationLocales from the receipt.")
     number(voice.get("noteOnsetPitchF1"), "Human note onset/pitch F1", 0, 1)
     number(voice.get("declaredMinimumF1"), "Predeclared human F1 criterion", 0.001, 1)
     require(voice["noteOnsetPitchF1"] >= voice["declaredMinimumF1"] and voice.get("protocolDeclaredBeforeSession") is True, "Human voice result did not meet its predeclared criterion.")

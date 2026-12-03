@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>vt.harmony.notes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@notes@</string>
+		<key>notes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d нота · из вашего голоса</string>
+			<key>few</key>
+			<string>%d ноты · из вашего голоса</string>
+			<key>many</key>
+			<string>%d нот · из вашего голоса</string>
+			<key>other</key>
+			<string>%d ноты · из вашего голоса</string>
+		</dict>
+	</dict>
+	<key>vt.unsure.notes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@notes@</string>
+		<key>notes</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Шумно: %d нота под вопросом. Она не тянется, пока вы её не тронете.</string>
+			<key>few</key>
+			<string>Шумно: %d ноты под вопросом. Они не тянутся, пока вы их не тронете.</string>
+			<key>many</key>
+			<string>Шумно: %d нот под вопросом. Они не тянутся, пока вы их не тронете.</string>
+			<key>other</key>
+			<string>Шумно: %d ноты под вопросом. Они не тянутся, пока вы их не тронете.</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

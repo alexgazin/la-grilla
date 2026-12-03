@@ -12,7 +12,7 @@ public enum QuickTrack {
     public static func style(for genre: BeatPreset.Genre) -> SketchStyle {
         switch genre {
         case .trap, .drill, .boomBap, .westCoast, .lofi, .phonk, .rnb, .reggaeton: .hipHop
-        case .jazz, .funk, .world: .jazz
+        case .jazz, .funk, .world, .acoustic: .jazz
         case .pop, .house, .techno, .garage, .dnb, .bass, .afro, .jersey, .rock, .synthwave, .electro, .chiptune: .house
         }
     }

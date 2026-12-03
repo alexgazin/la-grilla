@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Five seconds of quiet: the iPhone clicks %lld times and listens to itself.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Пять секунд тишины: iPhone щёлкнет %#@times@ и послушает сам себя.</string>
+		<key>times</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld раз</string>
+			<key>few</key>
+			<string>%lld раза</string>
+			<key>many</key>
+			<string>%lld раз</string>
+			<key>other</key>
+			<string>%lld раза</string>
+		</dict>
+	</dict>
+	<key>Spread %@ over %lld clicks</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Разброс %1$@ по %2$#@clicks@</string>
+		<key>clicks</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%2$lld щелчку</string>
+			<key>few</key>
+			<string>%2$lld щелчкам</string>
+			<key>many</key>
+			<string>%2$lld щелчкам</string>
+			<key>other</key>
+			<string>%2$lld щелчка</string>
+		</dict>
+	</dict>
+	<key>Tap the pad %lld times; I'll hear both your finger and the sound.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Постучите по пэду %#@times@ — я услышу и палец, и звук.</string>
+		<key>times</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld раз</string>
+			<key>few</key>
+			<string>%lld раза</string>
+			<key>many</key>
+			<string>%lld раз</string>
+			<key>other</key>
+			<string>%lld раза</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

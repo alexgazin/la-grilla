@@ -5,6 +5,20 @@ import MusicDomain
 
 struct VoiceCaptureResult:Sendable {
     let sourceURL:URL;let data:Data;let record:AudioAssetRecord;let analysis:VoiceAnalysis
+    /// 59: what the take became (notes with expression, beatbox hits or chords; key, tempo, issues).
+    let transcription:VoiceTranscription
+    /// 59: recorded without the beat ("Free, no beat").
+    let freeTake:Bool
+}
+/// 59 · How a take is analysed after Stop: its mode, the song tempo it was recorded against, the
+/// musician's beatbox calibration, and the analyzer that already heard it while it was recorded.
+struct VoiceAnalysisJob:Sendable {
+    let mode:VoiceMode
+    let freeTake:Bool
+    let bpm:Double
+    let calibration:BeatboxCalibration?
+    let session:VoiceAnalysisSession?
+    static let melody=VoiceAnalysisJob(mode:.melody,freeTake:false,bpm:120,calibration:nil,session:nil)
 }
 private enum VoiceSourceIO {
     nonisolated static func write(_ samples:[Float],to url:URL)throws {
@@ -35,18 +49,41 @@ private enum VoiceSourceIO {
         }
         try receiver.finish()
     }
-    nonisolated static func analyze(_ url:URL,recordedAt:Date?,inputLatency:Double?,tempoBPM:Double?,origin:AudioAssetRecord.Origin,progress:@escaping @Sendable(Double)->Void)throws->VoiceCaptureResult {
+    nonisolated static func analyze(_ url:URL,recordedAt:Date?,inputLatency:Double?,tempoBPM:Double?,origin:AudioAssetRecord.Origin,job:VoiceAnalysisJob = .melody,progress:@escaping @Sendable(Double)->Void)throws->VoiceCaptureResult {
         let count=try url.resourceValues(forKeys:[.fileSizeKey]).fileSize ?? 0
-        guard (64...12_000_000).contains(count)else{throw VoiceAnalysisError.invalidInput}
+        // 59: two minutes of mono Float32 at 48 kHz is 23 MB (the asset cap is 32 MB).
+        guard (64...32_000_000).contains(count)else{throw VoiceAnalysisError.invalidInput}
         let file=try AVAudioFile(forReading:url,commonFormat:.pcmFormatFloat32,interleaved:false)
         let rate=file.processingFormat.sampleRate,declaredFrames=file.length
-        guard rate.isFinite,(8000...192000).contains(rate),file.processingFormat.channelCount==1,declaredFrames>0,Double(declaredFrames)<=rate*30.25 else{throw VoiceAnalysisError.invalidInput}
+        guard rate.isFinite,(8000...192000).contains(rate),file.processingFormat.channelCount==1,declaredFrames>0,Double(declaredFrames)<=rate*AudioAssetRecord.maximumDuration else{throw VoiceAnalysisError.invalidInput}
         let samples=try readComplete(file,declaredFrames:declaredFrames)
         let data=try Data(contentsOf:url),duration=Double(samples.count)/rate
         let record=AudioAssetRecord(sha256:try AssetIntegrity.sha256(data),byteCount:data.count,sampleRate:rate,duration:duration,origin:origin,recordedAt:recordedAt,inputLatencySeconds:inputLatency,tempoBPM:tempoBPM)
         try AssetIntegrity.validate(data,record:record)
-        let analysis=try VoiceAnalyzer.analyze(samples,sampleRate:rate,progress:progress)
-        return VoiceCaptureResult(sourceURL:url,data:data,record:record,analysis:analysis)
+        progress(0.3)
+        // The analyzer heard the take while it was recorded; a file without one (a fixture, a
+        // retry) is analysed now. Without group E's DSP both run the Swift fallback.
+        let session=job.session ?? {let fresh=VoiceAnalysisSession(inputRate:rate,mode:job.mode);fresh.push(samples);return fresh}()
+        try Task.checkCancellation()
+        let signal=session.finish()
+        progress(0.8)
+        var transcription=VoiceTranscriber.transcribe(signal,mode:job.mode,bpm:job.bpm,freeTake:job.freeTake,calibration:job.calibration)
+        // The stored source is the reference: its exact length, whatever rate the input had.
+        transcription.duration=duration
+        let analysis=VoiceAnalysis(transcription:transcription,waveform:VoiceAnalysis.waveform(samples))
+        progress(1)
+        return VoiceCaptureResult(sourceURL:url,data:data,record:record,analysis:analysis,transcription:transcription,freeTake:job.freeTake)
+    }
+    /// 59 · A named synthetic take (`--voice-fixture`): its analyzer output is the fixture's, its
+    /// source recording a plain rendering of it, marked as a synthetic fixture.
+    nonisolated static func fixture(_ fixture:VoiceFixtures.Fixture,bpm:Double,calibration:BeatboxCalibration?,to url:URL)throws->VoiceCaptureResult {
+        let samples=VoiceFixtures.render(fixture.signal)
+        try write(samples,to:url)
+        let data=try Data(contentsOf:url)
+        let record=AudioAssetRecord(sha256:try AssetIntegrity.sha256(data),byteCount:data.count,sampleRate:48000,duration:Double(samples.count)/48000,origin:.syntheticFixture,tempoBPM:fixture.freeTake ? nil:bpm)
+        try AssetIntegrity.validate(data,record:record)
+        let transcription=VoiceTranscriber.transcribe(fixture.signal,mode:fixture.mode,bpm:bpm,freeTake:fixture.freeTake,calibration:calibration)
+        return VoiceCaptureResult(sourceURL:url,data:data,record:record,analysis:VoiceAnalysis(transcription:transcription,waveform:VoiceAnalysis.waveform(samples)),transcription:transcription,freeTake:fixture.freeTake)
     }
     nonisolated private static func readComplete(_ file:AVAudioFile,declaredFrames:AVAudioFramePosition)throws->[Float] {
         // A native 139,200-frame CAF returned only 138,240 frames from one read.
@@ -129,23 +166,40 @@ final class VoicePCMSink:@unchecked Sendable {
 }
 
 @MainActor @Observable final class VoiceCaptureController {
-    enum State:Equatable {case idle,preparing,waiting,countIn,recording,analyzing,ready}
-    var state:State = .idle;var result:VoiceCaptureResult?;var error:String?
+    /// 59: `interrupted` holds a take a call (or another interruption) cut short: what was
+    /// recorded is kept and waits for "Analyse" or "Record anew".
+    enum State:Equatable {case idle,preparing,waiting,countIn,recording,interrupted,analyzing,ready}
+    var state:State = .idle;var result:VoiceCaptureResult?{didSet{resultVersion+=1}};var error:String?
+    /// 59: changes with every result (a re-analysis keeps the same recording and record).
+    private(set) var resultVersion=0
     var elapsed=0.0;var remaining=4;var waitingSeconds=0.0;var plannedDuration=0.0;var level=0.0;var progress=0.0;var originalPlaying=false
+    /// 59: the live trace (level, hint, pitch line, hits or chords) while recording.
+    var trace=VoiceLiveTrace.Snapshot()
+    /// 59: seconds kept by an interrupted take.
+    var keptSeconds=0.0
     var isCapturing:Bool{state == .preparing || state == .waiting || state == .countIn || state == .recording}
     private var microphone:LiveMicrophone?
     private var countPlayer:AVAudioPlayer?;private var originalPlayer:AVAudioPlayer?
     private var timer:Timer?;private var worker:Task<VoiceCaptureResult,Error>?
     private var generation=0;private var recordedAt:Date?;private var inputLatency:Double?;private var tempoBPM:Double?;private var origin:AudioAssetRecord.Origin = .microphone;private var activeURL:URL?
+    private var job=VoiceAnalysisJob.melody
+    private var tracer:VoiceLiveTrace?
+    private var live:VoiceLiveMonitor?
+    /// `mode`, `freeTake` and `calibration` (59) choose what the take becomes; `live` plays the
+    /// voice on the instrument while recording ("Hear the instrument while I sing").
     func start(
         audio: AudioController,
         bpm: Double,
         duration: Double,
         countIn: Bool,
+        mode: VoiceMode = .melody,
+        freeTake: Bool = false,
+        calibration: BeatboxCalibration? = nil,
+        live: VoiceLiveMonitor? = nil,
         schedule: (@MainActor (Double) -> Double?)? = nil,
         scheduleDuration: (@MainActor () -> Double?)? = nil
     ) async {
-        guard !isCapturing,state != .analyzing else{return};stopOriginal();state = .preparing;plannedDuration=0;waitingSeconds=0;elapsed=0;level=0;error=nil;generation+=1;let attempt=generation
+        guard !isCapturing,state != .analyzing else{return};stopOriginal();state = .preparing;plannedDuration=0;waitingSeconds=0;elapsed=0;level=0;error=nil;trace=VoiceLiveTrace.Snapshot();keptSeconds=0;generation+=1;let attempt=generation
         let permission=await AVAudioApplication.requestRecordPermission()
         guard attempt==generation else{return}
         guard permission else{error=NSLocalizedString("Microphone access was denied. You can still write notes in Piano roll.",comment:"");state=result==nil ? .idle:.ready;return}
@@ -162,15 +216,30 @@ final class VoicePCMSink:@unchecked Sendable {
                 guard attempt==generation else{return}
                 let player=try AVAudioPlayer(contentsOf:click);player.prepareToPlay();player.volume=0.4;countPlayer=player
             }
-            let stream=try LiveMicrophone(audio:audio,delay:0.2+bar,duration:min(30,duration),schedule:schedule,scheduleDuration:scheduleDuration,receiver:{format in try VoicePCMSink.receiver(url:url,input:format)},onFailure:{[weak self] message in
+            let limit=min(VoiceTake.maximumSeconds,duration)
+            self.live=live
+            var session:VoiceAnalysisSession?
+            var tracer:VoiceLiveTrace?
+            let stream=try LiveMicrophone(audio:audio,delay:0.2+bar,duration:limit,maximum:VoiceTake.maximumSeconds,schedule:schedule,scheduleDuration:scheduleDuration,receiver:{format in
+                // 59: the take goes to the file, to the analyzer (while it records), to the live
+                // trace and, when asked, to the live follower: all on the input's drain worker.
+                let sink=try VoicePCMSink.receiver(url:url,input:format)
+                let analysis=VoiceAnalysisSession(inputRate:format.sampleRate,mode:mode)
+                let trace=VoiceLiveTrace(inputRate:format.sampleRate,mode:mode,bpm:bpm)
+                let follower=mode == .melody ? live?.makeWorker(inputRate:format.sampleRate):nil
+                session=analysis;tracer=trace
+                return VoiceTee.receiver(sink:sink,analysis:analysis,trace:trace,follower:follower)
+            },onFailure:{[weak self] message in
                 guard let self,self.generation==attempt,self.isCapturing else{return};self.fail(message)
             })
             microphone=stream
+            self.tracer=tracer
+            job=VoiceAnalysisJob(mode:mode,freeTake:freeTake,bpm:bpm,calibration:calibration,session:session)
             if let player=countPlayer {
                 let untilClick=stream.secondsUntilStart-bar
                 guard untilClick>0,player.play(atTime:player.deviceCurrentTime+untilClick)else{throw VoiceAnalysisError.invalidInput}
             }
-            recordedAt=nil;inputLatency=AVAudioSession.sharedInstance().inputLatency;tempoBPM=bpm;origin = .microphone
+            recordedAt=nil;inputLatency=AVAudioSession.sharedInstance().inputLatency;tempoBPM=freeTake ? nil:bpm;origin = .microphone
             elapsed=0;remaining=countIn ? 4:0;plannedDuration=stream.duration;waitingSeconds=stream.secondsUntilStart;state = .waiting
             timer?.invalidate();timer=Timer.scheduledTimer(withTimeInterval:1/30,repeats:true){[weak self] _ in Task { @MainActor in self?.poll(bpm:bpm) }}
         }catch{guard generation==attempt else{return};fail(error.localizedDescription)}
@@ -186,32 +255,98 @@ final class VoicePCMSink:@unchecked Sendable {
             else{state = .waiting}
         }
         elapsed=microphone.elapsed;level=microphone.level
+        if let tracer{trace=tracer.snapshot()}
         if elapsed==0,microphone.secondsSinceStart>2{fail(LiveInputError.unavailable.localizedDescription);return}
         if let date=microphone.recordedAt{recordedAt=date}
         if microphone.complete{finish(attempt:generation)}
     }
     func stop(){
         if state == .waiting || state == .countIn || state == .preparing {
-            generation+=1;try? microphone?.stop();microphone=nil;timer?.invalidate();timer=nil;countPlayer?.stop();countPlayer=nil;clearActive();state=result==nil ? .idle:.ready;return
+            generation+=1;calibrating=false;try? microphone?.stop();microphone=nil;timer?.invalidate();timer=nil;countPlayer?.stop();countPlayer=nil;endLive();clearActive();state=result==nil ? .idle:.ready;return
         }
         if state == .recording{finish(attempt:generation)}
     }
+    /// 59 · A call or another interruption: what was recorded stays and waits for the musician
+    /// ("Recording was interrupted. 0:34 was kept; analyse it?"). Before the take starts it simply
+    /// stops.
+    func interrupt(){
+        guard state == .recording,!calibrating else{stop();return}
+        recordedAt=microphone?.recordedAt ?? recordedAt
+        keptSeconds=microphone?.elapsed ?? elapsed
+        do{try microphone?.stop()}catch{fail(error.localizedDescription);return}
+        microphone=nil;countPlayer?.stop();countPlayer=nil;timer?.invalidate();timer=nil;endLive()
+        if keptSeconds<0.25{clearActive();state=result==nil ? .idle:.ready;return}
+        state = .interrupted
+    }
+    /// "Analyse" after an interruption.
+    func analyzeInterrupted(){
+        guard state == .interrupted,let url=activeURL else{return}
+        state = .analyzing;progress=0;analyze(url,attempt:generation)
+    }
+    /// "Record anew" after an interruption: the kept part is dropped.
+    func dropInterrupted(){
+        guard state == .interrupted else{return}
+        generation+=1;clearActive();state=result==nil ? .idle:.ready
+    }
+    /// 59 · Listens for "Teach me your sounds": hits show in `trace` (with their features); on
+    /// Stop nothing is analysed or kept.
+    func listen(audio:AudioController)async {
+        calibrating=true
+        await start(audio:audio,bpm:120,duration:VoiceTake.maximumSeconds,countIn:false,mode:.beatbox,freeTake:true)
+        if !isCapturing{calibrating=false}
+    }
+    private var calibrating=false
     private func finish(attempt:Int){
         guard let url=activeURL,state != .analyzing else{return}
         recordedAt=microphone?.recordedAt ?? recordedAt
+        if calibrating {
+            calibrating=false;try? microphone?.stop();microphone=nil;countPlayer?.stop();countPlayer=nil;timer?.invalidate();timer=nil;endLive();clearActive()
+            state=result==nil ? .idle:.ready;return
+        }
         do{try microphone?.stop()}catch{fail(error.localizedDescription);return}
-        microphone=nil;state = .analyzing;countPlayer?.stop();countPlayer=nil;timer?.invalidate();timer=nil;progress=0
+        microphone=nil;state = .analyzing;countPlayer?.stop();countPlayer=nil;timer?.invalidate();timer=nil;progress=0;endLive()
         analyze(url,attempt:attempt)
     }
+    private func endLive(){live?.stop();live=nil;tracer=nil}
     private func analyze(_ url:URL,attempt:Int){
         let progress:@Sendable(Double)->Void={ [weak self] value in Task { @MainActor in guard let self,self.generation==attempt else{return};self.progress=value } }
-        let date=recordedAt,latency=inputLatency,bpm=tempoBPM,kind=origin
-        let task=Task.detached(priority:.userInitiated){try VoiceSourceIO.analyze(url,recordedAt:date,inputLatency:latency,tempoBPM:bpm,origin:kind,progress:progress)};worker=task
+        let date=recordedAt,latency=inputLatency,bpm=tempoBPM,kind=origin,job=job
+        // The live analyzer is used once; a later re-analysis reads the file.
+        self.job=VoiceAnalysisJob(mode:job.mode,freeTake:job.freeTake,bpm:job.bpm,calibration:job.calibration,session:nil)
+        let task=Task.detached(priority:.userInitiated){try VoiceSourceIO.analyze(url,recordedAt:date,inputLatency:latency,tempoBPM:bpm,origin:kind,job:job,progress:progress)};worker=task
         Task{do{let value=try await task.value;guard generation==attempt else{return};if let old=result?.sourceURL.deletingLastPathComponent(){try? FileManager.default.removeItem(at:old)};result=value;activeURL=nil;state = .ready;worker=nil}
             catch{guard generation==attempt else{return};if !(error is CancellationError){fail(error.localizedDescription)}}}
     }
+    /// 59 · The same recording analysed again: in another mode, or after teaching beatbox sounds.
+    func reanalyze(mode:VoiceMode,calibration:BeatboxCalibration?){
+        guard let current=result,!isCapturing,state != .analyzing,current.transcription.source != .fixture else{return}
+        generation+=1;let attempt=generation
+        job=VoiceAnalysisJob(mode:mode,freeTake:current.freeTake,bpm:job.bpm,calibration:calibration,session:nil)
+        recordedAt=current.record.recordedAt;inputLatency=current.record.inputLatencySeconds;tempoBPM=current.record.tempoBPM;origin=current.record.origin
+        state = .analyzing;progress=0
+        let progress:@Sendable(Double)->Void={ [weak self] value in Task { @MainActor in guard let self,self.generation==attempt else{return};self.progress=value } }
+        let url=current.sourceURL,date=recordedAt,latency=inputLatency,bpm=tempoBPM,kind=origin,job=job
+        let task=Task.detached(priority:.userInitiated){try VoiceSourceIO.analyze(url,recordedAt:date,inputLatency:latency,tempoBPM:bpm,origin:kind,job:job,progress:progress)};worker=task
+        Task{do{let value=try await task.value;guard generation==attempt else{return};result=value;state = .ready;worker=nil}
+            catch{guard generation==attempt else{return};if !(error is CancellationError){self.error=error.localizedDescription;state = .ready}}}
+    }
+    /// 59 · A named synthetic take (`--voice-fixture=<name>`), never the microphone.
+    func loadFixture(named name:String,bpm:Double,calibration:BeatboxCalibration?)async {
+        guard !isCapturing,let fixture=VoiceFixtures.make(name,bpm:bpm)else{return}
+        generation+=1;let attempt=generation;origin = .syntheticFixture;state = .analyzing;error=nil
+        job=VoiceAnalysisJob(mode:fixture.mode,freeTake:fixture.freeTake,bpm:bpm,calibration:calibration,session:nil)
+        do {
+            let folder=FileManager.default.temporaryDirectory.appendingPathComponent("VoiceFixture-"+UUID().uuidString)
+            try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+            let url=folder.appendingPathComponent("source.caf")
+            let value=try await Task.detached{try VoiceSourceIO.fixture(fixture,bpm:bpm,calibration:calibration,to:url)}.value
+            guard generation==attempt else{return}
+            if let old=result?.sourceURL.deletingLastPathComponent(){try? FileManager.default.removeItem(at:old)}
+            result=value;state = .ready
+        }catch{guard generation==attempt else{return};fail(error.localizedDescription)}
+    }
     func loadFixture()async {
-        guard !isCapturing else{return};generation+=1;let attempt=generation;recordedAt=nil;inputLatency=nil;tempoBPM=nil;origin = .syntheticFixture;state = .analyzing;error=nil
+        guard !isCapturing else{return};generation+=1;let attempt=generation;recordedAt=nil;inputLatency=nil;tempoBPM=nil;origin = .syntheticFixture;state = .analyzing;error=nil;job = .melody
         do{let folder=FileManager.default.temporaryDirectory.appendingPathComponent("VoiceFixture-"+UUID().uuidString);try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true);let url=folder.appendingPathComponent("source.caf");activeURL=url;try await Task.detached{try VoiceSourceIO.fixture(to:url)}.value;guard generation==attempt else{return};analyze(url,attempt:attempt)}catch{guard generation==attempt else{return};fail(error.localizedDescription)}
     }
     func toggleOriginal()throws {
@@ -220,7 +355,20 @@ final class VoicePCMSink:@unchecked Sendable {
     }
     func pollOriginal(){originalPlaying=originalPlayer?.isPlaying ?? false}
     func stopOriginal(){originalPlayer?.stop();originalPlayer=nil;originalPlaying=false}
-    private func fail(_ message:String){error=message;try? microphone?.stop();microphone=nil;countPlayer?.stop();countPlayer=nil;timer?.invalidate();timer=nil;clearActive();state=result==nil ? .idle:.ready}
+    private func fail(_ message:String){error=message;try? microphone?.stop();microphone=nil;countPlayer?.stop();countPlayer=nil;timer?.invalidate();timer=nil;endLive();clearActive();state=result==nil ? .idle:.ready}
     private func clearActive(){if let folder=activeURL?.deletingLastPathComponent(){try? FileManager.default.removeItem(at:folder)};activeURL=nil}
-    func discard(){generation+=1;worker?.cancel();worker=nil;try? microphone?.stop();microphone=nil;timer?.invalidate();timer=nil;countPlayer?.stop();countPlayer=nil;stopOriginal();clearActive();if let folder=result?.sourceURL.deletingLastPathComponent(){try? FileManager.default.removeItem(at:folder)};result=nil;state = .idle}
+    func discard(){generation+=1;worker?.cancel();worker=nil;try? microphone?.stop();microphone=nil;timer?.invalidate();timer=nil;countPlayer?.stop();countPlayer=nil;endLive();stopOriginal();clearActive();if let folder=result?.sourceURL.deletingLastPathComponent(){try? FileManager.default.removeItem(at:folder)};result=nil;state = .idle}
+}
+
+/// 59 · One input buffer to the take's file, its analyzer, the live trace and the live follower,
+/// on the drain worker (never the audio thread). The file comes first: if it fails, the take fails.
+enum VoiceTee {
+    nonisolated static func receiver(sink:LiveInputReceiver,analysis:VoiceAnalysisSession,trace:VoiceLiveTrace,follower:VoiceLiveWorker?)->LiveInputReceiver {
+        LiveInputReceiver(receive:{ @Sendable buffer in
+            try sink.receive(buffer)
+            guard let channel=buffer.floatChannelData?[0] else{return}
+            let samples=UnsafeBufferPointer(start:channel,count:Int(buffer.frameLength))
+            analysis.push(samples);trace.push(samples);follower?.push(samples)
+        },finish:sink.finish)
+    }
 }

@@ -120,7 +120,7 @@
 
 ## C6. Настоящий Assistant и структура песни
 
-**Три слоя:** (1) typed domain proposal; (2) local intent/parser fallback; (3) реальная generative provider adapter. UI показывает активный режим/доступность, происхождение и scope. Apple FoundationModels используется только при доступности framework/OS/device/model/language; не обещать LLM на любом iPhone.
+**Три слоя:** (1) typed domain proposal; (2) local intent/parser fallback; (3) реальная generative provider adapter. UI показывает активный режим/доступность, происхождение и scope. С 59 генеративный провайдер — Claude (свой ключ или сервер, согласие на каждый вид данных); без подключения UI так и говорит.
 
 **Свободный ввод:** пользователь описывает интро/куплет/припев/бридж, размеры и аккорды. Модель формирует bounded structured intent, после чего domain строит candidate. Несколько секций и гармоническая стилизация входят в одну понятную transaction. «Поджазовать», «сделать мягче/сложнее», tonal context имеют настоящую связь с HarmonyLab.
 
@@ -130,7 +130,7 @@
 
 **Провайдеры/приватность:** по умолчанию локально. Интеграционный контракт допускает серверного провайдера, но пустой URL/нет credentials не считаются работающим облаком. Любой внешний режим требует реального endpoint, серверного ключа, disclosure и нового privacy audit. Модели и SDK проверять по актуальным официальным API, не по предполагаемым названиям.
 
-**Проверки:** RU/EN intent corpus; whole-song/multi-section/reorder/style; неверный JSON, чужие IDs, malicious prompt, слишком большой ответ, unsupported chords, network/model unavailable/cancel; one Undo/save/reopen/MIDI/WAV. Native review/apply/undo с явно помеченным deterministic fixture; отдельно реальный on-device model acceptance на C8.
+**Проверки:** RU/EN intent corpus; whole-song/multi-section/reorder/style; неверный JSON, чужие IDs, malicious prompt, слишком большой ответ, unsupported chords, network/model unavailable/cancel; one Undo/save/reopen/MIDI/WAV. Native review/apply/undo с явно помеченным deterministic fixture; отдельно приёмка реальных ответов Claude на C8.
 
 ## C7. Общая стабилизация и RC
 
@@ -146,7 +146,7 @@
 
 **Устройство/звук:** установленная подписанная сборка на минимально поддерживаемом и актуальном iPhone; 30 минут P1/P2/P3, CPU/thermal/memory/dropouts; touch/audio/MIDI timing; speaker/wired/USB/Bluetooth; call/Siri/unplug/media reset/background; mic/speech denied.
 
-**Реальный голос/ИИ:** человеческие голоса/свист/вибрато/глиссандо/повторы/шум и зафиксированный набор ожидаемых нот; качество pitch/onset, UI коррекция и headroom. Реальные FoundationModels/model language/availability/latency; unsupported device fallback; adversarial/ambiguous requests.
+**Реальный голос/ИИ:** человеческие голоса/свист/вибрато/глиссандо/повторы/шум и зафиксированный набор ожидаемых нот; качество pitch/onset, UI коррекция и headroom. Реальные ответы Claude, задержка и отказ без подключения; adversarial/ambiguous requests.
 
 **MIDI/DAW:** USB и BLE input/output, sustain/Learn/Panic, unplug/reconnect; импорт MIDI/WAV/stems и source assets в две DAW. Установленный RC, а не только host-generated fixture.
 

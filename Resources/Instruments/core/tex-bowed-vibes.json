@@ -1,0 +1,202 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "tex-bowed-vibes",
+ "kind": "texture",
+ "tier": "percussion",
+ "file": "tex-bowed-vibes.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 308112,
+ "bytes": 109086,
+ "sha256": "e159f55f680639c357898944eb82c8287abdd020ed259c429eaa54b3c9a717e6",
+ "pcmSha256": "81e6f7fd08c6fa287086bd8a0aed52b3dcf846eb07e4e0088c55863413a71075",
+ "flags": 2,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": 7.78,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   74
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -42.67,
+    "lufs": -77.16,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -88.1,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -27.71,
+    "lufs": -37.43,
+    "f0": 329.34,
+    "measuredCents": -1.5,
+    "seam": 0.9998,
+    "errorDB": -45.0,
+    "seamBurstDB": -1.18,
+    "seamJump": 0.96,
+    "seamDipDB": 0.08
+   },
+   {
+    "peakDB": -31.0,
+    "lufs": -40.37,
+    "f0": 391.84,
+    "measuredCents": -0.7,
+    "seam": 0.9996,
+    "errorDB": -42.0,
+    "seamBurstDB": -1.69,
+    "seamJump": 0.61,
+    "seamDipDB": 0.08
+   },
+   {
+    "peakDB": -21.75,
+    "lufs": -33.0,
+    "f0": 587.29,
+    "measuredCents": -0.1,
+    "seam": 0.9997,
+    "errorDB": -48.8,
+    "seamBurstDB": -3.7,
+    "seamJump": 0.66,
+    "seamDipDB": 0.13
+   },
+   {
+    "peakDB": -27.04,
+    "lufs": -36.96,
+    "f0": 880.06,
+    "measuredCents": 0.1,
+    "seam": 0.9996,
+    "errorDB": -44.8,
+    "seamBurstDB": -7.06,
+    "seamJump": 0.52,
+    "seamDipDB": 0.14
+   },
+   {
+    "peakDB": -20.27,
+    "lufs": -26.36,
+    "f0": 1319.27,
+    "measuredCents": 1.0,
+    "seam": 0.9998,
+    "errorDB": -52.6,
+    "seamBurstDB": -2.44,
+    "seamJump": 0.72,
+    "seamDipDB": 0.09
+   }
+  ],
+  "worstErrorDB": -42.0,
+  "medianSemitoneOffset": 0,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 57,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 64,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A2_rr1_Main.wav",
+   "sourceSha256": "4c2a8cdbfaa4ee77c9f948cae7b764ce9b316a4eb24ea58f17c45072bf12264f",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 64,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 4160,
+   "frames": 58185,
+   "loopStart": 36268,
+   "loopEnd": 58185,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_E3_rr1_Main.wav",
+   "sourceSha256": "bd41a203f16bf090677d8cc3ec0778c0f8865ae965cb0e5fe37c0a08ece8e09f",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 67,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 64393,
+   "frames": 57717,
+   "loopStart": 30180,
+   "loopEnd": 57717,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_G3_rr1_Main.wav",
+   "sourceSha256": "4b566300ee58c75de89e97278607f710ba0a807622582118d9f2e451d8bf573c",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 74,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 124158,
+   "frames": 58805,
+   "loopStart": 24648,
+   "loopEnd": 58805,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_D4_rr1_Main.wav",
+   "sourceSha256": "b5a6ab0a6c51b446832bc3686e27a62489f3169182ad4c872698912536d1ece6",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 81,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 185011,
+   "frames": 60200,
+   "loopStart": 22772,
+   "loopEnd": 60200,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A4_rr1_Main.wav",
+   "sourceSha256": "78be0c9d01f464cb76a46a398b3ae7ed412e9ae3d573f76c99a6821a1a04279f",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 88,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 247259,
+   "frames": 58805,
+   "loopStart": 36456,
+   "loopEnd": 58805,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_E5_rr1_Main.wav",
+   "sourceSha256": "da6ea2e49db457b30e7a72e0361f7da67863ed3077977e73ff45ec09b2a91c65",
+   "collection": "vcsl"
+  }
+ ]
+}

@@ -1,0 +1,63 @@
+{
+ "id": "tubular-bells",
+ "kind": "melodic",
+ "family": "mallets",
+ "tier": "standard",
+ "names": {
+  "en": "Tubular bells",
+  "ru": "Трубчатые колокола"
+ },
+ "tags": {
+  "en": [
+   "tubular bells",
+   "chimes",
+   "bells",
+   "church"
+  ],
+  "ru": [
+   "колокола",
+   "трубчатые колокола"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 14,
+ "range": [
+  60,
+  77
+ ],
+ "comfortable": [
+  60,
+  77
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "synth-fm-tubular-bells",
+ "pack": "P10",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Tubular Bells 2",
+  "include": "\\.wav$",
+  "pattern": "TB_hit_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)"
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 3.0
+ },
+ "autoTune": false
+}

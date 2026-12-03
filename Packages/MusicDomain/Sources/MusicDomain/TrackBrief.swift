@@ -84,7 +84,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
 
     private static let introPattern = #"\b(?:первые|first|intro(?:\s+of)?|интро)\s*[:—-]?\s*(\d+|один|два|две|четыре|восемь|one|two|four|eight)\b(?:[-\s]+(?:bars?\b|такт[а-я]*))?"#
 
-    /// Local form instructions override model guesses and work without Foundation Models.
+    /// Local form instructions override Claude's reading and work without a network.
     public func applyingForm(_ prompt: String) throws -> Self {
         try formSettings(prompt).brief
     }
@@ -152,7 +152,8 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         catch TrackBriefError.unknownIdea { return nil }
     }
 
-    /// A local starting point for common RU/EN descriptions on phones without an available model.
+    /// A local starting point for common RU/EN descriptions, on this iPhone and without a network
+    /// (also `TrackBriefTask`'s offline plan).
     public func suggesting(_ prompt:String) throws -> Self {
         let text = prompt.lowercased()
         if SongFormBrief.recognizes(prompt) { return try SongFormBrief.parse(prompt, base: self) }

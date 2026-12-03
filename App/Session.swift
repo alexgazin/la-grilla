@@ -94,7 +94,26 @@ import Observation
     private let runtimeTraceStart=ProcessInfo.processInfo.systemUptime
     let personalKits: PersonalKitStore
     let store: ProjectStore
-    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator; var id: String { rawValue }}
+    /// 59 · The packs a sound-packs screen opened from the song or Export puts first ("For this song").
+    var packsFocus:[String]?
+    /// 59 · The tier each catalog track played in the last audio export (`RenderReceipt.tiers`).
+    var lastExportTiers:[UUID:InstrumentTier]=[:]
+    /// 59 · "Export after download": the export that starts on its own once its packs are installed.
+    @ObservationIgnored var pendingTierExport:(@MainActor ()->Void)?
+    var waitingForPacks:[String]=[]
+    // MARK: 61 · Shared state the build-61 groups read and write (their code lives in their own files)
+    /// 61 · J: the room's hook, told about every committed edit, undo, redo and merge (nil = no room).
+    @ObservationIgnored weak var roomObserver:(any RoomObserver)?
+    /// 61 · P: karaoke and practice gains applied to the song in `sync()` (runtime only; nil = none).
+    var practiceOverlay:PracticeOverlay?
+    /// 61 · T: an audio or video file opened from Files, "Open in…" or Share, waiting for "Any song".
+    var pendingSongFile:URL?
+    /// 61 · J: a room link (`lagrilla://room#…`) waiting for the room screen.
+    var pendingRoomLink:URL?
+    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks, wholeSong, loops
+        // 61 · Stems, karaoke and chords from a stem (groups T, P), the room nearby and its panel (group J).
+        case stems, stemMix, karaoke, stemNotes, room, roomPanel
+        var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
         guard arguments.contains("--uitesting"),let index=arguments.firstIndex(of:"--project-store-id"),arguments.indices.contains(index+1)else{return nil}
@@ -143,6 +162,12 @@ import Observation
         store = ProjectStore(root: root)
         audio.onPoll={ [weak self] in self?.pollRecording() }
         if runtimeTraceEnabled{audio.onRuntimeTrace={ [weak self] event in self?.runtimeTrace(event) }}
+        // 59: a pack installed or removed moves the open song's instruments to their new tier at the next bar.
+        InstrumentLibrary.shared.onPacksChanged={ [weak self] _ in self?.refreshInstrumentTiers() }
+        // 59: before a pack's files are deleted, the open song moves to its core banks.
+        InstrumentLibrary.shared.beforeRemovingPack={ [weak self] packID in await self?.movePackToCore(packID) }
+        // 60: the vocal studio's A/B swaps tuned takes and harmonies in or out of live playback.
+        TuneRenderQueue.shared.onRevision={ [weak self] in self?.sync() }
     }
     func runtimeTrace(_ event:String){
         guard runtimeTraceEnabled else{return}
@@ -160,7 +185,9 @@ import Observation
     }
     var section: MusicDomain.Section { displayProject.sections.first(where: {$0.id == selectedSection}) ?? displayProject.sections[0] }
     var loopLengthOptions:[Int]{Array(Set([1,2,4,8,16,32,64]+[loopBars])).sorted()}
-    var loopRange: Range<Int> {if performance.contextActive{return section.start..<section.start+section.length};if loop,let clip=focusedDrumClip{return clip.start..<clip.start+clip.length};let start = section.start; return loop ? start..<min(project.length,start + loopBars*barTicks) : 0..<project.length }
+    var loopRange: Range<Int> {if performance.contextActive{return section.start..<section.start+section.length};if let audioTakeRange,audioTakeRange.upperBound<=project.length{return audioTakeRange};if loop,let clip=focusedDrumClip{return clip.start..<clip.start+clip.length};let start = section.start; return loop ? start..<min(project.length,start + loopBars*barTicks) : 0..<project.length }
+    /// 60 · While loop takes or a punch-in record: the bars the transport plays (nil otherwise).
+    var audioTakeRange: Range<Int>?
     var pending: Bool { !performance.contextActive && audio.playing && audio.pendingSnapshot }
     private var focusedDrumClip:Clip?{guard let drumClipID else{return nil};return project.tracks.first{$0.role == .drums}?.clips.first{$0.id==drumClipID}}
     private func reconcileEditorSelection(){
@@ -184,7 +211,7 @@ import Observation
                     do{
                         let previous=try await store.load(entry.id)
                         guard previous.id==entry.id else{throw MusicError.invalidProject}
-                        audio.samples = try await store.loadSamples(for: previous)
+                        audio.samples = try await loadSongSamples(previous)
                         project=previous;savedRevision=previous.revision
                         // I68: unsaved edits from a session that stopped before its save.
                         if let data=try? Data(contentsOf:journalURL),let found=EditJournal.decode(data),found.recovery(over:previous) != nil{recoverable=found}
@@ -212,6 +239,10 @@ import Observation
             catch{audio.error=error.localizedDescription;runtimeTrace("bootstrap.audio.failure \(error.localizedDescription)")}
             runtimeTrace("bootstrap.prepare.after")
             launchMilliseconds=LaunchClock.elapsedMilliseconds()
+            // 58 UI-test fixture: What's New as after an update (it never shows itself under --uitesting).
+            if Luz.uiTesting,ProcessInfo.processInfo.arguments.contains("--whats-new"){sheet = .whatsNew}
+            // 59 UI-test fixture: the drum track plays a recorded kit and pad 0 keeps its own sample.
+            if Luz.uiTesting,ProcessInfo.processInfo.arguments.contains("--library-own-pads"){applyLibraryOwnPadsFixture()}
             ready=true
             runtimeTrace("bootstrap.ready")
         }
@@ -242,6 +273,8 @@ import Observation
         syncMIDI()
     }
     func ownsMicrophone(_ owner:UUID)->Bool{microphoneOwner==owner && !backgrounded}
+    /// 60 · G: someone holds the microphone (hands-free's listen-only input waits for it to be free).
+    var microphoneInUse:Bool{microphoneOwner != nil}
     func beginMicrophone(stop:@escaping()->Void)->UUID? {
         guard !backgrounded else{return nil}
         stopMicrophone?()
@@ -342,10 +375,18 @@ import Observation
         if performance.contextActive{if let p=performance.runtimeProject{audio.mix(p)};syncMIDI();return}
         restorePreviewTransport()
         if let drumDraft{drumPlayback=try? drumDraft.candidate(for:project)}else{drumPlayback=nil}
-        audio.submit(drumPlayback ?? project,loop:loop,range:loopRange);audio.metronome(metronome);syncMIDI()
+        // 59: the song's catalog banks join from the cache or decode in the background (next bar).
+        prepareInstruments(for:drumPlayback ?? project)
+        // 61 · P: karaoke and practice gains, on a copy (never in the song, its history or an export), and the loop practice plays.
+        // 61 · U: plug-in tracks that are not live play their frozen or built-in sound (PluginInstrumentHost.swift).
+        let playing=pluginPlayback(practiceOverlay.map{overlay in overlay.applied(to:drumPlayback ?? project)} ?? (drumPlayback ?? project))
+        let practiceLoop=practiceOverlay?.loop.flatMap{range in range.upperBound<=playing.length ? range:nil}
+        audio.submit(playing,loop:practiceLoop != nil || loop,range:practiceLoop ?? loopRange);audio.metronome(metronome);syncMIDI()
         // 54: an undo can bring back a clip whose take was let go; load it again.
-        if project.hasAudioTracks,audioTakesMissing,!loadingTakes{Task{await loadAudioTakes()}}
+        if project.hasAudioTracks || !PluginInstrumentEditing.frozenAssets(project).isEmpty,audioTakesMissing,!loadingTakes{Task{await loadAudioTakes()}}
         if project.masterPlugins != nil || !audio.masterSignature.isEmpty{syncMasterPlugins()}
+        // 61 · U: live AUv3 instruments attach and detach with the song (PluginInstrumentHost.swift).
+        syncInstrumentPlugins()
     }
     /// Complete value mutations before publishing either observed property.
     /// A project willSet can synchronously render a view that reads history;
@@ -353,9 +394,12 @@ import Observation
     private func withHistoryTransaction<T>(_ change:(inout History,inout Project)throws->T) rethrows->T {
         var nextHistory=history
         var nextProject=project
+        let before=project
         let result=try change(&nextHistory,&nextProject)
         history=nextHistory
         project=nextProject
+        // 61 · J: the room turns the change into operations (nothing happens without a room).
+        roomObserver?.didCommit(before:before,after:nextProject)
         return result
     }
     func edit(_ change: (inout Project) throws -> Void) {
@@ -379,14 +423,10 @@ import Observation
     func mixerImmediate(_ change: (inout Project) throws -> Void) {
         mixerGesture=false; mixerEdit(change); mixerGesture=false
     }
-    /// I43: open the Assistant listening, scoped to the section at `tick`.
-    @ObservationIgnored var assistantListens=false
-    func editByVoice(at tick:Int) {
-        if let section=project.sections.first(where:{$0.start<=tick && tick<$0.start+$0.length}){select(section)}
-        assistantListens=true;sheet = .assistant
-    }
     /// I90: short confirmation shown over the studio.
     var toast:String?
+    /// 60 · Voice 2.0 (group G): the speech engine's slot (`Session.speech` creates it on first use).
+    @ObservationIgnored var voice:SpeechEngine?
     /// U11 · The demo tour, while it runs.
     var tour:DemoTour?
     /// Set by the tour's "Show me" on the chord step; Grid opens a chord when it is showing.
@@ -454,11 +494,13 @@ import Observation
         if forward{redo()}else{undo()}
         showToast(forward ? "Redo":"Undo");return true
     }
-    func undo() {if performance.contextActive{Task{await leavePerformance();undo()};return};guard !recording && !armed else {return}; mixerGesture=false;withHistoryTransaction{h,p in h.undo(&p)};restoreGeneratedLoop();sync();scheduleSave()}
-    func redo() {if performance.contextActive{Task{await leavePerformance();redo()};return};guard !recording && !armed else {return}; mixerGesture=false;withHistoryTransaction{h,p in h.redo(&p)};restoreGeneratedLoop();sync();scheduleSave()}
+    func undo() {if performance.contextActive{Task{await leavePerformance();undo()};return};guard !recording && !armed else {return}; mixerGesture=false;if roomObserver?.roomUndo(redo:false)==true{return};withHistoryTransaction{h,p in h.undo(&p)};restoreGeneratedLoop();sync();scheduleSave()}
+    func redo() {if performance.contextActive{Task{await leavePerformance();redo()};return};guard !recording && !armed else {return}; mixerGesture=false;if roomObserver?.roomUndo(redo:true)==true{return};withHistoryTransaction{h,p in h.redo(&p)};restoreGeneratedLoop();sync();scheduleSave()}
     /// U6 · Jump several states back (positive) or forward (negative) in one action.
     func jumpHistory(_ steps:Int) {
         guard steps != 0 else{return}
+        // 61 · J: in a room the history sheet's jump is one step of your own Undo (others' edits stay).
+        if roomObserver?.roomUndo(redo:steps<0)==true{return}
         if performance.contextActive{Task{await leavePerformance();jumpHistory(steps)};return}
         guard !recording && !armed else{message="Finish the drum take before editing the project.";return}
         endHarmonyPreview();mixerGesture=false
@@ -615,16 +657,38 @@ import Observation
         case .markers: presentEditor(.markers)
         case .dynamics: presentEditor(.dynamics)
         case .practicePlayer: presentEditor(.practicePlayer)
-        case .continueIdea:
-            let current=section
-            edit{try ContinueIdea.extend(current.id,name:NSLocalizedString("Continuation",comment:"Section name"),seed:UInt64(project.revision) &+ 1,in:&$0)}
-            if let index=project.sections.firstIndex(where:{$0.id==current.id}),index+1<project.sections.count{select(project.sections[index+1])}
+        // 61 · "Stems", "Karaoke" and "Room nearby" from the command field (groups T, P, J own the screens).
+        case .stems: presentEditor(.stems)
+        case .karaoke: presentEditor(.karaoke)
+        case .room: presentEditor(.room)
+        case .continueIdea: presentEditor(.continueIdea)
+        case .melodyWriter: openGenerator(.melodyWriter)
+        case .phraseBacking: openGenerator(.phraseBacking)
+        case .partVariants: presentEditor(.partVariants)
+        case .rhythmTrainer: presentEditor(.rhythmTrainer)
+        case .teacher: presentEditor(.teacher)
+        case .bandSheet: presentEditor(.bandSheet)
+        case .explainSong: presentEditor(.explainSong)
+        case .mixWords: presentEditor(.mixWords)
+        case .publishText: presentEditor(.publishText)
+        case .lyricsForm: presentEditor(.lyricsForm)
         case .doctor: presentEditor(.doctor)
         case .earTraining: presentEditor(.earTraining)
         case .course: presentEditor(.course)
         case .audioTracks: presentEditor(.audioTracks)
         case .plugins: presentEditor(.plugins)
         case .arpeggiator: openArpeggiator()
+        case .backing: openBacking()
+        case .aiComposer: presentEditor(.aiComposer)
+        case .scale: presentEditor(.scalePicker)
+        case .restyle: presentEditor(.restyle)
+        // 58: the studio mix sheet, and the Backing sheet whose feel row sits under Version.
+        case .studioMix: openStudioMix()
+        case .backingFeel: openBacking()
+        case .transitions:
+            let before=project.revision
+            edit{try TransitionAdvisor.addAll(in:&$0)}
+            if project.revision != before{showToast(NSLocalizedString("Transitions added between the parts",comment:"Transitions"))}
         }
     }
     /// U8 · Bring back a deleted track, take or clip in one Undo step.
@@ -739,6 +803,8 @@ import Observation
     func togglePlay() {
         runtimeTrace("togglePlay.before");defer{runtimeTrace("togglePlay.after")}
         if performance.contextActive{if performance.playing || performance.starting{Task{await performance.stop();pollPerformance()}}else if performance.replaying,let take=performance.replayTake{replayPerformance(take)}else{startPerformance(record:false)};return}
+        // 61 · J: in a room Play and Stop are requests to the host (shared transport).
+        if !recording,!armed,roomObserver?.roomTransport(play:!audio.playing)==true{return}
         if audio.playing {finishTake();audio.stop();commitAutomation();Luz.Haptics.transportStop()}else if ensureAudio(){if audio.tick>=Double(loopRange.upperBound){audio.seek(loopRange.lowerBound)};audio.play();Luz.Haptics.transportStart()}
     }
     func rewind() {if performance.contextActive{Task{await leavePerformance();rewind()};return};finishTake();audio.stop();audio.seek(loopRange.lowerBound)}
@@ -884,7 +950,7 @@ import Observation
     @discardableResult func hit(_ pad:Int,touchTime:TimeInterval?=nil,velocity:Int?=nil)->Bool {
         guard !backgrounded,!performance.replaying,(0..<16).contains(pad),audio.isPrepared || ensureAudio() else{return false}
         let strength=min(127,max(1,velocity ?? 100))
-        guard audio.pad(pad,velocity:strength) else{return false}
+        guard audio.pad(pad,velocity:strength,touchTime:touchTime) else{return false}
         lastPadVelocity=strength
         acceptedPadHits+=1
         if tour != nil{tourEvent(.padHit)}
@@ -911,7 +977,10 @@ import Observation
                 commitPass();passClock+=passes*frames
             }
             // Recorded position follows what the musician heard on this route.
-            var heard=routeLatency[currentRouteKey].map{RouteLatencyCalibration.heardTick(input.tick,milliseconds:$0,bpm:project.bpm)} ?? input.tick
+            // 61 · A: while a plug-in instrument is attached the whole mix plays D frames late, so the musician heard it D later.
+            let hostedMs=audio.hostedKernel.map{handle in HostedKernel.compensationSeconds(handle.pointer,sampleRate:audio.sampleRate)*1000} ?? 0
+            let routeMs=routeLatency[currentRouteKey].map{value in value+hostedMs} ?? (hostedMs>0 ? hostedMs:nil)
+            var heard=routeMs.map{RouteLatencyCalibration.heardTick(input.tick,milliseconds:$0,bpm:project.bpm)} ?? input.tick
             // Heard just before the loop restarted: it belongs at the loop's end.
             if heard<loopRange.lowerBound,input.tick>=loopRange.lowerBound{heard+=loopRange.count}
             guard let draft=drumDraft,let local=draft.localTick(heard) ?? draft.localTick(input.tick),drumPass != nil else{continue}
@@ -1000,9 +1069,15 @@ import Observation
     private(set) var trackDraftName = ""
     private(set) var suggestedTrackBrief: TrackBrief?
     private(set) var editingArrangementCopy = false
-    private(set) var trackSuggestionUsesApple = false
-    func openTrackBuilder(idea:String = "", name:String = "", suggestion: TrackBrief? = nil, asCopy: Bool = false, usesApple: Bool = false) {
-        trackSuggestionUsesApple = usesApple
+    /// 59 · The words the Claude composer opens with (the Assistant's new-song request); read once.
+    var composerIdea = ""
+    /// 59 · Opens the Claude composer, with the musician's words when there are some.
+    func openComposer(idea: String = "") {
+        endHarmonyPreview()
+        composerIdea = String(idea.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+        presentEditor(.aiComposer)
+    }
+    func openTrackBuilder(idea:String = "", name:String = "", suggestion: TrackBrief? = nil, asCopy: Bool = false) {
         editingArrangementCopy = asCopy
         suggestedTrackBrief = suggestion
         endHarmonyPreview()
@@ -1011,8 +1086,30 @@ import Observation
         sheet = .trackBuilder
     }
     func presentEditor(_ sheet:Sheet){if performance.contextActive{Task{await leavePerformance();self.sheet=sheet}}else{finishTake();self.sheet=sheet}}
+    /// 58-LG QA: the header's tempo and key open Settings at the project's tempo and key, below
+    /// the app preferences and Claude (Settings opened any other way starts at the top).
+    @ObservationIgnored var settingsOpensAtProject=false
+    func openProjectSettings(){settingsOpensAtProject=true;presentEditor(.settings)}
+    /// 58 · The studio mix sheet (from the Mixer, Settings, the palette and What's New).
+    func openStudioMix(){endHarmonyPreview();presentEditor(.studioMix)}
     /// 55 · The track the arpeggiator opens on (nil = the first harmony or melody track).
     var arpeggiatorTrackID:UUID?
+    /// 56 · The part, page and bars the backing sheet opens on.
+    var backingSectionID:UUID?
+    var backingPage:HintChip.BackingPage = .song
+    var backingBars:Range<Int>?
+    /// 57 · The Grid's selected song bars (0-based) the melody writer and phrase backing open on.
+    var generatorBars:ClosedRange<Int>?
+    /// 57 · The song bars (0-based) "Change with words" edits.
+    var barEditBars:ClosedRange<Int>?
+    /// 57 · Opens a generator on the selected bars (nil = the selected part).
+    func openGenerator(_ sheet:Sheet,bars:ClosedRange<Int>?=nil){generatorBars=bars;presentEditor(sheet)}
+    /// 56 · A quick export (no sheet) hands its file to the share sheet when done.
+    var quickExporting=false
+    /// 56 · Hints stop offering export once the song left the app this session.
+    var exportedThisSession=false
+    /// 56 · Bars the export sheet opens with (from a bar selection on the Grid).
+    var exportBarsPreset:ClosedRange<Int>?
     func openArpeggiator(_ id:UUID?=nil){
         arpeggiatorTrackID=id ?? project.tracks.first{$0.role == .harmony || $0.role == .melody}?.id
         presentEditor(.arpeggiator)
@@ -1061,7 +1158,7 @@ import Observation
         do{
             try p.validate()
             let expected=try await prepareProjectChange(token,checkpoint:true)
-            let samples = try await store.loadSamples(for: p)
+            let samples = try await loadSongSamples(p)
             try verifyProjectChange(token,expected:expected)
             activateProject(p,savedRevision:p.revision,samples:samples)
         }catch{message=error.localizedDescription}
@@ -1076,7 +1173,7 @@ import Observation
             let expected=try await prepareProjectChange(token,checkpoint:!active)
             let stored=try await store.load(id)
             guard stored.id==id else{throw MusicError.invalidProject}
-            let samples = try await store.loadSamples(for: stored)
+            let samples = try await loadSongSamples(stored)
             try await projectChangeBoundary(token,expected:expected,stage:"stored.loaded")
             if active {
                 let hasUnsavedWork=project.revision>savedRevision || saveError != nil
@@ -1157,6 +1254,7 @@ import Observation
     }
     private func activateProject(_ p:Project,savedRevision:Int,samples:SampleLibrary=SampleLibrary()){
         audio.samples = samples
+        if p.id != project.id{InstrumentLibrary.shared.songChanged()}
         restoringWorkspace=true
         project=p;history=History();noteTrackID=nil;noteClipID=nil;drumClipID=nil;selectedSection=p.sections[0].id;self.savedRevision=savedRevision
         openedSnapshot=p;openedAt=Date();savedAt=savedRevision==p.revision ? Date():nil
@@ -1174,11 +1272,18 @@ import Observation
         guard !restoringWorkspace,let id=selectedSection else{return}
         UserDefaults.standard.set("\(tab)|\(id.uuidString)",forKey:"workspace."+project.id.uuidString)
     }
-    @discardableResult func create(name: String,bpm: Double,root: Int,minor: Bool,bars: Int,template:ProjectTemplate = .empty) async -> Bool {
+    /// 58: a new song starts with Settings › "Sound for new songs" (the studio mix and the feel,
+    /// by `genre` when it is known). Older songs, remixes and lessons never pass through here.
+    @discardableResult func create(name: String,bpm: Double,root: Int,minor: Bool,bars: Int,template:ProjectTemplate = .empty,genre:BeatPreset.Genre?=nil) async -> Bool {
         do {
             // U35: an empty name becomes "A minor · 92 · Tuesday".
             let title=name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? ProjectNaming.suggest(keyRoot:root,minor:minor,bpm:bpm):name
-            let project = try ProjectTemplates.make(name:title,bpm:bpm,root:root,minor:minor,bars:bars,template:template)
+            var project = try ProjectTemplates.make(name:title,bpm:bpm,root:root,minor:minor,bars:bars,template:template)
+            // 59: recorded instruments by genre stay off under UI tests unless --sound-defaults=59.
+            var defaults=SoundDefaults.load();if !Build59Launch.current.genreInstruments{defaults.instruments=false}
+            defaults.apply(to:&project,genre:genre)
+            // 60: new songs are classic (D8) unless --players-defaults=60 (group R).
+            if Build60Launch.current.playersOnNewSongs{SessionPlayers.turnOn(in:&project)}
             return await saveNewProject(project)
         } catch { message=error.localizedDescription; return false }
     }
@@ -1190,7 +1295,7 @@ import Observation
     var quickTrackFresh:Bool{guard let quickTrack else{return false};return quickTrack.projectID==project.id && quickTrack.revision==project.revision}
     @discardableResult func createQuickTrack(_ genre:BeatPreset.Genre,name:String,root:Int,minor:Bool,seed:UInt32=0) async -> Bool {
         let title=name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? NSLocalizedString(genre.title,comment:"Genre") : name
-        guard await create(name:title,bpm:QuickTrack.tempo(for:genre,seed:seed),root:root,minor:minor,bars:QuickTrack.sectionBars) else { return false }
+        guard await create(name:title,bpm:QuickTrack.tempo(for:genre,seed:seed),root:root,minor:minor,bars:QuickTrack.sectionBars,genre:genre) else { return false }
         return await fillQuickTrack(genre,seed:seed)
     }
     /// 54 · "Another one": back to the empty project, then a different beat and melody.
@@ -1231,7 +1336,11 @@ import Observation
             if let preparedDraft {
                 UserDefaults.standard.set(["bars": loopBars, "enabled": preparedDraft.loops], forKey: generatedLoopKey(p.id))
             }
-            activateProject(p,savedRevision:revision,samples:preparedDraft?.samples ?? SampleLibrary())
+            // 58: a new song opens with the studio banks its tracks name (others load with the song).
+            var samples=preparedDraft?.samples ?? SampleLibrary()
+            // 59: banks not decoded yet load in the background (prepareInstruments) while the song opens.
+            InstrumentLoading.$deferred.withValue(true){samples.insertStudioSounds(for:p)}
+            activateProject(p,savedRevision:revision,samples:samples)
         }catch{if written{await retainUnopenedProject(p)}else{message=error.localizedDescription};return false}
         await refreshLibraryEntry(p.id,validated:true)
         return true
@@ -1328,32 +1437,43 @@ import Observation
     func export(format:ExportFormat,settings:WAVSettings,range:Range<Int>,tracks:Set<UUID>,performance:PerformanceTake?=nil) {
         if performance != nil && format != .midi && format != .wav && format != .aac{exportError="Choose WAV or MIDI for a performance.";return}
         finishTake();cancelExport();exportGeneration+=1;let generation=exportGeneration
-        let snapshot=performance?.source ?? project;let samples=audio.samples;let takes=audio.takes;let effects=PluginEditing.activeMasterEffects(snapshot);exportInProgress=true;exportProgress=0;exportWarning=nil
+        // 60: takes with pitch edits export their renders, and rendered harmony lines export with them (group H).
+        let snapshot=performance?.source ?? project;let liveSamples=audio.samples;let sources=TuneRenderQueue.shared.takeSource(wrapping:audio.takeSource);let effects=PluginEditing.activeMasterEffects(snapshot);exportInProgress=true;exportProgress=0;exportWarning=nil
+        // 59: audio exports render every catalog instrument at the best tier installed now (never a
+        // silent wait or downgrade) and record each track's tier; notes-only formats need no banks.
+        let rendersAudio=format != .midi && format != .project && format != .musicxml
+        let lightNames=rendersAudio ? InstrumentLibrary.shared.notice(snapshot).lightInstruments.compactMap { id in InstrumentNames.title(id) } : []
         let folder=FileManager.default.temporaryDirectory.appendingPathComponent("GrillaExport-"+UUID().uuidString)
         let safe=String((performance?.name ?? snapshot.name).prefix(80)).components(separatedBy:CharacterSet(charactersIn:"/\\").union(.controlCharacters)).joined(separator:"-").trimmingCharacters(in:CharacterSet(charactersIn:". "))
         let url=folder.appendingPathComponent(safe.isEmpty ? "La Grilla":safe).appendingPathExtension(format.fileExtension)
         exportError=nil
         exportTask=Task { @MainActor in
+            defer{if rendersAudio{finishExportInstruments()}}
             do {
                 try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
+                var samples=liveSamples
+                if rendersAudio{samples=await exportInstruments(for:snapshot,samples:liveSamples)}
+                // What each catalog track really plays with these banks (group C): never hides a stand-in.
+                let tiers=rendersAudio ? samples.tiers(for:snapshot) : [:]
                 let progress:@Sendable(Double)->Void={ [weak self] value in Task { @MainActor in guard let self,self.exportGeneration==generation else{return};self.exportProgress=value } }
                 switch format {
                 case .midi:let data=try await Task.detached(priority:.userInitiated){if let performance{return try PerformanceTimeline.midi(performance)};return try MIDIExporter.data(snapshot,range:range)}.value;try Task.checkCancellation();try data.write(to:url,options:.atomic)
-                case .project:try await store.portable(snapshot,to:url)
+                case .project:try await store.portable(snapshot,to:url,includeStems:StemExportChoice.includeStems)
                 case .wav:
-                    let receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:url,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:url,settings:settings,range:range,samples:samples,takes:takes,progress:progress)}
+                    var receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:url,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:url,settings:settings,range:range,samples:samples,takes:sources,progress:progress)}
+                    receipt=receipt.with(tiers:tiers)
                     if receipt.clipped{exportWarning="Clipping was detected. Lower track or master gain for a cleaner export."}
                     // 54: the song's effect plugins process the mix, as heard live.
                     if !effects.isEmpty{try await PluginHost.process(url,through:effects)}
                     // I51: title, artist and tempo/key inside the file.
                     try? WAVMetadata.write(url,title:snapshot.name,artist:UserDefaults.standard.string(forKey:"notes.author"),comment:"\(Int(snapshot.bpm.rounded())) BPM · \(snapshot.keyName)")
-                case .stems:_ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:tracks,samples:samples,takes:takes,progress:progress)
+                case .stems:_ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:tracks,samples:samples,takes:sources,progress:progress)
                 case .ringtone:
                     // I50: the first 30 seconds of the chosen range as an iPhone ringtone (AAC in .m4r).
                     let seconds=Int((30*snapshot.bpm/60*Double(ppq)).rounded(.down))
                     let short=range.lowerBound..<min(range.upperBound,range.lowerBound+max(barTicks,seconds))
                     let wav=folder.appendingPathComponent("ringtone.wav")
-                    _ = try await OfflineRenderer.render(snapshot,to:wav,settings:WAVSettings(sampleRate:settings.sampleRate,bitDepth:settings.bitDepth,tailSeconds:0.5),range:short,samples:samples,takes:takes,progress:progress)
+                    _ = try await OfflineRenderer.render(snapshot,to:wav,settings:WAVSettings(sampleRate:settings.sampleRate,bitDepth:settings.bitDepth,tailSeconds:0.5),range:short,samples:samples,takes:sources,progress:progress)
                     // 54: the song's effect plugins process the mix, as heard live.
                     if !effects.isEmpty{try await PluginHost.process(wav,through:effects)}
                     try await Task.detached(priority:.userInitiated){try AACEncoder.encode(wav:wav,to:url)}.value
@@ -1365,14 +1485,15 @@ import Observation
                     // 54: notes and aligned audio per track, tempo, levels and markers in the open format.
                     let version=(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")+" ("+(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")+")"
                     let entries=DAWProject.entries(snapshot,range:range,settings:settings,version:version)
-                    _ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:nil,samples:samples,takes:takes,extras:entries,progress:progress)
+                    _ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:nil,samples:samples,takes:sources,extras:entries,progress:progress)
                 case .daw:
                     // I14: every track as an aligned stem, plus song.mid and a README.
                     let extras=try DAWPackage.extras(snapshot,range:range,settings:settings)
-                    _ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:nil,samples:samples,takes:takes,extras:extras,progress:progress)
+                    _ = try await StemExporter.render(snapshot,to:url,settings:settings,range:range,selected:nil,samples:samples,takes:sources,extras:extras,progress:progress)
                 case .aac:
                     let wav=folder.appendingPathComponent("mix.wav")
-                    let receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:wav,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:takes,progress:progress)}
+                    var receipt:RenderReceipt;if let performance{receipt=try await OfflineRenderer.renderPerformance(performance,to:wav,settings:settings,samples:samples,progress:progress)}else{receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:sources,progress:progress)}
+                    receipt=receipt.with(tiers:tiers)
                     if receipt.clipped{exportWarning="Clipping was detected. Lower track or master gain for a cleaner export."}
                     // 54: the song's effect plugins process the mix, as heard live.
                     if !effects.isEmpty{try await PluginHost.process(wav,through:effects)}
@@ -1382,7 +1503,8 @@ import Observation
                     // I67: the same mix as WAV, then frames drawn offline and joined into an MP4.
                     let wav=folder.appendingPathComponent("mix.wav")
                     let half:@Sendable(Double)->Void={value in progress(value*0.5)}
-                    let receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:takes,progress:half)
+                    var receipt=try await OfflineRenderer.render(snapshot,to:wav,settings:settings,range:range,samples:samples,takes:sources,progress:half)
+                    receipt=receipt.with(tiers:tiers)
                     if receipt.clipped{exportWarning="Clipping was detected. Lower track or master gain for a cleaner export."}
                     let style=videoStyle,credit=videoCredit
                     if !effects.isEmpty{try await PluginHost.process(wav,through:effects)}
@@ -1390,7 +1512,10 @@ import Observation
                     try? FileManager.default.removeItem(at:wav)
                 }
                 try Task.checkCancellation();guard generation==exportGeneration else{return}
-                exportProgress=1;exportInProgress=false;exportedFolder=folder;exportedURL=url;sheet=nil;exportTask=nil;if exportWarning==nil{Luz.Haptics.success()}else{Luz.Haptics.warning()}
+                lastExportTiers=tiers
+                exportProgress=1;exportInProgress=false;exportedFolder=folder;exportedURL=url;if sheet == .export{sheet=nil};exportTask=nil;if exportWarning==nil{Luz.Haptics.success()}else{Luz.Haptics.warning()}
+                // 59: an export with light versions says which, once it is ready.
+                if !lightNames.isEmpty{showToast(String(format:NSLocalizedString("Export ready · %@ in light versions",comment:"Export tier notice"),ListFormatter.localizedString(byJoining:lightNames)))}
             } catch {
                 try? FileManager.default.removeItem(at:folder)
                 if generation==exportGeneration{exportInProgress=false;exportTask=nil;if !(error is CancellationError){exportError=error.localizedDescription}}
@@ -1418,7 +1543,7 @@ import Observation
             }
         }
     }
-    func cancelExport(){exportGeneration+=1;exportTask?.cancel();exportTask=nil;exportInProgress=false;exportProgress=0}
+    func cancelExport(){exportGeneration+=1;exportTask?.cancel();exportTask=nil;exportInProgress=false;exportProgress=0;quickExporting=false}
     func finishSharing() {
         if let folder=exportedFolder{Task{try? await Task.sleep(for:.seconds(1));try? FileManager.default.removeItem(at:folder)}}
         exportedFolder=nil
@@ -1434,9 +1559,17 @@ import Observation
         guard !loadingTakes else { return }
         loadingTakes=true;defer{loadingTakes=false}
         let projectID=project.id
-        let used=Set((project.audioTracks ?? []).flatMap{$0.clips.map(\.assetID)})
+        let used=usedAudioTakes
         for record in (project.audioAssets ?? []) where used.contains(record.id) && !audio.hasTake(record.id) {
             guard !unreadableTakes.contains(record.id) else { continue }
+            // 60: build-60 takes stream from their files: a header check, never a whole read.
+            if record.isAudio2 {
+                let url=TakeStore.assetURL(record,root:store.root,projectID:projectID)
+                let ok=await Task.detached(priority:.userInitiated){TakeStore.check(url,record:record)}.value
+                guard project.id==projectID else { return }
+                if !ok || !audio.insertTakeFile(record.id,url:url) { unreadableTakes.insert(record.id) }
+                continue
+            }
             guard let url=try? await store.assetURL(record,projectID:projectID),project.id==projectID,
                   let read=try? await Task.detached(priority:.userInitiated,operation:{try AudioTakeReader.samples(Data(contentsOf:url))}).value else { unreadableTakes.insert(record.id); continue }
             audio.insertTake(record.id,samples:read.samples,rate:read.rate)
@@ -1445,14 +1578,103 @@ import Observation
         audio.retainTakes(used)
         sync()
     }
+    /// 60 · Recordings the audio tracks play: clips, and every take of their take groups (comping).
+    var usedAudioTakes:Set<UUID> {
+        var used=Set<UUID>()
+        for track in project.audioTracks ?? [] {
+            for clip in track.clips{used.insert(clip.assetID)}
+            for group in track.takeGroups ?? []{for take in group.takes{used.insert(take.assetID)}}
+        }
+        // 61 · U: frozen plug-in sounds play where their plug-in is not live.
+        used.formUnion(PluginInstrumentEditing.frozenAssets(project))
+        return used
+    }
     /// True while a take the song uses is not in the engine yet.
-    var audioTakesMissing:Bool { (project.audioTracks ?? []).contains{$0.clips.contains{!audio.hasTake($0.assetID) && !unreadableTakes.contains($0.assetID)}} }
+    var audioTakesMissing:Bool { usedAudioTakes.contains{!audio.hasTake($0) && !unreadableTakes.contains($0)} }
+
+    // MARK: 60 · The vocal studio (group A)
+
+    /// The audio tracks screen's recording choices: mode, bars, count-in, monitoring, armed track.
+    var audioRecord=AudioRecordSettings()
+    /// Where the audio tracks sheet goes when it opens (the Mixer's processing slot, Grid, "Sing").
+    enum AudioStudioRoute:Equatable{case inspector(UUID),bestTake(UUID),vocalStudio(UUID)}
+    var audioRoute:AudioStudioRoute?
+    /// The teleprompter shows the part's words while recording ("Whole song" › "Sing").
+    var audioPrompter=true
+
+    /// 60 · The vocal studio. With `arm` ("Whole song" › "Sing", the first screen's "Sing"): a vocal
+    /// track named "Voice" (a new one unless the song already has an empty vocal track) is armed,
+    /// loop takes over the first chorus (else the first part), the teleprompter on. The microphone
+    /// is asked for only when Record is tapped (manager decision D9).
+    func openVocalStudio(arm:Bool) {
+        guard arm else { presentEditor(.audioTracks); return }
+        let empty=(project.audioTracks ?? []).first{$0.kind == .vocal && $0.clips.isEmpty && ($0.takeGroups ?? []).isEmpty}
+        let target=empty?.id ?? addAudioTrack(named:VocalCopy.text("Voice"),kind:.vocal)
+        guard let target else { presentEditor(.audioTracks); return }
+        let part=project.sections.first{$0.name.lowercased().contains("chorus") || $0.name.lowercased().contains("припев")} ?? project.sections[0]
+        let first=part.start/barTicks+1
+        audioRecord.armed=target
+        audioRecord.mode = .loop
+        audioRecord.fromBar=first;audioRecord.toBar=first+max(1,min(8,part.length/barTicks))-1
+        audioRecord.expanded=true
+        audioPrompter=true
+        selectedSection=part.id
+        audioRoute=nil
+        presentEditor(.audioTracks)
+    }
+    /// 60 · The track inspector (processing) from the Mixer or Grid: the audio sheet opens on it.
+    func openAudioInspector(_ trackID:UUID){audioRoute = .inspector(trackID);presentEditor(.audioTracks)}
 
     @discardableResult func addAudioTrack() -> UUID? {
-        var made:UUID?
         let name=String(format:NSLocalizedString("Audio %d",comment:"Audio track name"),(project.audioTracks?.count ?? 0)+1)
-        edit{made=try AudioTrackEditing.addTrack(named:name,to:&$0)}
+        return addAudioTrack(named:name,kind:.vocal)
+    }
+    /// 60 · A new track: a vocal (mono) or instrument (stereo) track whose room follows the studio and
+    /// whose processing starts from the chosen preset (Settings › "Processing for a new voice",
+    /// Clean by default); live tune is off on a new track (manager decision D1). Up to eight tracks.
+    @discardableResult func addAudioTrack(named name:String,kind:AudioTrackKind) -> UUID? {
+        var made:UUID?
+        edit{p in
+            // Group V's studio track: kind, input, sends that follow the studio, live tune off.
+            let id=try AudioTrackEditing.addTrack(named:name,kind:kind,input:kind == .instrument ? .stereo:nil,to:&p)
+            if kind == .vocal,let preset=Session.newVoicePreset,let index=p.audioTracks?.firstIndex(where:{track in track.id==id}){
+                p.audioTracks![index].inserts=preset.chain
+                AudioTrackEditing.normalize(&p)
+            }
+            made=id
+        }
         return made
+    }
+    /// The preset new vocal tracks start from ("settings.vocalChain": a preset name or "none").
+    nonisolated static var newVoicePreset:VocalChainPreset? {
+        let raw=UserDefaults.standard.string(forKey:"settings.vocalChain") ?? VocalChainPreset.clean.rawValue
+        return VocalChainPreset(rawValue:raw)
+    }
+
+    /// 60 · A finished build-60 take moves into the song (a rename into the package, never a copy in
+    /// memory) and lands by its mode as one undoable edit. Returns the take number shown ("Take 3").
+    func applyRecordedTake(_ take:RecordedTake,trackID:UUID,projectID:UUID) async -> Int? {
+        guard project.id==projectID,!recording,!armed,!performance.contextActive else { message=AssistantError.stale.localizedDescription; return nil }
+        let root=store.root
+        do {
+            let url=try await Task.detached(priority:.userInitiated){try TakeStore.stage(take.file,as:take.record,root:root,projectID:projectID)}.value
+            guard project.id==projectID else { TakeStore.removeStaged(take.record,root:root,projectID:projectID); return nil }
+            var candidate=project
+            // A synthetic voice (`--mic-fixture`) has no I/O delay to skip.
+            let number=try TakePlacement.place(take,on:trackID,latency:take.record.origin == .syntheticFixture ? 0:recordingLatency,in:&candidate)
+            try candidate.validate()
+            try withHistoryTransaction{h,p in try h.apply(&p){$0=candidate}}
+            audio.insertTakeFile(take.record.id,url:url)
+            sync();await save()
+            // Group H's take analysis (`VoiceTakeAnalysis`: notes, phrases, the pitch graph) starts here
+            // for vocal tracks; the comp lanes snap to its phrases when it has them. Its notes land as
+            // one more undo step (Session has no edit outside the history).
+            if project.audioTracks?.first(where:{track in track.id==trackID})?.kind == .vocal{VoiceTakeAnalysis.shared.analyze(take.record,session:self)}
+            return saveError==nil ? number:nil
+        } catch {
+            TakeStore.removeStaged(take.record,root:root,projectID:projectID)
+            message=error.localizedDescription;return nil
+        }
     }
     /// The compensation for this output: the calibrated value, else the system's round trip.
     var recordingLatency:Double {
@@ -1480,8 +1702,71 @@ import Observation
     }
 
     /// UI tests: an audio track with a two-second synthetic take at bar 1 (there is no microphone in CI).
+    /// 60: `--audio-fixture=<take|takes-loop-4|tracks-8|long-9m|low-storage|studio-off|cpu>` shapes it;
+    /// `take` (the default) is a song as build 59 left it: a 54 track, dry, with a Float32 take.
     func installAudioFixture() async {
-        guard project.audioTracks == nil, let track=addAudioTrack() else { return }
+        guard project.audioTracks == nil else { return }
+        // 60 fixtures play in a song of at least eight bars (a verse and a chorus), so loop takes and
+        // punch-in have room; the plain 54 fixture keeps its song as it was.
+        if Build60Launch.current.audioFixture != nil, project.length < 8*barTicks, let first=project.sections.first {
+            edit{p in try p.duplicateSection(first.id,name:"Chorus")}
+        }
+        switch Build60Launch.current.audioFixture {
+        case "takes-loop-4": await installTakeFixture(passes:4)
+        case "long-9m": await installTakeFixture(passes:0,seconds:540)
+        case "tracks-8":
+            edit{p in
+                var tracks=p.audioTracks ?? []
+                for number in tracks.count..<AudioTrackEditing.audio2MaximumTracks {
+                    var track=AudioTrack(name:String(format:NSLocalizedString("Audio %d",comment:"Audio track name"),number+1))
+                    track.kind = .vocal;track.sends=AudioSends();tracks.append(track)
+                }
+                p.audioTracks=tracks;AudioTrackEditing.normalize(&p)
+            }
+        case "studio-off":
+            edit{$0.setStudioMix(nil)}
+            await installTakeFixture(passes:0,seconds:2)
+        default: await installLegacyTakeFixture()
+        }
+    }
+    /// 60 · A build-60 vocal track: `passes` loop passes of the first four bars (Int24, one file), or
+    /// one take of `seconds` (`long-9m`: nine minutes, mostly silence so it writes in a moment).
+    private func installTakeFixture(passes:Int,seconds:Double=0) async {
+        guard let track=addAudioTrack(named:VocalCopy.text("Voice"),kind:.vocal) else { return }
+        let bpm=project.bpm,bars=0..<min(project.length,4*barTicks)
+        let cycle=AudioTrackEditing.seconds(ticks:bars.count,bpm:bpm)
+        let length=passes>0 ? cycle*Double(passes):seconds
+        let url=FileManager.default.temporaryDirectory.appendingPathComponent("AudioFixture-"+UUID().uuidString+".caf")
+        let voice=FixtureMicrophone.samples("sung-a",bpm:bpm)
+        guard let file=try? await Task.detached(priority:.userInitiated,operation:{try Session.writeFixtureTake(url,voice:voice,seconds:length,passes:passes,cycle:cycle)}).value,
+              let record=try? await Task.detached(priority:.userInitiated,operation:{try TakeStore.record(file,origin:.syntheticFixture,latency:0,bpm:bpm)}).value else { return }
+        let plan=passes>0 ? TakePlan(mode:.loop,startTick:0,loop:bars,punch:nil,delay:0,duration:length):TakePlan(mode:.single,startTick:0,loop:nil,punch:nil,delay:0,duration:length)
+        _ = await applyRecordedTake(RecordedTake(file:file,record:record,plan:plan,keep:nil),trackID:track,projectID:project.id)
+    }
+    /// Writes the fixture take: the voice for every pass (each a little quieter), or two seconds of it
+    /// and silence to `seconds`.
+    nonisolated static func writeFixtureTake(_ url:URL,voice:[Float],seconds:Double,passes:Int,cycle:Double)throws->TakeFileInfo {
+        let writer=try CAFInt24Writer(url:url,rate:48_000,channels:1,maximumFrames:Int64(seconds*48_000)+1)
+        let sung=passes>0 ? Int(seconds*48_000):min(Int(seconds*48_000),96_000)
+        var block=[Float](repeating:0,count:4_096)
+        var written=0
+        while written<sung {
+            let count=min(block.count,sung-written)
+            let pass=passes>0 ? Int(Double(written)/48_000/cycle):0
+            let gain=Float(1-0.12*Double(pass))
+            for index in 0..<count{block[index]=voice[(written+index)%voice.count]*gain}
+            try block.withUnsafeBufferPointer{buffer in try writer.append(planar:[buffer.baseAddress!],count:count)}
+            written+=count
+        }
+        try writer.appendSilence(frames:Int64(seconds*48_000)-Int64(written))
+        return try writer.finish()
+    }
+    /// The build-59 take fixture: a 54 track (no build-60 field) with a two-second Float32 take.
+    private func installLegacyTakeFixture() async {
+        var made:UUID?
+        let name=String(format:NSLocalizedString("Audio %d",comment:"Audio track name"),1)
+        edit{made=try AudioTrackEditing.addTrack(named:name,to:&$0)}
+        guard let track=made else { return }
         // A 330 Hz tone with a short fade-out, spelled out so the type checker stays quick.
         let count=96000
         var samples=[Float](repeating:0,count:count)
@@ -1679,14 +1964,16 @@ import Observation
         sync()
         scheduleSave()
     }
+    /// 59 · `kit`: the drum track's recorded kit (catalog id, nil for a built-in kit) and the pads
+    /// that keep their own samples, set in the same edit as the pads (one Undo).
     func assignSounds(_ changes: [(pad: Int?, sound: PreparedSound)], trackID: UUID,
-                      projectID: UUID, revision: Int, padEdit: PadSampleEditRecord? = nil) async throws {
+                      projectID: UUID, revision: Int, padEdit: PadSampleEditRecord? = nil, kit: KitAssignment? = nil) async throws {
         func matches() -> Bool {
             project.id == projectID && project.revision == revision && projectChangeToken == nil &&
                 !recording && !armed && !performance.contextActive
         }
         guard matches(), let index = project.tracks.firstIndex(where: { $0.id == trackID }) else { throw SampleError.stale }
-        guard !changes.isEmpty, Set(changes.map { $0.pad }).count == changes.count else { throw SampleError.invalid }
+        guard !changes.isEmpty || kit != nil, Set(changes.map { $0.pad }).count == changes.count else { throw SampleError.invalid }
         if let padEdit {
             guard changes.count == 1, let pad = changes[0].pad,
                   let current = project.tracks[index].padSamples?[pad],
@@ -1700,7 +1987,20 @@ import Observation
                 try candidate.tracks[index].setPadSample(sound.asset, pad: pad, edit: padEdit)
             } else {
                 candidate.tracks[index].instrumentSample = sound.asset
+                candidate.tracks[index].studioSound = sound.studioSound   // 58: same edit, one Undo
+                // 59: a catalog instrument (not a 58 id, which stays exactly as in 58) goes through
+                // group C's rule: its recorded bank plays instead of the track's synth voice.
+                if let id = sound.studioSound, StudioSound(rawValue: id) == nil, InstrumentCatalog.entry(id) != nil {
+                    try candidate.setInstrument(id, track: index)
+                }
             }
+        }
+        if let kit {
+            // 59: group C's setKit (choke groups into the dynamics); the pads kept are the musician's choice.
+            try candidate.setKit(kit.id)
+            candidate.tracks[index].studioKitOwnPads = kit.ownPads
+        } else {
+            KitAssignment.markOwnPads(changes.compactMap { change in change.pad }, on: &candidate.tracks[index])
         }
         try candidate.validate()
         let retained = history.retainedSamples.union(project.referencedSamples).union(candidate.referencedSamples)
@@ -1896,7 +2196,9 @@ import Observation
             let manifest=root.appendingPathComponent(sourceID.uuidString).appendingPathExtension("grilla").appendingPathComponent("manifest.json")
             let originalBytes=try Data(contentsOf:manifest)
             guard var future=try JSONSerialization.jsonObject(with:originalBytes) as? [String:Any]else{throw MusicError.invalidProject}
-            future["schemaVersion"]=Project.currentSchemaVersion+1
+            // A version this build cannot read: newest + 1. current + 1 is 16, the audio-track schema
+            // (54), which loads fine, so the save under test was never blocked.
+            future["schemaVersion"]=Project.newestSchemaVersion+1
             let futureBytes=try JSONSerialization.data(withJSONObject:future,options:.sortedKeys)
             fixtureRestore=(manifest,originalBytes)
             try futureBytes.write(to:manifest,options:.atomic)
@@ -1917,7 +2219,7 @@ import Observation
             // active package, without ever overwriting the original package.
             let workingBytes=try Data(contentsOf:manifest)
             guard var broken=try JSONSerialization.jsonObject(with:workingBytes) as? [String:Any]else{throw MusicError.invalidProject}
-            broken["schemaVersion"]=Project.currentSchemaVersion+1
+            broken["schemaVersion"]=Project.newestSchemaVersion+1
             let brokenBytes=try JSONSerialization.data(withJSONObject:broken,options:.sortedKeys)
             fixtureRestore=(manifest,workingBytes)
             try brokenBytes.write(to:manifest,options:.atomic)

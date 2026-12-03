@@ -1,0 +1,33 @@
+La Grilla — third-party notice for stem separation (build 61).
+Songs are split into vocals, drums, bass and the rest on the iPhone by our own C++ port of the HTDemucs v4 model;
+the model file is a download from our pack server. Nothing leaves the phone. Show this text in the app's
+Acknowledgements.
+
+Demucs and HTDemucs v4
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+La Grilla's stems engine follows the Demucs reference implementation (https://github.com/facebookresearch/demucs,
+version 4.0.1) and uses the HTDemucs v4 weights published with it, under the MIT License. The model was trained by
+its authors on the MUSDB18-HQ dataset and about 800 further songs that they did not disclose.
+
+MIT License
+
+Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

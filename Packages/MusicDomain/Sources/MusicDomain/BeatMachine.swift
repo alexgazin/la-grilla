@@ -8,6 +8,8 @@ import Foundation
 public struct BeatPreset: Identifiable, Equatable, Sendable {
     public enum Genre: String, CaseIterable, Sendable, Identifiable {
         case trap, drill, boomBap, westCoast, lofi, phonk, rnb, pop, house, techno, garage, dnb, bass, reggaeton, afro, jersey, funk, rock, synthwave, electro, chiptune, jazz, world
+        /// 56 · Hand drums, cajon, brushes and shakers that sit under a handpan or guitar.
+        case acoustic
         public var id: String { rawValue }
         /// English name; the app localizes it.
         public var title: String {
@@ -35,6 +37,7 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
             case .chiptune: "8-bit"
             case .jazz: "Jazz & Bossa"
             case .world: "World"
+            case .acoustic: "Acoustic & handpan"
             }
         }
         /// SF Symbol drawn on the genre's artwork.
@@ -63,6 +66,7 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
             case .chiptune: "gamecontroller.fill"
             case .jazz: "music.quarternote.3"
             case .world: "globe.americas.fill"
+            case .acoustic: "hand.tap.fill"
             }
         }
         /// Two hues (0…1) for the artwork gradient.
@@ -91,6 +95,7 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
             case .chiptune: (0.33, 0.20)
             case .jazz: (0.10, 0.60)
             case .world: (0.07, 0.42)
+            case .acoustic: (0.09, 0.30)
             }
         }
     }
@@ -127,6 +132,22 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
 
     public static func preset(_ id: String) -> BeatPreset? { library.first { $0.id == id } }
     public static func presets(_ genre: Genre) -> [BeatPreset] { library.filter { $0.genre == genre } }
+
+    /// 59 · The recorded kit this beat plays (architect A5): band styles (rock, funk, jazz, pop, R&B,
+    /// acoustic) and brush beats get an acoustic, brush or cajón kit; electronic styles keep their
+    /// synthesized machine (nil). Nil too when the catalog has no such kit. `kit` stays the
+    /// synthesized fallback the pads keep under it.
+    public var recordedKit: String? {
+        let id: String?
+        switch (genre, kit) {
+        case (_, .brushes), (.jazz, _): id = "kit-brushes"
+        case (.rock, _): id = "kit-rock"
+        case (.funk, _), (.pop, _), (.rnb, _): id = "kit-studio"
+        case (.acoustic, _): id = "kit-cajon"
+        default: id = nil
+        }
+        return id.flatMap { InstrumentCatalog.entry($0)?.isKit == true ? $0 : nil }
+    }
 }
 
 // Pads: 0 kick, 1 snare, 2 closed hat, 3 open hat, 4 clap, 5 rim, 6–8 toms, 9 crash, 10 ride,
@@ -368,6 +389,31 @@ extension BeatPreset {
             (0, "X.....X...X.....|X..x..X...X....."), (1, "...x..x.....x...|...x..x.....x.x."),
             (15, ".x.......x......|.x.......x......"), (14, "x.xxx.xxx.xxx.xx|x.xxx.xxx.xxx.xx")],
             bassLine: "0:0:3 6:1:3 10:0:3 13:-2:3 16:0:3 22:1:3 26:3:3 29:1:3"),
+        // 56 · Acoustic and handpan: soft hand drums that leave room for the melody. No 808:
+        // the bass comes from the bass templates and follows the chords.
+        BeatPreset("acoustic-handpan-pulse", "Handpan Pulse", .acoustic, bpm: 90, kit: .world, bass: nil, minor: false, [
+            (0, "X.....x...X.....|X.....x...X..x.."), (15, "....x.......x...|....x.......x..x"),
+            (14, "x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x."), (5, "..o.....o.....o.|..o.....o.....o.")]),
+        BeatPreset("acoustic-frame-dumtak", "Frame Drum Dum-Tak", .acoustic, bpm: 96, kit: .world, bass: nil, minor: false, [
+            (0, "X.......X.......|X.......X......."), (5, "....x.x.....x...|....x.x.....x.x."),
+            (14, "o.o.o.o.o.o.o.o.|o.o.o.o.o.o.o.o.")]),
+        BeatPreset("acoustic-cajon-pop", "Cajon Pop", .acoustic, bpm: 100, kit: .world, bass: nil, minor: false, [
+            (0, "X.....x...x.....|X.....x...x..x.."), (1, "....X.......X...|....X.......X..."),
+            (14, "xoxoxoxoxoxoxoxo|xoxoxoxoxoxoxoxo")]),
+        BeatPreset("acoustic-twelve-eight", "12/8 Feel", .acoustic, bpm: 70, swing: 0.66, kit: .brushes, bass: nil, minor: false, [
+            (0, "X.........x.....|X.........x....."), (1, "........X.......|........X......."),
+            (2, "x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x.")]),
+        BeatPreset("acoustic-one-drop", "One Drop", .acoustic, bpm: 76, swing: 0.58, kit: .world, bass: nil, minor: false, [
+            (0, "........X.......|........X......."), (5, "........x.......|........x......."),
+            (2, "x.x.x.x.x.x.x.x.|x.x.x.x.x.x.x.x.")]),
+        BeatPreset("acoustic-ballad-brushes", "Ballad Brushes", .acoustic, bpm: 72, kit: .brushes, bass: nil, minor: false, [
+            (0, "o.......o.o.....|o.......o......."), (1, "....x.......x...|....x.......x..."),
+            (10, "x...x.x.x...x.x.|x...x.x.x...x.x.")]),
+        BeatPreset("acoustic-downtempo", "Downtempo Half-time", .acoustic, bpm: 85, kit: .world, bass: nil, minor: false, [
+            (0, "X......x..x.....|X......x........"), (1, "........X.......|........X......."),
+            (2, "x.o.x.o.x.o.x.o.|x.o.x.o.x.o.x.o.")]),
+        BeatPreset("acoustic-shaker-only", "Shaker Only", .acoustic, bpm: 90, kit: .world, bass: nil, minor: false, [
+            (14, "XoxoXoxoXoxoXoxo|XoxoXoxoXoxoXoxo"), (11, "....o.......o...|....o.......o...")]),
     ]
 }
 
@@ -424,8 +470,14 @@ public struct BeatDraft: Equatable, Sendable {
     public private(set) var grid: [Int: [StepHit]]
     public private(set) var bassNotes: [BassStep]
     public let minor: Bool
+    /// 59: the recorded kit the drum track takes with this beat (a catalog kit id); nil keeps the
+    /// synthesized `kit` alone. The beat machine's "Recorded / Synth" choice sets it.
+    public var recordedKit: String?
 
-    public init(_ preset: BeatPreset) {
+    /// `recordedKits`: whether beats bring their recorded kit (off under UI tests unless
+    /// `--sound-defaults=59`, so older tests see nothing new).
+    public init(_ preset: BeatPreset, recordedKits: Bool = Build59Launch.current.genreInstruments) {
+        recordedKit = recordedKits ? preset.recordedKit : nil
         presetID = preset.id; bpm = preset.bpm; swing = preset.swing; kit = preset.kit; bass = preset.bass; minor = preset.minor
         steps = preset.steps
         var grid: [Int: [StepHit]] = [:]
@@ -663,6 +715,14 @@ public enum BeatMachine {
             result.tracks[1].padSamples = kit
             result.tracks[1].padEdits = nil
             result.tracks[1].mutedPads = nil
+            // 59: a recorded kit plays over the beat's synthesized pads (they stay its fallback);
+            // a synthesized beat takes the recorded kit away. Songs without one stay as they were.
+            result.tracks[1].studioKitOwnPads = nil
+            if let recorded = draft.recordedKit, InstrumentCatalog.entry(recorded)?.isKit == true {
+                try result.setKit(recorded)
+            } else {
+                result.tracks[1].studioSound = nil
+            }
         }
         if let bass, draft.bass != nil, !draft.bassNotes.isEmpty {
             var index = bassTrack(in: result)

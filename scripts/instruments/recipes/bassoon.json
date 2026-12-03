@@ -1,0 +1,69 @@
+{
+ "id": "bassoon",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Bassoon",
+  "ru": "Фагот"
+ },
+ "tags": {
+  "en": [
+   "bassoon",
+   "woodwind",
+   "double reed",
+   "low"
+  ],
+  "ru": [
+   "деревянные",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 70,
+ "range": [
+  34,
+  72
+ ],
+ "comfortable": [
+  34,
+  67
+ ],
+ "roles": [
+  "melody",
+  "bass"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "flute",
+ "pack": "P09",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Woodwinds/Bassoon/sus",
+  "include": "\\.wav$",
+  "pattern": "PSBassoon_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "seconds": 1.4
+ },
+ "level": {
+  "pitch": 48
+ },
+ "minLoop": 0.35,
+ "attack": 0.25,
+ "maxGap": 4
+}

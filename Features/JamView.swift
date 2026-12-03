@@ -6,6 +6,9 @@ struct JamView: View {
     @Environment(\.dynamicTypeSize) private var dynamicType
     @Environment(\.scenePhase) private var scenePhase
     @State private var steps = false
+    /// 57: the handpan map instead of the pads (only when the song has a handpan scale).
+    @State private var scaleMap = false
+    private var hasScaleMap: Bool { session.project.instrumentPitches != nil }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showGuide=false
     @State private var selectedPad = 0
@@ -23,8 +26,13 @@ struct JamView: View {
     /// Pocket beat: kick, snare and hats as lanes at once (musician feedback).
     @AppStorage("jam.lanes") private var lanes = true
     @AppStorage("jam.lesson") private var lessonID = ""
+    /// 61 · I: the iPad shell's class (`.phone` everywhere else, so the iPhone keeps its two layouts).
+    @Environment(\.tablet) private var tablet
     var body:some View{
-        Group{if verticalSize == .compact{compactJam}else{GeometryReader{geometry in ScrollView(.vertical){regularJam(compact:geometry.size.height<500)}.scrollDisabled(!pressed.isEmpty)}.ignoresSafeArea(.keyboard)}}
+        Group{if tablet.layout.isTablet{tabletJam}else if verticalSize == .compact{compactJam}else{GeometryReader{geometry in ScrollView(.vertical){regularJam(compact:geometry.size.height<500)}.scrollDisabled(!pressed.isEmpty)}.ignoresSafeArea(.keyboard)}}
+            // 58-LG: no glass and no blur on Jam (real-time rule). The shell's chrome turns solid
+            // here (luzSolidChrome) and the scroll edge effect under it is hidden.
+            .scrollEdgeEffectHidden(true,for:.all)
             .onChange(of:drumPattern?.id){_,_ in stepBar=0}
             .onChange(of:drumPattern?.length){_,length in stepBar=min(stepBar,max(0,(length ?? barTicks)/barTicks-1))}
             .onChange(of:scenePhase){_,phase in if phase != .active{pressed=[]}}
@@ -54,8 +62,8 @@ struct JamView: View {
             }.padding(.top,tight ? 8:0)
             recordingControls
             if session.recording || session.armed{recordingStatus}
-            if steps {stepEditor.disabled(session.performance.contextActive)}else if dynamicType.isAccessibilitySize{accessiblePads}else{padGrid(height:(compact ? 264:312)-(compact && (session.recording || session.armed) ? 24:0)).disabled(session.performance.replaying).allowsHitTesting(!session.performance.replaying)}
-            if !steps{HStack{Text("Touch to play · grid shapes the recording").font(.caption2).foregroundStyle(Color.muted);Spacer(minLength:4);RouteBadge(session:session)}.frame(maxWidth:.infinity,alignment:.leading)}
+            if steps {stepEditor.disabled(session.performance.contextActive)}else if scaleMap && hasScaleMap{JamScaleSurface(session:session,height:compact ? 264:312)}else if dynamicType.isAccessibilitySize{accessiblePads}else{padGrid(height:(compact ? 264:312)-(compact && (session.recording || session.armed) ? 24:0)).disabled(session.performance.replaying).allowsHitTesting(!session.performance.replaying)}
+            if !steps && !(scaleMap && hasScaleMap){HStack{Text("Touch to play · grid shapes the recording").font(.caption2).foregroundStyle(Color.muted);Spacer(minLength:4);RouteBadge(session:session)}.frame(maxWidth:.infinity,alignment:.leading)}
             recordingGuide
             BeatMachineEntry{session.presentEditor(.beatMachine)}.disabled(session.performance.contextActive || session.recording || session.armed)
             CoachTipBanner(tips:steps ? [.stepHold,.stepSize]:[.beatMachine])
@@ -104,10 +112,18 @@ struct JamView: View {
         IconButton(symbol:"metronome",label:"Metronome",color:.muted,isOn:session.metronome){session.metronome.toggle();session.audio.metronome(session.metronome)}
     }
     private var recordingOptions:some View{
-        Menu{Toggle("Count-in",isOn:$session.countIn);Toggle("Overdub",isOn:$session.overdub);Toggle("Velocity from touch",isOn:$session.padVelocityFromTouch);Toggle("Haptics on hits",isOn:$padHaptics);Picker("Note repeat",selection:$session.noteRepeat){Text("Off").tag(NoteRepeat.Rate?.none);Text(verbatim:"1/8").tag(Optional(NoteRepeat.Rate.eighth));Text(verbatim:"1/16").tag(Optional(NoteRepeat.Rate.sixteenth));Text(verbatim:"1/32").tag(Optional(NoteRepeat.Rate.thirtySecond));Text(verbatim:"1/8T").tag(Optional(NoteRepeat.Rate.eighthTriplet));Text(verbatim:"1/16T").tag(Optional(NoteRepeat.Rate.sixteenthTriplet))};Picker("Lesson",selection:$lessonID){Text("No lesson").tag("");if let task=session.project.assignment{Text(verbatim:"★ "+task.title).tag("assignment")};ForEach(DrumLesson.library){lesson in Text(LocalizedStringKey(lesson.title)).tag(lesson.id)}};Button("Keep the last 4 bars I played"){_ = session.keepRecentHits(bars:4)}.disabled(session.recording || session.armed)}label:{Image(systemName:"slider.horizontal.3").foregroundStyle(Color.muted).frame(width:44,height:44).background(Color.raised.opacity(0.45),in:RoundedRectangle(cornerRadius:StudioMetrics.controlRadius,style:.continuous))}.accessibilityLabel("Drum recording options").disabled(session.performance.contextActive)
+        Menu{Toggle("Count-in",isOn:$session.countIn);Toggle("Overdub",isOn:$session.overdub);Toggle("Velocity from touch",isOn:$session.padVelocityFromTouch);Toggle("Haptics on hits",isOn:$padHaptics);Picker("Note repeat",selection:$session.noteRepeat){Text("Off").tag(NoteRepeat.Rate?.none);Text(verbatim:"1/8").tag(Optional(NoteRepeat.Rate.eighth));Text(verbatim:"1/16").tag(Optional(NoteRepeat.Rate.sixteenth));Text(verbatim:"1/32").tag(Optional(NoteRepeat.Rate.thirtySecond));Text(verbatim:"1/8T").tag(Optional(NoteRepeat.Rate.eighthTriplet));Text(verbatim:"1/16T").tag(Optional(NoteRepeat.Rate.sixteenthTriplet))};Picker("Lesson",selection:$lessonID){Text("No lesson").tag("");if let task=session.project.assignment{Text(verbatim:"★ "+task.title).tag("assignment")};ForEach(DrumLesson.library){lesson in Text(LocalizedStringKey(lesson.title)).tag(lesson.id)}};Button("Keep the last 4 bars I played"){_ = session.keepRecentHits(bars:4)}.disabled(session.recording || session.armed);Button("Rhythm trainer",systemImage:"metronome"){session.presentEditor(.rhythmTrainer)}.accessibilityIdentifier("trainer.open")}label:{Image(systemName:"slider.horizontal.3").foregroundStyle(Color.muted).frame(width:44,height:44).background(Color.raised.opacity(0.45),in:RoundedRectangle(cornerRadius:StudioMetrics.controlRadius,style:.continuous))}.accessibilityLabel("Drum recording options").disabled(session.performance.contextActive)
     }
     // Luz: the shared segments (sliding puck, tick) instead of a hand-made switch.
-    private var editorMode:some View {StudioSegments(title:"Editor",selection:$steps,options:[(false,"Pads"),(true,"Steps")]).frame(width:dynamicType.isAccessibilitySize ? 220:146)}
+    @ViewBuilder private var editorMode:some View {
+        if hasScaleMap{
+            StudioSegments(title:"Editor",selection:surface,options:[(0,"Pads"),(1,"Steps"),(2,"Scale")],identifier:"jam.surface").frame(width:dynamicType.isAccessibilitySize ? 300:210)
+        }else{
+            StudioSegments(title:"Editor",selection:$steps,options:[(false,"Pads"),(true,"Steps")]).frame(width:dynamicType.isAccessibilitySize ? 220:146)
+        }
+    }
+    /// 57: Pads · Steps · Scale as one choice.
+    private var surface:Binding<Int>{Binding(get:{steps ? 1:(scaleMap ? 2:0)},set:{value in steps = value == 1;scaleMap = value == 2})}
     private var recordingStatus:some View{HStack(spacing:9){Image(systemName:session.armed ? "record.circle":"record.circle.fill").font(.caption);Text(LocalizedStringKey(session.armed ? "Count-in · get ready":"Recording drums · tap Record to finish")).font(.caption.weight(.medium));Spacer(minLength:0);if session.recording{Button{session.undoPass()}label:{Label("Undo pass",systemImage:"arrow.uturn.backward").font(.caption.weight(.semibold)).frame(minHeight:44)}.disabled(!session.canUndoPass).accessibilityIdentifier("jam.undo-pass")}}.foregroundStyle(Color.record).padding(10).background(Color.record.opacity(0.08),in:RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous))}
     private var recordingGuide:some View {VStack(alignment:.leading,spacing:0){
         Button{withAnimation(Luz.Motion.morph){showGuide.toggle()}}label:{HStack(spacing:10){Image(systemName:session.overdub ? "square.stack.3d.up":"arrow.triangle.2.circlepath").font(.system(size:16,weight:.medium)).foregroundStyle(Color.drums).frame(width:28);SmallHeading(text:"RECORD MODE");Spacer(minLength:4);Text(LocalizedStringKey(session.overdub ? "Overdub":"Replace")).font(.caption.weight(.semibold)).foregroundStyle(Color.studioText);Image(systemName:showGuide ? "chevron.up":"chevron.down").font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.muted)}.frame(minHeight:52)}.buttonStyle(StudioQuietButtonStyle()).accessibilityLabel("Recording guide").accessibilityValue(LocalizedStringKey(showGuide ? "Expanded":"Collapsed")).accessibilityIdentifier("jam.recording-guide")
@@ -126,7 +142,7 @@ struct JamView: View {
             HStack(spacing:10){Text("Pocket kit").font(.headline);soundControl;InstrumentKeyboardButton(session: session, compact: true);Spacer(minLength:0);DrumLayersMenu(session:session,pattern:drumPattern);editorMode;compactOptions}
         }
         if focusedClip != nil{clipFocus}
-        if steps{ScrollView{stepEditor.disabled(session.performance.contextActive)}}else if dynamicType.isAccessibilitySize{accessiblePads}else{padGrid(height:200).disabled(session.performance.replaying)}
+        if steps{ScrollView{stepEditor.disabled(session.performance.contextActive)}}else if scaleMap && hasScaleMap{JamScaleSurface(session:session,height:200)}else if dynamicType.isAccessibilitySize{accessiblePads}else{padGrid(height:200).disabled(session.performance.replaying)}
     }.padding(.horizontal,12).padding(.bottom,8).modifier(ScrollableForLargeType())}
     private var compactOptions:some View{
         Menu{
@@ -188,7 +204,7 @@ struct JamView: View {
         VStack(spacing:16){
             HStack{Menu{ForEach(0..<16,id:\.self){i in Button(LocalizedStringKey(Compiler.padNames[i])){selectedPad=i}}}label:{Label(LocalizedStringKey(Compiler.padNames[selectedPad]),systemImage:"waveform").font(.subheadline.weight(.semibold)).foregroundStyle(Color.drums).frame(minHeight:44)};Spacer();Menu{ForEach(StepDivision.allCases){division in Button{stepDivisionRaw=division.rawValue}label:{if division==stepDivision{Label(division.title,systemImage:"checkmark")}else{Text(verbatim:division.title)}}}}label:{Text(verbatim:stepDivision.title).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Color.drums).frame(minWidth:52,minHeight:44)}.accessibilityLabel("Step size").accessibilityValue(Text(verbatim:stepDivision.title)).accessibilityIdentifier("jam.step-division");Picker("Bar",selection:$stepBar){ForEach(0..<(drumPattern?.length ?? barTicks)/barTicks,id:\.self){i in Text("Bar \(i+1)").tag(i)}}.frame(width:dynamicType.isAccessibilitySize ? 150:110)}
             Picker("Step view",selection:$lanes){Text("Lanes").tag(true);Text("One pad").tag(false)}.pickerStyle(.segmented).accessibilityIdentifier("jam.step-view")
-            if lanes{DrumLanesView(pattern:drumPattern,bar:stepBar,selectedPad:$selectedPad,audio:session.audio,origin:drumClipStart,mutedPads:Set(session.displayProject.tracks.first{$0.role == .drums}?.mutedPads ?? []),toggle:{pad,tick in toggleStep(tick,pad:pad)},adjust:{pad,tick,change in adjustStep(pad:pad,tick:tick,change:change)},division:stepDivision).transition(Luz.Transition.replace(reduceMotion))}else{singlePadSteps.transition(Luz.Transition.replace(reduceMotion))}
+            if lanes{DrumLanesView(pattern:drumPattern,bar:stepBar,selectedPad:$selectedPad,audio:session.audio,origin:drumClipStart,mutedPads:Set(session.displayProject.tracks.first{$0.role == .drums}?.mutedPads ?? []),toggle:{pad,tick in toggleStep(tick,pad:pad)},adjust:{pad,tick,change in adjustStep(pad:pad,tick:tick,change:change)},division:stepDivision,padLabels:KitPads.labels(for:session.displayProject.tracks.first{$0.role == .drums}),ownPads:KitPads.own(for:session.displayProject.tracks.first{$0.role == .drums})).transition(Luz.Transition.replace(reduceMotion))}else{singlePadSteps.transition(Luz.Transition.replace(reduceMotion))}
             VStack(alignment:.leading,spacing:8){HStack{SmallHeading(text:"VELOCITY");Spacer();Text(String(Int(velocity))).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.drums).monospacedDigit()};Slider(value:$velocity,in:1...127,step:1).tint(.drums);Button("Apply velocity to this bar"){guard let id=drumPattern?.id else{return};session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==id}){for n in p.patterns[i].drums.indices where p.patterns[i].drums[n].pad==selectedPad && p.patterns[i].drums[n].tick/barTicks==stepBar{p.patterns[i].drums[n].velocity=Int(velocity)}}}}.font(.caption).frame(minHeight:44)}
         }.animation(reduceMotion ? .easeOut(duration:0.15):Luz.Motion.morph,value:lanes).padding(14).modifier(StudioSurface())
     }
@@ -203,6 +219,100 @@ struct JamView: View {
             }}
     }
     func toggleStep(_ tick: Int,pad:Int?=nil){let selectedPad=pad ?? self.selectedPad;guard let pattern=drumPattern else{return};session.edit{p in guard let i=p.patterns.firstIndex(where:{$0.id==pattern.id})else{return};if p.patterns[i].drums.contains(where:{$0.pad==selectedPad && $0.tick==tick}){p.patterns[i].drums.removeAll(where:{$0.pad==selectedPad && $0.tick==tick});DrumTakes.pruneEmpty(&p.patterns[i])}else{p.patterns[i].drums.append(DrumEvent(tick:tick,pad:selectedPad,velocity:Int(velocity)))}}}
+}
+
+// MARK: - 61 · I: Jam on the iPad shell (design §4.4)
+
+/// Solid like the iPhone's Jam (no glass, no blur). Regular windows: the pads (120 pt, 132 from a 1,000 pt canvas)
+/// centred, the steps or the scale surface across the width below. Wide windows: two columns, the pads always on the
+/// left, the 16 steps (or the scale surface) and the drum layers on the right. The pads keep the touch surface's
+/// 8 pt gap and never grow past 132 pt; no hover on pads or steps (they are instruments).
+extension JamView {
+    var tabletJam:some View {
+        GeometryReader{geometry in
+            let side=CGFloat(TabletLayout.jamPadSide(layout:tablet.layout,canvasWidth:Double(geometry.size.width)) ?? 120)
+            ScrollView(.vertical){
+                if tablet.layout.jamTwoColumns{wideJam(side:side)}else{regularTabletJam(side:side)}
+            }.scrollDisabled(!pressed.isEmpty)
+        }.ignoresSafeArea(.keyboard)
+    }
+    private func regularTabletJam(side:CGFloat)->some View {
+        VStack(spacing:14){
+            tabletControls
+            tabletPads(side:side)
+            tabletRegularSurface
+            tabletPadNote
+            tabletExtras
+            DrumLayersView(session:session,pattern:drumPattern,bar:steps ? stepBar:nil)
+            tabletLesson
+        }.padding(.horizontal,18).padding(.bottom,16)
+    }
+    private func wideJam(side:CGFloat)->some View {
+        VStack(spacing:14){
+            tabletControls
+            HStack(alignment:.top,spacing:24){
+                VStack(spacing:10){tabletPads(side:side);tabletPadNote}
+                    .frame(width:CGFloat(TabletLayout.jamPadGridWidth(side:Double(side))))
+                VStack(spacing:14){
+                    tabletWideSurface
+                    DrumLayersView(session:session,pattern:drumPattern,bar:stepBar)
+                }.frame(maxWidth:.infinity)
+            }
+            tabletExtras
+            tabletLesson
+        }.padding(.horizontal,18).padding(.bottom,16)
+    }
+    /// The heading, the sound, the keyboard and the beat, the loop and timing controls and the take's status.
+    private var tabletControls:some View {
+        VStack(spacing:14){
+            jamHeading.padding(.top,12)
+            if focusedClip != nil{clipFocus}
+            HStack(spacing:10){soundControl;InstrumentKeyboardButton(session:session,compact:true);JamBeatIndicator(session:session)}
+            recordingControls
+            if session.recording || session.armed{recordingStatus}
+        }
+    }
+    @ViewBuilder private func tabletPads(side:CGFloat)->some View {
+        let width=CGFloat(TabletLayout.jamPadGridWidth(side:Double(side)))
+        if dynamicType.isAccessibilitySize{accessiblePads}
+        else{
+            padGrid(height:width).frame(width:width)
+                .disabled(session.performance.replaying).allowsHitTesting(!session.performance.replaying)
+                .frame(maxWidth:.infinity)
+        }
+    }
+    /// Regular: Steps or Scale puts its surface under the pads.
+    @ViewBuilder private var tabletRegularSurface:some View {
+        if steps{stepEditor.disabled(session.performance.contextActive)}
+        else if scaleMap && hasScaleMap{JamScaleSurface(session:session,height:312)}
+    }
+    /// Wide: the right column shows the steps, or the scale surface in Scale.
+    @ViewBuilder private var tabletWideSurface:some View {
+        if scaleMap && hasScaleMap{JamScaleSurface(session:session,height:312)}
+        else{stepEditor.disabled(session.performance.contextActive)}
+    }
+    private var tabletPadNote:some View {
+        HStack{Text("Touch to play · grid shapes the recording").font(.caption2).foregroundStyle(Color.muted);Spacer(minLength:4);RouteBadge(session:session)}
+            .frame(maxWidth:.infinity,alignment:.leading)
+    }
+    @ViewBuilder private var tabletExtras:some View {
+        recordingGuide
+        BeatMachineEntry{session.presentEditor(.beatMachine)}.disabled(session.performance.contextActive || session.recording || session.armed)
+        CoachTipBanner(tips:steps ? [.stepHold,.stepSize]:[.beatMachine])
+        if (drumPattern?.drums.isEmpty ?? true) && !session.recording && !session.armed {
+            EmptyStateCard(screen:"jam",symbol:"square.grid.2x2",message:"No beat yet. Record it on the pads or place hits on the steps.",actions:[
+                .init(title:"Record",symbol:"record.circle"){session.record()},
+                .init(title:"Steps",symbol:"square.grid.4x3.fill"){steps=true},
+                .init(title:"Beat machine",symbol:"square.grid.4x3.fill"){session.presentEditor(.beatMachine)}
+            ]).disabled(session.performance.contextActive)
+        }
+        if session.audio.wirelessOutput{Text("For tighter timing, use the speaker or wired headphones.").font(.caption2).foregroundStyle(Color.drums).frame(maxWidth:.infinity,alignment:.leading)}
+    }
+    @ViewBuilder private var tabletLesson:some View {
+        if let lesson=lessonID=="assignment" ? session.project.assignment.map(DrumLesson.assignment):DrumLesson.library.first(where:{$0.id==lessonID}){
+            DrumLessonPanel(lesson:lesson,played:drumPattern?.drums ?? [],bars:min(4,max(1,(drumPattern?.length ?? barTicks)/barTicks))){lessonID=""}
+        }
+    }
 }
 
 /// Pure presentation: the shared native surface owns note onset and held contacts.
@@ -308,17 +418,23 @@ private struct JamBeatIndicator:View {
 }
 
 /// U16 · Where the sound goes and how late it is (measured, or typical with "~").
+/// 60: a 44 pt button that opens the latency lab (design §4.1).
 struct RouteBadge: View {
     let session: Session
     var body: some View {
         let kind = session.routeKind, latency = session.routeLatencyDisplay
-        Label {
-            Text(verbatim: (latency.measured ? "≈" : "~") + "\(latency.milliseconds) ms")
-        } icon: { Image(systemName: kind.symbol) }
-            .font(.caption2.monospacedDigit())
-            .foregroundStyle(AudioRouteAdvice.warnsBeforeRecording(kind, measured: latency.measured ? Double(latency.milliseconds) : nil) ? Color.drums : Color.muted)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("\(Text(LocalizedStringKey(kind.title))), about \(latency.milliseconds) ms"))
-            .accessibilityIdentifier("jam.route")
+        Button { LatencyLabRoute.open(session) } label: {
+            Label {
+                Text(verbatim: (latency.measured ? "≈" : "~") + "\(latency.milliseconds) ms")
+            } icon: { Image(systemName: kind.symbol) }
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(AudioRouteAdvice.warnsBeforeRecording(kind, measured: latency.measured ? Double(latency.milliseconds) : nil) ? Color.drums : Color.muted)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("\(Text(LocalizedStringKey(kind.title))), about \(latency.milliseconds) ms"))
+        .accessibilityHint(LatencyCopy.text("Opens the latency check"))
+        .accessibilityIdentifier("jam.route")
     }
 }

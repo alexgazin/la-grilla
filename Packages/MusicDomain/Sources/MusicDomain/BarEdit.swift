@@ -1,0 +1,493 @@
+import Foundation
+
+// MARK: - 57 · Mood words on chords
+
+/// "Darker", "brighter", "more tension" on the chords of some bars. Darker borrows from the
+/// parallel minor (IV→iv, vi→♭VI, V→v); brighter goes back (iv→IV, ♭VI→vi, v→V); tension puts
+/// V7sus4→V7 in the last bar and a riser at the end of the part when the next part follows.
+public enum MoodHarmony {
+    public enum Mood: String, CaseIterable, Sendable { case darker, brighter, tension }
+
+    public struct Change: Equatable, Sendable {
+        public enum Kind: String, Equatable, Sendable { case chord, riser }
+        public var kind: Kind
+        /// Song bar from 1.
+        public var bar: Int
+        public var before: String
+        public var after: String
+    }
+
+    static let toMinor: [Quality: Quality] = [.major: .minor, .seventh: .m7, .maj7: .m7, .sixth: .m6, .add9: .minorAdd9, .ninth: .m9, .maj9: .m9]
+    static func toMajor(_ quality: Quality, dominant: Bool) -> Quality? {
+        switch quality {
+        case .minor: .major
+        case .m7: dominant ? .seventh : .maj7
+        case .m6: .sixth
+        case .minorAdd9: .add9
+        case .m9: dominant ? .ninth : .maj9
+        default: nil
+        }
+    }
+
+    /// The chord a mood turns `chord` into, or nil when it stays as it is.
+    public static func mapped(_ chord: Chord, mood: Mood, keyRoot: Int, minor: Bool) -> Chord? {
+        guard chord.customIntervals == nil else { return nil }
+        let degree = ((chord.root - keyRoot) % 12 + 12) % 12
+        var root = chord.root
+        let quality: Quality?
+        switch (mood, degree) {
+        case (.darker, 5), (.darker, 7): quality = toMinor[chord.quality]
+        case (.darker, 9) where !minor:
+            quality = toMajor(chord.quality, dominant: false); root = (keyRoot + 8) % 12
+        case (.brighter, 5): quality = toMajor(chord.quality, dominant: false)
+        case (.brighter, 7): quality = toMajor(chord.quality, dominant: true)
+        case (.brighter, 8) where !minor:
+            quality = toMinor[chord.quality]; root = (keyRoot + 9) % 12
+        default: return nil
+        }
+        guard let quality else { return nil }
+        return rebuilt(chord, root: root, quality: quality)
+    }
+
+    /// The same chord with a new root and quality, keeping its octave and a slash bass that still fits.
+    static func rebuilt(_ chord: Chord, root: Int, quality: Quality) -> Chord {
+        var result = chord
+        let shift = root - chord.root
+        result.voicedNotes = nil
+        result.root = root
+        result.quality = quality
+        if let bass = chord.slashBass {
+            let moved = ((bass + shift) % 12 + 12) % 12
+            let tones = Set(quality.intervals.map { (root + $0) % 12 })
+            result.slashBass = tones.contains(moved) ? moved : nil
+        }
+        if result.inversion >= quality.intervals.count { result.inversion = 0 }
+        if (try? result.validate()) == nil { result.rootBassPitch = nil }
+        if (try? result.validate()) == nil { result = Chord(root: root, quality: quality) }
+        return result
+    }
+
+    /// What a mood would change in these song bars (0-based, upper bound exclusive), before anything changes.
+    public static func changes(_ mood: Mood, bars: Range<Int>, project: Project) -> [Change] {
+        guard bars.lowerBound >= 0, !bars.isEmpty, bars.upperBound * barTicks <= project.length else { return [] }
+        if mood == .tension {
+            let bar = bars.upperBound - 1
+            let before = Arrangement.harmony(project, section: Section(name: "Bar", start: bar * barTicks, length: barTicks)).map(\.chord.symbol)
+            let dominant = (project.keyRoot + 7) % 12
+            var result = [Change(kind: .chord, bar: bar + 1, before: before.isEmpty ? "—" : before.joined(separator: " "),
+                                 after: Chord(root: dominant, quality: .sevenSus4).symbol + " " + Chord(root: dominant, quality: .seventh).symbol)]
+            if let part = riserPart(bar: bar, project: project) { result.append(Change(kind: .riser, bar: bar + 1, before: part.name, after: "riser")) }
+            return result
+        }
+        let span = Section(name: "Bars", start: bars.lowerBound * barTicks, length: bars.count * barTicks)
+        return Arrangement.harmony(project, section: span).compactMap { event in
+            guard let next = mapped(event.chord, mood: mood, keyRoot: project.keyRoot, minor: project.minor) else { return nil }
+            return Change(kind: .chord, bar: (span.start + event.tick) / barTicks + 1, before: event.chord.symbol, after: next.symbol)
+        }
+    }
+
+    /// One line per change for previews.
+    public static func rows(_ changes: [Change]) -> [String] {
+        changes.map { change in
+            switch change.kind {
+            case .chord: String(format: NSLocalizedString("Bar %d: %@ → %@", comment: "Bar edit change"), change.bar, change.before, change.after)
+            case .riser: String(format: NSLocalizedString("End of %@: a riser into the next part", comment: "Bar edit change"), change.before)
+            }
+        }
+    }
+
+    /// The part a riser goes on: the part whose last bar is `bar`, when another part follows it.
+    static func riserPart(bar: Int, project: Project) -> Section? {
+        guard project.tracks.count > 1, project.tracks[1].locked != true,
+              let index = project.sections.firstIndex(where: { ($0.start + $0.length) / barTicks - 1 == bar }),
+              index + 1 < project.sections.count else { return nil }
+        return project.sections[index]
+    }
+
+    /// Applies a mood to the chords of the bars (one edit; the caller records the Undo).
+    @discardableResult
+    public static func apply(_ mood: Mood, bars: Range<Int>, in project: inout Project) throws -> [Change] {
+        guard let track = project.tracks.firstIndex(where: { $0.role == .harmony }) else { throw MusicError.invalidProject }
+        guard project.tracks[track].locked != true else { throw BackingEditor.BackingError.harmonyLocked }
+        guard bars.lowerBound >= 0, !bars.isEmpty, bars.upperBound * barTicks <= project.length else { throw MusicError.invalidProject }
+        let found = changes(mood, bars: bars, project: project)
+        guard !found.isEmpty else { throw SongEditError.notApplicable }
+        if mood == .tension { try tension(bar: bars.upperBound - 1, track: track, in: &project) }
+        else {
+            let requested = bars.lowerBound * barTicks..<bars.upperBound * barTicks
+            let range = SongEditor.isolationRange(project, track: track, requested: requested)
+            let index = try SongEditor.isolate(&project, track: track, range: range)
+            var pattern = project.patterns[index]
+            let window = (requested.lowerBound - range.lowerBound)..<(requested.upperBound - range.lowerBound)
+            let key = project.keyRoot, minor = project.minor
+            let takesMood = { (chord: Chord) in mapped(chord, mood: mood, keyRoot: key, minor: minor) != nil }
+            // A chord that sounds across the edge is split there, so bars outside keep their chord.
+            pattern.chords = split(pattern.chords, at: window.lowerBound, when: takesMood)
+            pattern.chords = split(pattern.chords, at: window.upperBound, when: takesMood)
+            for i in pattern.chords.indices where window.contains(pattern.chords[i].tick) {
+                if let next = mapped(pattern.chords[i].chord, mood: mood, keyRoot: project.keyRoot, minor: project.minor) { pattern.chords[i].chord = next }
+            }
+            pattern.chords.sort { $0.tick < $1.tick }
+            project.patterns[index] = pattern
+        }
+        project.removeUnusedPatterns()
+        try project.validate()
+        return found
+    }
+
+    static func split(_ chords: [ChordEvent], at tick: Int, when changes: (Chord) -> Bool) -> [ChordEvent] {
+        chords.flatMap { event -> [ChordEvent] in
+            guard event.tick < tick, event.tick + event.duration > tick, changes(event.chord) else { return [event] }
+            var first = event; first.duration = tick - event.tick
+            let second = ChordEvent(tick: tick, duration: event.tick + event.duration - tick, chord: event.chord, velocity: event.velocity)
+            return [first, second]
+        }
+    }
+
+    /// V7sus4 for two beats, then V7, in `bar`; a riser at the end of its part when another part follows.
+    static func tension(bar: Int, track: Int, in project: inout Project) throws {
+        let start = bar * barTicks, end = start + barTicks
+        let range = SongEditor.isolationRange(project, track: track, requested: start..<end)
+        let index = try SongEditor.isolate(&project, track: track, range: range)
+        var pattern = project.patterns[index]
+        let lower = start - range.lowerBound, upper = end - range.lowerBound
+        var kept: [ChordEvent] = []
+        for event in pattern.chords {
+            let eventEnd = event.tick + event.duration
+            if eventEnd <= lower || event.tick >= upper { kept.append(event); continue }
+            if event.tick < lower { var head = event; head.duration = lower - event.tick; kept.append(head) }
+            if eventEnd > upper { kept.append(ChordEvent(tick: upper, duration: eventEnd - upper, chord: event.chord, velocity: event.velocity)) }
+        }
+        let dominant = (project.keyRoot + 7) % 12
+        kept.append(ChordEvent(tick: lower, duration: barTicks / 2, chord: Chord(root: dominant, quality: .sevenSus4)))
+        kept.append(ChordEvent(tick: lower + barTicks / 2, duration: barTicks / 2, chord: Chord(root: dominant, quality: .seventh)))
+        pattern.chords = kept.sorted { $0.tick < $1.tick }
+        project.patterns[index] = pattern
+        if let part = riserPart(bar: bar, project: project), let i = project.sections.firstIndex(where: { $0.id == part.id }) {
+            project.sections[i].transition = SongActionResolver.transition("riser")
+        }
+    }
+}
+
+// MARK: - 57 · Bar edits on this iPhone first
+
+/// Edits of selected bars in words: the local parser (with mood words) first, Claude only when
+/// the request is not something the parser can do.
+public enum BarEditPlanner {
+    public enum Local: Sendable {
+        /// A candidate ready to preview.
+        case ready(project: Project, rows: [String], explanation: String)
+        /// The request fits several places; the musician picks one.
+        case choose(SongEditPlan)
+        /// Not something the parser can do (the reasons are English; the app localizes them).
+        case needsClaude([String])
+    }
+
+    /// Song bars (0-based, inclusive) as a range inside the song.
+    public static func scope(_ bars: ClosedRange<Int>, in project: Project) -> Range<Int> {
+        let total = project.length / barTicks
+        let lower = min(max(0, bars.lowerBound), max(0, total - 1))
+        return lower..<min(total, max(lower + 1, bars.upperBound + 1))
+    }
+
+    public static func local(_ text: String, project: Project, bars: ClosedRange<Int>) -> Local {
+        let request = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !request.isEmpty else { return .needsClaude([]) }
+        let plan = SongEditParser.plan(request, project: project, bars: scope(bars, in: project))
+        if plan.needsClarification && plan.problems.isEmpty { return .choose(plan) }
+        guard plan.isApplicable else { return .needsClaude(plan.problems.map(\.fragment)) }
+        return finish(plan, project: project)
+    }
+
+    /// Applies a parsed plan to a copy of the song (after a choice, or directly).
+    public static func finish(_ plan: SongEditPlan, project: Project) -> Local {
+        guard plan.isApplicable else { return .needsClaude(plan.problems.map(\.fragment)) }
+        do {
+            let candidate = try SongEditor.applyLogged(plan, to: project)
+            var rows: [String] = []
+            for op in plan.operations {
+                if op.kind.isMood {
+                    let mood: MoodHarmony.Mood = op.kind == .darker ? .darker : op.kind == .brighter ? .brighter : .tension
+                    rows += MoodHarmony.rows(MoodHarmony.changes(mood, bars: op.bars, project: project))
+                } else { rows.append(op.summary(in: project)) }
+            }
+            return .ready(project: candidate, rows: rows, explanation: NSLocalizedString("Done on this iPhone from your words.", comment: "Bar edit"))
+        } catch { return .needsClaude([error.localizedDescription]) }
+    }
+}
+
+// MARK: - 57 · Song actions limited to selected bars
+
+/// Applies song actions only where they stay inside the selected bars (plus the boundary at
+/// their end for transitions); the rest is listed as repairs.
+public enum BarScope {
+    /// Chord slots from "Dm 4, Bb 4"; unknown symbols are reported.
+    static func slots(_ value: String, project: Project, repairs: inout [String]) -> [BackingEditor.ChordSlot] {
+        value.split(separator: ",").compactMap { item -> BackingEditor.ChordSlot? in
+            let parts = item.split(separator: " ").map(String.init).filter { !$0.isEmpty }
+            guard let symbol = parts.first else { return nil }
+            guard let chord = try? Chord.parse(symbol) else {
+                repairs.append(String(format: NSLocalizedString("The chord %@ was not understood and was left out.", comment: "AI repair"), symbol))
+                return nil
+            }
+            let beats = parts.count > 1 ? Int(parts[1]) ?? 4 : 4
+            // A chosen scale keeps chords inside it; otherwise borrowed colours are welcome.
+            return BackingEditor.ChordSlot(project.scale != nil ? ScaleChords.nearest(chord, in: project) : chord, beats: min(64, max(1, beats)))
+        }
+    }
+
+    /// Writes chords over song bars (0-based, upper exclusive), repeating them to fill the bars.
+    static func writeChords(_ slots: [BackingEditor.ChordSlot], bars: Range<Int>, in project: inout Project) throws {
+        guard let track = project.tracks.firstIndex(where: { $0.role == .harmony }) else { throw MusicError.invalidProject }
+        guard project.tracks[track].locked != true else { throw BackingEditor.BackingError.harmonyLocked }
+        guard !slots.isEmpty else { throw BackingEditor.BackingError.noChords }
+        let requested = bars.lowerBound * barTicks..<bars.upperBound * barTicks
+        let range = SongEditor.isolationRange(project, track: track, requested: requested)
+        let index = try SongEditor.isolate(&project, track: track, range: range)
+        var pattern = project.patterns[index]
+        let lower = requested.lowerBound - range.lowerBound, upper = requested.upperBound - range.lowerBound
+        var kept: [ChordEvent] = []
+        for event in pattern.chords {
+            let end = event.tick + event.duration
+            if end <= lower || event.tick >= upper { kept.append(event); continue }
+            if event.tick < lower { var head = event; head.duration = lower - event.tick; kept.append(head) }
+            if end > upper { kept.append(ChordEvent(tick: upper, duration: end - upper, chord: event.chord, velocity: event.velocity)) }
+        }
+        var tick = lower, i = 0
+        while tick < upper && i < 256 {
+            let slot = slots[i % slots.count]
+            let duration = min(slot.beats * (barTicks / 4), upper - tick)
+            kept.append(ChordEvent(tick: tick, duration: duration, chord: slot.chord))
+            tick += duration; i += 1
+        }
+        pattern.chords = kept.sorted { $0.tick < $1.tick }
+        project.patterns[index] = pattern
+        project.removeUnusedPatterns()
+        try project.validate()
+    }
+
+    static func partBars(_ section: Section) -> Range<Int> { (section.start / barTicks)..<((section.start + section.length) / barTicks) }
+
+    /// Applies one action inside `scope` (song bars, 0-based); throws a repair line when it can't.
+    static func apply(_ action: SongAction, scope: Range<Int>, to project: inout Project) throws {
+        let part = project.sections.indices.contains(action.part - 1) ? project.sections[action.part - 1] : nil
+        func refuse(_ key: String) -> Error { BarScopeRefusal(text: String(format: NSLocalizedString(key, comment: "AI repair"), action.describe(in: project))) }
+        switch action.kind {
+        case "setChords":
+            var bars = scope
+            if let part {
+                let span = partBars(part)
+                bars = max(bars.lowerBound, span.lowerBound)..<min(bars.upperBound, span.upperBound)
+            }
+            if action.fromBar >= 1, action.toBar >= action.fromBar {
+                bars = max(bars.lowerBound, action.fromBar - 1)..<min(bars.upperBound, action.toBar)
+            }
+            guard !bars.isEmpty else { throw refuse("Outside the selected bars, left out: %@") }
+            var repairs: [String] = []
+            let slots = slots(action.value, project: project, repairs: &repairs)
+            guard !slots.isEmpty else { throw BarScopeRefusal(text: repairs.first ?? NSLocalizedString("A chord change had no chords and was left out.", comment: "AI repair")) }
+            try writeChords(slots, bars: bars, in: &project)
+            if !repairs.isEmpty { throw BarScopeRefusal(text: repairs.joined(separator: " "), applied: true) }
+        case "setRhythm":
+            guard let preset = BeatPreset.preset(action.value) else { throw refuse("Unknown beat, left out: %@") }
+            let sections = part.map { [$0] } ?? project.sections.filter { partBars($0).overlaps(scope) }
+            var placed = false
+            for section in sections {
+                let span = partBars(section)
+                let lower = max(span.lowerBound, scope.lowerBound), upper = min(span.upperBound, scope.upperBound)
+                guard lower < upper else { continue }
+                guard !BackingEditor.hasHandMadeDrums(project, sectionID: section.id) else { throw refuse("Your own drums were kept: %@") }
+                try BackingEditor.placeRhythm(preset, at: .init(sectionID: section.id, bars: (lower - span.lowerBound)..<(upper - span.lowerBound)), in: &project)
+                placed = true
+            }
+            guard placed else { throw refuse("Outside the selected bars, left out: %@") }
+        case "setEnergy", "setTexture", "setBass":
+            guard let part else { throw refuse("Outside the selected bars, left out: %@") }
+            let span = partBars(part)
+            guard span.lowerBound >= scope.lowerBound, span.upperBound <= scope.upperBound else { throw refuse("This changes a whole part; select all of it first: %@") }
+            try SongActionResolver.apply(action, to: &project)
+        case "addTransition", "removeTransition":
+            guard let part else { throw refuse("Outside the selected bars, left out: %@") }
+            guard scope.contains(partBars(part).upperBound - 1) else { throw refuse("Outside the selected bars, left out: %@") }
+            try SongActionResolver.apply(action, to: &project)
+        case "repeatBars":
+            guard action.fromBar >= 1, action.toBar >= action.fromBar, scope.contains(action.fromBar - 1), scope.contains(action.toBar - 1) else { throw refuse("Outside the selected bars, left out: %@") }
+            try SongActionResolver.apply(action, to: &project)
+        case "setInstrument", "setKit":
+            // 59: an instrument is a whole track's sound; no note moves, inside or outside the bars.
+            try SongActionResolver.apply(action, to: &project)
+        default:
+            throw refuse("Not a change to the selected bars, left out: %@")
+        }
+    }
+
+    /// Bars outside the selection must sound as before (the bass follows the chords, so it is not compared).
+    static func verify(before: Project, after: Project, scope: Range<Int>) -> Bool {
+        let bassBefore = before.tracks.firstIndex { $0.role == .bass }, bassAfter = after.tracks.firstIndex { $0.role == .bass }
+        func keys(_ project: Project, _ range: Range<Int>, bass: Int?, skipCrashAtStart: Bool) -> [String] {
+            guard !range.isEmpty, range.upperBound <= project.length else { return [] }
+            return Compiler.notes(project, range: range).filter { $0.track != bass && !(skipCrashAtStart && $0.tick == 0 && $0.pad == 9) }
+                .map { "\($0.tick)|\($0.duration)|\($0.pitch)|\($0.velocity)|\($0.track)|\($0.pad)" }
+        }
+        let head = 0..<(scope.lowerBound * barTicks)
+        guard keys(before, head, bass: bassBefore, skipCrashAtStart: false) == keys(after, head, bass: bassAfter, skipCrashAtStart: false) else { return false }
+        guard before.length == after.length else { return true }
+        let tail = (scope.upperBound * barTicks)..<before.length
+        return keys(before, tail, bass: bassBefore, skipCrashAtStart: true) == keys(after, tail, bass: bassAfter, skipCrashAtStart: true)
+    }
+}
+
+struct BarScopeRefusal: Error {
+    var text: String
+    /// The action was applied with corrections (the text lists them).
+    var applied = false
+}
+
+// MARK: - 57 · Bar edits with Claude
+
+public struct BarEditPlan: Codable, Equatable, Sendable {
+    public var explanation: String
+    public var actions: [SongAction]
+    public init(explanation: String, actions: [SongAction]) { self.explanation = explanation; self.actions = actions }
+}
+
+public struct BarEditResult: Sendable {
+    public var project: Project
+    public var actions: [SongAction]
+    /// What changes, one line each.
+    public var rows: [String]
+}
+
+/// Words that map to song actions without Claude (the bar edit's offline plan).
+public enum BarWords {
+    public static func plan(_ text: String, project: Project, bars: ClosedRange<Int>) -> BarEditPlan? {
+        let scope = BarEditPlanner.scope(bars, in: project)
+        let words = text.lowercased().replacingOccurrences(of: "ё", with: "е")
+        func has(_ stems: [String]) -> Bool { stems.contains { words.contains($0) } }
+        let parts = project.sections.enumerated().filter { BarScope.partBars($0.element).overlaps(scope) }
+        let whole = parts.filter { BarScope.partBars($0.element).lowerBound >= scope.lowerBound && BarScope.partBars($0.element).upperBound <= scope.upperBound }
+        let ending = project.sections.enumerated().first { scope.contains(BarScope.partBars($0.element).upperBound - 1) }
+        var actions: [SongAction] = []
+        func perWhole(_ kind: String, _ value: String) { for (index, _) in whole { actions.append(SongAction(kind: kind, part: index + 1, value: value)) } }
+        if has(["denser", "busier", "fuller", "плотн", "гуще", "насыщ"]) { perWhole("setEnergy", "dense") }
+        else if has(["calmer", "quieter", "softer", "sparser", "спокойн", "тише", "мягче", "реже"]) { perWhole("setEnergy", "calm") }
+        if has(["arpeggio", "арпедж"]) { perWhole("setTexture", "arpeggio") }
+        else if has(["pulse", "пульс"]) { perWhole("setTexture", "pulse") }
+        else if has(["offbeat", "reggae", "офбит", "регги"]) { perWhole("setTexture", "offbeat") }
+        else if has(["strum", "бой"]) { perWhole("setTexture", "strum") }
+        else if has(["pad", "пэд"]) { perWhole("setTexture", "pad") }
+        if has(["walking", "шагающ"]) { perWhole("setBass", "walking") }
+        else if has(["octave", "октав"]) { perWhole("setBass", "octaves") }
+        if let index = ending?.offset {
+            if has(["riser", "подъем", "подъём"]) { actions.append(SongAction(kind: "addTransition", part: index + 1, value: "riser")) }
+            else if has(["stop", "стоп", "брейк", "break"]) { actions.append(SongAction(kind: "addTransition", part: index + 1, value: "stop")) }
+            else if has(["toms", "томы"]) { actions.append(SongAction(kind: "addTransition", part: index + 1, value: "toms")) }
+            else if has(["fill", "сбивк"]) { actions.append(SongAction(kind: "addTransition", part: index + 1, value: "fill-crash")) }
+        }
+        if let genre = RulesBackingComposer.genre(for: text), let preset = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm), let first = parts.first {
+            actions.append(SongAction(kind: "setRhythm", part: first.offset + 1, fromBar: scope.lowerBound + 1, toBar: scope.upperBound, value: preset.id))
+        }
+        // 59: "chorus strings and brass" chooses the tracks' instruments.
+        actions += SongEditParser.instrumentActions(text, project: project)
+        guard !actions.isEmpty else { return nil }
+        return BarEditPlan(explanation: NSLocalizedString("Made on this iPhone from the words it knows.", comment: "Bar edit"), actions: actions)
+    }
+}
+
+public enum BarEditTask: ClaudeTask {
+    public struct Input: Sendable {
+        public var project: Project
+        /// Song bars (0-based, inclusive): the Grid's selection.
+        public var bars: ClosedRange<Int>
+        public var text: String
+        public var language: String
+        /// The musician's usual choices (style memory), when allowed.
+        public var style: String?
+        public var variation: Int
+        public init(project: Project, bars: ClosedRange<Int>, text: String, language: String, style: String? = nil, variation: Int = 0) {
+            self.project = project; self.bars = bars; self.text = text; self.language = language; self.style = style; self.variation = variation
+        }
+    }
+    public typealias Plan = BarEditPlan
+    public typealias Output = BarEditResult
+
+    public static let profile = ClaudeTaskProfile(id: "bar-edit", tier: .heavy, maxTokens: 3000, scopes: [.music])
+
+    public static let instructions = """
+    TASK: CHANGE THE SELECTED BARS
+    The musician selected some bars and says in words what should change there. Answer with song actions that \
+    change only those bars.
+    - setChords: value "Dm 4, Bb 4" (beats); fromBar..toBar are the song bars it covers (inside the selection). \
+    The chords repeat to fill those bars.
+    - setRhythm: a beat for the selected bars of that part (fromBar..toBar).
+    - setEnergy, setTexture, setBass change a whole part: use them only for a part that lies completely inside the selection.
+    - addTransition, removeTransition: only for a part whose last bar is selected.
+    - repeatBars: only bars inside the selection.
+    - setInstrument, setKit: only when the musician names instruments ("strings and brass", "brushes"); they \
+    change a whole track's sound, ids from INSTRUMENTS only.
+    - Never change tempo, scale, mix or other parts. Keep chords in the key or scale unless asked otherwise.
+    - Use as few actions as the request needs.
+    - explanation: one short sentence on what you changed and why.
+    """
+
+    public static var schema: JSONValue {
+        Schema.object(["explanation": Schema.string("One short sentence in the musician's language"), "actions": Schema.array(SongAction.schema)])
+    }
+
+    public static func content(_ input: Input) throws -> [ClaudeContent] {
+        let scope = BarEditPlanner.scope(input.bars, in: input.project)
+        var lines = [ClaudePipeline.header(task: "change the selected bars", language: input.language, variation: input.variation)]
+        lines.append("Selected bars: \(scope.lowerBound + 1)–\(scope.upperBound) (song bars).")
+        for (index, section) in input.project.sections.enumerated() {
+            let span = BarScope.partBars(section)
+            guard span.overlaps(scope) else { continue }
+            let whole = span.lowerBound >= scope.lowerBound && span.upperBound <= scope.upperBound
+            lines.append("Part \(index + 1) bars \(span.lowerBound + 1)–\(span.upperBound): \(whole ? "completely selected" : "partly selected")\(scope.contains(span.upperBound - 1) ? "; its last bar is selected" : "").")
+        }
+        lines.append("Request: " + String(input.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)))
+        lines.append("Song:\n" + SongDigest.text(input.project, focus: .bars(scope.lowerBound...(scope.upperBound - 1)), detail: [.harmony, .backing]))
+        if let style = input.style, !style.isEmpty { lines.append("Musician usually: " + style) }
+        return [.text(lines.joined(separator: "\n"))]
+    }
+
+    public static func offlinePlan(_ input: Input) -> BarEditPlan? { BarWords.plan(input.text, project: input.project, bars: input.bars) }
+
+    public static func fixturePlan(_ input: Input) -> BarEditPlan {
+        let scope = BarEditPlanner.scope(input.bars, in: input.project)
+        let chords = SongFormBrief.diatonic(keyRoot: input.project.keyRoot, minor: input.project.minor)
+        // vi IV I V: different from the demo song's I vi IV V, so a test can hear and see the change (59).
+        let value = [5, 3, 0, 4].map { ClaudeBacking.symbol(chords[$0]) + " 4" }.joined(separator: ", ")
+        var actions = [SongAction(kind: "setChords", fromBar: scope.lowerBound + 1, toBar: scope.upperBound, value: value)]
+        if let ending = input.project.sections.firstIndex(where: { scope.contains(BarScope.partBars($0).upperBound - 1) }), ending + 1 < input.project.sections.count {
+            actions.append(SongAction(kind: "addTransition", part: ending + 1, value: "fill-crash"))
+        }
+        return BarEditPlan(explanation: "Fixture: new chords in the selected bars and a fill into the next part.", actions: actions)
+    }
+
+    public static func result(_ plan: BarEditPlan, input: Input) throws -> ClaudeTaskResult<BarEditResult> {
+        try input.project.validate()
+        let scope = BarEditPlanner.scope(input.bars, in: input.project)
+        var candidate = input.project, repairs: [String] = [], applied: [SongAction] = [], rows: [String] = []
+        if plan.actions.count > 12 { repairs.append(NSLocalizedString("Only the first 12 changes were used.", comment: "AI repair")) }
+        for action in plan.actions.prefix(12) {
+            var attempt = candidate
+            do {
+                try BarScope.apply(action, scope: scope, to: &attempt)
+                candidate = attempt; applied.append(action); rows.append(action.describe(in: input.project))
+            } catch let refusal as BarScopeRefusal {
+                repairs.append(refusal.text)
+                if refusal.applied { candidate = attempt; applied.append(action); rows.append(action.describe(in: input.project)) }
+            } catch {
+                repairs.append(String(format: NSLocalizedString("Skipped: %@", comment: "AI repair"), action.describe(in: input.project)))
+            }
+        }
+        guard !applied.isEmpty else { throw ClaudeComposerError.invalidAnswer(NSLocalizedString("no change fits the selected bars", comment: "AI composer")) }
+        guard applied.contains(where: { $0.kind == "repeatBars" }) || BarScope.verify(before: input.project, after: candidate, scope: scope) else {
+            throw ClaudeComposerError.invalidAnswer(NSLocalizedString("the answer changed bars outside the selection", comment: "AI composer"))
+        }
+        candidate.removeUnusedPatterns()
+        try candidate.validate()
+        let explanation = String(plan.explanation.trimmingCharacters(in: .whitespacesAndNewlines).prefix(400))
+        return ClaudeTaskResult(output: BarEditResult(project: candidate, actions: applied, rows: rows), explanation: explanation, repairs: repairs, baseRevision: input.project.revision)
+    }
+}

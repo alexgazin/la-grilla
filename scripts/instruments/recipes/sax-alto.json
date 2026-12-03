@@ -1,0 +1,62 @@
+{
+ "id": "sax-alto",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Alto sax",
+  "ru": "Альт-саксофон"
+ },
+ "tags": {
+  "en": [
+   "sax",
+   "saxophone",
+   "alto",
+   "jazz",
+   "smooth"
+  ],
+  "ru": [
+   "деревянные",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 65,
+ "range": [
+  49,
+  81
+ ],
+ "comfortable": [
+  49,
+  79
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "alto-sax",
+ "pack": "P09",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-weresax",
+  "program": "Programs/Sax.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.4
+ },
+ "minLoop": 0.35,
+ "attack": 0.25
+}

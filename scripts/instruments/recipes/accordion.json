@@ -1,0 +1,60 @@
+{
+ "id": "accordion",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "looped",
+ "names": {
+  "en": "Accordion",
+  "ru": "Аккордеон"
+ },
+ "tags": {
+  "en": [
+   "accordion",
+   "musette",
+   "button accordion",
+   "folk"
+  ],
+  "ru": [
+   "аккордеон",
+   "баян",
+   "гармонь",
+   "мюзет"
+  ]
+ },
+ "genres": [
+  "world",
+  "acoustic"
+ ],
+ "gmProgram": 21,
+ "range": [
+  47,
+  82
+ ],
+ "comfortable": [
+  48,
+  79
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.1
+ },
+ "fallback": "organ",
+ "pack": "P03",
+ "parse": {
+  "type": "sfz",
+  "collection": "freepats-accordion",
+  "program": "PRESET Button Accordion HN tuned.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "seconds": 1.4
+ }
+}

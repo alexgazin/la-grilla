@@ -33,3 +33,9 @@ __pycache__/
 /Tools/VoiceBenchmark/*.zip
 /voice-benchmark-data/
 /voice-benchmark-results/
+
+# Agent worktrees (local only)
+.claude/worktrees/
+
+# 59: derived by scripts/generate_project.py only with GRILLA_ASSET_PACKS=YES.
+/App/Info-AssetPacks.plist

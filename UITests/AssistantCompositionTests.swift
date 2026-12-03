@@ -7,7 +7,7 @@ final class AssistantCompositionTests:XCTestCase {
         let app=XCUIApplication();app.launchArguments=["--uitesting","--device-output-startup","--screen",screen,"-AppleLanguages","(en)","-AppleLocale","en_US"]
         app.launch()
         if screen=="grid"{XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))}
-        else{XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout:15))}
+        else{XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:15))}
         return app
     }
     @MainActor private func reveal(_ element:XCUIElement,in app:XCUIApplication){
@@ -100,7 +100,7 @@ final class AssistantCompositionTests:XCTestCase {
             app.buttons["Cancel"].tap()
             // Grid's accessibility elements can exist beneath Assistant.
             // Require the actual sheet to close before touching the editor.
-            wait(app.navigationBars["Assistant"],NSPredicate(format:"exists == false"))
+            wait(app.navigationBars["Claude"],NSPredicate(format:"exists == false"))
             let tempo=app.staticTexts["studio.tempo"];XCTAssertTrue(tempo.waitForExistence(timeout:5))
             XCTAssertEqual(tempo.label,"120 BPM");XCTAssertTrue(app.buttons["Play"].exists)
             XCTAssertFalse(app.buttons["Undo"].isEnabled)
@@ -155,7 +155,7 @@ final class AssistantCompositionTests:XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:element)],timeout:5),.completed)
     }
     @MainActor private func openJazzReview(_ app:XCUIApplication){
-        app.buttons["assistant.open"].tap();XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout:5))
+        app.buttons["assistant.open"].tap();XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:5))
         app.buttons["Examples"].tap()
         let example=app.buttons["assistant.example.jazzify"];XCTAssertTrue(example.waitForExistence(timeout:5));example.tap()
         let dismissed=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:example)

@@ -1,0 +1,216 @@
+import XCTest
+
+/// Build 60 · Audio track 2.0 (design §16, group A): legacy tracks unchanged, presets and the chain,
+/// the room and the studio, the loudness-matched A/B, loop takes and the comp, punch-in bars, eight
+/// tracks, stereo input, live tuning on wired headphones only, audio strips in the Mixer and long
+/// takes with the free-space limit. Recording uses `--mic-fixture` (a synthetic voice, no microphone).
+final class Build60AudioUITests: XCTestCase {
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 400 }
+
+    @MainActor private func launch(_ extra: [String] = []) -> XCUIApplication {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "--screen", "audio-tracks"] + extra
+        app.launch()
+        XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.navigationBars["Audio tracks"].waitForExistence(timeout: 20))
+        return app
+    }
+
+    @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
+
+    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(element.waitForExistence(timeout: 15), "\(element) exists")
+        app.reach(element, in: app.sheetBand())
+    }
+
+    @MainActor private func tap(_ identifier: String, in app: XCUIApplication) {
+        let element = any(app, identifier)
+        reveal(element, in: app)
+        element.tap()
+    }
+
+    @MainActor private func value(_ identifier: String, in app: XCUIApplication) -> String { any(app, identifier).value as? String ?? "" }
+
+    @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        } while Date() < deadline
+        return condition()
+    }
+
+    @MainActor private func back(_ app: XCUIApplication) { app.navigationBars.buttons.element(boundBy: 0).tap() }
+
+    @MainActor private func audit(_ app: XCUIApplication) throws {
+        // Functional drawing (meters, take lanes) is decorative to VoiceOver; contrast is checked by the palette audit.
+        try app.performAccessibilityAudit(for: [.dynamicType, .sufficientElementDescription, .hitRegion]) { issue in
+            issue.element?.identifier.hasPrefix("audio.level") == true || issue.element?.identifier == "audio.comp.lane"
+        }
+    }
+
+    // 1
+    @MainActor func testLegacyTrackUnchanged() throws {
+        let app = launch(["--audio-fixture=take"])
+        XCTAssertTrue(any(app, "audio.clip.0.0").waitForExistence(timeout: 20), "The 59 take is on its track")
+        XCTAssertTrue(app.staticTexts["Bar 1, beat 1"].exists)
+        XCTAssertEqual(value("audio.fx.0", in: app), "No processing")
+        XCTAssertEqual(value("audio.room.0", in: app), "0%")
+        try audit(app)
+    }
+
+    // 2
+    @MainActor func testPresetAndUndo() {
+        let app = launch(["--audio-fixture=take"])
+        tap("audio.fx.0", in: app)
+        tap("fx.preset.warm", in: app)
+        back(app)
+        XCTAssertTrue(eventually { self.value("audio.fx.0", in: app) == "Warm" }, "The track plays the Warm preset")
+        app.buttons["audio.undo"].tap()
+        XCTAssertTrue(eventually { self.value("audio.fx.0", in: app) == "No processing" }, "One undo takes the preset back")
+    }
+
+    // 3
+    @MainActor func testSlotEditedAndRevert() throws {
+        let app = launch(["--audio-fixture=take"])
+        tap("audio.fx.0", in: app)
+        tap("fx.preset.clean-vocal", in: app)
+        tap("fx.slot.compressor.on", in: app)
+        XCTAssertTrue(eventually { (self.any(app, "fx.preset.clean-vocal").label).contains("Clean vocal · edited") }, "The tile says it was edited")
+        tap("fx.preset.revert", in: app)
+        XCTAssertTrue(eventually { !(self.any(app, "fx.preset.clean-vocal").label).contains("edited") }, "Restore preset brings it back")
+        try audit(app)
+    }
+
+    // 4
+    @MainActor func testRoomNeedsStudio() {
+        let app = launch(["--audio-fixture=studio-off"])
+        tap("audio.fx.0", in: app)
+        reveal(any(app, "fx.room.studio-off"), in: app)
+        tap("fx.room.studio-on", in: app)
+        XCTAssertTrue(eventually { !self.any(app, "fx.room.studio-off").exists }, "The notice goes once the studio is on")
+    }
+
+    // 5
+    @MainActor func testCompare() {
+        let app = launch(["--audio-fixture=take"])
+        tap("audio.fx.0", in: app)
+        tap("fx.b", in: app)
+        XCTAssertTrue(eventually { self.value("fx.b", in: app) == "playing" }, "B plays")
+        tap("fx.stop", in: app)
+        let matched = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Loudness matched'")).firstMatch
+        XCTAssertTrue(matched.waitForExistence(timeout: 30), "Both sides are matched in loudness")
+    }
+
+    // 6
+    @MainActor func testLoopTakesAndComp() throws {
+        let app = launch(["--audio-fixture=takes-loop-4"])
+        let stack = any(app, "audio.stack.0.0")
+        XCTAssertTrue(stack.waitForExistence(timeout: 30))
+        XCTAssertTrue(stack.label.contains("4 takes"), stack.label)
+        tap("audio.takes.0", in: app)
+        let lane = any(app, "audio.comp.take.2")
+        reveal(lane, in: app)
+        lane.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: lane.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)))
+        let phrase = any(app, "audio.comp.phrase.0")
+        XCTAssertTrue(eventually { self.value("audio.comp.phrase.0", in: app) == "take 2 of 4" }, "The swipe put take 2 in phrase 1")
+        phrase.swipeUp()   // XCUIElement has no increment on iOS; the lane takes a swipe up as the next take
+        XCTAssertTrue(eventually { self.value("audio.comp.phrase.0", in: app) == "take 3 of 4" }, "Swiping up takes the next take")
+        app.buttons["audio.undo"].tap()
+        XCTAssertTrue(eventually { self.value("audio.comp.phrase.0", in: app) == "take 2 of 4" }, "One undo")
+        try audit(app)
+    }
+
+    // 7
+    @MainActor func testPunchInRange() {
+        let app = launch(["--audio-fixture=take"])
+        tap("audio.how", in: app)
+        tap("audio.mode.2", in: app)
+        tap("audio.punch.range", in: app)
+        app.buttons["Custom…"].tap()
+        let from = app.steppers["audio.punch.from"], to = app.steppers["audio.punch.to"]
+        reveal(from, in: app)
+        for _ in 0..<4 { from.buttons.element(boundBy: 1).tap() }
+        reveal(to, in: app)
+        for _ in 0..<6 where (to.value as? String) != "6" { to.buttons.element(boundBy: 1).tap() }
+        let caption = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'bars 5–6'")).firstMatch
+        XCTAssertTrue(caption.waitForExistence(timeout: 5), "The punch caption names bars 5–6")
+    }
+
+    // 8
+    @MainActor func testEightTracks() {
+        let app = launch(["--audio-fixture=tracks-8"])
+        reveal(any(app, "audio.tracks-limit"), in: app)
+        XCTAssertFalse(any(app, "audio.add-more").exists, "No ninth track")
+    }
+
+    // 9
+    @MainActor func testStereoInput() {
+        let app = launch(["--audio-fixture=take", "--route-fixture=usb-stereo"])
+        tap("audio.input.0", in: app)
+        app.buttons["Stereo — instrument"].tap()
+        XCTAssertTrue(app.staticTexts["Stereo"].waitForExistence(timeout: 5), "The card says Stereo")
+        app.terminate()
+        let mono = launch(["--audio-fixture=take", "--route-fixture=wired"])
+        tap("audio.input.0", in: mono)
+        XCTAssertFalse(mono.buttons["Stereo — instrument"].isEnabled, "A one-channel input cannot record stereo")
+    }
+
+    // 10
+    @MainActor func testLiveTuneNeedsWired() {
+        let app = launch(["--audio-fixture=take", "--route-fixture=bluetooth"])
+        tap("audio.how", in: app)
+        let tune = any(app, "audio.live-tune")
+        reveal(tune, in: app)
+        XCTAssertFalse(tune.isEnabled, "No live tuning over Bluetooth")
+        XCTAssertTrue(any(app, "audio.live-tune.hint").exists)
+        app.terminate()
+        let wired = launch(["--audio-fixture=take", "--route-fixture=wired"])
+        tap("audio.how", in: wired)
+        let on = any(wired, "audio.live-tune")
+        reveal(on, in: wired)
+        XCTAssertTrue(on.isEnabled, "Wired headphones allow it")
+        XCTAssertEqual(on.value as? String, "0", "Live tuning is off on a new track")
+    }
+
+    // 11
+    @MainActor func testMixerAudioStrips() {
+        let app = launch(["--audio-fixture=take"])
+        app.buttons["audio.done"].tap()
+        app.buttons["Mixer"].tap()
+        let strip = any(app, "mixer.audio.0")
+        XCTAssertTrue(strip.waitForExistence(timeout: 10), "The audio track has a strip")
+        let mute = any(app, "mixer.audio-mute.0")
+        for _ in 0..<6 where !mute.isHittable { any(app, "mixer.solo.0").swipeLeft() }
+        mute.tap()
+        XCTAssertTrue(eventually { (mute.value as? String) == "On" })
+        app.buttons["Grid"].firstMatch.tap()
+        XCTAssertTrue(eventually { (self.any(app, "grid.audio-mute.0").value as? String) == "On" }, "Mute is one state in the Mixer and Grid")
+    }
+
+    // 12
+    @MainActor func testLongTakeAndStorage() {
+        let app = launch(["--audio-fixture=long-9m", "--mic-fixture=sung-a"])
+        tap("audio.how", in: app)
+        reveal(any(app, "audio.storage"), in: app)
+        tap("audio.record.0", in: app)
+        let elapsed = any(app, "audio.elapsed")
+        XCTAssertTrue(elapsed.waitForExistence(timeout: 30))
+        XCTAssertTrue(elapsed.label.contains("/ 10:00"), elapsed.label)
+        tap("audio.stop", in: app)
+        app.terminate()
+        let low = launch(["--audio-fixture=low-storage", "--mic-fixture=sung-a"])
+        tap("audio.how", in: low)
+        let storage = any(low, "audio.storage")
+        reveal(storage, in: low)
+        XCTAssertTrue(storage.label.contains("takes stop at"), storage.label)
+        tap("audio.record.0", in: low)
+        let shortened = any(low, "audio.elapsed")
+        XCTAssertTrue(shortened.waitForExistence(timeout: 30))
+        XCTAssertFalse(shortened.label.contains("/ 10:00"), "The limit is cut to the free space: \(shortened.label)")
+        tap("audio.stop", in: low)
+    }
+}

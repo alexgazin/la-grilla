@@ -1,0 +1,63 @@
+{
+ "id": "upright-arco",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "looped",
+ "names": {
+  "en": "Bowed double bass",
+  "ru": "Контрабас смычком"
+ },
+ "tags": {
+  "en": [
+   "double bass",
+   "arco",
+   "bowed",
+   "contrabass"
+  ],
+  "ru": [
+   "контрабас",
+   "смычок",
+   "арко"
+  ]
+ },
+ "genres": [
+  "world",
+  "jazz"
+ ],
+ "gmProgram": 43,
+ "range": [
+  28,
+  67
+ ],
+ "comfortable": [
+  28,
+  55
+ ],
+ "roles": [
+  "bass",
+  "harmony"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P06",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-meatbass",
+  "program": "Programs/arco_looped_basic_map.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 2.0
+ },
+ "level": {
+  "pitch": 40
+ },
+ "xfadeMs": 200
+}

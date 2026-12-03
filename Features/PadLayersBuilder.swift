@@ -85,13 +85,15 @@ struct PadLayersBuilder: View {
         }
         .scrollContentBackground(.hidden).background(Color.ink)
         .navigationTitle("Layers on this pad").navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) {
+        // 58: the one lime action floats on a bar without its own fill.
+        .safeAreaBar(edge: .bottom) {
             Button { apply() } label: {
-                Label("Use \(chosen.count) layers", systemImage: "square.stack.3d.up.fill").frame(maxWidth: .infinity, minHeight: 48)
+                Label("Use \(chosen.count) layers", systemImage: "square.stack.3d.up.fill").font(StudioTypography.action).foregroundStyle(Color.ink)
+                    .frame(maxWidth: .infinity, minHeight: StudioMetrics.actionHeight)
             }
-            .buttonStyle(StudioActionStyle(color: .drums))
+            .buttonStyle(.glassProminent).tint(Color.mint)
             .disabled(!PadLayers.counts.contains(chosen.count) || working)
-            .padding(16).background(Color.ink)
+            .padding(.horizontal, 16).padding(.bottom, 8)
             .accessibilityIdentifier("layers.apply")
         }
     }

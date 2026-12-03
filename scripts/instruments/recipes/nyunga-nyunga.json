@@ -1,0 +1,53 @@
+{
+ "id": "nyunga-nyunga",
+ "kind": "melodic",
+ "family": "world",
+ "tier": "standard",
+ "names": {
+  "en": "Nyunga nyunga",
+  "ru": "Ньюнга-ньюнга"
+ },
+ "tags": {
+  "en": [
+   "nyunga nyunga",
+   "mbira",
+   "mozambique"
+  ],
+  "ru": [
+   "ньюнга-ньюнга",
+   "мбира",
+   "мозамбик"
+  ]
+ },
+ "genres": [
+  "world",
+  "afro"
+ ],
+ "gmProgram": 108,
+ "range": [
+  53,
+  84
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "marimba",
+ "pack": "P11",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Plucked Idiophones/Nyunga Nyunga, Mozambique, Low F",
+  "include": "\\.wav$",
+  "pattern": "_MainSpirit_(?P<note>[A-G]#?-?\\d)_k\\d+_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "packOnly": true
+}

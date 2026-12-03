@@ -14,7 +14,26 @@ enum Luz {
         static let gentle = Animation.spring(duration: 0.6, bounce: 0)
         /// Light on an instrument fades after release; contact itself is never animated.
         static let glowDecay = Animation.easeOut(duration: 0.22)
-        static let drag = Animation.interactiveSpring(response: 0.25, dampingFraction: 0.86)
+
+        // 58-LG §3а · Glass springs. bilalgursen/liquid-glass (MIT) gives them as ω and ζ;
+        // in SwiftUI that is response 2π/ω and dampingFraction ζ. Only the numbers are taken.
+        /// Glass that follows a finger: about 0.18 s behind it (ω 40, ζ 0.999).
+        static let drag = Animation.interactiveSpring(response: 0.16, dampingFraction: 1.0)
+        /// Our own glass press, only where `.interactive()` is not doing it (ω 16, ζ 0.6).
+        static let glassPress = Animation.spring(response: 0.39, dampingFraction: 0.6)
+        /// A puck or chip sliding to its new place (ω 14, ζ 0.75), the tempo of `morph`.
+        static let glassSlide = Animation.spring(response: 0.45, dampingFraction: 0.75)
+        /// A drop of glass appearing: a hint, the toast, the selection bar (ω 13, ζ 0.7).
+        static let glassIn = Animation.spring(response: 0.48, dampingFraction: 0.7)
+        /// A drop of glass leaving (ω 5, ζ 0.72).
+        static let glassOut = Animation.spring(response: 1.26, dampingFraction: 0.72)
+        /// Settling after a stretch or a slide that was let go early.
+        static let glassSettle = Animation.spring(duration: 0.5, bounce: 0.42)
+
+        /// Reduce Motion snaps a glass spring to its end: no animation at all.
+        static func glass(_ animation: Animation, reduceMotion: Bool) -> Animation? {
+            reduceMotion ? nil : animation
+        }
     }
 
     enum Radius {
@@ -105,20 +124,22 @@ extension View {
     }
 }
 
-/// One symbol, one line, one action, over a quiet mesh of the accent colours.
+/// One symbol, one line, one action, on a flat matte surface. With `art`, an illustration from
+/// the asset catalog (an ArtPlate) sits above the symbol; nothing is drawn in code.
 struct LuzEmptyState: View {
     let symbol: String
     let title: LocalizedStringKey
     var detail: LocalizedStringKey? = nil
     var action: (title: LocalizedStringKey, run: () -> Void)? = nil
     var secondary: (title: LocalizedStringKey, run: () -> Void)? = nil
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var scheme
+    /// An asset catalog image name, e.g. "empty-trainer"; skipped while the catalog lacks it.
+    var art: String? = nil
     @ScaledMetric(relativeTo: .largeTitle) private var symbolSize: CGFloat = 40
     @State private var greeted = false
 
     var body: some View {
         VStack(spacing: 12) {
+            if let art, UIImage(named: art) != nil { ArtPlate(asset: art, height: 120) }
             Image(systemName: symbol)
                 .font(.system(size: symbolSize, weight: .medium))
                 .foregroundStyle(Color.mint)
@@ -134,15 +155,30 @@ struct LuzEmptyState: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity)
-        .background {
-            if !reduceTransparency {
-                MeshGradient(width: 2, height: 2, points: [[0, 0], [1, 0], [0, 1], [1, 1]],
-                             colors: [.mint, .drums, .harmony, .bass])
-                    .opacity(scheme == .dark ? 0.20 : 0.12)
-                    .clipShape(RoundedRectangle(cornerRadius: Luz.Radius.surface, style: .continuous))
-                    .accessibilityHidden(true)
+        .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.surface, style: .continuous))
+    }
+}
+
+/// 58 · Artwork from the asset catalog clipped to a tile's shape (genre covers and the like),
+/// decorative and hidden from VoiceOver because the tile's text names it. Without the image the
+/// tile is a flat fill with the SF Symbol; nothing is drawn in code.
+struct LuzArtTile<S: Shape>: View {
+    let asset: String
+    let symbol: String
+    let shape: S
+    var side: CGFloat = 56
+
+    var body: some View {
+        Group {
+            if UIImage(named: asset) != nil {
+                Image(asset).resizable().scaledToFill()
+            } else {
+                Color.raised.overlay { Image(systemName: symbol).font(.title3.weight(.bold)).foregroundStyle(Color.muted) }
             }
         }
+        .frame(width: side, height: side)
+        .clipShape(shape)
+        .accessibilityHidden(true)
     }
 }
 
@@ -211,11 +247,13 @@ struct GridPlayhead: View {
     let audio: AudioController
     let barWidth: CGFloat
     let height: CGFloat
+    /// 56 · Extra space above the ruler (the parts band in the chords view).
+    var top: CGFloat = 0
     var body: some View {
         let x = CGFloat(audio.tick) / CGFloat(barTicks) * barWidth
         ZStack(alignment: .topLeading) {
-            Rectangle().fill(Color.mint).frame(width: 2, height: height).offset(x: x, y: 28)
-            Image(systemName: "triangle.fill").font(StudioTypography.index).rotationEffect(.degrees(180)).foregroundStyle(Color.mint).offset(x: x - 4, y: 18)
+            Rectangle().fill(Color.mint).frame(width: 2, height: height).offset(x: x, y: 28 + top)
+            Image(systemName: "triangle.fill").font(StudioTypography.index).rotationEffect(.degrees(180)).foregroundStyle(Color.mint).offset(x: x - 4, y: 18 + top)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -387,32 +425,6 @@ struct LuzNotice: View {
         .overlay(alignment: .leading) { Capsule().fill(accent).frame(width: 3).padding(.vertical, 8) }
         .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(Color.outline.opacity(0.7), lineWidth: 0.75) }
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// The utility capsule used for menus and small options.
-struct StudioPill: View {
-    var symbol: String? = nil
-    let title: LocalizedStringKey
-    var value: String? = nil
-    var tint: Color = .mint
-    var isOn = false
-    var chevron = false
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if let symbol { Image(systemName: symbol).foregroundStyle(isOn ? Color.ink : tint).accessibilityHidden(true) }
-            Text(title)
-            if let value { Text(verbatim: value).monospacedDigit().foregroundStyle(isOn ? Color.ink.opacity(0.75) : Color.muted) }
-            if chevron { Image(systemName: "chevron.down").font(StudioTypography.index).accessibilityHidden(true) }
-        }
-        .font(StudioTypography.label)
-        .foregroundStyle(isOn ? Color.ink : Color.studioText)
-        .padding(.horizontal, 12)
-        .frame(minHeight: StudioMetrics.hitTarget)
-        .background(isOn ? tint : Color.raised, in: Capsule(style: .continuous))
-        .overlay { Capsule(style: .continuous).strokeBorder(isOn ? tint : Color.outline.opacity(0.8), lineWidth: 0.75) }
-        .contentShape(Capsule())
     }
 }
 

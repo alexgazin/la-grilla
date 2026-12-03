@@ -10,6 +10,9 @@ struct ChordEditor: View {
     @AppStorage("studio.showDegrees") private var showDegrees = false
     private var spelling:PitchSpelling { PitchSpelling(rawValue:spellingValue) ?? .automatic }
     @Environment(\.dismiss) var dismiss
+    /// 61 · I: in the iPad inspector column the panel closes itself (`luzPanel`); elsewhere `dismiss`.
+    @Environment(\.luzPanelClose) private var panelClose
+    private func close(){if let panelClose{panelClose()}else{dismiss()}}
     @State private var duration=barTicks; @State private var chord=Chord(); @State private var text=""; @State private var error: String?
     @State private var family:ChordFamily = .basic
     @State private var formulaText=""
@@ -62,39 +65,43 @@ struct ChordEditor: View {
                 Picker("Slash bass",selection:Binding(get:{chord.slashBass ?? -1},set:{chord.slashBass=$0<0 ? nil:$0;chord.voicedNotes=nil;text=chord.symbol})){Text("None").tag(-1);ForEach(0..<12,id:\.self){i in Text(pitchName(i)).tag(i)}}
                     .labelsHidden().pickerStyle(.menu).frame(minHeight:44).contentShape(Rectangle()).accessibilityIdentifier("chord.slash-bass")
             }.frame(minHeight:44)
+            // 56 · The usual lengths in one tap; the stepper stays for anything else.
+            ChordLengthChips(duration:$duration,limit:max(240,(session.project.patterns.first(where:{$0.id==selection.patternID})?.length ?? barTicks)-selection.tick))
             Stepper("Duration: \(duration/240) sixteenths",value:$duration,in:240...max(240,(session.project.patterns.first(where:{$0.id==selection.patternID})?.length ?? barTicks)-selection.tick),step:240).accessibilityIdentifier("chord.duration")
         }.animation(Luz.Motion.snap,value:error).padding(22)}.background(Color.panel)
-            .safeAreaInset(edge:.bottom,spacing:0){
-                chordActions.padding(.horizontal,22).padding(.vertical,12).background(Color.panel)
+            // 58: Preview and Apply float on a bar without its own fill; only the buttons are glass.
+            .safeAreaBar(edge:.bottom,spacing:0){
+                // 60 · Voice 2.0 (group G): "Change by voice" changes the fields and plays the chord; Apply still applies.
+                VStack(spacing:6){SpeechStatus(session:session,entry:.chord,showsPrivacy:false).padding(.horizontal,22)
+                HStack(spacing:12){SpeechTalkButton(session:session,entry:.chord){heard in if let symbol=session.speech.chordHeard(heard,current:text){text=symbol;parse();audition()}}.luzFloatingAction().buttonBorderShape(.circle);chordActions}.padding(.horizontal,22).padding(.vertical,8)}
             }
-            .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}}
-                ToolbarItem(placement:.primaryAction){moreMenu}}}
+            .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){close()}}
+                if storedChord{ToolbarItem(placement:.primaryAction){moreMenu}}}}
         .onAppear{chord=selection.chord;text=chord.symbol;duration=selection.duration;family=chord.quality.family;formulaText=chord.effectiveIntervals.map(String.init).joined(separator:", ")}
     }
     // Keep the two frequent actions reachable while the chord catalog scrolls.
     /// The chord in the song (nil for an empty bar being filled).
     private var storedChord:Bool { session.project.patterns.first{$0.id==selection.patternID}?.chords.contains{$0.id==selection.id} ?? false }
-    /// U29 moved touch and hold on a chord to listening, so these live here, one tap away.
+    /// U29 moved touch and hold on a chord to listening, so Delete lives here, one tap away
+    /// (shown only for a chord that is in the song).
     private var moreMenu:some View {
         Menu {
-            Button("Change by voice",systemImage:"mic"){
-                let tick=selection.timelineTick
-                dismiss()
-                Task{@MainActor in try? await Task.sleep(for:.milliseconds(450));session.editByVoice(at:tick)}
-            }.accessibilityIdentifier("chord.voice")
-            if storedChord {
-                Button("Delete chord",systemImage:"trash",role:.destructive){
-                    let id=selection.id,pattern=selection.patternID
-                    session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==pattern}){p.patterns[i].chords.removeAll{$0.id==id}}}
-                    dismiss()
-                }.accessibilityIdentifier("chord.delete")
-            }
+            Button("Delete chord",systemImage:"trash",role:.destructive){
+                let id=selection.id,pattern=selection.patternID
+                session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==pattern}){p.patterns[i].chords.removeAll{$0.id==id}}}
+                close()
+            }.accessibilityIdentifier("chord.delete")
         } label:{Image(systemName:"ellipsis.circle").frame(minWidth:44,minHeight:44)}
             .accessibilityLabel("More")
             .accessibilityIdentifier("chord.more")
     }
     private var chordActions:some View {
-        HStack{Button{preview()}label:{Label("Preview",systemImage:"speaker.wave.2")}.buttonStyle(StudioActionStyle(color:.harmony,prominent:false)).accessibilityIdentifier("chord.preview");Button{apply();Luz.Haptics.success()}label:{Text("Apply")}.buttonStyle(StudioActionStyle(color:.harmony)).accessibilityIdentifier("chord.apply")}
+        HStack{
+            Button{preview()}label:{Label("Preview",systemImage:"speaker.wave.2").glassActionLabel(prominent:false)}
+                .luzFloatingAction().accessibilityIdentifier("chord.preview")
+            Button{apply();Luz.Haptics.success()}label:{Text("Apply").glassActionLabel(prominent:true)}
+                .luzFloatingAction(prominent:true).accessibilityIdentifier("chord.apply")
+        }
     }
     private var octaveLabel:String {
         let value:Int
@@ -120,7 +127,7 @@ struct ChordEditor: View {
         guard session.project.patterns.contains(where:{$0.id==selection.patternID})else{error=HarmonyError.stale.localizedDescription;return}
         let revision=session.project.revision
         session.edit{p in guard let i=p.patterns.firstIndex(where:{$0.id==selection.patternID})else{throw HarmonyError.stale};p.patterns[i].chords.removeAll(where:{$0.tick<selection.tick+duration && $0.tick+$0.duration>selection.tick});p.patterns[i].chords.append(ChordEvent(tick:selection.tick,duration:duration,chord:chord))}
-        if session.project.revision>revision{session.tourEvent(.chordChanged);dismiss()}
+        if session.project.revision>revision{session.tourEvent(.chordChanged);close()}
     }
 }
 /// I16 · "Why it sounds": degree, function and the root motion from the chord before.
@@ -166,6 +173,7 @@ struct SettingsView: View {
     @AppStorage(InterfacePreferences.featureLevelKey) private var featureLevel=FeatureLevel.full.rawValue
     @AppStorage(InterfacePreferences.densityKey) private var densityValue=InterfaceDensity.normal.rawValue
     @State private var showMore=false
+    @State private var latencyLabOpen=false
     private var advanced:Bool{showMore || (FeatureLevel(rawValue:featureLevel) ?? .full) == .full}
     @AppStorage("studio.hapticBeats") private var hapticBeats=false
     @AppStorage("studio.voiceCountIn") private var voiceCountIn=false
@@ -185,7 +193,13 @@ struct SettingsView: View {
     }
     @AppStorage("studio.pitchSpelling") private var spellingValue = PitchSpelling.automatic.rawValue
     @AppStorage("studio.showDegrees") private var showDegrees = false
+    /// 58 · Sound for new songs (`SoundDefaults`): what a new song starts with; older songs keep their sound.
+    @AppStorage(SoundDefaults.Key.studioMix) private var newStudioMix = SoundDefaults().studioMix
+    @AppStorage(SoundDefaults.Key.feel) private var newFeel = SoundDefaults().feel.rawValue
+    @AppStorage(SoundDefaults.Key.touchStrength) private var newTouchStrength = SoundDefaults().touchStrength
     @Bindable var session: Session
+    /// The project tempo row, where Settings opens from the header's tempo and key.
+    static let projectAnchor = "settings.project"
     private func makeAssignment(){
         let section=session.section
         guard let drums=session.project.tracks.first(where:{$0.role == .drums}) else{return}
@@ -194,7 +208,7 @@ struct SettingsView: View {
         session.edit{$0.assignment=task}
         session.showToast("Assignment saved")
     }
-    var body: some View {NavigationStack{Form{
+    var body: some View {NavigationStack{ScrollViewReader{proxy in Form{
         Section("App preferences"){
             Picker("Theme",selection:$appearance){Text("System").tag(0);Text("Light").tag(1);Text("Dark").tag(2)}.pickerStyle(.menu).accessibilityIdentifier("settings.theme")
             Picker("Interface",selection:$featureLevel){ForEach(FeatureLevel.allCases,id:\.self){level in Text(LocalizedStringKey(level.title)).tag(level.rawValue)}}
@@ -204,10 +218,14 @@ struct SettingsView: View {
             Button{if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}}label:{Label("Language and permissions",systemImage:"arrow.up.forward.app")}.accessibilityIdentifier("settings.system")
             Text("Change this app’s language and permissions in iOS Settings. Available options depend on your device.").font(.caption).foregroundStyle(.secondary)
         }
-        Section("Project tempo"){Stepper(value:Binding(get:{session.project.bpm},set:{v in session.edit{$0.bpm=v}}),in:40...240,step:1){Text("\(Int(session.project.bpm)) BPM").monospacedDigit()}.disabled(session.recording || session.armed);TapTempoRow(session:session)}
+        // 56 · How the AI composer reaches Claude: own key or the La Grilla server, model, consent.
+        ClaudeSettingsSection()
+        Section("Project tempo"){Stepper(value:Binding(get:{session.project.bpm},set:{v in session.edit{$0.bpm=v}}),in:40...240,step:1){Text("\(Int(session.project.bpm)) BPM").monospacedDigit()}.disabled(session.recording || session.armed).accessibilityIdentifier("settings.tempo").id(Self.projectAnchor);TapTempoRow(session:session)}
         Section("Project key"){
             Picker("Root",selection:Binding(get:{session.project.keyRoot},set:{v in session.edit{$0.keyRoot=v}})){ForEach(0..<12,id:\.self){i in Text(MusicalNotation.pitchClassName(i,keyRoot:session.project.keyRoot,minor:session.project.minor,spelling:PitchSpelling(rawValue:spellingValue) ?? .automatic)).tag(i).accessibilityIdentifier("settings.key-option.\(i)")}}.pickerStyle(.navigationLink).accessibilityIdentifier("settings.key-root")
             Toggle("Minor",isOn:Binding(get:{session.project.minor},set:{v in session.edit{$0.minor=v}})).accessibilityIdentifier("settings.key-minor")
+            // 57: a scale or handpan tuning the whole app follows.
+            Button{session.sheet = .scalePicker}label:{LabeledContent("Scale or handpan",value:session.project.scale == nil ? NSLocalizedString("None",comment:"Scale"):session.project.scaleName)}.accessibilityIdentifier("settings.scale")
             Text("Changing the key updates suggestions. Existing notes stay as written.").font(.caption).foregroundStyle(.secondary)
             NavigationLink{TransposeEditor(session:session)}label:{Label("Transpose arrangement",systemImage:"arrow.up.arrow.down")}.accessibilityIdentifier("settings.transpose")
                 .disabled(session.recording || session.armed || session.performance.contextActive)
@@ -222,14 +240,17 @@ struct SettingsView: View {
             Text("Names and degrees change the display, not the sound. Auto keeps the chord spelling you entered and otherwise follows the key. Minor degrees use the natural minor scale.").font(.caption).foregroundStyle(.secondary)
         }
         Section("Transport"){Toggle("Loop",isOn:Binding(get:{session.loop},set:{session.setLoop(enabled:$0)}));Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0)})){ForEach(session.loopLengthOptions,id:\.self){n in Text("\(n) bars").tag(n)}}}
+        // 60 · Voice 2.0 (group G): Settings › Voice, in simple and full mode.
+        Section{NavigationLink{VoiceSettingsView(session:session)}label:{Label{Text("Voice",tableName:"Voice")}icon:{Image(systemName:"waveform")}}.accessibilityIdentifier("settings.voice")}
         // U60: simple mode keeps MIDI, timing and backup behind "Show more".
+        // 60: the latency lab is in simple mode too; the tap calibration moved inside it (design §10).
+        Section("Timing"){LatencyLabSettingsRow(session:session)}
         if advanced{
             Section("MIDI"){Button("MIDI devices"){session.sheet = .midiDevices}.accessibilityIdentifier("settings.midi")}
-            Section("Timing"){LatencyCalibrationRow(session:session)}
         }else{
             Section{
                 Button{withAnimation(Luz.Motion.morph){showMore=true}}label:{Label("Show more",systemImage:"ellipsis.circle")}.accessibilityIdentifier("settings.show-more")
-            }footer:{Text("Simple mode hides MIDI devices, timing, backup and mixer inserts. Your songs keep everything.")}
+            }footer:{Text(LatencyCopy.text("Simple mode hides MIDI devices, backup and mixer inserts. Your songs keep everything."))}
         }
         Section("Metronome"){MetronomeSettingsRows(audio:session.audio);Toggle("Visual metronome",isOn:$visualMetronome).accessibilityIdentifier("settings.visual-metronome")}
         Section("Comfort"){
@@ -248,14 +269,19 @@ struct SettingsView: View {
             Toggle("High-contrast grid",isOn:$gridContrast).accessibilityIdentifier("settings.grid-contrast")
             Button("Show gesture tips again"){UserDefaults.standard.removeObject(forKey:CoachTip.storageKey);session.showToast("Tips will show again")}.accessibilityIdentifier("settings.tips-reset")
         }
+        soundForNewSongs
         audioSettings
+        if PluginUI.visible{PluginSettingsToggle()}   // 61 · U: "Keep plugin sound in songs" (design §7)
         if advanced{backupSection}
         // U62: how much room songs and temporary files take, and clearing the temporary ones.
-        Section("Storage"){
+        Section{
             LabeledContent("Songs and versions",value:ByteCountFormatter.string(fromByteCount:StorageUsage.bytes(of:session.store.root),countStyle:.file))
             LabeledContent("Temporary files",value:ByteCountFormatter.string(fromByteCount:temporaryBytes,countStyle:.file))
             Button("Clear temporary files"){clearTemporary()}.accessibilityIdentifier("settings.clear-temporary").disabled(session.exportInProgress)
-        }
+            // 59: sound packs, the built-in sounds and the instrument cache (group D).
+            LibraryStorageRows(session:session)
+            StemStorageRows() // 61 · T: the separation model, the songs' stems and the "ready" notice
+        }header:{Text("Storage")}footer:{Text("You can remove packs and download them again. Songs don't change; they play light versions.")}
         Section("This project"){
             Button{session.sheet = .history}label:{Label("Edit history",systemImage:"clock.arrow.circlepath")}.accessibilityIdentifier("settings.history")
             Button{session.sheet = .versions}label:{Label("Song versions",systemImage:"bookmark")}.accessibilityIdentifier("settings.versions")
@@ -283,6 +309,10 @@ struct SettingsView: View {
             }label:{Label("Suggest a song name",systemImage:"textformat.alt")}.accessibilityIdentifier("settings.names")
             Text("Hear and return to any recent edit, keep named versions of the song, or bring back deleted tracks, takes and clips.").font(.caption).foregroundStyle(.secondary)
         }
+        // 61 · J: the name the room shows (design §7), with the room's privacy line.
+        SwiftUI.Section{
+            TextField(RoomCopy.text("Musician"),text:Binding(get:{session.room.displayName},set:{value in session.room.displayName=String(value.prefix(40))})).accessibilityIdentifier("settings.room.name")
+        }header:{Text(verbatim:RoomCopy.text("Name in rooms"))}footer:{Text(verbatim:RoomCopy.text("Only this room: devices connect directly, with no internet or accounts. Only participants get the notes, edits and sounds. The connection is encrypted with a key from the code."))}
         Section("About La Grilla"){
             Button("Getting started"){session.sheet = .gettingStarted}.accessibilityIdentifier("settings.help")
             // U11: the demo song and the five-step tour, again.
@@ -292,10 +322,23 @@ struct SettingsView: View {
             LabeledContent("Launch time",value:String(format:NSLocalizedString("%lld ms",comment:"Launch time"),Int64(session.launchMilliseconds))).accessibilityIdentifier("settings.launch-time")
             Link("Privacy policy",destination:URL(string:"https://github.com/alexgazin/la-grilla/blob/main/docs/privacy/"+(Locale.current.language.languageCode?.identifier=="ru" ? "ru":"en")+".md")!)
             Link("Support",destination:URL(string:"https://github.com/alexgazin/la-grilla/issues")!)
+            // 59: credit lines the recordings ask for (jRhodes3d), group D.
+            LibraryCreditRows()
             Text("Projects and recordings stay on your iPhone. Portable project exports include their original voice recordings.").font(.caption).foregroundStyle(.secondary)
         }
 
-    }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}
+    }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}
+        // 60: "Check latency" (route alert) and Jam's route badge open Settings on the latency lab.
+        .modifier(LatencyLabEntry(session:session,open:$latencyLabOpen))
+        // 58-LG QA: opened from the header's tempo and key, Settings starts at the project's tempo
+        // (two screens down, under the app preferences and Claude), not at the theme.
+        .onAppear{
+            guard session.settingsOpensAtProject else{return}
+            session.settingsOpensAtProject=false
+            // After the Form's first layout, or the lazy rows below are not there to scroll to.
+            Task{@MainActor in proxy.scrollTo(Self.projectAnchor,anchor:.top)}
+        }
+    }}
         // A presented Form owns its appearance boundary. Apply the observed
         // preference here as well as to the window so live changes update the
         // current sheet, rather than only its presenter or the next opening.
@@ -314,9 +357,23 @@ struct SettingsView: View {
             if case .success(let url)=result{do{let count=try SettingsTransfer.importFile(url);session.showToast(String(format:NSLocalizedString("%lld settings imported",comment:"Settings transfer"),count))}catch{session.message="This file is not a La Grilla settings file."}}
         }
     }
+    /// 58 · New songs start with the studio mix, the feel (or their genre's) and touch strength on
+    /// the handpan map. The last row opens this song's studio mix sheet.
+    private var soundForNewSongs:some View {
+        Section{
+            Toggle("Studio mix",isOn:$newStudioMix).accessibilityIdentifier("settings.sound.studio-mix")
+            Picker("Feel",selection:$newFeel){
+                ForEach(FeelLevel.allCases){level in Text(LocalizedStringKey(level.titleKey)).tag(level.rawValue)}
+            }.pickerStyle(.menu).accessibilityIdentifier("settings.sound.feel")
+            Toggle("Touch strength",isOn:$newTouchStrength).accessibilityIdentifier("settings.sound.touch")
+            Button{session.openStudioMix()}label:{Label("Studio mix for this song…",systemImage:"music.note.house")}.accessibilityIdentifier("settings.sound.this-song")
+        }header:{Text("Sound for new songs")}footer:{Text("Older songs keep their sound: turn the new options on in their Mixer and Backing.")}
+    }
     private var audioSettings:some View {
         Section("Audio"){
             LabeledContent("Sample rate",value:"\(Int(session.audio.sampleRate)) Hz")
+            // 60: the same switch as the latency lab's (design §10).
+            LowLatencySettingsToggle()
             Text("Wireless headphones add latency. For live pads, use the speaker or wired audio.").font(.caption).foregroundStyle(.secondary)
             if !session.audio.failureReport.isEmpty {
                 ShareLink(item:audioDiagnosticReport){
@@ -719,8 +776,12 @@ private struct MetronomeSettingsRows: View {
     }
 }
 
-private struct LatencyCalibrationRow: View {
+/// I01/I02 · Tap on every click: the first calibration, kept in the latency lab as "Tap it in by
+/// hand" (60). The lab passes `onSave`/`onReset` so its saved list knows the value was tapped in.
+struct LatencyCalibrationRow: View {
     @Bindable var session: Session
+    var onSave: ((RouteLatencyCalibration) -> Void)? = nil
+    var onReset: (() -> Void)? = nil
     @State private var running = false
     @State private var offsets: [Double] = []
     private var estimate: RouteLatencyCalibration? { RouteLatencyCalibration.estimate(offsets) }
@@ -737,13 +798,14 @@ private struct LatencyCalibrationRow: View {
                 Text(String(format: NSLocalizedString("%d taps", comment: "Latency calibration"), offsets.count)).font(.caption.monospacedDigit())
                 if let estimate {
                     Button(String(format: NSLocalizedString("Save %.0f ms for this output", comment: "Latency calibration"), estimate.medianMilliseconds)) {
-                        session.saveRouteLatency(estimate.medianMilliseconds); stop()
+                        if let onSave { onSave(estimate) } else { session.saveRouteLatency(estimate.medianMilliseconds) }
+                        stop()
                     }.frame(minHeight: 44).accessibilityIdentifier("settings.latency.save")
                 }
                 Button("Stop") { stop() }.frame(minHeight: 44)
             } else {
                 Button("Calibrate recording timing") { start() }.frame(minHeight: 44).accessibilityIdentifier("settings.latency.start")
-                if session.routeLatency[session.currentRouteKey] != nil { Button("Reset for this output") { session.saveRouteLatency(nil) }.frame(minHeight: 44) }
+                if session.routeLatency[session.currentRouteKey] != nil { Button("Reset for this output") { if let onReset { onReset() } else { session.saveRouteLatency(nil) } }.frame(minHeight: 44) }
             }
             Text("Tap 8 or more clicks. Useful for Bluetooth headphones; the live sound is unchanged.").font(.caption).foregroundStyle(.secondary)
         }

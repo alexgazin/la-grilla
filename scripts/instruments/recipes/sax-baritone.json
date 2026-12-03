@@ -1,0 +1,74 @@
+{
+ "id": "sax-baritone",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Baritone sax",
+  "ru": "Баритон-саксофон"
+ },
+ "tags": {
+  "en": [
+   "sax",
+   "saxophone",
+   "baritone",
+   "bari",
+   "low"
+  ],
+  "ru": [
+   "деревянные",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 67,
+ "range": [
+  36,
+  69
+ ],
+ "comfortable": [
+  36,
+  67
+ ],
+ "roles": [
+  "melody",
+  "bass"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "baritone-sax",
+ "pack": "P09",
+ "parse": {
+  "type": "folder",
+  "collection": "karoryfer-bear-sax",
+  "root": "Samples",
+  "include": "\\.wav$",
+  "pattern": "^(?P<note>[a-g]b?-?\\d)_looped_(?P<layer>p|f)\\.wav",
+  "layers": {
+   "p": 0,
+   "f": 1
+  },
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 2.0
+ },
+ "level": {
+  "pitch": 48
+ },
+ "xfadeMs": 150,
+ "minLoop": 0.6,
+ "attack": 0.25
+}

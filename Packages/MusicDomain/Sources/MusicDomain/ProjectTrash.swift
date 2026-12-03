@@ -3,7 +3,12 @@ import Foundation
 /// U8 · Something deleted from a song (a track, a drum take, a clip) kept inside the
 /// project for 30 days, so it can come back after a relaunch, when Undo is gone.
 public struct DeletedItem: Codable, Equatable, Identifiable, Sendable {
-    public enum Kind: String, Codable, Sendable { case track, take, clip }
+    public enum Kind: String, Codable, Sendable {
+        case track, take, clip
+        /// 60: a recorded audio track with its chain, comps and the records of its takes. A song with
+        /// one in its trash is schema 17, so an older app never meets this kind.
+        case audioTrack
+    }
     public var id: UUID = UUID()
     public var kind: Kind
     public var deletedAt: Date
@@ -22,15 +27,24 @@ public struct DeletedItem: Codable, Equatable, Identifiable, Sendable {
     public var hits: [DrumEvent]?
     /// .clip: the clip itself.
     public var clip: Clip?
+    /// 60 · .audioTrack: the track as it was (clips, chain, sends, tune, comps, harmonies, double),
+    /// the records of the recordings only it used and their sung notes. The files stay in the
+    /// project's package while the item is in the trash (`ProjectTrash.referencedAssets`).
+    public var audioTrack: AudioTrack?
+    public var audioAssets: [AudioAssetRecord]?
+    public var voiceTakes: [VoiceTakeData]?
 }
 
 public enum ProjectTrashError: Error, LocalizedError, Equatable {
     case missing, noRoom, trackLimit
+    /// 60: restoring an audio track would pass the song's audio track or recording limit.
+    case audioLimit
     public var errorDescription: String? {
         let key = switch self {
         case .missing: "The place this came from no longer exists."
         case .noRoom: "Something else now plays in that spot. Clear it first, then restore."
         case .trackLimit: "This song already has 8 tracks. Delete one to restore this track."
+        case .audioLimit: "The song has as many recordings as it can keep. Delete takes you do not use."
         }
         return NSLocalizedString(key, comment: "Recently deleted")
     }
@@ -81,8 +95,40 @@ public enum ProjectTrash {
         push(DeletedItem(kind: .clip, deletedAt: now, name: project.tracks[trackIndex].displayName, patterns: patterns, trackID: trackID, clip: clip), into: &project)
     }
 
+    /// 60 · Moves an audio track to the trash with everything it plays: its 60 fields pass through
+    /// unchanged, and the records (and sung notes) of the recordings no other part of the song uses
+    /// leave the song with it, so the song's limits and exports no longer count them. Their files stay
+    /// in the package until the item expires or is removed (`referencedAssets`).
+    public static func deleteAudioTrack(_ id: UUID, in project: inout Project, now: Date = Date()) throws {
+        guard let index = project.audioTracks?.firstIndex(where: { $0.id == id }) else { throw MusicError.invalidProject }
+        let track = project.audioTracks![index]
+        let before = project.audioAssets ?? [], notes = project.voiceTakes ?? []
+        AudioTrackEditing.removeTrack(id, from: &project)
+        let kept = Set((project.audioAssets ?? []).map(\.id))
+        let gone = before.filter { !kept.contains($0.id) }, goneIDs = Set(gone.map(\.id))
+        let goneNotes = notes.filter { goneIDs.contains($0.assetID) }
+        push(DeletedItem(kind: .audioTrack, deletedAt: now, name: track.name, trackIndex: index, trackID: id, audioTrack: track,
+                         audioAssets: gone.isEmpty ? nil : gone, voiceTakes: goneNotes.isEmpty ? nil : goneNotes), into: &project)
+        AudioTrackEditing.normalize(&project)
+    }
+
+    /// 60 · Recordings the trash still holds (audio tracks deleted less than 30 days ago): the app
+    /// keeps their files when it cleans up takes nothing uses.
+    public static func referencedAssets(in project: Project) -> Set<UUID> {
+        var ids = Set<UUID>()
+        for item in project.recentlyDeleted ?? [] {
+            ids.formUnion((item.audioAssets ?? []).map(\.id))
+            guard let track = item.audioTrack else { continue }
+            ids.formUnion(track.clips.map(\.assetID))
+            for group in track.takeGroups ?? [] { ids.formUnion(group.takes.map(\.assetID)) }
+        }
+        return ids
+    }
+
     /// Adds an item, then drops the oldest ones beyond the item and size limits.
     static func push(_ item: DeletedItem, into project: inout Project) {
+        let audio2 = project.usesAudio2
+        defer { if project.usesAudio2 != audio2 { AudioTrackEditing.normalize(&project) } }
         // Expired items leave with the next deletion; nothing is purged silently on open.
         var list = (project.recentlyDeleted ?? []).filter { item.deletedAt.timeIntervalSince($0.deletedAt) < Double(retentionDays) * 86_400 } + [item]
         list.sort { $0.deletedAt < $1.deletedAt }
@@ -103,7 +149,10 @@ public enum ProjectTrash {
         case .track: try restoreTrack(item, in: &candidate)
         case .take: try restoreTake(item, in: &candidate)
         case .clip: try restoreClip(item, in: &candidate)
+        case .audioTrack: try restoreAudioTrack(item, in: &candidate)
         }
+        // 60: an audio track (back in the song, or gone from the trash) can change the schema.
+        if candidate.usesAudio2 != project.usesAudio2 || item.kind == .audioTrack { AudioTrackEditing.normalize(&candidate) }
         try candidate.validate()
         project = candidate
     }
@@ -128,6 +177,36 @@ public enum ProjectTrash {
         addMissingPatterns(item.patterns, to: &project)
         if track.role != .bass { track.clips = fitting(track.clips, length: project.length) }
         project.tracks.insert(track, at: min(max(2, item.trackIndex ?? project.tracks.count), project.tracks.count))
+    }
+
+    /// 60 · The audio track comes back where it was, with its recordings' records and sung notes;
+    /// clips and comps past the song's end now are dropped.
+    private static func restoreAudioTrack(_ item: DeletedItem, in project: inout Project) throws {
+        guard var track = item.audioTrack else { throw ProjectTrashError.missing }
+        var tracks = project.audioTracks ?? []
+        guard tracks.count < AudioTrackEditing.maximumTracks else { throw ProjectTrashError.trackLimit }
+        guard !tracks.contains(where: { $0.id == track.id }) else { throw ProjectTrashError.noRoom }
+        var assets = project.audioAssets ?? []
+        let present = Set(assets.map(\.id))
+        assets += (item.audioAssets ?? []).filter { !present.contains($0.id) }
+        guard assets.count <= AudioTrackEditing.maximumTakes else { throw ProjectTrashError.audioLimit }
+        let known = Set(assets.map(\.id))
+        track.clips = track.clips.filter { $0.start < project.length && known.contains($0.assetID) }
+        track.takeGroups = track.takeGroups.map { groups in groups.filter { $0.end <= project.length && $0.takes.allSatisfy { known.contains($0.assetID) } } }
+        if track.takeGroups?.isEmpty == true { track.takeGroups = nil }
+        if let take = track.double?.take, !(track.takeGroups ?? []).contains(where: { $0.take(take) != nil }) { track.double = nil }
+        track.harmonies = track.harmonies.map { lines in lines.map { line in
+            var kept = line
+            kept.notes = line.notes.filter { $0.tick + $0.duration <= project.length }
+            return kept
+        } }
+        tracks.insert(track, at: min(max(0, item.trackIndex ?? tracks.count), tracks.count))
+        project.audioTracks = tracks
+        project.audioAssets = assets.isEmpty ? nil : assets
+        let sung = Set((project.voiceTakes ?? []).map(\.assetID))
+        let restoredNotes = (item.voiceTakes ?? []).filter { !sung.contains($0.assetID) && known.contains($0.assetID) }
+        if !restoredNotes.isEmpty { project.voiceTakes = (project.voiceTakes ?? []) + restoredNotes }
+        AudioTrackEditing.removeUnusedTakes(&project)
     }
 
     private static func restoreTake(_ item: DeletedItem, in project: inout Project) throws {
@@ -161,6 +240,9 @@ public enum ProjectTrash {
     /// Removes items older than the retention period; returns how many went.
     @discardableResult public static func purge(_ project: inout Project, now: Date = Date()) -> Int {
         guard let list = project.recentlyDeleted else { return 0 }
+        // 60: an expired audio track can take the song back from schema 17.
+        let audio2 = project.usesAudio2
+        defer { if project.usesAudio2 != audio2 { AudioTrackEditing.normalize(&project) } }
         let kept = list.filter { now.timeIntervalSince($0.deletedAt) < Double(retentionDays) * 86_400 }
         project.recentlyDeleted = kept.isEmpty ? nil : kept
         return list.count - kept.count

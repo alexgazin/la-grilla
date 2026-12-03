@@ -1,0 +1,49 @@
+/* 60 · Loops: the loop browser and inserting loops (BUILD60_DESIGN §8).
+   Group R owns the table.
+   Keys are the English text, as in Localizable.strings (frozen in 60). The design's sample numbers, names, prices and
+   model names are %@: the app formats them (design §14). Counted strings keep %@ until their group adds plural rules. */
+
+/* §8 Loops */
+"Loops…" = "Loops…";
+"Loops with this instrument · %@ ›" = "Loops with this instrument · %@ ›";
+"Instrument: %@ ›" = "Instrument: %@ ›";
+"Start from a loop" = "Start from a loop";
+"Loops" = "Loops";
+"Search: lo-fi piano, 808, funk bass…" = "Search: lo-fi piano, 808, funk bass…";
+"Fit the song: %@ · %@ BPM" = "Fit the song: %@ · %@ BPM";
+"Loops move to the key and tempo on their own." = "Loops move to the key and tempo on their own.";
+"All" = "All";
+"Beat" = "Beat";
+"Bass" = "Bass";
+"Chords" = "Chords";
+"Melody" = "Melody";
+"Close to the song (%@)" = "Close to the song (%@)";
+"Any" = "Any";
+"Slow — under %@" = "Slow — under %@";
+"Mid — %@–%@" = "Mid — %@–%@";
+"Fast — %@ and up" = "Fast — %@ and up";
+"%@ bars · %@ · %@ → %@ BPM" = "%@ bars · %@ · %@ → %@ BPM";
+"Notes stay editable" = "Notes stay editable";
+"With the song" = "With the song";
+"Drop at bar %@" = "Drop at bar %@";
+"At bar %@" = "At bar %@";
+"At the start of %@" = "At the start of %@";
+"On a new track" = "On a new track";
+"The loop's chords differ from yours in bars %@–%@." = "The loop's chords differ from yours in bars %@–%@.";
+"Fit to your chords" = "Fit to your chords";
+"Take the loop's chords too: %@" = "Take the loop's chords too: %@";
+"The loop landed in bars %@–%@ on the %@ track. One Undo removes it." = "The loop landed in bars %@–%@ on the %@ track. One Undo removes it.";
+"The loop is %@ bars and %@ are left in the part, so %@ bars land." = "The loop is %@ bars and %@ are left in the part, so %@ bars land.";
+"Gathering loops…" = "Gathering loops…";
+"Nothing found" = "Nothing found";
+"Try another word or turn off Fit the song." = "Try another word or turn off Fit the song.";
+"Clear filters" = "Clear filters";
+"This loop didn't open" = "This loop didn't open";
+
+/* Group R: counted bars (Loops.stringsdict), the row's buttons and drop errors */
+"%@ · %@ · %@ → %@ BPM" = "%@ · %@ · %@ → %@ BPM";
+"The loop is %@ and %@ are left in the part, so %@ land." = "The loop is %@ and %@ are left in the part, so %@ land.";
+"Listen" = "Listen";
+"Drop the loop" = "Drop the loop";
+"The song already has eight tracks. Drop the loop on a track you have, or delete a track." = "The song already has eight tracks. Drop the loop on a track you have, or delete a track.";
+"This track is locked. Unlock it to drop a loop on it." = "This track is locked. Unlock it to drop a loop on it.";

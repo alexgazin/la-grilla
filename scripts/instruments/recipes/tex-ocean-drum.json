@@ -1,0 +1,62 @@
+{
+ "id": "tex-ocean-drum",
+ "kind": "texture",
+ "family": "texture",
+ "tier": "percussion",
+ "names": {
+  "en": "Ocean drum",
+  "ru": "Океан-драм"
+ },
+ "tags": {
+  "en": [
+   "ocean drum",
+   "waves",
+   "sea",
+   "texture"
+  ],
+  "ru": [
+   "океан-драм",
+   "волны",
+   "море",
+   "текстура"
+  ]
+ },
+ "genres": [
+  "world",
+  "lofi",
+  "pop"
+ ],
+ "range": [
+  60,
+  66
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.8
+ },
+ "fallback": "ambientPad",
+ "pack": "P19",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Membranophones/Other Membranophones/Ocean Drum",
+  "include": "\\.wav$",
+  "pattern": "OceanDrum_Sus_(?P<rr>\\d)_Mid",
+  "sequentialFrom": 60,
+  "pitched": false
+ },
+ "core": {
+  "step": 2,
+  "layers": 1,
+  "seconds": 3.0
+ },
+ "noTrim": false,
+ "autoTune": false
+}

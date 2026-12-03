@@ -294,7 +294,10 @@ public enum SectionEditing {
             candidate.tracks[track].clips=output
         }
         for i in candidate.sections.indices where candidate.sections[i].start>=insertion {candidate.sections[i].start+=section.length}
-        candidate.sections.insert(Section(name:name,start:insertion,length:section.length),at:index+1)
+        var copy=Section(name:name,start:insertion,length:section.length)
+        // 56: a copy keeps the part's colour, key shift and backing.
+        copy.color=section.color;copy.transpose=section.transpose;copy.backing=section.backing;copy.filterSweep=section.filterSweep
+        candidate.sections.insert(copy,at:index+1)
         try ClipEditing.finish(&candidate);project=candidate
     }
     public static func delete(_ sectionID: UUID, in project: inout Project) throws {

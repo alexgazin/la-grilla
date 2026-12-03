@@ -1,5 +1,40 @@
 # Physical release acceptance record
 
+## Build 61 on a physical iPhone · mastering 2.0, MIDI matrix, old-iPhone profiling, permissions (group M)
+
+Software under test: mastering 2.0 (Mixer › master menu › Mastering…; Export's master line), the kernel's master stage (`Master2.cpp`: 3-band glue, character, width with mono bass, the C++ true-peak ceiling, `lg_master2_meter`), the measurement (`MasteringAnalysis.swift`: two offline renders, then the stage alone per target). On Linux: `Tests/master2_test.cpp` (crossover flat within 0.023 dB; 12 target runs within 0.27 LU; true peak −1.40 dBTP by the meter, at most −1.03 dBTP by an 8× reference; letting go and "A" equal the classic master bit for bit; 0 allocations) and `Mastering2Tests`, `TruePeakParityTests` (the C++ ceiling equals the Swift export stage sample for sample). Every cell is **Pending** until an identified device session is recorded.
+
+| Check | Evidence to collect | Status |
+| --- | --- | --- |
+| Each target on three real songs (a sparse ballad, a dense beat, a song with audio tracks) | Measure, Apply, export WAV; the exported file measured by an external BS.1770-4 meter: within ±0.5 LU of −14 / −16 / −9 / −16 LUFS (or the "too loud" advice shown), true peak ≤ −1.0 dBTP | Pending |
+| Live equals export | Record the iPhone's output (wired, or the screen recording's internal audio) while the mastered song plays; null it against the export after aligning: residual ≤ −60 dB outside the first 20 ms | Pending |
+| A/B at equal loudness | "A · Before" and "B · After" switch without a click (30 ms); with "Compare at equal loudness" the louder side comes down by the shown amount (external meter on the output within 0.5 LU); "Listen in mono" sums both | Pending |
+| Apply, Undo, letting go while playing | Apply and one Undo while the song plays: no click or dropout when the stage engages or lets go (20 ms); the master fader still moves the level and the peak stays ≤ −1 dBTP after it | Pending |
+| Meters | Song loudness, loudest moment, range and width update at 30 Hz while listening, from the measurement otherwise; VoiceOver reads each meter as one element with words | Pending |
+| CPU on an iPhone 11 or SE 2 | Dense song (8 tracks, studio mix) with mastering for 10 minutes at a 256-frame buffer: 0 overloads; render callback p99 ≤ 60 % of the buffer with mastering on (see docs/release/PERFORMANCE_PLAN.md) | Pending |
+| MIDI device matrix | docs/MIDI_QA.md, build 61 matrix: USB, BLE, MPE, MIDI out, plug-in tracks, room rows filled in with evidence files | Pending |
+| Profiling plan on the iPhone 11 / SE 2 and an A15+ iPhone | Every scenario of docs/release/PERFORMANCE_PLAN.md recorded with `scripts/device/profile.sh` and its budget verdict | Pending |
+| Permissions only when needed | Fresh install: launch, the first screen, What's New and the studio show no system prompt (`Build61WelcomeUITests.testNoPermissionPrompts` on the simulator); the microphone is asked on the first Record, the local network after "Continue" on the room's explainer, notifications on the first "Minimize" of a separation, each with its explanation | Pending |
+
+## Build 60 on a physical iPhone · latency lab, low-latency mode, Bluetooth, MIDI devices
+
+Software under test (group L): the latency lab (Settings › Timing › Latency check; the route alert's "Check latency"; Jam's route badge), its GCC-PHAT analysis (`Tests/latency_lab_test.cpp` on Linux: ±0.1 ms clean, ±0.5 ms with noise or a room, 0.0015 ms spread over 16 repeats), the per-route calibration it writes (`studio.routeLatency`), the touch → sound test, the verify step and the low-latency mode (64 frames on iPhone 13 and newer, 128 on the iPhone 11 family and SE 2, fallback when blocks run over budget). The probe and its host-time stamps come from the kernel (group K, `lg_latency_probe`); before that lands the lab can only show "The check was interrupted". Every cell is **Pending** until an identified device session is recorded.
+
+**Reference.** For each route, compare the lab with an external measurement of the same round trip: a loopback cable (wired or USB) or an external microphone recording the speaker and an independent click, analysed with `scripts/device/pad_latency.py`. Record model, iOS, route, sample rate, the I/O buffer the lab reports and the low-latency mode's state.
+
+| Check | Evidence to collect | Status |
+| --- | --- | --- |
+| Loopback, iPhone speaker, phone on a table | 5 measurements: values, spread, "iOS says" difference; external reference; accepted within 1 ms of the reference | Pending |
+| Loopback, wired headphones (earbud on the mic) and USB interface (output looped to input) | Same as speaker, per route; the saved list shows one value per output | Pending |
+| Bluetooth headphones | The lab shows the Bluetooth explanation, Measure is disabled, "Tap it in by hand" still works; the route alert says "Check latency" and opens the lab | Pending |
+| Noisy room, covered mic, a call during the check, microphone denied | "Noisy", "silent", "interrupted" and "microphone" notices; nothing is saved | Pending |
+| Recording after calibration | Verify passes (within ±5 ms); a real take against the metronome lands within ±5 ms of the beat on each route | Pending |
+| Touch → sound in the lab against `pad_latency.py --single-mic` | 3 × 16 taps: lab median/p95 within 2 ms of the external analysis; touch → engine from the kernel stamps | Pending |
+| Low-latency mode: actual buffer read back | iPhone 13 or newer (64 frames ≈ 1.3 ms), iPhone 11 and SE 2 (128 frames ≈ 2.7 ms): the lab's "Buffer" value, `ioBufferDuration` in the diagnostics | Pending |
+| Low-latency mode in Jam, Perform and while recording | Pad touch → sound with the mode off and on (lab touch test); no click or dropout when entering and leaving Jam; normal buffer elsewhere | Pending |
+| Fallback under load | 8 audio chains, 2 tuned lanes and harmonies on an iPhone 11 with the mode on: either no over-budget blocks, or the toast "The iPhone couldn't keep up…" and the switch off; playback continues | Pending |
+| MIDI devices (docs/MIDI_QA.md, build 60 plan) | USB keyboard, BLE controller, MPE controller rows filled in | Pending |
+
 ## Build 44 on a physical iPhone · pads, keys and note resize
 
 Software changes under test: one gain structure for the built-in keybed (live = recorded = WAV, `Tests/keyboard_level_test.cpp`), one attack per pad/step when recording over a sounding step (`SingleAttackRecordingTests`) and a resize readout that stays above or beside the finger (`NoteGesturePreviewTests`). No physical result exists yet; every cell below is **Pending** until an identified device session is recorded.
@@ -26,7 +61,7 @@ Use the [current IPA and installation steps](../../Builds/Testing/README.md). Re
 | Play a four-bar beat | Compare live hits on the phone speaker, wired or USB output, then Bluetooth headphones. Record touch and acoustic output together. Report median and 95th-percentile onset latency and timing scatter for each route. Repeat with quantization on and compare the recorded notes. | Awaiting physical iPhone |
 | Choose and edit a kit by ear | Compare Dusty and Coast on the same two bars. Trim the kick, adjust gain, correct clipping, apply and undo. Save the kit, load it in a second project and reopen the waveform. Note missed touches, level jumps and any clicks at the trimmed edges. | Awaiting musician session |
 | Reopen the project and finish elsewhere | Reopen the portable project on a second phone, audition the edited pad and export aligned stems. Open them together with MIDI in the musician’s usual DAW and record any manual tempo or marker setup. | MIDI verified in Ardour 8.12 and LMMS 1.2.2, and six aligned stems verified in Ardour. Transfer between two physical iPhones remains pending. |
-| Keep a session through an interruption | During playback and during dictation, disconnect and reconnect the audio route. Lock and unlock the phone, then return from an interruption. Check the project, transport, microphone and actual sound. | Awaiting physical iPhone |
+| Keep a session through an interruption | During playback and during a voice recording, disconnect and reconnect the audio route. Lock and unlock the phone, then return from an interruption. Check the project, transport, microphone and actual sound. | Awaiting physical iPhone |
 
 [Reference audio and Ardour import results](../../Media/Grooves/Producer43/README.md)
 
@@ -67,9 +102,9 @@ Record actual installed source, signed IPA hash, build, device and date. Export 
 | Reported observation | Acceptance status |
 | --- | --- |
 | Audio banner/alert shows `com.apple.coreaudio.avfaudio`, code `2003329396` (`what`); playback is unavailable. | Pending: repeat cold launch, Play and route recovery on installed candidate 23. |
-| Tapping Dictate reportedly terminates the app; no crash stack or exact installed build is recorded. | Pending: repeat authorization allowed/denied and capture on the actual phone. |
+| Tapping Dictate reportedly terminates the app; no crash stack or exact installed build is recorded. | Closed by removal: build 59 has no dictation and no Apple Speech. Microphone capture for voice to MIDI is covered by the next row. |
 | New screenshots show Mic and Speech permissions granted, but capture still reports `LiveInputError.unavailable`. | Pending: repeat authorized capture, record actual route/formats and retain sanitized audio diagnostics; permission alone does not establish usable input. |
-| Assistant reports unavailable Apple Intelligence; owner says it is enabled. The supplied settings page shows per-app Siri suggestions, not global model readiness. No real-model proposal is recorded. | Pending: record global Apple Intelligence/model readiness and selected request language, use Recheck, and verify local Commands separately. |
+| Build 59 replaced the system model with Claude. No real Claude answer on the owner's phone is recorded yet. | Pending: connect Claude in Settings › Claude, record an Assistant edit, a new-song request and a track description, and verify local Commands separately. |
 | New projects/tracks reportedly do not work. | Pending: distinguish empty content from audio failure; repeat create → add content → save → reopen → export. |
 
 These observations are defect reports, not completed hardware measurements or proof of a specific crash cause. Exact `main` 16 source `9dfec7e117ef768c28cdfe12f342baf466f55682` passed [43858734785](https://github.com/alexgazin/la-grilla/actions/runs/43858734785): all three jobs SUCCESS, 51 functional native PASS / 0 FAIL / 1 diagnostic SKIP. Earlier `01fb8b7` / `224e248` failures remain recorded in the [implementation log](../IMPLEMENTATION_LOG.md); neither an earlier failure nor this later Simulator pass determines the owner's phone result.
@@ -94,8 +129,8 @@ Copy this record per tested release candidate. Keep the source SHA, version/buil
 | Touch-to-sound measurement method, median/p95 and route latency | Pending |
 | MIDI timestamp/reference method, median/p95 and stuck-note checks | Pending |
 | Screen lock/background/remote Stop; unplug/call/Siri/media reset | Pending |
-| Microphone denied/revoked, local speech unavailable, count-in cancel | Pending |
-| Command Start/Stop/repeat, automatic end→late Stop, independent AI/dictation languages and real Recheck status | Pending |
+| Microphone denied/revoked, count-in cancel | Pending |
+| Typed commands only: no microphone or speech-recognition prompt from the Assistant or the action search (build 59) | Pending |
 | Save/kill/reopen, backup recovery and full-storage behavior | Pending |
 | VoiceOver / Dynamic Type / language / orientation | Pending |
 | MIDI/WAV/stem/project imports; source audio retained | Pending |
@@ -115,8 +150,8 @@ Run these cases on the identified installed 23 in the night theme, portrait and 
 | Piano roll at clip/start/end edges and different zoom levels; move a note; scroll/pinch; cancel a held edit by backgrounding or changing editing context | Bounds and snap remain predictable. Changing zoom, snap or editing context during a held edit cancels the draft without committing; a fresh gesture aligns to the grid at the new zoom and snap. Scrolling does not cause a phantom edit. An interrupted/stale edit leaves no committed partial change; returning permits a fresh gesture. Check a long note near the visible edge on the smallest tested display. | Pending |
 | Jam/Mixer → Sound: compare Classic/Warm/Bright with Preview, Cancel and Apply while the backing loop plays | The previews produce audibly distinct actual instruments/kits; Cancel restores the original sound and Apply keeps only the selected track's intended change. The backing loop remains musically continuous; retain any gap/dropout rather than accepting only a playing indicator. | Pending |
 | Sound after Apply: one Undo/Redo, save/kill/reopen, portable export/import and audio export | The correct kit/preset returns after Undo/Redo and reopen; the loaded project and audio export use that sound. Capture before/after preset values and a short audible reference. | Pending |
-| Command dictation: explicit Start→Stop; repeat; Start→automatic end→late Stop, then a new explicit Start | Each explicit Start begins only one capture. Stop ends or cancels its current request; a late Stop after automatic completion never restarts capture. A new capture requires the separate Start action. Record real permissions, recording/requesting/finalizing state, mic indicator, route/output continuity and any unintended restart on the identified phone. | Pending |
-| Assistant: choose AI request and dictation languages independently; Recheck actual device/model/selected-locale capability, then review a typed local command | Language choices remain independent; input and project music stay unchanged until Apply. Recheck shows the real availability reason and matching guidance, including available when supported. Unsupported selected language is distinguished from global model unavailability; local Commands remain usable. Record actual locale/status and Apply/one Undo separately from real model generation. | Pending |
+| Assistant and action search after a fresh install (build 59: no dictation) | No microphone button and no microphone or speech-recognition prompt; a typed command reviews, applies and undoes once. The microphone indicator stays off until a voice recording or the tuner starts. | Pending |
+| Assistant: switch the examples language, then review a typed local command | Input and project music stay unchanged until Apply; local Commands remain usable. Record Apply/one Undo separately from real Claude answers. | Pending |
 | Perform: start playback with Tilt control off; choose Filter, enable while holding comfortably, use Set neutral, tilt gently and disable | Explicit opt-in only; enabling/calibrating holds the current filter at neutral, with a visible live-input response and bounded smooth changes. Disable stops sensor control; manual filter adjustment/reset takes control without motion fighting it. Observe clipping/dropouts and unintended parameter jumps. | Pending |
 | Perform → Volume: record the actual master dB, switch target, explicitly enable, tilt, Set neutral and adjust the master manually | Changing target stops tilt and requires re-enabling. Volume starts from the current master, recalibration retains its current value, and gentle tilt stays bounded. Manual master/MIDI adjustment takes over; phone system-volume buttons remain independent. Test initially at a comfortable listening level and record actual dB values. | Pending |
 | Both tilt targets: Stop, replay, Done/dismiss, background/lock, interruption and portrait↔landscape rotation; return to Perform | Tilt becomes inactive, does not wake audio or change a parameter after leaving, and never resumes automatically. Rotation requires explicit enabling and a new neutral position. Recheck Filter and Volume after returning; retain sensor/parameter traces where available. | Pending |
@@ -124,17 +159,19 @@ Run these cases on the identified installed 23 in the night theme, portrait and 
 
 These cases supplement the existing 30-minute P1/P2/P3, voice/model, USB/BLE MIDI and two-DAW gates below; they do not replace them. Use the [blank device receipt](newdevice-receipt-template.json) with evidence IDs and SHA-256 files; all current hardware outcomes remain Pending.
 
-## Minimum iOS 18 startup and compatibility
+## Minimum iOS 26 startup and compatibility
+
+Since build 58 the oldest supported system is iOS 26.0 (it was iOS 18 up to build 57).
 
 | Required evidence | Recorded result |
 | --- | --- |
-| Oldest supported available iPhone, exact iOS 18 build, installed signed candidate/version/source and installation method | Pending |
+| Oldest supported available iPhone, exact iOS 26 build, installed signed candidate/version/source and installation method | Pending |
 | Cold launch, relaunch after kill and opening a schema 7 project; console/crash/launch trace | Pending |
-| Demo Play/Jam/Mixer/clip editing/save/export and local Commands without Foundation Models | Pending |
-| Actual on-device AI unavailable message on iOS 18; no dyld missing-framework/symbol crash | Pending |
-| Current iOS 26 eligible iPhone comparison; matching submitted source and build | Pending |
+| Demo Play/Jam/Mixer/clip editing/save/export and local Commands without Claude | Pending |
+| "Connect Claude" card without a key on iOS 26; no dyld missing-framework/symbol crash | Pending |
+| Newest available iOS iPhone comparison; matching submitted source and build | Pending |
 
-The arm64 weak-link audit is static evidence only. Record an actual installed launch on iOS 18; do not copy the unsigned archive audit into these fields. Keep the original legacy project and compare its compiled music after migration, save and reopen.
+The arm64 binary audit is static evidence only. Record an actual installed launch on iOS 26; do not copy the unsigned archive audit into these fields. Keep the original legacy project and compare its compiled music after migration, save and reopen.
 
 ## Human voice over the shared backing loop
 
@@ -155,22 +192,21 @@ The reproducible [recorded-human development baseline](../VOICE_HUMAN_BASELINE.m
 
 Use the same referenced human take for comparisons; generated tones and the CI virtual microphone are separate fixtures. Distinguish capture request time from the fresh clock sampled after route preparation. Check that normal capture/review does not stop the backing loop, that capture is bounded to its target, and that an interrupted capture does not resume automatically. Record system-forced route/interruption behavior separately from normal shared-graph continuity. Mark diagnostic builds explicitly and repeat user-facing checks on the installed release candidate.
 
-## Actual on-device Foundation Models generation
+## Actual Claude answers on a physical iPhone
 
 | Required evidence | Recorded result |
 | --- | --- |
-| Eligible iPhone, exact iOS build, Apple Intelligence enabled state, model readiness and supported selected locale | Pending |
-| Model version if Apple exposes it; otherwise record “not exposed”, OS build and readiness state | Pending |
-| Exact free-form prompts and resulting proposal JSON/music; distinguish real model output from Commands and injected fixtures | Pending |
-| Whole-song form/tempo/key request, selected-section harmonic edit and jazz/style request; before/after scope and musical review | Pending |
-| Generation latency samples, first/warm run distinction, sample count, failures and timeout behavior | Pending |
-| Cancel during generation; project unchanged after cancellation/error; stale/foreign/repeated Apply rejected | Pending |
-| A/B while the loop plays, Apply as one Undo, save/reopen and MIDI/WAV agreement for the accepted proposal | Pending |
-| Ineligible device, Apple Intelligence off, model not ready and unsupported selected language: visible reason and working local Commands | Pending |
-| Independent AI request/dictation locales; actual Recheck after changing each, input/project preservation and matching guidance for available/unavailable selected locale | Pending |
-| iOS 18 fallback: Commands available; no attempt to invoke the unavailable model | Pending |
+| Physical iPhone, exact iOS build, connection route (own key or La Grilla server), chosen model and consent state | Pending |
+| Exact prompts and the resulting previews; distinguish real Claude answers from the `--ai-fixture` canned answers and from the rules on this iPhone | Pending |
+| Assistant: an edit in words (bar edit), mix words and a new-song request opening the composer with the words; before/after scope and musical review | Pending |
+| Track builder: a description read by Claude, every correction listed, Listen and Create | Pending |
+| Latency samples, first/warm run, failures, timeout and "Claude is busy" retry | Pending |
+| Cancel while Claude works; project unchanged after cancellation/error; a stale Apply is refused | Pending |
+| Listen while the loop plays, Apply as one Undo, save/reopen and MIDI/WAV agreement for the accepted answer | Pending |
+| No key, no server, offline and daily cap: the "Connect Claude" card or a clear message, and working local Commands | Pending |
+| Withdrawn consent: nothing is sent until allowed again | Pending |
 
-Record language support independently for the UI, Commands, Apple Speech and Foundation Models. A successful Russian Commands fixture does not establish Russian model support. Real generation and its musical quality remain unmeasured until an eligible model/device produces the recorded result; a synthetically supplied proposal is not that evidence.
+Record language support for the UI and Commands separately from Claude's answers. A canned fixture answer is not evidence of a real answer or of its musical quality.
 
 ## Live structure, mix, MIDI and touch ergonomics
 

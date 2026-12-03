@@ -126,6 +126,19 @@ public struct RouteLatencyCalibration: Equatable, Sendable {
                                        accepted: kept.count, rejected: finite.count - kept.count)
     }
 
+    /// 60 · The one way a route's compensation is written (`Session.routeLatency`, persisted under
+    /// `studio.routeLatency`): the latency lab's loopback, its tap fallback and Reset. A value is kept
+    /// to 0.1 ms within 0–500 ms; nil removes it. Returns false (and changes nothing) for a value
+    /// outside that range or an empty route key.
+    @discardableResult
+    public static func write(_ milliseconds: Double?, routeKey: String, into calibration: inout [String: Double]) -> Bool {
+        guard !routeKey.isEmpty else { return false }
+        guard let milliseconds else { calibration[routeKey] = nil; return true }
+        guard milliseconds.isFinite, (0...500).contains(milliseconds) else { return false }
+        calibration[routeKey] = (milliseconds * 10).rounded() / 10
+        return true
+    }
+
     /// Transport tick the musician heard when touching at `tick` on a route that is `milliseconds` late.
     public static func heardTick(_ tick: Int, milliseconds: Double, bpm: Double) -> Int {
         guard milliseconds.isFinite, bpm.isFinite, bpm > 0 else { return tick }

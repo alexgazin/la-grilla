@@ -60,13 +60,13 @@ final class Build53UITests: XCTestCase {
         shoot("U29-held-chord")
         XCTAssertFalse(app.navigationBars["Edit chord"].exists, "The release that ends a hold opens nothing")
         XCTAssertFalse(app.buttons["Undo"].firstMatch.isEnabled, "Holding a chord never edits the song")
-        // A plain tap still opens the chord editor, whose ⋯ menu has voice editing and Delete.
+        // A plain tap still opens the chord editor, whose ⋯ menu has Delete (59: no voice editing).
         RunLoop.current.run(until: Date().addingTimeInterval(0.6))
         chord.tap()
         XCTAssertTrue(app.navigationBars["Edit chord"].waitForExistence(timeout: 8))
         app.buttons["chord.more"].tap()
-        XCTAssertTrue(app.buttons["chord.voice"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["chord.delete"].exists)
+        XCTAssertTrue(app.buttons["chord.delete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["chord.voice"].exists, "Voice editing was removed with dictation")
     }
 
     // MARK: U33
@@ -129,7 +129,7 @@ final class Build53UITests: XCTestCase {
     @MainActor func testAssistantHintsAndDiscardLeaveTheSongAlone() {
         let app = launch()
         app.buttons["assistant.open"].tap()
-        XCTAssertTrue(app.navigationBars["Assistant"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout: 10))
         let hint = app.buttons["assistant.hint.0"]
         XCTAssertTrue(hint.waitForExistence(timeout: 8), "Hints under the field")
         let text = hint.label
@@ -147,7 +147,7 @@ final class Build53UITests: XCTestCase {
         for _ in 0..<8 where !discard.isHittable { scroll.swipeUp() }
         discard.tap()
         XCTAssertTrue(eventually { !app.buttons["assistant.apply"].exists }, "Discard closes the proposal")
-        app.navigationBars["Assistant"].buttons["Cancel"].firstMatch.tap()
+        app.navigationBars["Claude"].buttons["Cancel"].firstMatch.tap()
         XCTAssertFalse(app.buttons["Undo"].firstMatch.isEnabled, "Nothing reached the song")
         // Name ideas for a new song.
         app.buttons["commands.open"].tap()

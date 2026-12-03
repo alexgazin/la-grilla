@@ -20,8 +20,13 @@ struct TrackBuilderView: View {
     @State private var programmaticChange: TrackBrief?
     /// Bumped when "Build by parts in a table" opens the table, to scroll to it.
     @State private var tableOpened = 0
-    @State private var ai = AIComposerController()
-    @AppStorage("studio.builder.interpretWithApple") private var interpretWithApple = false
+    /// 59: Claude reads the description into these settings (light, the fast model); off, or
+    /// without a connection, the parser on this iPhone does.
+    @AppStorage("studio.builder.interpretWithClaude") private var interpretWithClaude = true
+    @State private var claudeReady = false
+    @State private var showClaudeSetup = false
+    /// A kind of data Claude needs consent for before it reads the description.
+    @State private var claudeConsent: ClaudeDataScope?
     @State private var interpreting: Task<Void,Never>?
     @State private var saving = false
     /// The plan a running preparation was started from; a later onChange for the same plan keeps it.
@@ -38,8 +43,7 @@ struct TrackBuilderView: View {
             _brief = State(initialValue: suggestion)
             _acceptedIdea = State(initialValue: session.trackIdea.trimmingCharacters(in: .whitespacesAndNewlines))
             if !session.editingArrangementCopy {
-                let key = session.trackSuggestionUsesApple ? "Apple Intelligence suggested these settings. Adjust them before listening." : "Prepared with the offline generator. Listen before creating a new project."
-                _feedback = State(initialValue: NSLocalizedString(key,comment:"Assistant handoff"))
+                _feedback = State(initialValue: NSLocalizedString("Prepared with the offline generator. Listen before creating a new project.",comment:"Assistant handoff"))
             }
         }
         _idea=State(initialValue:session.trackIdea)
@@ -91,7 +95,9 @@ struct TrackBuilderView: View {
                                 .accessibilityIdentifier("builder.example." + example.rawValue)
                         }
                     }
-                    Toggle("Use Apple Intelligence to interpret the description", isOn: $interpretWithApple)
+                    Toggle(isOn: $interpretWithClaude) { Label("Read the description with Claude", systemImage: "sparkles") }
+                        .tint(.mint).accessibilityIdentifier("builder.claude")
+                    if interpretWithClaude { claudeNote }
                     Button(action:interpret) {
                         Label("Suggest settings",systemImage:"wand.and.stars")
                     }.disabled(trimmedIdea.isEmpty || interpreting != nil).accessibilityIdentifier("builder.suggest")
@@ -262,8 +268,15 @@ struct TrackBuilderView: View {
                 }
             }
             .overlay { if saving { ProgressView("Creating project…") } }
+            .sheet(isPresented: $showClaudeSetup, onDismiss: { claudeReady = ClaudeAccess.ready }) { ClaudeSetupSheet { showClaudeSetup = false } }
         }
         .interactiveDismissDisabled(saving)
+        .sheet(isPresented: Binding(get: { claudeConsent != nil }, set: { shown in if !shown { claudeConsent = nil } })) {
+            if let scope = claudeConsent {
+                AIConsentSheet(scope: scope, allow: { claudeConsent = nil; interpret() }, cancel: { declineClaude() })
+            }
+        }
+        .onAppear { claudeReady = ClaudeAccess.ready }
         .onChange(of:brief) { old, new in
             if programmaticChange != new && !unreviewedIdea {
                 history.append(old)
@@ -361,30 +374,41 @@ struct TrackBuilderView: View {
     private func cancelInterpretation() {
         interpreting?.cancel(); interpreting=nil
     }
+    /// Under the Claude switch: the price of a reading, or how to connect Claude.
+    @ViewBuilder private var claudeNote: some View {
+        if claudeReady {
+            Text(verbatim: AICost.estimate(TrackBriefTask.profile) ?? "").font(.footnote.monospacedDigit()).foregroundStyle(Color.muted)
+        } else {
+            Button { editing = false; showClaudeSetup = true } label: {
+                Label("Connect Claude to read descriptions in words", systemImage: "key")
+            }.accessibilityIdentifier("builder.claude-connect")
+        }
+    }
     private func interpret() {
         editing=false; problem=nil; feedback=nil
         let text=trimmedIdea
         acceptedIdea=nil; invalidatePreview()
-        guard interpretWithApple else { suggestLocally(text); return }
+        guard interpretWithClaude, claudeReady else { suggestLocally(text); return }
         let local = Result { try brief.suggesting(text) }
+        // A song form or "vary only the drums" is exact on this iPhone.
         if case .success(let supported) = local,
            SongFormBrief.recognizes(text) || supported.bassVariation != brief.bassVariation || supported.drumVariation != brief.drumVariation {
             applyLocal(supported, text: text)
             return
         }
-        let locale=text.range(of:#"[А-Яа-яЁё]"#,options:.regularExpression) == nil ? "en-US":"ru-RU"
-        ai.refresh(localeIdentifier:locale)
-        if !ai.available { suggestLocally(text); return }
+        let input = TrackBriefTask.Input(text: text, current: brief, language: ClaudeRunner.language)
         interpreting=Task { @MainActor in
             do {
-                let next=try await ai.interpretBrief(text,current:brief,language:locale)
+                let outcome=try await ClaudeRunner.run(TrackBriefTask.self, input: input, settings: ClaudeSettings.load())
                 try Task.checkCancellation()
-                install(next); acceptedIdea=text
-                feedback=NSLocalizedString("Apple Intelligence suggested these settings. Adjust them before listening.",comment:"Track builder")
+                install(outcome.result.output); acceptedIdea=text
+                feedback=Self.claudeFeedback(outcome.result)
             } catch {
                 guard !Task.isCancelled else { return }
+                if let scope = (error as? ClaudeTaskError)?.missingScope { interpreting=nil; claudeConsent=scope; return }
                 if case .success(let supported) = local {
                     applyLocal(supported, text: text)
+                    feedback = [feedback, String(format: NSLocalizedString("Claude could not answer: %@", comment: "AI connection"), error.localizedDescription)].compactMap { line in line }.joined(separator: " ")
                 } else {
                     feedback=error.localizedDescription
                 }
@@ -393,8 +417,19 @@ struct TrackBuilderView: View {
             resumeAfterReview()
         }
     }
+    /// "Not now" on the consent sheet: the parser on this iPhone reads the description.
+    private func declineClaude() {
+        claudeConsent=nil
+        suggestLocally(trimmedIdea)
+        resumeAfterReview()
+    }
+    /// Claude's sentence, the promise to adjust, and every correction made to the answer.
+    private static func claudeFeedback(_ result: ClaudeTaskResult<TrackBrief>) -> String {
+        let lines = [result.explanation, NSLocalizedString("Claude suggested these settings. Adjust them before listening.", comment: "Track builder")] + result.repairs
+        return lines.filter { line in !line.isEmpty }.joined(separator: "\n")
+    }
     /// True when the plan matches the description; otherwise reads it first. Local reading is
-    /// immediate; Apple Intelligence continues with `next` when it answers.
+    /// immediate; Claude continues with `next` when it answers.
     private func reviewThen(_ next: AfterReview) -> Bool {
         guard unreviewedIdea else { return true }
         guard interpreting == nil else { afterReview = next; return false }

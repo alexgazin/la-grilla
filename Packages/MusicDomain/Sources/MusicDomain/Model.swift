@@ -3,10 +3,15 @@ import Foundation
 public let ppq = 960
 public let barTicks = 3840
 public let masterBus = 8
-/// I38 · longest song (bars) and most sections; the kernel shares the tick limit.
-public let maximumSongBars = 128
+/// I38 · longest song (bars) and most sections; the kernel shares the tick limit (`SongTickLimit`).
+/// 61 (manager decision): 256 bars, so most imported songs fit without taking a range.
+public let maximumSongBars = 256
 public let maximumSections = 16
 public let songTickLimit = maximumSongBars * barTicks
+/// 61 · The limit of builds 38–60. A song longer than this is schema 18 (`Project.uses61`), so a build-60 app
+/// refuses it safely ("made with a newer version") instead of failing its 128-bar validation.
+public let classicMaximumSongBars = 128
+public let classicSongTickLimit = classicMaximumSongBars * barTicks
 public enum TrackRole: String, Codable, CaseIterable, Sendable { case harmony, drums, bass, melody
     public var instrument:Int {switch self{case .harmony:0;case .drums:1;case .bass:2;case .melody:3}}
 }
@@ -256,6 +261,9 @@ public struct NoteEvent: Codable, Equatable, Identifiable, Sendable {
     public var confidence:Double?
     /// I9: the syllable sung on this note. Nil in older files.
     public var syllable:String?
+    /// 59: bends and vibrato sung or drawn on this note (`NoteExpression`). Nil = a plain note, as
+    /// every note before 59; an absent key in files and links.
+    public var expression:NoteExpression?
     public init(tick:Int,duration:Int=ppq,pitch:Int=60,velocity:Int=100,confidence:Double?=nil){self.tick=tick;self.duration=duration;self.pitch=pitch;self.velocity=velocity;self.confidence=confidence}
     public var name:String{Chord.roots[(pitch%12+12)%12]+String(pitch/12-1)}
 }
@@ -263,6 +271,8 @@ public struct Pattern: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID = UUID(); public var length: Int; public var chords: [ChordEvent] = []; public var drums: [DrumEvent] = []; public var notes:[NoteEvent]?
     /// Recorded drum takes laid over this pattern, oldest first. Nil in older files.
     public var drumTakes: [DrumTake]?
+    /// 56: the template this pattern was made from (a `BeatPreset` id), shown on its clips. Nil = written by hand.
+    public var template: String?
     public init(length: Int, chords: [ChordEvent] = [], drums: [DrumEvent] = [], notes:[NoteEvent]=[]) { self.length = length; self.chords = chords; self.drums = drums; self.notes=notes }
 }
 /// One recording pass (record → stop) over a drum pattern. Its hits carry its id, so
@@ -289,6 +299,8 @@ public struct Clip: Codable, Equatable, Identifiable, Sendable {
     public var muted: Bool?
     /// U31: a clip colour (0 ..< ClipEditing.clipColorCount); nil uses the track's colour.
     public var color: Int?
+    /// 60: the loop this clip was inserted from (`LoopEntry.id`, the credit); nil = written here.
+    public var loopID: String?
     public init(patternID: UUID, start: Int, length: Int) { self.patternID = patternID; self.start = start; self.length = length }
 }
 public struct Track: Codable, Equatable, Identifiable, Sendable {
@@ -314,6 +326,23 @@ public struct Track: Codable, Equatable, Identifiable, Sendable {
     public var glide: Double?
     /// I37: recorded or drawn level and pan movement (one lane per parameter); nil = none.
     public var automation: [AutomationLane]?
+    /// 58: a recorded studio sound ("piano-v2", "steel-guitar") played instead of `instrumentSample`,
+    /// which keeps the v1 recording for older builds and for an id this build does not know.
+    /// A reference only: the recording is not copied into the project. Nil = as before.
+    public var studioSound: String?
+    /// 59: on a drum track whose `studioSound` names a recorded kit, the pads that keep their own
+    /// `padSamples` over the kit (set when the musician replaces a pad). Nil = the kit plays every
+    /// pad it has.
+    public var studioKitOwnPads: [Int]?
+    /// 60 · Voice 2.0 (group G): on a melody track, the guide voice sings the syllables (our formant synth)
+    /// instead of the "oo" choir. Nil = as before; an absent key.
+    public var guideVoice: GuideVoiceSettings?
+    /// 61 · A live AUv3 instrument plays this track (kind `.instrument`, state ≤ 2 MB; group U). The track keeps
+    /// its notes, and `studioSound`/`synth` stay its stand-in sound. Nil = the built-in sound; makes the song 18.
+    public var instrumentPlugin: PluginReference?
+    /// 61 · "Keep the plugin's sound in the song": the rendered audio and the stamp it was rendered from (group U).
+    /// Nil = not frozen; makes the song 18.
+    public var pluginFreeze: FrozenSound?
     public init(role: TrackRole) { self.role = role }
     public func isPadMuted(_ pad: Int) -> Bool { mutedPads?.contains(pad) == true }
 }
@@ -327,10 +356,16 @@ public struct Section: Codable, Equatable, Identifiable, Sendable {
     public var lyrics: String?
     /// I22: semitones this section is moved from the song's key (−6…+6); drums stay. Nil = the song's key.
     public var transpose: Int?
+    /// 56: chord texture, bass style and calm/dense version of this part. Nil = classic playback.
+    public var backing: SectionBacking?
+    /// 57: how this part leads into the next (fill, stop, crash, filter sweep). Nil = straight on.
+    public var transition: SectionTransition?
     public init(name: String, start: Int = 0, length: Int) { self.name = name; self.start = start; self.length = length }
 }
 public struct Project: Codable, Equatable, Identifiable, Sendable {
     public var id: UUID = UUID(); public static let currentSchemaVersion=15
+    /// 60: recordings of a schema-17 song together (architect A1.1).
+    public static let audio2MaximumAudioBytes = 3_500_000_000
     /// Portable, nonnegative revision IDs. Exhaustion requires a new project
     /// copy rather than wrapping an ID used by history, saving and playback.
     public static let maximumRevision=Int(Int32.max)
@@ -350,6 +385,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     public var audioTracks:[AudioTrack]?
     /// 54: effect plugins (AUv3) after the whole mix, at most two. Nil in older files.
     public var masterPlugins:[PluginReference]?
+    /// 60: the sung notes and pitch edits of vocal takes (schema 17 when present). Nil in older files.
+    public var voiceTakes:[VoiceTakeData]?
     public var midi:MIDISettings?
     /// I41: the last phrase edits applied to this project (newest last, at most 32).
     public var editLog:[String]?
@@ -367,6 +404,17 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     public var assignment:Assignment?
     /// 54: a harmony exercise from a lesson or a teacher, checked on this song. Nil in older files.
     public var harmonyAssignment:HarmonyAssignment?
+    /// 57: the scale or handpan layout the song keeps to (root = keyRoot). Nil = major/natural minor.
+    public var scale:PitchSet?
+    /// 57: title ideas, description and hashtags written for sharing. Nil in older files.
+    public var publishing:PublishingInfo?
+    /// 58: how freely the song is played (parts may have their own). Nil = on the grid, as before.
+    public var feel:FeelLevel?
+    /// 58: one room, glue and the limiter for the whole mix. Nil = off, as before.
+    public var studioMix:StudioMix?
+    /// 61 · Mastering 2.0 (group M): target, glue, width, character and the measured make-up gain. Nil = the
+    /// classic master (58 glue, master gain, limiter); makes the song schema 18.
+    public var mastering:Mastering?
     /// Legacy register for implicit root bass. To change it in an existing project,
     /// use MusicalEditing.setBassRegister: explicit rootBassPitch values are absolute
     /// and must be shifted atomically as well; raw field assignment does not do that.
@@ -402,32 +450,55 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
         guard (performanceTakes ?? []).count<=1 else{throw MusicError.limit}
         if let log=editLog{guard log.count<=32,log.allSatisfy({$0.count<=300}) else{throw MusicError.invalidProject}}
         guard sections.allSatisfy({($0.lyrics?.count ?? 0)<=4000 && (-6...6).contains($0.transpose ?? 0)}),patterns.allSatisfy({($0.notes ?? []).allSatisfy{($0.syllable?.count ?? 0)<=32}})else{throw MusicError.invalidProject}
+        for pattern in patterns{for note in pattern.notes ?? [] where note.expression != nil{try note.expression?.validate()}}
         if let notes{guard notes.count<=200,Set(notes.map(\.id)).count==notes.count,notes.allSatisfy({!$0.text.isEmpty && $0.text.count<=1000 && $0.author.count<=60})else{throw MusicError.invalidProject}}
         if let license{guard ["all-rights","cc-by","cc-by-nc"].contains(license)else{throw MusicError.invalidProject}}
         try assignment?.validate()
+        try scale?.validate()
+        try publishing?.validate()
+        for section in sections { try section.transition?.validate(sectionBeats: section.length / (barTicks / 4)) }
         try harmonyAssignment?.validate()
         if let markers{guard markers.count<=Marker.limit,Set(markers.map(\.id)).count==markers.count,markers.allSatisfy({$0.tick>=0 && $0.tick<songTickLimit && !$0.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && $0.text.count<=200})else{throw MusicError.invalidProject}}
         if let trash=recentlyDeleted{guard trash.count<=ProjectTrash.itemLimit,Set(trash.map(\.id)).count==trash.count,trash.allSatisfy({$0.name.count<=200 && $0.deletedAt.timeIntervalSinceReferenceDate.isFinite})else{throw MusicError.invalidProject}}
         for track in tracks{try track.dynamics?.validate();try track.synth?.validate();if track.synth != nil,track.role == .drums{throw MusicError.invalidProject}
             if let color=track.color,!(0..<5).contains(color){throw MusicError.invalidProject}
             if let glide=track.glide,!glide.isFinite || !(0...0.5).contains(glide) || track.role != .melody{throw MusicError.invalidProject}
+            if let sound=track.studioSound,!StudioSoundID.isValid(sound){throw MusicError.invalidProject}
             if let lanes=track.automation{guard !lanes.isEmpty,Set(lanes.map(\.parameter)).count==lanes.count else{throw MusicError.invalidProject};for lane in lanes{try lane.validate()}}
-            if let muted=track.mutedPads,track.role != .drums || Set(muted).count != muted.count || !muted.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}}
+            if let muted=track.mutedPads,track.role != .drums || Set(muted).count != muted.count || !muted.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}
+            if let own=track.studioKitOwnPads,track.role != .drums || Set(own).count != own.count || !own.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}
+            if track.guideVoice != nil,track.role != .melody{throw MusicError.invalidProject}}
+        try PluginInstrumentEditing.validate(self)
+        try mastering?.validate()
         guard sections.allSatisfy({$0.color.map{(0...3).contains($0)} ?? true}),sections.allSatisfy({$0.filterSweep?.isValid ?? true}) else{throw MusicError.invalidProject}
         try midi?.validate(self)
         try masterEQ?.validate()
         try masterFX?.validate();try performanceTake?.validate()
         if let take=performanceTake{guard (take.source.audioAssets ?? []).allSatisfy({asset in (audioAssets ?? []).contains(asset)})else{throw MusicError.invalidProject}}
-        guard (audioAssets ?? []).count<=AudioTrackEditing.maximumTakes else{throw MusicError.tooDense}
+        // 60: a schema-17 song keeps up to 96 recordings (a 15/16 song past 24 is refused by its schema).
+        guard (audioAssets ?? []).count<=(usesAudio2 ? AudioTrackEditing.audio2MaximumTakes:AudioTrackEditing.maximumTakes) else{throw MusicError.tooDense}
         try AudioTrackEditing.validate(self)
+        if let takes=voiceTakes{
+            let assets=Dictionary((audioAssets ?? []).map{($0.id,$0)},uniquingKeysWith:{first,_ in first})
+            guard takes.count<=AudioTrackEditing.audio2MaximumTakes,Set(takes.map(\.assetID)).count==takes.count else{throw MusicError.invalidProject}
+            for take in takes{try take.validate(assets:assets)}
+        }
+        for section in sections{try section.backing?.players?.validate()}
         if let plugins=masterPlugins{guard !plugins.isEmpty,plugins.count<=PluginEditing.maximumMasterEffects,plugins.allSatisfy({$0.kind == .effect}) else{throw MusicError.invalidProject};for plugin in plugins{try plugin.validate()}}
         for asset in audioAssets ?? []{try asset.validate()}
         let samples = referencedSamples
         guard samples.count <= 48 else { throw SampleError.limit }
         for asset in samples { try asset.validate() }
         let sampleBytes = samples.reduce(0) { $0 + $1.byteCount }
-        guard sampleBytes <= 48_000_000,
-              sampleBytes <= 116_000_000 - (audioAssets ?? []).reduce(0, { $0 + $1.byteCount }) else { throw SampleError.limit }
+        let audioBytes = (audioAssets ?? []).reduce(0, { $0 + $1.byteCount })
+        // 60: a schema-17 song gives samples their own 48 MB and its recordings up to 3.5 GB (the
+        // portable zip's 32-bit offsets); a 15/16 song keeps the shared 116 MB.
+        if usesAudio2 {
+            guard sampleBytes <= 48_000_000 else { throw SampleError.limit }
+            guard audioBytes <= Project.audio2MaximumAudioBytes else { throw MusicError.tooDense }
+        } else {
+            guard sampleBytes <= 48_000_000, sampleBytes <= 116_000_000 - audioBytes else { throw SampleError.limit }
+        }
         for track in tracks {
             if let asset = track.instrumentSample, track.role == .drums || asset.kind != .instrument { throw MusicError.invalidProject }
             if let edits = track.padEdits {
@@ -475,6 +546,7 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
                 guard c.start >= end, c.start < length, c.length > 0, c.length <= length, c.start + c.length <= length, c.offset >= 0, let p = patterns.first(where: {$0.id == c.patternID}), c.offset < p.length else { throw MusicError.invalidProject }
                 if let asset=c.sourceAssetID{guard (audioAssets ?? []).contains(where:{$0.id==asset})else{throw MusicError.invalidProject}}
                 if let color=c.color{guard (0..<6).contains(color) else{throw MusicError.invalidProject}}
+                if let loop=c.loopID{guard LoopLibrary.isValidID(loop) else{throw MusicError.invalidProject}}
                 if let v=c.variants{guard (1...3).contains(v.count),Set(v).count==v.count,!v.contains(c.patternID),v.allSatisfy({id in patterns.contains{$0.id==id}})else{throw MusicError.invalidProject}}
                 end = c.start + c.length
             }
@@ -524,6 +596,11 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
 public enum MusicError: Error, LocalizedError {
     case invalidChord, invalidProject, unsupportedSchema, limit, tooDense, trackLimit, assetLimit, revisionLimit
     public var errorDescription: String? {
+        // 61: the 256-bar limit is worded in the Stems table (the 38 key named 128 bars; Localizable.strings is frozen).
+        if case .limit = self {
+            let text = "A song can contain up to 16 sections and 256 bars. Remove or shorten a section first."
+            return NSLocalizedString(text, tableName: "Stems", bundle: .main, value: text, comment: "Project validation")
+        }
         let key = switch self {
         case .invalidChord: "Unrecognized chord. Choose a chord from the list."
         case .unsupportedSchema: "This project was made with a newer version. The original has been preserved."
@@ -635,6 +712,11 @@ public enum ProjectDocument {
         guard (1...Project.newestSchemaVersion).contains(p.schemaVersion)else{throw MusicError.unsupportedSchema}
         // Schemas through 10 only knew the two original renderer versions.
         // New palettes require 11 so an older app rejects the document safely.
+        // 61: schema 18 marks songs with stems, plug-in instruments, mastering 2.0 or more than 128 bars; without
+        // them the song is 17, 16 or the current schema (the 60 rule below).
+        if p.schemaVersion==Project.build61SchemaVersion,!p.uses61{p.schemaVersion=p.usesAudio2 ? Project.audio2SchemaVersion:p.hasAudioTracks ? Project.audioSchemaVersion:Project.currentSchemaVersion}
+        // 60: schema 17 marks songs with audio 2.0; without it the song is 16 or the current schema.
+        if p.schemaVersion==Project.audio2SchemaVersion,!p.usesAudio2{p.schemaVersion=p.hasAudioTracks ? Project.audioSchemaVersion:Project.currentSchemaVersion}
         // 54: schema 16 marks songs with audio tracks; without them the song is the current schema.
         if p.schemaVersion==Project.audioSchemaVersion,!p.hasAudioTracks{p.schemaVersion=Project.currentSchemaVersion}
         if p.schemaVersion<11,!p.tracks.allSatisfy({(1...2).contains($0.presetVersion)}){throw MusicError.invalidProject}

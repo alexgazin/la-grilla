@@ -11,7 +11,7 @@ drum pads and overdub, step editing, mixer and notes; harmony A/B and local
 typed Commands with Apply/Undo plus Voice recording preparation; and live
 filter/delay/repeat/take recording followed by actual WAV export to the iOS
 share sheet. Voice preparation is not a demonstration of live human singing
-recognition. Commands are not FoundationModels generation.
+recognition. Commands are rules on the device, not Claude answers.
 
 Run the **Native app demonstration recording** workflow. It builds the
 `LaGrillaDemo` scheme and uses the repository's existing BlackHole fixture.

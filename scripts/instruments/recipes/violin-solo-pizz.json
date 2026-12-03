@@ -1,0 +1,64 @@
+{
+ "id": "violin-solo-pizz",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "standard",
+ "names": {
+  "en": "Solo violin pizzicato",
+  "ru": "Скрипка пиццикато"
+ },
+ "tags": {
+  "en": [
+   "violin",
+   "pizzicato",
+   "solo",
+   "plucked"
+  ],
+  "ru": [
+   "скрипка",
+   "пиццикато"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world"
+ ],
+ "gmProgram": 45,
+ "range": [
+  55,
+  96
+ ],
+ "roles": [
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.12
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P07",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Strings/Solo Violin/Pizz",
+  "include": "\\.wav$",
+  "pattern": "_Pizz_(?P<note>[A-G]#?-?\\d)_(?P<layer>p|f)_RR(?P<rr>\\d)",
+  "layers": {
+   "p": 0,
+   "f": 1
+  }
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "rr": 1,
+  "seconds": [
+   0.9,
+   0.6
+  ]
+ },
+ "maxGap": 4
+}
