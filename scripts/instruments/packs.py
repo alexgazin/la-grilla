@@ -30,6 +30,101 @@ REPO = HERE.parents[1]
 COMMITTED_CATALOG = REPO / "Resources" / "Instruments" / "packs.json"
 MIN_APP_BUILD = 59
 MAX_PACK_BYTES = 250_000_000
+# The kernel's limits for one LGS3 bank (GrillaKernel.cpp checkZones3, PackDecode.cpp's writer): frames held in
+# memory (looped zones and zones up to a second whole, the rest as a `headMs` head) at most V3MaxResident.
+RESIDENT_LIMIT = 16_000_000
+RESIDENT_TARGET = 15_500_000
+MAX_LAYERS = 16
+MAX_VARIANTS = 16
+DEFAULT_HEAD_MS = 200
+
+
+def resident_frames(table: dict, head_ms: int = DEFAULT_HEAD_MS) -> int:
+    """The frames the installer's writer keeps resident for this table (PackDecode.cpp lg_pack_write_zone)."""
+    rate = table["rate"]
+    head = max(32, rate * head_ms // 1000)
+    return sum(z["frames"] if z["frames"] <= rate or z.get("loopStart", 0) > 0 else min(z["frames"], head) for z in table["zones"])
+
+
+def kernel_problems(table: dict, head_ms: int = DEFAULT_HEAD_MS) -> list[str]:
+    """What the kernel refuses when the installer writes this table (checkZones3): per kind, (pitch, velocityTop)
+    never decreasing and the variants of a group 0, 1, 2…; at most 16 layers and variants; the hardest layer of
+    each kind at 127; resident frames within the limit. An empty list: the cache it writes always loads."""
+    problems, previous, tops = [], {}, {0: set(), 1: set()}
+    for index, z in enumerate(table["zones"]):
+        kind = z["kind"]
+        if kind not in (0, 1) or not 0 <= z["variant"] < MAX_VARIANTS:
+            problems.append(f"zone {index}: kind {kind} or variant {z['variant']} out of range")
+            continue
+        last = previous.get(kind)
+        if last is None:
+            if z["variant"] != 0:
+                problems.append(f"zone {index}: the first {'release' if kind else 'note'} zone has variant {z['variant']}")
+        else:
+            if (z["pitch"], z["velocityTop"]) < (last["pitch"], last["velocityTop"]):
+                problems.append(f"zone {index}: out of order")
+            same = (z["pitch"], z["velocityTop"]) == (last["pitch"], last["velocityTop"])
+            if z["variant"] != (last["variant"] + 1 if same else 0):
+                problems.append(f"zone {index}: variant {z['variant']} after {last['variant']} (pitch {z['pitch']}, top {z['velocityTop']})")
+        previous[kind] = z
+        tops[kind].add(z["velocityTop"])
+    for kind, name in ((0, "note"), (1, "release")):
+        if len(tops[kind]) > MAX_LAYERS:
+            problems.append(f"{len(tops[kind])} {name} layers (at most {MAX_LAYERS})")
+        if tops[kind] and max(tops[kind]) != 127:
+            problems.append(f"the hardest {name} layer tops at {max(tops[kind])}, not 127")
+    if not tops[0]:
+        problems.append("no note zones")
+    resident = resident_frames(table, head_ms)
+    if resident > RESIDENT_LIMIT:
+        problems.append(f"{resident} resident frames (at most {RESIDENT_LIMIT})")
+    return problems
+
+
+def fit_table(table: dict, head_ms: int = DEFAULT_HEAD_MS) -> tuple[dict, list[str]]:
+    """The table the kernel accepts, with the least audible changes, and what changed:
+    1. variants renumbered 0, 1, 2… inside each (kind, pitch, velocityTop) group (a missing source take left gaps);
+    2. over the resident limit: the last round robin of every note goes, while there are round robins;
+    3. still over: every other pitch of the softest note layer goes (that layer's notes then play the neighbouring
+       sample, a semitone away; louder layers keep every pitch), then of the next layer.
+    Audio is untouched: zones only point into the same stream."""
+    zones = [dict(z) for z in table["zones"]]
+    changes = []
+    renumbered, counters = 0, {}
+    for z in zones:
+        key = (z["kind"], z["pitch"], z["velocityTop"])
+        variant = counters.get(key, 0)
+        counters[key] = variant + 1
+        if z["variant"] != variant:
+            z["variant"] = variant
+            renumbered += 1
+    if renumbered:
+        changes.append(f"{renumbered} variants renumbered")
+    fitted = dict(table, zones=zones)
+    dropped_takes = 0
+    while resident_frames(fitted, head_ms) > RESIDENT_TARGET:
+        last = max((z["variant"] for z in zones if z["kind"] == 0), default=0)
+        if last == 0:
+            break
+        before = len(zones)
+        zones = [z for z in zones if not (z["kind"] == 0 and z["variant"] == last)]
+        dropped_takes += before - len(zones)
+        fitted = dict(table, zones=zones)
+    if dropped_takes:
+        changes.append(f"{dropped_takes} round-robin zones dropped (resident limit)")
+    for top in sorted({z["velocityTop"] for z in zones if z["kind"] == 0}):
+        if resident_frames(fitted, head_ms) <= RESIDENT_TARGET:
+            break
+        pitches = sorted({z["pitch"] for z in zones if z["kind"] == 0 and z["velocityTop"] == top})
+        if len(pitches) < 3:
+            continue
+        keep = set(pitches[::2]) | {pitches[-1]}
+        before = len(zones)
+        zones = [z for z in zones if not (z["kind"] == 0 and z["velocityTop"] == top and z["pitch"] not in keep)]
+        fitted = dict(table, zones=zones)
+        changes.append(f"layer {top}: {before - len(zones)} of {len(pitches)} pitches dropped (resident limit)")
+    fitted["layers"] = sorted({z["velocityTop"] for z in zones if z["kind"] == 0})
+    return fitted, changes
 
 
 def packs_root() -> Path:
@@ -145,6 +240,12 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
         level={"reference": "piano-v2", "gainDB": round(applied, 2), "makeupDB": makeup, "offsetDB": round(applied + makeup - wanted, 2),
                "matchedTo": "piano-v2 (as the core)"},
         digest={"worstErrorDB": worst, "clipped": concat["clipped"]})
+    table, changes = fit_table(table)
+    for change in changes:
+        print(f"  {rid}: {change}", flush=True)
+    problems = kernel_problems(table)
+    if problems:
+        raise ValueError(f"{rid} (pack): the kernel would refuse the table: {problems[0]}")
     formats.write_json(out_dir / f"{rid}.json", table)
     for path in work.glob("*.raw"):
         path.unlink()
@@ -273,7 +374,72 @@ def check(root: Path) -> list[str]:
             if hashlib.sha256(files[instrument["file"]]).hexdigest() != table["sha256"] or \
                     any(z["offset"] + z["frames"] > table["frames"] for z in table["zones"]):
                 problems.append(f"{pack['file']}: {instrument['id']} table and stream disagree")
+            # Build 61: six packs passed every check above and still failed on the iPhone ("Download failed"):
+            # the kernel refused their tables. Check them by the kernel's own rules too.
+            for problem in kernel_problems(table, manifest.get("headMs", DEFAULT_HEAD_MS)):
+                problems.append(f"{pack['file']}: {instrument['id']}: {problem}")
     return problems
+
+
+def repair_packs(root: Path) -> list[str]:
+    """Packs whose tables the kernel refuses (build 61: the release-take gaps, the long sustained instruments): fit
+    every table (`fit_table`), then write the pack again as the next version, `<id>-v<n+1>.tar` (audio untouched),
+    so a phone that kept the old download or a failed install starts clean. Returns the packs changed."""
+    import tarfile
+    catalog = json.loads((root / "packs.json").read_text())
+    changed, entries = [], []
+    for pack in catalog["packs"]:
+        if pack.get("kind") == "model":
+            continue
+        path = root / pack["file"]
+        with tarfile.open(path) as tar:
+            members = [(m.name, tar.extractfile(m).read()) for m in tar.getmembers()]
+        names = dict(members)
+        manifest = json.loads(names["pack.json"])
+        head_ms = manifest.get("headMs", DEFAULT_HEAD_MS)
+        dirty = False
+        for item in manifest["instruments"]:
+            table = json.loads(names[item["zonesFile"]])
+            if not kernel_problems(table, head_ms):
+                continue
+            fitted, changes = fit_table(table, head_ms)
+            problems = kernel_problems(fitted, head_ms)
+            if problems:
+                raise SystemExit(f"{pack['file']}: {item['id']} still refused after fitting: {problems[0]}")
+            print(f"  {pack['id']} {item['id']}: {'; '.join(changes)}", flush=True)
+            names[item["zonesFile"]] = (json.dumps(fitted, indent=1, ensure_ascii=False) + "\n").encode()
+            notes = [z for z in fitted["zones"] if z["kind"] == 0]
+            item.update(layers=len(fitted["layers"]), roundRobin=1 + max((z["variant"] for z in notes), default=0),
+                        zones=len(fitted["zones"]), releaseZones=sum(1 for z in fitted["zones"] if z["kind"] == 1),
+                        installBytes=formats.ram_bytes(fitted))
+            dirty = True
+        if not dirty:
+            continue
+        version = pack["version"] + 1
+        for item in manifest["files"]:
+            data = names[item["path"]]
+            item["bytes"], item["sha256"] = len(data), hashlib.sha256(data).hexdigest()
+        manifest["version"] = version
+        manifest["downloadBytes"] = sum(item["bytes"] for item in manifest["files"])
+        manifest["installBytes"] = sum(item["installBytes"] for item in manifest["instruments"])
+        manifest_bytes = (json.dumps(manifest, indent=1, ensure_ascii=False) + "\n").encode()
+        names["pack.json"] = manifest_bytes
+        file_name = f"{pack['id']}-v{version}.tar"
+        target = root / file_name
+        formats.write_pack_tar(target, [(name, names[name]) for name, _ in members])
+        catalog_instruments = {i["id"]: i for i in manifest["instruments"]}
+        entry = dict(pack, version=version, file=file_name, url=formats.PACKS_BASE_URL + file_name, bytes=target.stat().st_size,
+                     sha256=audio.sha256(target), manifestSha256=hashlib.sha256(manifest_bytes).hexdigest(),
+                     installBytes=manifest["installBytes"])
+        if "instruments" in entry:
+            entry["instruments"] = [dict(i, **{k: catalog_instruments[i["id"]][k] for k in ("layers", "roundRobin", "zones", "releaseZones",
+                                                                                          "installBytes")})
+                                    for i in entry["instruments"]]
+        entries.append(entry)
+        changed.append(file_name)
+    if entries:
+        write_catalog(entries, root)
+    return changed
 
 
 def restamp_flags(root: Path) -> list[str]:

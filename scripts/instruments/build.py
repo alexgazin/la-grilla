@@ -175,6 +175,16 @@ def cmd_check_packs(args) -> int:
     return 1 if problems else 0
 
 
+def cmd_repair_packs(args) -> int:
+    import packs
+    root = Path(args.dir) if args.dir else packs.packs_root()
+    changed = packs.repair_packs(root)
+    print("\n".join(changed) or "every table already loads in the kernel")
+    problems = packs.check(root)
+    print("\n".join(problems) or "every pack reads, and every file matches packs.json and pack.json")
+    return 1 if problems else 0
+
+
 def cmd_collections(args) -> int:
     for code in args.ids:
         print(" ".join(pack_collections(code)))
@@ -222,6 +232,9 @@ def main(argv=None) -> int:
     check = sub.add_parser("check-packs", help="read the built packs like the installer and check every sha256")
     check.add_argument("--dir")
     check.set_defaults(func=cmd_check_packs)
+    repair = sub.add_parser("repair-packs", help="fit the tables the kernel refuses and write those packs as the next version")
+    repair.add_argument("--dir")
+    repair.set_defaults(func=cmd_repair_packs)
     sub.add_parser("manifest").set_defaults(func=cmd_manifest)
     sub.add_parser("catalog").set_defaults(func=cmd_catalog)
     verify = sub.add_parser("verify")

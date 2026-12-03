@@ -143,7 +143,14 @@ struct SoundPacksView: View {
     private var songPackIDs: Set<String> { Set(SoundPackNeeds.packIDs(for: session.project)) }
 
     private var downloadAllTitle: String {
-        let bytes = manager.catalog.filter { pack in self.group(of: pack) == .available }.reduce(Int64(0)) { $0 + $1.downloadBytes }
+        // The packs `downloadAll()` starts: a failed pack sits under "Downloading" but is downloaded again too (build 61
+        // showed "Download all · 0 KB" while six packs had failed).
+        let bytes = manager.catalog.filter { pack -> Bool in
+            switch manager.packState(pack.id) {
+            case .available, .updateAvailable, .failed: return true
+            default: return false
+            }
+        }.reduce(Int64(0)) { $0 + $1.downloadBytes }
         return String(format: NSLocalizedString("Download all · %@", comment: "Sound packs menu"), PackCopy.bytes(bytes))
     }
 

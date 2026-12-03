@@ -8,16 +8,16 @@
   {
    "id": "steinway-full",
    "code": "P01",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Concert grand",
     "ru": "Концертный рояль"
    },
-   "file": "steinway-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/steinway-full-v1.tar",
+   "file": "steinway-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/steinway-full-v2.tar",
    "bytes": 51179520,
-   "sha256": "a598a4962018d27e3d332e1125bcba183d6fb0cd102d70a8403bcfc102da257c",
-   "manifestSha256": "30fa265fa58db4ae072b85a17264698f098b778156b6f987521442d3a9c7a9d4",
+   "sha256": "d63399548f5d99c5e67c88270d1b5fc33b33911f0100ba651313c3fc94611c99",
+   "manifestSha256": "b1754f4d3c44ae269e2c394b0f32859c60199a0d689e599843a0517d228073b8",
    "installBytes": 309720184,
    "minAppBuild": 59,
    "instruments": [
@@ -42,16 +42,16 @@
   {
    "id": "pianos-full",
    "code": "P02",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Pianos",
     "ru": "Пианино"
    },
-   "file": "pianos-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/pianos-full-v1.tar",
+   "file": "pianos-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/pianos-full-v2.tar",
    "bytes": 183255040,
-   "sha256": "31a65ae88381ca25e444916c2a0752ff1155002e5cd845379d748c730e7e7afa",
-   "manifestSha256": "8666d1640d537b397ab2dcb0d32a14eab80e0f149b140b87bba3c63ba1981cbf",
+   "sha256": "2f74637532fc7ade33777222344e5e9845318afcfbfc79703c6354228aa80083",
+   "manifestSha256": "8da43ae7a4e782bb32eff4537f797bed5e14817c72e143d9e30d3b3426d6c4a4",
    "installBytes": 1088014620,
    "minAppBuild": 59,
    "instruments": [
@@ -118,17 +118,17 @@
   {
    "id": "keys-full",
    "code": "P03",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Harpsichord, organs and reeds",
     "ru": "Клавесин, органы и язычковые"
    },
-   "file": "keys-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/keys-full-v1.tar",
+   "file": "keys-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/keys-full-v2.tar",
    "bytes": 67194880,
-   "sha256": "24a0286c0da527878274de7633dae8b33b98d7f854021bff9de8a66fc1cdbf2d",
-   "manifestSha256": "efea4506e162321c143cf21cdc6a02dadecdd3ccc068b155e7f5b7de157dd09a",
-   "installBytes": 382903676,
+   "sha256": "15c9ba3910e02bdb2dac7d8b39676de9e466ce21517f776ad465c2e33626799f",
+   "manifestSha256": "294fd5571c7ddc50a69e1e8752e1afbec732047c012f864ed395ea26105bebce",
+   "installBytes": 364059772,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -145,11 +145,11 @@
      "id": "organ-church",
      "layers": 2,
      "roundRobin": 1,
-     "zones": 42,
+     "zones": 32,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 78562460
+     "installBytes": 59718556
     },
     {
      "id": "organ-drawbar",
@@ -386,17 +386,17 @@
   {
    "id": "basses-full",
    "code": "P06",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Basses",
     "ru": "Басы"
    },
-   "file": "basses-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/basses-full-v1.tar",
-   "bytes": 80957440,
-   "sha256": "c7479ccac4cb6b7bbfc884dca9ee941f5629ca239c08a92d44002456a4cc43b0",
-   "manifestSha256": "e42e88ed87f9d5affdca945e51b1a34b82339db106895a27a330bfcfef86b685",
-   "installBytes": 441328762,
+   "file": "basses-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/basses-full-v2.tar",
+   "bytes": 80936960,
+   "sha256": "3a0aecc465f0e73071dc0e7821aadd37b3b4977bfbe2eac6d71054fb2d906a43",
+   "manifestSha256": "709e12594692fb454868a97178571981c637ad0c273232c5f0d394f43c13c3b1",
+   "installBytes": 423000442,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -442,12 +442,12 @@
     {
      "id": "upright-arco",
      "layers": 3,
-     "roundRobin": 2,
-     "zones": 96,
+     "roundRobin": 1,
+     "zones": 48,
      "releaseZones": 0,
      "channels": 1,
      "rate": 44100,
-     "installBytes": 36880816
+     "installBytes": 18552496
     }
    ],
    "licences": [
@@ -463,17 +463,17 @@
   {
    "id": "strings-full",
    "code": "P07",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Strings",
     "ru": "Струнные"
    },
-   "file": "strings-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/strings-full-v1.tar",
-   "bytes": 72284160,
-   "sha256": "f70f629a997b279cdcbd822156db44b1b4a3aa49ac2b85050f57a4b6d2c407f2",
-   "manifestSha256": "d9222b872ea2acda8fe1728fa9407ef53ec4f5e1d0d8c6326198137aa378a2b7",
-   "installBytes": 409343966,
+   "file": "strings-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/strings-full-v2.tar",
+   "bytes": 72263680,
+   "sha256": "381ea2a1e37a02636fe107b4718c1245224edce49981526dc4d21af04a3a4114",
+   "manifestSha256": "f58c550ceb166433ca01c9a40926997280bdeb4165b36eec23e54795d4bcba1f",
+   "installBytes": 386928590,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -579,12 +579,12 @@
     {
      "id": "cello-solo",
      "layers": 4,
-     "roundRobin": 2,
-     "zones": 112,
+     "roundRobin": 1,
+     "zones": 56,
      "releaseZones": 0,
      "channels": 1,
      "rate": 44100,
-     "installBytes": 43372106
+     "installBytes": 20956730
     }
    ],
    "licences": [
@@ -693,17 +693,17 @@
   {
    "id": "woodwinds-full",
    "code": "P09",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Woodwinds and saxophones",
     "ru": "Деревянные и саксофоны"
    },
-   "file": "woodwinds-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/woodwinds-full-v1.tar",
-   "bytes": 76482560,
-   "sha256": "d0cc43b0b5e42db01d297bacdb4a62a117b14014b87bbd995cd74b8584bc2bc7",
-   "manifestSha256": "823468ee7fd796da4e4ba42ed570f01382161e64ca9bd9e47da9db33ad5a732e",
-   "installBytes": 430046946,
+   "file": "woodwinds-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/woodwinds-full-v2.tar",
+   "bytes": 76400640,
+   "sha256": "91f1b3304b2171500bbcf704f886113c22cf208948bb2c33bd5a853ca95daf6f",
+   "manifestSha256": "9baf66df0c60820b95d68f4d9082a5e29fd1913914b285cbb7610497e4a371c5",
+   "installBytes": 332349406,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -759,12 +759,12 @@
     {
      "id": "sax-alto",
      "layers": 2,
-     "roundRobin": 4,
-     "zones": 256,
+     "roundRobin": 1,
+     "zones": 64,
      "releaseZones": 0,
      "channels": 1,
      "rate": 44100,
-     "installBytes": 119415982
+     "installBytes": 29574510
     },
     {
      "id": "sax-tenor",
@@ -780,11 +780,11 @@
      "id": "sax-baritone",
      "layers": 2,
      "roundRobin": 1,
-     "zones": 64,
+     "zones": 49,
      "releaseZones": 0,
      "channels": 1,
      "rate": 44100,
-     "installBytes": 33867368
+     "installBytes": 26011300
     },
     {
      "id": "recorder",
@@ -1539,7 +1539,7 @@
  ],
  "totals": {
   "packs": 20,
-  "bytes": 1109309440,
-  "installBytes": 6448542388
+  "bytes": 1109186560,
+  "installBytes": 6291257248
  }
 }
