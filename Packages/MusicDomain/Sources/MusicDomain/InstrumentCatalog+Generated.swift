@@ -94,7 +94,7 @@ extension InstrumentCatalog {
             tags: ["cello", "solo", "bowed", "lead", "струнные", "оркестр"],
             genres: ["pop", "rnb", "world"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/cello-solo.m4a", manifest: "core/cello-solo.json", format: "LGS3", sha256: "630f7b2f6f9fc74e4b170b00cde18e998803c68e242560916f77918aa5b10432", bytes: 428904, ramBytes: 2131238, layers: 2, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "strings-full", file: "cello-solo.lgs3", layers: 4, roundRobin: 2, releaseSamples: false, installBytes: 43372106, zoneCount: 112, stereo: false),
+            full: PackRef(packID: "strings-full", file: "cello-solo.lgs3", layers: 4, roundRobin: 1, releaseSamples: false, installBytes: 20956730, zoneCount: 56, stereo: false),
             source: SourceCredit(collection: "karoryfer-bigcat-cello", url: "https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello", version: "6fd75fbfc1dbb3109bf26220ba1adea46188a18b", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "cellos", kind: "melodic", family: "strings", tier: "looped", roles: ["harmony", "bass", "melody"], gmProgram: 42,
@@ -490,7 +490,7 @@ extension InstrumentCatalog {
             tags: ["organ", "church", "pipe", "cathedral", "орган", "церковный", "собор"],
             genres: ["world", "pop"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/organ-church.m4a", manifest: "core/organ-church.json", format: "LGS3", sha256: "bc687c47b91f55a2b3521c6d19346325ea98486fda34c776ff6d976ae95a7d86", bytes: 740500, ramBytes: 3593812, layers: 2, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "keys-full", file: "organ-church.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 78562460, zoneCount: 42, stereo: true),
+            full: PackRef(packID: "keys-full", file: "organ-church.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 59718556, zoneCount: 32, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "organ-drawbar", kind: "melodic", family: "keys", tier: "looped", roles: ["harmony", "melody"], gmProgram: 16,
@@ -598,7 +598,7 @@ extension InstrumentCatalog {
             tags: ["sax", "saxophone", "alto", "jazz", "smooth", "деревянные", "духовые"],
             genres: ["pop", "world", "lofi", "jazz"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/sax-alto.m4a", manifest: "core/sax-alto.json", format: "LGS3", sha256: "38c1e20c0d28ecd48309ebab3bc230a82bc249272a55caa57279941eb20a66ca", bytes: 392116, ramBytes: 1843068, layers: 2, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "woodwinds-full", file: "sax-alto.lgs3", layers: 2, roundRobin: 4, releaseSamples: false, installBytes: 119415982, zoneCount: 256, stereo: false),
+            full: PackRef(packID: "woodwinds-full", file: "sax-alto.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 29574510, zoneCount: 64, stereo: false),
             source: SourceCredit(collection: "karoryfer-weresax", url: "https://shop.karoryfer.com/pages/free-weresax", version: "a4d756b21d2a573aca0d840cce7e71ba5effd4c6", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "sax-baritone", kind: "melodic", family: "woodwinds", tier: "looped", roles: ["melody", "bass"], gmProgram: 67,
@@ -607,7 +607,7 @@ extension InstrumentCatalog {
             tags: ["sax", "saxophone", "baritone", "bari", "low", "деревянные", "духовые"],
             genres: ["pop", "world", "lofi", "jazz"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/sax-baritone.m4a", manifest: "core/sax-baritone.json", format: "LGS3", sha256: "a073eb537ef6a4662969e5097c7dcac6ccc873ed7ce480849e1b02aca0b6803b", bytes: 644658, ramBytes: 2642188, layers: 2, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "woodwinds-full", file: "sax-baritone.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 33867368, zoneCount: 64, stereo: false),
+            full: PackRef(packID: "woodwinds-full", file: "sax-baritone.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 26011300, zoneCount: 49, stereo: false),
             source: SourceCredit(collection: "karoryfer-bear-sax", url: "https://shop.karoryfer.com/pages/free-bear-sax", version: "7abb3c652525a15dfac80e1b5dfbba9964ee568f", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "sax-tenor", kind: "melodic", family: "woodwinds", tier: "looped", roles: ["melody"], gmProgram: 66,
@@ -850,7 +850,7 @@ extension InstrumentCatalog {
             tags: ["double bass", "arco", "bowed", "contrabass", "контрабас", "смычок", "арко"],
             genres: ["world", "jazz"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/upright-arco.m4a", manifest: "core/upright-arco.json", format: "LGS3", sha256: "f4e9d0db422806a88a36e1d664c13fcc2c12853ae4b3d4b8ba255c3cfff08ccc", bytes: 605652, ramBytes: 3212688, layers: 2, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "basses-full", file: "upright-arco.lgs3", layers: 3, roundRobin: 2, releaseSamples: false, installBytes: 36880816, zoneCount: 96, stereo: false),
+            full: PackRef(packID: "basses-full", file: "upright-arco.lgs3", layers: 3, roundRobin: 1, releaseSamples: false, installBytes: 18552496, zoneCount: 48, stereo: false),
             source: SourceCredit(collection: "karoryfer-meatbass", url: "https://shop.karoryfer.com/pages/free-meatbass", version: "ac9e859564bda286ab5ec672d00ff1aa2fef2895", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "upright-piano", kind: "melodic", family: "keys", tier: "standard", roles: ["harmony", "melody"], gmProgram: 0,
