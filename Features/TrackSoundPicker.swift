@@ -101,7 +101,8 @@ struct TrackSoundPicker:View {
     let trackID:UUID
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
-    @State private var selectedVersion:Int
+    /// After IPA 61: nil while an instrument plays the track (no palette is chosen until one is tapped).
+    @State private var selectedVersion:Int?
     @State private var sourceID:UUID
     @State private var sourceRevision:Int
     @State private var previewing=false
@@ -119,7 +120,7 @@ struct TrackSoundPicker:View {
 
     init(session:Session,trackID:UUID){
         self.session=session;self.trackID=trackID
-        _selectedVersion=State(initialValue:session.project.tracks.first{$0.id==trackID}?.presetVersion ?? 2)
+        _selectedVersion=State(initialValue:session.project.tracks.first{$0.id==trackID}?.paletteSelection)
         _sourceID=State(initialValue:session.project.id)
         _sourceRevision=State(initialValue:session.project.revision)
     }
@@ -127,7 +128,7 @@ struct TrackSoundPicker:View {
     private var locked:Bool{session.performance.contextActive || session.recording || session.armed}
     private var contextMatches:Bool{session.project.id==sourceID && session.project.revision==sourceRevision && track != nil}
     private var canChange:Bool{contextMatches && !locked}
-    private var canApply: Bool { canChange && (selectedVersion != track?.presetVersion || track?.instrumentSample != nil || track?.studioSound != nil) }
+    private var canApply: Bool { canChange && track?.appliesPalette(selectedVersion) == true }
     private var sounding:Bool{previewing && session.harmonyPreview && session.audio.playing}
     private var choices:[SoundPalette]{track?.presetVersion==1 ? [.legacy]+SoundPalette.selectable:SoundPalette.selectable}
 
@@ -218,13 +219,13 @@ struct TrackSoundPicker:View {
                             Text(LocalizedStringKey(error != nil ? "Preview":sounding ? "PLAYING":"Ready"))
                                 .font(.system(.caption,design:.monospaced,weight:.medium)).foregroundStyle(Color.muted)
                             Spacer(minLength:0)
-                            Text(LocalizedStringKey(TrackSoundNames.title(selectedVersion,role:track.role)))
+                            Text(verbatim:selectedVersion.map{NSLocalizedString(TrackSoundNames.title($0,role:track.role),comment:"Track sound")} ?? TrackSoundNames.current(track))
                                 .font(.caption.weight(.semibold)).foregroundStyle(Color.track(track)).multilineTextAlignment(.trailing)
                         }.frame(minHeight:24).accessibilityIdentifier("sound.preview.status")
                         Button{if sounding{stopPreview()}else{startPreview()}}label:{
                             Label(LocalizedStringKey(sounding ? "Stop preview":"Hear sound"),systemImage:sounding ? "stop.fill":"speaker.wave.2.fill")
                         }.buttonStyle(StudioActionStyle(color:Color.track(track),prominent:false))
-                            .disabled(!canChange).accessibilityIdentifier("sound.preview")
+                            .disabled(!canChange || selectedVersion == nil).accessibilityIdentifier("sound.preview")
                             .accessibilityValue(Text(verbatim:session.runtimeTraceEnabled ? session.runtimeTraceReport:""))
                         Text("Preview follows your track and master levels.")
                             .font(.caption2).foregroundStyle(Color.muted)
@@ -261,7 +262,7 @@ struct TrackSoundPicker:View {
     private func refreshContext() {
         guard sourceID == session.project.id, let track else { return }
         sourceRevision = session.project.revision
-        selectedVersion = track.presetVersion
+        selectedVersion = track.paletteSelection
     }
 
     private func paletteRow(_ palette:SoundPalette,track:Track)->some View {
@@ -291,7 +292,7 @@ struct TrackSoundPicker:View {
     }
 
     private func startPreview(_ held:SoundPalette?=nil){
-        guard canChange,let palette=held ?? SoundPalette(rawValue:selectedVersion) else{return}
+        guard canChange,let palette=held ?? selectedVersion.flatMap(SoundPalette.init(rawValue:)) else{return}
         do{
             if !previewing{previewAlongsideTrack=session.audio.playing}
             if previewAlongsideTrack {
@@ -314,7 +315,7 @@ struct TrackSoundPicker:View {
         previewing=false;previewAlongsideTrack=false;session.endHarmonyPreview()
     }
     private func apply(){
-        guard canApply, SoundPalette(rawValue:selectedVersion) != nil else{return}
+        guard canApply, let selectedVersion, SoundPalette(rawValue:selectedVersion) != nil else{return}
         stopPreview()
         let previous=session.project.revision
         session.edit{project in

@@ -218,6 +218,8 @@ final class Build58SoundUITests: XCTestCase {
         use.tap()
         let cancel = app.buttons["sound.cancel"]
         XCTAssertTrue(eventually(20) { cancel.isHittable }, "Back in the sound picker")
+        // After IPA 61: Apply sound stays off here; it used to put the old palette back over the instrument.
+        XCTAssertFalse(app.buttons["sound.apply"].isEnabled, "No palette is chosen while the instrument plays")
         cancel.tap()
         XCTAssertTrue(eventually { harmony.value as? String == "Acoustic piano" })
 

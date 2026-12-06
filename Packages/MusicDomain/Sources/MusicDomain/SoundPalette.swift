@@ -7,6 +7,19 @@ public enum SoundPalette:Int,CaseIterable,Sendable {
     public static let selectable:[SoundPalette]=[.classic,.warm,.bright]
 }
 
+/// The Sound sheet's palette choice (after IPA 61). While an instrument plays the track no palette is
+/// chosen, so "Apply sound" stays off until a palette is picked: it used to start on the old palette
+/// and put it back over the instrument the browser had just set.
+public extension Track {
+    /// The palette the sheet starts on: none while a recorded or catalog instrument plays the track.
+    var paletteSelection: Int? { instrumentSample == nil && studioSound == nil ? presetVersion : nil }
+    /// Applying `version` changes the track: another palette, or a palette in place of an instrument.
+    func appliesPalette(_ version: Int?) -> Bool {
+        guard let version, SoundPalette(rawValue: version) != nil else { return false }
+        return version != presetVersion || instrumentSample != nil || studioSound != nil
+    }
+}
+
 public enum TrackSoundPreview {
     /// A disposable one-bar example, never a mutation of the source document.
     /// Track identities and roles remain stable for the real audio routing.
