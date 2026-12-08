@@ -954,17 +954,17 @@
   {
    "id": "world-full",
    "code": "P11",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Harps and world",
     "ru": "Арфы и мир"
    },
-   "file": "world-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/world-full-v1.tar",
+   "file": "world-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/world-full-v2.tar",
    "bytes": 53647360,
-   "sha256": "391166a398d39ef17d3ca9ddf02add6180d49c89a7870c3adefe84bc8a41fec2",
-   "manifestSha256": "3657e474c9b5e1f17780a51fcf6c21719014678636c22d006200f685788149d8",
-   "installBytes": 313536636,
+   "sha256": "385a1c33c3e31605dd3cfeac11da74730002b17d5a4bc2d37ec3d67a5c1734d4",
+   "manifestSha256": "dff30bb202639573fae87e98bca7275150ecebba10fc75e22b67d6e1b4639084",
+   "installBytes": 311826400,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -1029,13 +1029,13 @@
     },
     {
      "id": "hang",
-     "layers": 1,
-     "roundRobin": 7,
-     "zones": 51,
+     "layers": 2,
+     "roundRobin": 3,
+     "zones": 46,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 21970208
+     "installBytes": 20259972
     },
     {
      "id": "dan-tranh",
@@ -1540,6 +1540,6 @@
  "totals": {
   "packs": 20,
   "bytes": 1109186560,
-  "installBytes": 6291257248
+  "installBytes": 6289547012
  }
 }

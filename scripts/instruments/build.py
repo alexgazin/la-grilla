@@ -17,6 +17,8 @@ Commands:
                                         CI: fetch, pack and delete sources pack by pack (14 GB runners)
   build.py collections P07              the collections a pack reads
   build.py check-packs [--dir D]        read the built packs like the installer; every sha256
+  build.py retable-packs ids… [--dir D] re-map those instruments' pack tables to their recipes (layers, tuning,
+                                        excluded takes; no re-encode) → each pack as its next version
 
 Recipes: scripts/instruments/recipes/<id>.json. Committed outputs: core banks, previews,
 manifest.json, packs.json, LICENSES/, the generated catalog and strings. Source audio and full
@@ -185,6 +187,16 @@ def cmd_repair_packs(args) -> int:
     return 1 if problems else 0
 
 
+def cmd_retable_packs(args) -> int:
+    import packs
+    root = Path(args.dir) if args.dir else packs.packs_root()
+    changed = packs.retable_packs(root, args.ids)
+    print("\n".join(changed) or "no pack holds these instruments")
+    problems = packs.check(root)
+    print("\n".join(problems) or "every pack reads, and every file matches packs.json and pack.json")
+    return 1 if problems else 0
+
+
 def cmd_collections(args) -> int:
     for code in args.ids:
         print(" ".join(pack_collections(code)))
@@ -235,6 +247,11 @@ def main(argv=None) -> int:
     repair = sub.add_parser("repair-packs", help="fit the tables the kernel refuses and write those packs as the next version")
     repair.add_argument("--dir")
     repair.set_defaults(func=cmd_repair_packs)
+    retable = sub.add_parser("retable-packs", help="re-map the named instruments' pack tables to their recipes (no re-encode) "
+                                                   "and write those packs as the next version")
+    retable.add_argument("ids", nargs="+")
+    retable.add_argument("--dir")
+    retable.set_defaults(func=cmd_retable_packs)
     sub.add_parser("manifest").set_defaults(func=cmd_manifest)
     sub.add_parser("catalog").set_defaults(func=cmd_catalog)
     verify = sub.add_parser("verify")

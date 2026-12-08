@@ -3,8 +3,12 @@
 Required: id, kind (melodic | kit | texture), family, tier, names {en, ru}, parse (one spec or a
 list), range [lo, hi] (kits: the pads), pack (P01…P20). Optional: tags {en: [], ru: []}, genres,
 gmProgram, comfortable, roles, articulations, bendPolicy, expression, fallback, ringsOut, loop,
-core {step, layers, rr, seconds, tops, layerIndices, pitches}, full {rr, releases, maxSeconds},
-level {pitch, trimDB}, padLabels {pad: {en, ru}}, credit, claudeVisible, notes.
+core {step, layers, rr, seconds, tops, layerIndices, pitches, softScale}, full {rr, releases, maxSeconds,
+tops, autoTune}, level {pitch, trimDB}, padLabels {pad: {en, ru}}, credit, claudeVisible, notes.
+Opt-in processing (each changes only the recipes that set it): autoTuneLimit (cents, default 30),
+tailDB (tail threshold re the peak, lgs_lab default −60), parse spec brightnessLayers + layerGainDB (one-dynamic
+takes split into velocity layers by brightness, core.brightness_layers), full.autoTune (measured tuning in the
+full pack too).
 """
 from __future__ import annotations
 

@@ -282,8 +282,8 @@ extension InstrumentCatalog {
             fallback: "handpan", titleKey: "instrument.hang", title: "Hang drum",
             tags: ["hang", "handpan", "steel drum", "meditation", "ханг", "хэндпан", "медитация"],
             genres: ["world", "afro", "lofi", "acoustic"], claudeVisible: true, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/hang.m4a", manifest: "core/hang.json", format: "LGS3", sha256: "538ff7b2a0c72a05a4a48a206e462a4544fca4af5f431018b4b2f0eba108ddd9", bytes: 485775, ramBytes: 2498162, layers: 1, roundRobin: 2, rate: 32000),
-            full: PackRef(packID: "world-full", file: "hang.lgs3", layers: 1, roundRobin: 7, releaseSamples: false, installBytes: 21970208, zoneCount: 51, stereo: true),
+            core: CoreAsset(folder: "Instruments", file: "core/hang.m4a", manifest: "core/hang.json", format: "LGS3", sha256: "b123c661302beec2ec2c410f8c34ae7e026df059654a7e091c125d67ad6813d3", bytes: 1224209, ramBytes: 6405328, layers: 2, roundRobin: 2, rate: 32000),
+            full: PackRef(packID: "world-full", file: "hang.lgs3", layers: 2, roundRobin: 3, releaseSamples: false, installBytes: 20259972, zoneCount: 46, stereo: true),
             source: SourceCredit(collection: "freepats-hang", url: "https://freepats.zenvoid.org/ChromaticPercussion/hang.html", version: "fdeca2ec981ab374607f250bccb1452b531ac13a", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "harmonica", kind: "melodic", family: "keys", tier: "looped", roles: ["harmony", "melody"], gmProgram: 22,

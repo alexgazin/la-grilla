@@ -90,6 +90,8 @@ def load_regions(recipe: dict) -> list[regions_mod.Region]:
             raise ValueError(f"{recipe['id']}: no regions from {spec['collection']} {spec.get('program') or spec.get('root')}")
         if spec.get("detectPitch"):
             detect_pitches(source, found)
+        if spec.get("brightnessLayers"):
+            brightness_layers(source, found, int(spec["brightnessLayers"]), spec.get("layerGainDB"))
         per_spec.append((spec, found))
         out += found
     # Range splits (ensembles) join sections recorded at different numbers of dynamics: stretch
@@ -110,6 +112,106 @@ def load_regions(recipe: dict) -> list[regions_mod.Region]:
 
 def nominal_hz(pitch: int) -> float:
     return 440.0 * 2 ** ((pitch - 69) / 12)
+
+
+def autotune_limit(recipe: dict) -> float:
+    """Cents up to which a measured tuning error is corrected. A recipe raises it (`autoTuneLimit`) for an
+    instrument tuned further off than a misread partial could be (the FreePats hang's A3 measures +31…+38 cents)."""
+    return float(recipe.get("autoTuneLimit", AUTOTUNE_LIMIT_CENTS))
+
+
+def auto_tune(region, measured_cents: float | None, recipe: dict) -> float:
+    """The zone's tuning: the library's own, or the measured correction where the library gives none, the
+    error is small enough to be a tuning error (not a misread partial) and above the 3-cent threshold."""
+    if (measured_cents is not None and recipe.get("autoTune", True) and region.tune == 0
+            and 3 < abs(measured_cents) <= autotune_limit(recipe)):
+        return -measured_cents
+    return region.tune
+
+
+def _cache_file(name: str) -> Path:
+    return _pitch_cache().with_name(name)
+
+
+def source_cents(source: dict, region) -> float | None:
+    """Measured tuning (cents from the zone's nominal pitch) of a source region: the YIN f0 lgs_lab prep finds
+    on the early sustain of its 32 kHz mono decode, as the core measures it. Cached by sha256, offset and end."""
+    if not region.pitched:
+        return None
+    cache_path = _cache_file("source-f0.json")
+    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    key = f"{sources.file_sha(source, region.file)}@{region.offset}:{region.end}"
+    if key not in cache:
+        with tempfile.TemporaryDirectory() as folder:
+            raw = Path(folder) / "probe.raw"
+            out = Path(folder) / "probe.out"
+            audio.decode(sources.source_dir(source) / region.file, raw, RATE, 1, start=region.offset, end=region.end, max_seconds=1.6)
+            cache[key] = audio.lab("prep", raw, out, 1, RATE, "max=1.5")["f0"]
+        cache_path.write_text(json.dumps(cache, indent=0, sort_keys=True))
+    f0 = cache[key]
+    return 1200 * math.log2(f0 / nominal_hz(region.pitch)) if f0 and f0 > 20 else None
+
+
+BRIGHTNESS_RATE = 44_100
+BRIGHTNESS_SECONDS = 0.3
+
+
+def brightness(source: dict, region) -> float:
+    """RMS frequency (Hz) of the first 0.3 s after the onset of a 44.1 kHz mono decode:
+    rate / 2π · rms(x[n] − x[n−1]) / rms(x), the square root of the power-weighted mean of f² — a brightness
+    measure that needs no FFT. A harder stroke on a handpan or a struck bar excites more upper partials, so on
+    takes normalised to one peak (no level left to tell them apart) brightness still ranks the dynamics.
+    Cached by sha256, offset and end."""
+    import array
+    cache_path = _cache_file("brightness.json")
+    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    key = f"{sources.file_sha(source, region.file)}@{region.offset}:{region.end}"
+    if key not in cache:
+        with tempfile.TemporaryDirectory() as folder:
+            raw = Path(folder) / "probe.raw"
+            audio.decode(sources.source_dir(source) / region.file, raw, BRIGHTNESS_RATE, 1, start=region.offset, end=region.end,
+                         max_seconds=1.0)
+            x = array.array("h")
+            x.frombytes(raw.read_bytes())
+        peak = max((abs(v) for v in x), default=0)
+        # The onset as lgs_lab finds it: the first frame above −50 dBFS or 40 dB under the peak.
+        gate = max(32768 * 10 ** (-50 / 20), peak * 10 ** (-40 / 20))
+        onset = next((i for i, v in enumerate(x) if abs(v) > gate), 0)
+        window = x[onset:onset + int(BRIGHTNESS_SECONDS * BRIGHTNESS_RATE)]
+        power = sum(v * v for v in window)
+        slope = sum((window[i] - window[i - 1]) ** 2 for i in range(1, len(window)))
+        cache[key] = round(BRIGHTNESS_RATE / (2 * math.pi) * math.sqrt(slope / power), 2) if power > 0 else 0.0
+        cache_path.write_text(json.dumps(cache, indent=0, sort_keys=True))
+    return cache[key]
+
+
+def brightness_layers(source: dict, found: list, count: int, gains=None) -> None:
+    """Takes recorded at one dynamic and normalised to one peak (FreePats hang: 5–7 takes per note, one
+    velocity) become `count` velocity layers by brightness, note by note: the darker takes (softer strokes)
+    the soft layers, the brighter ones the loud layers; with two layers the soft one gets ⌊n/2⌋ of n takes.
+    Inside each layer the round robins run from dark to bright. `gains` (dB per layer, soft → loud) trims each
+    layer; it rides on the region volume and is kept in extra["layerGainDB"] (a pack table re-mapped without
+    re-encoding carries it as zone gainDB)."""
+    by_pitch: dict[int, list] = {}
+    for region in found:
+        if region.kind == 0:
+            by_pitch.setdefault(region.pitch, []).append(region)
+    for members in by_pitch.values():
+        for region in members:
+            region.extra["brightness"] = brightness(source, region)
+        members.sort(key=lambda r: (r.extra["brightness"], r.file, r.offset))
+        n = len(members)
+        for index, region in enumerate(members):
+            region.layer = min(count - 1, ((index + 1) * count - 1) // n) if n >= count else (count - n + index)
+        for layer in range(count):
+            for rr, region in enumerate(r for r in members if r.layer == layer):
+                region.rr = rr
+    if gains:
+        for region in found:
+            if region.kind == 0:
+                trim = float(gains[region.layer])
+                region.volume += trim
+                region.extra["layerGainDB"] = trim
 
 
 def _pitch_cache() -> Path:
@@ -174,6 +276,8 @@ def _prep_zone(work: Path, index: int, region, recipe: dict, seconds: float, rat
                      f"loopEnd={round((region.loop[1] - region.offset) * scale)}"]
     if recipe.get("noTrim"):
         args.append("trim=0")
+    if "tailDB" in recipe:   # the tail ends at the last frame above this level re the peak (lgs_lab default −60)
+        args.append(f"tail={float(recipe['tailDB'])}")
     out = work / f"zone{index}.raw"
     stats = audio.lab("prep", raw, out, channels, rate, *args)
     raw.unlink()
@@ -273,12 +377,7 @@ def build(recipe: dict, out_dir: Path = CORE, keep_work: bool = False) -> dict:
             if region.pitched and s["f0"] > 0 and not kit:
                 measured_cents = 1200 * math.log2(s["f0"] / nominal_hz(region.pitch))
                 deviations.append(measured_cents)
-            tune = region.tune
-            # Measured tuning is applied only where the library gives none, the error is small
-            # enough to be a tuning error (not a misread partial) and above the 3-cent threshold.
-            if (measured_cents is not None and recipe.get("autoTune", True) and region.tune == 0
-                    and 3 < abs(measured_cents) <= AUTOTUNE_LIMIT_CENTS):
-                tune = -measured_cents
+            tune = auto_tune(region, measured_cents, recipe)
             zones.append(formats.zone(region.pitch, top, variant, formats.KIND_NOTE, start, s["frames"],
                                       s["loopStart"], s["loopEnd"] if s["loopEnd"] else 0, tune, makeup_db,
                                       source=region.file, source_sha256=sha, collection=source["id"]))

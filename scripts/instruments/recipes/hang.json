@@ -51,13 +51,34 @@
  "parse": {
   "type": "sfz",
   "collection": "freepats-hang",
-  "program": "Hang-D-minor 20220330.sfz"
+  "program": "Hang-D-minor 20220330.sfz",
+  "exclude": "(A4_02|Bb4_01|D4_07|E4_06|F4_06)\\.flac$",
+  "brightnessLayers": 2,
+  "layerGainDB": [
+   -3.0,
+   0.0
+  ]
  },
  "core": {
   "step": 1,
-  "layers": 1,
+  "layers": 2,
   "rr": 2,
-  "seconds": 2.2
+  "seconds": 3.4,
+  "tops": [
+   80,
+   127
+  ],
+  "softScale": 1.0
  },
- "maxGap": 3
+ "maxGap": 3,
+ "full": {
+  "tops": [
+   80,
+   127
+  ],
+  "autoTune": true
+ },
+ "autoTuneLimit": 45,
+ "tailDB": -75,
+ "notes": "FreePats hang: one dynamic, takes peak-normalised. Excluded takes: A4_02 (octave louder than the fundamental), Bb4_01, D4_07, E4_06, F4_06 (the A3 note rings over the struck one). The rest split by brightness into a soft layer (darker takes, -3 dB) and a loud one. The instrument sits up to +38 cents sharp (A3), so the autotune limit is 45 cents; its octave partials are 10-30 cents flat, which no processing fixes."
 }

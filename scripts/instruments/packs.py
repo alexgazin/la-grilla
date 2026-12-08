@@ -226,8 +226,10 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
     zones = []
     for (region, top, variant), s, start in zip(chosen, stats, concat["starts"]):
         source = known[region.extra["collection"]]
+        # Opt-in (full.autoTune): the measured tuning the core applies, measured the same way (source_cents).
+        tune = core.auto_tune(region, core.source_cents(source, region), recipe) if full.get("autoTune") and not kit else region.tune
         zones.append(formats.zone(region.pitch, top, variant, region.kind, start, s["frames"], s["loopStart"],
-                                  s["loopEnd"] if s["loopEnd"] else 0, region.tune, makeup,
+                                  s["loopEnd"] if s["loopEnd"] else 0, tune, makeup,
                                   source=region.file, source_sha256=sources.file_sha(source, region.file), collection=source["id"]))
     flags = formats.FLAG_HERMITE | (formats.FLAG_KIT if kit else 0) | (formats.FLAG_RINGS_OUT if recipe.get("ringsOut") else 0) | \
         (formats.FLAG_STEREO if channels == 2 else 0)
@@ -407,36 +409,134 @@ def repair_packs(root: Path) -> list[str]:
             if problems:
                 raise SystemExit(f"{pack['file']}: {item['id']} still refused after fitting: {problems[0]}")
             print(f"  {pack['id']} {item['id']}: {'; '.join(changes)}", flush=True)
-            names[item["zonesFile"]] = (json.dumps(fitted, indent=1, ensure_ascii=False) + "\n").encode()
-            notes = [z for z in fitted["zones"] if z["kind"] == 0]
-            item.update(layers=len(fitted["layers"]), roundRobin=1 + max((z["variant"] for z in notes), default=0),
-                        zones=len(fitted["zones"]), releaseZones=sum(1 for z in fitted["zones"] if z["kind"] == 1),
-                        installBytes=formats.ram_bytes(fitted))
+            _set_table(names, item, fitted)
             dirty = True
         if not dirty:
             continue
-        version = pack["version"] + 1
-        for item in manifest["files"]:
-            data = names[item["path"]]
-            item["bytes"], item["sha256"] = len(data), hashlib.sha256(data).hexdigest()
-        manifest["version"] = version
-        manifest["downloadBytes"] = sum(item["bytes"] for item in manifest["files"])
-        manifest["installBytes"] = sum(item["installBytes"] for item in manifest["instruments"])
-        manifest_bytes = (json.dumps(manifest, indent=1, ensure_ascii=False) + "\n").encode()
-        names["pack.json"] = manifest_bytes
-        file_name = f"{pack['id']}-v{version}.tar"
-        target = root / file_name
-        formats.write_pack_tar(target, [(name, names[name]) for name, _ in members])
-        catalog_instruments = {i["id"]: i for i in manifest["instruments"]}
-        entry = dict(pack, version=version, file=file_name, url=formats.PACKS_BASE_URL + file_name, bytes=target.stat().st_size,
-                     sha256=audio.sha256(target), manifestSha256=hashlib.sha256(manifest_bytes).hexdigest(),
-                     installBytes=manifest["installBytes"])
-        if "instruments" in entry:
-            entry["instruments"] = [dict(i, **{k: catalog_instruments[i["id"]][k] for k in ("layers", "roundRobin", "zones", "releaseZones",
-                                                                                          "installBytes")})
-                                    for i in entry["instruments"]]
+        entry = _write_next_version(root, pack, members, names, manifest)
         entries.append(entry)
-        changed.append(file_name)
+        changed.append(entry["file"])
+    if entries:
+        write_catalog(entries, root)
+    return changed
+
+
+def _set_table(names: dict, item: dict, table: dict) -> None:
+    """A pack member table replaced (audio untouched) and its pack.json instrument row brought up to date."""
+    names[item["zonesFile"]] = (json.dumps(table, indent=1, ensure_ascii=False) + "\n").encode()
+    notes = [z for z in table["zones"] if z["kind"] == 0]
+    item.update(layers=len(table["layers"]), roundRobin=1 + max((z["variant"] for z in notes), default=0),
+                zones=len(table["zones"]), releaseZones=sum(1 for z in table["zones"] if z["kind"] == 1),
+                installBytes=formats.ram_bytes(table))
+
+
+def _write_next_version(root: Path, pack: dict, members: list, names: dict, manifest: dict) -> dict:
+    """`<id>-v<n+1>.tar`: the members of version n in their order with the changed ones swapped in, pack.json
+    updated (version, file sizes and sha256, totals); returns the packs.json entry."""
+    version = pack["version"] + 1
+    for item in manifest["files"]:
+        data = names[item["path"]]
+        item["bytes"], item["sha256"] = len(data), hashlib.sha256(data).hexdigest()
+    manifest["version"] = version
+    manifest["downloadBytes"] = sum(item["bytes"] for item in manifest["files"])
+    manifest["installBytes"] = sum(item["installBytes"] for item in manifest["instruments"])
+    manifest_bytes = (json.dumps(manifest, indent=1, ensure_ascii=False) + "\n").encode()
+    names["pack.json"] = manifest_bytes
+    file_name = f"{pack['id']}-v{version}.tar"
+    target = root / file_name
+    formats.write_pack_tar(target, [(name, names[name]) for name, _ in members])
+    catalog_instruments = {i["id"]: i for i in manifest["instruments"]}
+    entry = dict(pack, version=version, file=file_name, url=formats.PACKS_BASE_URL + file_name, bytes=target.stat().st_size,
+                 sha256=audio.sha256(target), manifestSha256=hashlib.sha256(manifest_bytes).hexdigest(),
+                 installBytes=manifest["installBytes"])
+    if "instruments" in entry:
+        entry["instruments"] = [dict(i, **{k: catalog_instruments[i["id"]][k] for k in ("layers", "roundRobin", "zones", "releaseZones",
+                                                                                      "installBytes")})
+                                for i in entry["instruments"]]
+    return entry
+
+
+def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
+    """A built pack table brought in line with its recipe's current zone choices without re-encoding: the zones
+    point into the same stream. Zones whose source the recipe now excludes go; velocityTop and variants come from
+    the recipe's regions (layer → `full.tops`, round robins in region order, as `pick.full_zones` would give
+    them); tuning is measured where the recipe asks (`full.autoTune`, `core.source_cents` → `core.auto_tune`);
+    a layer trim (`layerGainDB`, baked into the audio by a full build) becomes zone gainDB. Release zones are
+    kept as they are. Returns the table and what changed."""
+    if recipe["kind"] == "kit":
+        raise ValueError(f"{recipe['id']}: retable handles melodic tables")
+    full = dict(recipe.get("full", {}))
+    if full.get("parse"):
+        recipe = dict(recipe, parse=full["parse"])
+    known = sources.load_sources()
+    regions = [r for r in core.load_regions(recipe) if r.kind == 0]
+    by_source: dict[tuple, list] = {}
+    for region in regions:
+        by_source.setdefault((region.extra["collection"], region.file), []).append(region)
+    if any(len(found) > 1 for found in by_source.values()):
+        raise ValueError(f"{recipe['id']}: several regions share a source file; retable maps zones by file")
+    layers = sorted({r.layer for r in regions})
+    tops = full.get("tops") or pick.tops_for(min(8, len(layers)))
+    if len(tops) != len(layers):
+        raise ValueError(f"{recipe['id']}: {len(layers)} layers but full.tops {tops}")
+    top_of = dict(zip(layers, tops))
+    notes, dropped = [], []
+    for z in table["zones"]:
+        if z["kind"] != 0:
+            continue
+        found = by_source.get((z.get("collection"), z.get("source")))
+        if not found:
+            dropped.append(z.get("source"))
+            continue
+        region = found[0]
+        source = known[region.extra["collection"]]
+        tune = core.auto_tune(region, core.source_cents(source, region), recipe) if full.get("autoTune") else region.tune
+        gain = z["gainDB"] + region.extra.get("layerGainDB", 0.0)
+        notes.append((region, dict(z, velocityTop=top_of[region.layer], tuneCents=round(float(tune), 2), gainDB=round(gain, 2))))
+    notes.sort(key=lambda item: (item[1]["pitch"], item[1]["velocityTop"], item[0].layer, item[0].rr, item[0].file))
+    ordered = [z for _, z in notes]
+    previous = None
+    for z in ordered:
+        key = (z["pitch"], z["velocityTop"])
+        z["variant"] = previous[1] + 1 if previous and previous[0] == key else 0
+        previous = (key, z["variant"])
+    releases = [dict(z) for z in table["zones"] if z["kind"] == 1]
+    fitted = dict(table, zones=ordered + releases, layers=sorted({z["velocityTop"] for z in ordered}))
+    digest = dict(table.get("digest", {}))
+    digest["retabled"] = {"recipeSha256": recipes.sha256(table["id"]), "droppedSources": sorted(dropped)}
+    fitted["digest"] = digest
+    changes = [f"{len(dropped)} zones dropped (excluded sources)", f"layers {fitted['layers']}",
+               f"round robin {1 + max((z['variant'] for z in ordered), default=0)}",
+               f"tuned {sum(1 for z in ordered if z['tuneCents'])} of {len(ordered)} zones"]
+    return fitted, changes
+
+
+def retable_packs(root: Path, ids: list[str]) -> list[str]:
+    """`retable` the named instruments in every pack that holds them and write those packs as the next version
+    (`_write_next_version`, audio untouched); other members stay byte for byte. Returns the packs written."""
+    import tarfile
+    catalog = json.loads((root / "packs.json").read_text())
+    changed, entries = [], []
+    for pack in catalog["packs"]:
+        if pack.get("kind") == "model" or not any(i["id"] in ids for i in pack.get("instruments", [])):
+            continue
+        with tarfile.open(root / pack["file"]) as tar:
+            members = [(m.name, tar.extractfile(m).read()) for m in tar.getmembers()]
+        names = dict(members)
+        manifest = json.loads(names["pack.json"])
+        head_ms = manifest.get("headMs", DEFAULT_HEAD_MS)
+        for item in manifest["instruments"]:
+            if item["id"] not in ids:
+                continue
+            fitted, changes = retable(json.loads(names[item["zonesFile"]]), recipes.load(item["id"]))
+            problems = kernel_problems(fitted, head_ms)
+            if problems:
+                raise SystemExit(f"{pack['file']}: {item['id']}: the kernel would refuse the retabled table: {problems[0]}")
+            print(f"  {pack['id']} {item['id']}: {'; '.join(changes)}", flush=True)
+            _set_table(names, item, fitted)
+        entry = _write_next_version(root, pack, members, names, manifest)
+        entries.append(entry)
+        changed.append(entry["file"])
     if entries:
         write_catalog(entries, root)
     return changed

@@ -24,9 +24,9 @@
   "kits": 8,
   "textures": 10,
   "packOnly": 17,
-  "coreBytes": 40677224,
-  "previewBytes": 3217049,
-  "ramBytes": 195191690
+  "coreBytes": 41425669,
+  "previewBytes": 3216998,
+  "ramBytes": 199098856
  },
  "instruments": {
   "accordion": {
@@ -4940,20 +4940,20 @@
   "hang": {
    "file": "core/hang.m4a",
    "zones": "core/hang.json",
-   "bytes": 485775,
-   "sha256": "538ff7b2a0c72a05a4a48a206e462a4544fca4af5f431018b4b2f0eba108ddd9",
-   "zonesBytes": 10871,
-   "zonesSha256": "e19384d6c199053242085aeb6eee3836e7bfaff3cc75ada6cac3c23e2460f16b",
-   "pcmSha256": "85b9f98d7e9c51a9f4e1719e8d1a375eebd51e5a051aea045f9d14db5d15d64e",
-   "ramBytes": 2498162,
+   "bytes": 1224209,
+   "sha256": "b123c661302beec2ec2c410f8c34ae7e026df059654a7e091c125d67ad6813d3",
+   "zonesBytes": 20882,
+   "zonesSha256": "cd4799a7ed8d4efc990c4681aba93f82a247048e42381feb61282cef2b0edb31",
+   "pcmSha256": "4a7ceb7c1b9aa36f813b34c0cf3adf429bc0c8ba3fe9895f5716fb56b4fd0c5b",
+   "ramBytes": 6405328,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
    "encoder": "ffmpeg version 6.1.1-3ubuntu5",
    "kind": "melodic",
    "tier": "standard",
-   "zoneCount": 18,
-   "layers": 1,
+   "zoneCount": 36,
+   "layers": 2,
    "variants": 2,
    "level": {
     "reference": "piano-v2",
@@ -4961,7 +4961,7 @@
     "referenceTop": 104,
     "referenceLUFS": -33.0,
     "measuredLUFS": -33.0,
-    "gainDB": -15.82,
+    "gainDB": -17.96,
     "makeupDB": 0.0,
     "offsetDB": 0.0,
     "levelTop": 127,
@@ -4970,7 +4970,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "7a3ba5f760db64e8b8794c6475f98bf5c36af32859761f9cdb49aee91e970568",
+   "recipeSha256": "e3f04dfa2e7459e0499288085c05b3cdedc82deceb9034098fb86cb551cf3649",
    "source": {
     "collection": "freepats-hang",
     "url": "https://github.com/freepats/hang-D-minor",
@@ -4992,18 +4992,33 @@
     },
     {
      "collection": "freepats-hang",
+     "path": "samples/A3_03.flac",
+     "sha256": "b6b476d44c1e334cf5972b4b94dc73bff5c1693a4db25147e5b3fe54aab0e911"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/A3_04.flac",
+     "sha256": "e73bb86dbad17cb959bef0ad22643c7233de7bc944915bfcd121b07d217a49e7"
+    },
+    {
+     "collection": "freepats-hang",
      "path": "samples/A4_01.flac",
      "sha256": "7e42cb9fa97df20b05351101dd31b0b94a6317c84a563e01c561809da06f8d53"
     },
     {
      "collection": "freepats-hang",
-     "path": "samples/A4_02.flac",
-     "sha256": "4d0538bced74f4c47a3a3973bc417e32bc48a591e5a2e7bad3e31d80b89bbb70"
+     "path": "samples/A4_03.flac",
+     "sha256": "b9dc80b02d4724d02b517f669cc4d86416d93b87ca7a126ef22b45cebc05707e"
     },
     {
      "collection": "freepats-hang",
-     "path": "samples/Bb4_01.flac",
-     "sha256": "66f658dafdd1ea691ca7f9a45a89da67c6e993836e2e8f7f506e479d92726071"
+     "path": "samples/A4_04.flac",
+     "sha256": "ccedb76b94abe5d5673f6f20c35469c447be3e77305efa2d56a72baf40f34ac2"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/A4_05.flac",
+     "sha256": "eb0e836135486ab440868a2afa7bf768aca0be8dddea58567d9deefc0bee477d"
     },
     {
      "collection": "freepats-hang",
@@ -5012,13 +5027,38 @@
     },
     {
      "collection": "freepats-hang",
+     "path": "samples/Bb4_03.flac",
+     "sha256": "0ed6882cc7816ac6411248ea8f8b3757c1c7f4dff9fb98eb1c5611b2e9a9acd7"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/Bb4_04.flac",
+     "sha256": "a6a843a4be1b71b88f2fb1d845d418786058bb4a825d29da236866632a979ccb"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/Bb4_05.flac",
+     "sha256": "d155090c2b2e6a87f4385dd18bbd8765dacdc3c439070270773e58845912068a"
+    },
+    {
+     "collection": "freepats-hang",
      "path": "samples/C5_01.flac",
      "sha256": "f26d2e0ccd416479900091f22985f304dcbe3da16b4d1d17b25ba79466ee8a1f"
     },
     {
      "collection": "freepats-hang",
-     "path": "samples/C5_02.flac",
-     "sha256": "b73f6053f401c9764c9f4b3fe3cffef975b34479ce5045b0c439060eab033374"
+     "path": "samples/C5_03.flac",
+     "sha256": "2dfa17a529ad89e66b4f70d1bd05deef92dc74b23f1c111a63fb12a6f806c34c"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/C5_04.flac",
+     "sha256": "1d325876a5c20d1dc693f3a14e1eca43ca2797d436f315e8274bf28dc82d4edb"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/C5_05.flac",
+     "sha256": "d5eb35368f0b4ad38d0d790e8923db4e220a2795ab0fcc85ba1aacd1abafb0f9"
     },
     {
      "collection": "freepats-hang",
@@ -5027,8 +5067,18 @@
     },
     {
      "collection": "freepats-hang",
-     "path": "samples/D4_02.flac",
-     "sha256": "ffa6901d486ea0c47ab3c2098a25dc8bb0c0975132fc9fcc073fec84d8b259be"
+     "path": "samples/D4_03.flac",
+     "sha256": "0fed8cf90724eefabb81eae842928e4e21f431066713d7f365f1beddcb81cbde"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/D4_04.flac",
+     "sha256": "8b4a0d189eae5ad3757881e7acdded8e39bf9c4d3af4f17dab5fd8aae52d6141"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/D4_05.flac",
+     "sha256": "067ee0ac5ff4d7e9223c389d7532a6a2eae79c6f5492fb09be51e00327060e12"
     },
     {
      "collection": "freepats-hang",
@@ -5042,6 +5092,16 @@
     },
     {
      "collection": "freepats-hang",
+     "path": "samples/D5_03.flac",
+     "sha256": "c8644cbafa47a3c46319a37785631c0d2be225d996cff5248a6ac92656ac3644"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/D5_04.flac",
+     "sha256": "c35c5e4ac011ef44d8ae8dcb745066b53f9888a085926e28eb224deaf811b637"
+    },
+    {
+     "collection": "freepats-hang",
      "path": "samples/E4_01.flac",
      "sha256": "c55c54804e0774d28b94921731a73481724286e194959efe3ef35b0cfced570e"
     },
@@ -5049,6 +5109,16 @@
      "collection": "freepats-hang",
      "path": "samples/E4_02.flac",
      "sha256": "2684f0fd702534d5026b0065770c9f38a52eeaa567c7afd65c43624285c3d351"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/E4_03.flac",
+     "sha256": "a03d6ed2f06e301e22fb1a54bcb0e4e8c225a7a1cd0e077ed6e5ea18b78680cb"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/E4_05.flac",
+     "sha256": "4938e1e1f8fb168ccf84ac87e462ce29c1586af6037b263fb05e35b630a68023"
     },
     {
      "collection": "freepats-hang",
@@ -5062,6 +5132,16 @@
     },
     {
      "collection": "freepats-hang",
+     "path": "samples/F4_03.flac",
+     "sha256": "a5fac469a0cfc4a034a3f43cd19810c2f8cb1da7d101efb5cdf2e6c4982c6c5f"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/F4_04.flac",
+     "sha256": "74ed031a23340161658254253ccdd3423b1ee7b800f9acdbdc189fa16058a4f7"
+    },
+    {
+     "collection": "freepats-hang",
      "path": "samples/G4_01.flac",
      "sha256": "e2759e3847ea391643440e19eb59f11a97b38d88001319dc20259a8cfbd0136f"
     },
@@ -5069,6 +5149,16 @@
      "collection": "freepats-hang",
      "path": "samples/G4_02.flac",
      "sha256": "1ad2d530b49f91697282191da6c040206382fe91c0caa697d1ef2d42c35474c6"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/G4_04.flac",
+     "sha256": "6c8dbf0f92b54b9e6fb7ac03ecdc6d44b8b347e712a682570f50e327a0b64c54"
+    },
+    {
+     "collection": "freepats-hang",
+     "path": "samples/G4_05.flac",
+     "sha256": "d0c115dc7736c3420399afe22fec6aa8833d284be1feea407ab20061e20a7891"
     }
    ],
    "collections": [
@@ -5076,8 +5166,8 @@
    ],
    "preview": {
     "file": "previews/hang.m4a",
-    "bytes": 33751,
-    "sha256": "570110da0bcc04cc42d1bcbf0b27c858ec0256c54febd1ed80deb060c5eb5f06"
+    "bytes": 33700,
+    "sha256": "bc84bf76b560789d2e8aff46c2eb5d0deca776bd7b5f707ad1adec0541c8aec2"
    }
   },
   "harmonica": {
