@@ -38,7 +38,34 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     public var seed: UInt32 = 1
     /// Absent in older recipes, whose saved seed becomes their first take.
     public internal(set) var auditionTake: ArrangementTake?
+    /// 61 · Catalog instruments the description names, one per track ("handpan and bansuri flute":
+    /// chords hang, melody concert-flute). `PreparedTrackDraft` puts them on the tracks; nil keeps
+    /// the builder's own sounds. Absent in older recipes.
+    public var instruments: BackingPlan.Instruments?
+    /// 61 · False when the description wants no drums (it names only melodic instruments, or says
+    /// "no drums"); nil plays them.
+    public var drums: Bool?
+    /// 61 · Notes for instruments the library plays with a stand-in (English keys of
+    /// `WholeSong.strings`, as `SongFormBrief.skipped` holds its wishes).
+    public var standIns: [String]?
     public init() {}
+
+    /// 61 · The stand-in notes in the app's language ("No bansuri in the library — the concert flute plays").
+    public var instrumentNotes: [String] { (standIns ?? []).map { InstrumentRequest.note($0) } }
+
+    /// 61 · Reads the instruments a description names and whether it wants drums.
+    mutating func readInstruments(_ prompt: String, styled: Bool) -> Bool {
+        let wanted = InstrumentRequest.plan(prompt)
+        if let wanted {
+            instruments = wanted
+            let ids = Set([wanted.chords, wanted.bass, wanted.melody, wanted.drums].compactMap { $0 })
+            let notes = InstrumentRequest.standInKeys(in: prompt, playing: ids)
+            standIns = notes.isEmpty ? nil : notes
+        }
+        if !InstrumentRequest.wantsRhythm(prompt) { drums = false }
+        else if wanted != nil || styled { drums = nil }
+        return wanted != nil
+    }
 
     public mutating func usePreset(_ style: SketchStyle) {
         self.style = style
@@ -166,7 +193,8 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             return String(input[range])
         }
         let rhythms: [(SketchStyle,[String])] = [(.hipHop,["chillhop","chill-hop","чиллхоп","чилл-хоп","hip-hop","hip hop","хип-хоп","хип хоп","хипхоп","lo-fi","lofi","лофай","лоу-фай","boom bap","boom-bap","бум-бэп","west coast","west-coast","g-funk","вест-кост","джи-фанк"]),(.jazz,["jazz","джаз","swing","свинг"]),(.house,["house","хаус","four on the floor","прямая бочка"])]
-        if let style = rhythms.first(where:{ $0.1.contains(where:text.contains) })?.0 { result.usePreset(style); matched = true }
+        var styled = false
+        if let style = rhythms.first(where:{ $0.1.contains(where:text.contains) })?.0 { result.usePreset(style); matched = true; styled = true }
         let moods: [(words:[String],tempo:Int,minor:Bool)] = [
             (["ночн","night","тёмн","темн","dark","мрачн"],96,true),
             (["спокойн","мягк","chill","calm","relaxed","dreamy","мечтат"],82,true),
@@ -204,6 +232,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             guard symbols.count<=result.bars else { throw TrackBriefError.tooManyChords }
             result.chordText=progression;matched=true
         }
+        if result.readInstruments(prompt, styled: styled) { matched = true }
         if result.introBars >= result.bars { result.introBars = 0 }
         let arranged = try result.formSettings(prompt)
         guard matched || arranged.matched else { throw TrackBriefError.unknownIdea }

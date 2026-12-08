@@ -52,9 +52,13 @@ struct SongFormFeedbackTests {
     }
 
     @Test func instrumentsAndUnplayableWishesAreListed() throws {
-        let result = try form("С саксофоном и скрипкой, без флейты. Часть A: 8 тактов Db Eb Cm Fm. Часть B: 8 тактов Fm Db, модуляция в конце.")
-        #expect(Set(result.skipped ?? []) == ["Saxophone", "Strings", "Modulation"])
-        #expect(!(result.skipped ?? []).contains("Flute"), "“Without flute” is not a wish")
+        let text = "С саксофоном и скрипкой, без флейты. Часть A: 8 тактов Db Eb Cm Fm. Часть B: 8 тактов Fm Db, модуляция в конце."
+        let result = try form(text)
+        // 61: instruments the catalog has play on the groove arranger's tracks; the rest is listed.
+        #expect(Set(result.skipped ?? []) == ["Modulation"])
+        let instruments = try #require(try TrackBrief().suggesting(text).instruments)
+        #expect(instruments.melody == "sax-alto" && instruments.chords == "strings-ensemble")
+        #expect(instruments.melody != "concert-flute" && instruments.chords != "concert-flute", "“Without flute” is not a wish")
         // Text before the parts may hold a length or chords without breaking the settings.
         let global = try TrackBrief().suggesting("Песня на 32 такта в до миноре, 90 BPM, аккорды Cm Ab. Часть A: 8 тактов. Часть B: 8 тактов Fm Cm.")
         #expect(global.tempo == 90 && global.root == 0 && global.minor)

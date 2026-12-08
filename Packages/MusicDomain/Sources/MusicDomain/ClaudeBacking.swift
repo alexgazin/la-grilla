@@ -333,6 +333,10 @@ public enum ClaudeBacking {
         }
         // 59: the instruments the plan picked (ids only), checked against the catalog.
         let instruments = plan.instruments.map { applyInstruments($0, to: &result, repairs: &repairs) } ?? []
+        // 61: an instrument the library plays with a stand-in says so ("No bansuri in the library — …").
+        for note in InstrumentRequest.standInNotes(in: brief.style + " " + brief.mood, project: result) where !repairs.contains(note) {
+            repairs.append(note)
+        }
         result.removeUnusedPatterns()
         try result.validate()
         return Result(project: result, changes: changes, repairs: repairs, instruments: instruments)
@@ -352,13 +356,21 @@ public enum ClaudeBacking {
 
     /// Puts the plan's instruments on the song's tracks. An id the catalog lacks is repaired to the
     /// closest instrument the track can play (and listed), or dropped (and listed); locked tracks
-    /// and roles the song has no track for are left alone.
+    /// and roles the song has no track for are left alone. 61: a melody instrument for a song with
+    /// no melody track gets a new, empty melody track (up to the 8-track limit).
     static func applyInstruments(_ wanted: BackingPlan.Instruments, to project: inout Project, repairs: inout [String]) -> [InstrumentChange] {
         let slots: [(String?, TrackRole)] = [(wanted.chords, .harmony), (wanted.bass, .bass), (wanted.melody, .melody), (wanted.drums, .drums)]
         var changes: [InstrumentChange] = []
         for (value, role) in slots {
             let asked = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !asked.isEmpty, asked.lowercased() != "none", let index = InstrumentTargets.track(for: role, in: project) else { continue }
+            guard !asked.isEmpty, asked.lowercased() != "none" else { continue }
+            var target = InstrumentTargets.track(for: role, in: project)
+            var added = false
+            if target == nil, role == .melody, project.tracks.count < 8, let melodic = InstrumentCatalog.repair(asked, role: .melody), !melodic.entry.isKit {
+                var grown = project
+                if (try? grown.addMelody()) != nil { project = grown; target = project.tracks.count - 1; added = true }
+            }
+            guard let index = target else { continue }
             guard let found = InstrumentCatalog.repair(asked, role: role) else {
                 repairs.append(String(format: NSLocalizedString("Claude suggested “%@”; there isn’t one, so the track keeps its sound.", comment: "AI repair"), asked))
                 continue
@@ -371,8 +383,16 @@ public enum ClaudeBacking {
                 continue
             }
             if found.repaired {
-                repairs.append(String(format: NSLocalizedString("Claude suggested “%@”; there isn’t one, so it used %@.", comment: "AI repair"), asked, found.entry.localizedTitle))
+                // 61: a stand-in says so honestly ("No bansuri in the library — the concert flute plays").
+                if let note = InstrumentRequest.standInNote(forAsked: asked, id: found.entry.id) {
+                    if !repairs.contains(note) { repairs.append(note) }
+                } else {
+                    repairs.append(String(format: NSLocalizedString("Claude suggested “%@”; there isn’t one, so it used %@.", comment: "AI repair"), asked, found.entry.localizedTitle))
+                }
             }
+            // 63: the melody track added for it gets a calm line over the song's chords, so the
+            // instrument asked for is heard in the preview (an existing track keeps its notes).
+            if added { MelodyWriting.fillSilent(index, in: &project) }
             changes.append(InstrumentChange(trackID: project.tracks[index].id, role: role, id: found.entry.id, asked: found.repaired ? asked : nil))
         }
         return changes

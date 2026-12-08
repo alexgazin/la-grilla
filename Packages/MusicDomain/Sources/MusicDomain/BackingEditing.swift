@@ -55,8 +55,12 @@ public enum BackingEditor {
         }
     }
 
-    /// Puts a ready beat on the drums for the chosen bars; the song keeps its tempo and kit.
-    public static func placeRhythm(_ preset: BeatPreset, at span: BarSpan, in project: inout Project) throws {
+    /// Puts a ready beat on the drums for the chosen bars; the song keeps its tempo and kit. 61: a
+    /// drum track with no kit of its own (no pad samples or edits, no recorded kit) takes the beat's
+    /// recorded kit from the catalog (`BeatPreset.recordedKit`: cajón for acoustic, brushes for
+    /// jazz…), as the beat machine does; `recordedKit` is off under UI tests (`Build59Launch`).
+    public static func placeRhythm(_ preset: BeatPreset, at span: BarSpan, in project: inout Project,
+                                   recordedKit: Bool = Build59Launch.current.genreInstruments) throws {
         guard project.tracks[1].locked != true else { throw BackingError.drumsLocked }
         let draft = BeatDraft(preset)
         let (start, length) = try span.ticks(in: project)
@@ -67,6 +71,10 @@ public enum BackingEditor {
         BeatMachine.place(pattern, on: 1, section: Section(name: "", start: start, length: length), in: &project)
         if span.bars == nil || span.bars?.count == (project.sections.first { $0.id == span.sectionID }?.length ?? 0) / barTicks {
             try update([span.sectionID], in: &project) { $0.rhythm = preset.id }
+        }
+        let drums = project.tracks[1]
+        if recordedKit, let kit = preset.recordedKit, drums.studioSound == nil, (drums.padSamples ?? [:]).isEmpty, (drums.padEdits ?? [:]).isEmpty {
+            try project.setKit(kit)
         }
         project.removeUnusedPatterns()
         try project.validate()

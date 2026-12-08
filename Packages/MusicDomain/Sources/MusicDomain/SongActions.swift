@@ -91,7 +91,9 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
             // "Chords → String ensemble".
             guard let named = instrumentValue else { return value }
             let index = SongActionResolver.track(named.track, in: project)
-            let track = index.map { project.tracks[$0].displayName } ?? named.track
+            // 61: a melody track the action adds is shown by the name it gets ("Melody 1").
+            let added = SongActionResolver.newMelody(named.track, in: project).map { String(format: NSLocalizedString("Melody %d", comment: "New track"), $0) }
+            let track = index.map { project.tracks[$0].displayName } ?? added ?? named.track
             let role = index.map { project.tracks[$0].role }
             let title = InstrumentCatalog.repair(named.instrument, role: role)?.entry.localizedTitle ?? named.instrument
             return String(format: "%@ → %@", track, title)
@@ -203,6 +205,15 @@ public enum SongActionResolver {
         }
     }
 
+    /// 61 · The number of the melody track "melody N" adds when the song has N − 1 melody tracks
+    /// and room for one more; nil for any other value.
+    static func newMelody(_ value: String, in project: Project) -> Int? {
+        let word = value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let id = word.split(separator: "(").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? word
+        guard id.hasPrefix("melody "), let number = Int(id.dropFirst(7)), project.tracks.count < 8 else { return nil }
+        return number == project.tracks.filter({ $0.role == .melody }).count + 1 ? number : nil
+    }
+
     public static func apply(_ action: SongAction, to project: inout Project) throws {
         switch action.kind {
         case "setEnergy":
@@ -284,7 +295,19 @@ public enum SongActionResolver {
             // 59: an instrument id from the catalog on a whole track; a kit named here goes to the
             // drum track. Claude only picks ids; an unknown one is repaired within what the track
             // can play (`instrumentRepairs` lists it) or the action is skipped.
-            guard let named = action.instrumentValue, let index = track(named.track, in: project) else { throw MusicError.invalidProject }
+            guard let named = action.instrumentValue else { throw MusicError.invalidProject }
+            // 61: "melody N" for the next melody track adds it (a song without one asked for a flute).
+            if track(named.track, in: project) == nil, newMelody(named.track, in: project) != nil,
+               let found = InstrumentCatalog.repair(named.instrument, role: .melody), !found.entry.isKit {
+                var grown = project
+                try grown.addMelody()
+                try grown.setInstrument(found.entry.id, track: grown.tracks.count - 1)
+                // 63: the new track plays at once (an empty flute track was silent in the preview).
+                MelodyWriting.fillSilent(grown.tracks.count - 1, in: &grown)
+                project = grown
+                break
+            }
+            guard let index = track(named.track, in: project) else { throw MusicError.invalidProject }
             let role = project.tracks[index].role
             if role == .drums || InstrumentCatalog.entry(named.instrument)?.isKit == true {
                 guard let kit = InstrumentCatalog.repair(named.instrument, role: .drums) else { throw MusicError.invalidProject }

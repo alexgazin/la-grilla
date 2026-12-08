@@ -384,7 +384,9 @@ public enum BarWords {
             else if has(["toms", "томы"]) { actions.append(SongAction(kind: "addTransition", part: index + 1, value: "toms")) }
             else if has(["fill", "сбивк"]) { actions.append(SongAction(kind: "addTransition", part: index + 1, value: "fill-crash")) }
         }
-        if let genre = RulesBackingComposer.genre(for: text), let preset = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm), let first = parts.first {
+        // 61: a style brings its beat, but naming only melodic instruments ("handpan and bansuri flute") does not.
+        if InstrumentRequest.wantsRhythm(text), let genre = RulesBackingComposer.genre(for: text),
+           let preset = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm), let first = parts.first {
             actions.append(SongAction(kind: "setRhythm", part: first.offset + 1, fromBar: scope.lowerBound + 1, toBar: scope.upperBound, value: preset.id))
         }
         // 59: "chorus strings and brass" chooses the tracks' instruments.
@@ -487,6 +489,10 @@ public enum BarEditTask: ClaudeTask {
         }
         candidate.removeUnusedPatterns()
         try candidate.validate()
+        // 61: an instrument the library plays with a stand-in says so.
+        if applied.contains(where: \.isInstrument) {
+            for note in InstrumentRequest.standInNotes(in: input.text, project: candidate) where !repairs.contains(note) { repairs.append(note) }
+        }
         let explanation = String(plan.explanation.trimmingCharacters(in: .whitespacesAndNewlines).prefix(400))
         return ClaudeTaskResult(output: BarEditResult(project: candidate, actions: applied, rows: rows), explanation: explanation, repairs: repairs, baseRevision: input.project.revision)
     }

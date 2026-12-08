@@ -213,6 +213,9 @@ public struct WholeSongDraft: Sendable {
     public var sounds: [WholeSongSound] = []
     /// The role whose melody is the musician's own (A11.6).
     public var lockedRole: String?
+    /// 61 · The catalog instrument the plan asked for the melody ("concert-flute"): the guide plays
+    /// it instead of the choir pad. Nil keeps the guide sound.
+    public var melodyInstrument: String? = nil
 
     /// The first part of each singing role (≤ 4 roles, ≤ 32 bars), the parts the guide melody is
     /// written for; the locked role is left out (its notes are the musician's).
@@ -291,11 +294,15 @@ public enum WholeSongBuilder {
             if let kind = ScaleCatalog.kind(plan.scale) { try ScaleEditing.setScale(kind, in: &base) }
             else { repairs.append(WholeSongStrings.t("The scale “%@” is unknown; the song stays in its key.", String(plan.scale.prefix(24)))) }
         }
+        // 61: the melody instrument goes on the guide track the melody step adds, not on a new track here.
+        var instruments = plan.instruments
+        instruments?.melody = nil
         let backing = BackingPlan(title: base.name, tempo: tempo, key: .init(root: ClaudeBacking.roots[root], mode: base.minor ? "minor" : "major"),
-                                  sections: parts.map(backingPart), explanation: plan.explanation, instruments: plan.instruments)
+                                  sections: parts.map(backingPart), explanation: plan.explanation, instruments: instruments)
         let style = [brief.genre.map(\.title), brief.description].compactMap { $0 }.joined(separator: " ")
         let candidate = try ClaudeBacking.candidate(backing, brief: BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free), project: base)
         repairs += candidate.repairs
+        let melodyInstrument = self.melodyInstrument(plan.instruments?.melody, brief: brief, repairs: &repairs)
         var project = candidate.project
         project.name = base.name
         // 60: session players on in every part (manager D8: "Whole song" turns them on).
@@ -321,7 +328,25 @@ public enum WholeSongBuilder {
         try project.validate()
         return WholeSongDraft(project: project, title: base.name, genre: brief.resolvedGenre ?? project.studioGenre, roles: parts.map(\.role), sings: sings,
                               vocalRange: range, guideSound: guide, repairs: MelodyWriting.unique(repairs),
-                              explanation: String(plan.explanation.prefix(400)), lockedRole: lockedRole)
+                              explanation: String(plan.explanation.prefix(400)), lockedRole: lockedRole, melodyInstrument: melodyInstrument)
+    }
+
+    /// 61 · The plan's melody instrument checked against the catalog (a kit is no melody): an id
+    /// the catalog lacks is repaired or dropped (each listed), and a stand-in says so ("No bansuri
+    /// in the library — the concert flute plays").
+    static func melodyInstrument(_ asked: String?, brief: WholeSongBrief, repairs: inout [String]) -> String? {
+        let value = (asked ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty, value.lowercased() != "none" else { return nil }
+        guard let found = InstrumentCatalog.repair(value, role: .melody), !found.entry.isKit else {
+            repairs.append(String(format: NSLocalizedString("Claude suggested “%@”; there isn’t one, so the track keeps its sound.", comment: "AI repair"), String(value.prefix(32))))
+            return nil
+        }
+        let note = InstrumentRequest.standInNote(forAsked: value, id: found.entry.id)
+        if found.repaired, note == nil {
+            repairs.append(String(format: NSLocalizedString("Claude suggested “%@”; there isn’t one, so it used %@.", comment: "AI repair"), String(value.prefix(32)), found.entry.localizedTitle))
+        }
+        repairs += InstrumentRequest.standInKeys(in: brief.text, playing: [found.entry.id]).map { InstrumentRequest.note($0) } + [note].compactMap { $0 }
+        return found.entry.id
     }
 
     /// A plan part as the backing composer's part. The schema asks every part for a strumming
@@ -392,6 +417,8 @@ public enum WholeSongMelody {
         var project = draft.project
         try project.addMelody(name: WholeSongStrings.t("Guide melody"))
         let track = project.tracks.count - 1
+        // 61: the plan's melody instrument plays the guide ("handpan and bansuri flute": the flute).
+        if let id = draft.melodyInstrument { try? project.setInstrument(id, track: track) }
         var written: [Int: [NoteEvent]] = [:]
         for (index, notes) in byPart {
             written[index] = notes
@@ -539,6 +566,14 @@ public enum WholeSongRules {
     public static func guide(_ draft: WholeSongDraft, brief: WholeSongBrief) throws -> WholeSongDraft {
         guard let index = draft.guideIndex else { return draft }
         var result = draft
+        // 61: a guide the plan gave a catalog instrument keeps it (no choir pad to stage).
+        if let id = draft.melodyInstrument, result.project.tracks[index].studioSound == id {
+            result.project.tracks[index].gain = -9
+            result.project.tracks[index].mute = !brief.guide
+            result.sounds = []
+            try result.project.validate()
+            return result
+        }
         let synth: FactorySynth = switch draft.guideSound { case "lead": .analogLead; case "piano": .fmEPiano; default: .choir }
         let made = try synth.asset()
         result.project.tracks[index].instrumentSample = made.asset

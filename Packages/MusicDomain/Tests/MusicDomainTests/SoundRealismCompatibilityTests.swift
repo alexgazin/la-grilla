@@ -157,8 +157,9 @@ enum GoldenSongs {
         try BackingEditor.update([ids[0]], in: &project) { backing in backing.energy = .calm }
         try BackingEditor.update([ids[2]], in: &project) { backing in backing.energy = .dense }
         guard let beat = BeatPreset.preset("acoustic-handpan-pulse") else { throw MusicError.invalidProject }
-        try BackingEditor.placeRhythm(beat, at: .init(sectionID: ids[1]), in: &project)
-        try BackingEditor.placeRhythm(beat, at: .init(sectionID: ids[2]), in: &project)
+        // Build 57's golden kit: the beat's recorded kit (61) would change the WAV.
+        try BackingEditor.placeRhythm(beat, at: .init(sectionID: ids[1]), in: &project, recordedKit: false)
+        try BackingEditor.placeRhythm(beat, at: .init(sectionID: ids[2]), in: &project, recordedKit: false)
         project.sections[0].transition = SectionTransition(fill: .snare, beats: 2, crash: true)
         project.sections[1].transition = SectionTransition(beats: 1, stop: .band)
         project.sections[2].transition = SectionTransition(sweep: .down)

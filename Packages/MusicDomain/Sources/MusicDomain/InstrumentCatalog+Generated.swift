@@ -127,7 +127,7 @@ extension InstrumentCatalog {
             id: "concert-flute", kind: "melodic", family: "woodwinds", tier: "looped", roles: ["melody"], gmProgram: 73,
             range: 60...96, comfortable: 60...93, articulations: ["sustain", "loop"], bendPolicy: "full", releaseSeconds: 0.2, chokeGroups: nil,
             fallback: "flute", titleKey: "instrument.concert-flute", title: "Flute",
-            tags: ["flute", "woodwind", "concert flute", "деревянные", "духовые"],
+            tags: ["flute", "woodwind", "concert flute", "bansuri", "деревянные", "духовые", "флейта", "бансури"],
             genres: ["pop", "world", "lofi", "jazz"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/concert-flute.m4a", manifest: "core/concert-flute.json", format: "LGS3", sha256: "eadc2d15dcf55240b1a4f9b50dbe18e2d3380dee7f51512133d376c5818e2fbf", bytes: 164219, ramBytes: 828922, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "woodwinds-full", file: "concert-flute.lgs3", layers: 1, roundRobin: 2, releaseSamples: false, installBytes: 14178464, zoneCount: 13, stereo: true),

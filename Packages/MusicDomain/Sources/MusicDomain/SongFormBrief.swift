@@ -202,9 +202,18 @@ public struct SongFormBrief: Codable, Equatable, Sendable {
             if !skipped.isEmpty { brief.songForm?.skipped = skipped }
             return brief
         }
+        // 61: a wish the catalog plays becomes the instrument of a track (handpan the chords, flute
+        // the melody); one it lacks, or one with no track left, is listed.
+        var wished: [(location: Int, key: String, entry: InstrumentEntry)] = []
         for (pattern, key) in instrumentWishes where !matches(pattern, text).isEmpty && !excludes(pattern, in: text) {
-            skipped.append(key)
+            guard let id = wishInstruments[key], let entry = InstrumentCatalog.entry(id) else { skipped.append(key); continue }
+            wished.append((matches(pattern, text).first?.range.location ?? 0, key, entry))
         }
+        wished.sort { $0.location < $1.location }
+        var entries: [InstrumentEntry] = []
+        for wish in wished where !entries.contains(where: { $0.id == wish.entry.id }) { entries.append(wish.entry) }
+        let assigned = InstrumentRequest.roles(entries)
+        for wish in wished where assigned.leftOver.contains(where: { $0.id == wish.entry.id }) && !skipped.contains(wish.key) { skipped.append(wish.key) }
         var baseline = base
         baseline.songForm = nil
         // Settings come from the text before the first part; bar counts and chord lists
@@ -257,6 +266,12 @@ public struct SongFormBrief: Codable, Equatable, Sendable {
         form.skipped = skipped.isEmpty ? nil : skipped
         try form.validate()
         brief.songForm = form
+        // 61: the parts' instruments, no drums when only melodic ones are named, and stand-in notes.
+        brief.instruments = assigned.instruments
+        brief.drums = InstrumentRequest.wantsRhythm(text) ? nil : false
+        let ids = Set(entries.map(\.id)).subtracting(assigned.leftOver.map(\.id))
+        let notes = InstrumentRequest.standInKeys(in: text, playing: ids)
+        brief.standIns = notes.isEmpty ? nil : notes
         return brief
     }
 
@@ -335,6 +350,8 @@ extension SongFormBrief {
         let settings = (metadata as NSString).substring(to: label?.range.location ?? (metadata as NSString).length)
         do { brief = try brief.suggesting(settings) }
         catch TrackBriefError.unknownIdea { /* No global key or tempo was supplied. */ }
+        // 61: the expressive arrangers choose their own instruments (piano, flute, bansuri, gong).
+        brief.instruments = nil; brief.drums = nil; brief.standIns = nil
         // A composer may put the key after a progression, or the tempo at the end.
         let keys = matches(keyPattern, text)
         if let key = keys.first {
@@ -490,14 +507,22 @@ extension SongFormBrief {
         return result.sorted { $0.range.location < $1.range.location }
     }
 
-    /// Instruments and effects people ask for that the groove arranger does not play.
+    /// Instruments and effects people ask for in a song form. 61: the instruments the catalog has
+    /// play on the groove arranger's tracks (`wishInstruments`); the rest are listed as skipped.
     static let instrumentWishes: [(String, String)] = [
         (#"\b(?:флейт[а-яё]*|flutes?)"#, "Flute"), (#"\b(?:бансури|bansuri)"#, "Bansuri"),
+        (#"\b(?:хэндпан[а-яё]*|хендпан[а-яё]*|ханг[а-яё]*|handpans?|hang(?:\s+drums?)?)\b"#, "Handpan"),
         (#"\b(?:арпеджи[а-яё]*|арпеджо|arpeggi[a-z]*)"#, "Arpeggio"), (#"\b(?:гонг[а-яё]*|gongs?)\b"#, "Gong"),
         (#"\b(?:диле[йя][а-яё]*|дилэ[а-яё]*|дэлей[а-яё]*|delay|эхо|echo)\b"#, "Long delay"), (#"\b(?:эмбиент[а-яё]*|ambient)\b"#, "Ambient pad"),
         (#"\b(?:скрипк[а-яё]*|струнн[а-яё]*|violins?|strings)\b"#, "Strings"), (#"\b(?:саксофон[а-яё]*|sax(?:ophone)?)\b"#, "Saxophone"),
         (#"\b(?:труб[аеуы]|духов[а-яё]*|trumpets?|brass)\b"#, "Brass"), (#"\b(?:гитар[а-яё]*|guitars?)\b"#, "Guitar"),
         (#"\b(?:хор|хора|хором|choir|вокал[а-яё]*|vocals?)\b"#, "Vocals"), (#"\b(?:орган|органа|organ)\b"#, "Organ"),
+    ]
+
+    /// 61 · The catalog instrument a wish plays (a bansuri on the concert flute, with a note).
+    static let wishInstruments: [String: String] = [
+        "Flute": "concert-flute", "Bansuri": "concert-flute", "Handpan": "hang", "Strings": "strings-ensemble",
+        "Saxophone": "sax-alto", "Brass": "brass-section", "Guitar": "steel-guitar", "Organ": "organ-drawbar",
     ]
 
     /// Chord symbols written without a label: the longest run of two or more symbols

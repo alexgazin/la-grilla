@@ -162,3 +162,6 @@
 /* §9 First screen */
 "30 s" = "30 s";
 "Plays in 30 seconds" = "Plays in 30 seconds";
+
+/* 63 · A requested bansuri is played by the concert flute */
+"No bansuri in the library — the concert flute plays" = "No bansuri in the library — the concert flute plays";

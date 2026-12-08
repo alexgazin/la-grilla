@@ -871,22 +871,37 @@ public extension SongEditParser {
             // "Make the melody a trumpet" chooses a sound; "add a melody" writes one.
             if edit.kind == .hook, edit.action != .make || found.isEmpty || found.contains(where: { $0.track == nil }) { return [] }
             for item in found {
-                guard let track = item.track else { loose.append(item.entry); continue }
+                guard let track = item.track else {
+                    if !loose.contains(where: { $0.id == item.entry.id }) { loose.append(item.entry) }
+                    continue
+                }
                 if assigned[track] == nil { order.append(track) }
                 assigned[track] = item.entry.id
             }
         }
-        for entry in loose {
-            guard let track = suitedTrack(for: entry, project: project, taken: Set(assigned.keys)) else { continue }
-            order.append(track)
-            assigned[track] = entry.id
+        // 61: a melody instrument with no free track gets a new melody track ("handpan and bansuri
+        // flute" on a song with chords, drums and bass only), within the 8-track limit.
+        var newMelodies: [String] = []
+        for entry in loose where !assigned.values.contains(entry.id) {
+            let room = project.tracks.count + newMelodies.count < 8
+            if let track = suitedTrack(for: entry, project: project, taken: Set(assigned.keys), roomForMelody: room) {
+                order.append(track)
+                assigned[track] = entry.id
+            } else if room, !entry.isKit, entry.roles.contains(.melody), !newMelodies.contains(entry.id) {
+                newMelodies.append(entry.id)
+            }
         }
-        return order.compactMap { index -> SongAction? in
+        var actions = order.compactMap { index -> SongAction? in
             guard let id = assigned[index], let entry = InstrumentCatalog.entry(id) else { return nil }
             if project.tracks[index].role == .drums { return entry.isKit ? SongAction(kind: "setKit", value: entry.id) : nil }
             guard !entry.isKit, let name = InstrumentTargets.actionID(of: index, in: project) else { return nil }
             return SongAction(kind: "setInstrument", value: name + " " + entry.id)
         }
+        let melodies = project.tracks.filter { $0.role == .melody }.count
+        for (offset, id) in newMelodies.enumerated() {
+            actions.append(SongAction(kind: "setInstrument", value: "melody \(melodies + offset + 1) " + id))
+        }
+        return actions
     }
 }
 
@@ -975,8 +990,10 @@ extension SongEditParser {
     }
 
     /// The track a loose instrument suits: a kit the drums, a bass-only instrument the bass, else
-    /// the chords, else the next free melody (the chords again when there is none).
-    static func suitedTrack(for entry: InstrumentEntry, project: Project, taken: Set<Int>) -> Int? {
+    /// the chords, else the next free melody (the chords again when there is none). 61: with
+    /// `roomForMelody`, a melody instrument without a free track gets nil (a new melody track)
+    /// instead of the chords.
+    static func suitedTrack(for entry: InstrumentEntry, project: Project, taken: Set<Int>, roomForMelody: Bool = false) -> Int? {
         func free(_ index: Int?) -> Int? { index.flatMap { taken.contains($0) ? nil : $0 } }
         if entry.isKit { return free(InstrumentTargets.track(for: .drums, in: project)) }
         if entry.roles == [.bass] || entry.family == .bass { return free(InstrumentTargets.track(for: .bass, in: project)) }
@@ -984,6 +1001,7 @@ extension SongEditParser {
         let melody = InstrumentTargets.melodies(project).first { !taken.contains($0) }
         if entry.roles.contains(.harmony), let chords { return chords }
         if entry.roles.contains(.melody), let melody { return melody }
+        if roomForMelody, entry.roles.contains(.melody) { return nil }
         return chords ?? melody
     }
 }
@@ -1002,7 +1020,8 @@ enum InstrumentWords {
         (["валторн", "horn"], "french-horn"), (["тромбон", "trombone"], "trombone"), (["труб", "trumpet"], "trumpet"),
         (["альт-сакс", "alto-sax"], "sax-alto"), (["тенор-сакс", "tenor-sax"], "sax-tenor"), (["баритон-сакс", "baritone-sax"], "sax-baritone"),
         (["саксофон", "сакс", "sax"], "sax-alto"),
-        (["блокфлейт", "recorder"], "recorder"), (["пикколо", "piccolo"], "piccolo"), (["флейт", "flute"], "concert-flute"),
+        (["блокфлейт", "recorder"], "recorder"), (["пикколо", "piccolo"], "piccolo"), (["бансури", "bansuri"], "concert-flute"),
+        (["флейт", "flute"], "concert-flute"),
         (["кларнет", "clarinet"], "clarinet"), (["гобо", "oboe"], "oboe"), (["фагот", "bassoon"], "bassoon"), (["окарин", "ocarina"], "ocarina"),
         (["электропиан", "rhodes", "родес"], "rhodes"), (["рояль", "рояле", "роялем", "роялю", "рояля"], "grand-steinway"),
         (["пианино", "фортепиан", "piano"], "piano-v2"), (["клавесин", "harpsichord"], "harpsichord"),
@@ -1012,7 +1031,7 @@ enum InstrumentWords {
         (["маримб", "marimba"], "concert-marimba"), (["вибрафон", "vibraphone", "vibes"], "vibes"), (["ксилофон", "xylophone"], "xylophone"),
         (["глокеншпил", "glockenspiel", "колокольчик", "челест", "celesta"], "glockenspiel"), (["колокол", "bells"], "tubular-bells"),
         (["литавр", "timpani"], "timpani"), (["калимб", "kalimba"], "kalimba"), (["мбир", "mbira"], "mbira"),
-        (["ханг", "хэндпан", "handpan"], "hang"), (["диджериду", "didgeridoo"], "didgeridoo"), (["балафон", "balafon"], "balafon"),
+        (["ханг", "хэндпан", "хендпан", "handpan"], "hang"), (["диджериду", "didgeridoo"], "didgeridoo"), (["балафон", "balafon"], "balafon"),
         (["щетк", "щётк", "brushes"], "kit-brushes"), (["кахон", "cajon"], "kit-cajon"), (["джембе", "djembe"], "kit-african"),
     ]
 
@@ -1024,7 +1043,15 @@ enum InstrumentWords {
         ("акустическ", "гитар", "steel-guitar"), ("классическ", "гитар", "nylon-guitar-v2"), ("alto", "sax", "sax-alto"), ("tenor", "sax", "sax-tenor"),
         ("baritone", "sax", "sax-baritone"), ("live", "drums", "kit-studio"), ("acoustic", "drums", "kit-studio"), ("живые", "барабан", "kit-studio"),
         ("живые", "ударн", "kit-studio"), ("rock", "kit", "kit-rock"), ("рок", "установк", "kit-rock"),
+        // 61: a bansuri is one instrument however it is named; a hang drum is no drum kit.
+        ("bamboo", "flute", "concert-flute"), ("бамбуков", "флейт", "concert-flute"), ("bansuri", "flute", "concert-flute"),
+        ("флейт", "бансури", "concert-flute"), ("бансури", "флейт", "concert-flute"), ("flute", "bansuri", "concert-flute"),
+        ("hang", "drum", "hang"), ("handpan", "drum", "hang"), ("хэндпан", "барабан", "hang"), ("ханг", "барабан", "hang"),
     ]
+
+    /// 61: words that start like an instrument but name none ("chill vibes", "organic", «органичный»).
+    static let notInstruments: Set<String> = ["vibe", "vibes", "vibey"]
+    static let notInstrumentStems = ["organic", "organis", "organiz", "организ", "органич"]
 
     /// A two-word name at this word (or a one-word phrase such as «бас-гитара»), or nil.
     static func phrase(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
@@ -1036,6 +1063,7 @@ enum InstrumentWords {
 
     /// The instrument at this word (and how many words it takes), or nil.
     static func match(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
+        if notInstruments.contains(word) || notInstrumentStems.contains(where: { word.hasPrefix($0) }) { return nil }
         if let found = phrase(word, next: next) { return found }
         if let entry = InstrumentCatalog.entry(word) { return (entry, 1) }
         if let pair = stems.first(where: { pair in pair.0.contains { word.hasPrefix($0) } }) {

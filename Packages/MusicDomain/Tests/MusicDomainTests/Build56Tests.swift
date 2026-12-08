@@ -346,11 +346,13 @@ struct OfflineComposerAndHintTests {
 
     @Test func theOfflinePlanUsesTheSameTemplatesAndApplies() throws {
         let project = Project.demo()
-        let plan = RulesBackingComposer.plan(BackingBrief(style: "handpan", form: .free), project: project)
+        // 61: a style word brings the beat ("handpan" alone names only an instrument: no drums).
+        let plan = RulesBackingComposer.plan(BackingBrief(style: "acoustic handpan", form: .free), project: project)
         #expect(plan.sections.map(\.name) == ["Intro", "Verse", "Chorus", "Verse", "Chorus", "Outro"])
         #expect(plan.sections.allSatisfy { BeatPreset.preset($0.rhythm)?.genre == .acoustic })
         #expect(plan.sections[2].energy == "dense" && plan.sections[0].energy == "calm")
-        let result = try ClaudeBacking.candidate(plan, brief: BackingBrief(style: "handpan", form: .free), project: project)
+        #expect(plan.instruments?.chords == "hang")
+        let result = try ClaudeBacking.candidate(plan, brief: BackingBrief(style: "acoustic handpan", form: .free), project: project)
         #expect(result.repairs.isEmpty, "\(result.repairs)")
         #expect(result.project.length == 40 * barTicks)
         #expect(result.project.sections[1].backing?.texture == .handpan && result.project.sections[1].backing?.bass == .ostinato)

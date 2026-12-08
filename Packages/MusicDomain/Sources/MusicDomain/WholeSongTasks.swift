@@ -286,13 +286,17 @@ public enum WholeSongPrompt {
         keyed.keyRoot = root; keyed.minor = minor
         let (texture, bass) = RulesBackingComposer.defaults(for: genre)
         let feel = RulesBackingComposer.feel(for: genre)
+        // 61: the instruments the description names go on the tracks (the melody on the guide), and
+        // naming only melodic ones with no genre chip ("handpan and bansuri flute") leaves out the beat.
+        let beatless = brief.genre == nil && !InstrumentRequest.wantsRhythm(brief.text)
+        let instruments = InstrumentRequest.filled(InstrumentRequest.plan(brief.text))
         let layout: [(name: String, role: String, bars: Int)] = [
             ("Verse", "verse", 8), ("Chorus", "chorus", 8), ("Verse", "verse", 8), ("Chorus", "chorus", 8), ("Bridge", "bridge", 8), ("Chorus", "chorus", 8),
         ]
         let parts = layout.map { item -> WholeSongPlan.Part in
             let rule: RulesBackingComposer.Role = item.role == "chorus" ? .chorus : item.role == "bridge" ? .bridge : .verse
             let chords = RulesBackingComposer.degrees(rule, minor: minor).map { BackingPlan.ChordStep(symbol: ClaudeBacking.symbol(ScaleChords.degree($0, in: keyed)), beats: 4) }
-            let beat = RulesBackingComposer.rhythm(for: genre, bpm: Double(tempo), variation: variation + (rule == .chorus ? 1 : 0))
+            let beat = beatless ? nil : RulesBackingComposer.rhythm(for: genre, bpm: Double(tempo), variation: variation + (rule == .chorus ? 1 : 0))
             let partTexture = rule == .bridge && texture != .handpan ? ChordTexture.pad : texture
             let players: WholeSongPlan.Players = switch rule {
             case .chorus: .init(complexity: 3, intensity: 3, fills: "some", vocalSpace: "gentle")
@@ -309,7 +313,7 @@ public enum WholeSongPrompt {
             : WholeSongStrings.t("A %@ song by rules on this iPhone: two verses, a chorus three times and a bridge.",
                      NSLocalizedString(genre.title, comment: "Genre"))
         return WholeSongPlan(title: title(brief, genre: genre), tempo: tempo, key: .init(root: ClaudeBacking.roots[root], mode: minor ? "minor" : "major"),
-                             scale: "", parts: parts, instruments: BackingPlan.Instruments(chords: "", bass: "", melody: "", drums: ""),
+                             scale: "", parts: parts, instruments: instruments,
                              vocal: .init(low: minor ? "A3" : "C4", high: "E5", guide: "choir"), explanation: explanation)
     }
 

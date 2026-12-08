@@ -12,6 +12,12 @@ public struct PreparedTrackDraft: Sendable {
     public static func make(brief: TrackBrief, name: String, factoryDirectory: URL?, sourcePrompt: String = "") throws -> Self {
         try Task.checkCancellation()
         var project = try brief.makeProject(name: name, sourcePrompt: sourcePrompt)
+        // 61: the catalog instruments the description named, on the tracks that suit them
+        // (`Project.setInstrument` / `setKit`: the domain names them, the app loads their banks).
+        if let wanted = brief.instruments {
+            var notes: [String] = []
+            _ = ClaudeBacking.applyInstruments(wanted, to: &project, repairs: &notes)
+        }
         let assignments = brief.songForm.map { ExpressiveArrangement.instruments(form: $0, project: project) } ?? [:]
         let composedEnding = (brief.songForm?.arrangement ?? .groove) != .groove
         if composedEnding {

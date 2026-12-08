@@ -63,6 +63,37 @@ struct InstrumentClaudeTests {
         }
     }
 
+    /// 61 · A song with chords, drums and bass only: a melody instrument (the plan's, a song action's
+    /// or typed words') gets a new melody track instead of being dropped. 63: the new track plays a
+    /// calm line over the chords, so the instrument is heard.
+    @Test func aMelodyInstrumentForASongWithoutAMelodyTrackAddsOne() throws {
+        var project = Project.demo()
+        try SectionEditing.append(name: "Chorus", bars: 4, to: &project)
+        #expect(InstrumentTargets.track(for: .melody, in: project) == nil)
+        let wanted = BackingPlan.Instruments(chords: "hang", bass: "", melody: "bansuri", drums: "")
+        let result = try ClaudeBacking.candidate(Self.plan(wanted), brief: BackingBrief(form: .keep), project: project)
+        let tracks = result.project.tracks
+        #expect(tracks.count == 4 && tracks[3].role == .melody && tracks[3].studioSound == "concert-flute")
+        #expect(tracks[0].studioSound == "hang" && tracks[2].studioSound == nil)
+        #expect(Compiler.notes(result.project).contains { $0.track == 3 }, "The flute has notes to play")
+        #expect(result.instruments.map(\.id) == ["hang", "concert-flute"] && result.instruments[1].asked == "bansuri")
+        #expect(result.repairs.contains(InstrumentRequest.note("No bansuri in the library — the concert flute plays")), "\(result.repairs)")
+        #expect(!result.repairs.contains { $0.hasPrefix("Claude suggested") }, "The stand-in says so instead: \(result.repairs)")
+        // The song action for the next melody track adds it; any other number is skipped.
+        let next = SongAction(kind: "setInstrument", value: "melody 1 concert-flute")
+        #expect(next.describe(in: project) == "Melody 1 → Flute")
+        var acted = project
+        let none = SongActionResolver.apply([next], to: &acted)
+        #expect(none.isEmpty && acted.tracks.count == 4 && acted.tracks[3].studioSound == "concert-flute")
+        #expect(Compiler.notes(acted).contains { $0.track == 3 }, "The added flute track plays")
+        var skipped = project
+        let far = SongActionResolver.apply([SongAction(kind: "setInstrument", value: "melody 3 concert-flute")], to: &skipped)
+        #expect(far.count == 1 && skipped.tracks.count == 3)
+        // Typed words ask for the same: the handpan on the chords, the flute on melody 1.
+        #expect(SongEditParser.instrumentActions("handpan and bansuri flute", project: project)
+                == [SongAction(kind: "setInstrument", value: "chords hang"), next])
+    }
+
     @Test func theRequestTellsClaudeTheInstrumentsNow() throws {
         var project = try Self.song()
         #expect(!ClaudeBacking.userMessage(BackingBrief(), project: project).contains("Instruments now"), "A classic song's request is as before")

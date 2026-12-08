@@ -27,7 +27,7 @@
 "instrument.clavisynth-tx81z" = "Clavisynth (TX81Z)";
 "instrument.clavisynth-tx81z.tags" = "clavinet, clav, tx81z, funk, 80s";
 "instrument.concert-flute" = "Flute";
-"instrument.concert-flute.tags" = "flute, woodwind, concert flute";
+"instrument.concert-flute.tags" = "flute, woodwind, concert flute, bansuri";
 "instrument.concert-harp" = "Concert harp";
 "instrument.concert-harp.tags" = "harp, concert harp, orchestra, glissando";
 "instrument.concert-marimba" = "Marimba";

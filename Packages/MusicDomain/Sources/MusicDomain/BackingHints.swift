@@ -5,21 +5,69 @@ import Foundation
 /// Writes a `BackingPlan` on the device, without a network: the same plan Claude writes, from
 /// rules. Used when there is no connection or no key, and to suggest a first backing.
 public enum RulesBackingComposer {
-    /// The genre a style text points to, by name or by common words in English and Russian.
+    /// The genre a style text points to, by name or by common words in English and Russian. Words
+    /// match whole words (61: "change" is not "hang", «драма» not «драм»); a word's start may name
+    /// it in another form («акустика», «гитарой», "chillout"). An instrument or drum that belongs to
+    /// a style counts too ("handpan", "cajon": acoustic).
     public static func genre(for style: String) -> BeatPreset.Genre? {
-        let text = style.lowercased()
-        guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-        let words: [(BeatPreset.Genre, [String])] = [
-            (.acoustic, ["handpan", "хэндпан", "ханг", "hang", "acoustic", "акуст", "ambient", "эмбиент", "cajon", "кахон", "frame", "ballad", "баллад", "guitar", "гитар"]),
-            (.lofi, ["lofi", "lo-fi", "лофи", "лоу-фай", "chill", "чил"]),
-            (.house, ["house", "хаус"]), (.techno, ["techno", "техно"]), (.jazz, ["jazz", "джаз", "bossa", "босса"]),
-            (.funk, ["funk", "фанк", "disco", "диско"]), (.rnb, ["r&b", "rnb", "соул", "soul"]), (.pop, ["pop", "поп"]),
-            (.rock, ["rock", "рок"]), (.trap, ["trap", "трэп", "треп"]), (.reggaeton, ["reggaeton", "реггетон"]),
-            (.afro, ["afro", "афро"]), (.synthwave, ["synthwave", "синтвейв", "80s", "80-х", "восьмидесят"]), (.dnb, ["drum and bass", "dnb", "драм"]),
-            (.world, ["world", "этно", "ethnic"]), (.boomBap, ["boom bap", "бум бэп", "hip-hop", "хип-хоп", "hip hop"]),
-        ]
-        for (genre, keys) in words where keys.contains(where: { text.contains($0) }) { return genre }
-        return BeatPreset.Genre.allCases.first { text.contains($0.title.lowercased()) || text.contains($0.rawValue.lowercased()) }
+        let words = genreWords(style)
+        guard !words.isEmpty else { return nil }
+        for entry in styleWords where (entry.names + entry.sounds).contains(where: { includes(words, key: $0) }) { return entry.genre }
+        return titleGenre(words)
+    }
+
+    /// 61 · The genre a text names by a style word alone ("lo-fi", «джаз», "ambient"), not by an
+    /// instrument or a drum: a request that names only a handpan and a flute names no style.
+    public static func styleGenre(_ text: String) -> BeatPreset.Genre? {
+        let words = genreWords(text)
+        guard !words.isEmpty else { return nil }
+        for entry in styleWords where entry.names.contains(where: { includes(words, key: $0) }) { return entry.genre }
+        return titleGenre(words)
+    }
+
+    /// Style words per genre, most specific first, and the instruments and drums that point to one.
+    static let styleWords: [(genre: BeatPreset.Genre, names: [String], sounds: [String])] = [
+        (.acoustic, ["acoustic", "акуст", "ambient", "эмбиент", "ballad", "баллад"],
+         ["handpan", "хэндпан", "хендпан", "ханг", "hang", "cajon", "кахон", "frame", "guitar", "гитар"]),
+        (.lofi, ["lofi", "lo-fi", "лофи", "лоу-фай", "chill", "чил"], []),
+        (.house, ["house", "хаус"], []), (.techno, ["techno", "техно"], []), (.jazz, ["jazz", "джаз", "bossa", "босса"], []),
+        (.funk, ["funk", "фанк", "disco", "диско"], []), (.rnb, ["r&b", "rnb", "соул", "soul"], []), (.pop, ["pop", "поп"], []),
+        (.rock, ["rock", "рок"], []), (.trap, ["trap", "трэп", "треп"], []), (.reggaeton, ["reggaeton", "реггетон"], []),
+        (.afro, ["afro", "афро"], []), (.synthwave, ["synthwave", "синтвейв", "80s", "80-х", "восьмидесят"], []), (.dnb, ["drum and bass", "dnb", "драм"], []),
+        (.world, ["world", "этно", "ethnic"], []), (.boomBap, ["boom bap", "бум бэп", "hip-hop", "хип-хоп", "hip hop"], []),
+    ]
+
+    /// A genre's own name or id in the words ("Drum & Bass", "UK Garage", "phonk"); the id "bass"
+    /// alone is a bass line, not bass music.
+    static func titleGenre(_ words: [String]) -> BeatPreset.Genre? {
+        BeatPreset.Genre.allCases.first { genre in
+            includes(words, key: genre.title) || (genre != .bass && words.contains(genre.rawValue.lowercased()))
+        }
+    }
+
+    /// A style text's words: lower case, ё as е, split at anything but letters, digits and "&".
+    static func genreWords(_ text: String) -> [String] {
+        text.lowercased().replacingOccurrences(of: "ё", with: "е")
+            .split { character in !(character.isLetter || character.isNumber || character == "&") }.map(String.init)
+    }
+
+    /// Keys only a whole word matches ("hangout" is no hang, "trapped" no trap, «драма» no drum and bass).
+    static let wholeWordKeys: Set<String> = ["hang", "trap", "трэп", "треп", "драм", "pop", "frame"]
+
+    /// Whether the key's words stand together in `words`; its last word of three letters or more
+    /// may start a longer word unless it is a whole-word key.
+    static func includes(_ words: [String], key: String) -> Bool {
+        let parts = genreWords(key)
+        guard !parts.isEmpty, words.count >= parts.count else { return false }
+        for start in 0...(words.count - parts.count) {
+            let fits = parts.indices.allSatisfy { offset in
+                let word = words[start + offset], part = parts[offset]
+                if word == part { return true }
+                return offset == parts.count - 1 && part.count >= 3 && !wholeWordKeys.contains(part) && word.hasPrefix(part)
+            }
+            if fits { return true }
+        }
+        return false
     }
 
     /// Texture and bass that suit a genre.
@@ -101,7 +149,11 @@ public enum RulesBackingComposer {
     }
 
     public static func plan(_ brief: BackingBrief, project: Project) -> BackingPlan {
-        let genre = genre(for: brief.style + " " + brief.mood) ?? (project.scale?.layout != nil ? .acoustic : .pop)
+        let request = brief.style + " " + brief.mood
+        let genre = genre(for: request) ?? (project.scale?.layout != nil ? .acoustic : .pop)
+        // 61: the instruments the words name go on the tracks; a request that names only melodic
+        // instruments ("handpan and bansuri flute") plays without a beat.
+        let beat = InstrumentRequest.wantsRhythm(request)
         let (texture, bass) = defaults(for: genre)
         var layout: [(name: String, bars: Int)] = project.sections.map { ($0.name, $0.length / barTicks) }
         if brief.form == .free { layout = [("Intro", 4), ("Verse", 8), ("Chorus", 8), ("Verse", 8), ("Chorus", 8), ("Outro", 4)] }
@@ -110,16 +162,17 @@ public enum RulesBackingComposer {
             let partRole = role(of: part.name)
             let calm = partRole == .intro || partRole == .outro
             let chords = degrees(partRole, minor: project.minor).map { BackingPlan.ChordStep(symbol: ClaudeBacking.symbol(ScaleChords.degree($0, in: project)), beats: calm ? 8 : 4) }
-            let beat = rhythm(for: genre, bpm: project.bpm, variation: brief.variation + (partRole == .chorus ? 1 : 0))
+            let preset = beat ? rhythm(for: genre, bpm: project.bpm, variation: brief.variation + (partRole == .chorus ? 1 : 0)) : nil
             let partTexture = calm && texture != .handpan ? ChordTexture.pad : texture
             // 58: the genre's feel, and its hand when the part strums.
-            return BackingPlan.Part(name: part.name, bars: part.bars, chords: chords, rhythm: beat?.id ?? "none", bass: (calm ? BassStyle.held : bass).rawValue,
+            return BackingPlan.Part(name: part.name, bars: part.bars, chords: chords, rhythm: preset?.id ?? "none", bass: (calm ? BassStyle.held : bass).rawValue,
                                     texture: partTexture.rawValue, energy: energy(partRole).rawValue, feel: feel(for: genre).rawValue,
                                     strumHand: partTexture == .strum ? strumHand(for: genre)?.rawValue : nil)
         }
         return BackingPlan(title: project.name, tempo: Int(project.bpm.rounded()),
                            key: .init(root: ClaudeBacking.roots[project.keyRoot], mode: project.minor ? "minor" : "major"), sections: parts,
-                           explanation: String(format: NSLocalizedString("Offline plan in the %@ style: calm edges, a denser chorus.", comment: "Offline composer"), NSLocalizedString(genre.title, comment: "Genre")))
+                           explanation: String(format: NSLocalizedString("Offline plan in the %@ style: calm edges, a denser chorus.", comment: "Offline composer"), NSLocalizedString(genre.title, comment: "Genre")),
+                           instruments: InstrumentRequest.plan(request))
     }
 }
 

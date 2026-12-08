@@ -11,11 +11,14 @@
   "en": [
    "flute",
    "woodwind",
-   "concert flute"
+   "concert flute",
+   "bansuri"
   ],
   "ru": [
    "деревянные",
-   "духовые"
+   "духовые",
+   "флейта",
+   "бансури"
   ]
  },
  "genres": [
