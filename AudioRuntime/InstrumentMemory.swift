@@ -468,6 +468,39 @@ enum InstrumentNames {
 
     func finishExportInstruments() { InstrumentBankCache.shared.unpin(.export) }
 
+    /// 63 · What a preview plays with: `base` plus every catalog bank the candidate's tracks name that
+    /// the cache already holds; `missing` decode in `loadPreviewInstruments`. Before 63 a preview used
+    /// the open song's banks only, so a suggested hang or flute played the built-in synth.
+    func auditionLibrary(for candidate: Project, base: SampleLibrary) -> (samples: SampleLibrary, missing: Set<String>) {
+        var samples = base
+        let wanted = Set(candidate.tracks.compactMap(\.studioSound)).filter { InstrumentCatalog.entry($0) != nil }
+        InstrumentBankCache.shared.pin(wanted, as: .audition)
+        var missing: Set<String> = []
+        for id in wanted.subtracting(samples.studioSounds) {
+            if let bank = InstrumentBankCache.shared.bank(id) { samples.insertStudio(bank) } else { missing.insert(id) }
+        }
+        return (samples, missing)
+    }
+
+    /// 63 · Decodes the preview's missing banks, then submits the same preview again (it keeps
+    /// playing; the kernel swaps the sound in at the next bar). A newer preview or its end cancels this.
+    func loadPreviewInstruments(_ ids: Set<String>, candidate: Project, base: SampleLibrary, range: Range<Int>, loop: Bool) {
+        previewInstrumentToken &+= 1
+        guard !ids.isEmpty else { return }
+        let token = previewInstrumentToken, availability = InstrumentLibrary.shared.availability
+        Task { @MainActor [weak self] in
+            var loaded: [PreparedStudioBank] = []
+            for id in ids.sorted() {
+                if let instrument = try? await InstrumentLoader.shared.load(id, availability: availability) { loaded.append(instrument.bank) }
+            }
+            guard let self, !loaded.isEmpty, self.harmonyPreview, self.previewInstrumentToken == token else { return }
+            var samples = self.auditionLibrary(for: candidate, base: base).samples
+            for bank in loaded where !samples.studioSounds.contains(bank.id) { samples.insertStudio(bank) }
+            self.audio.audition(candidate, range: range, loop: loop, samples: samples)
+            self.syncMIDI()
+        }
+    }
+
     /// 59 UI-test fixture (`--library-own-pads`): the drum track plays the first recorded kit of the
     /// catalog and pad 0 keeps its own sample. Nothing happens while the catalog has no kit.
     func applyLibraryOwnPadsFixture() {

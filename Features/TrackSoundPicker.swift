@@ -129,6 +129,10 @@ struct TrackSoundPicker:View {
     private var contextMatches:Bool{session.project.id==sourceID && session.project.revision==sourceRevision && track != nil}
     private var canChange:Bool{contextMatches && !locked}
     private var canApply: Bool { canChange && track?.appliesPalette(selectedVersion) == true }
+    /// 63: an instrument plays the track (the browser's Use already put it there) and no palette is picked:
+    /// the bar's action only closes the sheet, so nobody taps a palette just to confirm the instrument.
+    private var instrumentPlays: Bool { track.map { $0.instrumentSample != nil || $0.studioSound != nil } ?? false }
+    private var doneMode: Bool { selectedVersion == nil && instrumentPlays }
     private var sounding:Bool{previewing && session.harmonyPreview && session.audio.playing}
     private var choices:[SoundPalette]{track?.presetVersion==1 ? [.legacy]+SoundPalette.selectable:SoundPalette.selectable}
 
@@ -167,9 +171,9 @@ struct TrackSoundPicker:View {
             }.padding(18)}.background(Color.ink)
                 // 58: Apply floats on a bar without its own fill or seam; the scroll edge effect keeps it readable.
                 .safeAreaBar(edge:.bottom){
-                    Button{apply()}label:{Text("Apply sound").glassActionLabel(prominent:true)}
+                    Button{if doneMode{stopPreview();dismiss()}else{apply()}}label:{Text(LocalizedStringKey(doneMode ? "Done":"Apply sound")).glassActionLabel(prominent:true)}
                         .luzFloatingAction(prominent:true)
-                        .disabled(!canApply)
+                        .disabled(doneMode ? false:!canApply)
                         .padding(.horizontal,16).padding(.vertical,8)
                         .accessibilityIdentifier("sound.apply")
                 }
@@ -207,6 +211,11 @@ struct TrackSoundPicker:View {
                     }.background(Color.panel,in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous))
                         .clipShape(RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous))
                         .overlay{RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous).stroke(Color.outline.opacity(0.75),lineWidth:0.5)}
+                    if instrumentPlays {
+                        // 63: a palette is a different sound, not a way to confirm the instrument.
+                        Text(verbatim:PluginCopy.format("Choosing a palette replaces “%@”.",TrackSoundNames.current(track)))
+                            .font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("sound.palette-replaces")
+                    }
                     Text(LocalizedStringKey(previewAlongsideTrack || (!previewing && session.audio.playing) ? "Hear the sound with your track. Your notes stay unchanged.":"Preview plays a short example. Your notes stay unchanged."))
                         .font(.caption).foregroundStyle(Color.muted)
                     if previewAlongsideTrack || (!previewing && session.audio.playing){

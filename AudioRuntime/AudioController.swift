@@ -655,13 +655,13 @@ private enum AudioRender {
         // 58: the feel (PlaybackFeel) moves timing and velocity the same way the export does; a song
         // on the grid submits its compiled notes unchanged.
         let silenced=GuideVoiceLive.shared.silenced(p) // 60 · G: melody tracks the guide singer sings (live only; empty without it)
-        let compiled=musicCompilationCache.performedNotes(p,loopStart:range.lowerBound).filter{silenced.isEmpty || !silenced.contains($0.track)},layout=trackLayout(p)
+        let compiled=musicCompilationCache.performedNotes(p,loopStart:range.lowerBound).filter{silenced.isEmpty || !silenced.contains($0.track)},layout=trackLayout(p,library:auditionSamples ?? samples)
         // 59: the routed banks are part of what was submitted, so a studio bank that finishes loading
         // (or an instrument swapped on a track) reaches the kernel even when the notes are unchanged.
         let routes=(auditionSamples ?? samples).routesToken(for:p)
         if compiled==submittedNotes,p.bpm==submittedBPM,range==submittedRange,loop==submittedLoop,p.id==submittedProject,layout==submittedLayout,routes==submittedRoutes {
             sentRevisions[generation]=p.revision;routing[generation]=midiRouting(p)
-            if Int(lg_revision(k))==generation{appliedRevision=p.revision};let mixed=mix(p);submitAudio(p);return mixed
+            if Int(lg_revision(k))==generation{appliedRevision=p.revision};let mixed=mix(p,library:auditionSamples);submitAudio(p);return mixed
         }
         let next=generation+1
         let notes = compiled.map { LGNote(tick: Int32($0.tick), duration: Int32($0.duration), pitch: Int32($0.pitch), velocity: Int32($0.velocity), track: Int32($0.track), pad: Int32($0.pad),instrument:Int32($0.instrument)) }
@@ -701,12 +701,13 @@ private enum AudioRender {
         sentRevisions=sentRevisions.filter{retained.contains($0.key)}
         routing=routing.filter{retained.contains($0.key)}
     }
-    private func trackLayout(_ p:Project)->[AudioTrackLayout]{
+    /// 63: `library` is what this submit routes (an audition's own banks), so a previewed catalog instrument is laid out as studio.
+    private func trackLayout(_ p:Project,library:SampleLibrary)->[AudioTrackLayout]{
         var melody:Int32=2
         return p.tracks.map{track in
             let channel:Int32
             switch track.role{case .harmony:channel=0;case .drums:channel=9;case .bass:channel=1;case .melody:channel=melody;melody+=1}
-            return AudioTrackLayout(identity:MIDIController.trackIdentity(track.id),instrument:Int32(track.role.instrument),preset:Int32(track.presetVersion),channel:channel,sample:track.instrumentSample,pads:track.padSamples,studio:samples.playsStudioSound(track) ? track.studioSound:nil)
+            return AudioTrackLayout(identity:MIDIController.trackIdentity(track.id),instrument:Int32(track.role.instrument),preset:Int32(track.presetVersion),channel:channel,sample:track.instrumentSample,pads:track.padSamples,studio:library.playsStudioSound(track) ? track.studioSound:nil)
         }
     }
     private func layoutToken(_ layout:[AudioTrackLayout])->UInt64 {
@@ -721,8 +722,9 @@ private enum AudioRender {
         let solo=p.tracks.contains(where:\.solo)
         return p.tracks.map{LGTrackMix(gainDB:Float($0.gain),pan:Float($0.pan),audible:!$0.mute && (!solo || $0.solo) ? 1:0)}
     }
-    @discardableResult func mix(_ p: Project)->Bool {
-        guard let k=handle?.pointer,generation>0,p.id==submittedProject,trackLayout(p)==submittedLayout else{return false}
+    /// `library`: the banks the last submit routed (an audition's own); nil is the live library.
+    @discardableResult func mix(_ p: Project, library: SampleLibrary? = nil)->Bool {
+        guard let k=handle?.pointer,generation>0,p.id==submittedProject,trackLayout(p,library:library ?? samples)==submittedLayout else{return false}
         let tracks=trackMix(p)
         let fx=p.masterFX ?? MasterFX()
         let accepted=tracks.withUnsafeBufferPointer{lg_mix_revision_eq(k,$0.baseAddress,Int32($0.count),Float(p.master),Float(fx.filter),Float(fx.delayWet),Int32(generation),p.equalizerBands())} != 0

@@ -570,6 +570,9 @@ struct InstrumentBrowser: View {
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active { state.stopAudition(); state.stopInSong(session) } }
             .onDisappear { state.stopAudition(); state.stopInSong(session) }
+            // 63: while Use prepares the instrument the browser stays, so its result (or error) is seen.
+            .navigationBarBackButtonHidden(state.applying)
+            .interactiveDismissDisabled(state.applying)
             .tint(.mint)
     }
 

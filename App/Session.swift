@@ -78,6 +78,8 @@ import Observation
     @ObservationIgnored private var draftEndTick: Int?
     @ObservationIgnored private var draftTailStart: UInt64?
     var harmonyPreview=false;private var previewPosition=0;private var previewPlaying=false
+    /// 63 · Bumped by every preview start and stop: a catalog bank that finishes loading resubmits only its own preview.
+    @ObservationIgnored var previewInstrumentToken = 0
     var noteTrackID:UUID?{didSet{if noteTrackID != oldValue{noteClipID=nil}}}
     var noteClipID:UUID?;var drumClipID:UUID?
     var importing=false
@@ -1025,7 +1027,10 @@ import Observation
         let loops = draft.loops && range == nil
         audio.refreshClock()
         if !harmonyPreview { previewPosition = Int(audio.tick); previewPlaying = audio.playing }
-        guard audio.audition(candidate, range: bounds, loop: loops, samples: draft.samples, restart: true) else { return false }
+        // 63: the draft's catalog instruments play in the preview (cached banks now, the rest when decoded).
+        let library = auditionLibrary(for: candidate, base: draft.samples)
+        guard audio.audition(candidate, range: bounds, loop: loops, samples: library.samples, restart: true) else { return false }
+        loadPreviewInstruments(library.missing, candidate: candidate, base: draft.samples, range: bounds, loop: loops)
         previewingNewTrack = true
         draftTailStart = nil
         draftEndTick = loops ? nil : bounds.upperBound
@@ -1036,7 +1041,11 @@ import Observation
     }
     private func auditionDraft(_ candidate:Project, range:Range<Int>, loop:Bool) {
         if !harmonyPreview{previewPosition=Int(audio.tick);previewPlaying=audio.playing;harmonyPreview=true}
-        audio.audition(candidate,range:range,loop:loop);syncMIDI()
+        // 63: a suggestion that names a catalog instrument (the hang, the concert flute, a recorded kit)
+        // plays it, never the built-in synth and kit while the open song doesn't use it yet.
+        let library=auditionLibrary(for:candidate,base:audio.samples)
+        audio.audition(candidate,range:range,loop:loop,samples:library.samples);syncMIDI()
+        loadPreviewInstruments(library.missing,candidate:candidate,base:audio.samples,range:range,loop:loop)
     }
     /// U67 · Plays four bars of any project (a template, style, beat or palette) while a card is
     /// held. Nothing is saved; `endHarmonyPreview()` returns the transport to where it was.
@@ -1046,7 +1055,9 @@ import Observation
         guard !range.isEmpty,range.lowerBound>=0,range.upperBound<=candidate.length,(try? candidate.validate()) != nil else{return false}
         audio.refreshClock()
         if !harmonyPreview{previewPosition=Int(audio.tick);previewPlaying=audio.playing;harmonyPreview=true}
-        guard audio.audition(candidate,range:range,loop:true,samples:samples,restart:true)else{restorePreviewTransport();return false}
+        let base=samples ?? audio.samples,library=auditionLibrary(for:candidate,base:base)
+        guard audio.audition(candidate,range:range,loop:true,samples:library.samples,restart:true)else{restorePreviewTransport();return false}
+        loadPreviewInstruments(library.missing,candidate:candidate,base:base,range:range,loop:true)
         previewingNewTrack=candidate.id != project.id
         syncMIDI()
         return true
@@ -1057,6 +1068,7 @@ import Observation
     }
     private func restorePreviewTransport(){
         guard harmonyPreview else{return};harmonyPreview=false
+        previewInstrumentToken &+= 1;InstrumentBankCache.shared.unpin(.audition)
         // Any normal source sync replaces an audition. A preview started from
         // idle returns to its stopped position; a running song keeps its phase.
         if previewingNewTrack && previewPlaying { audio.restartAt(previewPosition) }

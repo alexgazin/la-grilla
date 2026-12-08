@@ -66,7 +66,9 @@ final class Build58SoundUITests: XCTestCase {
     /// only near the screen) and keeps its scroll position, so look below first, then above.
     @MainActor private func openFamily(_ app: XCUIApplication, _ family: String) {
         let search = app.searchFields.firstMatch
-        if !search.exists, app.navigationBars.buttons.count > 0 { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        // 63: the browser may still be sliding in; only a family page (no search field once settled) goes back.
+        // Tapping back too early popped the browser itself and the home was never found.
+        if !search.waitForExistence(timeout: 3), app.navigationBars.buttons.count > 0 { app.navigationBars.buttons.element(boundBy: 0).tap() }
         XCTAssertTrue(search.waitForExistence(timeout: 10), "The browser's home")
         let tile = app.buttons["sound-bank.family.\(family)"]
         for _ in 0..<8 where !(tile.exists && tile.isHittable) { app.swipeUp() }
@@ -218,8 +220,10 @@ final class Build58SoundUITests: XCTestCase {
         use.tap()
         let cancel = app.buttons["sound.cancel"]
         XCTAssertTrue(eventually(20) { cancel.isHittable }, "Back in the sound picker")
-        // After IPA 61: Apply sound stays off here; it used to put the old palette back over the instrument.
-        XCTAssertFalse(app.buttons["sound.apply"].isEnabled, "No palette is chosen while the instrument plays")
+        // After IPA 61: Apply sound no longer puts the old palette back over the instrument.
+        // 63: with no palette chosen the button is Done: it keeps the instrument and closes the sheet.
+        XCTAssertTrue(eventually { app.buttons["sound.apply"].label == "Done" }, "No palette is chosen while the instrument plays")
+        XCTAssertTrue(any(app, "sound.palette-replaces").exists, "The sheet says a palette would replace the instrument")
         cancel.tap()
         XCTAssertTrue(eventually { harmony.value as? String == "Acoustic piano" })
 

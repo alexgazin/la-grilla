@@ -94,3 +94,6 @@
 "This plugin can't play live right now; the track plays its built-in sound." = "Этот плагин сейчас не может играть вживую — дорожка играет встроенным звуком.";
 "This iPhone plays %@ plug-in tracks best; more may stutter." = "Этому iPhone лучше всего даются %@ дорожки с плагинами; больше — может заикаться.";
 "Plays through the simple mix on this iPhone: volume and pan only." = "На этом iPhone играет через простой микс: только громкость и панорама.";
+
+/* 63 · Sound sheet: under the palettes while an instrument plays the track */
+"Choosing a palette replaces “%@”." = "Палитра заменит «%@».";

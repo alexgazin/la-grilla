@@ -94,3 +94,6 @@
 "This plugin can't play live right now; the track plays its built-in sound." = "This plugin can't play live right now; the track plays its built-in sound.";
 "This iPhone plays %@ plug-in tracks best; more may stutter." = "This iPhone plays %@ plug-in tracks best; more may stutter.";
 "Plays through the simple mix on this iPhone: volume and pan only." = "Plays through the simple mix on this iPhone: volume and pan only.";
+
+/* 63 · Sound sheet: under the palettes while an instrument plays the track */
+"Choosing a palette replaces “%@”." = "Choosing a palette replaces “%@”.";
