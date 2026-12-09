@@ -1,0 +1,64 @@
+{
+ "id": "hand-chimes",
+ "kind": "melodic",
+ "family": "mallets",
+ "tier": "standard",
+ "names": {
+  "en": "Hand chimes",
+  "ru": "Ручные колокольчики"
+ },
+ "tags": {
+  "en": [
+   "hand chimes",
+   "handbells",
+   "bells",
+   "christmas"
+  ],
+  "ru": [
+   "колокольчики",
+   "ручные колокольчики"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 14,
+ "range": [
+  57,
+  96
+ ],
+ "comfortable": [
+  57,
+  91
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "synth-bell-keys",
+ "pack": "P10",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Hand Chimes",
+  "include": "\\.wav$",
+  "pattern": "sus_(?P<note>[A-G]#?-?\\d)_r(?P<rr>\\d+)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "seconds": 2.4
+ },
+ "autoTune": false
+}

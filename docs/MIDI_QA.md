@@ -16,3 +16,42 @@ Automated evidence:
 - The native QA flow creates a real Core MIDI virtual source and destination, sends NoteOn/CC74/NoteOff through the actual callback/parser, learns CC74 and counts actual received output notes at that destination. This fixture exists only under `--uitesting`; it is not a simulated success label or production virtual keyboard.
 
 Native acceptance and screenshot source/run identifiers are recorded in the stage screenshot README and [QA](QA.md) when complete. Simulator endpoints prove software routing, not physical USB/BLE compatibility. Before release, test wired and BLE controllers, channel filtering, sustain, hot unplug, reconnect, overload/Panic and actual note timing/DAW imports on the installed signed candidate. Bluetooth audio latency is separate from Bluetooth MIDI transport latency and must be measured separately.
+
+## Build 60 · MIDI device plan (physical hardware)
+
+Build 60 adds no MIDI code; this is the hardware plan the analyst asked for (BUILD60_ANALYST §12, architect A9). Run it on the installed candidate with three controllers: a **USB class-compliant keyboard** (with sustain pedal and pitch wheel), a **BLE MIDI controller** paired through Apple's picker, and an **MPE controller** (per-note pitch bend, pressure and slide). Record the controller, firmware, connection, iPhone model, iOS, audio route and I/O buffer with every result, and the low-latency mode's state (Settings › Audio, or the latency lab: the buffer it reports).
+
+**Latency method.** Measure the iPhone's own audio path first in the latency lab (Settings › Timing › Latency check) on the route under test, so the MIDI numbers can be separated from it. Then put one external microphone near both the key bed and the iPhone speaker (or wired output): the key's mechanical click is the contact, the sound is the output. Analyse with `python3 scripts/device/pad_latency.py take.wav --single-mic --route … --model … --ios … --rate … --buffer … --method "USB keys, single mic" --json take.json` (32 notes, three series, cold and warm). Bluetooth MIDI transport latency is separate from Bluetooth audio latency: measure BLE MIDI over the speaker or wired audio, never over Bluetooth headphones (the lab refuses to measure those, and the MIDI number would include their 150–250 ms).
+
+| Check | USB keyboard | BLE controller | MPE controller | Pass rule |
+| --- | --- | --- | --- | --- |
+| Note-on → sound, median/p95, low-latency mode off and on | Pending | Pending | Pending | USB median within 10 ms of the lab's touch → sound minus the touch screen's own share; BLE reported as measured, no pass rule |
+| Note-off and a fast repeated note (16th notes at 140 BPM) | Pending | Pending | Pending | no stuck, missing or doubled notes |
+| Velocity curve: 8 levels from softest to hardest | Pending | Pending | Pending | monotonic peak level; no jump at the top step |
+| Sustain (CC64) held across a chord change, released | Pending | — | Pending | notes ring until release, then stop |
+| Pitch bend: full up and down on a held note | Pending | Pending | Pending | ±2 semitones by default; centre returns exactly |
+| MPE per-note bend on two held notes moving apart | — | — | Pending | each note bends alone |
+| MPE pressure (channel and poly) and slide (CC74) | — | — | Pending | follows the gesture without zipper noise |
+| MIDI learn: CC to track gain, pan, master filter and delay | Pending | Pending | Pending | learned control moves the parameter; no incoming-note echo |
+| Clock out to the controller or a DAW at 90 and 140 BPM | Pending | Pending | — | follows tempo; start/stop with the transport |
+| Hot-plug: unplug and replug while holding notes and while playing | Pending | Pending | Pending | held notes released; input returns without relaunch |
+| Background and foreground while playing; screen lock; a call | Pending | Pending | Pending | notes released on suspend; nothing resumes on its own |
+| Recorded MIDI against a DAW import (MIDI file export) | Pending | Pending | Pending | note timing within one 1/480 tick of the take |
+
+
+## Build 61 · MIDI device check matrix (physical hardware)
+
+Build 61 extends the build-60 plan above (same controllers, same latency method, same record of model, iOS, route, buffer and low-latency mode) with the two places MIDI now reaches: **plug-in tracks** (AUv3 instruments played live in the kernel, group U, with plug-in delay compensation D) and **the room nearby** (group J). Architect §A6.1. Every cell is **Pending** until an identified session is recorded; a cell is filled as `Pass`, `Fail` or `n/a` followed by the evidence file, e.g. `Pass · docs/evidence/61-midi-usb-au.json`.
+
+**What each result records** (one JSON or Markdown file per cell in `docs/evidence/`, named `61-midi-<device>-<check>`): controller and firmware, connection (USB, BLE, network session), iPhone model, iOS version, audio route and I/O buffer (from the latency lab), the low-latency mode, the build and commit, the measured numbers and, for timing rows, the `pad_latency.py --json` output.
+
+| Device | Checks | Pass rule | Result |
+| --- | --- | --- | --- |
+| USB class-compliant keyboard | Hot-plug and unplug while holding notes; channel filter (one channel, then all); velocity curve (8 levels); sustain CC64 across a chord change; pitch bend full up/down; MIDI learn CC → track gain, pan, master filter; Panic; background → foreground while playing | No stuck or doubled notes; the learned control moves its parameter with no note echo; held notes released on unplug, Panic and suspend; input returns without relaunch | Pending |
+| BLE MIDI controller | Pairing through Apple's picker (Settings › MIDI devices); reconnect after the iPhone sleeps; note-on → sound median and p95 over the speaker or wired audio (never Bluetooth audio), single-mic method of `scripts/device/pad_latency.py`; jitter p95 | Pairs and reconnects without relaunch; latency reported as measured (no pass rule, BLE transport varies); jitter p95 recorded | Pending |
+| MPE controller | Per-note bend ±48 semitones on two held notes moving apart; channel and poly pressure; slide (CC74); legato on a mono track; **into a plug-in track** (the AU receives the MPE through `scheduleMIDIEventListBlock`) | Each note bends alone; pressure and slide follow the gesture without zipper noise; the plug-in plays the same gestures | Pending |
+| MIDI out to a DAW on a Mac (USB or network session) | Notes and clock (24 PPQN) at 90 and 140 BPM for 10 minutes; Start, Stop and Song Position Pointer from the transport, a loop and a seek | Clock drift ≤ 1 ms per minute against the DAW; start/stop/position follow; no stray notes after Stop | Pending |
+| Plug-in tracks (new in 61) | Controller → AU sound latency with one and with two plug-in tracks (the plug-in screen shows D); recording a take on a plug-in track while the song plays; the same on an iPhone 11 or SE 2 with the recommended 2 plug-in tracks | Latency = D + the device's own path (latency lab), ±2 ms; recorded notes land on the grid ±5 ms (recording compensation); 0 audio overloads | Pending |
+| Room nearby (new in 61) | A controller on a guest device plays that device's own sound locally; a take recorded on the guest appears on every device; the host's MIDI out and clock keep running while guests edit | Local play is unaffected by the room; the take arrives for everyone with its notes on the same ticks; no clock interruption | Pending |
+
+**Related automated checks** (no hardware): the DAW import job (`.github/workflows/daw-import.yml`, build 60) re-imports our MIDI and MusicXML; the kernel's MIDI suites in `scripts/test_audio.sh`; plug-in slot timing in `hosted_instrument_test` and `hosted_pdc_test` (group A).

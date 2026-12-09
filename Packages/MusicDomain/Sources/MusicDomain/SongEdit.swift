@@ -25,6 +25,11 @@ public struct SongEditTarget: Codable, Equatable, Hashable, Sendable {
 public struct SongEditOperation: Codable, Equatable, Sendable {
     public enum Kind: String, Codable, CaseIterable, Sendable {
         case remove, fill, denser, sparser, arpeggiate, delay, fadeIn, fadeOut, hook, stopBreak, humanize, swing, scaleShift, bassFromKick, reharmonize, duplicateSection
+        /// 57 · Mood words on the chords (MoodHarmony): IV→iv, vi→♭VI, V→v; brighter is the
+        /// inverse; tension writes V7sus4→V7 in the last bar and a riser at the part's end.
+        case darker, brighter, tension
+        /// The 57 mood edits, which change chords through MoodHarmony.
+        public var isMood: Bool { self == .darker || self == .brighter || self == .tension }
     }
     public var kind: Kind
     public var target: SongEditTarget
@@ -159,6 +164,12 @@ extension SongEditOperation {
             ? String(format: NSLocalizedString("bar %d", comment: "Song edit range"), bars.lowerBound + 1)
             : String(format: NSLocalizedString("bars %d–%d", comment: "Song edit range"), bars.lowerBound + 1, bars.upperBound)
         let where_ = everyOther ? String(format: NSLocalizedString("every other bar of %@", comment: "Song edit range"), range) : range
+        switch kind {
+        case .darker: return String(format: NSLocalizedString("Darker chords in %@", comment: "Song edit operation"), where_)
+        case .brighter: return String(format: NSLocalizedString("Brighter chords in %@", comment: "Song edit operation"), where_)
+        case .tension: return String(format: NSLocalizedString("Build tension at the end of %@", comment: "Song edit operation"), where_)
+        default: break
+        }
         let key: String = switch kind {
         case .remove: "Remove %@ in %@"
         case .fill: "Add a %@ fill at the end of %@"
@@ -176,6 +187,7 @@ extension SongEditOperation {
         case .delay: "Play %@ later in %@"
         case .fadeIn: "Fade %@ in over %@"
         case .fadeOut: "Fade %@ out over %@"
+        case .darker, .brighter, .tension: "%@ · %@"
         }
         if kind == .fill {
             let beats = Double(amount) / Double(ppq)

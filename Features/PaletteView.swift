@@ -21,6 +21,9 @@ struct PaletteView: View {
     @State private var palette: ProducerPalette?
     /// U67: a held card plays four bars; its release is not a tap.
     @State private var heldCard = false
+    /// The Surprise palette's seed. Holding the card, choosing it and Apply use the same one, so the
+    /// palette applied is the palette heard; tapping Surprise again once it is chosen rolls another.
+    @State private var surpriseSeed = UInt64.random(in: 1...UInt64.max)
 
     private var section: MusicDomain.Section { session.section }
     private var range: Range<Int> { section.start..<(section.start + section.length) }
@@ -34,7 +37,7 @@ struct PaletteView: View {
                     Text(String(format: NSLocalizedString("Compares %@ at the same tempo, notes and start. Levels are matched; the master stays yours.", comment: "Palettes"), section.name))
                         .font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("palettes.scope")
                     ForEach(ProducerPalette.Style.allCases, id: \.self) { style in
-                        PaletteCard(style: style, selected: selected == style) { if heldCard { heldCard = false } else { choose(style) } }
+                        PaletteCard(style: style, selected: selected == style) { if heldCard { heldCard = false } else { tap(style) } }
                             .holdToPreview(suppressTap: $heldCard, start: { holdPalette(style) }, stop: { session.endHarmonyPreview() })
                             .luzScrollDepth()
                             .luzEntrance(ProducerPalette.Style.allCases.firstIndex(of: style) ?? 0)
@@ -135,7 +138,7 @@ struct PaletteView: View {
     /// U67 · Four bars of the section with this palette, at once (levels are matched only on choosing).
     private func holdPalette(_ style: ProducerPalette.Style) -> Bool {
         do {
-            let palette = ProducerPalette.make(style, seed: 1)
+            let palette = ProducerPalette.make(style, seed: paletteSeed(style))
             let sounds = try PaletteEngine.kit(palette)
             let assets = Dictionary(uniqueKeysWithValues: sounds.map { ($0.pad, $0.asset) })
             let candidate = try PaletteEngine.candidate(session.project, palette: palette, keep: keep, kit: assets)
@@ -143,15 +146,22 @@ struct PaletteView: View {
         } catch { return false }
     }
 
+    private func paletteSeed(_ style: ProducerPalette.Style) -> UInt64 { style == .surprise ? surpriseSeed : 1 }
+
+    private func tap(_ style: ProducerPalette.Style) {
+        if style == .surprise, selected == .surprise, result != nil { surpriseSeed = UInt64.random(in: 1...UInt64.max) }
+        choose(style)
+    }
+
     private func choose(_ style: ProducerPalette.Style) {
         task?.cancel()
         session.endHarmonyPreview()
         selected = style; result = nil; error = nil; loading = true; previewB = false
-        let source = session.project, kept = keep, passage = range, base = session.audio.samples
+        let source = session.project, kept = keep, passage = range, base = session.audio.samples, seed = paletteSeed(style)
         baseRevision = source.revision
         task = Task { @MainActor in
             do {
-                let palette = ProducerPalette.make(style, seed: style == .surprise ? UInt64.random(in: 1...UInt64.max) : 1)
+                let palette = ProducerPalette.make(style, seed: seed)
                 let sounds = try PaletteEngine.kit(palette)
                 let matched = try await PaletteAudition.matched(source, palette: palette, keep: kept, kit: sounds, range: passage, samples: base)
                 try Task.checkCancellation()

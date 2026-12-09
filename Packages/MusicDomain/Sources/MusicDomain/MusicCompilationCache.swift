@@ -9,6 +9,15 @@ public struct MusicCompilationCache:Sendable {
     private struct TrackInput:Equatable,Sendable {
         let role:TrackRole
         let clips:[Clip]
+        /// Muted pads drop out of the compiled drums.
+        let mutedPads:[Int]?
+    }
+    private struct SectionInput:Equatable,Sendable {
+        let start:Int,length:Int,transpose:Int?,backing:SectionBacking?,transition:SectionTransition?
+        init(_ section:Section){start=section.start;length=section.length;transpose=section.transpose;backing=section.backing;transition=section.transition}
+        func matches(_ section:Section)->Bool {
+            start==section.start && length==section.length && transpose==section.transpose && backing==section.backing && transition==section.transition
+        }
     }
     private struct Inputs:Equatable,Sendable {
         let patterns:[Pattern]
@@ -17,23 +26,45 @@ public struct MusicCompilationCache:Sendable {
         let range:Range<Int>
         let bassOctave:Int
         let bassGate:Double
+        /// Section bounds, transpose and 56 backing choices change compiled notes too
+        /// (names, colours and lyrics do not).
+        let sections:[SectionInput]
+        /// 57: a handpan scale's notes (from the scale and key) shape the handpan ripple texture.
+        /// They cover `scale` and `keyRoot`: a new layout or key changes these pitches.
+        let instrument:[Int]?
+        /// 58: the song's feel (parts' own feels are in `sections`), and the tempo while any feel is
+        /// set, since strum spreads are milliseconds turned into ticks.
+        let feel:FeelLevel?
+        let feelTempo:Double?
+
+        static func feelTempo(_ project:Project)->Double? {
+            // A strum hand alone also times the strum in milliseconds.
+            let anyFeel=project.feel != nil || project.sections.contains { $0.backing?.feel != nil || $0.backing?.strumHand != nil }
+            return anyFeel ? project.bpm:nil
+        }
 
         init(_ project:Project,range:Range<Int>){
             patterns=project.patterns
-            tracks=project.tracks.map{TrackInput(role:$0.role,clips:$0.clips)}
+            tracks=project.tracks.map{TrackInput(role:$0.role,clips:$0.clips,mutedPads:$0.mutedPads)}
             length=project.length;self.range=range
-            bassOctave=project.bassOctave;bassGate=project.bassGate
+            bassOctave=project.bassOctave;bassGate=project.bassGate;sections=project.sections.map(SectionInput.init)
+            instrument=project.instrumentPitches
+            feel=project.feel;feelTempo=Self.feelTempo(project)
         }
         func matches(_ project:Project,range:Range<Int>)->Bool {
             guard self.range==range,length==project.length,
-                  bassOctave==project.bassOctave,bassGate==project.bassGate,
-                  patterns==project.patterns,tracks.count==project.tracks.count else{return false}
+                  bassOctave==project.bassOctave,bassGate==project.bassGate,sections.count==project.sections.count,
+                  patterns==project.patterns,tracks.count==project.tracks.count,
+                  instrument==project.instrumentPitches else{return false}
+            guard feel==project.feel,feelTempo==Self.feelTempo(project) else{return false}
             // Do not build a temporary [TrackInput] on every fader move. Exact
             // array equality keeps COW's fast path while detecting in-place
             // musical edits even when project UUID/revision did not change.
+            for index in sections.indices where !sections[index].matches(project.sections[index]) { return false }
             for index in tracks.indices {
                 guard tracks[index].role==project.tracks[index].role,
-                      tracks[index].clips==project.tracks[index].clips else{return false}
+                      tracks[index].clips==project.tracks[index].clips,
+                      tracks[index].mutedPads==project.tracks[index].mutedPads else{return false}
             }
             return true
         }
@@ -61,5 +92,26 @@ public struct MusicCompilationCache:Sendable {
     /// Drop the one retained signature/result when the owning renderer resets.
     /// A graph reprepare can reuse this pure music value; it does not authorize
     /// skipping the caller's new-kernel snapshot submission.
-    public mutating func reset(){entry=nil}
+    public mutating func reset(){entry=nil;performed=nil}
+
+    /// 58 · The notes as the live engine plays them: `PlaybackFeel` over the cached compilation
+    /// (the whole song), with nothing moved before `loopStart`. A song on the grid gets the
+    /// compiled notes themselves. The result is kept with the compilation it came from; track
+    /// identities seed the feel, so they are part of its signature.
+    public mutating func performedNotes(_ project:Project,loopStart:Int=0)->[CompiledNote] {
+        let compiled=notes(project)
+        guard project.playsWithFeel else{performed=nil;return compiled}
+        let identities=project.tracks.map(\.id)
+        if let performed,performed.compilation==compileCount,performed.loopStart==loopStart,performed.tracks==identities{return performed.notes}
+        let result=PlaybackFeel.apply(compiled,project:project,floor:loopStart,end:project.length)
+        performed=Performed(compilation:compileCount,loopStart:loopStart,tracks:identities,notes:result)
+        return result
+    }
+    private struct Performed:Sendable {
+        let compilation:Int
+        let loopStart:Int
+        let tracks:[UUID]
+        let notes:[CompiledNote]
+    }
+    private var performed:Performed?
 }

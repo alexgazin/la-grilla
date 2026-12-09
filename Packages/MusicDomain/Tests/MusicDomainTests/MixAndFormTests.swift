@@ -71,12 +71,17 @@ struct RecentlyDeletedTests {
 }
 
 struct LongSongTests {
-    @Test func songsUpTo128BarsAnd16SectionsValidateCompileAndPlay() async throws {
+    /// 61: 256 bars (manager decision); a song past the 128 bars of builds 38–60 is schema 18.
+    @Test func songsUpTo256BarsAnd16SectionsValidateCompileAndPlay() async throws {
         var project = Project(name: "Long", bars: maximumSongBars)
-        project.sections = (0..<maximumSections).map { Section(name: "Part \($0 + 1)", start: $0 * 8 * barTicks, length: 8 * barTicks) }
+        let barsPerPart = maximumSongBars / maximumSections
+        project.sections = (0..<maximumSections).map { Section(name: "Part \($0 + 1)", start: $0 * barsPerPart * barTicks, length: barsPerPart * barTicks) }
         project.patterns[1].length = barTicks
         project.patterns[1].drums = [DrumEvent(tick: 0, pad: 0), DrumEvent(tick: 1920, pad: 1)]
         project.tracks[1].clips = [Clip(patternID: project.patterns[1].id, start: 0, length: songTickLimit)]
+        #expect(throws: MusicError.self) { try project.validate() }   // still schema 15
+        project.normalizeSchema()
+        #expect(project.schemaVersion == 18 && maximumSongBars == 256 && songTickLimit == 983_040)
         try project.validate()
         let notes = Compiler.notes(project)
         #expect(notes.count == maximumSongBars * 2 && notes.last!.tick == songTickLimit - 1920)
@@ -88,8 +93,13 @@ struct LongSongTests {
         #expect(receipt.peak > 0.01)
         var tooLong = project; tooLong.sections[15].length += barTicks
         #expect(throws: MusicError.self) { try tooLong.validate() }
-        var tooMany = project; tooMany.sections[15].length = 4 * barTicks
+        var tooMany = project; tooMany.sections[15].length = (barsPerPart - 4) * barTicks
         tooMany.sections.append(Section(name: "Extra", start: songTickLimit - 4 * barTicks, length: 4 * barTicks))
         #expect(throws: MusicError.self) { try tooMany.validate() }
+        // 128 bars stay a classic song (schema 15), as in builds 38–60.
+        var classic = Project(name: "Classic", bars: classicMaximumSongBars)
+        classic.sections = (0..<maximumSections).map { Section(name: "Part \($0 + 1)", start: $0 * 8 * barTicks, length: 8 * barTicks) }
+        #expect(classic.requiredSchemaVersion == 15 && !classic.uses61)
+        try classic.validate()
     }
 }

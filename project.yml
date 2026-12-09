@@ -2,16 +2,24 @@ name: LaGrilla
 options:
   bundleIdPrefix: com.alexgazin
   deploymentTarget:
-    iOS: '18.0'
+    iOS: '26.0'
   xcodeVersion: '26.3'
 packages:
   MusicDomain:
     path: Packages/MusicDomain
+# 59: the Background Assets downloader extension target, only with GRILLA_ASSET_PACKS=YES in the
+# environment (off by default and in every CI and IPA build). scripts/generate_project.py is the
+# authoritative generator: with the flag it also embeds the extension, signs the app with
+# App/LaGrilla-AssetPacks.entitlements and merges App/AssetPacks.plist into App/Info-AssetPacks.plist.
+include:
+  - path: Extensions/SoundPackDownloader/target.yml
+    relativePaths: false
+    enable: ${GRILLA_ASSET_PACKS}
 settings:
   base:
     SWIFT_VERSION: '6.0'
     CLANG_CXX_LANGUAGE_STANDARD: c++17
-    IPHONEOS_DEPLOYMENT_TARGET: '18.0'
+    IPHONEOS_DEPLOYMENT_TARGET: '26.0'
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: ''
 targets:
@@ -19,12 +27,30 @@ targets:
     type: application
     platform: iOS
     sources:
-      - App
+      - path: App
+        excludes: [AssetPacks.plist, Info-AssetPacks.plist, "*.entitlements"]
       - Features
       - AudioRuntime
       - path: Resources
-        excludes: [FactoryInstruments]
+        excludes: [FactoryInstruments, Instruments, Acknowledgements, Loops, Voice]
       - path: Resources/FactoryInstruments
+        type: folder
+        buildPhase: resources
+      # 59: the core instrument library (group B); a folder reference like FactoryInstruments.
+      - path: Resources/Instruments
+        type: folder
+        buildPhase: resources
+        optional: true
+      # 59: third-party notices for Settings › About (the Basic Pitch NOTICE; 60: WORLD, Signalsmith Stretch).
+      - path: Resources/Acknowledgements
+        type: folder
+        buildPhase: resources
+      # 60: the note loops (group R's LoopForge output, CC0), read as Loops/loops.json.
+      - path: Resources/Loops
+        type: folder
+        buildPhase: resources
+      # 60 · Voice 2.0 (group G): the guide singer's English lexicon (CMUdict subset, BSD) and its licence.
+      - path: Resources/Voice
         type: folder
         buildPhase: resources
     dependencies:
@@ -32,6 +58,9 @@ targets:
         product: MusicDomain
       - package: MusicDomain
         product: AudioDSP
+      # 60 · Voice 2.0 (group G): our speech recognizer (whisper.cpp, CPU only; no CoreML).
+      - package: MusicDomain
+        product: SpeechDSP
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alexgazin.LaGrilla
@@ -41,10 +70,16 @@ targets:
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
-        TARGETED_DEVICE_FAMILY: '1'
+        # 61 · iPhone and iPad (group I's tablet shell from 700 pt; every iPhone keeps today's StudioView).
+        TARGETED_DEVICE_FAMILY: '1,2'
         MARKETING_VERSION: '1.0.0'
-        CURRENT_PROJECT_VERSION: '55'
+        CURRENT_PROJECT_VERSION: '64'
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # 59: Apple-hosted asset packs (extension, App Group, Background Assets keys). NO until the
+        # owner has a paid developer account and registers group.com.alexgazin.LaGrilla.packs.
+        GRILLA_ASSET_PACKS: 'NO'
+        # 59: our pack server; fills Info.plist GrillaPackBaseURL (packs.json, then the pack files).
+        GRILLA_PACK_BASE_URL: 'https://packs-production-6306167c.up.railway.app/v1/'
   LaGrillaUITests:
     type: bundle.ui-testing
     platform: iOS

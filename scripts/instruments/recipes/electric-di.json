@@ -1,0 +1,52 @@
+{
+ "id": "electric-di",
+ "kind": "melodic",
+ "family": "guitar",
+ "tier": "standard",
+ "names": {
+  "en": "Electric guitar (DI)",
+  "ru": "Электрогитара (DI)"
+ },
+ "tags": {
+  "en": [
+   "guitar",
+   "electric",
+   "direct",
+   "di",
+   "unprocessed"
+  ],
+  "ru": [
+   "электрогитара",
+   "без обработки",
+   "di"
+  ]
+ },
+ "genres": [
+  "rock",
+  "pop"
+ ],
+ "gmProgram": 27,
+ "range": [
+  36,
+  85
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P05",
+ "parse": {
+  "type": "sfz",
+  "collection": "freepats-guitar-direct",
+  "program": "EGuitarFSBS-direct bridge 20220911.sfz"
+ },
+ "packOnly": true
+}

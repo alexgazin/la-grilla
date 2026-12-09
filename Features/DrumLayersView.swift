@@ -19,7 +19,7 @@ struct DrumLayersView: View {
 
     /// "Take 2", or "Fill 3" / "Comp 4" for generated takes.
     static func title(_ take: DrumTakes.Summary) -> LocalizedStringKey {
-        switch take.label { case "Fill": "Fill \(take.number)"; case "Comp": "Comp \(take.number)"; default: "Take \(take.number)" }
+        switch take.label { case "Fill": "Fill \(take.number)"; case "Comp": "Comp \(take.number)"; case "Beatbox": "Beatbox \(take.number)"; default: "Take \(take.number)" }
     }
 
     var body: some View {

@@ -1,0 +1,150 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "tex-flexatone",
+ "kind": "texture",
+ "tier": "percussion",
+ "file": "tex-flexatone.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 266240,
+ "bytes": 144137,
+ "sha256": "00d50c3c5ac8bdc06382de7f71601d438923c66d88dcc3d8662c40f1424a8f46",
+ "pcmSha256": "18d161413b2144b058a421a7b7b14f58e9efcc8f7dadd72e0dc6287925b66cf4",
+ "flags": 3,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": 13.94,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   62
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -13.05,
+    "lufs": -27.85,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -25.3,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -13.66,
+    "lufs": -33.0,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -27.1,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -16.22,
+    "lufs": -28.99,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -29.7,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -18.21,
+    "lufs": -34.88,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -32.0,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   }
+  ],
+  "worstErrorDB": -25.3,
+  "medianSemitoneOffset": null,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 60,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 64000,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Flexatone/flexatone1.wav",
+   "sourceSha256": "043e96282afcb2079f7460cd49dbf78b200b584292d62fae4c6ae5eb898bdac6",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 62,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 68096,
+   "frames": 64000,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Flexatone/flexatone2.wav",
+   "sourceSha256": "eaafe38ba50df33dc0fadd9fd93127addd5a3f17868d62fc1a24ab06be57bca2",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 64,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 134144,
+   "frames": 64000,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Flexatone/flexatone_long.wav",
+   "sourceSha256": "bba6f7dbd16377a286d10ff55b19ce6be3244094b2f41e93804a64d019205c63",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 66,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 200192,
+   "frames": 64000,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Flexatone/flexatone_long2.wav",
+   "sourceSha256": "e79a093bbbecced9b745f9e33029b66ab9fcbe2429abc56085364ec85987ced3",
+   "collection": "vcsl"
+  }
+ ]
+}

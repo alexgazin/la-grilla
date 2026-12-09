@@ -13,6 +13,9 @@ final class BeatMachineUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "120 BPM")
         let entry = app.buttons["jam.beat-machine"]
         XCTAssertTrue(entry.waitForExistence(timeout: 8))
+        // 58-LG: the entry sits under the floating console (solid over Jam), where XCTest still calls
+        // it hittable and its tap lands on the transport. Drag it up in the pads' margin first.
+        XCTAssertTrue(app.reach(entry, in: app.studioBand(), x: 8), "The beat machine entry clear of the console")
         entry.tap()
         XCTAssertTrue(app.navigationBars["Beat machine"].waitForExistence(timeout: 8))
 
@@ -48,12 +51,17 @@ final class BeatMachineUITests: XCTestCase {
         let play = app.buttons["beat.play"]
         for _ in 0..<8 where !play.isHittable { app.swipeUp() }
         XCTAssertTrue(play.waitForExistence(timeout: 5) && play.isEnabled, "The kit and the 808 are ready")
+        // 58-LG: the sheet's rows run on to the bottom edge; a tap in the home-indicator strip is lost.
+        // The drags run in the side margin, where no ready-beat card answers a press.
+        let apply = app.buttons["beat.apply"]
+        XCTAssertTrue(app.reach(apply, in: app.sheetBand(), x: 6) && app.reach(play, in: app.sheetBand(), x: 6))
         play.tap()
         XCTAssertEqual(play.label, "Stop")
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "120 BPM", "Listening changes nothing")
         let panel = XCTAttachment(screenshot: app.screenshot()); panel.name = "BeatMachine-apply"; panel.lifetime = .keepAlways; add(panel)
 
-        app.buttons["beat.apply"].tap()
+        XCTAssertTrue(app.reach(apply, in: app.sheetBand(), x: 6), "Put the beat in stays clear of the bottom edge")
+        apply.tap()
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.navigationBars["Beat machine"])
         wait(for: [closed], timeout: 15)
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "145 BPM")

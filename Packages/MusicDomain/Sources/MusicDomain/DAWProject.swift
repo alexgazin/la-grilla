@@ -21,6 +21,8 @@ public enum DAWProject {
     }
 
     /// 54: the stems of recorded audio tracks, numbered after the instrument tracks ("05-audio.wav" …).
+    /// 60: all eight tracks pass through, each stem with its chain, comps, doubles and sends baked in
+    /// (StemExporter), so the DAW hears what La Grilla plays; takes and comps stay in the song.
     public static func audioStems(_ project: Project) -> [(track: AudioTrack, file: String)] {
         (project.audioTracks ?? []).enumerated().map { ($0.element, String(format: "%02d", project.tracks.count + $0.offset + 1) + "-audio.wav") }
     }

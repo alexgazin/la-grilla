@@ -9,6 +9,8 @@ final class HistoryVersionsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let button = app.buttons[identifier]
         for _ in 0..<12 where !(button.exists && button.isHittable) { app.swipeUp() }
+        // 58-LG: the list runs on to the bottom edge; a row in the home-indicator strip takes no tap.
+        app.reach(button, in: app.sheetBand())
         XCTAssertTrue(button.isHittable, identifier)
         return button
     }
@@ -23,10 +25,15 @@ final class HistoryVersionsUITests: XCTestCase {
     }
 
     /// Opens project settings and raises the tempo by `steps` BPM, one edit per tap.
+    /// The tempo stepper is found by its identifier: Claude's section above it has a stepper of its
+    /// own (the daily cap), and the (lazy) Form only holds the rows near the screen.
     @MainActor private func raiseTempo(_ app: XCUIApplication, by steps: Int) {
         app.staticTexts["studio.tempo"].tap()
-        let stepper = app.steppers.firstMatch
-        XCTAssertTrue(stepper.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        let stepper = app.steppers["settings.tempo"]
+        _ = stepper.waitForExistence(timeout: 3)
+        app.reach(stepper, in: app.sheetBand())
+        XCTAssertTrue(stepper.waitForExistence(timeout: 5), "Settings has the project's tempo stepper")
         let increment = stepper.buttons.element(boundBy: 1)
         for _ in 0..<steps { increment.tap() }
     }

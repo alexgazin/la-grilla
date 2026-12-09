@@ -1,0 +1,44 @@
+{
+ "id": "steel-guitar",
+ "kind": "melodic",
+ "family": "guitar",
+ "tier": "standard",
+ "names": {
+  "en": "Acoustic guitar",
+  "ru": "Акустическая гитара"
+ },
+ "tags": {
+  "en": [
+   "guitar",
+   "steel"
+  ],
+  "ru": [
+   "гитара"
+  ]
+ },
+ "genres": [],
+ "gmProgram": 25,
+ "range": [
+  40,
+  83
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.25
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P04",
+ "parse": {
+  "type": "sfz",
+  "collection": "meta-open-sound",
+  "program": "systems/instruments/meta-steel-guitar/meta-steel-guitar.sfz"
+ },
+ "packOnly": true
+}

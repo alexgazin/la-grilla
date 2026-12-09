@@ -11,7 +11,10 @@ final class VoiceReviewUITests:XCTestCase {
             guard element.exists,element.isHittable else{return false}
             let frame=element.frame,window=app.windows.firstMatch.frame,scrollFrame=scroll.frame
             let navigationBottom=app.navigationBars.firstMatch.exists ? app.navigationBars.firstMatch.frame.maxY:window.minY
-            let viewport=CGRect(x:max(window.minX,scrollFrame.minX),y:max(navigationBottom,scrollFrame.minY),width:min(window.maxX,scrollFrame.maxX)-max(window.minX,scrollFrame.minX),height:min(window.maxY,scrollFrame.maxY)-max(navigationBottom,scrollFrame.minY)).insetBy(dx:4,dy:4)
+            // 59: "Add melody" floats in a bottom bar over the scroll view; content under it is not visible.
+            let bar=app.buttons["voice.apply"]
+            let bottom=bar.exists && bar.identifier != element.identifier ? min(window.maxY,scrollFrame.maxY,bar.frame.minY-4):min(window.maxY,scrollFrame.maxY)
+            let viewport=CGRect(x:max(window.minX,scrollFrame.minX),y:max(navigationBottom,scrollFrame.minY),width:min(window.maxX,scrollFrame.maxX)-max(window.minX,scrollFrame.minX),height:bottom-max(navigationBottom,scrollFrame.minY)).insetBy(dx:4,dy:4)
             // SwiftUI can report clipped offscreen buttons as hittable. Require
             // the actual control to be entirely inside the visible viewport.
             return frame.minX.isFinite && frame.minY.isFinite && frame.width.isFinite && frame.height.isFinite && frame.width>0 && frame.height>0 && viewport.contains(frame)
@@ -32,6 +35,8 @@ final class VoiceReviewUITests:XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts["voice.note-count"].waitForExistence(timeout:20))
         XCTAssertEqual(app.staticTexts["voice.note-count"].label,"3 notes")
+        // 59: the note editor sits in the collapsed "Edit a note" group.
+        let editor=app.buttons["Edit a note"];reveal(editor,in:app);editor.tap()
         let pitch=app.steppers["voice.pitch"];reveal(pitch,in:app)
         // iOS 26 prefixes native Stepper child identifiers with the parent ID.
         let increment=pitch.buttons["voice.pitch-Increment"]

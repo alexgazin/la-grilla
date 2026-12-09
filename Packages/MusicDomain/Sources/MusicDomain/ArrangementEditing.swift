@@ -12,10 +12,12 @@ extension Arrangement {
                     let start=max(c.start,c.start+cycle+e.tick,section.start),end=min(c.start+c.length,c.start+cycle+e.tick+e.duration,section.start+section.length)
                     if end>start{result.chords.append(ChordEvent(tick:start-section.start,duration:end-start,chord:e.chord,velocity:e.velocity))}
                 }
-                for e in pattern.drums {let absolute=c.start+cycle+e.tick;if absolute>=c.start,absolute<c.start+c.length,absolute>=section.start,absolute<section.start+section.length{var hit=DrumEvent(tick:absolute-section.start,pad:e.pad,velocity:e.velocity);hit.take=e.take;result.drums.append(hit)}}
+                // 57: a copy keeps everything about the hit or note (chance, ratchet, where it was
+                // played, its syllable), only with a fresh id and its new place.
+                for e in pattern.drums {let absolute=c.start+cycle+e.tick;if absolute>=c.start,absolute<c.start+c.length,absolute>=section.start,absolute<section.start+section.length{var hit=e;hit.id=UUID();hit.tick=absolute-section.start;if let played=e.played{hit.played=played+(absolute-section.start-e.tick)};result.drums.append(hit)}}
                 for e in pattern.notes ?? [] {
                     let start=max(c.start,c.start+cycle+e.tick,section.start),end=min(c.start+c.length,c.start+cycle+e.tick+e.duration,section.start+section.length)
-                    if end>start{result.notes?.append(NoteEvent(tick:start-section.start,duration:end-start,pitch:e.pitch,velocity:e.velocity,confidence:e.confidence))}
+                    if end>start{var note=e;note.id=UUID();note.tick=start-section.start;note.duration=end-start;if start>c.start+cycle+e.tick{note.syllable=nil};result.notes?.append(note)}
                 }
             }
         }

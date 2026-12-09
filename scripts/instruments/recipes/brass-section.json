@@ -1,0 +1,90 @@
+{
+ "id": "brass-section",
+ "kind": "melodic",
+ "family": "brass",
+ "tier": "standard",
+ "names": {
+  "en": "Brass section",
+  "ru": "Медная секция"
+ },
+ "tags": {
+  "en": [
+   "brass",
+   "section",
+   "ensemble",
+   "horns",
+   "stabs"
+  ],
+  "ru": [
+   "медь",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "funk",
+  "world",
+  "rnb"
+ ],
+ "gmProgram": 61,
+ "range": [
+  36,
+  86
+ ],
+ "comfortable": [
+  43,
+  81
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.25
+ },
+ "fallback": "synth-synth-brass",
+ "pack": "P08",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Brass/Tenor Trombone/sus",
+   "include": "\\.wav$",
+   "pattern": "_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 0,
+   "maxPitch": 52
+  },
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Brass/F Horn/sus",
+   "include": "\\.wav$",
+   "pattern": "_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 53,
+   "maxPitch": 62
+  },
+  {
+   "type": "folder",
+   "collection": "vsco2ce",
+   "root": "Brass/Trumpet/sus",
+   "include": "\\.wav$",
+   "pattern": "_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "minPitch": 63,
+   "maxPitch": 127
+  }
+ ],
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.5
+ },
+ "minLoop": 0.35,
+ "attack": 0.25
+}

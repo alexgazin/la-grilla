@@ -55,17 +55,32 @@ public struct TrackDynamics: Codable, Equatable, Sendable {
 }
 
 public extension Project {
-    /// I59: master limiter ceiling while `masterFX.limiter` is on.
+    /// I59: master limiter ceiling while `masterFX.limiter` is on (songs without the studio mix;
+    /// with it, `StudioMix.limiterCeilingDB`).
     static let limiterCeilingDB: Float = -1
 
     /// Applies the project's dynamics to a kernel (live or offline). Stems pass
-    /// `includeMaster: false` so the limiter stays a master-only stage.
+    /// `includeMaster: false` so the glue and the limiter stay master-only stages.
+    /// 58: with the studio mix on, the tracks' room sends follow its room (`roomSend(track:)`),
+    /// the master glues and the limiter holds `StudioMix.limiterCeilingDB`. Without it every
+    /// value is the build-57 one and the glue is off, so older songs render bit-identically
+    /// (a reused live kernel is switched back too).
     @discardableResult
     func applyDynamics(to kernel: OpaquePointer, includeMaster: Bool = true) -> Bool {
-        let values = tracks.prefix(masterBus).map { ($0.dynamics ?? TrackDynamics()).kernel }
+        let values = kernelDynamics
         let limiter: Int32 = includeMaster && masterFX?.limiter == true ? 1 : 0
         _ = lg_space(kernel, Int32(masterFX?.space?.rawValue ?? 0))
-        return values.withUnsafeBufferPointer { lg_dynamics(kernel, $0.baseAddress, Int32($0.count), limiter, Self.limiterCeilingDB) } != 0
+        _ = SoundKernel.glue(kernel, enabled: includeMaster && gluesMaster)
+        return values.withUnsafeBufferPointer { lg_dynamics(kernel, $0.baseAddress, Int32($0.count), limiter, limiterCeiling) } != 0
+    }
+
+    /// The per-track dynamics the kernel receives: the tracks' own, with the studio's room sends.
+    internal var kernelDynamics: [LGTrackDynamics] {
+        tracks.prefix(masterBus).indices.map { index in
+            var dynamics = tracks[index].dynamics ?? TrackDynamics()
+            dynamics.reverbSend = roomSend(track: index)
+            return dynamics.kernel
+        }
     }
 }
 

@@ -1,0 +1,105 @@
+/* 61 · Plugins: AUv3 instruments live — where to choose them, the track's sound, the plug-in screen, live playing,
+   latency, a plug-in missing on this device, freezing its sound, plug-in states (BUILD61_DESIGN §3, the plug-in rows
+   of §6, §7 and §9). Group U owns the table.
+   Keys are the English text (Localizable.strings is frozen since 60). Plug-in and track names, makers, counts and
+   milliseconds from the design's examples are %@: the app formats them. */
+
+/* §3.1 Where to choose */
+"AUv3 plugins" = "AUv3 plugins";
+"%@ installed" = "%@ installed";
+"%@ · %@" = "%@ · %@";
+"MIDI 2.0" = "MIDI 2.0";
+"MPE" = "MPE";
+"Loading the plugin…" = "Loading the plugin…";
+"Use “%@”" = "Use “%@”";
+"The %@ track now plays “%@”" = "The %@ track now plays “%@”";
+"No instrument plugins" = "No instrument plugins";
+"Install AUv3 instruments from the App Store; they show up here." = "Install AUv3 instruments from the App Store; they show up here.";
+"Open the App Store" = "Open the App Store";
+"Instruments on tracks" = "Instruments on tracks";
+"Screen" = "Screen";
+"Remove" = "Remove";
+"Put a plugin on a track…" = "Put a plugin on a track…";
+
+/* §3.2 The track's sound with a plug-in */
+"Plugin · %@" = "Plugin · %@";
+"Latency %@ ms · compensated" = "Latency %@ ms · compensated";
+"Plugin screen" = "Plugin screen";
+"Change" = "Change";
+"Remove plugin" = "Remove plugin";
+
+/* §3.3 The plug-in screen */
+"Done" = "Done";
+"Keyboard" = "Keyboard";
+"More" = "More";
+"Plugin presets ›" = "Plugin presets ›";
+"Keep the sound in the song" = "Keep the sound in the song";
+"Restart plugin" = "Restart plugin";
+"The plugin's screen is wider; turn your iPhone." = "The plugin's screen is wider; turn your iPhone.";
+"Latency %@ ms · compensated when recording" = "Latency %@ ms · compensated when recording";
+"Octave −" = "Octave −";
+"Octave +" = "Octave +";
+"This plugin has no screen of its own; its sound works." = "This plugin has no screen of its own; its sound works.";
+
+/* §3.4 Live playing */
+"Playing “%@” · +%@ ms" = "Playing “%@” · +%@ ms";
+
+/* §3.5 Latency */
+"Plugin %@ ms + iPhone audio %@ ms = %@ ms" = "Plugin %@ ms + iPhone audio %@ ms = %@ ms";
+"Touch → sound ≈ %@ ms (measured in the Latency lab)" = "Touch → sound ≈ %@ ms (measured in the Latency lab)";
+"Touch → sound not measured · Measure ›" = "Touch → sound not measured · Measure ›";
+"Recorded notes are shifted by this latency, so they land on the beat." = "Recorded notes are shifted by this latency, so they land on the beat.";
+"good for playing live" = "good for playing live";
+"noticeable on fast parts" = "noticeable on fast parts";
+"The plugin adds %@ ms, which makes live playing hard. Record notes and listen back; the latency is compensated." = "The plugin adds %@ ms, which makes live playing hard. Record notes and listen back; the latency is compensated.";
+"Bluetooth adds another 150–250 ms." = "Bluetooth adds another 150–250 ms.";
+
+/* §3.6 The plug-in is not on this device */
+"“%@” (%@) isn't installed. The %@ track plays the plugin's saved sound; you can edit notes, and the sound updates where the plugin is installed." = "“%@” (%@) isn't installed. The %@ track plays the plugin's saved sound; you can edit notes, and the sound updates where the plugin is installed.";
+"“%@” (%@) isn't installed. The %@ track plays a similar built-in sound, %@." = "“%@” (%@) isn't installed. The %@ track plays a similar built-in sound, %@.";
+"Find in the App Store" = "Find in the App Store";
+"Not now" = "Not now";
+"%@ plugins aren't installed; the tracks play similar built-in sounds." = "%@ plugins aren't installed; the tracks play similar built-in sounds.";
+"Which ones?" = "Which ones?";
+"Sound · stand-in" = "Sound · stand-in";
+"The %@ track will use a stand-in: “%@” isn't on this iPhone." = "The %@ track will use a stand-in: “%@” isn't on this iPhone.";
+
+/* §3.7 Freezing the sound */
+"Keep the plugin's sound in the song" = "Keep the plugin's sound in the song";
+"So the song sounds the same where the plugin isn't installed: another iPhone, a room, an export. ≈ %@." = "So the song sounds the same where the plugin isn't installed: another iPhone, a room, an export. ≈ %@.";
+"The sound is out of date after edits · Update" = "The sound is out of date after edits · Update";
+
+/* §3.8 Plug-in states */
+"The plugin didn't open; the track plays a similar built-in sound." = "The plugin didn't open; the track plays a similar built-in sound.";
+"Try again" = "Try again";
+"“%@” stopped responding. The %@ track is silent; the song plays on." = "“%@” stopped responding. The %@ track is silent; the song plays on.";
+"Restart" = "Restart";
+"The plugin can't keep up, so the iPhone paused it. Try a bigger buffer." = "The plugin can't keep up, so the iPhone paused it. Try a bigger buffer.";
+"Audio settings" = "Audio settings";
+"This plugin needs an update." = "This plugin needs an update.";
+
+/* §6 What's New 61 (plug-in row), §7 Settings, §9 Accessibility */
+"Plugins play live" = "Plugins play live";
+"AUv3 instruments on tracks: play from the keyboard, pads and controllers." = "AUv3 instruments on tracks: play from the keyboard, pads and controllers.";
+"Plugins" = "Plugins";
+"Keep plugin sound in songs" = "Keep plugin sound in songs";
+"Songs take more space but sound the same where the plugins aren't installed." = "Songs take more space but sound the same where the plugins aren't installed.";
+"“%@” plugin screen. Accessibility depends on the plugin; you can play from the keyboard below." = "“%@” plugin screen. Accessibility depends on the plugin; you can play from the keyboard below.";
+
+/* Group U · limits, the live states and the engine-level mix (not in the design's tables; worded like them) */
+"Up to %@ tracks can play plug-ins. Remove one first." = "Up to %@ tracks can play plug-ins. Remove one first.";
+"This plugin is an effect, not an instrument." = "This plugin is an effect, not an instrument.";
+"The plugin's settings are over 2 MB, so they stay in this session only." = "The plugin's settings are over 2 MB, so they stay in this session only.";
+"A frozen sound can be up to 10 minutes long." = "A frozen sound can be up to 10 minutes long.";
+"This plugin can't play live right now; the track plays its built-in sound." = "This plugin can't play live right now; the track plays its built-in sound.";
+"This iPhone plays %@ plug-in tracks best; more may stutter." = "This iPhone plays %@ plug-in tracks best; more may stutter.";
+"Plays through the simple mix on this iPhone: volume and pan only." = "Plays through the simple mix on this iPhone: volume and pan only.";
+
+/* 63 · Sound sheet: under the palettes while an instrument plays the track */
+"Choosing a palette replaces “%@”." = "Choosing a palette replaces “%@”.";
+
+/* 63 · Sound sheet: one verb for the instrument browser and the sheet («Применить»), the toast once it lands, and an Apply that did not */
+"Apply “%@”" = "Apply “%@”";
+"Apply · download %@" = "Apply · download %@";
+"The %@ track now sounds like “%@”" = "The %@ track now sounds like “%@”";
+"Couldn't apply “%@”. %@" = "Couldn't apply “%@”. %@";

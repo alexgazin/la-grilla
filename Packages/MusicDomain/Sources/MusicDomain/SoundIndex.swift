@@ -42,11 +42,22 @@ public enum SoundIndex {
             .replacingOccurrences(of: "ё", with: "е").replacingOccurrences(of: "-", with: " ")
     }
 
+    /// The tags of a sound by id: the built-in table, else (59) the instrument catalog's RU/EN
+    /// words for a recorded instrument or kit.
+    public static func tags(for id: String) -> [String] {
+        tags[id] ?? InstrumentCatalog.entry(id)?.searchTags ?? []
+    }
+
     /// True when every word of the query is found in the name or the tags (empty matches all).
     public static func matches(name: String, id: String, query: String) -> Bool {
+        matches(name: name, tags: tags(for: id), query: query)
+    }
+
+    /// 59 · The same match over explicit tags (catalog entries carry their own).
+    public static func matches(name: String, tags: [String], query: String) -> Bool {
         let words = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return true }
-        let haystack = ([fold(name)] + (tags[id] ?? []).map(fold)).joined(separator: " | ")
+        let haystack = ([fold(name)] + tags.map(fold)).joined(separator: " | ")
         return words.allSatisfy { word in
             haystack.contains(word) || (word.count >= 5 && haystack.contains(String(word.prefix(word.count - 1))))
         }
@@ -54,13 +65,18 @@ public enum SoundIndex {
 
     /// Higher is better: name matches first, then tags.
     public static func score(name: String, id: String, query: String) -> Int {
+        score(name: name, tags: tags(for: id), query: query)
+    }
+
+    /// 59 · The same score over explicit tags.
+    public static func score(name: String, tags: [String], query: String) -> Int {
         let q = fold(query).trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return 0 }
         let folded = fold(name)
         if folded == q { return 100 }
         if folded.hasPrefix(q) { return 80 }
         if folded.contains(q) { return 60 }
-        return matches(name: name, id: id, query: query) ? 30 : 0
+        return matches(name: name, tags: tags, query: query) ? 30 : 0
     }
 }
 

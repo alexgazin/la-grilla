@@ -1,0 +1,46 @@
+{
+  "build": 57,
+  "model": "GPT Image 2.6 Sunburst",
+  "capabilityId": "gpt-image-2-6-sunburst:text2image",
+  "quality": "high",
+  "created": "2026-12-01",
+  "review": "No text or letters; colours match the Luz palette; shown on a graphite plate, hidden from VoiceOver.",
+  "generations": [
+    {
+      "asset": "whatsnew-57",
+      "historyId": "f8LdbDUaubM3QpLEMHRs",
+      "resourceId": "PoE478kCvMZikxF0tFle",
+      "aspectRatio": "3:2",
+      "resolutionTier": "2k",
+      "source": {
+        "width": 2016,
+        "height": 1344
+      },
+      "shipped": {
+        "width": 1200,
+        "height": 800,
+        "format": "jpeg"
+      },
+      "prompt": "Minimal flat illustration on a matte graphite background (#0E0F12), warm-ivory hairline strokes (#F3F5F0), one luminous lime accent (#D8F780), rare touches of amber (#E5BE69) and periwinkle (#B7BCEF), generous negative space. Subject: a handpan drum seen exactly from above, drawn with fine ivory hairlines: the central dome (ding) glows faintly lime, eight oval tone fields arranged in a ring around it. Behind and below the handpan, a few horizontal music-timeline lanes made of thin ivory lines with small rounded blocks like clips on a sequencer, and one single bright lime vertical playhead line crossing the lanes. Calm, elegant, modern product illustration for a music app's What's New screen. No text, no letters, no numbers, no logos, no people, no hands, no photorealism, no chrome, no neon glow, no gradients beyond a very subtle vignette.",
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796164906039_779ff1c6.png"
+    },
+    {
+      "asset": "scale-handpan",
+      "historyId": "nMVWnjFnnoVVyx6LaB3b",
+      "resourceId": "E0GYA8iRlGNPthjkJb72",
+      "aspectRatio": "1:1",
+      "resolutionTier": "1k",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "prompt": "Minimal flat line illustration on a matte graphite background (#0E0F12). An exact top-down technical line drawing of a handpan (steel tongue hang drum), centered, drawn in thin warm-ivory hairlines (#F3F5F0): a large circle for the shell, a slightly raised round central dome (the ding) filled with a soft luminous lime (#D8F780), and eight oval tone fields evenly arranged in a ring around the ding, each oval outlined with a fine ivory hairline and a smaller inner oval; exactly one of the eight fields is softly filled with amber (#E5BE69). Precise geometry, symmetrical, generous negative space around the instrument, calm and premium, suitable as a small header illustration in a music app. No text, no letters, no numbers, no logos, no people, no hands, no shadows, no photorealism, no metal reflections, no chrome, no neon.",
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796164904311_02e7cb3b.png"
+    }
+  ]
+}

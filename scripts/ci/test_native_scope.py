@@ -4,7 +4,7 @@ import copy
 from pathlib import Path
 import tempfile
 import unittest
-from native_scope import functional_inventory, observed_outcomes, validate_scope_receipt
+from native_scope import functional_inventory, ipad_inventory, observed_outcomes, validate_scope_receipt
 
 
 class NativeScopeTests(unittest.TestCase):
@@ -19,6 +19,15 @@ class NativeScopeTests(unittest.TestCase):
             (path/"Capture.swift").write_text("final class ScreenshotTests:XCTestCase {func testCaptureStoreScreens(){}}")
             (path/"Audio.swift").write_text("final class AudioRuntimeContinuityTests:XCTestCase {func testRealCapture(){} func testDiagnosticOnlyFreshInputLifecycleControls(){}}")
             self.assertEqual(functional_inventory(path),["AudioRuntimeContinuityTests/testRealCapture","StudioTests/testCreate"])
+    def test_ipad_layout_tests_run_only_in_the_ipad_job(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)
+            (path/"Studio.swift").write_text("final class StudioTests:XCTestCase {func testCreate(){}}")
+            (path/"Tablet.swift").write_text("final class Build61iPadUITests: XCTestCase {func testInspectorColumn(){} func testKeyboardShortcuts(){}}")
+            self.assertEqual(functional_inventory(path),["StudioTests/testCreate"])
+            self.assertEqual(ipad_inventory(path),["Build61iPadUITests/testInspectorColumn","Build61iPadUITests/testKeyboardShortcuts"])
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaises(ValueError):ipad_inventory(folder)
     def test_no_tests_is_not_an_inventory(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):functional_inventory(folder)

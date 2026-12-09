@@ -1,0 +1,15 @@
+# 59 · XcodeGen spec of the Background Assets downloader extension, included by project.yml only
+# when GRILLA_ASSET_PACKS=YES. scripts/generate_project.py builds the same target from this folder.
+targets:
+  SoundPackDownloader:
+    type: extensionkit-extension
+    platform: iOS
+    sources: [Extensions/SoundPackDownloader]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.alexgazin.LaGrilla.SoundPackDownloader
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Extensions/SoundPackDownloader/Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: La Grilla Sound Packs
+        CODE_SIGN_ENTITLEMENTS: Extensions/SoundPackDownloader/SoundPackDownloader.entitlements
+        SKIP_INSTALL: YES

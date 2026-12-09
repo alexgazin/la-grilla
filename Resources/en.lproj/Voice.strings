@@ -1,0 +1,198 @@
+/* 60 · Voice 2.0: push-to-talk, hands-free, the sung idea, the guide voice, the vocoder and Settings › Voice
+   (BUILD60_DESIGN §21). Group G owns the table.
+   Keys are the English text, as in Localizable.strings (frozen in 60). Sizes, prices, counts and names are %@:
+   the app formats them. The words the phrase parsers listen for live in code, not here. */
+
+/* §21.1 Push-to-talk */
+"Speak" = "Speak";
+"Stop" = "Stop";
+"Hold and speak, or double-tap" = "Hold and speak, or double-tap";
+"listening" = "listening";
+"not listening" = "not listening";
+"Say, for example: “make the chorus fuller and add strings”" = "Say, for example: “make the chorus fuller and add strings”";
+"Listening… say an action, for example “tempo ninety”" = "Listening… say an action, for example “tempo ninety”";
+"Say a chord: “D minor seven”, “make it major”, “add the ninth”, “bass E”" = "Say a chord: “D minor seven”, “make it major”, “add the ninth”, “bass E”";
+"Audio stays on this iPhone" = "Audio stays on this iPhone";
+"Listening" = "Listening";
+"Listening · %@" = "Listening · %@";
+"The song is quieter while I listen" = "The song is quieter while I listen";
+"30 seconds: I stopped. Say the rest again." = "30 seconds: I stopped. Say the rest again.";
+"On this iPhone: %@" = "On this iPhone: %@";
+"I'll send it to Claude as text · about %@" = "I'll send it to Claude as text · about %@";
+"Heard “%@” · %@" = "Heard “%@” · %@";
+"Got it: %@" = "Got it: %@";
+"Undo" = "Undo";
+"Turn off" = "Turn off";
+
+/* §21.1.4 States */
+"The speech model is downloading · %@: you can type meanwhile" = "The speech model is downloading · %@: you can type meanwhile";
+"Working it out…" = "Working it out…";
+"I need the microphone to hear you. You can type anyway." = "I need the microphone to hear you. You can type anyway.";
+"Open Settings" = "Open Settings";
+"I didn't hear anything. Speak closer to the iPhone." = "I didn't hear anything. Speak closer to the iPhone.";
+"Too noisy: the song or the room gets in the way. Put on headphones or speak up." = "Too noisy: the song or the room gets in the way. Put on headphones or speak up.";
+"I didn't get “%@”. Try “tempo 90”, “louder drums”, “undo”." = "I didn't get “%@”. Try “tempo 90”, “louder drums”, “undo”.";
+"I didn't find a chord in “%@”. Say, for example: “A minor”." = "I didn't find a chord in “%@”. Say, for example: “A minor”.";
+"The speech model is damaged. Download again · %@" = "The speech model is damaged. Download again · %@";
+"The model downloads once you're back online" = "The model downloads once you're back online";
+
+/* §21.1.5 First download */
+"Speech recognition on this iPhone" = "Speech recognition on this iPhone";
+"Speech is recognised on the phone and the audio goes nowhere. Download the model once." = "Speech is recognised on the phone and the audio goes nowhere. Download the model once.";
+"Fast" = "Fast";
+"Accurate" = "Accurate";
+"Download %@ · uses %@" = "Download %@ · uses %@";
+"Commands and short phrases" = "Commands and short phrases";
+"Long requests and noisy rooms" = "Long requests and noisy rooms";
+"Download · %@" = "Download · %@";
+"Not now" = "Not now";
+"The model is ready: go ahead" = "The model is ready: go ahead";
+"Speech model" = "Speech model";
+"Speech model · %@" = "Speech model · %@";
+
+/* §21.2 Hands-free */
+"Hands-free" = "Hands-free";
+"paused: no headphones" = "paused: no headphones";
+"hearing speech" = "hearing speech";
+"Didn't catch that; say it again?" = "Didn't catch that; say it again?";
+"Hands-free listens only with headphones; otherwise the mic hears the song. For now, press and speak." = "Hands-free listens only with headphones; otherwise the mic hears the song. For now, press and speak.";
+"Hands-free: “stop”, “again”, “record”, “tempo 90”, “louder drums”, “undo”. To turn it off, say “stop listening”." = "Hands-free: “stop”, “again”, “record”, “tempo 90”, “louder drums”, “undo”. To turn it off, say “stop listening”.";
+"All commands" = "All commands";
+"The word “stop” was cut from the take" = "The word “stop” was cut from the take";
+"stopped" = "stopped";
+"playing" = "playing";
+"from the top" = "from the top";
+"recording" = "recording";
+"tempo %@" = "tempo %@";
+"%1$@ %2$@ dB" = "%1$@ %2$@ dB";
+"undone" = "undone";
+"redone" = "redone";
+"hands-free off" = "hands-free off";
+"drums" = "drums";
+"bass" = "bass";
+"chords" = "chords";
+"melody" = "melody";
+"voice" = "voice";
+
+/* §21.6 What I understand */
+"“stop”" = "“stop”";
+"Stops playing or recording" = "Stops playing or recording";
+"“play”" = "“play”";
+"Plays from the playhead" = "Plays from the playhead";
+"“again”, “from the top”" = "“again”, “from the top”";
+"Back to the start of the part or loop, and plays" = "Back to the start of the part or loop, and plays";
+"“record”" = "“record”";
+"Records on the selected track from the next bar" = "Records on the selected track from the next bar";
+"“tempo 90”" = "“tempo 90”";
+"The song's tempo, one Undo" = "The song's tempo, one Undo";
+"“louder drums”, “softer bass”" = "“louder drums”, “softer bass”";
+"±3 dB on a part: drums, bass, chords, melody, voice" = "±3 dB on a part: drums, bass, chords, melody, voice";
+"“undo”, “redo”" = "“undo”, “redo”";
+"Undo and redo" = "Undo and redo";
+"“stop listening”" = "“stop listening”";
+"Turns hands-free off" = "Turns hands-free off";
+"While a vocal records, only “stop” and “again” work: the other words belong to the take." = "While a vocal records, only “stop” and “again” work: the other words belong to the take.";
+
+/* §21.3 Sing an idea */
+"Your melody" = "Your melody";
+"Hum a melody and the song grows around it, note for note." = "Hum a melody and the song grows around it, note for note.";
+"Hum it · up to 60 s" = "Hum it · up to 60 s";
+"Use in the song" = "Use in the song";
+"%1$@ notes · %2$@ · ≈ %3$@ BPM" = "%1$@ notes · %2$@ · ≈ %3$@ BPM";
+"This is: %@" = "This is: %@";
+"Chorus" = "Chorus";
+"Verse" = "Verse";
+"Claude decides" = "Claude decides";
+"Note for note" = "Note for note";
+"Claude may adjust the rhythm and a few notes" = "Claude may adjust the rhythm and a few notes";
+"Play" = "Play";
+"Hum again" = "Hum again";
+"Remove" = "Remove";
+"Claude gets the melody's notes, not your voice recording." = "Claude gets the melody's notes, not your voice recording.";
+"yours" = "yours";
+"%@ notes, unchanged" = "%@ notes, unchanged";
+"Claude moved %@ notes; I put them back as you sang." = "Claude moved %@ notes; I put them back as you sang.";
+"A whole song from this melody ›" = "A whole song from this melody ›";
+"The melody is shorter than two bars; the song will repeat it." = "The melody is shorter than two bars; the song will repeat it.";
+"60 seconds: enough for a chorus and a verse." = "60 seconds: enough for a chorus and a verse.";
+"Sing an idea" = "Sing an idea";
+"Record" = "Record";
+"Tempo" = "Tempo";
+"Key" = "Key";
+"Part" = "Part";
+
+/* §21.4 The guide voice */
+"The guide voice sings the words" = "The guide voice sings the words";
+"Hear the chorus" = "Hear the chorus";
+"Our own synth on the iPhone: not AI, not anyone's voice. It's a guide for learning the melody, not a release vocal." = "Our own synth on the iPhone: not AI, not anyone's voice. It's a guide for learning the melody, not a release vocal.";
+"The guide can't sing this language yet; it sings “oo”." = "The guide can't sing this language yet; it sings “oo”.";
+"The guide is muted where your voice is" = "The guide is muted where your voice is";
+"The guide voice plays in the export." = "The guide voice plays in the export.";
+"Without the guide" = "Without the guide";
+"No lyrics, so the “oo” choir sings." = "No lyrics, so the “oo” choir sings.";
+"Getting the guide voice ready…" = "Getting the guide voice ready…";
+"The guide couldn't sing the words; the “oo” choir plays." = "The guide couldn't sing the words; the “oo” choir plays.";
+"Guide · soft" = "Guide · soft";
+"Guide · bright" = "Guide · bright";
+
+/* §21.5 Vocoder and talkbox */
+"Vocoder" = "Vocoder";
+"Your voice plays the song's chords" = "Your voice plays the song's chords";
+"Talkbox" = "Talkbox";
+"A synth that speaks your words" = "A synth that speaks your words";
+"Carrier: %1$@ · %2$@" = "Carrier: %1$@ · %2$@";
+"the song's chords" = "the song's chords";
+"the melody" = "the melody";
+"one note" = "one note";
+"Warm pad" = "Warm pad";
+"Saw" = "Saw";
+"Pulse" = "Pulse";
+"Supersaw" = "Supersaw";
+"Mix" = "Mix";
+"Brightness" = "Brightness";
+"Glide" = "Glide";
+"No chords in these bars, so the carrier holds %@." = "No chords in these bars, so the carrier holds %@.";
+"Processing · Vocoder" = "Processing · Vocoder";
+"Processing · Talkbox" = "Processing · Talkbox";
+"On" = "On";
+"Off" = "Off";
+"Live, like live tune: wired headphones only." = "Live, like live tune: wired headphones only.";
+
+/* §21.6 Settings › Voice */
+"Voice" = "Voice";
+"Speech recognition" = "Speech recognition";
+"Fast model · %@ on iPhone" = "Fast model · %@ on iPhone";
+"Accurate model · %@ on iPhone" = "Accurate model · %@ on iPhone";
+"Model" = "Model";
+"Language" = "Language";
+"Auto" = "Auto";
+"Russian" = "Russian";
+"English" = "English";
+"I listen only with headphones, while the song plays or records and for 30 seconds after. Short commands, no wake word. Uses battery while listening." = "I listen only with headphones, while the song plays or records and for 30 seconds after. Short commands, no wake word. Uses battery while listening.";
+"What I understand" = "What I understand";
+"Privacy" = "Privacy";
+"Audio stays on this iPhone: speech is recognised on the phone and forgotten right away. Claude gets only text, and only when you ask Claude." = "Audio stays on this iPhone: speech is recognised on the phone and forgotten right away. Claude gets only text, and only when you ask Claude.";
+"Speech is recognised on the iPhone by an open model, Whisper (MIT); the audio never leaves the phone; the model composes nothing." = "Speech is recognised on the iPhone by an open model, Whisper (MIT); the audio never leaves the phone; the model composes nothing.";
+"Remove the model" = "Remove the model";
+"Remove the speech model? Frees %@. You can still type." = "Remove the speech model? Frees %@. You can still type.";
+"Download" = "Download";
+"Downloading · %@" = "Downloading · %@";
+"Retry" = "Retry";
+"Repair" = "Repair";
+"Ready" = "Ready";
+"Cancel" = "Cancel";
+"Wake word (noisy places)" = "Wake word (noisy places)";
+"Say your word three times, the way you will say it." = "Say your word three times, the way you will say it.";
+"%1$@ of %2$@" = "%1$@ of %2$@";
+
+/* 60 integration: the speech gate decision (BUILD60 §3) and wired-only hands-free */
+"paused: Bluetooth" = "paused: Bluetooth";
+"Hands-free needs wired headphones: over Bluetooth the iPhone may switch them to call mode and the song sounds worse. For now, press and speak." = "Hands-free needs wired headphones: over Bluetooth the iPhone may switch them to call mode and the song sounds worse. For now, press and speak.";
+"Recommended for Russian dictation" = "Recommended for Russian dictation";
+"Check the words: Russian dictation is still learning" = "Check the words: Russian dictation is still learning";
+"%@: the chords now follow your melody (chosen on this iPhone)." = "%@: the chords now follow your melody (chosen on this iPhone).";
+
+/* 60-G2: the speech gate, second round ("Maximum" for Russian dictation on 6 GB iPhones) */
+"Maximum" = "Maximum";
+"Best Russian dictation · slower · iPhones with 6 GB" = "Best Russian dictation · slower · iPhones with 6 GB";
+"Maximum model · %@ on iPhone" = "Maximum model · %@ on iPhone";

@@ -1,0 +1,77 @@
+{
+ "id": "organ-church",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "looped",
+ "names": {
+  "en": "Church organ",
+  "ru": "Церковный орган"
+ },
+ "tags": {
+  "en": [
+   "organ",
+   "church",
+   "pipe",
+   "cathedral"
+  ],
+  "ru": [
+   "орган",
+   "церковный",
+   "собор"
+  ]
+ },
+ "genres": [
+  "world",
+  "pop"
+ ],
+ "gmProgram": 19,
+ "range": [
+  36,
+  96
+ ],
+ "comfortable": [
+  36,
+  84
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.8
+ },
+ "fallback": "organ",
+ "pack": "P03",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet",
+   "include": "\\.wav$",
+   "pattern": "Man3Quiet_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
+   "octaveOffset": 1,
+   "layerOffset": 0
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Aerophones/Edge-blown Aerophones/Pipe Organ/Loud",
+   "include": "\\.wav$",
+   "pattern": "Man3Open_(?P<note>[A-G]#?-?\\d)\\.wav",
+   "octaveOffset": 1,
+   "layerOffset": 1
+  }
+ ],
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.8
+ },
+ "minLoop": 0.4,
+ "attack": 0.35,
+ "autoTune": false
+}

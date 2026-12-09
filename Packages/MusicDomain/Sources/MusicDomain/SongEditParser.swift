@@ -13,6 +13,9 @@ public enum SongEditParser {
 
     public static func intent(_ text: String, project: Project?) -> SongEditIntent {
         if SongFormBrief.recognizes(text) { return .create }
+        // 59: "chorus strings and brass" chooses instruments, a song action (`instrumentActions`,
+        // applied by the bar edit's words on this iPhone or by Claude), not this parser's note edit.
+        if let project, !instrumentActions(text, project: project).isEmpty { return .unknown }
         let clauses = Self.clauses(Self.tokens(text))
         let edits = clauses.map { analyse($0, project: project) }
         let hasAction = edits.contains { ($0.action != nil && $0.action != .make) || $0.kind != nil }
@@ -31,7 +34,12 @@ public enum SongEditParser {
         return .unknown
     }
 
-    public static func plan(_ text: String, project: Project, selectedSectionID: UUID? = nil) -> SongEditPlan {
+    /// `bars` (57): song bars the edit is limited to (the Grid's bar selection, 0-based, upper
+    /// bound exclusive). A request without its own place applies to these bars; first/last bars
+    /// count inside them; operations are clipped to them and one that falls outside is a problem.
+    public static func plan(_ text: String, project: Project, selectedSectionID: UUID? = nil, bars scope: Range<Int>? = nil) -> SongEditPlan {
+        let total = project.length / barTicks
+        let scope = scope.map { max(0, $0.lowerBound)..<min(total, $0.upperBound) }.flatMap { $0.isEmpty ? nil : $0 }
         var plan = SongEditPlan(projectID: project.id, baseRevision: project.revision, text: text,
                                 protectedTracks: [], protectedPads: [], operations: [], problems: [], choices: [])
         let original = Array(text)
@@ -68,7 +76,9 @@ public enum SongEditParser {
                 if edit.meaningful { plan.problems.append(.init(fragment: fragment(clause), reason: .unsupported)) }
                 continue
             }
-            switch resolveOperations(kind: kind, edit: edit, project: project, protected: plan.protectedTracks, protectedPads: plan.protectedPads) {
+            var resolution = resolveOperations(kind: kind, edit: edit, project: project, protected: plan.protectedTracks, protectedPads: plan.protectedPads, scope: scope)
+            if let scope { resolution = clip(resolution, to: scope) }
+            switch resolution {
             case .operations(let ops):
                 let audible = ops.filter { sounds($0, in: project) }
                 if audible.isEmpty { plan.problems.append(.init(fragment: fragment(clause), reason: .silent)) }
@@ -92,7 +102,7 @@ public enum SongEditParser {
             }
             for other in plan.operations[(index + 1)...] where other.target.trackID == op.target.trackID && other.bars.overlaps(op.bars) {
                 let pair = Set([op.kind, other.kind])
-                if pair == [.denser, .sparser] || pair == [.fadeIn, .fadeOut] || (pair.contains(.remove) && pair.count == 2 && !pair.contains(.fill) && padsOverlap(op, other)) {
+                if pair == [.denser, .sparser] || pair == [.fadeIn, .fadeOut] || pair == [.darker, .brighter] || (pair.contains(.remove) && pair.count == 2 && !pair.contains(.fill) && padsOverlap(op, other)) {
                     plan.problems.append(.init(fragment: describe(op, project: project) + " / " + describe(other, project: project), reason: .contradiction))
                 }
             }
@@ -105,7 +115,9 @@ public enum SongEditParser {
 
     /// Whether the operation's part plays in its bars (fill and arpeggio create new material).
     static func sounds(_ op: SongEditOperation, in project: Project) -> Bool {
-        if [.fill, .arpeggiate, .hook, .stopBreak, .bassFromKick, .duplicateSection].contains(op.kind) { return true }
+        if [.fill, .arpeggiate, .hook, .stopBreak, .bassFromKick, .duplicateSection, .tension].contains(op.kind) { return true }
+        // Darker or brighter changes something only where a chord can take the mood.
+        if op.kind == .darker || op.kind == .brighter { return !MoodHarmony.changes(op.kind == .darker ? .darker : .brighter, bars: op.bars, project: project).isEmpty }
         guard let index = project.tracks.firstIndex(where: { $0.id == op.target.trackID }) else { return false }
         let range = op.bars.lowerBound * barTicks..<op.bars.upperBound * barTicks
         let pads = op.target.pads.map(Set.init)
@@ -123,7 +135,38 @@ public enum SongEditParser {
     static func changesDerivedBass(_ op: SongEditOperation, project: Project) -> Bool {
         guard project.tracks.contains(where: { $0.role == .bass }),
               project.tracks.first(where: { $0.id == op.target.trackID })?.role == .harmony else { return op.kind == .arpeggiate && op.replacesChords && project.tracks.contains { $0.role == .bass } }
-        return [.remove, .denser, .sparser, .delay, .stopBreak, .reharmonize].contains(op.kind)
+        return [.remove, .denser, .sparser, .delay, .stopBreak, .reharmonize, .darker, .brighter, .tension].contains(op.kind)
+    }
+
+    /// 57 · Keeps a resolution inside the selected bars: ranges are cut to them; a fill, stop or
+    /// tension must sit on a selected bar; copying a part is not a bar edit.
+    static func clip(_ resolution: Resolution, to scope: Range<Int>) -> Resolution {
+        func clipped(_ op: SongEditOperation) -> SongEditOperation? {
+            switch op.kind {
+            case .duplicateSection: return nil
+            case .fill, .stopBreak, .tension:
+                return op.bars.lowerBound >= scope.lowerBound && op.bars.upperBound <= scope.upperBound ? op : nil
+            default:
+                let lower = max(op.bars.lowerBound, scope.lowerBound), upper = min(op.bars.upperBound, scope.upperBound)
+                guard lower < upper else { return nil }
+                var copy = op; copy.bars = lower..<upper
+                return copy
+            }
+        }
+        switch resolution {
+        case .problem: return resolution
+        case .operations(let ops):
+            let kept = ops.compactMap(clipped)
+            return kept.isEmpty ? .problem(ops.contains { $0.kind == .duplicateSection } ? .unsupported : .missing) : .operations(kept)
+        case .choices(let choices):
+            let kept = choices.compactMap { choice -> SongEditChoice? in
+                let ops = choice.operations.compactMap(clipped)
+                guard ops.count == choice.operations.count, !ops.isEmpty else { return nil }
+                return SongEditChoice(label: choice.label, sectionID: choice.sectionID, operations: ops)
+            }
+            if kept.isEmpty { return .problem(choices.contains { $0.operations.contains { $0.kind == .duplicateSection } } ? .unsupported : .missing) }
+            return kept.count == 1 ? .operations(kept[0].operations) : .choices(kept)
+        }
     }
 
     // MARK: Tokens
@@ -201,7 +244,8 @@ public enum SongEditParser {
     static func bearsAction(_ words: [String]) -> Bool {
         words.enumerated().contains { i, w in
             any(w, Lexicon.keep + Lexicon.remove + Lexicon.add + Lexicon.make + Lexicon.fill + Lexicon.arpeggio + Lexicon.delay
-                + Lexicon.denser + Lexicon.sparser + Lexicon.fadeIn + Lexicon.fadeOut + ["fade", "введи", "вводи", "выведи", "затух"])
+                + Lexicon.denser + Lexicon.sparser + Lexicon.fadeIn + Lexicon.fadeOut + ["fade", "введи", "вводи", "выведи", "затух"]
+                + Lexicon.darker + Lexicon.brighter + Lexicon.tension)
                 || (w == "не" && i + 1 < words.count && any(words[i + 1], ["трога", "меня", "измен"] + Lexicon.remove + Lexicon.keep))
                 || w == "без" || w == "without"
         }
@@ -315,6 +359,10 @@ public enum SongEditParser {
         else if phrase(Lexicon.fadeInPhrases) || fadeInWord || words.contains(where: { any($0, Lexicon.fadeIn) }) { edit.kind = .fadeIn }
         else if fadeWord != nil { edit.kind = .fadeOut }
         else if phrase(["бас по бочке", "бас за бочкой", "бас под бочку", "bass from the kick", "bass follow the kick", "bass follows the kick", "bass to the kick", "bass with the kick"]) { edit.kind = .bassFromKick; edit.targets = [.bass] }
+        // 57 · Mood words: the chords get darker, brighter or build tension (MoodHarmony).
+        else if words.contains(where: { any($0, Lexicon.tension) }) || phrase(["build up", "build-up", "build tension"]) { edit.kind = .tension }
+        else if words.contains(where: { any($0, Lexicon.darker) }) { edit.kind = .darker }
+        else if words.contains(where: { any($0, Lexicon.brighter) }) { edit.kind = .brighter }
         else if words.contains(where: { any($0, ["очелове", "humaniz", "humanis", "живее", "loosen"]) }) { edit.kind = .humanize }
         else if words.contains(where: { any($0, ["свинг", "swing", "шаффл", "shuffle"]) }) {
             edit.kind = .swing
@@ -565,8 +613,10 @@ public enum SongEditParser {
         return String(format: NSLocalizedString(key, comment: "Song edit choice"), section.name, barNumber)
     }
 
-    static func resolveOperations(kind: SongEditOperation.Kind, edit: Edit, project: Project, protected: [UUID], protectedPads: [SongEditTarget] = []) -> Resolution {
+    static func resolveOperations(kind: SongEditOperation.Kind, edit: Edit, project: Project, protected: [UUID], protectedPads: [SongEditTarget] = [], scope: Range<Int>? = nil) -> Resolution {
         let totalBars = project.length / barTicks
+        // Edits that sit on the last bar before a boundary.
+        let boundary = kind == .fill || kind == .stopBreak || kind == .tension
         var targets: [SongEditTarget]
         if kind == .stopBreak {
             // Named parts, or everything that is not kept; a derived bass follows its chords.
@@ -577,6 +627,11 @@ public enum SongEditParser {
         } else if kind == .fill {
             guard let drums = project.tracks.first(where: { $0.role == .drums }) else { return .problem(.missing) }
             targets = [SongEditTarget(trackID: drums.id)]
+        } else if kind.isMood {
+            // Mood words change the chords; naming another part ("darker drums") is not a mood edit.
+            guard let harmony = project.tracks.first(where: { $0.role == .harmony }) else { return .problem(.missing) }
+            if edit.targets.contains(where: { $0 != .harmony && $0 != .keys && $0 != .all }) { return .problem(.unsupported) }
+            targets = [SongEditTarget(trackID: harmony.id)]
         } else if kind == .duplicateSection {
             targets = []
         } else if kind == .bassFromKick {
@@ -657,7 +712,7 @@ public enum SongEditParser {
         }
         let song = 0..<totalBars
         if kind == .hook && edit.variants {
-            let base = resolveOperations(kind: kind, edit: Edit(copying: edit, variants: false), project: project, protected: protected, protectedPads: protectedPads)
+            let base = resolveOperations(kind: kind, edit: Edit(copying: edit, variants: false), project: project, protected: protected, protectedPads: protectedPads, scope: scope)
             guard case .operations(let ops) = base, let first = ops.first else { return base }
             // I49: three takes of the hook with different seeds, auditioned as choices.
             return .choices((0..<3).map { v in
@@ -667,8 +722,10 @@ public enum SongEditParser {
         }
         guard let candidates = sections(matching: edit, project: project) else {
             // No section named.
-            if kind == .fill || kind == .stopBreak {
+            if boundary {
                 if let r = edit.barRange { return r.upperBound <= totalBars ? .operations(make((r.upperBound - 1)..<r.upperBound, section: nil)) : .problem(.missing) }
+                // 57: with selected bars, at the end of the selection.
+                if let scope { return .operations(make((scope.upperBound - 1)..<scope.upperBound, section: nil)) }
                 if edit.lastBars != nil { return .operations(make((totalBars - 1)..<totalBars, section: nil)) }
                 let boundaries = project.sections.filter { $0.start > 0 }
                 guard !boundaries.isEmpty else { return .problem(.noBarBefore) }
@@ -677,13 +734,15 @@ public enum SongEditParser {
                     SongEditChoice(label: label(s, project: project, place: .before), sectionID: s.id, operations: make((s.start / barTicks - 1)..<(s.start / barTicks), section: s.id))
                 })
             }
-            guard let range = bars(in: song) else { return .problem(.missing) }
+            // 57: first/last bars count inside the selection; "bars 5–8" are song bars.
+            let span = edit.barRange == nil ? (scope ?? song) : song
+            guard let range = bars(in: span) else { return .problem(.missing) }
             return .operations(make(range, section: nil))
         }
         guard !candidates.isEmpty else { return .problem(.missing) }
         func resolveSection(_ s: Section) -> Resolution {
             let span = (s.start / barTicks)..<((s.start + s.length) / barTicks)
-            if kind == .fill || kind == .stopBreak {
+            if boundary {
                 switch edit.place {
                 case .before:
                     guard s.start > 0 else { return .problem(.noBarBefore) }
@@ -717,7 +776,7 @@ public enum SongEditParser {
         var choices: [SongEditChoice] = []
         for s in candidates.prefix(6) {
             if case .operations(let ops) = resolveSection(s) {
-                choices.append(SongEditChoice(label: label(s, project: project, place: (kind == .fill || kind == .stopBreak) ? (edit.place == .before ? .before : .after) : edit.place), sectionID: s.id, operations: ops))
+                choices.append(SongEditChoice(label: label(s, project: project, place: boundary ? (edit.place == .before ? .before : .after) : edit.place), sectionID: s.id, operations: ops))
             }
         }
         guard !choices.isEmpty else { return .problem(.missing) }
@@ -742,6 +801,10 @@ enum Lexicon {
     static let delay = ["запазд", "опазд", "отстава", "позже", "сдвин", "late", "later", "delay", "shift", "drag"]
     static let denser = ["плотн", "гуще", "чаще", "насыщ", "активн", "удвой", "busier", "busy", "denser", "dense", "double", "fuller"]
     static let sparser = ["реже", "редк", "проще", "разреж", "пореже", "упрост", "sparser", "sparse", "simpler", "simplify", "thinner", "thin", "fewer", "halve"]
+    // 57 · Mood words for the chords of the chosen bars.
+    static let darker = ["darker", "dark", "gloom", "moodier", "sadder", "мрачн", "темн", "грустн", "минорн", "печальн"]
+    static let brighter = ["brighter", "bright", "happier", "sunnier", "uplifting", "светле", "радостн", "веселе", "мажорн", "солнечн"]
+    static let tension = ["tension", "tense", "suspense", "напряж", "нагнет", "саспенс"]
     static let kick = ["бочк", "бочек", "бочь", "кик", "kick", "kicks"]
     static let snare = ["малы", "малог", "малом", "малому", "снейр", "снэр", "снер", "рабоч", "snare", "snares"]
     static let clap = ["хлоп", "клэп", "клеп", "clap", "claps"]
@@ -783,4 +846,236 @@ enum Lexicon {
     ]
     static let numbers: [(Int, [String])] = cardinals + ordinals
     static let stopwords: Set<String> = ["и", "в", "во", "на", "с", "по", "к", "у", "о", "а", "но", "the", "a", "an", "in", "on", "of", "and", "to", "for", "with", "это", "этот", "эту", "там", "тут", "please", "пожалуйста", "bars", "тактах", "такта", "такт", "bar"]
+}
+
+// MARK: - 59 · Instruments in words
+
+public extension SongEditParser {
+    /// "Chorus strings and brass", «припев струнными и медью», "chords on piano, melody trumpet",
+    /// «щётки на ударных»: setInstrument / setKit song actions for the tracks the words name
+    /// (instruments apply to whole tracks; a named part only says where the musician listens).
+    /// An instrument without a track word goes to the track that suits it: a kit to the drums, a
+    /// bass to the bass, then the chords, then the melodies in order. Empty when the words name no
+    /// instrument this catalog has, or ask for another edit (remove, fill, denser…).
+    static func instrumentActions(_ text: String, project: Project) -> [SongAction] {
+        let clauseList = clauses(tokens(text))
+        var assigned: [Int: String] = [:], order: [Int] = [], loose: [InstrumentEntry] = []
+        for clause in clauseList {
+            // The edit words are read without the instrument words ("strings" is not "strip").
+            let edit = analyse(withoutInstruments(clause), project: project)
+            // Removing or keeping a part names it; it does not choose its sound.
+            if edit.action == .remove || edit.action == .keep { return [] }
+            if let kind = edit.kind, kind != .hook { return [] }
+            let words = clause.map(\.text).filter { !Token(text: $0, offset: 0, length: 0).isPunctuation }
+            let found = instrumentWords(words, project: project)
+            // "Make the melody a trumpet" chooses a sound; "add a melody" writes one.
+            if edit.kind == .hook, edit.action != .make || found.isEmpty || found.contains(where: { $0.track == nil }) { return [] }
+            for item in found {
+                guard let track = item.track else {
+                    if !loose.contains(where: { $0.id == item.entry.id }) { loose.append(item.entry) }
+                    continue
+                }
+                if assigned[track] == nil { order.append(track) }
+                assigned[track] = item.entry.id
+            }
+        }
+        // 61: a melody instrument with no free track gets a new melody track ("handpan and bansuri
+        // flute" on a song with chords, drums and bass only), within the 8-track limit.
+        var newMelodies: [String] = []
+        for entry in loose where !assigned.values.contains(entry.id) {
+            let room = project.tracks.count + newMelodies.count < 8
+            if let track = suitedTrack(for: entry, project: project, taken: Set(assigned.keys), roomForMelody: room) {
+                order.append(track)
+                assigned[track] = entry.id
+            } else if room, !entry.isKit, entry.roles.contains(.melody), !newMelodies.contains(entry.id) {
+                newMelodies.append(entry.id)
+            }
+        }
+        var actions = order.compactMap { index -> SongAction? in
+            guard let id = assigned[index], let entry = InstrumentCatalog.entry(id) else { return nil }
+            if project.tracks[index].role == .drums { return entry.isKit ? SongAction(kind: "setKit", value: entry.id) : nil }
+            guard !entry.isKit, let name = InstrumentTargets.actionID(of: index, in: project) else { return nil }
+            return SongAction(kind: "setInstrument", value: name + " " + entry.id)
+        }
+        let melodies = project.tracks.filter { $0.role == .melody }.count
+        for (offset, id) in newMelodies.enumerated() {
+            actions.append(SongAction(kind: "setInstrument", value: "melody \(melodies + offset + 1) " + id))
+        }
+        return actions
+    }
+}
+
+extension SongEditParser {
+    /// The clause without its instrument words, for reading the edit words around them.
+    static func withoutInstruments(_ clause: [Token]) -> [Token] {
+        var kept: [Token] = []
+        var index = 0
+        while index < clause.count {
+            let next = index + 1 < clause.count ? clause[index + 1].text : ""
+            if let match = InstrumentWords.match(clause[index].text, next: next) { index += match.length; continue }
+            kept.append(clause[index])
+            index += 1
+        }
+        return kept
+    }
+
+    /// One instrument a clause names and the track a word next to it names (nil: none).
+    struct InstrumentWord: Equatable {
+        var entry: InstrumentEntry
+        var track: Int?
+    }
+
+    /// The instruments of one clause in order, each tied to the track word before it ("chords
+    /// strings") or right after it ("strings on the chords"). A project track named like an
+    /// instrument ("Flute") is a track, not an instrument.
+    static func instrumentWords(_ words: [String], project: Project) -> [InstrumentWord] {
+        var result: [InstrumentWord] = []
+        var pending: Int? = nil
+        var index = 0
+        while index < words.count {
+            let next = index + 1 < words.count ? words[index + 1] : ""
+            // Two-word names first ("bass guitar" is an instrument, not the bass track).
+            if let match = InstrumentWords.phrase(words[index], next: next) {
+                result.append(InstrumentWord(entry: match.entry, track: pending))
+                pending = nil
+                index += match.length
+                continue
+            }
+            if let track = instrumentTrackWord(words, at: index, project: project) {
+                if pending == nil, let last = result.indices.last, result[last].track == nil {
+                    result[last].track = track.index
+                } else {
+                    pending = track.index
+                }
+                index += track.length
+                continue
+            }
+            if let match = InstrumentWords.match(words[index], next: next) {
+                result.append(InstrumentWord(entry: match.entry, track: pending))
+                pending = nil
+                index += match.length
+                continue
+            }
+            index += 1
+        }
+        return result
+    }
+
+    /// A word naming a track for an instrument: a track's own name, the chords, the melody (with
+    /// its number), the bass or the drums.
+    static func instrumentTrackWord(_ words: [String], at index: Int, project: Project) -> (index: Int, length: Int)? {
+        let word = words[index], next = index + 1 < words.count ? words[index + 1] : ""
+        if let id = trackNameMatch(word, next: next, project: project), let found = project.tracks.firstIndex(where: { $0.id == id }) {
+            return (found, trackNameIsTwoWords(word, next, project) ? 2 : 1)
+        }
+        // Section words never name a track ("chorus" is not "chord").
+        if Lexicon.sectionKinds.joined().contains(where: { word.hasPrefix($0) }) { return nil }
+        if any(word, Lexicon.harmony) || any(word, ["клавиш", "keys"]) {
+            return InstrumentTargets.track(for: .harmony, in: project).map { ($0, 1) }
+        }
+        if any(word, ["мелоди", "лид", "соло", "melody", "melodies", "lead", "solo", "topline"]) {
+            let melodies = InstrumentTargets.melodies(project)
+            let previous = index > 0 ? words[index - 1] : ""
+            if let number = Int(next), melodies.indices.contains(number - 1) { return (melodies[number - 1], 2) }
+            if let place = ordinal(previous), place > 0, melodies.indices.contains(place - 1) { return (melodies[place - 1], 1) }
+            return melodies.first.map { ($0, 1) }
+        }
+        if exact(word, Lexicon.bassWords) || any(word, ["басов", "bassline"]) {
+            return InstrumentTargets.track(for: .bass, in: project).map { ($0, 1) }
+        }
+        if any(word, ["ударн", "барабан", "drum", "drums"]) || exact(word, ["бит", "бита", "биту", "битом", "бите", "beat", "beats"]) {
+            return InstrumentTargets.track(for: .drums, in: project).map { ($0, 1) }
+        }
+        return nil
+    }
+
+    /// The track a loose instrument suits: a kit the drums, a bass-only instrument the bass, else
+    /// the chords, else the next free melody (the chords again when there is none). 61: with
+    /// `roomForMelody`, a melody instrument without a free track gets nil (a new melody track)
+    /// instead of the chords.
+    static func suitedTrack(for entry: InstrumentEntry, project: Project, taken: Set<Int>, roomForMelody: Bool = false) -> Int? {
+        func free(_ index: Int?) -> Int? { index.flatMap { taken.contains($0) ? nil : $0 } }
+        if entry.isKit { return free(InstrumentTargets.track(for: .drums, in: project)) }
+        if entry.roles == [.bass] || entry.family == .bass { return free(InstrumentTargets.track(for: .bass, in: project)) }
+        let chords = free(InstrumentTargets.track(for: .harmony, in: project))
+        let melody = InstrumentTargets.melodies(project).first { !taken.contains($0) }
+        if entry.roles.contains(.harmony), let chords { return chords }
+        if entry.roles.contains(.melody), let melody { return melody }
+        if roomForMelody, entry.roles.contains(.melody) { return nil }
+        return chords ?? melody
+    }
+}
+
+/// RU/EN instrument words: stems that name a catalog instrument in any case form ("струнными",
+/// "медью", "трубой"), two-word names first. Only ids the catalog has count; a word the stems do
+/// not know may still name an instrument by its exact English or Russian title.
+enum InstrumentWords {
+    /// (stems, catalog id), most specific first. A stem matches the start of a word.
+    static let stems: [([String], String)] = [
+        (["трубчат", "tubular"], "tubular-bells"),
+        (["пиццикато", "pizzicato", "pizz"], "strings-pizz"), (["тремоло", "tremolo"], "strings-tremolo"), (["спиккато", "spiccato"], "strings-spiccato"),
+        (["струнн", "strings", "string", "оркестр", "orchestra"], "strings-ensemble"),
+        (["скрипк", "скрипок", "violin", "fiddle"], "violins"), (["виолончел", "cello"], "cellos"), (["контрабас", "upright"], "upright-pizz"),
+        (["медь", "медью", "медн", "brass", "horns"], "brass-section"),
+        (["валторн", "horn"], "french-horn"), (["тромбон", "trombone"], "trombone"), (["труб", "trumpet"], "trumpet"),
+        (["альт-сакс", "alto-sax"], "sax-alto"), (["тенор-сакс", "tenor-sax"], "sax-tenor"), (["баритон-сакс", "baritone-sax"], "sax-baritone"),
+        (["саксофон", "сакс", "sax"], "sax-alto"),
+        (["блокфлейт", "recorder"], "recorder"), (["пикколо", "piccolo"], "piccolo"), (["бансури", "bansuri"], "concert-flute"),
+        (["флейт", "flute"], "concert-flute"),
+        (["кларнет", "clarinet"], "clarinet"), (["гобо", "oboe"], "oboe"), (["фагот", "bassoon"], "bassoon"), (["окарин", "ocarina"], "ocarina"),
+        (["электропиан", "rhodes", "родес"], "rhodes"), (["рояль", "рояле", "роялем", "роялю", "рояля"], "grand-steinway"),
+        (["пианино", "фортепиан", "piano"], "piano-v2"), (["клавесин", "harpsichord"], "harpsichord"),
+        (["орган", "organ"], "organ-drawbar"), (["аккордеон", "accordion", "баян"], "accordion"), (["гармошк", "harmonica"], "harmonica"),
+        (["электрогитар"], "electric-clean"), (["нейлон", "nylon"], "nylon-guitar-v2"), (["гитар", "guitar"], "steel-guitar"),
+        (["банджо", "banjo"], "banjo"), (["укулеле", "ukulele"], "ukulele"), (["арф", "harp"], "concert-harp"),
+        (["маримб", "marimba"], "concert-marimba"), (["вибрафон", "vibraphone", "vibes"], "vibes"), (["ксилофон", "xylophone"], "xylophone"),
+        (["глокеншпил", "glockenspiel", "колокольчик", "челест", "celesta"], "glockenspiel"), (["колокол", "bells"], "tubular-bells"),
+        (["литавр", "timpani"], "timpani"), (["калимб", "kalimba"], "kalimba"), (["мбир", "mbira"], "mbira"),
+        (["ханг", "хэндпан", "хендпан", "handpan"], "hang"), (["диджериду", "didgeridoo"], "didgeridoo"), (["балафон", "balafon"], "balafon"),
+        (["щетк", "щётк", "brushes"], "kit-brushes"), (["кахон", "cajon"], "kit-cajon"), (["джембе", "djembe"], "kit-african"),
+    ]
+
+    /// Two-word names; an empty second stem means the first word alone.
+    static let phrases: [(String, String, String)] = [
+        ("electric", "piano", "rhodes"), ("электро", "пиан", "rhodes"), ("electric", "guitar", "electric-clean"), ("church", "organ", "organ-church"), ("upright", "piano", "upright-piano"),
+        ("церковн", "орган", "organ-church"), ("double", "bass", "upright-pizz"), ("upright", "bass", "upright-pizz"), ("bass", "guitar", "bass-finger"),
+        ("бас-гитар", "", "bass-finger"), ("french", "horn", "french-horn"), ("grand", "piano", "grand-steinway"), ("acoustic", "guitar", "steel-guitar"),
+        ("акустическ", "гитар", "steel-guitar"), ("классическ", "гитар", "nylon-guitar-v2"), ("alto", "sax", "sax-alto"), ("tenor", "sax", "sax-tenor"),
+        ("baritone", "sax", "sax-baritone"), ("live", "drums", "kit-studio"), ("acoustic", "drums", "kit-studio"), ("живые", "барабан", "kit-studio"),
+        ("живые", "ударн", "kit-studio"), ("rock", "kit", "kit-rock"), ("рок", "установк", "kit-rock"),
+        // 61: a bansuri is one instrument however it is named; a hang drum is no drum kit.
+        ("bamboo", "flute", "concert-flute"), ("бамбуков", "флейт", "concert-flute"), ("bansuri", "flute", "concert-flute"),
+        ("флейт", "бансури", "concert-flute"), ("бансури", "флейт", "concert-flute"), ("flute", "bansuri", "concert-flute"),
+        ("hang", "drum", "hang"), ("handpan", "drum", "hang"), ("хэндпан", "барабан", "hang"), ("ханг", "барабан", "hang"),
+    ]
+
+    /// 61: words that start like an instrument but name none ("chill vibes", "organic", «органичный»).
+    static let notInstruments: Set<String> = ["vibe", "vibes", "vibey"]
+    static let notInstrumentStems = ["organic", "organis", "organiz", "организ", "органич"]
+
+    /// A two-word name at this word (or a one-word phrase such as «бас-гитара»), or nil.
+    static func phrase(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
+        for (first, second, id) in phrases where word.hasPrefix(first) && (second.isEmpty || next.hasPrefix(second)) {
+            if let entry = InstrumentCatalog.entry(id) { return (entry, second.isEmpty ? 1 : 2) }
+        }
+        return nil
+    }
+
+    /// The instrument at this word (and how many words it takes), or nil.
+    static func match(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
+        if notInstruments.contains(word) || notInstrumentStems.contains(where: { word.hasPrefix($0) }) { return nil }
+        if let found = phrase(word, next: next) { return found }
+        if let entry = InstrumentCatalog.entry(word) { return (entry, 1) }
+        if let pair = stems.first(where: { pair in pair.0.contains { word.hasPrefix($0) } }) {
+            return InstrumentCatalog.entry(pair.1).map { ($0, 1) }
+        }
+        // An exact title of one or two words ("marimba", «банджо», "concert grand").
+        let two = InstrumentCatalog.normalize(word + " " + next), one = InstrumentCatalog.normalize(word)
+        for entry in InstrumentCatalog.current.all {
+            let titles = [entry.title, entry.localizedTitle].map(InstrumentCatalog.normalize)
+            if !next.isEmpty, titles.contains(two) { return (entry, 2) }
+            if titles.contains(one) { return (entry, 1) }
+        }
+        return nil
+    }
 }

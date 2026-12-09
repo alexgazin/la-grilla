@@ -1,0 +1,74 @@
+{
+ "id": "archtop-guitar",
+ "kind": "melodic",
+ "family": "guitar",
+ "tier": "standard",
+ "names": {
+  "en": "Archtop guitar",
+  "ru": "Гитара-архтоп"
+ },
+ "tags": {
+  "en": [
+   "guitar",
+   "archtop",
+   "jazz",
+   "hollow body"
+  ],
+  "ru": [
+   "гитара",
+   "архтоп",
+   "джаз"
+  ]
+ },
+ "genres": [
+  "jazz",
+  "acoustic",
+  "rnb"
+ ],
+ "gmProgram": 26,
+ "range": [
+  37,
+  84
+ ],
+ "comfortable": [
+  40,
+  79
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.25
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P05",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-shinyguitar",
+  "program": "Programs/main.sfz",
+  "defines": {
+   "$sample_dir": "../Samples"
+  },
+  "cc": {
+   "100": 127,
+   "107": 0
+  },
+  "keycenter": {
+   "^c4_": 60
+  }
+ },
+ "core": {
+  "step": 3,
+  "layers": 3,
+  "seconds": [
+   2.4,
+   1.4
+  ]
+ },
+ "notes": "Programs/*.sfz leave pitch_keycenter out of the C4 group (lokey 59, hikey 61), so the parser put the C4 takes on B3 and every note there played a semitone sharp; parse.keycenter puts them on C4."
+}

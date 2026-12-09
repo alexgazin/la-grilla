@@ -1,0 +1,61 @@
+{
+ "id": "tex-bowed-vibes",
+ "kind": "texture",
+ "family": "texture",
+ "tier": "percussion",
+ "names": {
+  "en": "Bowed vibraphone",
+  "ru": "Вибрафон смычком"
+ },
+ "tags": {
+  "en": [
+   "bowed vibraphone",
+   "vibes",
+   "drone",
+   "ambient"
+  ],
+  "ru": [
+   "вибрафон",
+   "смычок",
+   "эмбиент"
+  ]
+ },
+ "genres": [
+  "world",
+  "lofi",
+  "pop"
+ ],
+ "range": [
+  53,
+  89
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.8
+ },
+ "fallback": "ambientPad",
+ "pack": "P19",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Vibraphone/Bowed",
+  "include": "\\.wav$",
+  "pattern": "_bowed_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 6,
+  "layers": 1,
+  "seconds": 2.0
+ },
+ "minLoop": 0.6,
+ "attack": 0.6,
+ "autoTune": false
+}

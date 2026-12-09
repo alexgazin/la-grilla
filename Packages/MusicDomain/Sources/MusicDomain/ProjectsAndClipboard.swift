@@ -160,12 +160,28 @@ public enum StorageUsage {
 
 /// U70 · What's new in this build, shown once after an update.
 public enum WhatsNew {
-    public struct Item: Equatable, Sendable { public let symbol: String; public let title: String; public let detail: String; public let command: CommandID? }
+    public struct Item: Equatable, Sendable {
+        public let symbol: String; public let title: String; public let detail: String; public let command: CommandID?
+        /// The strings table the title and detail come from (nil = Localizable, frozen since 60; 60/61 rows use their feature's table).
+        public let table: String?
+        public init(symbol: String, title: String, detail: String, command: CommandID?, table: String? = nil) {
+            self.symbol = symbol; self.title = title; self.detail = detail; self.command = command; self.table = table
+        }
+    }
+    /// 61 (final build) · Claude first, then the biggest new things of builds 60 and 61, at most six items: any song in
+    /// four stems, karaoke and practice, the room nearby, mastering 2.0, and Whole song with the vocal studio.
     public static let items: [Item] = [
-        .init(symbol: "waveform.path.ecg", title: "Arpeggiator to MIDI", detail: "Break chords or held notes into an arpeggio — up, down, random, triplets, 1–3 octaves — and edit it as notes.", command: .arpeggiator),
-        .init(symbol: "pianokeys", title: "Eighties FM and analog sounds", detail: "FM electric piano, slap bass, bells and brass; analog mono bass, lead and a chorus pad. All made on this iPhone.", command: nil),
-        .init(symbol: "square.grid.4x3.fill", title: "Classic drum machines", detail: "808, 909, 707 and 606 style kits with their own beats in the beat machine.", command: .beatMachine),
-        .init(symbol: "waveform.path", title: "As played or on the grid", detail: "Record hits and phrases with their natural feel or pulled to a grid, and change each take afterwards.", command: nil),
+        .init(symbol: "sparkles", title: "Claude, your co-author", detail: "Compose tracks, melodies and backings in words.", command: .aiComposer),
+        .init(symbol: "square.3.layers.3d.down.right", title: "Any song, four stems",
+              detail: "Vocals, drums, bass and the rest, right on your iPhone, offline.", command: .stems, table: "Stems"),
+        .init(symbol: "music.mic", title: "Karaoke and practice",
+              detail: "Mute the vocals or your own part, slow to 50% without changing pitch, loop the hard bit.", command: .karaoke, table: "Stems"),
+        .init(symbol: "person.2.wave.2", title: "A room nearby",
+              detail: "Write together on iPhones side by side, with no internet or accounts.", command: .room, table: "Room"),
+        .init(symbol: "dial.medium", title: "Mastering 2.0",
+              detail: "Streaming, Apple Music, club and podcast; loudness, width and glue in plain words.", command: .master, table: "Master"),
+        .init(symbol: "music.note.list", title: "Whole song: describe it, Claude builds it, you sing it",
+              detail: "Vocal studio: processing, in-key tuning and harmonies from your own notes", command: nil, table: "WholeSong"),
     ]
     /// Shown when the build changed since it was last shown (never on a fresh install's first launch).
     public static func shouldShow(lastShownBuild: String?, currentBuild: String) -> Bool {

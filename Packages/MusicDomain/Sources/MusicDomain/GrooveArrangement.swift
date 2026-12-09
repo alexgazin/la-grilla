@@ -43,9 +43,12 @@ enum GrooveArrangement {
                 }
                 previousVoicing = chord.notes
                 let nextChord = chords[(bar + 1) % chords.count]
-                beat.drums += percussion(style: brief.style, feel: brief.hipHopFeel, seed: drumSeed, bar: bar, lift: part == 1)
-                    .filter { $0.tick + 120 <= end }
-                    .map { DrumEvent(tick: at + $0.tick, pad: $0.pad, velocity: $0.velocity) }
+                // 61: a description that wants no drums ("handpan and bansuri flute") leaves them out.
+                if brief.drums != false {
+                    beat.drums += percussion(style: brief.style, feel: brief.hipHopFeel, seed: drumSeed, bar: bar, lift: part == 1)
+                        .filter { $0.tick + 120 <= end }
+                        .map { DrumEvent(tick: at + $0.tick, pad: $0.pad, velocity: $0.velocity) }
+                }
                 low.notes?.append(contentsOf: bassLine(chord, next: nextChord, style: brief.style, feel: brief.hipHopFeel, seed: bassSeed,
                                                        bar: bar, lift: part == 1, end: end, at: at))
                 if bar >= brief.introBars {
@@ -174,12 +177,14 @@ extension GrooveArrangement {
                 previous = chord.notes
                 keys.chords.append(ChordEvent(tick: at + brief.keysOffset, duration: min(barTicks - brief.keysOffset, part.relaxed ? barTicks : 2*ppq), chord: chord))
                 let drumSeed = brief.seed &+ brief.drumVariation
-                for hit in percussion(style: brief.style, feel: brief.hipHopFeel, seed: drumSeed, bar: bar, lift: !part.relaxed) {
+                // 61: no drums when the description wants none.
+                let hits = brief.drums == false ? [] : percussion(style: brief.style, feel: brief.hipHopFeel, seed: drumSeed, bar: bar, lift: !part.relaxed)
+                for hit in hits {
                     if form.offbeatHats && [2,3,10].contains(hit.pad) { continue }
                     if part.relaxed && hit.velocity < 64 { continue }
                     drums.drums.append(DrumEvent(tick: at+hit.tick, pad: hit.pad, velocity: part.relaxed ? hit.velocity*2/3 : hit.velocity))
                 }
-                if form.offbeatHats {
+                if form.offbeatHats && brief.drums != false {
                     for beat in 0..<4 {
                         drums.drums.append(DrumEvent(tick: at+beat*ppq+ppq/2, pad: 2, velocity: part.relaxed ? 57 : 82))
                     }

@@ -1,0 +1,202 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "ocarina",
+ "kind": "melodic",
+ "tier": "looped",
+ "file": "ocarina.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 241270,
+ "bytes": 88015,
+ "sha256": "366e03dc690af468c199be304da4b3a1ac0e3501b0c7fb302e61fd0fe31dfd23",
+ "pcmSha256": "70aeb70752e7e36ae0086be580957093fa28ec5433d31036d62bbb7d8d7cb9e9",
+ "flags": 2,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": -13.76,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   71
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -29.69,
+    "lufs": -37.24,
+    "f0": 439.58,
+    "measuredCents": -1.6,
+    "seam": 0.9993,
+    "errorDB": -45.7,
+    "seamBurstDB": -1.03,
+    "seamJump": 0.75,
+    "seamDipDB": 0.11
+   },
+   {
+    "peakDB": -26.32,
+    "lufs": -33.0,
+    "f0": 493.37,
+    "measuredCents": -1.8,
+    "seam": 0.9999,
+    "errorDB": -48.6,
+    "seamBurstDB": -0.56,
+    "seamJump": 0.79,
+    "seamDipDB": 0.08
+   },
+   {
+    "peakDB": -30.95,
+    "lufs": -39.11,
+    "f0": 586.68,
+    "measuredCents": -1.9,
+    "seam": 0.9992,
+    "errorDB": -43.9,
+    "seamBurstDB": -1.5,
+    "seamJump": 0.72,
+    "seamDipDB": 0.09
+   },
+   {
+    "peakDB": -28.78,
+    "lufs": -36.13,
+    "f0": 657.46,
+    "measuredCents": -4.7,
+    "seam": 0.9997,
+    "errorDB": -46.5,
+    "seamBurstDB": -2.11,
+    "seamJump": 0.78,
+    "seamDipDB": 0.11
+   },
+   {
+    "peakDB": -23.09,
+    "lufs": -30.53,
+    "f0": 829.11,
+    "measuredCents": -3.1,
+    "seam": 0.9992,
+    "errorDB": -48.9,
+    "seamBurstDB": -3.52,
+    "seamJump": 0.63,
+    "seamDipDB": 0.14
+   },
+   {
+    "peakDB": -23.0,
+    "lufs": -30.39,
+    "f0": 884.9,
+    "measuredCents": 9.6,
+    "seam": 0.9989,
+    "errorDB": -49.4,
+    "seamBurstDB": -0.85,
+    "seamJump": 0.75,
+    "seamDipDB": 0.11
+   }
+  ],
+  "worstErrorDB": -43.9,
+  "medianSemitoneOffset": 0,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 69,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 39543,
+   "loopStart": 13612,
+   "loopEnd": 39543,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/Sus/StdOcarina_Sus_A3.wav",
+   "sourceSha256": "983184cc710f3b82deb225664994031c107c0e841cf404f7085e4a0b72374b4b",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 71,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 43639,
+   "frames": 36527,
+   "loopStart": 13976,
+   "loopEnd": 36527,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/Sus/StdOcarina_Sus_B3.wav",
+   "sourceSha256": "31df38c57f589134716542bc798c37a4df9dc2a2022d533079e01504334c70c1",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 74,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 82214,
+   "frames": 37687,
+   "loopStart": 21068,
+   "loopEnd": 37687,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/Sus/StdOcarina_Sus_D4.wav",
+   "sourceSha256": "9608944992f21c90c3f3c153dc6d3148d505d87ae296dfc17e9616c8460ba32b",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 76,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 121949,
+   "frames": 37687,
+   "loopStart": 23124,
+   "loopEnd": 37687,
+   "tuneCents": 4.73,
+   "gainDB": 0.0,
+   "source": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/Sus/StdOcarina_Sus_E4.wav",
+   "sourceSha256": "c9b797eb447b6f02a60cd3fcdda79e25a5e80e3a2efc1a751937d194f1dbf4e3",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 80,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 161684,
+   "frames": 39195,
+   "loopStart": 10148,
+   "loopEnd": 39195,
+   "tuneCents": 3.13,
+   "gainDB": 0.0,
+   "source": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/Sus/StdOcarina_Sus_G#4.wav",
+   "sourceSha256": "ab954bfe8cdfab1addf6606263f3c4e81d7d4dd4c5bf515fdb246dcfe78286c5",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 81,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 202927,
+   "frames": 36295,
+   "loopStart": 14696,
+   "loopEnd": 36295,
+   "tuneCents": -9.61,
+   "gainDB": 0.0,
+   "source": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/Sus/StdOcarina_Sus_A4.wav",
+   "sourceSha256": "6954dda79103d5d901a91f18b9e7e6215c9384ef05943619500d902edd9d6cd8",
+   "collection": "vcsl"
+  }
+ ]
+}

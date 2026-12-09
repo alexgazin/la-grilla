@@ -1,0 +1,99 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "tex-gong",
+ "kind": "texture",
+ "tier": "percussion",
+ "file": "tex-gong.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 242944,
+ "bytes": 89512,
+ "sha256": "e43c155aae300b7c973afbb54d6196e340c30beb66ce27ea113f32895641cadb",
+ "pcmSha256": "547fa9f396b6e97d7fe3d939fc1ffae0bb5e1f6248c48b9b2d0b3f0186790d44",
+ "flags": 3,
+ "layers": [
+  88,
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": -10.86,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   48
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -26.12,
+    "lufs": -36.41,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -37.6,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -20.72,
+    "lufs": -33.0,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -36.8,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   }
+  ],
+  "worstErrorDB": -36.8,
+  "medianSemitoneOffset": null,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 48,
+   "velocityTop": 88,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 108800,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Gong 1/gong_mf.wav",
+   "sourceSha256": "7e520ad14acda55db7906984f7efc2430961419435d951f55c8cdd9cd7a71108",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 48,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 112896,
+   "frames": 128000,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Gong 1/gong_f.wav",
+   "sourceSha256": "348226a7aceea02fa2d508f329283ea0329d76d21afa6f5a56af95bfaa037048",
+   "collection": "vcsl"
+  }
+ ]
+}

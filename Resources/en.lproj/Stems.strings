@@ -1,0 +1,294 @@
+/* 61 · Stems: "Any song", separation, the stems panel, karaoke, practice 2.0, chords and notes from a stem, rights
+   and storage (BUILD61_DESIGN §1, the stems rows of §6–§7, the 256-bar limit of §15). Group T owns the table; group P
+   sends its keys (§1.8 karaoke, §1.9 practice) through T.
+   Keys are the English text (Localizable.strings is frozen since 60). The design's sample numbers, names, sizes and
+   times are %@: the app formats them. A literal percent sign is %%. Counted strings keep %@ until their group adds
+   plural rules (Stems.stringsdict). */
+
+/* §1.1 Entries */
+"From a song…" = "From a song…";
+"Any song" = "Any song";
+"Song to stems…" = "Song to stems…";
+"Stems" = "Stems";
+"Karaoke" = "Karaoke";
+"Practice" = "Practice";
+"What should La Grilla do with “%@”?" = "What should La Grilla do with “%@”?";
+"Separate into stems" = "Separate into stems";
+"Practice without separating" = "Practice without separating";
+"Cancel" = "Cancel";
+
+/* §1.2 Any song */
+"Done" = "Done";
+"Take any song apart" = "Take any song apart";
+"Vocals, drums, bass and everything else on their own tracks. Mute the vocals for karaoke or your own part for practice, slow down without changing pitch." = "Vocals, drums, bass and everything else on their own tracks. Mute the vocals for karaoke or your own part for practice, slow down without changing pitch.";
+"Choose a song" = "Choose a song";
+"MP3, M4A, WAV, AIFF, FLAC or a video · up to 10 minutes" = "MP3, M4A, WAV, AIFF, FLAC or a video · up to 10 minutes";
+"For personal practice. Share only what you have the rights to." = "For personal practice. Share only what you have the rights to.";
+"Separation model" = "Separation model";
+"Download %@ · uses %@" = "Download %@ · uses %@";
+"Downloads once, when you choose a song. Works offline." = "Downloads once, when you choose a song. Works offline.";
+"More ›" = "More ›";
+"Recent" = "Recent";
+"Song stems use %@ · Storage ›" = "Song stems use %@ · Storage ›";
+"%@ · %@ BPM · %@" = "%@ · %@ BPM · %@";
+"4 stems · %@" = "4 stems · %@";
+"Vocals and backing · %@" = "Vocals and backing · %@";
+"Not separated" = "Not separated";
+"Separating · %@%% · ~%@" = "Separating · %@%% · ~%@";
+"Stopped at %@%%" = "Stopped at %@%%";
+"Waiting for the model · %@%%" = "Waiting for the model · %@%%";
+"Stems removed · original kept" = "Stems removed · original kept";
+"Open" = "Open";
+"Remove stems (keep the original)" = "Remove stems (keep the original)";
+"Remove completely" = "Remove completely";
+"Frees %@. You can separate the song again." = "Frees %@. You can separate the song again.";
+"No songs yet" = "No songs yet";
+"Choose a file: separating takes a couple of minutes, right on this iPhone." = "Choose a file: separating takes a couple of minutes, right on this iPhone.";
+
+/* §1.3 The song: check and settings */
+"Reading the song…" = "Reading the song…";
+"%@ · %@ · %@ kHz · %@" = "%@ · %@ · %@ kHz · %@";
+"Result" = "Result";
+"4 stems" = "4 stems";
+"Vocals + backing" = "Vocals + backing";
+"Vocals, drums, bass and everything else: four tracks." = "Vocals, drums, bass and everything else: four tracks.";
+"Vocals and everything else, for karaoke. Half the space, same time." = "Vocals and everything else, for karaoke. Half the space, same time.";
+"Take %@–%@ ›" = "Take %@–%@ ›";
+"The song is longer than a project holds: %@ bars at %@ BPM." = "The song is longer than a project holds: %@ bars at %@ BPM.";
+"Take this part" = "Take this part";
+"Find right away" = "Find right away";
+"Tempo and bar grid" = "Tempo and bar grid";
+"Key" = "Key";
+"Chords · draft" = "Chords · draft";
+"What's found goes into the song as normal, editable data." = "What's found goes into the song as normal, editable data.";
+"Time on this iPhone" = "Time on this iPhone";
+"about %@ min" = "about %@ min";
+"Stems will use" = "Stems will use";
+"≈ %@" = "≈ %@";
+"Free" = "Free";
+"Model" = "Model";
+"downloaded" = "downloaded";
+"download %@" = "download %@";
+"The song never leaves this iPhone: everything runs on it." = "The song never leaves this iPhone: everything runs on it.";
+"Stems are for practice, karaoke and learning. Respect copyright when you publish the result." = "Stems are for practice, karaoke and learning. Respect copyright when you publish the result.";
+"Got it" = "Got it";
+"Separate" = "Separate";
+"Download model and separate · %@" = "Download model and separate · %@";
+"Separation starts on its own once the model is downloaded." = "Separation starts on its own once the model is downloaded.";
+"This song is protected" = "This song is protected";
+"Subscription songs can't be opened. Unprotected MP3, M4A, WAV, AIFF or FLAC files work." = "Subscription songs can't be opened. Unprotected MP3, M4A, WAV, AIFF or FLAC files work.";
+"Choose another" = "Choose another";
+"This file didn't open as audio" = "This file didn't open as audio";
+"Try MP3, M4A, WAV, AIFF, FLAC or a video with sound." = "Try MP3, M4A, WAV, AIFF, FLAC or a video with sound.";
+"Too short" = "Too short";
+"Stems need at least 10 seconds." = "Stems need at least 10 seconds.";
+"Longer than 10 minutes" = "Longer than 10 minutes";
+"Take a part up to 10 minutes." = "Take a part up to 10 minutes.";
+"Choose a part" = "Choose a part";
+"Not enough space" = "Not enough space";
+"Needs %@: %@ of stems, the %@ model and %@ to spare. %@ is free." = "Needs %@: %@ of stems, the %@ model and %@ to spare. %@ is free.";
+"Storage" = "Storage";
+
+/* §1.4 The separation model pack */
+"Stem separation" = "Stem separation";
+"Inside" = "Inside";
+"HTDemucs v4 model · 4 stems: vocals, drums, bass, other" = "HTDemucs v4 model · 4 stems: vocals, drums, bass, other";
+"Where it runs" = "Where it runs";
+"Only on this iPhone. No audio is sent anywhere." = "Only on this iPhone. No audio is sent anywhere.";
+"Source" = "Source";
+"Demucs (Meta AI), in our own C++ port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose." = "Demucs (Meta AI), in our own C++ port · MIT. Trained on the open MUSDB18-HQ set and songs its authors didn't disclose.";
+"Downloading · %@%% · %@ of %@" = "Downloading · %@%% · %@ of %@";
+"Waiting for Wi-Fi · %@" = "Waiting for Wi-Fi · %@";
+"Offline: the model downloads when you're back online. The song waits in Recent." = "Offline: the model downloads when you're back online. The song waits in Recent.";
+
+/* §1.5 Separating: progress and background */
+"Separating “%@”" = "Separating “%@”";
+"%@%%" = "%@%%";
+"%@ percent, about %@ left" = "%@ percent, about %@ left";
+"Reading the song" = "Reading the song";
+"Separating · chunk %@ of %@" = "Separating · chunk %@ of %@";
+"Saving the tracks" = "Saving the tracks";
+"Finding tempo, key and chords" = "Finding tempo, key and chords";
+"Working out the time left…" = "Working out the time left…";
+"About %@ left" = "About %@ left";
+"Your iPhone is warm, so I'm going slower to keep it cool." = "Your iPhone is warm, so I'm going slower to keep it cool.";
+"Low Power Mode is on, so this takes longer." = "Low Power Mode is on, so this takes longer.";
+"%@%% battery: plug in for a long song." = "%@%% battery: plug in for a long song.";
+"Separation is slower than usual on this iPhone." = "Separation is slower than usual on this iPhone.";
+"You can leave La Grilla: iOS shows the progress and lets it finish." = "You can leave La Grilla: iOS shows the progress and lets it finish.";
+"If you leave, iOS may pause the separation. It continues from the same place when you're back." = "If you leave, iOS may pause the separation. It continues from the same place when you're back.";
+"La Grilla: stems for “%@”" = "La Grilla: stems for “%@”";
+"%@%% · about %@" = "%@%% · about %@";
+"Minimize" = "Minimize";
+"Stop" = "Stop";
+"Stop separating? Finished chunks are kept; you can continue later." = "Stop separating? Finished chunks are kept; you can continue later.";
+"Stems for “%@” are ready" = "Stems for “%@” are ready";
+"Separating “%@” · %@%% · ~%@" = "Separating “%@” · %@%% · ~%@";
+"Done in %@" = "Done in %@";
+"Open the song" = "Open the song";
+"Not enough memory. Close other apps and I'll try smaller chunks." = "Not enough memory. Close other apps and I'll try smaller chunks.";
+"Try again" = "Try again";
+"Separation stopped at %@%%." = "Separation stopped at %@%%.";
+"Continue" = "Continue";
+"The song file is gone. Choose it again." = "The song file is gone. Choose it again.";
+"Choose" = "Choose";
+"The model files are damaged; I'll download them again (%@)." = "The model files are damaged; I'll download them again (%@).";
+"Download" = "Download";
+"There's hardly any voice; it sounds like an instrumental. The Vocals track is quiet." = "There's hardly any voice; it sounds like an instrumental. The Vocals track is quiet.";
+"No steady tempo found: the grid is off and the stems play as they are." = "No steady tempo found: the grid is off and the stems play as they are.";
+"Set tempo" = "Set tempo";
+"about 1–2 min" = "about 1–2 min";
+"about 2–3 min" = "about 2–3 min";
+"about 3–6 min" = "about 3–6 min";
+
+/* §1.6 Stems as tracks */
+"Vocals" = "Vocals";
+"Drums" = "Drums";
+"Bass" = "Bass";
+"Other" = "Other";
+"Backing" = "Backing";
+"Song" = "Song";
+"stems · %@ BPM · %@" = "stems · %@ BPM · %@";
+"Stems panel" = "Stems panel";
+"Chords and notes…" = "Chords and notes…";
+"These are the song's stems. In Stems you can mute the vocals, slow down or find the chords." = "These are the song's stems. In Stems you can mute the vocals, slow down or find the chords.";
+"Chords found: you can play your own backing" = "Chords found: you can play your own backing";
+"Backing track" = "Backing track";
+
+/* §1.7 The stems panel */
+"Mute vocals" = "Mute vocals";
+"Vocals only" = "Vocals only";
+"Back to all" = "Back to all";
+"%@ dB · %@" = "%@ dB · %@";
+"centre" = "centre";
+"%@ dB" = "%@ dB";
+"Only this one" = "Only this one";
+"3 dB louder" = "3 dB louder";
+"3 dB quieter" = "3 dB quieter";
+"Chords and notes from this stem…" = "Chords and notes from this stem…";
+"Reset volume" = "Reset volume";
+"Export stem…" = "Export stem…";
+"Remove stem" = "Remove stem";
+"Chords and notes from a stem…" = "Chords and notes from a stem…";
+"Stems use %@ · remove them in Settings › Storage." = "Stems use %@ · remove them in Settings › Storage.";
+"Mute" = "Mute";
+"Solo" = "Solo";
+"%@, minus %@ decibels" = "%@, minus %@ decibels";
+
+/* §1.8 Karaoke (group P) */
+"Text size" = "Text size";
+"Normal" = "Normal";
+"Large" = "Large";
+"Huge" = "Huge";
+"Off" = "Off";
+"Quiet" = "Quiet";
+"As is" = "As is";
+"−10 s" = "−10 s";
+"+10 s" = "+10 s";
+"Shift for your voice" = "Shift for your voice";
+"Sing and record" = "Sing and record";
+"My voice" = "My voice";
+"No lyrics yet" = "No lyrics yet";
+"Paste or type them: La Grilla doesn't look lyrics up online." = "Paste or type them: La Grilla doesn't look lyrics up online.";
+"Add lyrics" = "Add lyrics";
+"Lines aren't timed. Fit them to the vocal stem?" = "Lines aren't timed. Fit them to the vocal stem?";
+"Fit" = "Fit";
+"Listening to the vocals… %@%%" = "Listening to the vocals… %@%%";
+"Fitted %@ of %@ syllables. Check the marked lines." = "Fitted %@ of %@ syllables. Check the marked lines.";
+"Vocals as notes" = "Vocals as notes";
+"Read the line" = "Read the line";
+"Read lines aloud" = "Read lines aloud";
+
+/* §1.9 Practice 2.0 (group P) */
+"%@ · 4 stems" = "%@ · 4 stems";
+"%@ · not separated" = "%@ · not separated";
+"Separate ›" = "Separate ›";
+"whole song" = "whole song";
+"Loop %@–%@ · %@ bars" = "Loop %@–%@ · %@ bars";
+"This part" = "This part";
+"4 bars" = "4 bars";
+"8 bars" = "8 bars";
+"Whole song" = "Whole song";
+"‹ Bar" = "‹ Bar";
+"Bar ›" = "Bar ›";
+"Speed" = "Speed";
+"Pitch stays the same" = "Pitch stays the same";
+"Speed up on its own: +5%% every 2 loops up to 100%%" = "Speed up on its own: +5%% every 2 loops up to 100%%";
+"I'm playing" = "I'm playing";
+"Nothing" = "Nothing";
+"Quiet is 15 dB down, so you still hear a guide." = "Quiet is 15 dB down, so you still hear a guide.";
+"To mute your own part, separate the song into stems." = "To mute your own part, separate the song into stems.";
+"To suit your instrument or voice" = "To suit your instrument or voice";
+"Count-in before each loop" = "Count-in before each loop";
+"Click" = "Click";
+"Needs the song's tempo" = "Needs the song's tempo";
+"Speed, loop and key are for practice only: the song and exports don't change." = "Speed, loop and key are for practice only: the song and exports don't change.";
+"Play loop" = "Play loop";
+"Loop start, %@, bar %@" = "Loop start, %@, bar %@";
+"Loop end, %@, bar %@" = "Loop end, %@, bar %@";
+
+/* §1.10 Chords and notes from a stem */
+"Chords and notes" = "Chords and notes";
+"Melody" = "Melody";
+"Bass line" = "Bass line";
+"Chords" = "Chords";
+"Top line" = "Top line";
+"Rhythm · draft" = "Rhythm · draft";
+"Loop %@–%@" = "Loop %@–%@";
+"Part “%@”" = "Part “%@”";
+"Works best on a clean voice. Backing vocals and effects give unsure notes; they're marked." = "Works best on a clean voice. Backing vocals and effects give unsure notes; they're marked.";
+"Works best when guitar or keys play steadily. Each chord shows how sure I am." = "Works best when guitar or keys play steadily. Each chord shows how sure I am.";
+"A draft: kick, snare and hats. Check the fills yourself." = "A draft: kick, snare and hats. Check the fills yourself.";
+"Find chords" = "Find chords";
+"Find notes" = "Find notes";
+"Listening to “%@”… %@%%" = "Listening to “%@”… %@%%";
+"From the “%@” stem" = "From the “%@” stem";
+"Use chords" = "Use chords";
+"Add melody" = "Add melody";
+"Chords go on the chord track; the stem stays as it is. One Undo brings back what was there." = "Chords go on the chord track; the stem stays as it is. One Undo brings back what was there.";
+
+/* §1.11 Rights */
+"This song contains audio from an imported recording. Publish only if you have the rights." = "This song contains audio from an imported recording. Publish only if you have the rights.";
+"The link doesn't carry the song's audio, only your notes and chords." = "The link doesn't carry the song's audio, only your notes and chords.";
+"Source: your import “%@”, stems made on this iPhone" = "Source: your import “%@”, stems made on this iPhone";
+"Stem separation: Demucs (Meta AI) and demucs.cpp, MIT" = "Stem separation: Demucs (Meta AI) and demucs.cpp, MIT";
+
+/* §1.12 Stem storage, §7 Settings */
+"Song stems" = "Song stems";
+"%@ · %@ · %@" = "%@ · %@ · %@";
+"The original stays, so you can separate again. The project and your edits don't change." = "The original stays, so you can separate again. The project and your edits don't change.";
+"audio removed" = "audio removed";
+"Separate again" = "Separate again";
+"Tell me when stems are ready" = "Tell me when stems are ready";
+
+/* §6 What's New 61 and the fourth path (stems rows) */
+"Any song, four stems" = "Any song, four stems";
+"Vocals, drums, bass and the rest, right on your iPhone, offline." = "Vocals, drums, bass and the rest, right on your iPhone, offline.";
+"Karaoke and practice" = "Karaoke and practice";
+"Mute the vocals or your own part, slow to 50%% without changing pitch, loop the hard bit." = "Mute the vocals or your own part, slow to 50%% without changing pitch, loop the hard bit.";
+"Take a song apart" = "Take a song apart";
+"Stems, karaoke and practice from your file" = "Stems, karaoke and practice from your file";
+"needs a song file" = "needs a song file";
+
+/* §15.1 Song length (step 0: the 256-bar limit; the 38 key in Localizable.strings named 128 bars) */
+"A song can contain up to 16 sections and 256 bars. Remove or shorten a section first." = "A song can contain up to 16 sections and 256 bars. Remove or shorten a section first.";
+
+/* Group T: the runner's honest states, the model's section, notes from a stem, export with stems */
+"%@ percent" = "%@ percent";
+"Needs %@: %@ of stems and %@ to spare. %@ is free." = "Needs %@: %@ of stems and %@ to spare. %@ is free.";
+"Separating “%@” · %@%%" = "Separating “%@” · %@%%";
+"Separation didn't finish" = "Separation didn't finish";
+"Stem separation isn't ready on this iPhone yet. The song waits in Recent." = "Stem separation isn't ready on this iPhone yet. The song waits in Recent.";
+"The separation model can't be downloaded yet. The song waits in Recent." = "The separation model can't be downloaded yet. The song waits in Recent.";
+"Start of the part" = "Start of the part";
+"Models" = "Models";
+"Remove the model" = "Remove the model";
+"Remove stems" = "Remove stems";
+"audio on the original device" = "audio on the original device";
+"Include stems" = "Include stems";
+"Stems from your import go into the file. Share it only if you have the rights to the song." = "Stems from your import go into the file. Share it only if you have the rights to the song.";
+"From which stem" = "From which stem";
+"What to find" = "What to find";
+"Where" = "Where";
+"Nothing found in this part. Try another stem or part." = "Nothing found in this part. Try another stem or part.";
+"Only the first 5 minutes are analysed. Choose a part for the rest." = "Only the first 5 minutes are analysed. Choose a part for the rest.";

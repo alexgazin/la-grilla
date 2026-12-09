@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import MusicDomain
 
-/// These tests exercise the untrusted interpretation boundary, not the quality
-/// or availability of Apple's on-device model (which needs supported hardware).
+/// These tests exercise the untrusted interpretation boundary: any typed musical
+/// interpretation is checked and converted to the same reviewed proposal.
 struct AICompositionTests {
     private func fixture()throws->Project {
         var p=Project.demo();try p.addMelody(name:"Lead")

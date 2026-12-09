@@ -1,0 +1,153 @@
+{
+ "id": "kit-brushes",
+ "kind": "kit",
+ "family": "drumKit",
+ "tier": "kit",
+ "names": {
+  "en": "Jazz brushes",
+  "ru": "Джазовые щётки"
+ },
+ "tags": {
+  "en": [
+   "drums",
+   "brushes",
+   "jazz",
+   "indie",
+   "soft"
+  ],
+  "ru": [
+   "барабаны",
+   "щётки",
+   "джаз",
+   "инди"
+  ]
+ },
+ "genres": [
+  "jazz",
+  "acoustic",
+  "lofi",
+  "rnb"
+ ],
+ "range": [
+  0,
+  15
+ ],
+ "roles": [
+  "drums"
+ ],
+ "articulations": [
+  "roundRobin"
+ ],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "brushes",
+ "pack": "P16",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-swirly-drums",
+  "program": "Programs/Full_kit.sfz",
+  "stack": true,
+  "exclude": "wetter/",
+  "padMap": {
+   "36": 0,
+   "38": 1,
+   "42": 2,
+   "46": 3,
+   "40": 5,
+   "41": 6,
+   "45": 7,
+   "48": 8,
+   "49": 9,
+   "51": 10,
+   "66": 12,
+   "60": 15
+  },
+  "tune": 1200,
+  "tuneNote": "The SFZ tunes everything an octave down (global tune=-1200) and back up with tune_oncc at its default CC (63 of 127), which the pipeline does not read: +1200 plays the pads at their recorded pitch"
+ },
+ "core": {
+  "layers": 3,
+  "rr": 3,
+  "seconds": {
+   "0": 1.0,
+   "1": 0.9,
+   "2": 0.45,
+   "3": 1.4,
+   "4": 0.7,
+   "5": 0.6,
+   "6": 1.2,
+   "7": 1.1,
+   "8": 1.0,
+   "9": 2.4,
+   "10": 1.8,
+   "11": 0.7,
+   "12": 0.7,
+   "13": 0.5,
+   "14": 0.5,
+   "15": 0.9,
+   "default": 0.9
+  }
+ },
+ "padLabels": {
+  "0": {
+   "en": "Kick",
+   "ru": "Бочка"
+  },
+  "1": {
+   "en": "Snare",
+   "ru": "Малый"
+  },
+  "2": {
+   "en": "Closed hat",
+   "ru": "Закрытый хэт"
+  },
+  "3": {
+   "en": "Open hat",
+   "ru": "Открытый хэт"
+  },
+  "5": {
+   "en": "Snare edge",
+   "ru": "Край малого"
+  },
+  "6": {
+   "en": "Low tom",
+   "ru": "Низкий том"
+  },
+  "7": {
+   "en": "Mid tom",
+   "ru": "Средний том"
+  },
+  "8": {
+   "en": "High tom",
+   "ru": "Высокий том"
+  },
+  "9": {
+   "en": "Crash",
+   "ru": "Крэш"
+  },
+  "10": {
+   "en": "Ride",
+   "ru": "Райд"
+  },
+  "12": {
+   "en": "Cowbell",
+   "ru": "Ковбелл"
+  },
+  "15": {
+   "en": "Brush swirl",
+   "ru": "Щётка по кругу"
+  }
+ },
+ "chokeGroups": [
+  [
+   2,
+   3
+  ]
+ ],
+ "gmProgram": 40,
+ "autoTune": false
+}

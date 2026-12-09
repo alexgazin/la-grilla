@@ -1,0 +1,90 @@
+{
+ "id": "grand-steinway",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "hero",
+ "names": {
+  "en": "Concert grand",
+  "ru": "Концертный рояль"
+ },
+ "tags": {
+  "en": [
+   "piano",
+   "grand",
+   "steinway",
+   "acoustic",
+   "classical"
+  ],
+  "ru": [
+   "рояль",
+   "фортепиано",
+   "стейнвей",
+   "классика"
+  ]
+ },
+ "genres": [
+  "pop",
+  "jazz",
+  "rnb",
+  "acoustic"
+ ],
+ "gmProgram": 0,
+ "range": [
+  21,
+  107
+ ],
+ "comfortable": [
+  36,
+  96
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [
+  "sustain",
+  "release"
+ ],
+ "bendPolicy": "none",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.6
+ },
+ "fallback": "piano",
+ "pack": "P01",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Chordophones/Zithers/Grand Piano, Steinway B/NoSus",
+  "include": "\\.wav$",
+  "pattern": "_Close_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)"
+ },
+ "core": {
+  "step": 3,
+  "layers": 3,
+  "seconds": [
+   5.0,
+   2.2
+  ]
+ },
+ "full": {
+  "parse": [
+   {
+    "type": "folder",
+    "collection": "vcsl",
+    "root": "Chordophones/Zithers/Grand Piano, Steinway B/NoSus",
+    "include": "\\.wav$",
+    "pattern": "_Close_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)"
+   },
+   {
+    "type": "folder",
+    "collection": "vcsl",
+    "root": "Chordophones/Zithers/Grand Piano, Steinway B/Rel",
+    "include": "\\.wav$",
+    "pattern": "NoSusRel_Close_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
+    "release": "."
+   }
+  ]
+ }
+}

@@ -45,6 +45,8 @@ struct ProjectsView: View {
     }
     var body: some View {NavigationStack{ScrollView{VStack(alignment:.leading,spacing:22){
         HStack{VStack(alignment:.leading,spacing:7){Text("Your next idea\nstarts here.").font(StudioTypography.display);Text("A little studio. A world of possibilities.").font(.system(.caption)).foregroundStyle(Color.muted)};Spacer();Image(systemName:"square.grid.3x3").font(.system(size:42,weight:.ultraLight)).foregroundStyle(Color.mint)}.padding(.vertical,15)
+        // 60: "Whole song", a quiet card above New project (the lime stays on New project).
+        Button{session.openWholeSong()}label:{WholeSongEntryCard()}.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("project.whole-song")
         Button{session.sheet = .newProject}label:{Label("New project",systemImage:"plus")}.buttonStyle(StudioActionStyle()).accessibilityIdentifier("project.new")
         if !Luz.uiTesting || ProcessInfo.processInfo.arguments.contains("--daily"){DailyIdeaCard(session:session)}
         // 54: a remix link that a messenger did not make tappable is pasted here.
@@ -58,10 +60,14 @@ struct ProjectsView: View {
             Text("Paste a remix link someone sent you.").font(.caption).foregroundStyle(Color.muted)
         }
         Button{showImport=true}label:{Label("Import project",systemImage:"square.and.arrow.down").font(.system(.subheadline,weight:.medium)).frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).tint(.mint).accessibilityIdentifier("project.import")
+        // 61 · T: a song file becomes a new song made of its stems (design §1.1).
+        Button{session.presentEditor(.stems)}label:{Label{Text(verbatim:StemsCopy.text("From a song…"))}icon:{Image(systemName:"waveform.badge.plus")}.frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).tint(.mint).accessibilityIdentifier("project.from-song")
         Button{guard !openingExample else{return};openingExample=true;Task{_ = await session.openExample();openingExample=false}}label:{Label("Open an example",systemImage:"music.note.list").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).tint(.mint).accessibilityIdentifier("project.example")
         if openingExample{LoadingSkeleton(rows: 2, caption: "Opening example…")}
         Button{mergeImport=true;showImport=true}label:{Label("Merge a co-author's copy",systemImage:"arrow.triangle.merge").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("project.merge-copy")
         Text("Brings their edits of a shared .grillapack into the open project. One Undo reverts it.").font(.caption).foregroundStyle(Color.muted)
+        // 61 · J: the room nearby (design §2.1).
+        Button{session.sheet = .room}label:{Label(RoomCopy.text("Play together nearby"),systemImage:"person.2.wave.2").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).tint(.mint).accessibilityIdentifier("room.open")
         Text("Opens a separate copy. Your current project is saved first.").font(.caption).foregroundStyle(Color.muted)
         if session.projectChangeQAEnabled{Button{Task{await session.runProjectChangeQA()}}label:{Text(verbatim:"Run project change checks").frame(minHeight:44)}.accessibilityIdentifier("project.change-probe")}
         // 54: the same challenge for everyone this week, checked against the open song.
@@ -83,7 +89,7 @@ struct ProjectsView: View {
         if session.entries.isEmpty{LuzEmptyState(symbol:"music.note.list",title:"Start with chords or a beat.",action:("New project",{session.sheet = .newProject}))}
         if session.entries.count>1{Button{session.exportAllProjects()}label:{Label("Export all projects (.zip)",systemImage:"archivebox").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).disabled(session.exportInProgress).accessibilityIdentifier("project.export-all")}
         if !deleted.isEmpty{RecentlyDeletedList(items:deleted){id in Task{await session.restoreDeleted(id);deleted=await session.store.recentlyDeleted()}}}
-    }.animation(Luz.Motion.snap,value:query).padding(22)}.background(LuzAurora()).navigationTitle("La Grilla").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}
+    }.animation(Luz.Motion.snap,value:query).padding(22)}.background{LuzBackdrop()}.navigationTitle("La Grilla").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}
     .disabled(openingExample).interactiveDismissDisabled(openingExample)
     .task{await session.refreshLibrary();deleted=await session.store.recentlyDeleted();guard !Task.isCancelled else{return};await session.save()}
     .fileImporter(isPresented:$showImport,allowedContentTypes:[UTType(exportedAs:"com.alexgazin.grillapack",conformingTo:.zip),.zip,.midi],allowsMultipleSelection:false){result in
@@ -110,6 +116,18 @@ struct NewProjectView: View {
     var body: some View {
         NavigationStack {
             Form {
+                // 60: "Whole song": describe it, Claude builds it, you sing it (always a new project).
+                Section {
+                    Button { session.openWholeSong() } label: { WholeSongEntryCard() }
+                        .buttonStyle(.plain).disabled(creating)
+                        .accessibilityIdentifier("project.whole-song")
+                }
+                // 59: Claude first: describe the song in words, the composer writes it.
+                Section {
+                    Button { startWithClaude() } label: { NewProjectClaudeCard() }
+                        .buttonStyle(.plain).disabled(creating)
+                        .accessibilityIdentifier("project.claude")
+                }
                 Section("Starting point") {
                     Button { session.openTrackBuilder(name:name) } label: {
                         Label("Build a track",systemImage:"slider.horizontal.3")
@@ -118,7 +136,7 @@ struct NewProjectView: View {
                         templateButton(.empty,title:"Empty")
                         templateButton(.starter,title:"Starter groove")
                     }
-                    Text(LocalizedStringKey(template == .empty ? "Start empty, then add chords or record a beat.":"Editable chords, drums and root bass in your chosen key. A local starting point, not AI generation."))
+                    Text(LocalizedStringKey(template == .empty ? "Start empty, then add chords or record a beat.":"Editable chords, drums and root bass in your chosen key. A local starting point, not written by Claude."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 // 54: one tap makes a whole short song in the genre: beat, 808, chords, bass and melody.
@@ -128,10 +146,8 @@ struct NewProjectView: View {
                             ForEach(BeatPreset.Genre.allCases) { genre in
                                 Button { startQuickTrack(genre) } label: {
                                     VStack(spacing: 4) {
-                                        Image(systemName: genre.symbol).font(.title3.weight(.bold)).foregroundStyle(.white)
-                                            .frame(width: 56, height: 56)
-                                            .background(LinearGradient(colors: [Color(hue: genre.hues.1, saturation: 0.75, brightness: 0.85), Color(hue: genre.hues.0, saturation: 0.8, brightness: 0.45)],
-                                                                       startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+                                        // 58 · The genre's cover artwork (genre-<rawValue>), not a drawn gradient.
+                                        LuzArtTile(asset: "genre-" + genre.rawValue, symbol: genre.symbol, shape: Circle())
                                         Text(LocalizedStringKey(genre.title)).font(.caption2.weight(.semibold)).lineLimit(1).frame(width: 72)
                                     }
                                 }
@@ -149,10 +165,7 @@ struct NewProjectView: View {
                             ForEach(BeatPreset.Genre.allCases) { genre in
                                 Button { if heldCard { heldCard = false } else { startWithBeat(genre) } } label: {
                                     VStack(spacing: 4) {
-                                        Image(systemName: genre.symbol).font(.title3.weight(.bold)).foregroundStyle(.white)
-                                            .frame(width: 56, height: 56)
-                                            .background(LinearGradient(colors: [Color(hue: genre.hues.0, saturation: 0.7, brightness: 0.8), Color(hue: genre.hues.1, saturation: 0.8, brightness: 0.4)],
-                                                                       startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                        LuzArtTile(asset: "genre-" + genre.rawValue, symbol: genre.symbol, shape: RoundedRectangle(cornerRadius: 14, style: .continuous))
                                         Text(LocalizedStringKey(genre.title)).font(.caption2.weight(.semibold)).lineLimit(1).frame(width: 72)
                                     }
                                 }
@@ -210,6 +223,8 @@ struct NewProjectView: View {
         }
         .presentationDetents([.large])
         .interactiveDismissDisabled(creating)
+        // 64: the recorded kits the template and beat cards play decode now, so a held card starts on them.
+        .task { if RecordedKits.enabled { await session.warmInstruments(RecordedKits.previewKits.sorted(), seconds: 0) } }
     }
     private var nameIdeas: [String] {
         QuerySuggestions.projectNames(existing: session.entries.compactMap(\.summary).map(\.name), keyRoot: root, minor: minor, bpm: bpm,
@@ -221,6 +236,17 @@ struct NewProjectView: View {
         Task {
             let created = await session.createQuickTrack(genre, name: name, root: root, minor: minor)
             if created { session.sheet = nil }
+            else if session.sheet == .newProject { creationError = session.message ?? session.saveError; session.message = nil }
+            creating = false
+        }
+    }
+    /// 59 · A new empty song in the key and tempo below, then the Claude composer on it.
+    private func startWithClaude() {
+        guard !creating else { return }
+        creating = true; creationError = nil
+        Task {
+            let created = await session.create(name: name, bpm: bpm, root: root, minor: minor, bars: bars, template: .empty)
+            if created { session.openComposer() }
             else if session.sheet == .newProject { creationError = session.message ?? session.saveError; session.message = nil }
             creating = false
         }

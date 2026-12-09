@@ -1,0 +1,98 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "tex-ocean-drum",
+ "kind": "texture",
+ "tier": "percussion",
+ "file": "tex-ocean-drum.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 198144,
+ "bytes": 103057,
+ "sha256": "631193360c4880ec3d5479b26b13e56235a8ac147a96aa0b2010e59c2bd1d9e4",
+ "pcmSha256": "acb13eeabadf44c847bfd0f6804577376712d48ff3890527293243233931350c",
+ "flags": 3,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": 26.26,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   62
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -18.71,
+    "lufs": -33.0,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -27.7,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -17.09,
+    "lufs": -31.48,
+    "f0": 0.0,
+    "measuredCents": null,
+    "seam": -1.0,
+    "errorDB": -25.3,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   }
+  ],
+  "worstErrorDB": -25.3,
+  "medianSemitoneOffset": null,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 62,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 96000,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Membranophones/Other Membranophones/Ocean Drum/OceanDrum_Sus_2_Mid.wav",
+   "sourceSha256": "6642dbaeef3f4feb94765ecdbd3d0411c623b3a6b3078110201bddd722948d9d",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 64,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 100096,
+   "frames": 96000,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Membranophones/Other Membranophones/Ocean Drum/OceanDrum_Sus_3_Mid.wav",
+   "sourceSha256": "a9a6aba622103ab937dd7f813e56bc40b6734cafa89264daf21e0b3a72db255d",
+   "collection": "vcsl"
+  }
+ ]
+}

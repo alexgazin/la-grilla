@@ -1,0 +1,68 @@
+{
+ "id": "electric-muted",
+ "kind": "melodic",
+ "family": "guitar",
+ "tier": "standard",
+ "names": {
+  "en": "Muted electric guitar",
+  "ru": "Глушёная электрогитара"
+ },
+ "tags": {
+  "en": [
+   "guitar",
+   "electric",
+   "muted",
+   "staccato",
+   "palm mute",
+   "funk"
+  ],
+  "ru": [
+   "электрогитара",
+   "глушёная",
+   "стаккато",
+   "фанк"
+  ]
+ },
+ "genres": [
+  "funk",
+  "pop",
+  "rnb",
+  "reggaeton"
+ ],
+ "gmProgram": 28,
+ "range": [
+  40,
+  86
+ ],
+ "comfortable": [
+  40,
+  76
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.08
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P05",
+ "parse": {
+  "type": "sfz",
+  "collection": "karoryfer-black-and-green",
+  "program": "Programs/05-green_staccato.sfz"
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "rr": 1,
+  "seconds": [
+   0.7,
+   0.5
+  ]
+ }
+}

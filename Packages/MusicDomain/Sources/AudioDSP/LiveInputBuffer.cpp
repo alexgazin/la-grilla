@@ -1,3 +1,8 @@
+// Bit-identical arithmetic on every platform (Linux tests, macOS, iPhone): no fused multiply-add contraction,
+// which arm64 clang otherwise applies (audio_lanes and basic_pitch differed on Apple silicon).
+#if defined(__clang__)
+#pragma clang fp contract(off)
+#endif
 #include "include/GrillaInput.h"
 #include <algorithm>
 #include <atomic>
@@ -9,7 +14,7 @@ static_assert(std::atomic<uint64_t>::is_always_lock_free,"Input positions must b
 static_assert(std::atomic<float>::is_always_lock_free,"Input meters must be lock-free");
 struct LGInput {
     const double rate,ticksPerSecond;
-    const uint32_t capacity;
+    const uint32_t capacity,channels;
     std::atomic<uint64_t> start;
     const uint64_t maximumLimit;
     std::atomic<uint64_t> limit;
@@ -20,11 +25,18 @@ struct LGInput {
     std::atomic<uint32_t> overflow{0},invalid{0};
     std::atomic<bool> closed{false};
     std::atomic<float> peak{0};
-    LGInput(double r,uint32_t c,uint64_t s,double t,uint64_t l):rate(r),ticksPerSecond(t),capacity(c),start(s),maximumLimit(l),limit(l),samples(new float[c]){}
+    LGInput(double r,uint32_t c,uint32_t n,uint64_t s,double t,uint64_t l):rate(r),ticksPerSecond(t),capacity(c),channels(n),start(s),maximumLimit(l),limit(l),samples(new float[size_t(c)*n]){}
 };
+static LGInput *createInput(double rate,uint32_t channels,uint32_t capacity,uint64_t start,double ticks,uint64_t limit,double seconds){
+    if(!std::isfinite(rate)||rate<8000||rate>192000||(channels!=1&&channels!=2)||capacity<64||capacity>1048576||!std::isfinite(ticks)||ticks<=0||!limit||limit>uint64_t(rate*seconds))return nullptr;
+    try{return new LGInput(rate,capacity,channels,start,ticks,limit);}catch(...){return nullptr;}
+}
 extern "C" LGInput *lg_input_create(double rate,uint32_t capacity,uint64_t start,double ticks,uint64_t limit){
-    if(!std::isfinite(rate)||rate<8000||rate>192000||capacity<64||capacity>1048576||!std::isfinite(ticks)||ticks<=0||!limit||limit>uint64_t(rate*120.25))return nullptr;
-    try{return new LGInput(rate,capacity,start,ticks,limit);}catch(...){return nullptr;}
+    return createInput(rate,1,capacity,start,ticks,limit,120.25);
+}
+// 60 · Stereo rings (no downmix) and takes up to 600.25 s (GrillaInput.h).
+extern "C" LGInput *lg_input_create2(double rate,uint32_t channels,uint32_t capacity,uint64_t start,double ticks,uint64_t limit){
+    return createInput(rate,channels,capacity,start,ticks,limit,600.25);
 }
 extern "C" void lg_input_destroy(LGInput *input){delete input;}
 extern "C" int lg_input_arm_limit(LGInput *input,uint64_t start,uint64_t limit){
@@ -51,7 +63,17 @@ extern "C" uint32_t lg_input_push(LGInput *input,const void *channelPointers,uin
     const uint32_t requested=uint32_t(std::min(uint64_t(frames-skip),limit-total));
     const uint32_t count=uint32_t(std::min(uint64_t(requested),uint64_t(input->capacity)-(written-read)));
     float peak=0;
-    for(uint32_t index=0;index<count;++index){
+    if(input->channels==2){
+        for(uint32_t index=0;index<count;++index){
+            const uint32_t frame=index+skip;
+            for(uint32_t channel=0;channel<2;++channel){
+                const uint32_t source=std::min(channel,channelCount-1);
+                float value=interleaved?channels[0][frame*channelCount+source]:channels[source][frame];
+                if(!std::isfinite(value)){value=0;input->invalid.store(1,std::memory_order_relaxed);}
+                input->samples[((written+index)%input->capacity)*2+channel]=value;peak=std::max(peak,std::abs(value));
+            }
+        }
+    }else for(uint32_t index=0;index<count;++index){
         float sample=0;
         for(uint32_t channel=0;channel<channelCount;++channel){
             const float value=interleaved?channels[0][(index+skip)*channelCount+channel]:channels[channel][index+skip];
@@ -73,7 +95,8 @@ extern "C" uint32_t lg_input_pop(LGInput *input,float *output,uint32_t capacity)
     if(!input||!output||!capacity)return 0;
     const uint64_t read=input->read.load(std::memory_order_relaxed),written=input->written.load(std::memory_order_acquire);
     const uint32_t count=uint32_t(std::min(uint64_t(capacity),written-read));
-    for(uint32_t index=0;index<count;++index)output[index]=input->samples[(read+index)%input->capacity];
+    if(input->channels==2){for(uint32_t index=0;index<count;++index){const size_t at=size_t((read+index)%input->capacity)*2;output[2*index]=input->samples[at];output[2*index+1]=input->samples[at+1];}}
+    else for(uint32_t index=0;index<count;++index)output[index]=input->samples[(read+index)%input->capacity];
     input->read.store(read+count,std::memory_order_release);return count;
 }
 extern "C" void lg_input_close(LGInput *input){if(input)input->closed.store(true,std::memory_order_release);}

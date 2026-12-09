@@ -9,13 +9,17 @@ final class DrumLayersUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let button = app.buttons[identifier]
         for _ in 0..<12 where !(button.exists && button.isHittable) { app.swipeUp() }
+        // 58-LG: the list runs on to the bottom edge; a row in the home-indicator strip takes no tap.
+        app.reach(button, in: app.sheetBand())
         XCTAssertTrue(button.isHittable, identifier)
         return button
     }
 
+    /// 58-LG: Jam scrolls on under the floating console (solid over Jam). XCTest calls a layer row
+    /// under it hittable and its tap lands on the console (the Mixer tab, the transport), so the row
+    /// is dragged up into the band between the header and the console first, in the pads' margin.
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 { if element.exists && element.isHittable { return }; app.scrollViews.firstMatch.swipeUp() }
-        XCTAssertTrue(element.isHittable)
+        XCTAssertTrue(app.reach(element, in: app.studioBand(), x: 8), "Clear of the floating header and console")
     }
 
     @MainActor func testMuteSoloAndClearALayerWithOneUndo() {

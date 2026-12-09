@@ -1,0 +1,333 @@
+{
+  "build": 61,
+  "purpose": "Build 61 artwork: stems, karaoke and practice, room nearby, plugins, mastering 2.0, What's New 61. No graphics drawn in code.",
+  "model": "GPT Image 2.6 Sunburst",
+  "capabilityId": "gpt-image-2-6-sunburst:text2image",
+  "quality": "high",
+  "created": "2026-12-02",
+  "style": "matte graphite #0E0F12, warm-ivory hairlines, one lime #D8F780 accent, no text",
+  "generations": [
+    {
+      "asset": "stems-hero",
+      "historyId": "kEhwcYnLEBQGXxjwc3Tf",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215413081_7e31f2fa.png"
+    },
+    {
+      "asset": "stems-separating",
+      "historyId": "sXPqzkqgF1ON4p9A3eto",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215422003_151f0179.png"
+    },
+    {
+      "asset": "empty-stems",
+      "historyId": "8UIm7A42CvkRubsqwS1s",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215413813_7b24d31b.png"
+    },
+    {
+      "asset": "pack-stems-model",
+      "historyId": "kMu5uGFGKCfk2Vxcj03E",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215422643_e100dc49.png"
+    },
+    {
+      "asset": "stem-vocals",
+      "historyId": "HzEpFNQuTsOAKRLq7bJG",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215540026_0a8f2a11.png"
+    },
+    {
+      "asset": "stem-drums",
+      "historyId": "IbkZWTuSLf85Tx3y9pDO",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215427751_9692c80c.png"
+    },
+    {
+      "asset": "stem-bass",
+      "historyId": "m3IQBOaykiXGFGx1vRce",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215432034_eb5eebb2.png"
+    },
+    {
+      "asset": "stem-other",
+      "historyId": "wbbhWH4GkZpf2JJ7axaZ",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215550304_a8ae91e6.png"
+    },
+    {
+      "asset": "karaoke-hero",
+      "historyId": "rWYPdNZaeK84h3osm17q",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215541525_61edc944.png"
+    },
+    {
+      "asset": "practice-hero",
+      "historyId": "AskFkhY2dPrARQ2NWHPI",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215544762_6ea1a240.png"
+    },
+    {
+      "asset": "room-hero",
+      "historyId": "x9kN9qgKwPhQHq1JEm83",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215547395_3192b965.png"
+    },
+    {
+      "asset": "room-local-network",
+      "historyId": "S2YfT52KMXRuqYa10xrb",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215541953_084a0968.png"
+    },
+    {
+      "asset": "empty-room",
+      "historyId": "iMjWGUHPi6KHZMnnZzr7",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215546697_409400a7.png"
+    },
+    {
+      "asset": "room-merge",
+      "historyId": "FYdn9DrwfU9XExTwt0hX",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215544401_f85a8c60.png"
+    },
+    {
+      "asset": "family-plugins",
+      "historyId": "qWGe3xe8OAKmpcM99q8T",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215765962_3099276b.png"
+    },
+    {
+      "asset": "empty-plugins",
+      "historyId": "Dl4be3vHJs8NjeEl1FPp",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215757837_6e83d97f.png"
+    },
+    {
+      "asset": "master-hero",
+      "historyId": "q8lY2rjV34LJ7KAn8rL3",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215761464_67d4dae1.png"
+    },
+    {
+      "asset": "master-streaming",
+      "historyId": "sLdGcZQaVSYxIqFKDkgx",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215766267_030dec05.png"
+    },
+    {
+      "asset": "master-apple-music",
+      "historyId": "wDgZmh70QdO3K2x8xOUy",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215771074_d85d76e5.png"
+    },
+    {
+      "asset": "master-club",
+      "historyId": "Kiz3JyeVyuLbEFO4a2tA",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215774946_86933586.png"
+    },
+    {
+      "asset": "master-podcast",
+      "historyId": "A0j6ni4265Q1BNm1MD1V",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215771630_bc42c4fe.png"
+    },
+    {
+      "asset": "whatsnew-61",
+      "historyId": "OTfvJvwi5MhRUBwqirc6",
+      "source": {
+        "width": 1536,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 960,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796215770611_ef2a4ad5.png"
+    },
+    {
+      "asset": "onboard-any-song",
+      "historyId": "t33QorNkWK8JWHGRtdZC",
+      "source": {
+        "width": 1024,
+        "height": 1024
+      },
+      "shipped": {
+        "width": 640,
+        "height": 640,
+        "format": "jpeg"
+      },
+      "url": "https://cdn.openart.ai/openart-ai/production/2026-12/create-image/nLyAgzcELnIVGocBaHJz/gpt-image-2-6-sunburst-1_1796216003297_a74c0ff6.png"
+    }
+  ]
+}

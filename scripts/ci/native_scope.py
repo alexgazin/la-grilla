@@ -4,9 +4,13 @@ from pathlib import Path
 import re
 
 OPT_IN_DIAGNOSTICS = {"AudioRuntimeContinuityTests/testDiagnosticOnlyFreshInputLifecycleControls"}
+# 61 · The iPad layout (BUILD61_DESIGN §4.10): these classes run on the iPad simulators of the `ipad` job in
+# ios.yml, which requires each of their tests to pass there. The iPhone run leaves them out of its inventory.
+IPAD_ONLY_CLASSES = {"Build61iPadUITests"}
 
 
-def functional_inventory(directory):
+def _declared_tests(directory):
+    """Every Class/testMethod declared by an XCTestCase class in the directory."""
     tests = set()
     for path in sorted(Path(directory).glob("*.swift")):
         # UI test declarations are standard XCTestCase classes. Strip comments
@@ -19,9 +23,22 @@ def functional_inventory(directory):
                 continue  # Capture-only methods are separate from functional acceptance.
             body = source[declaration.end():classes[index + 1].start() if index + 1 < len(classes) else len(source)]
             tests.update(name + "/" + method for method in re.findall(r"\bfunc\s+(test\w+)\s*\(", body))
+    return tests
+
+
+def functional_inventory(directory):
+    tests = {test for test in _declared_tests(directory) if test.split("/", 1)[0] not in IPAD_ONLY_CLASSES}
     tests -= OPT_IN_DIAGNOSTICS
     if not tests:
         raise ValueError("No functional XCTest inventory found in the selected source.")
+    return sorted(tests)
+
+
+def ipad_inventory(directory):
+    """The tests the `ipad` job requires on the iPad simulators."""
+    tests = {test for test in _declared_tests(directory) if test.split("/", 1)[0] in IPAD_ONLY_CLASSES}
+    if not tests:
+        raise ValueError("No iPad XCTest inventory found in the selected source.")
     return sorted(tests)
 
 
@@ -52,3 +69,12 @@ def validate_scope_receipt(document, repo, sha, run_id, run_attempt, expected_te
     outcomes = document.get("requiredTestOutcomes")
     require(isinstance(outcomes, dict) and all(outcomes.get(identifier) == "passed" for identifier in expected), "A required functional test did not actually pass; zero-test and skipped success are not acceptance.")
     return {"scope": document["scope"], "scopeStatus": document["scopeStatus"], "functionalTestCount": len(expected)}
+
+
+if __name__ == "__main__":
+    import sys
+    # `native_scope.py --ipad-inventory UITests` prints the iPad job's required tests, one per line.
+    if len(sys.argv) == 3 and sys.argv[1] == "--ipad-inventory":
+        print("\n".join(ipad_inventory(sys.argv[2])))
+    else:
+        raise SystemExit("usage: native_scope.py --ipad-inventory <UITests directory>")

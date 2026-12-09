@@ -36,11 +36,12 @@ struct TrashView: View {
         case .take: String(format: NSLocalizedString("Take %@", comment: "Recently deleted"), locale: Locale.current, item.name)
         case .clip: String(format: NSLocalizedString("Clip on %@ · bar %lld", comment: "Recently deleted"), locale: Locale.current,
                            item.name, (item.clip?.start ?? 0) / barTicks + 1)
+        case .audioTrack: VocalCopy.format("Audio track %@", item.name)
         }
     }
 
     private func symbol(_ item: DeletedItem) -> String {
-        switch item.kind { case .track: "music.note.list"; case .take: "record.circle"; case .clip: "rectangle.portrait" }
+        switch item.kind { case .track: "music.note.list"; case .take: "record.circle"; case .clip: "rectangle.portrait"; case .audioTrack: "waveform" }
     }
 
     private func row(_ item: DeletedItem, index: Int) -> some View {

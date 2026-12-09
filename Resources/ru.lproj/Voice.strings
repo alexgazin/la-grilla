@@ -1,0 +1,198 @@
+/* 60 · Голос 2.0: «нажми и говори», «без рук», напетая идея, голос-подсказка, вокодер и Настройки › Голос
+   (BUILD60_DESIGN §21). Таблица группы G.
+   Ключи — английский текст, как в Localizable.strings (в 60 заморожен). Размеры, цены, числа и имена — %@:
+   их форматирует приложение. Слова, по которым парсеры узнают команды, живут в коде, а не здесь. */
+
+/* §21.1 Нажми и говори */
+"Speak" = "Сказать";
+"Stop" = "Стоп";
+"Hold and speak, or double-tap" = "Удерживайте и говорите или коснитесь дважды";
+"listening" = "слушаю";
+"not listening" = "не слушаю";
+"Say, for example: “make the chorus fuller and add strings”" = "Скажите, например: «сделай припев плотнее и добавь струнные»";
+"Listening… say an action, for example “tempo ninety”" = "Слушаю… скажите действие, например «темп девяносто»";
+"Say a chord: “D minor seven”, “make it major”, “add the ninth”, “bass E”" = "Скажите аккорд: «ре минор септ», «сделай мажор», «добавь девятую», «бас ми»";
+"Audio stays on this iPhone" = "Звук остаётся на этом iPhone";
+"Listening" = "Слушаю";
+"Listening · %@" = "Слушаю · %@";
+"The song is quieter while I listen" = "Песня тише, пока я слушаю";
+"30 seconds: I stopped. Say the rest again." = "30 секунд — я остановился. Скажите остальное ещё раз.";
+"On this iPhone: %@" = "На iPhone: %@";
+"I'll send it to Claude as text · about %@" = "Отправлю Claude текстом · около %@";
+"Heard “%@” · %@" = "Услышал «%@» · %@";
+"Got it: %@" = "Понял: %@";
+"Undo" = "Отменить";
+"Turn off" = "Выключить";
+
+/* §21.1.4 Состояния */
+"The speech model is downloading · %@: you can type meanwhile" = "Модель речи скачивается · %@ — пока можно печатать";
+"Working it out…" = "Разбираю…";
+"I need the microphone to hear you. You can type anyway." = "Нужен доступ к микрофону, чтобы слышать вас. Печатать можно и так.";
+"Open Settings" = "Открыть Настройки";
+"I didn't hear anything. Speak closer to the iPhone." = "Ничего не услышал. Говорите ближе к iPhone.";
+"Too noisy: the song or the room gets in the way. Put on headphones or speak up." = "Шумно: песня или комната мешают. Наденьте наушники или говорите громче.";
+"I didn't get “%@”. Try “tempo 90”, “louder drums”, “undo”." = "Не понял «%@». Попробуйте: «темп 90», «громче барабаны», «отмени».";
+"I didn't find a chord in “%@”. Say, for example: “A minor”." = "Не узнал аккорд в «%@». Скажите, например: «ля минор».";
+"The speech model is damaged. Download again · %@" = "Модель речи повреждена. Скачать заново · %@";
+"The model downloads once you're back online" = "Модель скачается, когда появится интернет";
+
+/* §21.1.5 Первая загрузка */
+"Speech recognition on this iPhone" = "Распознавание речи на этом iPhone";
+"Speech is recognised on the phone and the audio goes nowhere. Download the model once." = "Речь распознаётся на телефоне, звук никуда не уходит. Модель нужно скачать один раз.";
+"Fast" = "Быстрая";
+"Accurate" = "Точная";
+"Download %@ · uses %@" = "Скачать %@ · займёт %@";
+"Commands and short phrases" = "Команды и короткие фразы";
+"Long requests and noisy rooms" = "Длинные просьбы и шумные комнаты";
+"Download · %@" = "Скачать · %@";
+"Not now" = "Не сейчас";
+"The model is ready: go ahead" = "Модель готова — говорите";
+"Speech model" = "Модель речи";
+"Speech model · %@" = "Модель речи · %@";
+
+/* §21.2 Без рук */
+"Hands-free" = "Без рук";
+"paused: no headphones" = "пауза: нет наушников";
+"hearing speech" = "слышу речь";
+"Didn't catch that; say it again?" = "Не расслышал — повторите?";
+"Hands-free listens only with headphones; otherwise the mic hears the song. For now, press and speak." = "Без рук слушает только в наушниках, иначе микрофон слышит песню. Сейчас — «нажми и говори».";
+"Hands-free: “stop”, “again”, “record”, “tempo 90”, “louder drums”, “undo”. To turn it off, say “stop listening”." = "Без рук: «стоп», «ещё раз», «запиши», «темп 90», «громче барабаны», «отмени». Выключить — «хватит слушать».";
+"All commands" = "Все команды";
+"The word “stop” was cut from the take" = "Слово «стоп» вырезано из дубля";
+"stopped" = "стоп";
+"playing" = "играю";
+"from the top" = "сначала";
+"recording" = "запись";
+"tempo %@" = "темп %@";
+"%1$@ %2$@ dB" = "%1$@ %2$@ дБ";
+"undone" = "отменено";
+"redone" = "возвращено";
+"hands-free off" = "без рук выключено";
+"drums" = "барабаны";
+"bass" = "бас";
+"chords" = "аккорды";
+"melody" = "мелодия";
+"voice" = "голос";
+
+/* §21.6 Что я понимаю */
+"“stop”" = "«стоп», «стой»";
+"Stops playing or recording" = "Останавливает игру или запись";
+"“play”" = "«играй»";
+"Plays from the playhead" = "Играет с плейхеда";
+"“again”, “from the top”" = "«ещё раз», «сначала»";
+"Back to the start of the part or loop, and plays" = "К началу части или петли и играет";
+"“record”" = "«запиши»";
+"Records on the selected track from the next bar" = "Запись на выбранную дорожку со следующего такта";
+"“tempo 90”" = "«темп 90»";
+"The song's tempo, one Undo" = "Темп песни, одна отмена";
+"“louder drums”, “softer bass”" = "«громче барабаны», «тише бас»";
+"±3 dB on a part: drums, bass, chords, melody, voice" = "±3 дБ на роль: барабаны, бас, аккорды, мелодия, голос";
+"“undo”, “redo”" = "«отмени», «верни»";
+"Undo and redo" = "Отмена и повтор";
+"“stop listening”" = "«хватит слушать»";
+"Turns hands-free off" = "Выключает «без рук»";
+"While a vocal records, only “stop” and “again” work: the other words belong to the take." = "Пока пишется голос, слышны только «стоп» и «ещё раз»: остальные слова — часть дубля.";
+
+/* §21.3 Напой идею */
+"Your melody" = "Своя мелодия";
+"Hum a melody and the song grows around it, note for note." = "Напойте мелодию — песня вырастет вокруг неё, нота в ноту.";
+"Hum it · up to 60 s" = "Напеть · до 60 с";
+"Use in the song" = "Взять в песню";
+"%1$@ notes · %2$@ · ≈ %3$@ BPM" = "Нот: %1$@ · %2$@ · ≈ %3$@ BPM";
+"This is: %@" = "Это: %@";
+"Chorus" = "Припев";
+"Verse" = "Куплет";
+"Claude decides" = "Решит Claude";
+"Note for note" = "Нота в ноту";
+"Claude may adjust the rhythm and a few notes" = "Claude может поправить ритм и пару нот";
+"Play" = "Послушать";
+"Hum again" = "Перепеть";
+"Remove" = "Убрать";
+"Claude gets the melody's notes, not your voice recording." = "Claude получит ноты мелодии, не запись голоса.";
+"yours" = "ваша";
+"%@ notes, unchanged" = "Нот: %@ — без изменений";
+"Claude moved %@ notes; I put them back as you sang." = "Claude сдвинул ноты (%@) — вернул как вы спели.";
+"A whole song from this melody ›" = "Песня целиком из этой мелодии ›";
+"The melody is shorter than two bars; the song will repeat it." = "Мелодия короче двух тактов — песня повторит её.";
+"60 seconds: enough for a chorus and a verse." = "60 секунд — хватит для припева и куплета.";
+"Sing an idea" = "Напеть идею";
+"Record" = "Запись";
+"Tempo" = "Темп";
+"Key" = "Тональность";
+"Part" = "Часть";
+
+/* §21.4 Голос-подсказка */
+"The guide voice sings the words" = "Голос-подсказка поёт слова";
+"Hear the chorus" = "Послушать припев";
+"Our own synth on the iPhone: not AI, not anyone's voice. It's a guide for learning the melody, not a release vocal." = "Свой синтез на iPhone — не ИИ и не чей-то голос. Это подсказка, чтобы выучить мелодию, а не вокал для релиза.";
+"The guide can't sing this language yet; it sings “oo”." = "Этот язык подсказка пока не поёт — звучит «у».";
+"The guide is muted where your voice is" = "Подсказка выключена там, где есть ваш голос";
+"The guide voice plays in the export." = "Голос-подсказка звучит в экспорте.";
+"Without the guide" = "Без подсказки";
+"No lyrics, so the “oo” choir sings." = "Нет текста — поёт хор «у».";
+"Getting the guide voice ready…" = "Готовлю голос-подсказку…";
+"The guide couldn't sing the words; the “oo” choir plays." = "Подсказка не спела слова — звучит хор «у».";
+"Guide · soft" = "Подсказка · мягко";
+"Guide · bright" = "Подсказка · ярко";
+
+/* §21.5 Вокодер и токбокс */
+"Vocoder" = "Вокодер";
+"Your voice plays the song's chords" = "Голос играет аккорды песни";
+"Talkbox" = "Токбокс";
+"A synth that speaks your words" = "Синт, который говорит вашими словами";
+"Carrier: %1$@ · %2$@" = "Несущая: %1$@ · %2$@";
+"the song's chords" = "аккорды песни";
+"the melody" = "мелодия";
+"one note" = "одна нота";
+"Warm pad" = "Тёплый пэд";
+"Saw" = "Пила";
+"Pulse" = "Импульс";
+"Supersaw" = "Суперпила";
+"Mix" = "Смесь";
+"Brightness" = "Яркость";
+"Glide" = "Плавность";
+"No chords in these bars, so the carrier holds %@." = "В этих тактах нет аккордов — несущая держит тонику %@.";
+"Processing · Vocoder" = "Обработка · Вокодер";
+"Processing · Talkbox" = "Обработка · Токбокс";
+"On" = "Вкл.";
+"Off" = "Выкл.";
+"Live, like live tune: wired headphones only." = "Вживую — как тюнинг вживую: только в проводных наушниках.";
+
+/* §21.6 Настройки › Голос */
+"Voice" = "Голос";
+"Speech recognition" = "Распознавание речи";
+"Fast model · %@ on iPhone" = "Быстрая модель · %@ на iPhone";
+"Accurate model · %@ on iPhone" = "Точная модель · %@ на iPhone";
+"Model" = "Модель";
+"Language" = "Язык";
+"Auto" = "Авто";
+"Russian" = "Русский";
+"English" = "English";
+"I listen only with headphones, while the song plays or records and for 30 seconds after. Short commands, no wake word. Uses battery while listening." = "Слушаю только в наушниках, пока песня играет или пишется, и 30 секунд после. Короткие команды, без кодового слова. Расходует батарею, пока слушает.";
+"What I understand" = "Что я понимаю";
+"Privacy" = "Приватность";
+"Audio stays on this iPhone: speech is recognised on the phone and forgotten right away. Claude gets only text, and only when you ask Claude." = "Звук остаётся на этом iPhone: речь распознаётся на телефоне и сразу забывается. Claude получает только текст — и только когда вы просите Claude.";
+"Speech is recognised on the iPhone by an open model, Whisper (MIT); the audio never leaves the phone; the model composes nothing." = "Речь распознаётся на iPhone открытой моделью Whisper (MIT); звук не покидает телефон; модель ничего не сочиняет.";
+"Remove the model" = "Удалить модель";
+"Remove the speech model? Frees %@. You can still type." = "Удалить модель речи? Освободится %@. Печатать можно и без неё.";
+"Download" = "Скачать";
+"Downloading · %@" = "Скачивается · %@";
+"Retry" = "Повторить";
+"Repair" = "Починить";
+"Ready" = "Готово";
+"Cancel" = "Отмена";
+"Wake word (noisy places)" = "Слово-ключ (для шумных мест)";
+"Say your word three times, the way you will say it." = "Скажите своё слово три раза — так, как будете говорить.";
+"%1$@ of %2$@" = "%1$@ из %2$@";
+
+/* 60 integration: the speech gate decision (BUILD60 §3) and wired-only hands-free */
+"paused: Bluetooth" = "пауза: Bluetooth";
+"Hands-free needs wired headphones: over Bluetooth the iPhone may switch them to call mode and the song sounds worse. For now, press and speak." = "«Без рук» работает с проводными наушниками: по Bluetooth iPhone может перевести их в режим звонка, и песня зазвучит хуже. Сейчас — «нажми и говори».";
+"Recommended for Russian dictation" = "Лучше для русской диктовки";
+"Check the words: Russian dictation is still learning" = "Проверьте слова: русская диктовка ещё учится";
+"%@: the chords now follow your melody (chosen on this iPhone)." = "%@: аккорды подобраны под вашу мелодию на этом iPhone.";
+
+/* 60-G2: the speech gate, second round ("Maximum" for Russian dictation on 6 GB iPhones) */
+"Maximum" = "Максимальная";
+"Best Russian dictation · slower · iPhones with 6 GB" = "Лучшая русская диктовка · медленнее · iPhone с 6 ГБ";
+"Maximum model · %@ on iPhone" = "Максимальная модель · %@ на iPhone";

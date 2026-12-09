@@ -85,6 +85,12 @@ public enum SongEditor {
         let role = project.tracks[index].role
         guard role != .bass else { throw SongEditError.notApplicable }
         let requested = op.bars.lowerBound * barTicks..<op.bars.upperBound * barTicks
+        if op.kind.isMood {
+            // 57: darker, brighter or more tension on the chords of these bars.
+            let mood: MoodHarmony.Mood = op.kind == .darker ? .darker : op.kind == .brighter ? .brighter : .tension
+            try MoodHarmony.apply(mood, bars: op.bars, in: &project)
+            return
+        }
         let range = isolationRange(project, track: index, requested: requested)
         if op.kind == .duplicateSection {
             // I32: a copy of the named occurrence right after it, optionally resized.
@@ -142,7 +148,9 @@ public enum SongEditor {
             let window = (barEnd - length)..<barEnd
             pattern.drums.removeAll { window.contains($0.tick) && $0.tick != window.lowerBound }
             pattern.drums.removeAll { $0.tick == window.lowerBound && $0.pad != 0 }
-            pattern.drums.append(contentsOf: fillHits(window))
+            // 64: on a recorded kit the run plays the pads the kit has (`RecordedKits.fit`).
+            let hits = fillHits(window)
+            pattern.drums.append(contentsOf: RecordedKits.enabled ? RecordedKits.fit(hits, to: project.tracks[index]) : hits)
         case .denser:
             for window in windows {
                 if role == .drums { densify(&pattern.drums, window: window, pads: pads) }
@@ -247,7 +255,7 @@ public enum SongEditor {
                 pattern.notes?.removeAll { window.contains($0.tick) }
                 pattern.notes?.append(contentsOf: line.filter { window.contains($0.tick) }.map { n in var x = n; x.duration = min(x.duration, window.upperBound - x.tick); return x })
             }
-        case .arpeggiate, .hook, .reharmonize, .duplicateSection:
+        case .arpeggiate, .hook, .reharmonize, .duplicateSection, .darker, .brighter, .tension:
             break
         }
         pattern.drums.sort { ($0.tick, $0.pad) < ($1.tick, $1.pad) }
@@ -434,7 +442,15 @@ public enum SongEditor {
     // MARK: Safety
 
     /// Every track that no operation targets must compile to the same notes.
-    static func verifyUntouched(before: Project, after: Project, plan: SongEditPlan) throws {
+    static func verifyUntouched(before: Project, after edited: Project, plan: SongEditPlan) throws {
+        var after = edited
+        // 57: "more tension" adds a riser at a part's end; that transition is the edit itself,
+        // so the rest of the song is compared without it.
+        if plan.operations.contains(where: { $0.kind == .tension }) {
+            for index in after.sections.indices {
+                if let original = before.sections.first(where: { $0.id == after.sections[index].id }) { after.sections[index].transition = original.transition }
+            }
+        }
         if let copy = plan.operations.first(where: { $0.kind == .duplicateSection }), let section = before.sections.first(where: { $0.id == copy.sectionID }) {
             // Structural edit: everything up to the copy plays exactly as before.
             let end = section.start + section.length

@@ -1,0 +1,88 @@
+{
+ "id": "upright-piano",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "standard",
+ "names": {
+  "en": "Upright piano",
+  "ru": "Пианино"
+ },
+ "tags": {
+  "en": [
+   "piano",
+   "upright",
+   "home",
+   "warm"
+  ],
+  "ru": [
+   "пианино",
+   "фортепиано",
+   "домашнее"
+  ]
+ },
+ "genres": [
+  "pop",
+  "lofi",
+  "acoustic",
+  "jazz"
+ ],
+ "gmProgram": 0,
+ "range": [
+  21,
+  108
+ ],
+ "comfortable": [
+  36,
+  96
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.5
+ },
+ "fallback": "piano",
+ "pack": "P02",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Chordophones/Zithers/Upright Piano, Knight/Sustains",
+  "include": "\\.wav$",
+  "pattern": "Player_vl(?P<layer>\\d)_rr(?P<rr>\\d)_(?P<note>[A-G]#?-?\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": [
+   3.0,
+   1.5
+  ]
+ },
+ "full": {
+  "parse": [
+   {
+    "type": "folder",
+    "collection": "vcsl",
+    "root": "Chordophones/Zithers/Upright Piano, Knight/Sustains",
+    "include": "\\.wav$",
+    "pattern": "Player_vl(?P<layer>\\d)_rr(?P<rr>\\d)_(?P<note>[A-G]#?-?\\d)",
+    "octaveOffset": 1
+   },
+   {
+    "type": "folder",
+    "collection": "vcsl",
+    "root": "Chordophones/Zithers/Upright Piano, Knight/Releases",
+    "include": "\\.wav$",
+    "pattern": "Player_rel_rr(?P<rr>\\d)_(?P<note>[A-G]#?-?\\d)",
+    "octaveOffset": 1,
+    "release": "."
+   }
+  ]
+ }
+}

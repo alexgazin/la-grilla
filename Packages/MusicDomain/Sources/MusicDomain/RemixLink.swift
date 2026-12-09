@@ -41,10 +41,22 @@ public enum RemixLink {
 
     /// The shareable link, or `.tooLong` when the song needs the file.
     public static func link(_ project: Project, author: String?) throws -> URL {
+        try share(project, author: author).url
+    }
+
+    /// 59 · The shareable link and whether the notes' bends and vibrato had to be left out to keep it
+    /// under `maximumLength` (the app says so; the project file keeps them). `.tooLong` when even
+    /// the plain song needs the file.
+    public static func share(_ project: Project, author: String?) throws -> (url: URL, droppedExpression: Bool) {
         guard allowsRemix(project.license) else { throw Failure.notAllowed }
-        let text = scheme + "://remix#" + (try payload(project, author: author))
-        guard text.count <= maximumLength, let url = URL(string: text) else { throw Failure.tooLong }
-        return url
+        if let url = url(for: try payload(project, author: author)) { return (url, false) }
+        if Song.hasExpression(project), let url = url(for: try payload(project, author: author, expression: false)) { return (url, true) }
+        throw Failure.tooLong
+    }
+
+    static func url(for payload: String) -> URL? {
+        let text = scheme + "://remix#" + payload
+        return text.count <= maximumLength ? URL(string: text) : nil
     }
 
     /// The packed song from a remix link; nil for other links.
@@ -65,19 +77,27 @@ public enum RemixLink {
 
     // MARK: Packing
 
-    public static func payload(_ project: Project, author: String?) throws -> String {
-        let song = Song(project, author: author)
+    /// `expression` false leaves the notes' bends and vibrato out (59). A song without them packs
+    /// exactly as before (version 1); with them the note rows grow and the link is version 2, which
+    /// older builds answer with "needs a newer La Grilla".
+    public static func payload(_ project: Project, author: String?, expression: Bool = true) throws -> String {
+        let song = Song(project, author: author, expression: expression)
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let json = try encoder.encode(song)
-        return Base64URL.encode([version] + LZW.encode(Array(json)))
+        return Base64URL.encode([song.carriesExpression ? expressionVersion : version] + LZW.encode(Array(json)))
     }
+
+    /// 59: links whose note rows carry bends and vibrato.
+    static let expressionVersion: UInt8 = 2
 
     /// A new project (new identity) with the song's music and its credit.
     public static func project(from payload: String) throws -> Project {
         guard let bytes = Base64URL.decode(payload), let first = bytes.first else { throw Failure.damaged }
-        guard first <= version else { throw Failure.newerVersion }
-        guard first == version, let json = LZW.decode(Array(bytes.dropFirst())),
+        guard first <= expressionVersion else { throw Failure.newerVersion }
+        guard first == version || first == expressionVersion, let json = LZW.decode(Array(bytes.dropFirst())),
               let song = try? JSONDecoder().decode(Song.self, from: Data(json)) else { throw Failure.damaged }
+        // A version-1 link never has longer note rows.
+        guard first == expressionVersion || !song.carriesExpression else { throw Failure.damaged }
         return try song.project()
     }
 
@@ -106,32 +126,48 @@ public enum RemixLink {
         var mk: [MK]?                 // markers
         var eq: StudioEQ?             // master EQ
         var fx: MasterFX?             // master effects
+        var fe: FeelLevel?            // 58: song feel (parts carry theirs in their backing)
+        var sm: StudioMix?            // 58: studio mix
+        var sc: PitchSet?             // 57: scale or handpan tuning
 
-        struct S: Codable, Equatable { var n: String; var s: Int; var l: Int; var c: Int? }
+        struct S: Codable, Equatable { var n: String; var s: Int; var l: Int; var c: Int?; var b: SectionBacking?; var tr: SectionTransition? }
         struct MK: Codable, Equatable { var t: Int; var x: String }
         struct T: Codable, Equatable {
             var r: TrackRole; var n: String?; var g: Double; var p: Double; var m: Bool?
             var c: [C]; var y: SynthPatch?; var q: StudioEQ?; var d: TrackDynamics?; var o: Int?; var gl: Double?; var mp: [Int]?
+            var ss: String?           // 58: studio sound id (the recording itself is in the app); 59: a recorded kit too
+            var ko: [Int]?            // 59: pads that keep their own sample over the kit (`studioKitOwnPads`)
         }
         struct C: Codable, Equatable { var p: Int; var s: Int; var l: Int; var o: Int?; var m: Bool?; var c: Int? }
         struct H: Codable, Equatable { var t: Int; var d: Int; var c: Chord; var v: Int? }
-        /// Drums: [Δtick, pad, velocity] plus [probability, ratchet] when set; notes: [Δtick, duration, pitch, velocity].
+        /// Drums: [Δtick, pad, velocity] plus [probability, ratchet] when set; notes: [Δtick, duration, pitch, velocity],
+        /// 59: plus the note's expression when it has one (`NoteRow`).
         struct P: Codable, Equatable { var l: Int; var h: [H]?; var d: [[Int]]?; var x: [[Int]]? }
 
-        init(_ project: Project, author: String?) {
+        /// True when a note row is longer than four numbers (version 2).
+        var carriesExpression: Bool { p.contains { ($0.x ?? []).contains { $0.count > 4 } } }
+
+        /// True when a note of the song has bends or vibrato to carry.
+        static func hasExpression(_ project: Project) -> Bool {
+            project.patterns.contains { ($0.notes ?? []).contains { $0.expression.map { !$0.isEmpty } ?? false } }
+        }
+
+        init(_ project: Project, author: String?, expression: Bool = true) {
             n = String(project.name.prefix(120)); a = author.map { String($0.prefix(60)) }; l = project.license
             b = project.bpm; k = project.keyRoot; m = project.minor; g = project.master
             bo = project.bassOctave == 0 ? nil : project.bassOctave; bg = project.bassGate == 0.9 ? nil : project.bassGate
-            s = project.sections.map { S(n: $0.name, s: $0.start, l: $0.length, c: $0.color) }
+            s = project.sections.map { S(n: $0.name, s: $0.start, l: $0.length, c: $0.color, b: $0.backing, tr: $0.transition) }
             mk = project.markers.map { $0.map { MK(t: $0.tick, x: $0.text) } }
             eq = project.masterEQ; fx = project.masterFX
+            fe = project.feel; sm = project.studioMix; sc = project.scale
             let index = Dictionary(uniqueKeysWithValues: project.patterns.enumerated().map { ($0.element.id, $0.offset) })
             t = project.tracks.map { track in
                 T(r: track.role, n: track.name, g: track.gain, p: track.pan, m: track.mute ? true : nil,
                   c: track.clips.compactMap { clip in
                       index[clip.patternID].map { C(p: $0, s: clip.start, l: clip.length, o: clip.offset == 0 ? nil : clip.offset, m: clip.muted, c: clip.color) }
                   },
-                  y: track.synth, q: track.equalizer, d: track.dynamics, o: track.color, gl: track.glide, mp: track.mutedPads)
+                  y: track.synth, q: track.equalizer, d: track.dynamics, o: track.color, gl: track.glide, mp: track.mutedPads, ss: track.studioSound,
+                  ko: track.studioKitOwnPads)
             }
             p = project.patterns.map { pattern in
                 var lastDrum = 0, lastNote = 0
@@ -143,7 +179,8 @@ public enum RemixLink {
                 }
                 let notes = (pattern.notes ?? []).sorted { ($0.tick, $0.pitch) < ($1.tick, $1.pitch) }.map { note -> [Int] in
                     defer { lastNote = note.tick }
-                    return [note.tick - lastNote, note.duration, note.pitch, note.velocity]
+                    let row = [note.tick - lastNote, note.duration, note.pitch, note.velocity]
+                    return expression ? row + NoteRow.numbers(note.expression) : row
                 }
                 return P(l: pattern.length, h: pattern.chords.isEmpty ? nil : pattern.chords.map { H(t: $0.tick, d: $0.duration, c: $0.chord, v: $0.velocity) },
                          d: drums.isEmpty ? nil : drums, x: notes.isEmpty ? nil : notes)
@@ -156,7 +193,8 @@ public enum RemixLink {
             project.bpm = b; project.keyRoot = k; project.minor = m; project.master = g
             project.bassOctave = bo ?? 0; project.bassGate = bg ?? 0.9
             project.masterEQ = eq; project.masterFX = fx
-            project.sections = s.map { var section = Section(name: $0.n, start: $0.s, length: $0.l); section.color = $0.c; return section }
+            project.feel = fe; project.studioMix = sm; project.scale = sc
+            project.sections = s.map { var section = Section(name: $0.n, start: $0.s, length: $0.l); section.color = $0.c; section.backing = $0.b; section.transition = $0.tr; return section }
             project.markers = mk.map { $0.map { Marker(tick: $0.t, text: $0.x) } }
             let patterns: [Pattern] = try p.map { item in
                 guard item.l > 0, item.l <= songTickLimit else { throw Failure.damaged }
@@ -172,9 +210,14 @@ public enum RemixLink {
                 }
                 tick = 0
                 let notes = try (item.x ?? []).map { row -> NoteEvent in
-                    guard row.count == 4 else { throw Failure.damaged }
+                    guard row.count >= 4 else { throw Failure.damaged }
                     tick += row[0]
-                    return NoteEvent(tick: tick, duration: row[1], pitch: row[2], velocity: row[3])
+                    var note = NoteEvent(tick: tick, duration: row[1], pitch: row[2], velocity: row[3])
+                    if row.count > 4 {
+                        guard let expression = NoteRow.expression(Array(row.dropFirst(4))) else { throw Failure.damaged }
+                        note.expression = expression
+                    }
+                    return note
                 }
                 pattern.notes = notes.isEmpty ? nil : notes
                 return pattern
@@ -184,6 +227,8 @@ public enum RemixLink {
                 var track = Track(role: item.r)
                 track.name = item.n; track.gain = item.g; track.pan = item.p; track.mute = item.m ?? false
                 track.synth = item.y; track.equalizer = item.q; track.dynamics = item.d; track.color = item.o; track.glide = item.gl; track.mutedPads = item.mp
+                track.studioSound = item.ss
+                track.studioKitOwnPads = item.ko
                 track.clips = try item.c.map { clip in
                     guard patterns.indices.contains(clip.p) else { throw Failure.damaged }
                     var made = Clip(patternID: patterns[clip.p].id, start: clip.s, length: clip.l)
@@ -198,6 +243,27 @@ public enum RemixLink {
             do { try project.validate() } catch { throw Failure.damaged }
             return project
         }
+    }
+}
+
+/// 59 · A note's expression as whole numbers after its four: vibrato rate (centihertz, 0 = none),
+/// depth (tenths of a cent) and delay (ticks), then bend points as (tick, tenths of a cent). A
+/// plain note adds nothing, so links of songs without expression stay byte-identical.
+enum NoteRow {
+    static func numbers(_ expression: NoteExpression?) -> [Int] {
+        guard let expression, !expression.isEmpty else { return [] }
+        let vibrato = expression.vibrato.map { [Int(($0.rateHz * 100).rounded()), Int(($0.depthCents * 10).rounded()), $0.delayTicks] } ?? [0, 0, 0]
+        return vibrato + (expression.bend ?? []).flatMap { [$0.tick, Int(($0.cents * 10).rounded())] }
+    }
+
+    /// The expression from the numbers after a note's four; nil when they are malformed or out of range.
+    static func expression(_ numbers: [Int]) -> NoteExpression? {
+        guard numbers.count >= 3, (numbers.count - 3) % 2 == 0 else { return nil }
+        let vibrato = numbers[0] > 0 ? Vibrato(rateHz: Double(numbers[0]) / 100, depthCents: Double(numbers[1]) / 10, delayTicks: numbers[2]) : nil
+        let pairs = stride(from: 3, to: numbers.count, by: 2).map { BendPoint(tick: numbers[$0], cents: Double(numbers[$0 + 1]) / 10) }
+        let expression = NoteExpression(bend: pairs.isEmpty ? nil : pairs, vibrato: vibrato)
+        guard !expression.isEmpty, (try? expression.validate()) != nil else { return nil }
+        return expression
     }
 }
 

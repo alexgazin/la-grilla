@@ -1,0 +1,104 @@
+/* 61 · Master: mastering 2.0 — targets, the four meters, the controls in plain words, matched A/B, advice and states,
+   the export line (BUILD61_DESIGN §5), its What's New row and the small items of §6 (the first screen's permissions
+   line). Group M owns the table.
+   Keys are the English text (Localizable.strings is frozen since 60). Loudness, peaks, decibels and percentages from
+   the design's examples are %@: the app formats them. A literal percent sign is %%. */
+
+/* §5.1–§5.2 The screen and targets */
+"Mastering" = "Mastering";
+"Mastering…" = "Mastering…";
+"Where it's going" = "Where it's going";
+"Streaming" = "Streaming";
+"Spotify, YouTube" = "Spotify, YouTube";
+"Apple Music" = "Apple Music";
+"and other lossless" = "and other lossless";
+"Club" = "Club";
+"DJ sets" = "DJ sets";
+"Podcast" = "Podcast";
+"voice and music" = "voice and music";
+"%@ LUFS" = "%@ LUFS";
+"%@ dBTP" = "%@ dBTP";
+"%@, %@, minus %@ LUFS, selected" = "%@, %@, minus %@ LUFS, selected";
+"Measure the whole song" = "Measure the whole song";
+"Measure again" = "Measure again";
+"Listening to the whole song… %@%%" = "Listening to the whole song… %@%%";
+"Apply to the master" = "Apply to the master";
+"Listen" = "Listen";
+"Stop" = "Stop";
+"One Undo brings the previous master back. Exports sound the same." = "One Undo brings the previous master back. Exports sound the same.";
+"Master ready" = "Master ready";
+
+/* §5.3 Targets in detail */
+"For speech, loudness is measured over the whole recording. Music beds sit a little under the voice; that's normal." = "For speech, loudness is measured over the whole recording. Music beds sit a little under the voice; that's normal.";
+
+/* §5.4 The meters */
+"Song loudness" = "Song loudness";
+"Loudest moment" = "Loudest moment";
+"Quiet-to-loud range" = "Quiet-to-loud range";
+"Width and mono" = "Width and mono";
+"%@ LU · %@" = "%@ LU · %@";
+"dense" = "dense";
+"lively" = "lively";
+"very dynamic; quiet parts get lost in a car" = "very dynamic; quiet parts get lost in a car";
+"%@%% · %@" = "%@%% · %@";
+"holds up in mono" = "holds up in mono";
+"some of it disappears in mono" = "some of it disappears in mono";
+"louder than the target" = "louder than the target";
+"Tap “Measure the whole song”" = "Tap “Measure the whole song”";
+"Song loudness, minus %@ LUFS, target minus %@" = "Song loudness, minus %@ LUFS, target minus %@";
+
+/* §5.5 Controls in plain words */
+"Loudness" = "Loudness";
+"+%@ dB" = "+%@ dB";
+"I match the target; you can go a little quieter or louder." = "I match the target; you can go a little quieter or louder.";
+"Glue" = "Glue";
+"Off" = "Off";
+"Soft" = "Soft";
+"Medium" = "Medium";
+"Dense" = "Dense";
+"Glues the instruments: quiet parts up a little, loud parts down a little." = "Glues the instruments: quiet parts up a little, loud parts down a little.";
+"Width" = "Width";
+"Bass always centred" = "Bass always centred";
+"Wider feels roomier; narrower is denser and safer in mono." = "Wider feels roomier; narrower is denser and safer in mono.";
+"Listen in mono" = "Listen in mono";
+"How the song sounds from one speaker." = "How the song sounds from one speaker.";
+"Character" = "Character";
+"Neutral" = "Neutral";
+"Warm" = "Warm";
+"Bright" = "Bright";
+"Spacious" = "Spacious";
+"Amount" = "Amount";
+"Warm softens the top; Bright clarifies vocals and cymbals; Dense adds body; Spacious adds air." = "Warm softens the top; Bright clarifies vocals and cymbals; Dense adds body; Spacious adds air.";
+"Like a reference" = "Like a reference";
+"Choose a reference song…" = "Choose a reference song…";
+"I match the tonal balance to a reference. The reference never goes into the song or exports." = "I match the tonal balance to a reference. The reference never goes into the song or exports.";
+"Show more" = "Show more";
+
+/* §5.6 A/B at equal loudness */
+"A · Before" = "A · Before";
+"B · After" = "B · After";
+"Compare at equal loudness" = "Compare at equal loudness";
+"After plays at Before's loudness, so you hear the difference in sound, not volume." = "After plays at Before's loudness, so you hear the difference in sound, not volume.";
+"What to hear" = "What to hear";
+"Loudest bit" = "Loudest bit";
+"This part" = "This part";
+"Whole song" = "Whole song";
+
+/* §5.7 Advice and states */
+"Ready for %@: %@ LUFS, peak %@ dBTP." = "Ready for %@: %@ LUFS, peak %@ dBTP.";
+"The master goes up %@ dB to reach the target." = "The master goes up %@ dB to reach the target.";
+"The master comes down; the service would turn it down anyway." = "The master comes down; the service would turn it down anyway.";
+"%@ needs more squeezing than sounds good; I stopped at 6 dB. Turn the loud tracks down or choose Streaming." = "%@ needs more squeezing than sounds good; I stopped at 6 dB. Turn the loud tracks down or choose Streaming.";
+"Part of the sound disappears in mono; reduce the width or turn on Bass always centred." = "Part of the sound disappears in mono; reduce the width or turn on Bass always centred.";
+"The song is quiet, so it goes up a lot; listen for noise." = "The song is quiet, so it goes up a lot; listen for noise.";
+"The song is silent" = "The song is silent";
+"Finish recording" = "Finish recording";
+
+/* §5.8 Export */
+"Master: %@ · %@ LUFS · peak %@ dBTP ›" = "Master: %@ · %@ LUFS · peak %@ dBTP ›";
+"Master not set · loudness %@ LUFS ›" = "Master not set · loudness %@ LUFS ›";
+
+/* §6 What's New 61 (mastering row) and the first screen's permissions line (small items) */
+"Mastering 2.0" = "Mastering 2.0";
+"Streaming, Apple Music, club and podcast; loudness, width and glue in plain words." = "Streaming, Apple Music, club and podcast; loudness, width and glue in plain words.";
+"Songs save on this iPhone. Microphone, local network and notifications only when you need them, always with an explanation." = "Songs save on this iPhone. Microphone, local network and notifications only when you need them, always with an explanation.";

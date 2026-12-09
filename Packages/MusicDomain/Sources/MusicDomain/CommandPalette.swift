@@ -5,7 +5,12 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     case play, record, undo, redo, loop
     case tempo, key, transpose, addSection, duplicateSection, addMelody, deleteLastTake
     case grid, jam, mixer, notes, voice, assistant, harmony, palettes, sections, bass, perform
-    case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator
+    case settings, projects, newProject, export, history, versions, trash, midiDevices, chordImport, lyrics, master, focusSection, practice, mood, doctor, earTraining, repeatLast, coNotes, vj, help, continueIdea, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, louder, quieter, brighter, warmer, moreSpace, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scale, restyle, transitions, melodyWriter, phraseBacking, partVariants, rhythmTrainer, teacher, bandSheet, explainSong, mixWords, publishText, lyricsForm
+    /// 58 · The studio mix sheet, and the Backing sheet at the feel row.
+    case studioMix, backingFeel
+    /// 61 · "Any song" (stems), karaoke and the room nearby (design §1.1, §2.1). Their titles live in the Stems and
+    /// Room tables (`CommandDescriptor.table`).
+    case stems, karaoke, room
 }
 
 /// What a command needs from the query.
@@ -26,6 +31,14 @@ public struct CommandDescriptor: Sendable, Equatable, Identifiable {
     public let parameter: CommandParameter?
     /// Lower-case words people type, Russian and English.
     public let synonyms: [String]
+    /// 61 · The strings table of the title (nil = Localizable.strings, frozen since 60).
+    public var table: String? {
+        switch id {
+        case .stems, .karaoke: "Stems"
+        case .room: "Room"
+        default: nil
+        }
+    }
 }
 
 public struct CommandMatch: Equatable, Sendable, Codable {
@@ -142,6 +155,42 @@ public enum CommandCatalog {
               synonyms: ["plugins", "auv3", "audio unit", "effect plugin", "instrument plugin", "bounce", "плагины", "плагин", "эффект", "инструмент", "аудиоюнит"]),
         .init(id: .arpeggiator, title: "Arpeggiator", symbol: "waveform.path.ecg", parameter: nil,
               synonyms: ["arpeggiator", "arpeggio", "arp", "arpeggiate", "broken chords", "арпеджиатор", "арпеджио", "арпеджировать", "разложить аккорды", "арп"]),
+        .init(id: .backing, title: "Backing", symbol: "square.stack.3d.up", parameter: nil,
+              synonyms: ["backing", "accompaniment", "templates", "rhythm table", "bass line", "chord texture", "подложка", "аккомпанемент", "шаблоны", "ритм", "бас", "фактура"]),
+        // 59: Claude by name, and the verbs people use for a new track.
+        .init(id: .aiComposer, title: "Compose a track with Claude", symbol: "sparkles", parameter: nil,
+              synonyms: ["compose with claude", "claude", "compose", "compose a track", "create a track", "write a song", "compose with ai", "ai composer", "generate backing",
+                         "клод", "сочини", "сочинить с claude", "сочини трек", "сочини песню", "создай трек", "сочинить с ии", "ии композитор", "сгенерировать подложку"]),
+        .init(id: .scale, title: "Scale or handpan", symbol: "circle.hexagongrid", parameter: nil,
+              synonyms: ["scale", "handpan", "kurd", "pygmy", "celtic", "hijaz", "pentatonic", "mode", "строй", "хэндпан", "ханг", "курд", "лад", "пентатоника", "гамма"]),
+        .init(id: .restyle, title: "Restyle", symbol: "paintpalette", parameter: nil,
+              synonyms: ["restyle", "change style", "another style", "make it reggae", "make it lofi", "сменить стиль", "другой стиль", "в стиле", "переделать в", "рестайл"]),
+        .init(id: .transitions, title: "Add transitions", symbol: "arrow.left.and.right.righttriangle.left.righttriangle.right", parameter: nil,
+              synonyms: ["transitions", "fills", "fill", "riser", "break", "переходы", "сбивки", "сбивка", "подъём", "брейк"]),
+        .init(id: .melodyWriter, title: "Write in the scale", symbol: "music.quarternote.3", parameter: nil,
+              synonyms: ["write a melody", "compose a melody", "ostinato", "riff", "hook", "bass line in the scale", "написать мелодию", "сочинить мелодию", "остинато", "рифф", "хук", "в ладу"]),
+        .init(id: .phraseBacking, title: "Backing under my phrase", symbol: "waveform.and.mic", parameter: nil,
+              synonyms: ["backing for my phrase", "accompany my melody", "chords for my melody", "harmonize", "подложка под фразу", "аккомпанемент под мелодию", "аккорды под мелодию", "гармонизовать", "под мою фразу"]),
+        .init(id: .partVariants, title: "New versions of this part", symbol: "square.stack.3d.up.badge.automatic", parameter: nil,
+              synonyms: ["variants", "regenerate", "another version", "try again part", "a b c", "варианты", "перегенерировать", "другой вариант", "ещё вариант", "переделать часть"]),
+        .init(id: .rhythmTrainer, title: "Rhythm trainer", symbol: "metronome", parameter: nil,
+              synonyms: ["rhythm trainer", "practice rhythm", "timing practice", "groove practice", "тренер ритма", "тренировать ритм", "чувство ритма", "тренировка тайминга"]),
+        .init(id: .teacher, title: "Harmony teacher", symbol: "person.fill.questionmark", parameter: nil,
+              synonyms: ["harmony teacher", "check my chords", "why does it work", "explain harmony", "учитель гармонии", "проверить аккорды", "почему это работает", "объяснить гармонию"]),
+        .init(id: .bandSheet, title: "Band sheet", symbol: "doc.richtext", parameter: nil,
+              synonyms: ["band sheet", "chord chart", "lead sheet", "pdf", "musicxml", "sheet music", "лист для группы", "аккорды pdf", "лидшит", "партитура", "распечатать аккорды"]),
+        .init(id: .explainSong, title: "Explain my song", symbol: "text.book.closed", parameter: nil,
+              synonyms: ["explain my song", "why does it sound", "analyse", "analyze", "what key", "объясни песню", "почему так звучит", "разбор песни", "анализ песни", "объяснить"]),
+        .init(id: .mixWords, title: "Mix in words", symbol: "slider.horizontal.below.square.filled.and.square", parameter: nil,
+              synonyms: ["mix in words", "vocals louder", "drums quieter", "mix it", "сведение словами", "свести", "вокал громче", "барабаны тише", "сведи"]),
+        .init(id: .publishText, title: "Title and hashtags", symbol: "number", parameter: nil,
+              synonyms: ["title", "description", "hashtags", "caption", "name the song", "название", "описание", "хэштеги", "подпись", "придумай название"]),
+        .init(id: .lyricsForm, title: "Song form from lyrics", symbol: "text.append", parameter: nil,
+              synonyms: ["form from lyrics", "lyrics to song", "verse chorus from lyrics", "форма из текста", "песня из текста", "куплеты из текста", "по тексту"]),
+        .init(id: .studioMix, title: "Studio mix", symbol: "music.note.house", parameter: nil,
+              synonyms: ["studio mix", "studio sound", "like a studio", "glue", "polish the mix", "sound finished", "сведение как в студии", "как в студии", "студийный звук", "студийное сведение", "склейка", "сделать законченно"]),
+        .init(id: .backingFeel, title: "Human feel", symbol: "hand.raised", parameter: nil,
+              synonyms: ["human feel", "humanize", "feel", "swing it", "not on the grid", "loose timing", "исполнение", "живое исполнение песни", "гуманизация", "не по сетке", "живо", "по сетке"]),
         .init(id: .course, title: "Harmony course", symbol: "graduationcap", parameter: nil,
               synonyms: ["course", "lessons", "learn harmony", "theory", "assignment", "teacher", "курс", "уроки", "теория", "гармония", "задание", "учитель", "научиться"]),
         .init(id: .tuner, title: "Tuner", symbol: "tuningfork", parameter: nil,
@@ -156,6 +205,13 @@ public enum CommandCatalog {
               synonyms: ["work out", "transcribe", "slow down song", "learn song", "подобрать", "подбор", "разобрать песню", "замедлить песню"]),
         .init(id: .midiDevices, title: "MIDI devices", symbol: "pianokeys.inverse", parameter: nil,
               synonyms: ["midi", "controller", "keyboard", "миди", "контроллер", "миди устройства"]),
+        // 61
+        .init(id: .stems, title: "Stems", symbol: "waveform.badge.plus", parameter: nil,
+              synonyms: ["stems", "separate", "split song", "any song", "стемы", "разделить", "разделить песню", "любая песня", "минусовка"]),
+        .init(id: .karaoke, title: "Karaoke", symbol: "music.mic", parameter: nil,
+              synonyms: ["karaoke", "sing along", "lyrics on screen", "караоке", "петь под минус", "текст на экране"]),
+        .init(id: .room, title: "Room nearby", symbol: "person.2.wave.2", parameter: nil,
+              synonyms: ["room", "together", "jam with friends", "play together", "комната", "вместе", "играть вместе", "комната рядом"]),
     ]
 
     public static func descriptor(_ id: CommandID) -> CommandDescriptor { all.first { $0.id == id }! }

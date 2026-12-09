@@ -1,0 +1,66 @@
+{
+ "id": "mbira",
+ "kind": "melodic",
+ "family": "world",
+ "tier": "standard",
+ "names": {
+  "en": "Mbira",
+  "ru": "Мбира"
+ },
+ "tags": {
+  "en": [
+   "mbira",
+   "thumb piano",
+   "zimbabwe",
+   "african"
+  ],
+  "ru": [
+   "мбира",
+   "зимбабве",
+   "африка"
+  ]
+ },
+ "genres": [
+  "world",
+  "afro",
+  "lofi",
+  "acoustic"
+ ],
+ "gmProgram": 108,
+ "range": [
+  43,
+  79
+ ],
+ "comfortable": [
+  43,
+  77
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "marimba",
+ "pack": "P11",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G",
+  "include": "\\.wav$",
+  "pattern": "_MainSpirit_(?P<note>[A-G]#?-?\\d)_k\\d+_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "rr": 1,
+  "seconds": 1.6
+ },
+ "autoTune": false
+}

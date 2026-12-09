@@ -1,0 +1,65 @@
+{
+ "id": "clarinet",
+ "kind": "melodic",
+ "family": "woodwinds",
+ "tier": "looped",
+ "names": {
+  "en": "Clarinet",
+  "ru": "Кларнет"
+ },
+ "tags": {
+  "en": [
+   "clarinet",
+   "woodwind",
+   "reed",
+   "klezmer"
+  ],
+  "ru": [
+   "деревянные",
+   "духовые"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 71,
+ "range": [
+  50,
+  91
+ ],
+ "comfortable": [
+  50,
+  86
+ ],
+ "roles": [
+  "melody",
+  "harmony"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "flute",
+ "pack": "P09",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Woodwinds/Clarinet/susLong",
+  "include": "\\.wav$",
+  "pattern": "_susLong_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.4
+ },
+ "minLoop": 0.35,
+ "attack": 0.25
+}

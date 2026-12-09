@@ -1,0 +1,71 @@
+{
+ "id": "concert-marimba",
+ "kind": "melodic",
+ "family": "mallets",
+ "tier": "standard",
+ "names": {
+  "en": "Marimba",
+  "ru": "Маримба"
+ },
+ "tags": {
+  "en": [
+   "marimba",
+   "mallets",
+   "wood"
+  ],
+  "ru": [
+   "маримба",
+   "малеты"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "lofi",
+  "jazz"
+ ],
+ "gmProgram": 12,
+ "range": [
+  45,
+  96
+ ],
+ "comfortable": [
+  45,
+  91
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "marimba",
+ "pack": "P10",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Idiophones/Struck Idiophones/Marimba",
+  "include": "\\.wav$",
+  "pattern": "_(?P<note>[A-G]#?-?\\d)_(?P<layer>soft|med|loud)_(?P<rr>\\d+)",
+  "octaveOffset": 1,
+  "layers": {
+   "soft": 0,
+   "med": 1,
+   "loud": 2
+  }
+ },
+ "core": {
+  "step": 3,
+  "layers": 3,
+  "seconds": [
+   1.8,
+   1.0
+  ]
+ },
+ "maxGap": 4
+}

@@ -398,10 +398,11 @@ final class SoundPickerUITests:XCTestCase {
         let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         image.name = "Sound29-soundfont-search"; image.lifetime = .keepAlways; add(image)
         app.buttons["sound-bank.apply"].tap()
-        let selected = app.staticTexts["Nylon Guitar"]
-        XCTAssertTrue(selected.waitForExistence(timeout: 30))
-        XCTAssertTrue(app.navigationBars["Sound"].buttons["Cancel"].waitForExistence(timeout: 30))
-        app.navigationBars["Sound"].buttons["Cancel"].tap()
+        // 63: an Apply that lands closes the whole Sound sheet (the browser with it); the mixer names the instrument.
+        let gone = NSPredicate(format: "exists == false")
+        let closed = [XCTNSPredicateExpectation(predicate: gone, object: app.buttons["sound-bank.apply"]),
+                      XCTNSPredicateExpectation(predicate: gone, object: app.buttons["sound.cancel"])]
+        XCTAssertEqual(XCTWaiter.wait(for: closed, timeout: 30), .completed)
         XCTAssertEqual(harmony.value as? String, "Nylon Guitar")
         wait(app) { trace in
             guard let submitted = self.field("submittedGeneration", in: trace) else { return false }
@@ -439,17 +440,26 @@ final class SoundPickerUITests:XCTestCase {
         let harmony = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound.track.harmony.'")).firstMatch
         XCTAssertTrue(harmony.waitForExistence(timeout: 5)); harmony.tap()
         app.buttons["sound.banks"].tap()
-        let piano = app.buttons["sound-bank.included.piano"]
+        // 59: the browser lists recordings by family (keys, guitars); rows are sound-bank.row.<id>.
+        let guitars = app.buttons["sound-bank.family.guitar"]
+        XCTAssertTrue(guitars.waitForExistence(timeout: 8))
+        guitars.tap()
+        XCTAssertTrue(app.buttons["sound-bank.row.nylon-guitar"].waitForExistence(timeout: 8))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let keys = app.buttons["sound-bank.family.keys"]
+        XCTAssertTrue(keys.waitForExistence(timeout: 8))
+        keys.tap()
+        let piano = app.buttons["sound-bank.row.piano"]
         XCTAssertTrue(piano.waitForExistence(timeout: 8))
-        XCTAssertTrue(app.buttons["sound-bank.included.nylon-guitar"].exists)
         piano.tap()
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "Sound30-recorded-instruments"; shot.lifetime = .keepAlways; add(shot)
         app.buttons["sound-bank.apply"].tap()
-        let label = app.navigationBars["Sound"].buttons["Cancel"]
-        let parent = NSPredicate(format: "hittable == true")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: parent, object: label)], timeout: 15), .completed)
-        label.tap()
+        // 63: an Apply that lands closes the whole Sound sheet (the browser with it); the mixer names the instrument.
+        let gone = NSPredicate(format: "exists == false")
+        let closed = [XCTNSPredicateExpectation(predicate: gone, object: app.buttons["sound-bank.apply"]),
+                      XCTNSPredicateExpectation(predicate: gone, object: app.buttons["sound.cancel"])]
+        XCTAssertEqual(XCTWaiter.wait(for: closed, timeout: 15), .completed)
         XCTAssertEqual(harmony.value as? String, "Acoustic piano")
     }
 

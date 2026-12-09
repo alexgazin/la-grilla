@@ -49,7 +49,8 @@ struct SongFormBriefTests {
         let text = "Композиция для тренировки. Первая часть 8 тактов аккорды A, B. Вторая часть квартет флейт."
         let brief = try #require(try TrackBrief.offlineCreationRequest(text))
         let form = try #require(brief.songForm)
-        #expect(form.skipped == ["Flute"])
+        // 61: the catalog has a flute, so the groove arranger's lead plays it instead of listing it.
+        #expect(form.skipped == nil && brief.instruments?.melody == "concert-flute" && brief.drums == nil, "A workout keeps its beat")
         #expect(form.parts[1].chordText == "A, B" && form.parts[1].proposedChords == true && form.parts[1].proposedBars)
     }
 }

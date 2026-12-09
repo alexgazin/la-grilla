@@ -1,0 +1,176 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "balafon",
+ "kind": "melodic",
+ "tier": "standard",
+ "file": "balafon.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 133122,
+ "bytes": 49306,
+ "sha256": "a60059bd58777c18329b1bcaaf505aadd5b1902625ad7579ece4045748e92ac4",
+ "pcmSha256": "4e1d35909f5e0bde08053ef8e8f21c84c17429213bc7de1d0104840917001bf3",
+ "flags": 3,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": 4.06,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   72
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -11.22,
+    "lufs": -33.44,
+    "f0": 283.4,
+    "measuredCents": 38.4,
+    "seam": -1.0,
+    "errorDB": -37.7,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -6.34,
+    "lufs": -28.5,
+    "f0": 181.04,
+    "measuredCents": -1137.4,
+    "seam": -1.0,
+    "errorDB": -42.8,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -9.05,
+    "lufs": -33.0,
+    "f0": 505.33,
+    "measuredCents": -60.3,
+    "seam": -1.0,
+    "errorDB": -34.8,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -12.63,
+    "lufs": -36.45,
+    "f0": 708.98,
+    "measuredCents": 25.9,
+    "seam": -1.0,
+    "errorDB": -31.2,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   },
+   {
+    "peakDB": -10.65,
+    "lufs": -29.16,
+    "f0": 1088.09,
+    "measuredCents": 67.5,
+    "seam": -1.0,
+    "errorDB": -47.0,
+    "seamBurstDB": 0.0,
+    "seamJump": 0.0,
+    "seamDipDB": 0.0
+   }
+  ],
+  "worstErrorDB": -31.2,
+  "medianSemitoneOffset": 0,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 61,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 28800,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Balafon/Hard Mallet/EthnicXylo_hardM_C#3_vl3_rr1_Mid.wav",
+   "sourceSha256": "725085184a75c0b2c074ee8ccae894ea62aecf7736ef6429614e7421e7a9d362",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 65,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 32896,
+   "frames": 24337,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Balafon/Hard Mallet/EthnicXylo_hardM_F3_vl3_rr1_Mid.wav",
+   "sourceSha256": "8707358fe2af50651c809aa3ca465ca63fadfbd2e16bdf08fbe0162bbbb18f4e",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 72,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 59281,
+   "frames": 24128,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Balafon/Hard Mallet/EthnicXylo_hardM_C4_vl3_rr1_Mid.wav",
+   "sourceSha256": "f3fc7058cb0de65d33c43d15b73d489c7b61995bc1136f1be06bfe9508463829",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 77,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 85457,
+   "frames": 23183,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": -25.89,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Balafon/Hard Mallet/EthnicXylo_hardM_F4_vl3_rr1_Mid.wav",
+   "sourceSha256": "70556f2c2a0e59335ab5e3ffae2ccd20e67bbd2f97e881a3d80f13259d480bce",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 84,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 110688,
+   "frames": 20386,
+   "loopStart": 0,
+   "loopEnd": 0,
+   "tuneCents": 0.0,
+   "gainDB": 0.0,
+   "source": "Idiophones/Struck Idiophones/Balafon/Hard Mallet/EthnicXylo_hardM_C5_vl3_rr1_Mid.wav",
+   "sourceSha256": "1c131ff9f0233ebe1608e7df074aecc691ec81daad7f31e1a94620d76cb01b11",
+   "collection": "vcsl"
+  }
+ ]
+}

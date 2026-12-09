@@ -1,0 +1,131 @@
+{
+ "id": "kit-cajon",
+ "kind": "kit",
+ "family": "percussion",
+ "tier": "percussion",
+ "names": {
+  "en": "Cajón kit",
+  "ru": "Кахон"
+ },
+ "tags": {
+  "en": [
+   "cajon",
+   "box drum",
+   "acoustic",
+   "unplugged",
+   "flamenco"
+  ],
+  "ru": [
+   "кахон",
+   "акустика",
+   "фламенко"
+  ]
+ },
+ "genres": [
+  "acoustic",
+  "pop",
+  "world",
+  "reggaeton"
+ ],
+ "range": [
+  0,
+  15
+ ],
+ "roles": [
+  "drums"
+ ],
+ "articulations": [
+  "roundRobin"
+ ],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "world",
+ "pack": "P14",
+ "parse": [
+  {
+   "type": "sfz",
+   "collection": "karoryfer-gogodze-1",
+   "program": "Programs/Cajon.sfz",
+   "stack": true,
+   "padMap": {
+    "48": 0,
+    "51": 1,
+    "50": 2,
+    "53": 4,
+    "52": 5,
+    "56": 6
+   },
+   "tune": 1200,
+   "tuneNote": "The SFZ tunes everything an octave down (global tune=-1200) and back up with tune_oncc at its default CC (63 of 127), which the pipeline does not read: +1200 plays the pads at their recorded pitch"
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Shaker, Small",
+   "include": "\\.wav$",
+   "pattern": "Mid_ShakerHighFaster_Down_rr(?P<rr>\\d)",
+   "pad": 14
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Tambourine 1",
+   "include": "\\.wav$",
+   "pattern": "Tamb1_Hit_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 11
+  }
+ ],
+ "core": {
+  "layers": 2,
+  "rr": 2,
+  "seconds": {
+   "default": 0.7
+  }
+ },
+ "level": {
+  "pads": [
+   0,
+   1
+  ]
+ },
+ "padLabels": {
+  "0": {
+   "en": "Cajón bass",
+   "ru": "Кахон · бас"
+  },
+  "1": {
+   "en": "Cajón slap",
+   "ru": "Кахон · шлепок"
+  },
+  "2": {
+   "en": "Cajón tip",
+   "ru": "Кахон · пальцы"
+  },
+  "4": {
+   "en": "Cajón ghost",
+   "ru": "Кахон · призрачный"
+  },
+  "5": {
+   "en": "Cajón edge",
+   "ru": "Кахон · край"
+  },
+  "6": {
+   "en": "Cajón bass (right hand)",
+   "ru": "Кахон · бас правой"
+  },
+  "11": {
+   "en": "Tambourine",
+   "ru": "Тамбурин"
+  },
+  "14": {
+   "en": "Shaker",
+   "ru": "Шейкер"
+  }
+ },
+ "gmProgram": 0,
+ "autoTune": false
+}

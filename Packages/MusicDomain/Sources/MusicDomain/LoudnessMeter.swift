@@ -81,6 +81,107 @@ public enum LoudnessMeter {
         return Measurement(integratedLUFS: loudness(gated.reduce(0, +) / Double(gated.count)), samplePeak: peak)
     }
 
+    // MARK: 61 · Loudness range and correlation (mastering 2.0's meters)
+
+    /// EBU Tech 3342 loudness range (LU): K-weighted short-term loudness over 3 s every 100 ms, the −70 LUFS
+    /// absolute gate and a gate 20 LU under the gated mean, then the 95th minus the 10th percentile. 0 for less
+    /// than 3 s. The C++ analysis (`lg_loudness_*`) computes the same.
+    public static func loudnessRange(channels: [[Float]], rate: Int) -> Double {
+        let frames = channels.map(\.count).min() ?? 0
+        let hop = Int(0.1 * Double(rate))
+        guard rate > 0, hop > 0, frames >= hop * 30 else { return 0 }
+        // The K-weighted mean square of every complete 100 ms block, both channels summed.
+        var blocks = [Double](repeating: 0, count: frames / hop)
+        for channel in channels {
+            var (shelf, highPass) = kWeighting(rate: Double(rate))
+            for i in 0..<(blocks.count * hop) {
+                let y = highPass.process(shelf.process(Double(channel[i])))
+                blocks[i / hop] += y * y
+            }
+        }
+        blocks = blocks.map { $0 / Double(hop) }
+        func loudness(_ z: Double) -> Double { z > 0 ? -0.691 + 10 * log10(z) : -.infinity }
+        var shortTerm: [Double] = [], running = 0.0
+        for (i, block) in blocks.enumerated() {
+            running += block
+            if i >= 30 { running -= blocks[i - 30] }
+            if i >= 29 { shortTerm.append(running / 30) }
+        }
+        let absolute = shortTerm.filter { loudness($0) > -70 }
+        guard !absolute.isEmpty else { return 0 }
+        let gate = loudness(absolute.reduce(0, +) / Double(absolute.count)) - 20
+        let values = absolute.map(loudness).filter { $0 > gate }.sorted()
+        guard !values.isEmpty else { return 0 }
+        func percentile(_ p: Double) -> Double { values[Int((Double(values.count - 1) * p).rounded())] }
+        return percentile(0.95) - percentile(0.10)
+    }
+
+    /// The stereo correlation of the first two channels (1 = mono, 0 = unrelated, below 0 = parts cancel when summed
+    /// to mono); 1 for silence.
+    public static func correlation(channels: [[Float]]) -> Double {
+        guard channels.count >= 2 else { return 1 }
+        let frames = min(channels[0].count, channels[1].count)
+        var lr = 0.0, ll = 0.0, rr = 0.0
+        for i in 0..<frames {
+            let l = Double(channels[0][i]), r = Double(channels[1][i])
+            lr += l * r; ll += l * l; rr += r * r
+        }
+        guard ll > 1e-18, rr > 1e-18 else { return ll + rr > 1e-18 ? 0 : 1 }
+        return max(-1, min(1, lr / (ll * rr).squareRoot()))
+    }
+
+    // MARK: 58 · True peak
+
+    /// The three in-between phases (¼, ½, ¾ of a sample) of a 4× oversampler: a Hann-windowed
+    /// sinc over 16 neighbours (7 before the left sample, 8 from it on), each phase normalised to
+    /// unity gain at DC.
+    static let truePeakPhases: [[Double]] = (1...3).map { phase in
+        let fraction = Double(phase) / 4
+        let raw = (0..<16).map { tap -> Double in
+            let x = Double(tap - 7) - fraction
+            let sinc = sin(Double.pi * x) / (Double.pi * x)
+            let window = 0.5 + 0.5 * cos(Double.pi * x / 8.5)
+            return sinc * window
+        }
+        let sum = raw.reduce(0, +)
+        return raw.map { $0 / sum }
+    }
+
+    /// True peak in the manner of ITU-R BS.1770-4 Annex 2: the largest absolute value of every
+    /// channel oversampled 4× (the samples themselves and three interpolated points between each
+    /// pair), linear (1 = 0 dBTP). It catches the peaks between samples that a sample-peak meter
+    /// and the look-ahead limiter miss.
+    public static func truePeak(channels: [[Float]]) -> Double {
+        var peak = 0.0
+        let taps = truePeakPhases.flatMap { $0 }
+        for channel in channels {
+            // Silence pads both ends, so a song that starts or stops abruptly shows its overshoot.
+            let padded = [Float](repeating: 0, count: 7) + channel + [Float](repeating: 0, count: 8)
+            taps.withUnsafeBufferPointer { filter in
+                padded.withUnsafeBufferPointer { samples in
+                    for index in 0..<channel.count {
+                        let window = samples.baseAddress! + index
+                        var top = abs(Double(window[7]))
+                        for phase in 0..<3 {
+                            let row = filter.baseAddress! + phase * 16
+                            var sum = 0.0
+                            for tap in 0..<16 { sum += row[tap] * Double(window[tap]) }
+                            top = max(top, abs(sum))
+                        }
+                        peak = max(peak, top)
+                    }
+                }
+            }
+        }
+        return peak
+    }
+
+    /// `truePeak` in dBTP (−200 for silence).
+    public static func truePeakDBTP(channels: [[Float]]) -> Double {
+        let peak = truePeak(channels: channels)
+        return peak > 0 ? 20 * log10(peak) : -200
+    }
+
     /// Stereo PCM of a 16/24-bit WAV written by OfflineRenderer.
     public static func readWAV(_ url: URL) throws -> (channels: [[Float]], rate: Int) {
         let data = try Data(contentsOf: url)

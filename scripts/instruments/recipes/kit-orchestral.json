@@ -1,0 +1,252 @@
+{
+ "id": "kit-orchestral",
+ "kind": "kit",
+ "family": "percussion",
+ "tier": "percussion",
+ "names": {
+  "en": "Orchestral percussion",
+  "ru": "Оркестровая перкуссия"
+ },
+ "tags": {
+  "en": [
+   "orchestral percussion",
+   "concert",
+   "cinematic",
+   "cymbals",
+   "gong"
+  ],
+  "ru": [
+   "оркестровая перкуссия",
+   "кино",
+   "тарелки",
+   "гонг"
+  ]
+ },
+ "genres": [
+  "world",
+  "pop"
+ ],
+ "range": [
+  0,
+  15
+ ],
+ "roles": [
+  "drums"
+ ],
+ "articulations": [
+  "roundRobin"
+ ],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "pocket",
+ "pack": "P12",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Membranophones/Struck Membranophones/Bass Drum 1",
+   "include": "\\.wav$",
+   "pattern": "BDrumNew_hit_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 0
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Membranophones/Struck Membranophones/Snare Drum, Modern 1",
+   "include": "\\.wav$",
+   "pattern": "Snare2_HitSN_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 1
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Membranophones/Struck Membranophones/Snare Drum, Modern 1",
+   "include": "\\.wav$",
+   "pattern": "Snare2_HitNS_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 5
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Triangles",
+   "include": "\\.wav$",
+   "pattern": "Triangle3_HitFM_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 2
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Suspended Cymbal 1",
+   "include": "\\.wav$",
+   "pattern": "susCymb1_hit_stick_(?P<layer>mp|f|ff)(?P<rr>\\d)",
+   "layers": {
+    "mp": 0,
+    "f": 1,
+    "ff": 2
+   },
+   "pad": 3
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Clash Cymbals 1",
+   "include": "\\.wav$",
+   "pattern": "cymbal_crash1_(?P<layer>pp|mf|ff)(?P<rr>\\d)",
+   "layers": {
+    "pp": 0,
+    "mf": 1,
+    "ff": 2
+   },
+   "pad": 9
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Membranophones/Struck Membranophones/Tom 2/Stick",
+   "include": "\\.wav$",
+   "pattern": "TomL_HitS_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 6
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Membranophones/Struck Membranophones/Tom 1/Stick",
+   "include": "\\.wav$",
+   "pattern": "TomH_HitS_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 8
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Gong 1",
+   "include": "\\.wav$",
+   "pattern": "gong_(?P<layer>mf|f)\\.wav",
+   "layers": {
+    "mf": 0,
+    "f": 1
+   },
+   "pad": 10
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Tambourine 2",
+   "include": "\\.wav$",
+   "pattern": "Tamb2_Hit_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 11
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Sleigh Bells",
+   "include": "\\.wav$",
+   "pattern": "Sleighbells_Hit_rr(?P<rr>\\d)",
+   "pad": 12
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Woodblock",
+   "include": "\\.wav$",
+   "pattern": "wood_click_mp",
+   "pad": 13
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Ratchet",
+   "include": "\\.wav$",
+   "pattern": "Ratchet1_Fast_rr(?P<rr>\\d)",
+   "pad": 14
+  },
+  {
+   "type": "folder",
+   "collection": "vcsl",
+   "root": "Idiophones/Struck Idiophones/Slapstick",
+   "include": "\\.wav$",
+   "pattern": "slapstick_rr(?P<rr>\\d)",
+   "pad": 15
+  }
+ ],
+ "core": {
+  "layers": 2,
+  "rr": 1,
+  "seconds": {
+   "3": 2.4,
+   "9": 2.6,
+   "10": 3.0,
+   "0": 1.8,
+   "default": 0.8
+  }
+ },
+ "level": {
+  "pads": [
+   0,
+   1
+  ]
+ },
+ "padLabels": {
+  "0": {
+   "en": "Concert bass drum",
+   "ru": "Большой барабан"
+  },
+  "1": {
+   "en": "Snare",
+   "ru": "Малый барабан"
+  },
+  "2": {
+   "en": "Triangle",
+   "ru": "Треугольник"
+  },
+  "3": {
+   "en": "Suspended cymbal",
+   "ru": "Подвесная тарелка"
+  },
+  "5": {
+   "en": "Snare (snares off)",
+   "ru": "Малый без струн"
+  },
+  "6": {
+   "en": "Low tom",
+   "ru": "Низкий том"
+  },
+  "8": {
+   "en": "High tom",
+   "ru": "Высокий том"
+  },
+  "9": {
+   "en": "Clash cymbals",
+   "ru": "Парные тарелки"
+  },
+  "10": {
+   "en": "Gong",
+   "ru": "Гонг"
+  },
+  "11": {
+   "en": "Tambourine",
+   "ru": "Тамбурин"
+  },
+  "12": {
+   "en": "Sleigh bells",
+   "ru": "Бубенцы"
+  },
+  "13": {
+   "en": "Woodblock",
+   "ru": "Вудблок"
+  },
+  "14": {
+   "en": "Ratchet",
+   "ru": "Трещотка"
+  },
+  "15": {
+   "en": "Slapstick",
+   "ru": "Хлопушка"
+  }
+ },
+ "gmProgram": 48,
+ "autoTune": false
+}

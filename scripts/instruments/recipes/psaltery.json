@@ -1,0 +1,67 @@
+{
+ "id": "psaltery",
+ "kind": "melodic",
+ "family": "plucked",
+ "tier": "standard",
+ "names": {
+  "en": "Psaltery",
+  "ru": "Псалтерий"
+ },
+ "tags": {
+  "en": [
+   "psaltery",
+   "zither",
+   "medieval",
+   "plucked"
+  ],
+  "ru": [
+   "псалтерий",
+   "гусли",
+   "цитра"
+  ]
+ },
+ "genres": [
+  "pop",
+  "world",
+  "acoustic"
+ ],
+ "gmProgram": 15,
+ "range": [
+  67,
+  88
+ ],
+ "comfortable": [
+  67,
+  84
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P11",
+ "parse": {
+  "type": "folder",
+  "collection": "vcsl",
+  "root": "Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck",
+  "include": "\\.wav$",
+  "pattern": "Psaltery_(?P<note>[A-G]#?-?\\d)_Main_Pluck_rr(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 1,
+  "rr": 1,
+  "seconds": [
+   2.0,
+   1.4
+  ]
+ }
+}

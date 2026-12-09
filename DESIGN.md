@@ -30,7 +30,7 @@ Light and increased-contrast values are explicit semantic variants, rather than 
 
 Use SF semantic text styles. Reserve monospaced numerals for bar/beat, BPM, note positions, gain and other changing musical values. Explicit small text stays at least 11 pt. Spacing follows 4/8/12/16/24/32 pt. Shared hit target is 44 pt; primary action height is 48 pt. Controls use radius 12, panels 18 and navigation 22, with deliberate exceptions for instrument faces. Do not put every line of content inside another card.
 
-Surfaces have a readable fill, a restrained edge and occasional top seam. Dense musical planes stay opaque. Navigation may use native material, with a solid Reduce Transparency fallback and a stronger increased-contrast edge. No effect should make text, playhead or note boundaries harder to see.
+Surfaces have a readable fill, a restrained edge and occasional top seam. Dense musical planes stay opaque. Since build 58 the minimum system is iOS 26, and only the floating control layer uses Liquid Glass: the studio header and console, floating panels, sheet action bars and partial-height sheets. Content stays matte graphite, and instruments carry no glass above or below them. The system adapts glass itself: Reduce Transparency makes it frostier and Increase Contrast adds a strong edge, so there is no second hand-made fallback. Jam and Perform keep solid chrome. Text on glass uses hierarchical styles. No effect should make text, playhead or note boundaries harder to see. The plan is [BUILD58_LIQUID_GLASS](docs/plan/BUILD58_LIQUID_GLASS.md).
 
 ## Screen and action contract
 
@@ -42,14 +42,14 @@ Surfaces have a readable fill, a restrained edge and occasional top seam. Dense 
 | Piano roll | Clear ruler/keyboard division, selected note boundary, visible endpoint while resizing and precise position/length readout away from the finger. Sound entry beside editing tools. | Held notes follow the finger without interpolation. Existing draft is visible before release, cancel restores the origin, and commit creates one Undo step. Keep the 44 pt resize target and numeric/list alternative. Large text reflows controls. |
 | Sound browser | Current track/instrument at the top, one coherent palette list, selected checkmark, explicit audition action and reserved status area. | Selection and preview remain separate. Preview/Stop use the real engine. Loading/error feedback does not move the main control. Cancel leaves musical data intact; Apply is one undoable change and persists. |
 | Mixer | Continuous console, aligned channel slots, calibrated gain ruler, ribbed fader cap, real output meter, visible pan and M/S. Master has a stable separate rail. | Up is louder; reset is explicit; fader edit groups end correctly. Preserve real meters, mute/solo, pan, replay lock and VoiceOver adjustments. Smaller height uses scrolling rather than shrinking targets. Accessibility text sizes use a native Form. |
-| Other editors | Existing native sheets, section/track identity, shared buttons, colors, typography and surfaces. | Keep Assistant availability/recovery, dictation Start/Stop, voice analysis, Perform replay/tilt, MIDI, export and project management functional. A redesign must not replace an unavailable model with a fictional success state. |
+| Other editors | Existing native sheets, section/track identity, shared buttons, colors, typography and surfaces. | Keep Assistant availability/recovery (typed input only since build 59), voice analysis, Perform replay/tilt, MIDI, export and project management functional. A redesign must not replace an unavailable model with a fictional success state. |
 
 ## Motion and lifecycle
 
 - Audio scheduling and held state are immediate. Frequent instrument actions need no custom animation.
 - A held note, resize handle, fader or other direct manipulation follows input without a spring. Release may settle in about 120 ms; infrequent selection can use about 180 ms and a panel about 320 ms with no overshoot. Prefer the existing native sheet transition.
 - Changing state can interrupt the previous transition. No delayed enablement, moving target or broad animation attached to the whole grid.
-- Reduce Motion removes spatial flourishes; all final states and actions remain. Reduce Transparency supplies solid chrome. Increased Contrast strengthens necessary boundaries.
+- Reduce Motion removes spatial flourishes; all final states and actions remain. Reduce Transparency frosts the system glass, and real-time screens stay solid. Increased Contrast strengthens necessary boundaries.
 - Real meters and the engine playhead can move during playback. Stop, background, cancellation and disappearance must stop optional decorative work. No perpetual background shader was introduced.
 
 ## Source research and interpretation
@@ -82,7 +82,7 @@ Research tools returned primary text and links; they did not provide inspectable
 3. **Static checks:** Swift syntax parse; bilingual catalog and 11 pt floor; semantic token contrast; generated project; release configuration. Linux parsing is not Apple SDK compilation.
 4. **Native focused review:** actual Night/Light screen navigation and screenshot attachments; existing pad onset/multi-touch, piano move/resize/Undo, sound preview/apply/store and landscape flows. Inspect actual exported PNGs before calling the design verified.
 5. **Integration:** preserve a source-bound focused receipt, screenshots/provenance in the repository and an updated README. Full native inventory remains a separate gate; new real design cases increase that inventory rather than replacing old tests.
-6. **Device and distribution:** unsigned IPA with the actual build/source. Physical audio routes, acoustic touch latency, CoreMIDI hardware, real FoundationModels generation and App Store signing remain separate device/release acceptance.
+6. **Device and distribution:** unsigned IPA with the actual build/source. Physical audio routes, acoustic touch latency, CoreMIDI hardware, real Claude answers with the owner's key and App Store signing remain separate device/release acceptance.
 
 The previous `e22f487` full run observed 73 methods: 70 passed, three failed, no case allowances and no global timeout. Its two Arrangement failures remain recorded; its MIDI fixture queued a seek and admitted edits before render acknowledged it. Build 24 settles that test's positioning while stopped and adds pre-cleanup diagnostics without changing MIDI assertions or production audio behavior. Historical failure evidence must not be relabeled as a pass.
 

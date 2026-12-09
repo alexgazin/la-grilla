@@ -440,9 +440,14 @@ struct AudioTrackTests {
     @Test func aSchema16SongRoundTripsAndTooManyTracksAreRefused() throws {
         var project = try emptyProject(bpm: 100, bars: 4)
         for name in ["A", "B", "C", "D"] { _ = try AudioTrackEditing.addTrack(named: name, to: &project) }
-        #expect(throws: AudioTrackError.tooManyTracks) { try AudioTrackEditing.addTrack(named: "E", to: &project) }
         let decoded = try ProjectDocument.decode(JSONEncoder().encode(project))
         #expect(decoded.schemaVersion == Project.audioSchemaVersion && decoded.audioTracks?.count == 4)
+        // 60: up to eight audio tracks; a fifth makes the song schema 17.
+        var eight = project
+        for name in ["E", "F", "G", "H"] { _ = try AudioTrackEditing.addTrack(named: name, to: &eight) }
+        #expect(throws: AudioTrackError.tooManyTracks) { try AudioTrackEditing.addTrack(named: "I", to: &eight) }
+        let reopened = try ProjectDocument.decode(JSONEncoder().encode(eight))
+        #expect(eight.schemaVersion == Project.audio2SchemaVersion && reopened.audioTracks?.count == 8)
         // A schema-16 file without audio tracks opens as the current schema.
         var plain = try emptyProject(); plain.schemaVersion = Project.audioSchemaVersion
         #expect(try ProjectDocument.decode(JSONEncoder().encode(plain)).schemaVersion == Project.currentSchemaVersion)

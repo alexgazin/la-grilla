@@ -141,28 +141,28 @@ struct LiveInputReceiver:Sendable {
     let finish:@Sendable()throws->Void
 }
 
-private final class InputRingHandle:@unchecked Sendable {
+/// 60: the record ring, 1 or 2 channels (2 keeps both, interleaved) and up to 600.25 s
+/// (`lg_input_create2`, group K). Until the kernel offers stereo or long rings it falls back to
+/// mono and then to the 54 limit of 120.25 s, so recording keeps working; `channels` and `limit`
+/// say what was granted. The input callback is the `AVAudioSinkNode` of `MonitorInput`.
+final class InputRingHandle:@unchecked Sendable {
     let pointer:OpaquePointer
-    init(rate:Double,limit:Double)throws {
+    let channels:Int
+    let limit:Double
+    init(rate:Double,limit wanted:Double,channels requested:Int=1)throws {
         var info=mach_timebase_info_data_t();mach_timebase_info(&info)
         let ticks=1_000_000_000*Double(info.denom)/Double(info.numer)
-        guard let pointer=lg_input_create(rate,UInt32(ceil(rate*2)),UInt64.max,ticks,UInt64(ceil(rate*limit)))else{throw LiveInputError.unsupportedFormat}
-        self.pointer=pointer
+        var attempts:[(channels:Int,seconds:Double)]=[(requested,wanted)]
+        if requested==2{attempts.append((1,wanted))}
+        if wanted>120.25{attempts.append((requested,120.25));if requested==2{attempts.append((1,120.25))}}
+        for attempt in attempts {
+            if let made=lg_input_create2(rate,UInt32(attempt.channels),UInt32(ceil(rate*2)),UInt64.max,ticks,UInt64(ceil(rate*attempt.seconds))) {
+                pointer=made;channels=attempt.channels;limit=attempt.seconds;return
+            }
+        }
+        throw LiveInputError.unsupportedFormat
     }
     deinit{lg_input_destroy(pointer)}
-}
-
-private enum InputTapCallbacks {
-    // Construct outside MainActor. The tap performs only bounded downmix/copy and
-    // lock-free C atomics, never Swift tasks, allocations, recognition or file I/O.
-    nonisolated static func install(input:AVAudioInputNode,format:AVAudioFormat,ring:InputRingHandle){
-        let channels=format.channelCount,interleaved:Int32=format.isInterleaved ? 1:0,rate=format.sampleRate
-        input.installTap(onBus:0,bufferSize:1024,format:format){ @Sendable [ring] buffer,time in
-            let host=time.isHostTimeValid ? time.hostTime:mach_absolute_time()
-            guard buffer.format.sampleRate==rate,buffer.format.channelCount==channels,buffer.format.isInterleaved==(interleaved != 0),let samples=buffer.floatChannelData else{_ = lg_input_push(ring.pointer,nil,0,0,0,host);return}
-            _ = lg_input_push(ring.pointer,UnsafeRawPointer(samples),channels,buffer.frameLength,interleaved,host)
-        }
-    }
 }
 
 private enum InputNotifications {
@@ -179,11 +179,15 @@ private final class InputDrain:@unchecked Sendable {
     private let format:AVAudioFormat
     private let receiver:LiveInputReceiver
     private let onFailure:@Sendable(String)->Void
-    private let scratch=UnsafeMutablePointer<Float>.allocate(capacity:4096)
+    /// 60: 4,096 frames of the ring's channels (interleaved when stereo).
+    private let scratch:UnsafeMutablePointer<Float>
     private var timer:DispatchSourceTimer?
     private var stopped=false
     private var failed:Error?
-    init(ring:InputRingHandle,format:AVAudioFormat,receiver:LiveInputReceiver,onFailure:@escaping @Sendable(String)->Void){self.ring=ring;self.format=format;self.receiver=receiver;self.onFailure=onFailure}
+    init(ring:InputRingHandle,format:AVAudioFormat,receiver:LiveInputReceiver,onFailure:@escaping @Sendable(String)->Void){
+        self.ring=ring;self.format=format;self.receiver=receiver;self.onFailure=onFailure
+        scratch=UnsafeMutablePointer<Float>.allocate(capacity:4096*max(1,ring.channels))
+    }
     deinit{scratch.deallocate()}
     func start(){
         let timer=DispatchSource.makeTimerSource(queue:queue)
@@ -195,11 +199,15 @@ private final class InputDrain:@unchecked Sendable {
         let state=lg_input_state(ring.pointer)
         if state.overflow != 0{throw LiveInputError.overflow}
         if state.invalidInput != 0{throw LiveInputError.invalidSamples}
+        let channels=ring.channels
         while true {
+            // 60: a stereo ring pops interleaved frames (capacity and count in frames).
             let count=lg_input_pop(ring.pointer,scratch,4096)
             if count==0{break}
-            guard let buffer=AVAudioPCMBuffer(pcmFormat:format,frameCapacity:count),let destination=buffer.floatChannelData?[0]else{throw LiveInputError.unsupportedFormat}
-            buffer.frameLength=count;destination.update(from:scratch,count:Int(count))
+            guard let buffer=AVAudioPCMBuffer(pcmFormat:format,frameCapacity:count),let destination=buffer.floatChannelData,Int(format.channelCount)==channels else{throw LiveInputError.unsupportedFormat}
+            buffer.frameLength=count
+            if channels==1{destination[0].update(from:scratch,count:Int(count))}
+            else{for frame in 0..<Int(count){for channel in 0..<channels{destination[channel][frame]=scratch[frame*channels+channel]}}}
             try receiver.receive(buffer)
         }
     }
@@ -228,15 +236,16 @@ struct LiveInputStopMetrics:Codable,Sendable {
     var elapsedMilliseconds=0.0
 }
 
-/// Resource lifetime outlives any in-flight tap callback. Explicit stop removes
-/// the tap before joining the consumer; deinit schedules the same cleanup on main.
+/// Resource lifetime outlives any in-flight input callback. Explicit stop removes
+/// the sink node before joining the consumer; deinit schedules the same cleanup on main.
 private final class InputResources:@unchecked Sendable {
     let engine:AVAudioEngine
     let ring:InputRingHandle
     let worker:InputDrain
     let owner:UUID
     private let restoreOutput:@MainActor ()throws->Void
-    var installed=false
+    /// 60: the sink node that feeds the ring (it replaced the 1,024-frame tap).
+    var sink:AVAudioSinkNode?
     private var closed=false
     private(set) var restorationComplete=false
     private(set) var stopMetrics:LiveInputStopMetrics?
@@ -250,7 +259,7 @@ private final class InputResources:@unchecked Sendable {
         if !closed {
             closed=true
             InputSessionOwnership.close(owner)
-            if installed{let start=DispatchTime.now().uptimeNanoseconds;engine.inputNode.removeTap(onBus:0);installed=false;metrics.tapRemovalMilliseconds=elapsed(start)}
+            if let sink{let start=DispatchTime.now().uptimeNanoseconds;MonitorInput.detach(sink,from:engine);self.sink=nil;metrics.tapRemovalMilliseconds=elapsed(start)}
             lg_input_close(ring.pointer)
             let drainStarted=DispatchTime.now().uptimeNanoseconds
             do{try worker.finish()}catch{drainFailure=error}
@@ -295,18 +304,32 @@ private final class InputResources:@unchecked Sendable {
         let host=lg_input_state(resources.ring.pointer).firstHostTime
         return host==0 ? nil:Date(timeIntervalSinceNow:(Double(host)-Double(mach_absolute_time()))/ticksPerSecond)
     }
+    /// 60: the channels the take records (2 only when asked and the route gives two).
+    let channels:Int
+    /// 60: the longest take the ring was granted (600.25 s once the kernel allows it).
+    let maximumSeconds:Double
+    /// `channels` (60): 2 asks for stereo, granted only when the input has two channels. `monitor`
+    /// (60): the live kernel whose monitor ring hears the input (wired headphones only), or nil.
+    /// `listenOnly` (60 · Voice 2.0): push-to-talk and hands-free only listen, so the session allows
+    /// Bluetooth A2DP output and no HFP: Bluetooth headphones keep their quality and the built-in mic
+    /// listens (architect A11.4). `shareWithListeners`: the input also feeds hands-free (`InputFanOut`).
     init(
         audio: AudioController,
         delay: Double,
         duration: Double,
         maximum: Double = 30,
+        channels requestedChannels: Int = 1,
+        monitor: KernelHandle? = nil,
+        listenOnly: Bool = false,
+        shareWithListeners: Bool = false,
         schedule: (@MainActor (Double) -> Double?)? = nil,
         scheduleDuration: (@MainActor () -> Double?)? = nil,
         receiver: (AVAudioFormat) throws -> LiveInputReceiver,
         onFailure: @escaping @MainActor @Sendable (String) -> Void
     ) throws {
-        guard delay.isFinite,(0...30).contains(delay),duration.isFinite,duration>0,maximum.isFinite,(1...120).contains(maximum) else{throw LiveInputError.invalidSamples}
-        // 54: voice-to-MIDI keeps 30 s; audio-track takes may run to two minutes.
+        guard delay.isFinite,(0...30).contains(delay),duration.isFinite,duration>0,maximum.isFinite,(1...600.25).contains(maximum) else{throw LiveInputError.invalidSamples}
+        // 54: audio-track takes may run to two minutes; 59: so do voice takes
+        // (`VoiceTake.maximumSeconds`); 60: build-60 takes to ten minutes. Others keep 30 s.
         let limit=maximum
         guard let engine=audio.captureEngine,engine.isRunning else{throw LiveInputError.outputUnavailable}
         let session=AVAudioSession.sharedInstance()
@@ -323,7 +346,8 @@ private final class InputResources:@unchecked Sendable {
             stage="set-recording-category"
             // A2DP permits Bluetooth output only. HFP permits a headset input;
             // the session still chooses the real hardware route and its rate.
-            try session.setCategory(.playAndRecord,mode:.measurement,options:[.defaultToSpeaker,.allowBluetooth,.allowBluetoothA2DP])
+            // 60 · Listening only (speech): A2DP and no HFP, so the headphones keep playing the song.
+            try session.setCategory(.playAndRecord,mode:.measurement,options:listenOnly ? [.defaultToSpeaker,.allowBluetoothA2DP]:[.defaultToSpeaker,.allowBluetooth,.allowBluetoothA2DP])
             // Luz: keep interface haptics while the microphone records.
             try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             stage="activate-recording-session"
@@ -334,6 +358,8 @@ private final class InputResources:@unchecked Sendable {
             if !session.isInputAvailable,session.currentRoute.inputs.isEmpty,session.availableInputs?.isEmpty != false {
                 throw LiveInputError.unavailable
             }
+            // 60: a stereo take on a mono route tries the built-in microphone's stereo pattern.
+            if requestedChannels==2,!session.currentRoute.inputs.contains(where:{($0.channels?.count ?? 0)>=2}){_ = MonitorInput.preferStereoBuiltInMicrophone()}
             // Observe I/O before this lease accesses the pre-created input.
             // This read must not change input enablement or hardware formats.
             let beforeInputNode=LiveInputRouteSnapshot.IOUnit(engine.outputNode)
@@ -349,10 +375,14 @@ private final class InputResources:@unchecked Sendable {
             // output format alone can be cached while the hardware is disabled.
             // Never install a tap using a manufactured fallback format.
             guard usable(hardware),usable(format)else{throw LiveInputSetupFailure(LiveInputError.notReady,routes:routes)}
-            guard format.commonFormat == .pcmFormatFloat32,let mono=AVAudioFormat(commonFormat:.pcmFormatFloat32,sampleRate:format.sampleRate,channels:1,interleaved:false)else{throw LiveInputSetupFailure(LiveInputError.unsupportedFormat,routes:routes)}
+            guard format.commonFormat == .pcmFormatFloat32 else{throw LiveInputSetupFailure(LiveInputError.unsupportedFormat,routes:routes)}
             routeDiagnostics=routes
-            let ring=try InputRingHandle(rate:format.sampleRate,limit:min(limit,max(0.2,duration)))
-            let worker=InputDrain(ring:ring,format:mono,receiver:try receiver(mono),onFailure:InputNotifications.forward(onFailure))
+            // 60: stereo only when asked and both the hardware and the node give two channels.
+            let wanted=requestedChannels==2 && hardware.channelCount>=2 && format.channelCount>=2 ? 2:1
+            let ring=try InputRingHandle(rate:format.sampleRate,limit:min(limit,max(0.2,duration)),channels:wanted)
+            guard let captured=AVAudioFormat(commonFormat:.pcmFormatFloat32,sampleRate:format.sampleRate,channels:AVAudioChannelCount(ring.channels),interleaved:false)else{throw LiveInputSetupFailure(LiveInputError.unsupportedFormat,routes:routes)}
+            channels=ring.channels;maximumSeconds=ring.limit
+            let worker=InputDrain(ring:ring,format:captured,receiver:try receiver(captured),onFailure:InputNotifications.forward(onFailure))
             let resources=InputResources(engine:engine,ring:ring,worker:worker,lease:lease,restoreOutput:{[weak audio] in
                 if let audio {
                     try audio.restoreAfterMicrophone(expectedEngine:engine,category:category,mode:mode,options:options)
@@ -365,8 +395,11 @@ private final class InputResources:@unchecked Sendable {
             })
             pending=resources
             self.resources=resources;sampleRate=format.sampleRate
-            stage="install-recording-tap"
-            InputTapCallbacks.install(input:input,format:format,ring:ring);resources.installed=true
+            // 60: an AVAudioSinkNode replaces the 1,024-frame tap: every I/O buffer goes to the
+            // record ring and, while monitoring, to the kernel's monitor ring (MonitorInput).
+            stage="install-recording-sink"
+            let sink=MonitorInput.makeSink(InputSinkTargets(ring:ring,kernel:monitor,shareWithListeners:shareWithListeners,rate:format.sampleRate))
+            MonitorInput.attach(sink,to:engine,format:format);resources.sink=sink
             stage="resume-shared-recording-graph"
             if !engine.isRunning{try audio.resumeOutputAfterInputChange()}
             guard engine.isRunning else{throw LiveInputError.outputUnavailable}
@@ -376,9 +409,11 @@ private final class InputResources:@unchecked Sendable {
             let chosenDelay:Double
             if let schedule{guard let value=schedule(delay)else{throw LiveInputError.invalidSamples};chosenDelay=value}else{chosenDelay=delay}
             guard chosenDelay.isFinite,chosenDelay>=delay,chosenDelay<=600 else{throw LiveInputError.invalidSamples}
-            let chosenDuration:Double
+            var chosenDuration:Double
             if let scheduleDuration{guard let value=scheduleDuration()else{throw LiveInputError.invalidSamples};chosenDuration=value}else{chosenDuration=min(limit,duration)}
             guard chosenDuration.isFinite,chosenDuration>0,chosenDuration<=min(limit,duration)else{throw LiveInputError.invalidSamples}
+            // 60: never past what the ring was granted (120.25 s until the kernel's long rings).
+            chosenDuration=min(chosenDuration,ring.limit)
             self.duration=chosenDuration
             startHostTime=mach_absolute_time()+UInt64(max(0.05,chosenDelay)*ticksPerSecond)
             guard lg_input_arm_limit(ring.pointer,startHostTime,UInt64(ceil(sampleRate*chosenDuration))) != 0 else{throw LiveInputError.invalidSamples}

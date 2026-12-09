@@ -69,7 +69,7 @@ jobs:
               'xcodebuild', '-project', 'LaGrilla.xcodeproj', '-scheme', 'LaGrilla',
               '-destination', f'platform=iOS Simulator,id={device}',
               '-derivedDataPath', 'DerivedData', '-resultBundlePath', 'MicrophoneResults.xcresult',
-              '-only-testing:LaGrillaUITests/AIAvailabilityTests/testActualUnavailableModelRecheckPreservesLanguagesInputAndProjectThenLocalJazzAppliesUndo',
+              '-only-testing:LaGrillaUITests/DeviceRecoveryTests/testLocalJazzReviewAppliesAndUndoesOnceWithoutClaude',
               '-only-testing:LaGrillaUITests/AuthorizedMicrophoneTests',
               '-only-testing:LaGrillaUITests/SplashScreenTests/testBrandedLoadingPreviewAndRealStartupPreserveOnboarding',
               '-only-testing:LaGrillaUITests/AudioRuntimeContinuityTests/testAAOutputOnlyLaunchDoesNotRequestMicrophone',

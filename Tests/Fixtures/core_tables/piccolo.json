@@ -1,0 +1,176 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "piccolo",
+ "kind": "melodic",
+ "tier": "looped",
+ "file": "piccolo.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 202927,
+ "bytes": 75182,
+ "sha256": "d9fd995318c2df304195fdd742750fbbd2072e028384b48ae22c27ad81aa2402",
+ "pcmSha256": "727c13b13972c2c344a3bff6973fdb207c9af777365174cf8b135d085fa12343",
+ "flags": 2,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": -3.54,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   91
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -26.8,
+    "lufs": -36.73,
+    "f0": 785.85,
+    "measuredCents": 4.1,
+    "seam": 0.9957,
+    "errorDB": -36.6,
+    "seamBurstDB": -2.07,
+    "seamJump": 0.73,
+    "seamDipDB": 0.1
+   },
+   {
+    "peakDB": -26.59,
+    "lufs": -33.76,
+    "f0": 1041.77,
+    "measuredCents": -7.9,
+    "seam": 0.996,
+    "errorDB": -42.6,
+    "seamBurstDB": -3.07,
+    "seamJump": 0.76,
+    "seamDipDB": 0.1
+   },
+   {
+    "peakDB": -26.31,
+    "lufs": -33.0,
+    "f0": 1578.05,
+    "measuredCents": 11.1,
+    "seam": 0.9971,
+    "errorDB": -40.8,
+    "seamBurstDB": -1.47,
+    "seamJump": 0.88,
+    "seamDipDB": 0.12
+   },
+   {
+    "peakDB": -18.69,
+    "lufs": -23.02,
+    "f0": 2108.48,
+    "measuredCents": 12.8,
+    "seam": 0.9991,
+    "errorDB": -45.9,
+    "seamBurstDB": -2.02,
+    "seamJump": 0.72,
+    "seamDipDB": 0.11
+   },
+   {
+    "peakDB": -18.67,
+    "lufs": -23.99,
+    "f0": 3162.39,
+    "measuredCents": 14.5,
+    "seam": 0.9995,
+    "errorDB": -44.7,
+    "seamBurstDB": -2.26,
+    "seamJump": 0.71,
+    "seamDipDB": 0.11
+   }
+  ],
+  "worstErrorDB": -36.6,
+  "medianSemitoneOffset": 0,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 79,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 37107,
+   "loopStart": 19692,
+   "loopEnd": 37107,
+   "tuneCents": -4.11,
+   "gainDB": 0.0,
+   "source": "Woodwinds/Piccolo/Sus/piccolo_G4_sustain1.wav",
+   "sourceSha256": "6bdc2e38e2b5982fa5a9a05dc7d8ad5d6a7e0617a1fe4f23df571400757a5a95",
+   "collection": "vsco2ce"
+  },
+  {
+   "pitch": 84,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 41203,
+   "frames": 40239,
+   "loopStart": 21308,
+   "loopEnd": 40239,
+   "tuneCents": 7.85,
+   "gainDB": 0.0,
+   "source": "Woodwinds/Piccolo/Sus/piccolo_C5_sustain1.wav",
+   "sourceSha256": "d3069f1cf627d1cf9715ea5564e26e0988d321a6e7c5d4ffe8ff5345ff78c09f",
+   "collection": "vsco2ce"
+  },
+  {
+   "pitch": 91,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 83490,
+   "frames": 39659,
+   "loopStart": 15076,
+   "loopEnd": 39659,
+   "tuneCents": -11.08,
+   "gainDB": 0.0,
+   "source": "Woodwinds/Piccolo/Sus/piccolo_G5_sustain1.wav",
+   "sourceSha256": "1d12025a1985e51c4223b21b03baa9dc3c4f6a344f0358bcdcfdecce41158cd5",
+   "collection": "vsco2ce"
+  },
+  {
+   "pitch": 96,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 125197,
+   "frames": 36759,
+   "loopStart": 21876,
+   "loopEnd": 36759,
+   "tuneCents": -12.75,
+   "gainDB": 0.0,
+   "source": "Woodwinds/Piccolo/Sus/piccolo_C6_sustain1.wav",
+   "sourceSha256": "72a4ef9adf0788a3accbf38bd5f1f850220c67c92146f998f2c2b91e30627f43",
+   "collection": "vsco2ce"
+  },
+  {
+   "pitch": 103,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 164004,
+   "frames": 36875,
+   "loopStart": 23924,
+   "loopEnd": 36875,
+   "tuneCents": -14.53,
+   "gainDB": 0.0,
+   "source": "Woodwinds/Piccolo/Sus/piccolo_G6_sustain1.wav",
+   "sourceSha256": "a17900c99093951d62a1179f4cafbc14b19b8a8e9ff4375ff0b83e8f0cbebbf6",
+   "collection": "vsco2ce"
+  }
+ ]
+}

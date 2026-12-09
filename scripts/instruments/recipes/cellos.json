@@ -1,0 +1,65 @@
+{
+ "id": "cellos",
+ "kind": "melodic",
+ "family": "strings",
+ "tier": "looped",
+ "names": {
+  "en": "Cellos",
+  "ru": "Виолончели"
+ },
+ "tags": {
+  "en": [
+   "cello",
+   "cellos",
+   "strings",
+   "section"
+  ],
+  "ru": [
+   "струнные",
+   "оркестр"
+  ]
+ },
+ "genres": [
+  "pop",
+  "rnb",
+  "world"
+ ],
+ "gmProgram": 42,
+ "range": [
+  36,
+  76
+ ],
+ "comfortable": [
+  36,
+  69
+ ],
+ "roles": [
+  "harmony",
+  "bass",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": true,
+ "expression": {
+  "releaseSeconds": 0.4
+ },
+ "fallback": "synth-string-pad",
+ "pack": "P07",
+ "parse": {
+  "type": "folder",
+  "collection": "vsco2ce",
+  "root": "Strings/Cello Section/susvib",
+  "include": "\\.wav$",
+  "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
+  "octaveOffset": 1
+ },
+ "core": {
+  "step": 3,
+  "layers": 2,
+  "seconds": 1.5
+ },
+ "minLoop": 0.4,
+ "attack": 0.3
+}

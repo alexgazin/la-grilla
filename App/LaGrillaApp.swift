@@ -5,11 +5,26 @@ import MusicDomain
     @State private var session = Session()
     @AppStorage("studio.appearance") private var appearance=0
     @Environment(\.scenePhase) private var phase
-    init(){LaunchClock.mark();InterfacePreferences.prepareForTesting()}
+    init(){
+        LaunchClock.mark();InterfacePreferences.prepareForTesting();StudioInstruments.register()
+        // 59: UI tests that tried a tester link leave Claude as they found it: nothing stored, so the
+        // route falls back to its default (the server only with `--builtin-claude`, else My Claude key).
+        // Here, before the scene exists: XCTest opens a link by launching the app again with the same
+        // arguments, and the link's code (onOpenURL) must outlive this reset. After bootstrap it came
+        // too late and wiped the code the link had just saved.
+        if ProcessInfo.processInfo.arguments.contains("--uitesting"),ProcessInfo.processInfo.arguments.contains("--reset-claude-access"){
+            for key in [ClaudeSettings.routeKey,ClaudeSettings.codeKey,ClaudeSettings.serverKey]{UserDefaults.standard.removeObject(forKey:key)}
+        }
+        // 59: the pack install task, the launch's pack source for the library (`InstrumentLibrary.makePacks`)
+        // and the launch check. BackgroundTasks needs it before launch ends; nothing under `--pack-source=none`.
+        PackManager.registerBackgroundTasks()
+    }
     var body: some Scene {WindowGroup {AppStartView(session:session).modifier(StudioDensityModifier()).modifier(StudioQATypeSize()).preferredColorScheme(appearance==1 ? .light:appearance==2 ? .dark:nil).tint(.mint).task {
         if ProcessInfo.processInfo.arguments.contains("--uitesting") && !ProcessInfo.processInfo.arguments.contains("--respect-appearance"){appearance=2}
         if let index=ProcessInfo.processInfo.arguments.firstIndex(of:"--appearance"),ProcessInfo.processInfo.arguments.count>index+1{appearance=ProcessInfo.processInfo.arguments[index+1]=="light" ? 1:2}
         await session.bootstrap()
+        // 59: sound packs, when this launch has a source (never under --pack-source=none).
+        InstrumentLibrary.shared.attachLaunchPacks()
         if !ProcessInfo.processInfo.arguments.contains("--uitesting") { LocalDiagnostics.shared.start() }
         // UI fixture: behave as if Siri or Shortcuts had just run an intent.
         if ProcessInfo.processInfo.arguments.contains("--uitesting"), let index = ProcessInfo.processInfo.arguments.firstIndex(of: "--launch-intent"),
@@ -25,6 +40,11 @@ import MusicDomain
         let lastShown = UserDefaults.standard.string(forKey: "whatsNew.lastBuild")
         if !ProcessInfo.processInfo.arguments.contains("--uitesting"), WhatsNew.shouldShow(lastShownBuild: lastShown, currentBuild: build), session.sheet == nil { session.sheet = .whatsNew }
         UserDefaults.standard.set(build, forKey: "whatsNew.lastBuild")
+        // 58: UI tests open any sheet by name (`--sheet studioMix`) for the redesign screenshots.
+        let launchArguments=ProcessInfo.processInfo.arguments
+        if launchArguments.contains("--uitesting"),let index=launchArguments.firstIndex(of:"--sheet"),launchArguments.count>index+1,let sheet=Session.Sheet(rawValue:launchArguments[index+1]) {
+            session.sheet = sheet
+        }
         if let index=ProcessInfo.processInfo.arguments.firstIndex(of:"--screen"),ProcessInfo.processInfo.arguments.count>index+1 {
             let target=ProcessInfo.processInfo.arguments[index+1]
             if target=="midi" || target=="midi-mapped" {
@@ -64,8 +84,14 @@ import MusicDomain
             };if target.hasPrefix("voice"){session.sheet = .voice};if target.hasPrefix("assistant"){session.sheet = .assistant};if target.hasPrefix("harmony"){session.sheet = .harmony};if target=="settings"{session.sheet = .settings};if target=="jam"{session.tab=1};if target=="mixer"{session.tab=2};if target=="projects"{session.sheet = .projects};if target.hasPrefix("export"){session.exportPreset=target=="export-wav" ? "wav":target=="export-stems" ? "stems":"midi";session.sheet = .export}
         }
     }.onOpenURL{url in
+        // 59: a tester's access link turns Claude on through the La Grilla server.
+        if ClaudeSettings.acceptAccessLink(url){session.showToast(NSLocalizedString("Claude is on for this test", comment: "Claude test access"));return}
+        // 61 · J: a room link (lagrilla://room#…, the host's QR code) joins that room; checked before the remix scheme.
+        if RoomProtocol.isRoomLink(url){Task{await session.openRoomLink(url)};return}
         // 54: a remix link (lagrilla://remix#… or the remix page) opens as a new project with credit.
         if url.scheme?.lowercased()==RemixLink.scheme || RemixLink.payload(from:url) != nil{Task{await session.openRemix(url)}}
+        // 61 · T: an audio or video file from Files, "Open in…" or Share goes to "Any song".
+        else if SongImport.accepts(url){Task{await session.openSongFile(url)}}
         else{Task{await session.importProject(url)}}
     }
     .onReceive(NotificationCenter.default.publisher(for:.laGrillaLaunchRequest).receive(on:RunLoop.main)){_ in if let request=LaunchRequest.take(){Task{await session.handleLaunch(request)}}}
@@ -82,5 +108,10 @@ import MusicDomain
         if let raw, let reason=AVAudioSession.RouteChangeReason(rawValue:raw), reason == .oldDeviceUnavailable || reason == .newDeviceAvailable {session.interrupt(reason:"route reason=\(raw)")}
     }
     .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.mediaServicesWereResetNotification).receive(on:RunLoop.main)){_ in session.interrupt(reason:"media services reset")}
-    }}
+    }
+    // 61 · I: the iPad menu bar and ⌘ overlay (design §4.7); empty until group I fills it.
+    .commands{TabletCommands(session:session)}
+    // 59: the pack downloads' background URLSession woke the app; return once it delivered its events.
+    .backgroundTask(.urlSession(URLSessionPackSource.sessionIdentifier)){await PackManager.handleBackgroundURLSession()}
+    }
 }

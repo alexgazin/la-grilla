@@ -1,0 +1,111 @@
+import Foundation
+
+/// 57 · "Like I usually do": what the musician tends to choose, learned on the device from the
+/// songs they apply. Older habits fade (each new song weighs more). It can be read, edited and
+/// cleared, and is sent to Claude only as a short summary when the musician allows it.
+public struct StyleMemoryProfile: Codable, Equatable, Sendable {
+    public enum Category: String, Codable, CaseIterable, Sendable {
+        case tempo, key, genre, texture, bass, form, progression, transition
+        /// 58: how the parts are played ("Loose", "lazy strum").
+        case feel
+        case word
+        /// English heading; the app localizes it.
+        public var title: String {
+            switch self {
+            case .tempo: "Tempo"
+            case .key: "Keys and scales"
+            case .genre: "Beats"
+            case .texture: "Chord textures"
+            case .bass: "Bass styles"
+            case .form: "Song forms"
+            case .progression: "Chord moves"
+            case .transition: "Transitions"
+            case .feel: "Feel"
+            case .word: "Words you use"
+            }
+        }
+    }
+    public var songs: Int = 0
+    public var weights: [Category: [String: Double]] = [:]
+    public static let decay = 0.9
+
+    public init() {}
+
+    /// Learns from one song (call when an edit is applied). Older weights fade by `decay`.
+    public mutating func observe(_ project: Project) {
+        for category in Category.allCases { weights[category] = weights[category]?.mapValues { $0 * Self.decay }.filter { $0.value > 0.05 } }
+        songs += 1
+        let bpm = Int(project.bpm.rounded()) / 10 * 10
+        add(.tempo, "\(bpm)–\(bpm + 9) BPM")
+        let root = ClaudeBacking.roots[project.keyRoot]
+        add(.key, project.scale.map { "\(root) \(ScaleCatalog.kind($0.kind)?.name ?? $0.kind)" } ?? "\(root) \(project.minor ? "minor" : "major")")
+        for section in project.sections {
+            if let rhythm = section.backing?.rhythm, let preset = BeatPreset.preset(rhythm) { add(.genre, preset.genre.title, 1.0 / Double(project.sections.count)) }
+            if let texture = section.backing?.texture { add(.texture, texture.title, 1.0 / Double(project.sections.count)) }
+            if let bass = section.backing?.bass { add(.bass, bass.title, 1.0 / Double(project.sections.count)) }
+            if let transition = section.transition { add(.transition, transition.summary, 1.0 / Double(project.sections.count)) }
+            // 58: the feel a part plays with and, on a strum, the hand ("Loose", "lazy strum").
+            let feel = project.resolvedFeel(for: section)
+            if feel != FeelLevel.none { add(.feel, feel.title, 1.0 / Double(project.sections.count)) }
+            if section.backing?.resolvedTexture == .strum, let hand = section.backing?.strumHand { add(.feel, "\(hand.rawValue) strum", 1.0 / Double(project.sections.count)) }
+        }
+        let form = project.sections.prefix(6).map { RulesBackingComposer.role(of: $0.name) }.map(roleName).joined(separator: "–")
+        if !form.isEmpty { add(.form, form) }
+        var moves: [String: Int] = [:]
+        for section in project.sections {
+            let chords = BackingEditor.chordSlots(project, sectionID: section.id).map { degree($0.chord, project: project) }
+            for (a, b) in zip(chords, chords.dropFirst()) where a != b { moves["\(a)→\(b)", default: 0] += 1 }
+        }
+        for (move, count) in moves.sorted(by: { $0.value > $1.value }).prefix(6) { add(.progression, move, min(1, Double(count) / 4)) }
+    }
+
+    /// Learns the style words of a request ("handpan", "лофи"…).
+    public mutating func observe(words text: String) {
+        let stop: Set<String> = ["the", "and", "with", "for", "a", "an", "и", "в", "на", "с", "под", "для", "как", "это"]
+        for word in text.lowercased().split(whereSeparator: { !$0.isLetter && $0 != "-" }).map(String.init) where word.count >= 3 && !stop.contains(word) {
+            add(.word, word, 0.5)
+        }
+    }
+
+    mutating func add(_ category: Category, _ key: String, _ amount: Double = 1) {
+        guard !key.isEmpty else { return }
+        weights[category, default: [:]][key, default: 0] += amount
+    }
+
+    public func top(_ category: Category, _ count: Int = 3) -> [String] {
+        (weights[category] ?? [:]).sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(count).map(\.key)
+    }
+
+    /// Everything remembered, strongest first, for the "Your style" screen.
+    public var items: [(category: Category, key: String, weight: Double)] {
+        Category.allCases.flatMap { category in (weights[category] ?? [:]).map { (category, $0.key, $0.value) } }
+            .sorted { $0.weight > $1.weight }
+    }
+
+    public mutating func remove(_ category: Category, _ key: String) { weights[category]?[key] = nil }
+
+    /// One short line for requests (≤500 characters), or nil when there's too little to say.
+    public var summary: String? {
+        guard songs >= 2 else { return nil }
+        var parts: [String] = []
+        for category in Category.allCases {
+            let top = top(category, category == .progression ? 4 : 3)
+            if !top.isEmpty { parts.append("\(category.title.lowercased()): \(top.joined(separator: ", "))") }
+        }
+        let text = parts.joined(separator: "; ")
+        return text.isEmpty ? nil : String(text.prefix(500))
+    }
+
+    /// The genre the musician picks most, for rules-based defaults.
+    public var usualGenre: BeatPreset.Genre? { top(.genre, 1).first.flatMap { title in BeatPreset.Genre.allCases.first { $0.title == title } } }
+
+    func roleName(_ role: RulesBackingComposer.Role) -> String {
+        switch role { case .intro: "Intro"; case .verse: "Verse"; case .chorus: "Chorus"; case .bridge: "Bridge"; case .outro: "Outro" }
+    }
+    func degree(_ chord: Chord, project: Project) -> String {
+        let numerals = ["I", "♭II", "II", "♭III", "III", "IV", "♯IV", "V", "♭VI", "VI", "♭VII", "VII"]
+        let numeral = numerals[(chord.root - project.keyRoot + 12) % 12]
+        let minorish = [Quality.minor, .m7, .dim, .m6, .m9].contains(chord.quality)
+        return minorish ? numeral.lowercased() : numeral
+    }
+}

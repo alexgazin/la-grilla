@@ -45,6 +45,12 @@ import Observation
         report=beginLine+"\n"+requestLine+"\nACK id=\(sequence) viewportWidth=\(viewportWidth) offset=\(offset) contentWidth=\(contentWidth)"
     }
 }
+/// 58-LG: UI tests check behaviour, not motion, so the bottom panels' glass appears without morphing.
+private struct GridGlassTransition:ViewModifier {
+    @ViewBuilder func body(content:Content)->some View {
+        if Luz.uiTesting{content.glassEffectTransition(.identity)}else{content}
+    }
+}
 private struct GridZoomDiagnosticValue:ViewModifier {
     @ViewBuilder func body(content:Content)->some View {
         if GridZoomDiagnostics.enabled {
@@ -95,22 +101,41 @@ struct GridView: View {
     /// U31 · "Select": taps add clips (or a section's clips) to a batch for one action.
     @State private var selecting=false
     @State private var picked:Set<UUID>=[]
+    /// 56 · Bars picked by tapping bar numbers (song bar indices, both ends included).
+    @State private var barSelection:ClosedRange<Int>?
+    /// 56 · One compilation per musical change for all lanes.
+    @State private var compiled=GridCompiledNotes()
+    /// 57 · Quick chord entry: the part and beat the next chord goes to.
+    @State private var quickChord:QuickChordCursor?
+    @AppStorage("chord.lastLength") private var quickBeats=4
+    /// 58-LG: the two bottom panels morph in place (hint ↔ selection, tools ↔ chord entry).
+    @Namespace private var gridGlass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private struct QuickChordCursor:Equatable{var sectionID:UUID;var beat:Int}
     private struct ClipResizeDraft {let payload:ArrangementDragPayload;let originalLength:Int;var length:Int;let start:Int}
     private struct TimelineGeometry:Equatable {
         var offset:CGFloat=0
         var viewportWidth:CGFloat=0
         var contentWidth:CGFloat=0
     }
-    private let gutter:CGFloat=56
+    /// 61 · I: the layout class's metrics (`GridMetrics`); outside the iPad shell they are the iPhone's constants.
+    @Environment(\.tablet) private var tablet
+    private var metrics:GridMetrics{tablet.grid}
+    /// 56 · Wider track headers hold M and S; landscape shows full names. 61: 132/148 on the iPad shell.
+    private var gutter:CGFloat{CGFloat(metrics.labelColumn(width:Double(viewport.width),height:Double(viewport.height)))}
+    private let formBandHeight:CGFloat=34
     @Environment(\.studioDensity) private var density
     /// U15: VoiceOver users get the song as a table above the grid.
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
     /// U39: compact lanes are a little lower, large ones a little taller.
-    private var laneScale:CGFloat{min(1.35,max(0.78,(viewport.height-155)/324))*(1+(CGFloat(density.spacing)-1)/2)}
-    private var harmonyHeight:CGFloat{132*laneScale}
-    private var drumHeight:CGFloat{100*laneScale}
-    private var bassHeight:CGFloat{92*laneScale}
-    private var melodyHeight:CGFloat{64*(1+(CGFloat(density.spacing)-1)/2)}
+    /// 61: the iPad shell keeps the design's lane heights (only the density factor applies).
+    private var laneScale:CGFloat{(metrics.scalesLanesWithHeight ? min(1.35,max(0.78,(viewport.height-155)/324)):1)*(1+(CGFloat(density.spacing)-1)/2)}
+    /// 57 · Landscape keeps chords, drums and bass in view without scrolling (iPhone; the iPad has the height).
+    private var landscape:Bool{metrics.compactsInLandscape && viewport.width>viewport.height}
+    private var harmonyHeight:CGFloat{landscape ? 84:CGFloat(metrics.harmonyLane)*laneScale}
+    private var drumHeight:CGFloat{landscape ? 64:CGFloat(metrics.drumLane)*laneScale}
+    private var bassHeight:CGFloat{landscape ? 52:CGFloat(metrics.bassLane)*laneScale}
+    private var melodyHeight:CGFloat{landscape ? 44:CGFloat(metrics.melodyLane)*(1+(CGFloat(density.spacing)-1)/2)}
     private var showsRootBassLane: Bool {
         let tracks = session.displayProject.tracks
         return tracks.contains { $0.role == .bass } || !tracks.contains { $0.role == .melody }
@@ -132,24 +157,24 @@ struct GridView: View {
     }
     private var gridBody: some View {
         GeometryReader{geometry in
-            VStack(spacing:0){
                 ScrollView(.vertical,showsIndicators:false){
                     VStack(alignment:.leading,spacing:0){
                         arrangementHeader
-                        sectionChips
+                        // 57 · In landscape the parts band above the bars selects parts, saving this row.
+                        if !landscape{sectionChips}
                         // 54: a lesson's exercise or a teacher's assignment, ticked as chords are written.
                         if session.project.harmonyAssignment != nil{AssignmentCheckCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
                         if !hasMusicalEvents{emptyProjectGuide.padding(.horizontal,16).padding(.bottom,14)}
                         else if session.quickTrackFresh{QuickTrackCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
-                        else{NextStepCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
+                        else if ProcessInfo.processInfo.arguments.contains("--next-step"){NextStepCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
                         CoachTipBanner(tips:[.pinchGrid,.renameSection,.undoHistory]).padding(.horizontal,16).padding(.bottom,10)
                         if voiceOverOn || ProcessInfo.processInfo.arguments.contains("--voiceover-table"){GridAccessibleTable(session:session).padding(.horizontal,16).padding(.bottom,10)}
                         if clipMode{clipControls.padding(.horizontal,16).padding(.bottom,8)}
                         HStack(spacing:0){
-                            VStack(spacing:0){Color.ink.frame(height:28);trackLabel(.harmony,height:harmonyHeight);trackLabel(.drums,height:drumHeight);if showsRootBassLane { trackLabel(.bass,height:bassHeight) };ForEach(session.displayProject.tracks.filter{$0.role == .melody}){track in melodyTrackLabel(track)};ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()),id:\.element.id){lane,track in audioTrackLabel(track,lane:lane)}}.frame(width:gutter)
+                            VStack(spacing:0){fitPartButton.frame(height:clipMode ? 28:formBandHeight+28);trackLabel(.harmony,height:harmonyHeight);trackLabel(.drums,height:drumHeight);if showsRootBassLane { trackLabel(.bass,height:bassHeight) };ForEach(session.displayProject.tracks.filter{$0.role == .melody}){track in melodyTrackLabel(track)};ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()),id:\.element.id){lane,track in audioTrackLabel(track,lane:lane)}}.frame(width:gutter)
                             ScrollView(.horizontal,showsIndicators:true){ZStack(alignment:.topLeading){
                                 timeline
-                                GridPlayhead(audio:session.audio,barWidth:barWidth,height:musicHeight)
+                                GridPlayhead(audio:session.audio,barWidth:barWidth,height:musicHeight,top:clipMode ? 0:formBandHeight)
                             }.frame(width:CGFloat(timelineBars)*barWidth)}
                                 .scrollPosition($timelinePosition)
                                 .onScrollGeometryChange(for:TimelineGeometry.self){geometry in
@@ -173,33 +198,86 @@ struct GridView: View {
                 // vertically. Zoom positions the timeline programmatically, so user scrolling
                 // can pause for the gesture.
                 .scrollDisabled(pinchActive || pinchReference != nil)
-                tools.padding(.horizontal,12).padding(.vertical,7)
-            }.onAppear{configureViewport(geometry.size)}.onChange(of:geometry.size){_,size in cancelTimelineGesture();configureViewport(size)}.onChange(of:session.project.id){_,_ in
+                // 58-LG: dense lanes keep a crisp border where they pass under the floating panels.
+                .scrollEdgeEffectStyle(.hard,for:.all)
+                .safeAreaBar(edge:.bottom,spacing:0){bottomPanels}
+            .onAppear{configureViewport(geometry.size)}.onChange(of:geometry.size){_,size in cancelTimelineGesture();configureViewport(size)}.onChange(of:session.project.id){_,_ in
                 cancelTimelineGesture();zoomed=false;timelinePosition.scrollTo(edge:.leading);configureViewport(geometry.size)
             }.onChange(of:session.displayProject.length){_,_ in cancelTimelineGesture();configureViewport(geometry.size)}.onChange(of:clipMode){_,mode in cancelTimelineGesture();if !mode{selecting=false;picked=[]}}
-            .onChange(of:session.project.revision){_,_ in let existing=Set(session.project.tracks.flatMap(\.clips).map(\.id));picked.formIntersection(existing)}
+            .onChange(of:session.project.revision){_,_ in let existing=Set(session.project.tracks.flatMap(\.clips).map(\.id));picked.formIntersection(existing);if let selected=barSelection,selected.upperBound>=session.project.length/barTicks{barSelection=nil}}
         }.onChange(of:session.pendingTourChord){_,pending in if pending{openTourChord()}}
         .onAppear{if session.pendingTourChord{openTourChord()}}
-        .sheet(item:$selection){selection in ChordEditor(session:session,selection:selection).presentationDetents([.large]).presentationDragIndicator(.visible).presentationBackground(Color.panel)}
-            .sheet(item:$clipSelection,onDismiss:openPendingClipEditor){choice in ArrangementClipInspector(session:session,selection:choice){pendingClipEditor=choice;clipSelection=nil}.presentationDragIndicator(.visible).presentationBackground(Color.panel)}
+        // 61 · I: the iPhone's sheet; beside the canvas as the inspector from a 1,000 pt iPad window (`luzPanel`).
+        .luzPanel(item:$selection){selection in ChordEditor(session:session,selection:selection).presentationDetents([.large]).presentationDragIndicator(.visible).luzSheet(.content)}
+        .onChange(of:tablet.requests){old,new in tabletRequest(old,new)}
+            .sheet(item:$clipSelection,onDismiss:openPendingClipEditor){choice in ArrangementClipInspector(session:session,selection:choice){pendingClipEditor=choice;clipSelection=nil}.presentationDragIndicator(.visible).luzSheet(.content)}
             .sheet(isPresented:$showClipList,onDismiss:{if let choice=pendingClipInspector{pendingClipInspector=nil;clipSelection=choice}}){clipList}
+    }
+    /// 56 · Selected bars get their actions here, otherwise one hint; 57 · quick chord entry or the
+    /// tools below. 58-LG: both float on glass in the scroll view's safeAreaBar; each slot keeps
+    /// one glass identity, so a hint becomes the selection bar (and tools the chord entry) by morphing.
+    private var bottomPanels:some View {
+        // LuzGlass.gap, not less: two glass shapes closer than the container's spacing blend into one.
+        // The Grid's panels have their own GlassEffectContainer (the shell no longer wraps the workspace).
+        GlassEffectContainer(spacing:LuzGlass.spacing){
+            // The gap under the rail is the rail's own padding: the hint rail is always in the stack
+            // (so its settle task runs), and with no hint it must add no space above the tools.
+            VStack(spacing:0){
+                Group{
+                    if let barSelection{selectionActions(barSelection).padding(.bottom,LuzGlass.gap)}
+                    else{HintRail(session:session,gap:LuzGlass.gap)}
+                }.glassEffectID("grid.rail",in:gridGlass)
+                Group{
+                    if let cursor=quickChord{chordEntryBar(cursor)}
+                    else{tools}
+                }.glassEffectID("grid.tools",in:gridGlass)
+            }
+        }
+        .padding(.horizontal,12).padding(.top,6).padding(.bottom,7)
+        .modifier(TabletCentered())
+        .modifier(GridGlassTransition())
+        .animation(panelMotion,value:barSelection == nil)
+    }
+    private var panelMotion:Animation?{
+        guard !Luz.uiTesting else{return nil}
+        return Luz.Motion.glass(barSelection == nil ? Luz.Motion.glassOut:Luz.Motion.glassIn,reduceMotion:reduceMotion)
     }
     private var emptyProjectGuide:some View {
         VStack(alignment:.leading,spacing:8){
             Text("No notes yet. Add a chord or play a beat to hear your idea.").font(.callout).foregroundStyle(Color.muted).accessibilityIdentifier("grid.empty-state")
-            Button {
-                session.openTrackBuilder()
-            } label: {
-                Label("New track from a description", systemImage: "music.note.list")
-                    .frame(maxWidth: .infinity, minHeight: 44)
-            }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("grid.new-from-description")
+            // 60: "Whole song" first and lime (a new project); Claude and the builder go quiet below it.
+            Button { session.openWholeSong() } label: {
+                Label(WS.t("Whole song"), systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44)
+            }.buttonStyle(StudioActionStyle()).accessibilityIdentifier("grid.empty-whole-song")
+            // 59: describe the song to Claude (genre, mood, parts), beside the offline builder;
+            // one row, so the first chord and the beat stay where they were.
+            if dynamicType.isAccessibilitySize {
+                VStack(spacing: 8) { emptyClaudeButton; emptyBuilderButton }
+            } else {
+                HStack(spacing: 10) { emptyClaudeButton; emptyBuilderButton }
+            }
             HStack(spacing:10){
                 Button{addFirstChord()}label:{Label("Add first chord",systemImage:"plus").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("grid.empty-chord")
                 Button{session.tab=1}label:{Label("Play a beat",systemImage:"square.grid.2x2.fill").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("grid.empty-jam")
             }.buttonStyle(StudioQuietButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Color.mint)
-            Button{session.presentEditor(.chordImport)}label:{Label("Chords from a song or photo",systemImage:"camera.viewfinder").frame(maxWidth:.infinity,minHeight:44)}
-                .buttonStyle(StudioQuietButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Color.mint).accessibilityIdentifier("grid.empty-chord-import")
+            HStack(spacing:10){
+                Button{session.presentEditor(.chordImport)}label:{Label("Chords from a song or photo",systemImage:"camera.viewfinder").lineLimit(2).frame(maxWidth:.infinity,minHeight:44)}
+                    .accessibilityIdentifier("grid.empty-chord-import")
+                // 60: start from a note loop (group R).
+                Button{session.presentEditor(.loops)}label:{Label(LoopsText.string("Start from a loop"),systemImage:"square.stack.3d.down.right").lineLimit(2).frame(maxWidth:.infinity,minHeight:44)}
+                    .accessibilityIdentifier("grid.empty-loops")
+            }.buttonStyle(StudioQuietButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Color.mint)
         }.padding(12).modifier(StudioSurface()).disabled(editingLocked)
+    }
+    private var emptyClaudeButton:some View {
+        Button { session.openComposer() } label: {
+            Label("Compose with Claude", systemImage: "sparkles").lineLimit(2).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
+        }.buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("grid.empty-claude")
+    }
+    private var emptyBuilderButton:some View {
+        Button { session.openTrackBuilder() } label: {
+            Label("New track from a description", systemImage: "music.note.list").lineLimit(2).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 44)
+        }.buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("grid.new-from-description")
     }
     /// U11 · The tour asked for a chord: open it once Grid has settled on screen.
     private func openTourChord(){
@@ -225,10 +303,24 @@ struct GridView: View {
     }
     private func configureViewport(_ size:CGSize){
         viewport=size
-        if !zoomed,size.width>gutter{barWidth=CGFloat(TimelineZoom.clampedWidth(Double((size.width-gutter)/CGFloat(min(4,max(1,session.displayProject.length/barTicks))))))}
+        // Up to 4 bars on the iPhone (8 and 16 on the iPad shell, at least 72 pt each): `GridMetrics.fittedBarWidth`.
+        if !zoomed,size.width>gutter{barWidth=CGFloat(TimelineZoom.clampedWidth(metrics.fittedBarWidth(viewportWidth:Double(size.width),labelColumn:Double(gutter),songBars:session.displayProject.length/barTicks)))}
     }
     private func cancelTimelineGesture(){
         pinchReference=nil;pendingZoom=nil;resizeDraft=nil
+    }
+    /// 61 · I: the menu bar's requests on the iPad shell (never on the iPhone): ⌘I opens the first chord of the part
+    /// in the inspector or closes it, ⌘+ and ⌘− zoom the bars, ⌫ deletes the selected clips.
+    private func tabletRequest(_ old:TabletRequests,_ new:TabletRequests){
+        if new.inspector != old.inspector,tablet.inspectorIsColumn{if selection != nil{selection=nil}else if !editingLocked{openFirstChord()}}
+        if new.zoomIn != old.zoomIn{zoomBars(by:1.25)}
+        if new.zoomOut != old.zoomOut{zoomBars(by:0.8)}
+        if new.deleteClip != old.deleteClip,selecting,!picked.isEmpty{batch(.delete)}
+    }
+    private func zoomBars(by factor:CGFloat){
+        guard !editingLocked else{return}
+        cancelTimelineGesture();zoomed=true
+        barWidth=CGFloat(TimelineZoom.clampedWidth(Double(barWidth*factor)))
     }
     private func zoomTimeline(magnification:CGFloat,anchor:CGFloat){
         guard timelineGeometry.viewportWidth>0 else{return}
@@ -464,6 +556,7 @@ struct GridView: View {
                 }else{clipSelection=ClipEditorSelection(trackID:track.id,clipID:clip.id)}
             }).frame(width:width,height:clipHeight)
         }.frame(width:width,height:clipHeight)
+            .modifier(TabletHover())
             .offset(x:CGFloat(clip.start)/CGFloat(barTicks)*barWidth+3,y:6)
             .allowsHitTesting(!editingLocked)
     }
@@ -571,39 +664,86 @@ struct GridView: View {
         pendingClipInspector=ClipEditorSelection(trackID:track.id,clipID:created.id)
         showClipList=false
     }
+    /// 57 · Create · Understand · Learn: the AI and learning tools, the same in the compact and the large-type menu.
+    @ViewBuilder private var aiToolMenus: some View {
+        Menu("Create", systemImage: "sparkles") {
+            // 59: Claude first: a whole track from words.
+            Button("Compose a track with Claude", systemImage: "sparkles") { session.openComposer() }.accessibilityIdentifier("tools.claude-compose")
+            Button("Write in the scale", systemImage: "music.quarternote.3") { session.openGenerator(.melodyWriter) }.accessibilityIdentifier("tools.melody")
+            Button("Backing under my phrase", systemImage: "waveform.and.mic") { session.openGenerator(.phraseBacking) }.accessibilityIdentifier("tools.phrase")
+            Button("New versions of this part", systemImage: "square.stack.3d.up") { session.presentEditor(.partVariants) }.accessibilityIdentifier("tools.variants")
+            Button("Continue the idea", systemImage: "arrow.right.to.line") { session.presentEditor(.continueIdea) }.accessibilityIdentifier("tools.continue")
+            Button("Chords from a song or photo", systemImage: "camera.viewfinder") { session.presentEditor(.chordImport) }.accessibilityIdentifier("tools.chord-photo")
+            Button("Song form from lyrics", systemImage: "text.append") { session.presentEditor(.lyricsForm) }.accessibilityIdentifier("tools.lyrics-form")
+        }.accessibilityIdentifier("tools.create")
+        Menu("Understand", systemImage: "text.book.closed") {
+            Button("Explain my song", systemImage: "text.book.closed") { session.presentEditor(.explainSong) }.accessibilityIdentifier("tools.explain")
+            Button("Arrangement doctor", systemImage: "stethoscope") { session.presentEditor(.doctor) }.accessibilityIdentifier("tools.doctor")
+            Button("Mix in words", systemImage: "text.bubble") { session.presentEditor(.mixWords) }.accessibilityIdentifier("tools.mix-words")
+        }.accessibilityIdentifier("tools.understand")
+        Menu("Learn", systemImage: "graduationcap") {
+            Button("Rhythm trainer", systemImage: "metronome") { session.presentEditor(.rhythmTrainer) }.accessibilityIdentifier("tools.trainer")
+            Button("Harmony teacher", systemImage: "person.fill.questionmark") { session.presentEditor(.teacher) }.accessibilityIdentifier("tools.teacher")
+            // 54: lessons with exercises checked on your song, and assignments for students.
+            Button("Harmony course", systemImage: "book.closed") { session.presentEditor(.course) }.accessibilityIdentifier("course.open")
+        }.accessibilityIdentifier("tools.learn")
+    }
     @ViewBuilder private var tools:some View {
         if dynamicType.isAccessibilitySize {
             Menu("Studio tools"){
                 Button("New track from a description") { session.openTrackBuilder() }
+                Button("Backing") { session.openBacking() }
                 if !showsRootBassLane {
                     Button("+ Add root bass") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
                 }
-                Button("Harmony lab"){session.presentEditor(.harmony)};Button("Piano roll"){session.openNotes()};Button("Assistant"){session.presentEditor(.assistant)};Button("Voice to MIDI"){session.presentEditor(.voice)};Button("Perform"){session.sheet = .perform};Button("MIDI devices"){session.presentEditor(.midiDevices)}
-                Button("Harmony course"){session.presentEditor(.course)}
+                Button("Harmony lab"){session.presentEditor(.harmony)};Button("Piano roll"){session.openNotes()};Button("Claude: compose in words",systemImage:"sparkles"){session.presentEditor(.assistant)}.accessibilityIdentifier("assistant.open");Button("Voice to MIDI"){session.presentEditor(.voice)};Button("Perform"){session.sheet = .perform};Button("MIDI devices"){session.presentEditor(.midiDevices)}
+                // 57: the same AI tools as the compact menu, so large type misses none of them.
+                Button("Restyle"){session.presentEditor(.restyle)}.accessibilityIdentifier("tools.restyle")
+                Button("Add transitions"){session.run(.transitions)}.accessibilityIdentifier("tools.transitions")
+                Button("Scale or handpan"){session.presentEditor(.scalePicker)}.accessibilityIdentifier("tools.scale")
+                aiToolMenus
+                Button("Band sheet"){session.presentEditor(.bandSheet)}
+                Button(LoopsText.string("Loops…")){session.presentEditor(.loops)}.accessibilityIdentifier("tools.loops")
                 Divider()
                 Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
-            }.font(.headline).frame(maxWidth:.infinity,minHeight:44).modifier(StudioSurface())
+            }.font(.headline).foregroundStyle(.primary).frame(maxWidth:.infinity,minHeight:44)
+                .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
         }else{
             HStack(spacing:2){
+                Button{session.openBacking()}label:{Label("Backing",systemImage:"square.stack.3d.up").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("backing.open")
                 Button{session.presentEditor(.harmony)}label:{Label("Harmony",systemImage:"wand.and.stars").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Harmony lab").accessibilityIdentifier("harmony.open")
                 Button{session.openNotes()}label:{Label("Notes",systemImage:"pianokeys").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Open piano roll").accessibilityIdentifier("notes.open")
-                Button{session.presentEditor(.assistant)}label:{Label("Assistant",systemImage:"text.bubble").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("assistant.open")
+                // 59: Claude by name: edits and new songs in words (exact commands stay on this iPhone).
+                Button{session.presentEditor(.assistant)}label:{Label("Claude",systemImage:"sparkles").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Claude: compose in words").accessibilityIdentifier("assistant.open")
                 Menu{
+                    // 60: a whole song from a description (always a new project).
+                    Button(WS.t("Whole song…"), systemImage:"sparkles") { session.openWholeSong() }.accessibilityIdentifier("tools.whole-song")
                     Button("New track from a description", systemImage:"music.note.list") { session.openTrackBuilder() }
+                    // 57: the same chords in another style; transitions between every part; the song's scale.
+                    Button("Restyle", systemImage:"paintpalette") { session.presentEditor(.restyle) }.accessibilityIdentifier("tools.restyle")
+                    Button("Add transitions", systemImage:"diamond.fill") { session.run(.transitions) }.accessibilityIdentifier("tools.transitions")
+                    Button("Scale or handpan", systemImage:"circle.hexagongrid") { session.presentEditor(.scalePicker) }.accessibilityIdentifier("tools.scale")
+                    // 57: generators (on this iPhone, finer with Claude), understanding and learning.
+                    aiToolMenus
+                    Button("Band sheet", systemImage:"doc.richtext") { session.presentEditor(.bandSheet) }.accessibilityIdentifier("tools.bandsheet")
+                    // 60: note loops that move to the song's key and tempo (group R).
+                    Button(LoopsText.string("Loops…"), systemImage:"square.stack.3d.down.right") { session.presentEditor(.loops) }.accessibilityIdentifier("tools.loops")
                     if !showsRootBassLane {
                         Button("+ Add root bass", systemImage:"waveform") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
                     }
                     Button("Voice",systemImage:"waveform.badge.mic"){session.presentEditor(.voice)}.accessibilityIdentifier("voice.open")
                     // 54: record a voice or an instrument as audio over the song.
                     Button("Record audio",systemImage:"mic.circle"){session.presentEditor(.audioTracks)}.accessibilityIdentifier("audio.open")
+                    // 61 · T: a song file becomes a new song made of its stems.
+                    Button{session.presentEditor(.stems)}label:{Label{Text(verbatim:StemsCopy.text("Song to stems…"))}icon:{Image(systemName:"waveform.badge.plus")}}.accessibilityIdentifier("grid.stems")
                     Button("Perform",systemImage:"waveform.path"){session.finishTake();session.sheet = .perform}.accessibilityIdentifier("perform.open")
                     Button("MIDI devices",systemImage:"pianokeys"){session.presentEditor(.midiDevices)}.accessibilityIdentifier("midi.open")
-                    // 54: lessons with exercises checked on your song, and assignments for students.
-                    Button("Harmony course",systemImage:"graduationcap"){session.presentEditor(.course)}.accessibilityIdentifier("course.open")
                     Divider()
                     Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
                 }label:{Image(systemName:"ellipsis.circle").frame(width:44,height:44)}.accessibilityLabel("More studio tools").accessibilityIdentifier("tools.more")
-            }.buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(Color.mint).padding(.horizontal,4).modifier(StudioSurface())
+            }.buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(.primary).padding(.horizontal,4)
+                // 58-LG: the tools float on glass; labels are hierarchical, lime is kept for Play.
+                .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
         }
     }
     /// U37 · The kernel's level for the first track of a role (0 when silent).
@@ -612,31 +752,312 @@ struct GridView: View {
         return session.audio.meters[index]
     }
     func trackLabel(_ role: TrackRole,height: CGFloat)->some View {
-        Button{if role == .harmony{session.presentEditor(.harmony)}else if role == .bass {session.presentEditor(.bass)}else if role == .drums{session.tab=1}}
-        label:{
-            VStack(alignment:.leading,spacing:10){
-                Image(systemName:role == .harmony ? "pianokeys":role == .drums ? "square.grid.2x2":"waveform")
-                    .font(.system(.subheadline, weight: .medium)).foregroundStyle(Color.track(role))
-                Text(LocalizedStringKey(role == .harmony ? "HARM":role == .drums ? "DRUM":"BASS"))
-                    .font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.studioText)
-            }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
-                .padding(.leading,12).frame(height:height)
-                .background(Color.ink)
-                .overlay(alignment:.trailing){TrackLevelBar(level:levelFor(role),color:Color.track(role)).padding(.vertical,12)}
-                .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.4)).frame(height:0.5)}
-        }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier(role == .bass ? "bass.open":"grid.track.\(role.rawValue)")
+        let index=session.displayProject.tracks.firstIndex(where:{$0.role == role})
+        return VStack(alignment:.leading,spacing:4){
+            Button{if role == .harmony{session.presentEditor(.harmony)}else if role == .bass {session.presentEditor(.bass)}else if role == .drums{session.tab=1}}
+            label:{
+                VStack(alignment:.leading,spacing:6){
+                    Image(systemName:role == .harmony ? "pianokeys":role == .drums ? "square.grid.2x2":"waveform")
+                        .font(.system(.subheadline, weight: .medium)).foregroundStyle(Color.track(role))
+                    Text(LocalizedStringKey(gutter>80 ? (role == .harmony ? "Chords":role == .drums ? "Drums":"Bass") : (role == .harmony ? "HARM":role == .drums ? "DRUM":"BASS")))
+                        .font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.studioText).lineLimit(gutter>120 ? 2:1)
+                }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+            }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier(role == .bass ? "bass.open":"grid.track.\(role.rawValue)")
+                // 60: the session player of this track (group R).
+                .contextMenu{if let player=PlayerRole(trackRole:role){Button(PlayersText.string("Player…"),systemImage:"person.fill"){session.openPlayer(player)}.accessibilityIdentifier("grid.player.\(player.rawValue)")}}
+            if let index{muteSoloRow(index:index)}
+        }.padding(.leading,8).padding(.trailing,10).frame(width:gutter,height:height,alignment:.leading)
+            .background(Color.ink)
+            .overlay(alignment:.trailing){TrackLevelBar(level:levelFor(role),color:Color.track(role)).padding(.vertical,12)}
+            .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.4)).frame(height:0.5)}
     }
     private func melodyTrackLabel(_ track:Track)->some View {
-        Button{session.openNotes(track.id)}label:{
-            Text(track.displayName).font(.system(.caption2, weight: .semibold)).lineLimit(2)
-                .foregroundStyle(Color.mint).padding(8).frame(width:gutter,height:melodyHeight)
-                .background(Color.ink)
-                .overlay(alignment:.trailing){TrackLevelBar(level:{let i=session.displayProject.tracks.firstIndex(where:{$0.id==track.id}) ?? -1;return session.audio.meters.indices.contains(i) ? session.audio.meters[i]:0}(),color:Color.mint).padding(.vertical,12)}
-                .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.4)).frame(height:0.5)}
-        }.buttonStyle(StudioQuietButtonStyle())
+        let index=session.displayProject.tracks.firstIndex(where:{$0.id==track.id})
+        return VStack(alignment:.leading,spacing:2){
+            Button{session.openNotes(track.id)}label:{
+                Text(track.displayName).font(.system(.caption2, weight: .semibold)).lineLimit(1)
+                    .foregroundStyle(Color.mint).frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+            }.buttonStyle(StudioQuietButtonStyle())
+            if let index{muteSoloRow(index:index)}
+        }.padding(.leading,6).padding(.trailing,10).frame(width:gutter,height:melodyHeight,alignment:.leading)
+            .background(Color.ink)
+            .overlay(alignment:.trailing){TrackLevelBar(level:{let i=index ?? -1;return session.audio.meters.indices.contains(i) ? session.audio.meters[i]:0}(),color:Color.mint).padding(.vertical,12)}
+            .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.4)).frame(height:0.5)}
+    }
+    /// 56 · Mute and solo right on the track, the same switches as the mixer.
+    private func muteSoloRow(index:Int)->some View {
+        let track=session.displayProject.tracks[index]
+        return HStack(spacing:4){
+            switchButton("M",on:track.mute,color:Color.record,label:"Mute",id:"grid.mute.\(index)"){session.mixerImmediate{$0.tracks[index].mute.toggle()}}
+            switchButton("S",on:track.solo,color:Color.mint,label:"Solo",id:"grid.solo.\(index)"){session.mixerImmediate{$0.tracks[index].solo.toggle()}}
+        }
+    }
+    private func switchButton(_ title:String,on:Bool,color:Color,label:LocalizedStringKey,id:String,action:@escaping()->Void)->some View {
+        Button(action:action){
+            Text(verbatim:title).font(.system(.caption2,design:.rounded,weight:.bold)).frame(width:24,height:22)
+                .foregroundStyle(on ? Color.ink:Color.muted)
+                .background(on ? color:Color.raised,in:RoundedRectangle(cornerRadius:5,style:.continuous))
+                .frame(minWidth:30,minHeight:44).contentShape(Rectangle())
+        }.buttonStyle(.plain).disabled(session.recording || session.armed)
+            .accessibilityLabel(label).accessibilityValue(LocalizedStringKey(on ? "On":"Off")).accessibilityIdentifier(id)
+    }
+    /// 57 · The beat template each drum clip came from, written at its start.
+    private var templateLabels:some View {
+        ForEach(session.displayProject.tracks[1].clips){clip in
+            if let id=session.displayProject.patterns.first(where:{$0.id==clip.patternID})?.template,let preset=BeatPreset.preset(id) {
+                laneLabel(NSLocalizedString(preset.title,comment:"Beat"),color:Color.drums,at:clip.start,width:clip.length)
+            }
+        }
+    }
+    /// 57 · The bass style of each part, written at the part's start.
+    private var bassLabels:some View {
+        ForEach(session.displayProject.sections){section in
+            if let style=section.backing?.bass {
+                laneLabel(NSLocalizedString(style.title,comment:"Bass style"),color:Color.bass,at:section.start,width:section.length)
+            }
+        }
+    }
+    private func laneLabel(_ text:String,color:Color,at tick:Int,width ticks:Int)->some View {
+        Text(verbatim:text).font(.system(.caption2,weight:.semibold)).lineLimit(1).foregroundStyle(color)
+            .padding(.horizontal,5).padding(.vertical,1)
+            .background(Color.panel.opacity(0.85),in:RoundedRectangle(cornerRadius:4,style:.continuous))
+            .frame(maxWidth:max(24,CGFloat(ticks)/CGFloat(barTicks)*barWidth-8),alignment:.leading)
+            .offset(x:CGFloat(tick)/CGFloat(barTicks)*barWidth+4,y:2)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+    @ViewBuilder private var quickCursorOverlay:some View {
+        if let cursor=quickChord,let part=session.displayProject.sections.first(where:{$0.id==cursor.sectionID}) {
+            let tick=part.start+cursor.beat*(barTicks/4)
+            let width=CGFloat(min(quickBeats*(barTicks/4),part.start+part.length-tick))/CGFloat(barTicks)*barWidth
+            RoundedRectangle(cornerRadius:6,style:.continuous).strokeBorder(Color.mint,lineWidth:2)
+                .frame(width:max(8,width),height:harmonyHeight-8)
+                .offset(x:CGFloat(tick)/CGFloat(barTicks)*barWidth,y:formBandHeight+28+4)
+                .allowsHitTesting(false)
+        }
+    }
+    /// 57 · Quick chord entry under the lanes: a length, then the key's chords; the cursor moves on.
+    private func chordEntryBar(_ cursor:QuickChordCursor)->some View {
+        let diatonic=SongFormBrief.diatonic(keyRoot:session.project.keyRoot,minor:session.project.minor)
+        let bar=(session.project.sections.first{$0.id==cursor.sectionID}.map{$0.start/barTicks} ?? 0)+cursor.beat/4+1
+        return VStack(spacing:6){
+            HStack(spacing:6){
+                Text(String(format:NSLocalizedString("Bar %d",comment:"Bar selection"),bar)).font(.system(.caption,design:.monospaced,weight:.semibold)).foregroundStyle(.primary).accessibilityIdentifier("grid.quick.bar")
+                ForEach(Array(BackingEditor.quickBeats.enumerated()),id:\.offset){index,beats in quickLengthButton(beats,index:index)}
+                Spacer(minLength:0)
+                Button{openFullEditor(cursor)}label:{Image(systemName:"slider.horizontal.3").frame(width:44,height:44)}.buttonStyle(.plain).foregroundStyle(.secondary)
+                    .accessibilityLabel("More chords").accessibilityIdentifier("grid.quick.more")
+                Button{withAnimation(Luz.Motion.snap){quickChord=nil}}label:{Text("Done").font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44)}
+                    .buttonStyle(.plain).foregroundStyle(.primary).accessibilityIdentifier("grid.quick.done")
+            }
+            ScrollView(.horizontal,showsIndicators:false){
+                HStack(spacing:6){ForEach(Array(diatonic.enumerated()),id:\.offset){index,chord in quickChordButton(chord,index:index,cursor:cursor)}}
+            }
+        }.padding(8).luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
+    }
+    private func quickLengthButton(_ beats:Int,index:Int)->some View {
+        let on=quickBeats==beats
+        let title=beats==2 ? "½":beats==4 ? "1":beats==8 ? "2":"4"
+        return Button{quickBeats=beats}label:{
+            Text(verbatim:title).font(.system(.caption,design:.rounded,weight:.bold)).frame(width:32,height:32)
+                .foregroundStyle(on ? AnyShapeStyle(Color.ink):AnyShapeStyle(.primary)).background(Circle().fill(on ? Color.mint:Color.studioText.opacity(0.10)))
+                .frame(width:44,height:44).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(LocalizedStringKey(beats==2 ? "½ bar":beats==4 ? "1 bar":beats==8 ? "2 bars":"4 bars")).accessibilityIdentifier("grid.quick.length.\(index)")
+    }
+    private func quickChordButton(_ chord:Chord,index:Int,cursor:QuickChordCursor)->some View {
+        Button{writeQuick(chord,at:cursor)}label:{
+            VStack(spacing:1){
+                Text(verbatim:MusicalNotation.chordSymbol(chord,keyRoot:session.project.keyRoot,minor:session.project.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic)).font(.system(.subheadline,weight:.semibold))
+                Text(verbatim:["I","II","III","IV","V","VI","VII"][index]).font(.system(.caption2,design:.serif)).foregroundStyle(.secondary)
+            }.frame(minWidth:52,minHeight:44).foregroundStyle(.primary).background(RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous).fill(Color.studioText.opacity(0.10)))
+        }.buttonStyle(.plain).accessibilityIdentifier("grid.quick.chord.\(index)")
+    }
+    private func writeQuick(_ chord:Chord,at cursor:QuickChordCursor){
+        let beats=quickBeats,before=session.project.revision
+        var next=cursor.beat
+        session.edit{song in next=try BackingEditor.setChord(chord,atBeat:cursor.beat,beats:beats,sectionID:cursor.sectionID,in:&song)}
+        guard session.project.revision != before else{return}
+        session.previewHold(chord:chord)
+        Task{@MainActor in try? await Task.sleep(for:.milliseconds(350));session.endHold()}
+        guard let index=session.project.sections.firstIndex(where:{$0.id==cursor.sectionID})else{quickChord=nil;return}
+        let part=session.project.sections[index]
+        if next*(barTicks/4)<part.length{quickChord=QuickChordCursor(sectionID:part.id,beat:next)}
+        else if index+1<session.project.sections.count{quickChord=QuickChordCursor(sectionID:session.project.sections[index+1].id,beat:0)}
+        else{withAnimation(Luz.Motion.snap){quickChord=nil};session.showToast(NSLocalizedString("The song's chords are written",comment:"Quick chords"))}
+    }
+    private func openFullEditor(_ cursor:QuickChordCursor){
+        guard let part=session.project.sections.first(where:{$0.id==cursor.sectionID}),let track=session.project.tracks.first(where:{$0.role == .harmony}) else{return}
+        let tick=part.start+cursor.beat*(barTicks/4)
+        guard let clip=track.clips.first(where:{$0.start<=tick && tick<$0.start+$0.length}),let pattern=session.project.patterns.first(where:{$0.id==clip.patternID})else{return}
+        let local=(tick-clip.start+clip.offset)%pattern.length
+        quickChord=nil
+        selection=ChordSelection(id:UUID(),patternID:pattern.id,tick:local,chord:Chord(root:session.project.keyRoot,quality:session.project.minor ? .minor:.major),duration:min(quickBeats*(barTicks/4),pattern.length-local),timelineTick:tick)
+    }
+    /// 56 · Muted lanes fade; while something is soloed, the others fade too.
+    private func laneOpacity(role:TrackRole)->Double {
+        guard let track=session.displayProject.tracks.first(where:{$0.role == role})else{return 1}
+        return laneOpacity(id:track.id)
+    }
+    private func laneOpacity(id:UUID)->Double {
+        let tracks=session.displayProject.tracks
+        guard let track=tracks.first(where:{$0.id==id})else{return 1}
+        if track.mute{return 0.35}
+        if tracks.contains(where:\.solo),!track.solo{return 0.45}
+        return 1
+    }
+    /// 56 · The song's parts as blocks above the bar numbers, each with its calmer/denser glyph.
+    private var formBand:some View {
+        ZStack(alignment:.topLeading){
+            Color.ink
+            ForEach(Array(session.displayProject.sections.enumerated()),id:\.element.id){index,section in
+                let width=CGFloat(section.length)/CGFloat(barTicks)*barWidth
+                let energy=section.backing?.resolvedEnergy ?? .normal
+                HStack(spacing:4){
+                    Text(verbatim:section.name).font(.system(.caption2,weight:.semibold)).lineLimit(1).foregroundStyle(Color.studioText)
+                    if let texture=section.backing?.texture,width>150 {
+                        Text(verbatim:"· "+NSLocalizedString(texture.title,comment:"Texture")).font(.system(.caption2)).lineLimit(1).foregroundStyle(Color.muted)
+                    }
+                    Spacer(minLength:0)
+                    Button{cycleEnergy(section)}label:{EnergyGlyph(energy:energy,compact:true).scaleEffect(0.8)}
+                        .buttonStyle(.plain).disabled(editingLocked)
+                        .accessibilityLabel(LocalizedStringKey(energy.title)).accessibilityIdentifier("grid.energy.\(index)")
+                    if index+1<session.displayProject.sections.count{transitionMenu(section,index:index)}
+                }.padding(.leading,6).frame(width:max(20,width-2),height:formBandHeight-4)
+                    .background(SongFormStyle.color(for:section).opacity(session.section.id==section.id ? 0.4:0.2),in:RoundedRectangle(cornerRadius:6,style:.continuous))
+                    .contentShape(Rectangle())
+                    .onTapGesture{guard !editingLocked else{return};withAnimation(Luz.Motion.snap){session.select(section)}}
+                    .contextMenu{
+                        Button("Backing…",systemImage:"square.stack.3d.up"){session.openBacking(section.id)}
+                        ForEach(SectionEnergy.allCases){level in Button(LocalizedStringKey(level.title)){setEnergy(level,of:section)}}
+                    }
+                    .offset(x:CGFloat(section.start)/CGFloat(barTicks)*barWidth+1,y:2)
+                    .accessibilityElement(children:.contain).accessibilityIdentifier("grid.form.\(index)")
+            }
+        }.frame(height:formBandHeight)
+    }
+    /// 57 · The transition at the end of a part: a glyph, and a menu to pick or remove it.
+    private func transitionMenu(_ section:MusicDomain.Section,index:Int)->some View {
+        Menu{
+            ForEach(["fill-crash","riser","toms","stop","sweep-down","sweep-up"],id:\.self){name in
+                Button(LocalizedStringKey(transitionTitle(name))){setTransition(SongActionResolver.transition(name),on:section)}
+            }
+            if section.transition != nil{Divider();Button("No transition",role:.destructive){setTransition(nil,on:section)}}
+        }label:{
+            Image(systemName:transitionSymbol(section.transition)).font(.system(.caption,weight:.bold))
+                .foregroundStyle(section.transition==nil ? Color.muted:Color.mint)
+                .frame(width:30,height:formBandHeight-6).contentShape(Rectangle())
+        }.disabled(editingLocked).accessibilityLabel(Text(section.transition.map{NSLocalizedString($0.summary,comment:"Transition")} ?? NSLocalizedString("Add a transition",comment:"Transition")))
+            .accessibilityIdentifier("grid.transition.\(index)")
+    }
+    private func transitionTitle(_ name:String)->String {
+        switch name{case "fill-crash":"Fill and crash";case "riser":"Riser";case "toms":"Tom fill";case "stop":"Stop";case "sweep-down":"Sweep down";default:"Sweep up"}
+    }
+    private func transitionSymbol(_ transition:SectionTransition?)->String {
+        guard let transition else{return "diamond"}
+        if transition.stop != nil{return "pause.fill"}
+        if transition.fill == .riser{return "arrow.up.right"}
+        if transition.sweep == .down{return "arrow.down.right"}
+        if transition.sweep == .up{return "arrow.up.right.circle"}
+        return "diamond.fill"
+    }
+    private func setTransition(_ transition:SectionTransition?,on section:MusicDomain.Section){
+        Luz.Haptics.selection()
+        let id=section.id
+        session.edit{song in if let i=song.sections.firstIndex(where:{$0.id==id}){song.sections[i].transition=transition}}
+    }
+    private func cycleEnergy(_ section:MusicDomain.Section){
+        let next:SectionEnergy=switch section.backing?.resolvedEnergy ?? .normal{case .calm:.normal;case .normal:.dense;case .dense:.calm}
+        setEnergy(next,of:section)
+    }
+    private func setEnergy(_ energy:SectionEnergy,of section:MusicDomain.Section){
+        Luz.Haptics.selection()
+        let id=section.id
+        session.edit{song in try BackingEditor.update([id],in:&song){$0.energy=energy == .normal ? nil:energy}}
+        if session.message==nil{session.showToast(NSLocalizedString(energy.title,comment:"Energy"))}
+    }
+    /// 56 · "Fit part": the selected part fills the width.
+    private var fitPartButton:some View {
+        Button{fitPart()}label:{Image(systemName:"arrow.left.and.right.square").font(.system(.subheadline)).foregroundStyle(Color.muted).frame(maxWidth:.infinity,maxHeight:.infinity)}
+            .buttonStyle(.plain).background(Color.ink).accessibilityLabel("Fit part to screen").accessibilityIdentifier("grid.fit-part")
+    }
+    private func fitPart(){
+        let part=session.section,bars=max(1,part.length/barTicks)
+        guard timelineGeometry.viewportWidth>0 else{return}
+        zoomed=true
+        let width=CGFloat(TimelineZoom.clampedWidth(Double(timelineGeometry.viewportWidth/CGFloat(bars))))
+        withAnimation(Luz.Motion.snap){barWidth=width}
+        DispatchQueue.main.async{timelinePosition.scrollTo(x:CGFloat(part.start)/CGFloat(barTicks)*width)}
+    }
+    /// 56 · Tap a bar number to pick it; tap another to extend; tap inside the pick to clear.
+    private func tapBar(_ bar:Int){
+        guard !editingLocked,bar<session.displayProject.length/barTicks else{return}
+        Luz.Haptics.selection()
+        if let selected=barSelection {
+            if selected.contains(bar){barSelection=nil}
+            else{barSelection=min(selected.lowerBound,bar)...max(selected.upperBound,bar)}
+        }else{barSelection=bar...bar}
+    }
+    @ViewBuilder private var selectionOverlay:some View {
+        if let selected=barSelection {
+            Rectangle().fill(Color.mint.opacity(0.14))
+                .overlay{Rectangle().strokeBorder(Color.mint.opacity(0.8),lineWidth:1)}
+                .frame(width:CGFloat(selected.count)*barWidth,height:musicHeight+28+formBandHeight)
+                .offset(x:CGFloat(selected.lowerBound)*barWidth)
+                .allowsHitTesting(false)
+        }
+    }
+    /// The part a selection starts in, and the selection's bars inside that part.
+    private func selectionPart(_ selected:ClosedRange<Int>)->(section:MusicDomain.Section,bars:Range<Int>)? {
+        guard let part=session.project.sections.first(where:{$0.start<=selected.lowerBound*barTicks && selected.lowerBound*barTicks<$0.start+$0.length})else{return nil}
+        let first=selected.lowerBound-part.start/barTicks
+        let last=min(selected.upperBound-part.start/barTicks,part.length/barTicks-1)
+        return (part,first..<(last+1))
+    }
+    private func selectionActions(_ selected:ClosedRange<Int>)->some View {
+        let count=selected.count
+        return HStack(spacing:6){
+            Text(verbatim:count==1 ? String(format:NSLocalizedString("Bar %d",comment:"Bar selection"),selected.lowerBound+1):String(format:NSLocalizedString("Bars %d–%d",comment:"Bar selection"),selected.lowerBound+1,selected.upperBound+1))
+                .font(.system(.caption,design:.monospaced,weight:.semibold)).foregroundStyle(.primary).accessibilityIdentifier("grid.selection")
+            ScrollView(.horizontal,showsIndicators:false){
+                HStack(spacing:4){
+                    // 57: the AI actions come first (Change… · Continue at the end · Variants · Melody), then editing.
+                    selectionButton("Change…",symbol:"text.bubble",id:"grid.selection.words"){session.barEditBars=selected;session.presentEditor(.barEdit)}
+                    if selected.upperBound+1>=session.project.sections.map({($0.start+$0.length)/barTicks}).max() ?? 0 {
+                        selectionButton("Continue",symbol:"arrow.right.to.line",id:"grid.selection.continue"){session.presentEditor(.continueIdea)}
+                    }
+                    selectionButton("Variants",symbol:"square.stack.3d.up",id:"grid.selection.variants"){if let part=selectionPart(selected){session.select(part.section);session.presentEditor(.partVariants)}}
+                    selectionButton("Melody",symbol:"music.quarternote.3",id:"grid.selection.melody"){session.openGenerator(.melodyWriter,bars:selected)}
+                    selectionButton("Chords",symbol:"pianokeys",id:"grid.selection.chords"){if let part=selectionPart(selected){session.openBacking(part.section.id,page:.chords,bars:part.bars)}}
+                    selectionButton("Rhythm",symbol:"metronome",id:"grid.selection.rhythm"){if let part=selectionPart(selected){session.openBacking(part.section.id,page:.rhythm,bars:part.bars)}}
+                    Menu{
+                        ForEach([2,4,8],id:\.self){times in Button("×"+String(times)){repeatSelection(selected,times:times)}}
+                    }label:{Label("Repeat",systemImage:"repeat").font(.system(.caption,weight:.semibold)).foregroundStyle(.primary).padding(.horizontal,10).frame(minHeight:44).background(Color.studioText.opacity(0.10),in:Capsule())}
+                        .accessibilityIdentifier("grid.selection.repeat")
+                    if let part=selectionPart(selected),part.bars.lowerBound>0 {
+                        selectionButton("Split part",symbol:"scissors",id:"grid.selection.split"){splitPart(part.section,atBar:part.bars.lowerBound)}
+                    }
+                    selectionButton("Export",symbol:"square.and.arrow.up",id:"grid.selection.export"){session.exportBarsPreset=selected;session.exportTake=nil;session.presentEditor(.export)}
+                }
+            }
+            Button{barSelection=nil}label:{Image(systemName:"xmark").font(.caption.weight(.bold)).frame(width:44,height:44)}
+                .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear selection").accessibilityIdentifier("grid.selection.clear")
+        }.padding(.leading,10).padding(.vertical,4)
+            .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous))
+    }
+    private func selectionButton(_ title:LocalizedStringKey,symbol:String,id:String,action:@escaping()->Void)->some View {
+        Button(action:action){Label(title,systemImage:symbol).font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44).background(Color.studioText.opacity(0.10),in:Capsule())}
+            .buttonStyle(.plain).foregroundStyle(.primary).accessibilityIdentifier(id)
+    }
+    private func repeatSelection(_ selected:ClosedRange<Int>,times:Int){
+        session.edit{try BackingEditor.repeatRange(startBar:selected.lowerBound,bars:selected.count,times:times,in:&$0)}
+        if session.message==nil{session.showToast(NSLocalizedString("Repeated",comment:"Bar selection"));barSelection=nil}
+    }
+    private func splitPart(_ section:MusicDomain.Section,atBar bar:Int){
+        let name=section.name+" 2"
+        session.edit{try BackingEditor.split(sectionID:section.id,atBar:bar,secondName:name,in:&$0)}
+        if session.message==nil{barSelection=nil}
     }
     @ViewBuilder var timeline: some View {
-        if clipMode{clipTimeline}else{VStack(spacing:0) { ruler; harmonyLane; drumLane; if showsRootBassLane { bassLane };ForEach(session.displayProject.tracks.filter{$0.role == .melody}){t in melodyLane(t)};ForEach(session.displayProject.audioTracks ?? []){t in audioLane(t)} }}
+        if clipMode{clipTimeline}else{VStack(spacing:0) { formBand; ruler; harmonyLane.opacity(laneOpacity(role:.harmony)); drumLane.opacity(laneOpacity(role:.drums)); if showsRootBassLane { bassLane.opacity(laneOpacity(role:.bass)) };ForEach(session.displayProject.tracks.filter{$0.role == .melody}){t in melodyLane(t).opacity(laneOpacity(id:t.id))};ForEach(session.displayProject.audioTracks ?? []){t in audioLane(t).opacity(t.mute ? 0.35:1)} }.overlay(alignment:.topLeading){selectionOverlay}.overlay(alignment:.topLeading){quickCursorOverlay}}
     }
     var ruler: some View {
         HStack(spacing:0) {
@@ -644,6 +1065,8 @@ struct GridView: View {
                 Text(String(format:"%02d",bar+1)).font(.system(.caption2, design: .monospaced, weight: .medium))
                     .foregroundStyle(bar<session.displayProject.length/barTicks ? Color.studioText:Color.muted.opacity(0.6)).frame(width:barWidth,alignment:.leading)
                     .overlay(alignment:.bottomLeading){Rectangle().fill(Color.outline).frame(width:1,height:5).offset(y:7)}
+                    .frame(height:28).contentShape(Rectangle())
+                    .onTapGesture{tapBar(bar)}
                     .accessibilityIdentifier("grid.bar.\(bar)")
             }
         }.frame(height:28).background(Color.ink).overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.7)).frame(height:0.5)}.overlay(alignment:.topLeading) {
@@ -671,12 +1094,18 @@ struct GridView: View {
         let event=slice.event,tick=slice.sourceTick
         return Button {
             if chordHoldEnded { return }
+            // 57 · An empty bar opens quick entry: lengths and the key's chords in one row.
+            if event==nil,let part=session.project.sections.first(where:{$0.start<=slice.timelineTick && slice.timelineTick<$0.start+$0.length}) {
+                Luz.Haptics.selection()
+                withAnimation(Luz.Motion.snap){quickChord=QuickChordCursor(sectionID:part.id,beat:(slice.timelineTick-part.start)/(barTicks/4))}
+                return
+            }
             selection=ChordSelection(id:event?.id ?? UUID(),patternID:pattern.id,
                 tick:tick,
                 chord:event?.chord ?? Chord(root:session.displayProject.keyRoot,quality:session.displayProject.minor ? .minor:.major),
                 duration:event?.duration ?? slice.duration,timelineTick:slice.timelineTick)
         } label: { ChordTile(chord:event?.chord,width:max(8,CGFloat(slice.duration)/CGFloat(barTicks)*barWidth-6),height:harmonyHeight-16,keyRoot:session.displayProject.keyRoot,minor:session.displayProject.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,showDegrees:showDegrees,audio:session.audio,playRange:slice.timelineTick..<(slice.timelineTick+slice.duration)) }
-        .buttonStyle(StudioQuietButtonStyle()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)").offset(x:CGFloat(slice.timelineTick)/CGFloat(barTicks)*barWidth+3,y:8)
+        .buttonStyle(StudioQuietButtonStyle()).modifier(TabletHover()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)").offset(x:CGFloat(slice.timelineTick)/CGFloat(barTicks)*barWidth+3,y:8)
         // U29: touch and hold a chord to hear it while the finger stays down (dragging still moves it).
         .simultaneousGesture(LongPressGesture(minimumDuration:0.35).sequenced(before:DragGesture())
             .updating($heldChord) { value, state, _ in if case .second(true,_)=value, let event { state=event.id } }
@@ -706,12 +1135,13 @@ struct GridView: View {
         ZStack(alignment:.topLeading) {
             gridBackground(height:drumHeight)
             Canvas { context,_ in
-                for note in Compiler.notes(session.displayProject) where note.pad>=0 {
+                for note in compiled.notes(session.displayProject) where note.pad>=0 {
                     let x=CGFloat(note.tick)/CGFloat(barTicks)*barWidth
-                    let y=CGFloat(note.pad%4)*18+16
+                    let y=CGFloat(note.pad%4)*max(10,(drumHeight-28)/4)+16
                     context.fill(Path(roundedRect:CGRect(x:x+2,y:y,width:max(3,barWidth/32),height:5),cornerRadius:1),with:.color(.drums.opacity(note.pad==2 ? 0.4:0.9)))
                 }
             }.accessibilityLabel("Drum pattern. Edit in Jam.")
+            templateLabels
         }.frame(height:drumHeight).onTapGesture{session.tab=1}
     }
     var bassLane: some View {
@@ -719,23 +1149,25 @@ struct GridView: View {
             gridBackground(height:bassHeight)
             if let index=session.displayProject.tracks.firstIndex(where:{$0.role == .bass}) {
                 Canvas { context,_ in
-                    for note in Compiler.notes(session.displayProject) where note.track==index {
+                    for note in compiled.notes(session.displayProject) where note.track==index {
                         let x=CGFloat(note.tick)/CGFloat(barTicks)*barWidth
                         let width=CGFloat(note.duration)/CGFloat(barTicks)*barWidth
-                        context.fill(Path(roundedRect:CGRect(x:x+4,y:28,width:max(3,width-8),height:24),cornerRadius:4),with:.color(.bass.opacity(0.18)))
-                        context.fill(Path(roundedRect:CGRect(x:x+12,y:38,width:max(3,width-24),height:3),cornerRadius:1),with:.color(.bass.opacity(0.7)))
+                        let top=min(28,bassHeight*0.3)
+                        context.fill(Path(roundedRect:CGRect(x:x+4,y:top,width:max(3,width-8),height:min(24,bassHeight-top-4)),cornerRadius:4),with:.color(.bass.opacity(0.18)))
+                        context.fill(Path(roundedRect:CGRect(x:x+12,y:top+10,width:max(3,width-24),height:3),cornerRadius:1),with:.color(.bass.opacity(0.7)))
                     }
                 }
             } else {
                 Button("+ Add root bass"){session.presentEditor(.bass)}.font(.system(.caption)).foregroundStyle(Color.bass).padding(20)
             }
+            bassLabels
         }.frame(height:bassHeight).onTapGesture{session.presentEditor(.bass)}
     }
     func melodyLane(_ track:Track)->some View {
         ZStack(alignment:.topLeading){gridBackground(height:melodyHeight)
             Canvas{context,_ in
                 if let index=session.displayProject.tracks.firstIndex(where:{$0.id==track.id}){
-                    for n in Compiler.notes(session.displayProject) where n.track==index{let x=CGFloat(n.tick)/CGFloat(barTicks)*barWidth;let y=CGFloat(84-min(84,max(48,n.pitch)))/36*48+10;context.fill(Path(roundedRect:CGRect(x:x+2,y:y,width:max(3,CGFloat(n.duration)/CGFloat(barTicks)*barWidth-2),height:5),cornerRadius:2),with:.color(.mint.opacity(0.7)))}
+                    for n in compiled.notes(session.displayProject) where n.track==index{let x=CGFloat(n.tick)/CGFloat(barTicks)*barWidth;let y=CGFloat(84-min(84,max(48,n.pitch)))/36*48+10;context.fill(Path(roundedRect:CGRect(x:x+2,y:y,width:max(3,CGFloat(n.duration)/CGFloat(barTicks)*barWidth-2),height:5),cornerRadius:2),with:.color(.mint.opacity(0.7)))}
                 }
             }
         }.frame(height:melodyHeight).contentShape(Rectangle()).onTapGesture{session.openNotes(track.id)}.accessibilityLabel("Edit \(track.displayName)")
@@ -748,24 +1180,30 @@ struct GridView: View {
                 for clip in track.clips{
                     let x=CGFloat(clip.start)/CGFloat(barTicks)*barWidth,width=max(4,CGFloat(clip.end(bpm:bpm)-clip.start)/CGFloat(barTicks)*barWidth)
                     let rect=CGRect(x:x+1,y:10,width:width-2,height:melodyHeight-20)
-                    context.fill(Path(roundedRect:rect,cornerRadius:6),with:.color(Color.record.opacity(track.mute ? 0.15:0.35)))
-                    context.stroke(Path(roundedRect:rect,cornerRadius:6),with:.color(Color.record.opacity(0.8)),lineWidth:1)
+                    context.fill(Path(roundedRect:rect,cornerRadius:6),with:.color(StemLane.color(track).opacity(track.mute ? 0.15:0.35)))
+                    context.stroke(Path(roundedRect:rect,cornerRadius:6),with:.color(StemLane.color(track).opacity(0.8)),lineWidth:1)
                 }
             }
-        }.frame(height:melodyHeight).contentShape(Rectangle()).onTapGesture{session.presentEditor(.audioTracks)}
+        }.frame(height:melodyHeight).contentShape(Rectangle()).onTapGesture{session.presentEditor(StemLane.sheet(track))}
             .accessibilityElement().accessibilityLabel(Text(verbatim:track.name)).accessibilityValue(Text(String(format:NSLocalizedString("%d takes",comment:"Audio lane"),track.clips.count)))
             .accessibilityAddTraits(.isButton).accessibilityIdentifier("grid.audio.\(track.id.uuidString)")
     }
     private func audioTrackLabel(_ track:AudioTrack,lane:Int)->some View {
-        Button{session.presentEditor(.audioTracks)}label:{
-            VStack(alignment:.leading,spacing:6){
-                Image(systemName:"mic.fill").font(.system(.subheadline,weight:.medium)).foregroundStyle(Color.record)
-                Text(verbatim:track.name).font(.system(.caption2,weight:.semibold)).lineLimit(2).foregroundStyle(Color.studioText)
-            }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading).padding(.leading,12).frame(width:gutter,height:melodyHeight)
-                .background(Color.ink)
-                .overlay(alignment:.trailing){TrackLevelBar(level:session.audio.audioMeter(lane),color:Color.record).padding(.vertical,12)}
-                .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.4)).frame(height:0.5)}
-        }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("grid.audio-track.\(lane)")
+        VStack(alignment:.leading,spacing:2){
+            Button{session.presentEditor(StemLane.sheet(track))}label:{
+                HStack(spacing:4){
+                    Image(systemName:StemLane.symbol(track)).font(.system(.caption,weight:.medium)).foregroundStyle(StemLane.color(track))
+                    Text(verbatim:track.name).font(.system(.caption2,weight:.semibold)).lineLimit(1).foregroundStyle(Color.studioText)
+                }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+            }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("grid.audio-track.\(lane)")
+            HStack(spacing:4){
+                switchButton("M",on:track.mute,color:Color.record,label:"Mute",id:"grid.audio-mute.\(lane)"){session.mixerImmediate{p in if p.audioTracks?.indices.contains(lane)==true{p.audioTracks?[lane].mute.toggle()}}}
+                switchButton("S",on:track.solo,color:Color.mint,label:"Solo",id:"grid.audio-solo.\(lane)"){session.mixerImmediate{p in if p.audioTracks?.indices.contains(lane)==true{p.audioTracks?[lane].solo.toggle()}}}
+            }
+        }.padding(.leading,6).padding(.trailing,10).frame(width:gutter,height:melodyHeight,alignment:.leading)
+            .background(Color.ink)
+            .overlay(alignment:.trailing){TrackLevelBar(level:session.audio.audioMeter(lane),color:StemLane.color(track)).padding(.vertical,12)}
+            .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.4)).frame(height:0.5)}
     }
     func gridBackground(height: CGFloat)->some View {
         Canvas{context,size in
@@ -779,6 +1217,12 @@ struct GridView: View {
                 var line=Path();line.move(to:CGPoint(x:x,y:0));line.addLine(to:CGPoint(x:x,y:height))
                 let major=step%4==0
                 context.stroke(line,with:.color(Color.outline.opacity(major ? 0.65:0.2)),lineWidth:major ? 0.75:0.5)
+            }
+            // 56 · Where each part starts, in the part's colour, through every lane.
+            for section in session.displayProject.sections where section.start>0 {
+                let x=CGFloat(section.start)/CGFloat(barTicks)*barWidth
+                var line=Path();line.move(to:CGPoint(x:x,y:0));line.addLine(to:CGPoint(x:x,y:height))
+                context.stroke(line,with:.color(SongFormStyle.color(for:section).opacity(0.9)),lineWidth:1.5)
             }
             var bottom=Path();bottom.move(to:CGPoint(x:0,y:height));bottom.addLine(to:CGPoint(x:size.width,y:height))
             context.stroke(bottom,with:.color(.outline.opacity(0.65)),lineWidth:0.75)
@@ -967,4 +1411,10 @@ struct GridAccessibleTable: View {
         }
         .accessibilityIdentifier("grid.table")
     }
+}
+
+/// 56 · The lanes draw from one compilation per musical change instead of one per lane.
+@MainActor final class GridCompiledNotes {
+    private var cache=MusicCompilationCache()
+    func notes(_ project:Project)->[CompiledNote]{cache.notes(project)}
 }

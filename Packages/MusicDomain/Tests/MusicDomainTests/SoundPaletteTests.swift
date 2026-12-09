@@ -3,6 +3,19 @@ import Testing
 @testable import MusicDomain
 
 struct SoundPaletteTests {
+    @Test func anInstrumentOnTheTrackIsNotUndoneByApplySound() {
+        var track = Track(role: .harmony)
+        track.presetVersion = SoundPalette.warm.rawValue
+        #expect(track.paletteSelection == SoundPalette.warm.rawValue)
+        #expect(!track.appliesPalette(track.paletteSelection), "An unchanged palette is not an edit")
+        #expect(track.appliesPalette(SoundPalette.bright.rawValue))
+        track.studioSound = "hang"   // the browser's "Use" put the hang on the track
+        #expect(track.paletteSelection == nil, "No palette is chosen while an instrument plays")
+        #expect(!track.appliesPalette(track.paletteSelection), "Apply sound stays off: it would put Warm keys back")
+        #expect(track.appliesPalette(SoundPalette.warm.rawValue), "Picking a palette replaces the instrument on purpose")
+        #expect(!track.appliesPalette(99))
+    }
+
     @Test func oldProjectsAndFrozenTakesKeepTheirExactPresetAndMusic()throws {
         for schema in 1...10 {
             var old=Project.demo();old.schemaVersion=schema

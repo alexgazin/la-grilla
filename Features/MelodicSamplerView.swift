@@ -87,13 +87,15 @@ struct MelodicSamplerView: View {
         }
         .scrollContentBackground(.hidden).background(Color.ink)
         .navigationTitle("Instrument from a sound").navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) {
+        // 58: the one lime action floats on a bar without its own fill.
+        .safeAreaBar(edge: .bottom) {
             Button { apply() } label: {
-                Label("Play it on this track", systemImage: "pianokeys").frame(maxWidth: .infinity, minHeight: 48)
+                Label("Play it on this track", systemImage: "pianokeys").font(StudioTypography.action).foregroundStyle(Color.ink)
+                    .frame(maxWidth: .infinity, minHeight: StudioMetrics.actionHeight)
             }
-            .buttonStyle(StudioActionStyle())
+            .buttonStyle(.glassProminent).tint(Color.mint)
             .disabled(samples.isEmpty || recording || working)
-            .padding(16).background(Color.ink)
+            .padding(.horizontal, 16).padding(.bottom, 8)
             .accessibilityIdentifier("sampler.apply")
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio, .movie]) { result in

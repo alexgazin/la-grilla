@@ -5,6 +5,9 @@ import MusicDomain
 struct PreparedSound: Sendable {
     let asset: SampleAsset
     let data: Data
+    /// 58: the studio sound that plays instead of `asset` (which stays as the v1 fallback); nil
+    /// for every other sound, so assigning one clears a previous studio sound.
+    var studioSound: String? = nil
 
     init(name: String, kind: SampleAsset.Kind, pcm: SamplePCM) throws {
         data = try pcm.encode(kind: kind)

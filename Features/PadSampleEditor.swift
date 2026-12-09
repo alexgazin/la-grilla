@@ -90,18 +90,19 @@ struct PadSampleEditor: View {
                         .accessibilityIdentifier("pad-editor.apply")
                 }
             }
-            .safeAreaInset(edge: .bottom) {
+            // 58: a floating bar without its own fill; Apply stays the toolbar's action, so preview is regular glass.
+            .safeAreaBar(edge: .bottom) {
                 if let source, let edit, isCurrent {
                     Button {
                         if audition != nil { stopPreview() } else { preview(source, edit) }
                     } label: {
                         Label(audition == nil ? "Hear edit" : "Stop preview", systemImage: audition == nil ? "play.fill" : "stop.fill")
-                            .font(.headline).frame(maxWidth: .infinity, minHeight: 44)
+                            .font(.headline).foregroundStyle(.primary).frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(StudioActionStyle(color: .drums)).disabled(applying)
+                    .buttonStyle(.glass).disabled(applying)
                     .accessibilityValue(Text(verbatim: session.runtimeTraceEnabled ? previewTrace : ""))
                     .accessibilityIdentifier("pad-editor.preview")
-                    .padding(.horizontal, 16).padding(.vertical, 8).background(Color.ink)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
                 }
             }
         }

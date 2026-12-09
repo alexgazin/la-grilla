@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!-- 60 · Лупы: такты по счёту (группа R). -->
+<dict>
+	<key>%lld bars</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@bars@</string>
+		<key>bars</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld такт</string>
+			<key>few</key>
+			<string>%lld такта</string>
+			<key>many</key>
+			<string>%lld тактов</string>
+			<key>other</key>
+			<string>%lld такта</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

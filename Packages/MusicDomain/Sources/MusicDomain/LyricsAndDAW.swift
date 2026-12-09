@@ -51,6 +51,11 @@ public enum Syllables {
         }
     }
 
+    /// 57 · How many syllables a line (or several lines) has.
+    public static func count(_ text: String) -> Int {
+        text.components(separatedBy: .newlines).reduce(0) { $0 + line($1).count }
+    }
+
     /// Puts the syllables of `lyrics` on the notes in order. Returns the notes and how
     /// many syllables found no note (positive) or notes left without words (negative).
     public static func assign(_ lyrics: String, to notes: [NoteEvent]) -> (notes: [NoteEvent], balance: Int) {

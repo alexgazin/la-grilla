@@ -11,15 +11,24 @@ public struct PreparedTrackDraft: Sendable {
 
     public static func make(brief: TrackBrief, name: String, factoryDirectory: URL?, sourcePrompt: String = "") throws -> Self {
         try Task.checkCancellation()
-        var project = try brief.makeProject(name: name, sourcePrompt: sourcePrompt)
+        var project = try arrangedProject(brief: brief, name: name, sourcePrompt: sourcePrompt)
+        // 64: a style written for a drum machine plays that machine's synthesized pads, which go
+        // with the draft (a recorded kit is already on, in `arrangedProject`); never the built-in kit.
+        var library = SampleLibrary()
+        var files: [String: Data] = [:]
+        if RecordedKits.enabled, RecordedKits.hasDrums(project), case .machine(let named) = RecordedKits.wish(for: brief, prompt: sourcePrompt) {
+            let fallback = named ?? RecordedKits.sketchMachine(brief.style, feel: brief.hipHopFeel)
+            for pad in try RecordedKits.addMachine(to: &project, fallback: fallback) {
+                library.insert(try PreparedSampleBank(asset: pad.asset, data: pad.data))
+                files[pad.asset.relativePath] = pad.data
+            }
+        }
         let assignments = brief.songForm.map { ExpressiveArrangement.instruments(form: $0, project: project) } ?? [:]
         let composedEnding = (brief.songForm?.arrangement ?? .groove) != .groove
         if composedEnding {
             guard !assignments.isEmpty else { throw SampleError.unavailable }
             project.hasComposedEnding = true
         }
-        var library = SampleLibrary()
-        var files: [String: Data] = [:]
         var loaded: [ArrangerTimbre: SampleAsset] = [:]
         for index in project.tracks.indices {
             guard let instrument = assignments[project.tracks[index].id] else { continue }
@@ -36,6 +45,26 @@ public struct PreparedTrackDraft: Sendable {
         try Task.checkCancellation()
         try project.validate()
         return Self(project: project, assets: files, samples: library, loops: !composedEnding)
+    }
+
+    /// The notes and instruments of the draft a brief makes, before its sample banks load: the
+    /// generator's score with the catalog instruments the description named. The builder's score
+    /// picture (`ArrangementOverview.make(brief:)`) draws this project, so it shows what Listen
+    /// plays and Create saves, the melody line added for a named instrument included.
+    public static func arrangedProject(brief: TrackBrief, name: String, sourcePrompt: String = "") throws -> Project {
+        var project = try brief.makeProject(name: name, sourcePrompt: sourcePrompt)
+        // 61: the catalog instruments the description named, on the tracks that suit them
+        // (`Project.setInstrument` / `setKit`: the domain names them, the app loads their banks).
+        if let wanted = brief.instruments {
+            var notes: [String] = []
+            _ = ClaudeBacking.applyInstruments(wanted, to: &project, repairs: &notes)
+        }
+        // 64: the drums play a recorded kit that suits the description, its beats fitted to the kit's
+        // pads; here, so the picture draws the hits the saved draft plays.
+        if RecordedKits.enabled, RecordedKits.hasDrums(project), case .kit(let id) = RecordedKits.wish(for: brief, prompt: sourcePrompt) {
+            RecordedKits.apply(id, to: &project)
+        }
+        return project
     }
 }
 

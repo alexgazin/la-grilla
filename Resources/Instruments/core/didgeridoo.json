@@ -1,0 +1,124 @@
+{
+ "format": "LGS3",
+ "formatVersion": 1,
+ "id": "didgeridoo",
+ "kind": "melodic",
+ "tier": "looped",
+ "file": "didgeridoo.m4a",
+ "codec": "aac-lc 128k mono",
+ "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+ "rate": 32000,
+ "channels": 1,
+ "priming": 1024,
+ "frames": 210638,
+ "bytes": 83632,
+ "sha256": "050f605a1c63fe615b60920bf0bab122815eb7a5e211288639df6b32ecc00e02",
+ "pcmSha256": "fab56ca84e66e2a0909214145d1e0950f4fef3f12b964f90bdf6a5d26f0645b3",
+ "flags": 2,
+ "layers": [
+  127
+ ],
+ "level": {
+  "reference": "piano-v2",
+  "referencePitch": 61,
+  "referenceTop": 104,
+  "referenceLUFS": -33.0,
+  "measuredLUFS": -33.0,
+  "gainDB": 9.32,
+  "makeupDB": 0.0,
+  "offsetDB": 0.0,
+  "levelTop": 127,
+  "levelZones": [
+   38
+  ],
+  "window": 1.0
+ },
+ "digest": {
+  "zones": [
+   {
+    "peakDB": -11.36,
+    "lufs": -33.06,
+    "f0": 34.41,
+    "measuredCents": -11.7,
+    "seam": 0.8778,
+    "errorDB": -37.5,
+    "seamBurstDB": -3.31,
+    "seamJump": 0.49,
+    "seamDipDB": -0.03
+   },
+   {
+    "peakDB": -21.7,
+    "lufs": -37.92,
+    "f0": 68.98,
+    "measuredCents": -7.9,
+    "seam": 0.867,
+    "errorDB": -35.6,
+    "seamBurstDB": -0.26,
+    "seamJump": 0.53,
+    "seamDipDB": 0.11
+   },
+   {
+    "peakDB": -14.0,
+    "lufs": -33.0,
+    "f0": 71.4,
+    "measuredCents": -48.1,
+    "seam": 0.951,
+    "errorDB": -36.3,
+    "seamBurstDB": -4.49,
+    "seamJump": 0.89,
+    "seamDipDB": 0.05
+   }
+  ],
+  "worstErrorDB": -35.6,
+  "medianSemitoneOffset": 0,
+  "clipped": 0,
+  "timeScale": 1.0
+ },
+ "zones": [
+  {
+   "pitch": 25,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 2048,
+   "frames": 66302,
+   "loopStart": 46732,
+   "loopEnd": 66302,
+   "tuneCents": 11.7,
+   "gainDB": 0.0,
+   "source": "Aerophones/Lip Aerophones/Didgeridoo/Didgeridoo1_Sus3_Main.wav",
+   "sourceSha256": "b1f73d0933a0cc6f05ddb92cffda83ad0ebe874487790c8ca02a542c6718bc7c",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 37,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 70398,
+   "frames": 68966,
+   "loopStart": 49368,
+   "loopEnd": 68966,
+   "tuneCents": 7.9,
+   "gainDB": 0.0,
+   "source": "Aerophones/Lip Aerophones/Didgeridoo/Didgeridoo1_Sus2_Main.wav",
+   "sourceSha256": "eaed2088c808f5fc1f18bb7dc11c38ab57ae7c8a76a08e7934f5dab22f9d8fc8",
+   "collection": "vcsl"
+  },
+  {
+   "pitch": 38,
+   "velocityTop": 127,
+   "variant": 0,
+   "kind": 0,
+   "offset": 141412,
+   "frames": 67178,
+   "loopStart": 40456,
+   "loopEnd": 67178,
+   "tuneCents": 48.1,
+   "gainDB": 0.0,
+   "source": "Aerophones/Lip Aerophones/Didgeridoo/Didgeridoo1_Sus8_Main.wav",
+   "sourceSha256": "13fcc35157fe36a6f2d69e94ff4f724f22bd6e3a9b66455f70d7924c8bdb76a4",
+   "collection": "vcsl"
+  }
+ ]
+}
