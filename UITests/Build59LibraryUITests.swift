@@ -163,12 +163,11 @@ final class Build59LibraryUITests: XCTestCase {
         favorite.tap()
         app.buttons["sound-bank.apply"].tap()
         appliedAndClosed(app)
-        let sound = trackSound(app, "harmony")
-        XCTAssertTrue(sound.waitForExistence(timeout: 10)); sound.tap()
-        let card = app.buttons["sound.banks"]
-        XCTAssertTrue(card.waitForExistence(timeout: 10)); card.tap()
+        // Reopened: the browser's home is pushed (its search field) before Recently used is looked
+        // for; swiping while the push still animated scrolled the section away.
+        _ = openBrowser(app)
         let recent = app.buttons["sound-bank.recent.piano"]
-        reveal(recent, in: app)
+        if !recent.waitForExistence(timeout: 3) { reveal(recent, in: app) }
         XCTAssertTrue(recent.waitForExistence(timeout: 5), "A used instrument is in Recently used")
         shoot("59-browser-favorites-recent")
     }
