@@ -477,6 +477,8 @@ struct TrackBuilderView: View {
                 if let preview { ready = preview } else {
                     ready = try await SoundBankLibrary.shared.prepareTrackDraft(brief: snapshot, name: projectName, sourcePrompt: sourcePrompt)
                 }
+                // 64: its recorded kit and instruments decode first, so the first bar already plays them.
+                await session.warmPreviewInstruments(for: ready.project)
                 try Task.checkCancellation()
                 preview = ready
                 await action(ready)

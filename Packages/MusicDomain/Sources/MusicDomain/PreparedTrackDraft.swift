@@ -18,14 +18,27 @@ public struct PreparedTrackDraft: Sendable {
             var notes: [String] = []
             _ = ClaudeBacking.applyInstruments(wanted, to: &project, repairs: &notes)
         }
+        // 64: the drums play a recorded kit that suits the description (or the style's drum machine,
+        // whose synthesized pads go with the draft), never the built-in kit.
+        var library = SampleLibrary()
+        var files: [String: Data] = [:]
+        if RecordedKits.enabled, RecordedKits.hasDrums(project) {
+            switch RecordedKits.wish(for: brief, prompt: sourcePrompt) {
+            case .kit(let id): RecordedKits.apply(id, to: &project)
+            case .machine(let named):
+                let fallback = named ?? RecordedKits.sketchMachine(brief.style, feel: brief.hipHopFeel)
+                for pad in try RecordedKits.addMachine(to: &project, fallback: fallback) {
+                    library.insert(try PreparedSampleBank(asset: pad.asset, data: pad.data))
+                    files[pad.asset.relativePath] = pad.data
+                }
+            }
+        }
         let assignments = brief.songForm.map { ExpressiveArrangement.instruments(form: $0, project: project) } ?? [:]
         let composedEnding = (brief.songForm?.arrangement ?? .groove) != .groove
         if composedEnding {
             guard !assignments.isEmpty else { throw SampleError.unavailable }
             project.hasComposedEnding = true
         }
-        var library = SampleLibrary()
-        var files: [String: Data] = [:]
         var loaded: [ArrangerTimbre: SampleAsset] = [:]
         for index in project.tracks.indices {
             guard let instrument = assignments[project.tracks[index].id] else { continue }

@@ -65,9 +65,11 @@ public enum TransitionRender {
                 result.removeAll { $0.track == drums && $0.pad >= 0 && $0.tick >= start && $0.tick < end && !($0.pad == 0 && $0.tick == start) }
                 result += fillHits(fill, start: start, end: end, track: drums, project: project)
             }
+            // 64: on a recorded kit without a crash, the kit's nearest pad (`RecordedKits.padMap`).
+            let crash = RecordedKits.padMap(for: project.tracks[drums])[9]
             if transition.crash == true, index + 1 < project.sections.count, !project.tracks[drums].isPadMuted(9),
-               !result.contains(where: { $0.track == drums && $0.pad == 9 && $0.tick == end }) {
-                result.append(CompiledNote(tick: end, duration: 120, pitch: Compiler.drumMap[9], velocity: 108, track: drums, pad: 9, instrument: 1))
+               !result.contains(where: { $0.track == drums && ($0.pad == 9 || $0.pad == crash) && $0.tick == end }) {
+                result.append(CompiledNote(tick: end, duration: 120, pitch: Compiler.drumMap[crash], velocity: 108, track: drums, pad: crash, instrument: 1))
             }
         }
         return result
@@ -78,9 +80,11 @@ public enum TransitionRender {
     static func fillHits(_ fill: SectionTransition.Fill, start: Int, end: Int, track: Int, project: Project) -> [CompiledNote] {
         var hits: [CompiledNote] = []
         let span = end - start
+        // 64: a fill plays pads the recorded kit has (`RecordedKits.padMap`): toms on the cajón are its edge and bass.
+        let kitPad = RecordedKits.padMap(for: project.tracks[track])
         func hit(_ tick: Int, _ pad: Int, _ velocity: Int) {
             guard !project.tracks[track].isPadMuted(pad) else { return }
-            hits.append(CompiledNote(tick: tick, duration: 120, pitch: Compiler.drumMap[pad], velocity: min(127, max(1, velocity)), track: track, pad: pad, instrument: 1))
+            hits.append(CompiledNote(tick: tick, duration: 120, pitch: Compiler.drumMap[kitPad[pad]], velocity: min(127, max(1, velocity)), track: track, pad: kitPad[pad], instrument: 1))
         }
         switch fill {
         case .snare:

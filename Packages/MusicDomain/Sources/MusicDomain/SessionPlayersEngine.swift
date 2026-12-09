@@ -162,10 +162,12 @@ enum SessionPlayersEngine {
         let track = context.project.tracks[drumsTrack]
         let dice = context.dice(drumsTrack)
         let pieces = players.kitPieces.map(Set.init)
+        // 64: what the drummer adds plays pads the recorded kit has (`RecordedKits.padMap`).
+        let kitPad = RecordedKits.padMap(for: track)
         func allowed(_ pad: Int) -> Bool { !track.isPadMuted(pad) && (pieces?.contains(pad) ?? true) }
         func inPart(_ note: CompiledNote) -> Bool { note.track == drumsTrack && note.pad >= 0 && range.contains(note.tick) }
         func hit(_ tick: Int, _ pad: Int, _ velocity: Int) -> CompiledNote {
-            CompiledNote(tick: tick, duration: 120, pitch: Compiler.drumMap[pad], velocity: clamp(velocity), track: drumsTrack, pad: pad, instrument: 1)
+            CompiledNote(tick: tick, duration: 120, pitch: Compiler.drumMap[kitPad[pad]], velocity: clamp(velocity), track: drumsTrack, pad: kitPad[pad], instrument: 1)
         }
         var notes = input
         // 1 · Kit pieces: only the chosen pads play.
@@ -251,7 +253,7 @@ enum SessionPlayersEngine {
             }
             if intensity >= 0.875, allowed(3) {
                 notes = map(notes, where: { inPart($0) && $0.pad == 2 && $0.tick % step == 0 && stepInBar($0.tick) == 14 && (($0.tick - range.lowerBound) / barTicks) % 2 == 1 }) { note in
-                    var open = note; open.pad = 3; open.pitch = Compiler.drumMap[3]; return open
+                    var open = note; open.pad = kitPad[3]; open.pitch = Compiler.drumMap[kitPad[3]]; return open
                 }
             }
             if intensity <= 0.25 {
@@ -274,7 +276,7 @@ enum SessionPlayersEngine {
                 if note.pad == 9 { return nil }
                 if room == .strong, [2, 3].contains(note.pad), note.tick % step == 0, stepInBar(note.tick) % 2 == 1 { return nil }
                 var shaped = note
-                if note.pad == 3 { shaped.pad = 2; shaped.pitch = Compiler.drumMap[2] }
+                if note.pad == 3 { shaped.pad = kitPad[2]; shaped.pitch = Compiler.drumMap[kitPad[2]] }
                 if [2, 3].contains(note.pad) { shaped.velocity = clamp(note.velocity - cut) }
                 return shaped
             }
@@ -308,9 +310,10 @@ enum SessionPlayersEngine {
     static func fill(_ notes: inout [CompiledNote], start: Int, end: Int, complexity: Double, track: Int, project: Project, allowed: (Int) -> Bool) {
         var hits: [CompiledNote] = []
         let span = max(1, end - start)
+        let kitPad = RecordedKits.padMap(for: project.tracks[track])
         func hit(_ tick: Int, _ pad: Int, _ velocity: Int) {
             guard allowed(pad) else { return }
-            hits.append(CompiledNote(tick: tick, duration: 120, pitch: Compiler.drumMap[pad], velocity: clamp(velocity), track: track, pad: pad, instrument: 1))
+            hits.append(CompiledNote(tick: tick, duration: 120, pitch: Compiler.drumMap[kitPad[pad]], velocity: clamp(velocity), track: track, pad: kitPad[pad], instrument: 1))
         }
         if complexity < 0.25 {
             for tick in stride(from: start, to: end, by: eighth) { hit(tick, 1, 72 + 36 * (tick - start) / span) }

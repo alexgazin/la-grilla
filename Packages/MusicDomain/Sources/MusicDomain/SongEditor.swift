@@ -148,7 +148,9 @@ public enum SongEditor {
             let window = (barEnd - length)..<barEnd
             pattern.drums.removeAll { window.contains($0.tick) && $0.tick != window.lowerBound }
             pattern.drums.removeAll { $0.tick == window.lowerBound && $0.pad != 0 }
-            pattern.drums.append(contentsOf: fillHits(window))
+            // 64: on a recorded kit the run plays the pads the kit has (`RecordedKits.fit`).
+            let hits = fillHits(window)
+            pattern.drums.append(contentsOf: RecordedKits.enabled ? RecordedKits.fit(hits, to: project.tracks[index]) : hits)
         case .denser:
             for window in windows {
                 if role == .drums { densify(&pattern.drums, window: window, pads: pads) }

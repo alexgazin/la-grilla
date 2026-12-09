@@ -709,6 +709,8 @@ private struct WholeSongPreviewView: View {
                 quietActions(run)
                 AIUndoNote(text: WS.shown(WS.t("The song opens as a new project. The current one is saved.")))
             }
+            // 64: the song's recorded kit and instruments decode before Listen, so it starts on them.
+            .task(id: Set(draft.project.tracks.compactMap(\.studioSound))) { await session.warmPreviewInstruments(for: draft.project) }
         }
     }
 
@@ -726,7 +728,7 @@ private struct WholeSongPreviewView: View {
     private func listen(_ draft: WholeSongDraft) -> some View {
         Button {
             if model.listening { session.endHarmonyPreview(); model.setListening(false) }
-            else { model.setListening(session.holdPreview(WholeSongPreviewSong.playable(draft), range: 0..<draft.project.length)) }
+            else { model.setListening(session.holdPreview(WholeSongPreviewSong.playable(draft), range: 0..<draft.project.length, samples: WholeSongPreviewSong.samples(draft, session: session))) }
         } label: {
             Label(model.listening ? WS.t("Stop") : WS.t("Listen"), systemImage: model.listening ? "stop.fill" : "play.fill")
         }
@@ -831,6 +833,14 @@ enum WholeSongPreviewSong {
         if let index = draft.guideIndex { song.tracks[index].instrumentSample = nil }
         return song
     }
+
+    /// 64 · The preview's samples: the open song's plus the drum machine's pads the draft brings
+    /// (`WholeSongRules.drumSounds`); nil when it brings none.
+    @MainActor static func samples(_ draft: WholeSongDraft, session: Session) -> SampleLibrary? {
+        let drums = WholeSongRules.drumSounds(draft)
+        guard !drums.isEmpty else { return nil }
+        return try? session.paletteLibrary(drums.map { (pad: -1, asset: $0.asset, data: $0.data) })
+    }
 }
 
 /// The parts as chips (44 pt, coloured by energy like the Backing cards, the name inside); a tap
@@ -845,7 +855,8 @@ private struct WholeSongFormBand: View {
             HStack(spacing: 6) {
                 ForEach(Array(draft.project.sections.enumerated()), id: \.element.id) { index, section in
                     Button {
-                        model.setListening(session.holdPreview(WholeSongPreviewSong.playable(draft), range: section.start..<draft.project.length))
+                        model.setListening(session.holdPreview(WholeSongPreviewSong.playable(draft), range: section.start..<draft.project.length,
+                                                               samples: WholeSongPreviewSong.samples(draft, session: session)))
                     } label: {
                         Text(verbatim: section.name).font(.caption.weight(.semibold)).foregroundStyle(Color.ink)
                             .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)

@@ -136,18 +136,10 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
     /// 59 · The recorded kit this beat plays (architect A5): band styles (rock, funk, jazz, pop, R&B,
     /// acoustic) and brush beats get an acoustic, brush or cajón kit; electronic styles keep their
     /// synthesized machine (nil). Nil too when the catalog has no such kit. `kit` stays the
-    /// synthesized fallback the pads keep under it.
-    public var recordedKit: String? {
-        let id: String?
-        switch (genre, kit) {
-        case (_, .brushes), (.jazz, _): id = "kit-brushes"
-        case (.rock, _): id = "kit-rock"
-        case (.funk, _), (.pop, _), (.rnb, _): id = "kit-studio"
-        case (.acoustic, _): id = "kit-cajon"
-        default: id = nil
-        }
-        return id.flatMap { InstrumentCatalog.entry($0)?.isKit == true ? $0 : nil }
-    }
+    /// synthesized fallback the pads keep under it. 64: one table for every generator
+    /// (`RecordedKits.kit(for:)`): lo-fi and boom bap the lo-fi kit, world, afro and reggaeton hand
+    /// percussion, synthwave the rock kit; a beat for a classic machine (808, 909, 707, 606) keeps it.
+    public var recordedKit: String? { RecordedKits.kit(for: self) }
 }
 
 // Pads: 0 kick, 1 snare, 2 closed hat, 3 open hat, 4 clap, 5 rim, 6–8 toms, 9 crash, 10 ride,
@@ -706,12 +698,6 @@ public enum BeatMachine {
         let length = min(draft.length, project.length)
         if draft.hitCount > 0 {
             guard result.tracks[1].locked != true else { throw BeatError.drumsLocked }
-            let events = draft.drumEvents().filter { $0.tick < length }
-            for section in sections {
-                var pattern = Pattern(length: length)
-                pattern.drums = events.map { var copy = $0; copy.id = UUID(); return copy }
-                place(pattern, on: 1, section: section, in: &result)
-            }
             result.tracks[1].padSamples = kit
             result.tracks[1].padEdits = nil
             result.tracks[1].mutedPads = nil
@@ -722,6 +708,15 @@ public enum BeatMachine {
                 try result.setKit(recorded)
             } else {
                 result.tracks[1].studioSound = nil
+            }
+            // 64: on a recorded kit every hit goes to a pad the kit has (a clap to the snare, an open
+            // hat to the cajón's tambourine), never to a synthesized pad under it.
+            var events = draft.drumEvents().filter { $0.tick < length }
+            if RecordedKits.enabled { events = RecordedKits.fit(events, to: result.tracks[1]) }
+            for section in sections {
+                var pattern = Pattern(length: length)
+                pattern.drums = events.map { var copy = $0; copy.id = UUID(); return copy }
+                place(pattern, on: 1, section: section, in: &result)
             }
         }
         if let bass, draft.bass != nil, !draft.bassNotes.isEmpty {

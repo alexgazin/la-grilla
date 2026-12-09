@@ -188,11 +188,25 @@ enum Generator {
                 if preset.swing > 0.52 { tags.append("swing") }
                 if preset.kit.rawValue.contains("808") || preset.bass == .sub808 { tags.append("808") }
                 let range = max(40, preset.bpm * 9 / 10)...min(240, preset.bpm * 11 / 10)
-                drafts.append(Draft(family: .drums, genre: preset.genre, instrument: preset.recordedKit, bars: bars, bpm: range, mode: "any", degrees: nil, hits: hits,
+                drafts.append(Draft(family: .drums, genre: preset.genre, instrument: loopKit(preset), bars: bars, bpm: range, mode: "any", degrees: nil, hits: hits,
                                     chords: nil, tags: tags, energy: Int((setting.intensity * 4).rounded()), complexity: Int((setting.complexity * 4).rounded())))
             }
         }
         return drafts
+    }
+
+    /// The drum loop's instrument as the shipped library names it (build 63's beat kits). Frozen here:
+    /// `BeatPreset.recordedKit` now follows the wider genre mapping, and the shipped bytes must not move.
+    static func loopKit(_ preset: BeatPreset) -> String? {
+        let id: String?
+        switch (preset.genre, preset.kit) {
+        case (_, .brushes), (.jazz, _): id = "kit-brushes"
+        case (.rock, _): id = "kit-rock"
+        case (.funk, _), (.pop, _), (.rnb, _): id = "kit-studio"
+        case (.acoustic, _): id = "kit-cajon"
+        default: id = nil
+        }
+        return id.flatMap { InstrumentCatalog.entry($0)?.isKit == true ? $0 : nil }
     }
 
     // MARK: Bass

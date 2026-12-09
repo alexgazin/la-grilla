@@ -226,6 +226,8 @@ struct ClaudeComposerView: View {
                 Button("Change the request") { session.endHarmonyPreview(); phase = .idle }
             }
         }
+        // 64: the candidate's recorded kit decodes before Listen, so its first bar plays it.
+        .task(id: Set(result.project.tracks.compactMap(\.studioSound))) { await session.warmPreviewInstruments(for: result.project) }
     }
 
     /// "Lo-fi · Root, held · Strum · Loose, lazy strum": the beat, bass, texture and (58) the feel.

@@ -558,6 +558,9 @@ public enum BackingRender {
             } else { result.append(note) }
         }
         let hatMuted = project.tracks[drumsIndex].isPadMuted(2)
+        // 64: the hats and crash a dense part adds play pads the recorded kit has (`RecordedKits.padMap`).
+        let kitPad = RecordedKits.padMap(for: project.tracks[drumsIndex])
+        let hat = kitPad[2], crash = kitPad[9]
         for section in shaped where section.backing?.resolvedEnergy == .dense {
             let inside = result.filter { $0.track == drumsIndex && $0.pad >= 0 && $0.tick >= section.start && $0.tick < section.start + section.length }
             guard inside.contains(where: { $0.pad == 0 || $0.pad == 1 || $0.pad == 4 }) else { continue }
@@ -565,11 +568,11 @@ public enum BackingRender {
             if !hatMuted {
                 for tick in hats where tick % (2 * step) == 0 && !hats.contains(tick + step) && tick + step < section.start + section.length {
                     let velocity = inside.first { $0.pad == 2 && $0.tick == tick }?.velocity ?? 90
-                    result.append(CompiledNote(tick: tick + step, duration: 120, pitch: Compiler.drumMap[2], velocity: max(1, Int(Double(velocity) * 0.6)), track: drumsIndex, pad: 2, instrument: 1))
+                    result.append(CompiledNote(tick: tick + step, duration: 120, pitch: Compiler.drumMap[hat], velocity: max(1, Int(Double(velocity) * 0.6)), track: drumsIndex, pad: hat, instrument: 1))
                 }
             }
-            if !inside.contains(where: { $0.pad == 9 && $0.tick == section.start }), !project.tracks[drumsIndex].isPadMuted(9) {
-                result.append(CompiledNote(tick: section.start, duration: 120, pitch: Compiler.drumMap[9], velocity: 100, track: drumsIndex, pad: 9, instrument: 1))
+            if !inside.contains(where: { ($0.pad == 9 || $0.pad == crash) && $0.tick == section.start }), !project.tracks[drumsIndex].isPadMuted(9) {
+                result.append(CompiledNote(tick: section.start, duration: 120, pitch: Compiler.drumMap[crash], velocity: 100, track: drumsIndex, pad: crash, instrument: 1))
             }
         }
         return result

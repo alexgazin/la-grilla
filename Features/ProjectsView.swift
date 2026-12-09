@@ -223,6 +223,8 @@ struct NewProjectView: View {
         }
         .presentationDetents([.large])
         .interactiveDismissDisabled(creating)
+        // 64: the recorded kits the template and beat cards play decode now, so a held card starts on them.
+        .task { if RecordedKits.enabled { await session.warmInstruments(RecordedKits.previewKits.sorted(), seconds: 0) } }
     }
     private var nameIdeas: [String] {
         QuerySuggestions.projectNames(existing: session.entries.compactMap(\.summary).map(\.name), keyRoot: root, minor: minor, bpm: bpm,

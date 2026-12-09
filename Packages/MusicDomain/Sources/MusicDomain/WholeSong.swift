@@ -557,8 +557,19 @@ public enum WholeSongRules {
         project.setStudioMix(StudioMix.preset(for: draft.genre ?? project.studioGenre))
         if defaults.instruments, let genre = draft.genre { defaults.applyGenreInstruments(genre, to: &project) }
         if defaults.studioMix { defaults.applyStudioSounds(to: &project) }
+        // 64: an electronic beat with no recorded kit plays its synthesized machine (808, 909…),
+        // staged with the song, never the built-in kit.
+        if RecordedKits.enabled, let pads = try? RecordedKits.addMachine(to: &project, fallback: (draft.genre ?? project.studioGenre).flatMap(RecordedKits.machine(for:))) {
+            result.sounds += pads.map { WholeSongSound(asset: $0.asset, data: $0.data) }
+        }
         result.project = project
         return result
+    }
+
+    /// 64 · The sounds of `draft` its drum track plays (a machine's pads), kept when the guide's change.
+    public static func drumSounds(_ draft: WholeSongDraft) -> [WholeSongSound] {
+        let pads = Set(draft.project.tracks.filter { $0.role == .drums }.flatMap { ($0.padSamples ?? [:]).values })
+        return draft.sounds.filter { pads.contains($0.asset) }
     }
 
     /// The guide: the melody on the "oo" choir pad (or a lead or keys, as the plan asks), a little
@@ -570,7 +581,7 @@ public enum WholeSongRules {
         if let id = draft.melodyInstrument, result.project.tracks[index].studioSound == id {
             result.project.tracks[index].gain = -9
             result.project.tracks[index].mute = !brief.guide
-            result.sounds = []
+            result.sounds = drumSounds(draft)
             try result.project.validate()
             return result
         }
@@ -580,7 +591,7 @@ public enum WholeSongRules {
         result.project.tracks[index].studioSound = nil
         result.project.tracks[index].gain = -9
         result.project.tracks[index].mute = !brief.guide
-        result.sounds = [WholeSongSound(asset: made.asset, data: made.data)]
+        result.sounds = drumSounds(draft) + [WholeSongSound(asset: made.asset, data: made.data)]
         try result.project.validate()
         return result
     }
