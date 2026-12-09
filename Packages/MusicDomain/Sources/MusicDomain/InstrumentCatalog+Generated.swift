@@ -21,7 +21,7 @@ extension InstrumentCatalog {
             fallback: "nylon-guitar", titleKey: "instrument.archtop-guitar", title: "Archtop guitar",
             tags: ["guitar", "archtop", "jazz", "hollow body", "гитара", "архтоп", "джаз"],
             genres: ["jazz", "acoustic", "rnb"], claudeVisible: true, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/archtop-guitar.m4a", manifest: "core/archtop-guitar.json", format: "LGS3", sha256: "a6db9be97eb81dd637b65af250664c7d703da2c642b60c40171f42a7bac87a26", bytes: 1074863, ramBytes: 5212478, layers: 3, roundRobin: 1, rate: 32000),
+            core: CoreAsset(folder: "Instruments", file: "core/archtop-guitar.m4a", manifest: "core/archtop-guitar.json", format: "LGS3", sha256: "988a6a52dd90e900f2f29c0f260f2ce61b9e438c1b2f503709a55b155462c99c", bytes: 1072057, ramBytes: 5208830, layers: 3, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "electric-guitars-full", file: "archtop-guitar.lgs3", layers: 4, roundRobin: 4, releaseSamples: false, installBytes: 131051500, zoneCount: 272, stereo: false),
             source: SourceCredit(collection: "karoryfer-shinyguitar", url: "https://shop.karoryfer.com/pages/free-shinyguitar", version: "57243cca85277dbcc120ce17c6178032f93c80f3", license: "CC0-1.0", credit: nil)),
         .generated(

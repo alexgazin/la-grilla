@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import shutil
 import subprocess
 import tempfile
@@ -87,6 +88,12 @@ def load_regions(recipe: dict) -> list[regions_mod.Region]:
             if Path(region.file).name in spec.get("fileTune", {}):
                 region.tune += float(spec["fileTune"][Path(region.file).name])
                 region.extra["fileTune"] = True
+            # Opt-in key centre (MIDI note by file-name pattern) where a program leaves pitch_keycenter out and
+            # the parser's fallback (the group's lokey) is not the note recorded (Shinyguitar's C4 group).
+            for pattern, centre in spec.get("keycenter", {}).items():
+                if re.search(pattern, Path(region.file).name):
+                    region.pitch = int(centre)
+                    region.extra["keycenter"] = True
             if "volume" in spec:
                 region.volume += float(spec["volume"])
             if "layerOffset" in spec:
