@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 
 /// What the browser is for.
 enum InstrumentBrowserMode: Hashable {
-    /// "Use" puts the instrument on this track.
+    /// "Apply" puts the instrument on this track.
     case assign(UUID)
     /// Drum kits and percussion only, for the drum track.
     case kits(UUID)
@@ -450,49 +450,82 @@ enum BrowserLibrary {
 
     // MARK: Apply
 
-    /// "Use": puts the selection on the track (one Undo) and calls `finish`; in `.pick` hands the
-    /// id to `pick`. A pack-only instrument starts its pack's download and plays a similar sound.
-    func apply(mode: InstrumentBrowserMode, session: Session, pick: ((String) -> Void)?, finish: @escaping () -> Void) {
+    /// 63 · An apply that did not land: which item, and why. The Sound sheet names it too, so a
+    /// failure is never left on a browser page nobody looks at.
+    struct ApplyFailure: Equatable {
+        let item: BrowserItem
+        let message: String
+    }
+    private(set) var failure: ApplyFailure?
+    /// 63 · False once the screen that owns this state has gone (the Sound sheet closed some other
+    /// way while an apply was on its way): a failure is then said in an alert, never dropped.
+    var watched = true
+
+    /// "Apply": puts the selection on the track (one Undo) and calls `finish` with it; in `.pick`
+    /// hands the id to `pick`. A pack-only instrument starts its pack's download and plays a similar
+    /// sound. 63: the work runs in its own task, so it finishes even if the page that started it
+    /// goes; a song edit that lands meanwhile makes it try once more on the new revision.
+    func apply(mode: InstrumentBrowserMode, session: Session, pick: ((String) -> Void)?, finish: @escaping (BrowserItem) -> Void) {
         guard let item = selection, !applying else { return }
         stopAudition()
         stopInSong(session)
         if case .pick = mode, case .catalog(let id) = item {
-            pick?(id); finish(); return
+            pick?(id); finish(item); return
         }
         guard let trackID = mode.trackID else { return }
         error = nil
+        failure = nil
         applying = true
-        let projectID = session.project.id, revision = session.project.revision
+        let projectID = session.project.id
         let replaceOwn = self.replaceOwn, bank = self.bank
         Task { @MainActor in
             defer { applying = false }
-            do {
-                let opened = try await Self.assign(item, trackID: trackID, kits: mode.isKits, replaceOwn: replaceOwn, bank: bank,
-                                                   session: session, projectID: projectID, revision: revision)
-                used(item.id)
-                if !opened {
-                    error = NSLocalizedString("The recording didn't open; a similar built-in sound plays.", comment: "Instrument browser")
+            var attempt = 0
+            while true {
+                attempt += 1
+                do {
+                    try await Self.assign(item, trackID: trackID, kits: mode.isKits, replaceOwn: replaceOwn, bank: bank,
+                                          session: session, projectID: projectID, revision: session.project.revision)
+                    used(item.id)
+                    finish(item)
+                    return
+                } catch is CancellationError {
+                    return
+                } catch SampleError.stale where attempt == 1 {
+                    // A song edit landed while the sound was prepared: once more on the new revision,
+                    // when it is the same song and the track is still there.
+                    let sameTrack = session.project.id == projectID && session.project.tracks.contains { track in track.id == trackID }
+                    if sameTrack { continue }
+                    failed(item, message: SampleError.stale.localizedDescription, session: session)
+                    return
+                } catch {
+                    failed(item, message: error.localizedDescription, session: session)
                     return
                 }
-                finish()
-            } catch is CancellationError {
-                return
-            } catch { self.error = error.localizedDescription }
+            }
         }
     }
 
-    /// False when the instrument landed but its recording did not open (the fallback plays).
+    private func failed(_ item: BrowserItem, message: String, session: Session) {
+        failure = ApplyFailure(item: item, message: message)
+        if watched {
+            self.error = message
+        } else {
+            session.message = PluginCopy.format("Couldn't apply “%@”. %@", item.name, message)
+        }
+    }
+
     private static func assign(_ item: BrowserItem, trackID: UUID, kits: Bool, replaceOwn: Bool, bank: ImportedSoundBank?, session: Session,
-                               projectID: UUID, revision: Int) async throws -> Bool {
+                               projectID: UUID, revision: Int) async throws {
         switch item {
         case .catalog(let id):
             guard let entry = InstrumentCatalog.entry(id) else { throw StudioInstruments.Failure.unavailable }
             if entry.core == nil, let full = entry.full { InstrumentLibrary.shared.download([full.packID]) }
             if kits {
                 try await session.assignKit(recorded: entry, builtIn: nil, replaceOwn: replaceOwn, trackID: trackID, projectID: projectID, revision: revision)
-                return true
+            } else {
+                try await session.assignCatalogInstrument(entry, trackID: trackID, projectID: projectID, revision: revision)
             }
-            return try await session.assignCatalogInstrument(entry, trackID: trackID, projectID: projectID, revision: revision)
         case .factory(let instrument):
             try await session.assignFactoryInstrument(instrument, trackID: trackID, projectID: projectID, revision: revision)
         case .builtInKit(let kit):
@@ -503,7 +536,6 @@ enum BrowserLibrary {
             try Task.checkCancellation()
             try await session.assignSounds([(nil, sound)], trackID: trackID, projectID: projectID, revision: revision)
         }
-        return true
     }
 
     // MARK: Imported SoundFonts (58, now under "Your own sound")
@@ -537,12 +569,18 @@ struct InstrumentBrowser: View {
     let mode: InstrumentBrowserMode
     /// `.pick`: receives the chosen catalog id.
     var onPick: ((String) -> Void)? = nil
-    /// After "Use": the caller pops back to where the browser was opened.
+    /// After "Apply": the caller pops back to where the browser was opened.
     var onFinish: () -> Void = {}
-    @State private var state = BrowserState()
+    /// 63 · The caller's state (the Sound sheet's), so an apply outlives this page and the sheet
+    /// knows what was chosen here. Nil: the browser keeps its own.
+    var shared: BrowserState? = nil
+    /// 63 · After an apply that landed, instead of `onFinish`: the Sound sheet closes and says so.
+    var onApplied: ((BrowserItem) -> Void)? = nil
+    @State private var own = BrowserState()
     @State private var search = ""
     @Environment(\.scenePhase) private var scenePhase
 
+    private var state: BrowserState { shared ?? own }
     private var track: Track? { mode.trackID.flatMap { id in session.project.tracks.first { candidate in candidate.id == id } } }
     private var query: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var items: [BrowserItem] { BrowserLibrary.items(for: mode) }
@@ -557,7 +595,7 @@ struct InstrumentBrowser: View {
             .toolbar { ToolbarItem(placement: .primaryAction) { BrowserSortMenu(state: state) } }
             .safeAreaBar(edge: .bottom) { BrowserBottomBar(state: state, session: session, mode: mode, apply: apply) }
             .navigationDestination(for: BrowserRoute.self) { route in destination(route) }
-            .fileImporter(isPresented: $state.showImporter, allowedContentTypes: [UTType(filenameExtension: "sf2") ?? .data]) { result in
+            .fileImporter(isPresented: Bindable(state).showImporter, allowedContentTypes: [UTType(filenameExtension: "sf2") ?? .data]) { result in
                 state.stopAudition()
                 switch result {
                 case .success(let url): state.importBank(url)
@@ -570,7 +608,7 @@ struct InstrumentBrowser: View {
             }
             .onChange(of: scenePhase) { _, phase in if phase != .active { state.stopAudition(); state.stopInSong(session) } }
             .onDisappear { state.stopAudition(); state.stopInSong(session) }
-            // 63: while Use prepares the instrument the browser stays, so its result (or error) is seen.
+            // 63: while Apply puts the instrument on the track the browser stays, so its result (or error) is seen.
             .navigationBarBackButtonHidden(state.applying)
             .interactiveDismissDisabled(state.applying)
             .tint(.mint)
@@ -668,7 +706,12 @@ struct InstrumentBrowser: View {
         }
     }
 
-    private func apply() { state.apply(mode: mode, session: session, pick: onPick, finish: onFinish) }
+    private func apply() {
+        let applied = onApplied, finish = onFinish
+        state.apply(mode: mode, session: session, pick: onPick) { item in
+            if let applied { applied(item) } else { finish() }
+        }
+    }
 }
 
 // MARK: Home pieces
@@ -948,6 +991,8 @@ struct InstrumentFamilyPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .primaryAction) { BrowserSortMenu(state: state) } }
         .safeAreaBar(edge: .bottom) { BrowserBottomBar(state: state, session: session, mode: mode, apply: apply) }
+        // 63: as on the browser's home, the page stays while Apply puts the instrument on the track.
+        .navigationBarBackButtonHidden(state.applying)
     }
 
     @ViewBuilder private func kitGroup(_ title: LocalizedStringKey, _ group: [BrowserItem]) -> some View {
@@ -1066,7 +1111,11 @@ struct InstrumentRow: View {
     private var previewButton: some View {
         let active = state.auditioning == item
         return Button {
-            if active { state.stopAudition() } else { _ = state.audition(item, session: session) }
+            if active { state.stopAudition(); return }
+            // 63: the instrument heard with the button is the one chosen (Apply names it, and the
+            // Sound sheet offers it on the way back); a hold on the row stays a quick listen.
+            if mode != .browse { state.selection = item }
+            _ = state.audition(item, session: session)
         } label: {
             Group {
                 if active && !state.auditionPlaying { ProgressView() }
@@ -1188,7 +1237,7 @@ private struct DetailDownload: View {
 
 // MARK: Bottom bar
 
-/// After a choice: glass "In my song" and the lime "Use" (§1.11); nothing in `.browse`.
+/// After a choice: glass "In my song" and the lime "Apply" (§1.11); nothing in `.browse`.
 private struct BrowserBottomBar: View {
     @Bindable var state: BrowserState
     let session: Session
@@ -1209,8 +1258,11 @@ private struct BrowserBottomBar: View {
 
     @ViewBuilder private func notes(_ item: BrowserItem) -> some View {
         if let error = state.error {
+            // 63: an Apply that did not land is said in full, above the button, not as a footnote.
             Label { Text(verbatim: error) } icon: { Image(systemName: "exclamationmark.circle") }
-                .font(.caption).foregroundStyle(Color.record).accessibilityIdentifier("sound-bank.error")
+                .font(state.failure == nil ? .caption : .subheadline.weight(.semibold)).foregroundStyle(Color.record)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("sound-bank.error")
         } else if let entry = item.entry, entry.core == nil {
             Text("Until the pack is downloaded, the track plays a similar built-in sound.").font(.caption).foregroundStyle(Color.muted)
         }
@@ -1259,13 +1311,31 @@ private struct BrowserBottomBar: View {
         .accessibilityIdentifier("sound-bank.apply")
     }
 
+    /// 63: one verb across the Sound sheet, «Применить» / "Apply" (it used to be «Взять» / "Use" here).
     private func useTitle(_ item: BrowserItem) -> String {
         if mode == .pick { return NSLocalizedString("Hear it this way", comment: "Instrument browser") }
-        if let entry = item.entry, entry.core == nil, let full = entry.full, InstrumentLibrary.shared.state(full.packID)?.isPlayable != true {
+        return item.applyTitle
+    }
+}
+
+extension BrowserItem {
+    /// 63 · "Apply “Marimba”", or "Apply · download 240 MB" for an instrument only in a pack: the
+    /// browser's button and the Sound sheet's (an instrument chosen there and not applied yet).
+    @MainActor var applyTitle: String {
+        if let entry, entry.core == nil, let full = entry.full, InstrumentLibrary.shared.state(full.packID)?.isPlayable != true {
             let bytes = InstrumentLibrary.shared.downloadBytes(full.packID) ?? full.installBytes
-            return String(format: NSLocalizedString("Use · download %@", comment: "Instrument browser"), InstrumentNames.bytes(bytes))
+            return PluginCopy.format("Apply · download %@", InstrumentNames.bytes(bytes))
         }
-        return String(format: NSLocalizedString("Use “%@”", comment: "Instrument browser"), item.name)
+        return PluginCopy.format("Apply “%@”", name)
+    }
+
+    /// 63 · True when `track` already plays this item, so applying it again would change nothing.
+    func plays(on track: Track) -> Bool {
+        switch self {
+        case .catalog(let id): track.studioSound == id
+        case .factory(let instrument): instrument.plays(on: track)
+        case .builtInKit, .program: false
+        }
     }
 }
 

@@ -20,6 +20,35 @@ public extension Track {
     }
 }
 
+/// 63 · The Sound sheet's one main button. An instrument chosen in the browser and not applied yet
+/// is offered there ("Apply “Marimba”"), never dropped for the old palette; while one is being put on
+/// the track the button waits and the sheet stays.
+public enum SoundSheetAction: Equatable, Sendable {
+    /// The browser's instrument is being put on the track.
+    case applying
+    /// An instrument was chosen in the browser and the track does not play it yet.
+    case applyInstrument
+    /// A palette other than what plays (another palette, or a palette in place of an instrument).
+    case applyPalette
+    /// An instrument plays and nothing else is chosen: the button closes the sheet.
+    case done
+    /// The chosen palette already plays: nothing to apply.
+    case unchanged
+
+    /// `palette`: the palette row picked in the sheet (nil: none). `pendingInstrument`: the browser
+    /// holds a chosen instrument the track does not play. `applying`: that instrument is on its way.
+    public static func decide(track: Track, palette: Int?, pendingInstrument: Bool, applying: Bool) -> SoundSheetAction {
+        if applying { return .applying }
+        if pendingInstrument { return .applyInstrument }
+        if track.appliesPalette(palette) { return .applyPalette }
+        if palette == nil, track.instrumentSample != nil || track.studioSound != nil { return .done }
+        return .unchanged
+    }
+
+    /// False while applying and when nothing would change.
+    public var enabled: Bool { self != .applying && self != .unchanged }
+}
+
 public enum TrackSoundPreview {
     /// A disposable one-bar example, never a mutation of the source document.
     /// Track identities and roles remain stable for the real audio routing.

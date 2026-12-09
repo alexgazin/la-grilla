@@ -186,23 +186,20 @@ enum FactoryInstrument: String, CaseIterable, Identifiable, Sendable {
 
 @MainActor extension Session {
     /// 59 · Puts a catalog instrument on a track in one edit (one Undo): the fallback recording or
-    /// synth goes into `instrumentSample` and the id into `studioSound`. The bank is decoded first
-    /// (the browser shows "Getting the instrument ready…"), so the track switches at the next bar.
-    /// A pack-only instrument without its pack, or a recording that does not open, still lands: the
-    /// track plays the similar built-in sound and the result says so (`false`).
-    @discardableResult
-    func assignCatalogInstrument(_ entry: InstrumentEntry, trackID: UUID, projectID: UUID, revision: Int) async throws -> Bool {
+    /// synth goes into `instrumentSample` and the id into `studioSound`.
+    /// 63 · The edit lands first and never waits for the recorded bank: a bank decoded before joins
+    /// at once, any other is decoded by the song's loader (`sync` → `prepareInstruments`) and comes in
+    /// at the next bar, the track badge saying "Getting ready…" meanwhile. A bank that does not open
+    /// leaves the instrument chosen with its similar built-in sound (the badge says "stand-in"); it
+    /// never takes the musician's choice back. (Until 63 Use waited for the decode behind two slots
+    /// shared with the whole song, and a bank that did not open kept the browser on an error.)
+    func assignCatalogInstrument(_ entry: InstrumentEntry, trackID: UUID, projectID: UUID, revision: Int) async throws {
         let sound = try await SoundBankLibrary.shared.prepareCatalogInstrument(entry)
-        var ready = false
-        if let loaded = try? await InstrumentLoader.shared.load(entry.id, availability: InstrumentLibrary.shared.availability) {
-            try Task.checkCancellation()
-            audio.samples.insertStudio(loaded.bank)
-            ready = true
-        }
         try Task.checkCancellation()
+        if let bank = InstrumentBankCache.shared.bank(entry.id) { audio.samples.insertStudio(bank) }
+        // Chosen again: a bank that failed earlier in this session gets another try.
+        InstrumentLibrary.shared.retryLoading(entry.id)
         try await assignSounds([(nil, sound)], trackID: trackID, projectID: projectID, revision: revision)
-        if audio.playing, ready { showToast(String(format: NSLocalizedString("%@ comes in from the next bar", comment: "Instrument browser"), InstrumentNames.title(entry))) }
-        return ready || entry.core == nil
     }
 
     /// 59 · Puts a kit on the drum track in one edit: a recorded kit (catalog id in `studioSound`,
@@ -213,11 +210,13 @@ enum FactoryInstrument: String, CaseIterable, Identifiable, Sendable {
         let fallback = builtIn ?? entry.flatMap { FactoryDrumKit(rawValue: $0.fallback) } ?? .pocket
         let own = replaceOwn ? [] : Set(track.studioKitOwnPads ?? [])
         let pads = try await DrumSamplePreparation.shared.kit(fallback).filter { change in change.pad.map { pad in !own.contains(pad) } ?? false }
-        if let entry, let loaded = try? await InstrumentLoader.shared.load(entry.id, availability: InstrumentLibrary.shared.availability) {
-            try Task.checkCancellation()
-            audio.samples.insertStudio(loaded.bank)
-        }
         try Task.checkCancellation()
+        // 63: as for an instrument, the kit lands without waiting for its recorded bank (decoded by
+        // the song's loader, in from the next bar).
+        if let entry {
+            if let bank = InstrumentBankCache.shared.bank(entry.id) { audio.samples.insertStudio(bank) }
+            InstrumentLibrary.shared.retryLoading(entry.id)
+        }
         let ownPads: [Int]? = entry == nil || own.isEmpty ? nil : own.sorted()
         try await assignSounds(pads, trackID: trackID, projectID: projectID, revision: revision,
                                kit: KitAssignment(id: entry?.id, ownPads: ownPads))

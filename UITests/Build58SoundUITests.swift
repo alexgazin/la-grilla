@@ -213,23 +213,24 @@ final class Build58SoundUITests: XCTestCase {
         openFamily(app, "keys")
         let piano = app.buttons["sound-bank.row.piano"]
         XCTAssertTrue(piano.waitForExistence(timeout: 10)); piano.tap()
-        // 58: Use instrument floats on the sheet's glass bar; the picker's Cancel is found by its identifier,
+        // 58: Apply floats on the sheet's glass bar; the picker's Cancel is found by its identifier,
         // wherever the glass toolbar groups it.
         let use = app.buttons["sound-bank.apply"]
-        XCTAssertTrue(use.isHittable, "Use instrument stays on the floating bar")
+        XCTAssertTrue(use.isHittable, "Apply stays on the floating bar")
+        XCTAssertTrue(use.label.hasPrefix("Apply"), "One verb in the Sound sheet: \(use.label)")
         use.tap()
         let cancel = app.buttons["sound.cancel"]
-        XCTAssertTrue(eventually(20) { cancel.isHittable }, "Back in the sound picker")
-        // After IPA 61: Apply sound no longer puts the old palette back over the instrument.
-        // 63: with no palette chosen the button is Done: it keeps the instrument and closes the sheet.
-        XCTAssertTrue(eventually { app.buttons["sound.apply"].label == "Done" }, "No palette is chosen while the instrument plays")
-        XCTAssertTrue(any(app, "sound.palette-replaces").exists, "The sheet says a palette would replace the instrument")
-        cancel.tap()
+        // 63: an Apply that lands closes the whole Sound sheet (a toast names the track and its instrument).
+        XCTAssertTrue(eventually(20) { !use.exists && !cancel.exists }, "Apply closes the track's Sound")
         XCTAssertTrue(eventually { harmony.value as? String == "Acoustic piano" })
 
         harmony.tap()
         let badge = any(app, "sound.badge")
         XCTAssertTrue(badge.waitForExistence(timeout: 5), "The current sound has its badge")
+        // After IPA 61: Apply sound no longer puts the old palette back over the instrument.
+        // 63: with no palette chosen the button is Done: it keeps the instrument and closes the sheet.
+        XCTAssertTrue(eventually { app.buttons["sound.apply"].label == "Done" }, "No palette is chosen while the instrument plays")
+        XCTAssertTrue(any(app, "sound.palette-replaces").exists, "The sheet says a palette would replace the instrument")
         XCTAssertTrue(app.buttons["sound.apply"].isHittable, "Apply sound floats on the sheet's glass bar")
         let upgrade = app.buttons["sound.upgrade"]
         try XCTSkipUnless(upgrade.waitForExistence(timeout: 3), "The studio piano needs the LGS2 kernel (group A)")

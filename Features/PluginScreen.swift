@@ -807,7 +807,8 @@ struct PluginFamilyPage: View {
             listening.stop()
             if session.assignInstrumentPlugin(entry.reference, to: trackID) { onFinish() }
         } label: {
-            Text(verbatim: PluginCopy.format("Use “%@”", entry.reference.name)).glassActionLabel(prominent: true)
+            // 63: one verb across the Sound sheet («Применить»), as on the instrument browser's bar.
+            Text(verbatim: PluginCopy.format("Apply “%@”", entry.reference.name)).glassActionLabel(prominent: true)
         }
         .luzFloatingAction(prominent: true)
         .padding(.horizontal, 16).padding(.vertical, 8)

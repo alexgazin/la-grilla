@@ -117,6 +117,10 @@ struct TrackSoundPicker:View {
     @State private var audition = StudioAudition()
     @State private var heldListen = false
     @State private var upgrading = false
+    /// 63: the instrument browser's choice and Apply live here, not on its page: an Apply outlives the
+    /// page, the sheet stays while it runs, and an instrument chosen there but not applied is what the
+    /// main button offers on the way back (never the old palette in its place).
+    @State private var instrument = BrowserState()
 
     init(session:Session,trackID:UUID){
         self.session=session;self.trackID=trackID
@@ -127,12 +131,37 @@ struct TrackSoundPicker:View {
     private var track:Track?{session.project.tracks.first{$0.id==trackID}}
     private var locked:Bool{session.performance.contextActive || session.recording || session.armed}
     private var contextMatches:Bool{session.project.id==sourceID && session.project.revision==sourceRevision && track != nil}
-    private var canChange:Bool{contextMatches && !locked}
+    private var canChange:Bool{contextMatches && !locked && !instrument.applying}
     private var canApply: Bool { canChange && track?.appliesPalette(selectedVersion) == true }
-    /// 63: an instrument plays the track (the browser's Use already put it there) and no palette is picked:
-    /// the bar's action only closes the sheet, so nobody taps a palette just to confirm the instrument.
+    /// 63: an instrument plays the track and no palette is picked: the bar's action only closes the
+    /// sheet, so nobody taps a palette just to confirm the instrument.
     private var instrumentPlays: Bool { track.map { $0.instrumentSample != nil || $0.studioSound != nil } ?? false }
-    private var doneMode: Bool { selectedVersion == nil && instrumentPlays }
+    /// 63: the browser this sheet opens for the track (kits on the drum track).
+    private var browserMode: InstrumentBrowserMode { track?.role == .drums ? .kits(trackID) : .assign(trackID) }
+    /// 63: the instrument chosen (or heard with its button) in the browser that the track does not play yet.
+    private var pendingInstrument: BrowserItem? {
+        guard let item = instrument.selection, let track, !item.plays(on: track) else { return nil }
+        return item
+    }
+    /// 63: what the main button does (`SoundSheetAction`): apply the browser's instrument, apply a
+    /// palette, close, or wait while the instrument is put on the track.
+    private var action: SoundSheetAction {
+        guard let track else { return .unchanged }
+        return SoundSheetAction.decide(track: track, palette: selectedVersion, pendingInstrument: pendingInstrument != nil, applying: instrument.applying)
+    }
+    private var actionEnabled: Bool {
+        switch action {
+        case .applyPalette: canApply
+        case .applyInstrument: session.project.id == sourceID && track != nil && !locked
+        case .done: true
+        case .applying, .unchanged: false
+        }
+    }
+    /// 63: an Apply of the browser's instrument that did not land, named on the sheet itself.
+    private var instrumentError: String? {
+        guard let failure = instrument.failure, failure.item == instrument.selection else { return nil }
+        return PluginCopy.format("Couldn't apply “%@”. %@", failure.item.name, failure.message)
+    }
     private var sounding:Bool{previewing && session.harmonyPreview && session.audio.playing}
     private var choices:[SoundPalette]{track?.presetVersion==1 ? [.legacy]+SoundPalette.selectable:SoundPalette.selectable}
 
@@ -171,28 +200,43 @@ struct TrackSoundPicker:View {
             }.padding(18)}.background(Color.ink)
                 // 58: Apply floats on a bar without its own fill or seam; the scroll edge effect keeps it readable.
                 .safeAreaBar(edge:.bottom){
-                    Button{if doneMode{stopPreview();dismiss()}else{apply()}}label:{Text(LocalizedStringKey(doneMode ? "Done":"Apply sound")).glassActionLabel(prominent:true)}
-                        .luzFloatingAction(prominent:true)
-                        .disabled(doneMode ? false:!canApply)
-                        .padding(.horizontal,16).padding(.vertical,8)
-                        .accessibilityIdentifier("sound.apply")
+                    VStack(alignment:.leading,spacing:8){
+                        if let instrumentError {
+                            // 63: an instrument Apply that did not land is said here too, never only on the browser page.
+                            Label{Text(verbatim:instrumentError)}icon:{Image(systemName:"exclamationmark.circle")}
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(Color.record)
+                                .fixedSize(horizontal:false,vertical:true)
+                                .accessibilityIdentifier("sound.instrument-error")
+                        }
+                        Button{mainAction()}label:{mainLabel.glassActionLabel(prominent:true)}
+                            .luzFloatingAction(prominent:true)
+                            .disabled(!actionEnabled)
+                            .accessibilityIdentifier("sound.apply")
+                    }
+                    .padding(.horizontal,16).padding(.vertical,8)
                 }
                 .navigationTitle("Sound").navigationBarTitleDisplayMode(.inline)
-                .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){stopPreview();dismiss()}.accessibilityIdentifier("sound.cancel")}}
+                .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){stopPreview();dismiss()}.disabled(instrument.applying).accessibilityIdentifier("sound.cancel")}}
                 .navigationDestination(for: SoundRoute.self) { route in
                     if route == .plugins {
                         PluginFamilyPage(session: session, trackID: trackID, onFinish: { path = NavigationPath(); refreshContext() })
                     } else {
+                        // 63: the browser shares the sheet's state; an Apply that lands closes the whole sheet.
+                        // Its sampler and plug-in pages still come back here (`onFinish`).
                         InstrumentBrowser(session: session, mode: route == .kits ? .kits(trackID) : .assign(trackID),
-                                          onFinish: { path = NavigationPath(); refreshContext() })
+                                          onFinish: { path = NavigationPath(); instrument.selection = nil; refreshContext() },
+                                          shared: instrument, onApplied: { item in applied(item) })
                     }
                 }
         }.presentationDetents([.large]).presentationDragIndicator(.visible).tint(.mint)
+            // 63: the sheet cannot be swiped away while the instrument is being put on the track.
+            .interactiveDismissDisabled(instrument.applying)
             .onChange(of: path.count) { _, count in if count == 0 { refreshContext() } }
             .sheet(isPresented: $showSamples, onDismiss: refreshContext) {
                 DrumSamplePicker(session: session, trackID: trackID, sourceID: sourceID)
             }
-            .onDisappear{stopPreview();audition.stop()}
+            .onAppear{instrument.watched=true}
+            .onDisappear{stopPreview();audition.stop();instrument.watched=false}
             .onChange(of:session.project.id){_,_ in stopPreview()}
             .onChange(of:session.project.revision){_,_ in stopPreview()}
             .onChange(of:scenePhase){_,value in if value != .active{stopPreview()}}
@@ -274,11 +318,54 @@ struct TrackSoundPicker:View {
         selectedVersion = track.paletteSelection
     }
 
+    // MARK: 63 · The main button
+
+    @ViewBuilder private var mainLabel: some View {
+        switch action {
+        case .applying:
+            HStack(spacing:8){ProgressView().tint(Color.ink);Text("Getting the instrument ready…").lineLimit(1)}
+        case .applyInstrument:
+            Text(verbatim:pendingInstrument?.applyTitle ?? "").lineLimit(1)
+        case .done:
+            Text("Done")
+        case .applyPalette, .unchanged:
+            Text("Apply sound")
+        }
+    }
+
+    private func mainAction() {
+        switch action {
+        case .applyInstrument: applyInstrument()
+        case .applyPalette: apply()
+        case .done: stopPreview(); dismiss()
+        case .applying, .unchanged: break
+        }
+    }
+
+    /// The instrument chosen in the browser, applied from the sheet (the browser came back without it).
+    private func applyInstrument() {
+        guard actionEnabled, pendingInstrument != nil else { return }
+        stopPreview(); audition.stop()
+        instrument.apply(mode: browserMode, session: session, pick: nil) { item in applied(item) }
+    }
+
+    /// An instrument Apply landed: the whole sheet closes and a toast names the track and what it plays
+    /// now (the mixer's label, `TrackSoundNames.current`).
+    private func applied(_ item: BrowserItem) {
+        stopPreview()
+        let now = session.project.tracks.first { $0.id == trackID }
+        dismiss()
+        if let now {
+            session.showToast(PluginCopy.format("The %@ track now sounds like “%@”", now.displayName, TrackSoundNames.current(now)))
+        }
+    }
+
     private func paletteRow(_ palette:SoundPalette,track:Track)->some View {
         let selected=selectedVersion==palette.rawValue
         return Button{
             if heldRow{heldRow=false;return}
-            selectedVersion=palette.rawValue;error=nil
+            // 63: a palette picked after the browser is the newer choice; the instrument is no longer offered.
+            selectedVersion=palette.rawValue;error=nil;instrument.selection=nil
             if sounding{startPreview()}
         }label:{
             HStack(spacing:12){

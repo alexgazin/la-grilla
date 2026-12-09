@@ -1994,22 +1994,29 @@ import Observation
             }
         }
         var candidate = project
+        // 63: an instrument sound the song already holds (chosen before, or still in Undo) is reused,
+        // not staged again: swapping Hang and Marimba back and forth no longer creeps toward the limit.
+        let loaded = audio.samples.assets.intersection(history.retainedSamples.union(project.referencedSamples))
+        var reused: Set<UUID> = []
         for (pad, sound) in changes {
             if let pad {
                 try candidate.tracks[index].setPadSample(sound.asset, pad: pad, edit: padEdit)
             } else {
-                candidate.tracks[index].instrumentSample = sound.asset
+                let asset = sound.asset.reusable(in: loaded) ?? sound.asset
+                if asset.id != sound.asset.id { reused.insert(sound.asset.id) }
+                candidate.tracks[index].instrumentSample = asset
                 candidate.tracks[index].studioSound = sound.studioSound   // 58: same edit, one Undo
                 // 59: a catalog instrument (not a 58 id, which stays exactly as in 58) goes through
                 // group C's rule: its recorded bank plays instead of the track's synth voice.
+                // 63: the musician chose it here, so a locked part takes it too (as it takes a palette).
                 if let id = sound.studioSound, StudioSound(rawValue: id) == nil, InstrumentCatalog.entry(id) != nil {
-                    try candidate.setInstrument(id, track: index)
+                    try candidate.setInstrument(id, track: index, chosen: true)
                 }
             }
         }
         if let kit {
             // 59: group C's setKit (choke groups into the dynamics); the pads kept are the musician's choice.
-            try candidate.setKit(kit.id)
+            try candidate.setKit(kit.id, chosen: true)
             candidate.tracks[index].studioKitOwnPads = kit.ownPads
         } else {
             KitAssignment.markOwnPads(changes.compactMap { change in change.pad }, on: &candidate.tracks[index])
@@ -2019,7 +2026,7 @@ import Observation
         guard retained.reduce(0, { $0 + $1.byteCount }) <= 128_000_000 else { throw SampleError.limit }
         var prepared: [PreparedSampleBank] = []
         do {
-            for change in changes {
+            for change in changes where !reused.contains(change.sound.asset.id) {
                 try Task.checkCancellation()
                 guard matches() else { throw SampleError.stale }
                 let sound = change.sound

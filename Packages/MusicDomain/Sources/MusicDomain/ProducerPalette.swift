@@ -122,9 +122,11 @@ public enum PaletteEngine {
 
     /// Tracks kept by default: the musician's own sounds (SoundFont or imported
     /// instrument, imported or edited pad samples) are not replaced unless chosen.
+    /// 63 · So is a track that plays a chosen instrument or recorded kit (`studioSound`), even one
+    /// named without a sample of its own (by Claude or a whole song).
     public static func defaultKept(_ project: Project) -> Set<UUID> {
         Set(project.tracks.filter { track in
-            track.locked == true || track.instrumentSample != nil || !(track.padEdits ?? [:]).isEmpty
+            track.locked == true || track.instrumentSample != nil || track.studioSound != nil || !(track.padEdits ?? [:]).isEmpty
                 || (track.padSamples ?? [:]).values.contains { !isFactoryKitSound($0.name) }
         }.map(\.id))
     }
