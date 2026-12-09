@@ -282,7 +282,8 @@ public enum RecordedKits {
             var event = events[index]
             event.pad = targets[index]
             if let twin = onPad[event.pad]?.first(where: { abs(events[$0].tick - event.tick) <= mergeTicks }) {
-                kept[twin]?.velocity = max(kept[twin]?.velocity ?? 0, event.velocity)
+                let louder = max(kept[twin]?.velocity ?? 0, event.velocity)
+                kept[twin]?.velocity = louder
                 continue
             }
             kept[index] = event
