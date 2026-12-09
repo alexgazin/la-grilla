@@ -458,7 +458,7 @@ def _write_next_version(root: Path, pack: dict, members: list, names: dict, mani
 
 def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
     """A built pack table brought in line with its recipe's current zone choices without re-encoding: the zones
-    point into the same stream. Zones whose source the recipe now excludes go; velocityTop and variants come from
+    point into the same stream. Zones whose source the recipe now excludes go; pitch, velocityTop and variants come from
     the recipe's regions (layer → `full.tops`, round robins in region order, as `pick.full_zones` would give
     them); tuning is measured where the recipe asks (`full.autoTune`, `core.source_cents` → `core.auto_tune`);
     a layer trim (`layerGainDB`, baked into the audio by a full build) becomes zone gainDB. Release zones are
@@ -480,7 +480,7 @@ def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
     if len(tops) != len(layers):
         raise ValueError(f"{recipe['id']}: {len(layers)} layers but full.tops {tops}")
     top_of = dict(zip(layers, tops))
-    notes, dropped = [], []
+    notes, dropped, moved = [], [], 0
     for z in table["zones"]:
         if z["kind"] != 0:
             continue
@@ -489,10 +489,13 @@ def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
             dropped.append(z.get("source"))
             continue
         region = found[0]
+        moved += region.pitch != z["pitch"]
         source = known[region.extra["collection"]]
         tune = core.auto_tune(region, core.source_cents(source, region), recipe) if full.get("autoTune") else region.tune
         gain = z["gainDB"] + region.extra.get("layerGainDB", 0.0)
-        notes.append((region, dict(z, velocityTop=top_of[region.layer], tuneCents=round(float(tune), 2), gainDB=round(gain, 2))))
+        # The zone sits on its region's centre, as a full build places it (a recipe keycenter moves it).
+        notes.append((region, dict(z, pitch=region.pitch, velocityTop=top_of[region.layer], tuneCents=round(float(tune), 2),
+                                   gainDB=round(gain, 2))))
     notes.sort(key=lambda item: (item[1]["pitch"], item[1]["velocityTop"], item[0].layer, item[0].rr, item[0].file))
     ordered = [z for _, z in notes]
     previous = None
@@ -510,6 +513,8 @@ def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
     changes = [f"{len(dropped)} zones dropped (excluded sources)", f"layers {fitted['layers']}",
                f"round robin {1 + max((z['variant'] for z in ordered), default=0)}",
                f"tuned {sum(1 for z in ordered if z['tuneCents'])} of {len(ordered)} zones"]
+    if moved:
+        changes.append(f"{moved} zones on a new key centre")
     if flags != table["flags"]:
         changes.append("rings out" if recipe.get("ringsOut") else "releases on note-off (no longer rings out)")
     return fitted, changes

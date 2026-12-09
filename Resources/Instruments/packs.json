@@ -298,16 +298,16 @@
   {
    "id": "electric-guitars-full",
    "code": "P05",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Electric guitars",
     "ru": "Электрогитары"
    },
-   "file": "electric-guitars-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/electric-guitars-full-v1.tar",
+   "file": "electric-guitars-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/electric-guitars-full-v2.tar",
    "bytes": 159160320,
-   "sha256": "1f1270597c2318136b793f7de4de5eadc19b623f16d74bc931643952a8b905c1",
-   "manifestSha256": "698afc04e027992dd588d3d7445fbc17357e1296cbdb6f155fd1f1fc9f111ea3",
+   "sha256": "4af76a4d10ecf18cde575dbfc5b812d9ddd21f2b5eb3596a6ffd629a4ae752cd",
+   "manifestSha256": "35dd178228d1b8c0abd64b3b0e3951d09b5361a557c2c26579762f6e126acf16",
    "installBytes": 917156158,
    "minAppBuild": 59,
    "instruments": [
