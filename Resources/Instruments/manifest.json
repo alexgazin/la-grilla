@@ -24,9 +24,9 @@
   "kits": 8,
   "textures": 10,
   "packOnly": 17,
-  "coreBytes": 41425669,
-  "previewBytes": 3216998,
-  "ramBytes": 199098856
+  "coreBytes": 42085743,
+  "previewBytes": 3214962,
+  "ramBytes": 202411880
  },
  "instruments": {
   "accordion": {
@@ -3622,12 +3622,12 @@
   "electric-overdrive": {
    "file": "core/electric-overdrive.m4a",
    "zones": "core/electric-overdrive.json",
-   "bytes": 739511,
-   "sha256": "3bf0aafbec0a026b356506521baae16ad1d24fbd735be0ea768ba9d0c17418c7",
-   "zonesBytes": 20380,
-   "zonesSha256": "c7f34a48ba376470f82d03f46067fc203c6e0cfe2956654439609996915d9d45",
-   "pcmSha256": "20e451c9414f9d50c23daed224049b8a6b9863429b0548b99b37d6f7ceb13722",
-   "ramBytes": 3714176,
+   "bytes": 1399576,
+   "sha256": "6b2927d62b1a4b8dd99f528a3e299644800c96e8d8bc4aaae771de4aedcd5654",
+   "zonesBytes": 20389,
+   "zonesSha256": "94da00a0fb643336374a6738d981b5d1ce6ae91a941384eb53fb160d2e0cf039",
+   "pcmSha256": "dafbd158a64b4e80e2714339945e0eea6c4a0941490b83435324f776d3e45761",
+   "ramBytes": 7027200,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
@@ -3652,7 +3652,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "603bf677198f6bc17604a00267120aaeb50b56f659eebbd906ad8abc915c5a72",
+   "recipeSha256": "5999b4224fe7ffe6263ed7af47d22e568930db445b105b0d410fcf5e674daf36",
    "source": {
     "collection": "freepats-guitar-dist",
     "url": "https://github.com/freepats/electric-guitar-FSBS-dist1",
@@ -3803,8 +3803,8 @@
    ],
    "preview": {
     "file": "previews/electric-overdrive.m4a",
-    "bytes": 33612,
-    "sha256": "99b9c880883bc4f10ad7c7e522e88f2d9f109a7d195575ffff09f49a4bcde2b8"
+    "bytes": 31576,
+    "sha256": "480108e51af5ed314aa2ba603bbd53e3895eba1f4d6d444b79daac65cd973359"
    }
   },
   "folk-harp": {

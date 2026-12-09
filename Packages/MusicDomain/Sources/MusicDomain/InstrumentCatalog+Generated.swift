@@ -210,7 +210,7 @@ extension InstrumentCatalog {
             fallback: "nylon-guitar", titleKey: "instrument.electric-overdrive", title: "Overdrive guitar",
             tags: ["guitar", "electric", "distortion", "overdrive", "rock", "электрогитара", "перегруз", "дисторшн", "рок"],
             genres: ["rock", "synthwave", "pop"], claudeVisible: true, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/electric-overdrive.m4a", manifest: "core/electric-overdrive.json", format: "LGS3", sha256: "3bf0aafbec0a026b356506521baae16ad1d24fbd735be0ea768ba9d0c17418c7", bytes: 739511, ramBytes: 3714176, layers: 2, roundRobin: 1, rate: 32000),
+            core: CoreAsset(folder: "Instruments", file: "core/electric-overdrive.m4a", manifest: "core/electric-overdrive.json", format: "LGS3", sha256: "6b2927d62b1a4b8dd99f528a3e299644800c96e8d8bc4aaae771de4aedcd5654", bytes: 1399576, ramBytes: 7027200, layers: 2, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "electric-guitars-full", file: "electric-overdrive.lgs3", layers: 2, roundRobin: 4, releaseSamples: false, installBytes: 333195844, zoneCount: 120, stereo: true),
             source: SourceCredit(collection: "freepats-guitar-dist", url: "https://freepats.zenvoid.org/ElectricGuitar/distorted-electric-guitar.html", version: "bbae17f0ad16f5edd7ec22178d181f3e3f6696fa", license: "CC0-1.0", credit: nil)),
         .generated(

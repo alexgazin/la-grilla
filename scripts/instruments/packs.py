@@ -501,13 +501,17 @@ def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
         z["variant"] = previous[1] + 1 if previous and previous[0] == key else 0
         previous = (key, z["variant"])
     releases = [dict(z) for z in table["zones"] if z["kind"] == 1]
-    fitted = dict(table, zones=ordered + releases, layers=sorted({z["velocityTop"] for z in ordered}))
+    # Ringing out is a table flag, so it follows the recipe as a full build would set it.
+    flags = (table["flags"] & ~formats.FLAG_RINGS_OUT) | (formats.FLAG_RINGS_OUT if recipe.get("ringsOut") else 0)
+    fitted = dict(table, zones=ordered + releases, layers=sorted({z["velocityTop"] for z in ordered}), flags=flags)
     digest = dict(table.get("digest", {}))
     digest["retabled"] = {"recipeSha256": recipes.sha256(table["id"]), "droppedSources": sorted(dropped)}
     fitted["digest"] = digest
     changes = [f"{len(dropped)} zones dropped (excluded sources)", f"layers {fitted['layers']}",
                f"round robin {1 + max((z['variant'] for z in ordered), default=0)}",
                f"tuned {sum(1 for z in ordered if z['tuneCents'])} of {len(ordered)} zones"]
+    if flags != table["flags"]:
+        changes.append("rings out" if recipe.get("ringsOut") else "releases on note-off (no longer rings out)")
     return fitted, changes
 
 
