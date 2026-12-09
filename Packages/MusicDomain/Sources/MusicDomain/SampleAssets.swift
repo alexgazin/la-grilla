@@ -35,6 +35,21 @@ public struct SampleAsset: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+public extension SampleAsset {
+    /// 63 · True when `other` holds this same sound: the same bytes (hash and size) under the same
+    /// kind, name and options. Only the id differs, so one staged file serves both.
+    func sameSound(as other: SampleAsset) -> Bool {
+        sha256 == other.sha256 && byteCount == other.byteCount && kind == other.kind && name == other.name
+            && ringsOut == other.ringsOut && layers == other.layers
+    }
+
+    /// 63 · The asset of `pool` holding this same sound (the lowest id when several do). Choosing an
+    /// instrument again reuses its file instead of staging one more copy toward the sample limit.
+    func reusable(in pool: Set<SampleAsset>) -> SampleAsset? {
+        pool.filter { candidate in sameSound(as: candidate) }.min { lhs, rhs in lhs.id.uuidString < rhs.id.uuidString }
+    }
+}
+
 public extension Project {
     var referencedSamples: Set<SampleAsset> {
         // Deleted tracks keep their samples so they can come back (U8).
@@ -361,8 +376,11 @@ public extension Project {
     /// 59 · Puts a catalog instrument on a melodic track (chords, bass or a melody): its recorded
     /// bank plays instead of the synth voice, and its built-in sample stays the fallback. Nil gives
     /// the track its built-in sound back. Throws for a locked or drum track, or a kit.
-    mutating func setInstrument(_ id: String?, track index: Int) throws {
-        guard tracks.indices.contains(index), tracks[index].role != .drums, tracks[index].locked != true else { throw MusicError.invalidProject }
+    /// 63 · `chosen`: the musician picked it for this track in the Sound sheet. A lock keeps a part
+    /// from generators, palettes and phrase edits (I39), not from its musician, so a locked part
+    /// takes the instrument chosen for it, as it takes a palette from the same sheet.
+    mutating func setInstrument(_ id: String?, track index: Int, chosen: Bool = false) throws {
+        guard tracks.indices.contains(index), tracks[index].role != .drums, chosen || tracks[index].locked != true else { throw MusicError.invalidProject }
         guard let id else { tracks[index].studioSound = nil; return }
         guard let entry = InstrumentCatalog.entry(id), entry.fits(tracks[index].role) else { throw MusicError.invalidProject }
         tracks[index].studioSound = entry.id
@@ -373,8 +391,9 @@ public extension Project {
     /// (`studioKitOwnPads`); the kit's choke groups go into the track's dynamics when it has none
     /// (an open hat closes like a pedal). Nil gives the pads back to their samples and the built-in
     /// kit. Throws for a locked drum track or an id that is not a kit.
-    mutating func setKit(_ id: String?) throws {
-        guard let index = tracks.firstIndex(where: { $0.role == .drums }), tracks[index].locked != true else { throw MusicError.invalidProject }
+    /// 63 · `chosen`: as for `setInstrument`, the musician's own choice reaches a locked drum track.
+    mutating func setKit(_ id: String?, chosen: Bool = false) throws {
+        guard let index = tracks.firstIndex(where: { $0.role == .drums }), chosen || tracks[index].locked != true else { throw MusicError.invalidProject }
         guard let id else { tracks[index].studioSound = nil; tracks[index].studioKitOwnPads = nil; return }
         guard let entry = InstrumentCatalog.entry(id), entry.isKit else { throw MusicError.invalidProject }
         tracks[index].studioKitOwnPads = KitRouting.ownPads(for: tracks[index])

@@ -69,13 +69,15 @@ final class Build59LibraryUITests: XCTestCase {
         field.typeText(text)
     }
 
-    @discardableResult @MainActor private func backToSound(_ app: XCUIApplication) -> XCUIElement {
-        let cancel = app.buttons["sound.cancel"]
-        XCTAssertTrue(eventually(30) { cancel.isHittable }, "Use goes back to the track's Sound")
-        return cancel
+    /// 63 · An Apply that lands closes the whole Sound sheet (a toast names the track and its instrument):
+    /// neither the browser's bar nor the sheet's is left. An Apply that fails keeps them, with its error.
+    @MainActor private func appliedAndClosed(_ app: XCUIApplication) {
+        let closed = eventually(30) { !app.buttons["sound-bank.apply"].exists && !app.buttons["sound.apply"].exists && !app.buttons["sound.cancel"].exists }
+        let error = any(app, "sound-bank.error")
+        XCTAssertTrue(closed, "Apply closes the track's Sound sheet: \(error.exists ? error.label : "no error shown")")
     }
 
-    // MARK: 1 · A family, an instrument, Use
+    // MARK: 1 · A family, an instrument, Apply
 
     @MainActor func testBrowserFamilyApply() throws {
         let app = launch()
@@ -84,17 +86,50 @@ final class Build59LibraryUITests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.row.' AND NOT identifier ENDSWITH '.star'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         let id = String(row.identifier.dropFirst("sound-bank.row.".count))
+        let label = row.label
         row.tap()
         XCTAssertTrue(any(app, "sound-bank.tier.\(id)").exists, "Every catalog row has its tier badge")
         XCTAssertTrue(any(app, "sound-bank.detail.\(id)").waitForExistence(timeout: 5), "The chosen row opens its detail")
         let use = app.buttons["sound-bank.apply"]
-        XCTAssertTrue(use.isHittable, "Use floats on the bottom bar")
-        XCTAssertTrue(app.buttons["sound-bank.in-song"].exists, "In my song sits next to Use")
+        XCTAssertTrue(use.isHittable, "Apply floats on the bottom bar")
+        XCTAssertTrue(use.label.hasPrefix("Apply"), "One verb in the Sound sheet: \(use.label)")
+        XCTAssertTrue(app.buttons["sound-bank.in-song"].exists, "In my song sits next to Apply")
         shoot("59-browser-strings")
         use.tap()
-        backToSound(app).tap()
-        XCTAssertTrue(eventually { (harmony.value as? String).map { name in row.label.hasPrefix(name) } == true },
-                      "The track names the instrument: \(String(describing: harmony.value)) / \(row.label)")
+        appliedAndClosed(app)
+        XCTAssertTrue(eventually { (harmony.value as? String).map { name in label.hasPrefix(name) } == true },
+                      "The track names the instrument: \(String(describing: harmony.value)) / \(label)")
+    }
+
+    // MARK: 1b · 63 · Chosen in the browser, back without Apply: the sheet offers it
+
+    @MainActor func testBackFromTheBrowserOffersTheChosenInstrument() {
+        let app = launch()
+        app.buttons["Mixer"].tap()
+        let harmony = trackSound(app, "harmony")
+        XCTAssertTrue(harmony.waitForExistence(timeout: 10))
+        XCTAssertNotEqual(harmony.value as? String, "Acoustic piano", "The song starts on another sound")
+        harmony.tap()
+        let card = app.buttons["sound.banks"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10)); card.tap()
+        XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10), "The browser is pushed with its search")
+        XCTAssertTrue(openFamily(app, "keys"))
+        let preview = app.buttons["sound-bank.preview.piano"]
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        preview.tap()
+        let use = app.buttons["sound-bank.apply"]
+        XCTAssertTrue(use.waitForExistence(timeout: 5), "The instrument heard with its button is the one chosen")
+        let title = use.label
+        // Back twice: the family, then the browser's home.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let apply = app.buttons["sound.apply"]
+        XCTAssertTrue(eventually { apply.label == title && apply.isEnabled },
+                      "The sheet offers the chosen instrument, never the old palette: \(apply.label) / \(title)")
+        apply.tap()
+        appliedAndClosed(app)
+        XCTAssertTrue(eventually { harmony.value as? String == "Acoustic piano" }, "The mixer names it: \(String(describing: harmony.value))")
+        shoot("63-sheet-applies-the-chosen-instrument")
     }
 
     // MARK: 2 · Russian and English search
@@ -127,8 +162,11 @@ final class Build59LibraryUITests: XCTestCase {
         XCTAssertTrue(favorite.waitForExistence(timeout: 5), "A starred instrument is in Favorites")
         favorite.tap()
         app.buttons["sound-bank.apply"].tap()
-        backToSound(app)
-        app.buttons["sound.banks"].tap()
+        appliedAndClosed(app)
+        let sound = trackSound(app, "harmony")
+        XCTAssertTrue(sound.waitForExistence(timeout: 10)); sound.tap()
+        let card = app.buttons["sound.banks"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10)); card.tap()
         let recent = app.buttons["sound-bank.recent.piano"]
         reveal(recent, in: app)
         XCTAssertTrue(recent.waitForExistence(timeout: 5), "A used instrument is in Recently used")
@@ -220,7 +258,7 @@ final class Build59LibraryUITests: XCTestCase {
         other?.tap()
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'own samples'")).firstMatch.exists, "The kit change says which pads keep their samples")
         app.buttons["sound-bank.apply"].tap()
-        backToSound(app).tap()
+        appliedAndClosed(app)
         app.buttons["Jam"].tap()
         XCTAssertTrue(any(app, "drum.lane.0.own").waitForExistence(timeout: 10), "Pad 0 keeps its own sample over the new kit")
         shoot("59-own-pads")
@@ -235,7 +273,7 @@ final class Build59LibraryUITests: XCTestCase {
         let piano = app.buttons["sound-bank.row.piano"]
         XCTAssertTrue(piano.waitForExistence(timeout: 10)); piano.tap()
         app.buttons["sound-bank.apply"].tap()
-        backToSound(app).tap()
+        appliedAndClosed(app)
         XCTAssertTrue(eventually { harmony.value as? String == "Acoustic piano" })
         harmony.tap()
         let upgrade = app.buttons["sound.upgrade"]

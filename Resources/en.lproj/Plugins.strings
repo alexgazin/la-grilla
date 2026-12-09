@@ -97,3 +97,9 @@
 
 /* 63 · Sound sheet: under the palettes while an instrument plays the track */
 "Choosing a palette replaces “%@”." = "Choosing a palette replaces “%@”.";
+
+/* 63 · Sound sheet: one verb for the instrument browser and the sheet («Применить»), the toast once it lands, and an Apply that did not */
+"Apply “%@”" = "Apply “%@”";
+"Apply · download %@" = "Apply · download %@";
+"The %@ track now sounds like “%@”" = "The %@ track now sounds like “%@”";
+"Couldn't apply “%@”. %@" = "Couldn't apply “%@”. %@";

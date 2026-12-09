@@ -353,6 +353,10 @@ actor InstrumentLoader {
         if isLite { lite.insert(id) } else { lite.remove(id) }
     }
 
+    /// 63 · The musician chose this instrument again: a bank that failed earlier gets another try
+    /// (the next `prepareInstruments` queues it).
+    func retryLoading(_ id: String) { failed.remove(id) }
+
     /// A new song: the lite marks and the per-song waits start over (failures stay for the session).
     func songChanged() {
         lite = []

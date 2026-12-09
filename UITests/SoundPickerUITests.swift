@@ -398,10 +398,11 @@ final class SoundPickerUITests:XCTestCase {
         let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         image.name = "Sound29-soundfont-search"; image.lifetime = .keepAlways; add(image)
         app.buttons["sound-bank.apply"].tap()
-        let selected = app.staticTexts["Nylon Guitar"]
-        XCTAssertTrue(selected.waitForExistence(timeout: 30))
-        XCTAssertTrue(app.navigationBars["Sound"].buttons["Cancel"].waitForExistence(timeout: 30))
-        app.navigationBars["Sound"].buttons["Cancel"].tap()
+        // 63: an Apply that lands closes the whole Sound sheet (the browser with it); the mixer names the instrument.
+        let gone = NSPredicate(format: "exists == false")
+        let closed = [XCTNSPredicateExpectation(predicate: gone, object: app.buttons["sound-bank.apply"]),
+                      XCTNSPredicateExpectation(predicate: gone, object: app.buttons["sound.cancel"])]
+        XCTAssertEqual(XCTWaiter.wait(for: closed, timeout: 30), .completed)
         XCTAssertEqual(harmony.value as? String, "Nylon Guitar")
         wait(app) { trace in
             guard let submitted = self.field("submittedGeneration", in: trace) else { return false }
@@ -454,10 +455,11 @@ final class SoundPickerUITests:XCTestCase {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "Sound30-recorded-instruments"; shot.lifetime = .keepAlways; add(shot)
         app.buttons["sound-bank.apply"].tap()
-        let label = app.navigationBars["Sound"].buttons["Cancel"]
-        let parent = NSPredicate(format: "hittable == true")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: parent, object: label)], timeout: 15), .completed)
-        label.tap()
+        // 63: an Apply that lands closes the whole Sound sheet (the browser with it); the mixer names the instrument.
+        let gone = NSPredicate(format: "exists == false")
+        let closed = [XCTNSPredicateExpectation(predicate: gone, object: app.buttons["sound-bank.apply"]),
+                      XCTNSPredicateExpectation(predicate: gone, object: app.buttons["sound.cancel"])]
+        XCTAssertEqual(XCTWaiter.wait(for: closed, timeout: 15), .completed)
         XCTAssertEqual(harmony.value as? String, "Acoustic piano")
     }
 
