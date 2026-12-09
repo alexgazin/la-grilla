@@ -417,8 +417,9 @@ struct AssistantView:View {
     }
     private func applyClaude(_ variant:AIVariant)->Bool{
         if !claude.mixActions.isEmpty {
-            let skipped=session.applyActions(claude.mixActions,toast:NSLocalizedString("Mix changed",comment:"Mix words"))
-            if !skipped.isEmpty{session.message=skipped.joined(separator:"\n")}
+            // The previewed candidate itself, on the revision it was made from (not the actions worked out again).
+            guard let candidate=variant.candidate,let base=claude.request.preview?.baseRevision,
+                  session.applyMixCandidate(candidate,actions:claude.mixActions,base:base,toast:NSLocalizedString("Mix changed",comment:"Mix words"))else{return false}
         } else {
             guard let candidate=variant.candidate,let base=claude.request.preview?.baseRevision,
                   session.applyAI(candidate,base:base,toast:NSLocalizedString("Changed: one Undo brings it back",comment:"Assistant"))else{return false}

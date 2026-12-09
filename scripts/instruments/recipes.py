@@ -8,7 +8,9 @@ tops, autoTune}, level {pitch, trimDB}, padLabels {pad: {en, ru}}, credit, claud
 Opt-in processing (each changes only the recipes that set it): autoTuneLimit (cents, default 30),
 tailDB (tail threshold re the peak, lgs_lab default −60), parse spec brightnessLayers + layerGainDB (one-dynamic
 takes split into velocity layers by brightness, core.brightness_layers), full.autoTune (measured tuning in the
-full pack too).
+full pack too), fadeMs (fade at a truncated zone end, default 30), parse spec fileTune {file name: cents} (tuning
+measured outside the build for takes the YIN f0 misreads; those regions skip autoTune), parse spec keycenter
+{file-name regex: MIDI note} (the recorded note where a program leaves pitch_keycenter out).
 """
 from __future__ import annotations
 

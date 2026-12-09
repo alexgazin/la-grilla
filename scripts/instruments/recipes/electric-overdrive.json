@@ -42,8 +42,10 @@
  ],
  "articulations": [],
  "bendPolicy": "full",
- "ringsOut": true,
+ "ringsOut": false,
  "loop": false,
+ "autoTune": false,
+ "fadeMs": 400,
  "expression": {
   "releaseSeconds": 0.2
  },
@@ -52,14 +54,54 @@
  "parse": {
   "type": "sfz",
   "collection": "freepats-guitar-dist",
-  "program": "EGuitarFSBS-dist1 bridge 20220911.sfz"
+  "program": "EGuitarFSBS-dist1 bridge 20220911.sfz",
+  "fileTune": {
+   "C2_s1_01.flac": 4.3,
+   "C2_s1_02.flac": 6.3,
+   "C2_s1_03.flac": 5.2,
+   "C2_s1_04.flac": 5.9,
+   "E2_s1_soft_01.flac": 6.5,
+   "E2_s1_soft_02.flac": 9.0,
+   "E2_s1_soft_03.flac": 10.5,
+   "E2_s1_soft_04.flac": 5.1,
+   "F2_s1_soft_02.flac": 4.3,
+   "F2_s1_soft_03.flac": 3.3,
+   "F2_s1_02.flac": 3.1,
+   "F2_s1_03.flac": 3.9,
+   "A2_s2_soft_01.flac": 19.4,
+   "A2_s2_soft_02.flac": 18.7,
+   "A2_s2_soft_03.flac": 5.0,
+   "A2_s2_soft_04.flac": 5.4,
+   "C3_s2_01.flac": 4.6,
+   "D3_s3_soft_01.flac": 4.6,
+   "D3_s3_soft_02.flac": 4.7,
+   "D3_s3_soft_03.flac": 4.5,
+   "D3_s3_soft_04.flac": 4.9,
+   "E3_s3_02.flac": -3.4,
+   "E3_s3_04.flac": -3.3,
+   "G3_s4_01.flac": 9.4,
+   "G3_s4_03.flac": 3.4,
+   "G3_s4_04.flac": 3.5,
+   "B3_s5_soft_01.flac": -3.5,
+   "B3_s5_soft_02.flac": -3.3,
+   "B3_s5_soft_03.flac": -3.7,
+   "B3_s5_soft_04.flac": -3.8,
+   "B3_s5_03.flac": 3.2,
+   "C#4_s5_01.flac": 4.0,
+   "C#4_s5_02.flac": 3.2,
+   "C#4_s5_03.flac": 4.2,
+   "D5_s6_01.flac": -3.3,
+   "D5_s6_02.flac": -3.4,
+   "D5_s6_03.flac": -3.4
+  }
  },
  "core": {
   "step": 3,
   "layers": 2,
   "seconds": [
-   2.2,
-   1.4
+   4.0,
+   2.8
   ]
- }
+ },
+ "notes": "The takes sustain at a flat level (distortion compresses them), so the bank releases on note-off (the SFZ sets ampeg_release=0.5) instead of ringing out its whole zone, and a held note fades over 0.4 s at the zone end. fileTune: harmonic f0 (mean of partials 1-6, 0.3-4.3 s) of every take more than 3 cents off, the core's and the full pack's; the YIN f0 misreads the distorted low strings (C2 -11, A2 -23 cents instead of -4 and +2), so autoTune is off."
 }

@@ -24,9 +24,9 @@
   "kits": 8,
   "textures": 10,
   "packOnly": 17,
-  "coreBytes": 41425669,
-  "previewBytes": 3216998,
-  "ramBytes": 199098856
+  "coreBytes": 42082935,
+  "previewBytes": 3214910,
+  "ramBytes": 202408232
  },
  "instruments": {
   "accordion": {
@@ -140,12 +140,12 @@
   "archtop-guitar": {
    "file": "core/archtop-guitar.m4a",
    "zones": "core/archtop-guitar.json",
-   "bytes": 1074863,
-   "sha256": "a6db9be97eb81dd637b65af250664c7d703da2c642b60c40171f42a7bac87a26",
-   "zonesBytes": 28638,
-   "zonesSha256": "9ac249193181175fc4679ff7a1984c1d4d18482030f1d0484d80a637196852ef",
-   "pcmSha256": "a107e41fe6d94300d7ef7ae3a36cc531ac4cd973b499dfeb302bc0024146cd25",
-   "ramBytes": 5212478,
+   "bytes": 1072057,
+   "sha256": "988a6a52dd90e900f2f29c0f260f2ce61b9e438c1b2f503709a55b155462c99c",
+   "zonesBytes": 28636,
+   "zonesSha256": "9383dbd4a501e20491c42ffa0ab1134f7c4ad39d7ebc2bc10d212b47ce8bfd9f",
+   "pcmSha256": "8b6cf88d69d6cc6942b03c76cbc0e18284a204e2fe10bbc2683a4ede21ec8340",
+   "ramBytes": 5208830,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
@@ -166,11 +166,11 @@
     "offsetDB": 0.0,
     "levelTop": 104,
     "levelZones": [
-     59
+     60
     ],
     "window": 1.0
    },
-   "recipeSha256": "78ce3f0f1ede958fb36d011061136c13f3b4d89027cacd06b7e558c2f8c2ec93",
+   "recipeSha256": "bd474f045896c15a2d5f24e9c748ac7a3c91e068a889e90f31d3ff701d128c21",
    "source": {
     "collection": "karoryfer-shinyguitar",
     "url": "https://github.com/sfzinstruments/karoryfer.shinyguitar",
@@ -426,8 +426,8 @@
    ],
    "preview": {
     "file": "previews/archtop-guitar.m4a",
-    "bytes": 32469,
-    "sha256": "452f99a4e59c1eefadc15cc46a36008239c639be25659edfe3d5bc2c47185f7d"
+    "bytes": 32417,
+    "sha256": "2b9e7d93bc46f61f5f636295eacd350f074c23aa9dc51ed490c8a1d4be62e299"
    }
   },
   "balafon": {
@@ -3622,12 +3622,12 @@
   "electric-overdrive": {
    "file": "core/electric-overdrive.m4a",
    "zones": "core/electric-overdrive.json",
-   "bytes": 739511,
-   "sha256": "3bf0aafbec0a026b356506521baae16ad1d24fbd735be0ea768ba9d0c17418c7",
-   "zonesBytes": 20380,
-   "zonesSha256": "c7f34a48ba376470f82d03f46067fc203c6e0cfe2956654439609996915d9d45",
-   "pcmSha256": "20e451c9414f9d50c23daed224049b8a6b9863429b0548b99b37d6f7ceb13722",
-   "ramBytes": 3714176,
+   "bytes": 1399576,
+   "sha256": "6b2927d62b1a4b8dd99f528a3e299644800c96e8d8bc4aaae771de4aedcd5654",
+   "zonesBytes": 20389,
+   "zonesSha256": "94da00a0fb643336374a6738d981b5d1ce6ae91a941384eb53fb160d2e0cf039",
+   "pcmSha256": "dafbd158a64b4e80e2714339945e0eea6c4a0941490b83435324f776d3e45761",
+   "ramBytes": 7027200,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
@@ -3652,7 +3652,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "603bf677198f6bc17604a00267120aaeb50b56f659eebbd906ad8abc915c5a72",
+   "recipeSha256": "5999b4224fe7ffe6263ed7af47d22e568930db445b105b0d410fcf5e674daf36",
    "source": {
     "collection": "freepats-guitar-dist",
     "url": "https://github.com/freepats/electric-guitar-FSBS-dist1",
@@ -3803,8 +3803,8 @@
    ],
    "preview": {
     "file": "previews/electric-overdrive.m4a",
-    "bytes": 33612,
-    "sha256": "99b9c880883bc4f10ad7c7e522e88f2d9f109a7d195575ffff09f49a4bcde2b8"
+    "bytes": 31576,
+    "sha256": "480108e51af5ed314aa2ba603bbd53e3895eba1f4d6d444b79daac65cd973359"
    }
   },
   "folk-harp": {

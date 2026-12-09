@@ -57,6 +57,9 @@
   "cc": {
    "100": 127,
    "107": 0
+  },
+  "keycenter": {
+   "^c4_": 60
   }
  },
  "core": {
@@ -66,5 +69,6 @@
    2.4,
    1.4
   ]
- }
+ },
+ "notes": "Programs/*.sfz leave pitch_keycenter out of the C4 group (lokey 59, hikey 61), so the parser put the C4 takes on B3 and every note there played a semitone sharp; parse.keycenter puts them on C4."
 }

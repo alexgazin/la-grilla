@@ -21,7 +21,7 @@ extension InstrumentCatalog {
             fallback: "nylon-guitar", titleKey: "instrument.archtop-guitar", title: "Archtop guitar",
             tags: ["guitar", "archtop", "jazz", "hollow body", "гитара", "архтоп", "джаз"],
             genres: ["jazz", "acoustic", "rnb"], claudeVisible: true, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/archtop-guitar.m4a", manifest: "core/archtop-guitar.json", format: "LGS3", sha256: "a6db9be97eb81dd637b65af250664c7d703da2c642b60c40171f42a7bac87a26", bytes: 1074863, ramBytes: 5212478, layers: 3, roundRobin: 1, rate: 32000),
+            core: CoreAsset(folder: "Instruments", file: "core/archtop-guitar.m4a", manifest: "core/archtop-guitar.json", format: "LGS3", sha256: "988a6a52dd90e900f2f29c0f260f2ce61b9e438c1b2f503709a55b155462c99c", bytes: 1072057, ramBytes: 5208830, layers: 3, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "electric-guitars-full", file: "archtop-guitar.lgs3", layers: 4, roundRobin: 4, releaseSamples: false, installBytes: 131051500, zoneCount: 272, stereo: false),
             source: SourceCredit(collection: "karoryfer-shinyguitar", url: "https://shop.karoryfer.com/pages/free-shinyguitar", version: "57243cca85277dbcc120ce17c6178032f93c80f3", license: "CC0-1.0", credit: nil)),
         .generated(
@@ -210,7 +210,7 @@ extension InstrumentCatalog {
             fallback: "nylon-guitar", titleKey: "instrument.electric-overdrive", title: "Overdrive guitar",
             tags: ["guitar", "electric", "distortion", "overdrive", "rock", "электрогитара", "перегруз", "дисторшн", "рок"],
             genres: ["rock", "synthwave", "pop"], claudeVisible: true, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/electric-overdrive.m4a", manifest: "core/electric-overdrive.json", format: "LGS3", sha256: "3bf0aafbec0a026b356506521baae16ad1d24fbd735be0ea768ba9d0c17418c7", bytes: 739511, ramBytes: 3714176, layers: 2, roundRobin: 1, rate: 32000),
+            core: CoreAsset(folder: "Instruments", file: "core/electric-overdrive.m4a", manifest: "core/electric-overdrive.json", format: "LGS3", sha256: "6b2927d62b1a4b8dd99f528a3e299644800c96e8d8bc4aaae771de4aedcd5654", bytes: 1399576, ramBytes: 7027200, layers: 2, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "electric-guitars-full", file: "electric-overdrive.lgs3", layers: 2, roundRobin: 4, releaseSamples: false, installBytes: 333195844, zoneCount: 120, stereo: true),
             source: SourceCredit(collection: "freepats-guitar-dist", url: "https://freepats.zenvoid.org/ElectricGuitar/distorted-electric-guitar.html", version: "bbae17f0ad16f5edd7ec22178d181f3e3f6696fa", license: "CC0-1.0", credit: nil)),
         .generated(
