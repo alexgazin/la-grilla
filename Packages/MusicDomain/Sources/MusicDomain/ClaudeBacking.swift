@@ -276,6 +276,9 @@ public enum ClaudeBacking {
         }
         var changes: [Change] = []
         var feels: [(id: UUID, feel: FeelLevel)] = []
+        // 64: the drums' kit as asked (the plan's, the request's words, the genre's kit); nil leaves
+        // it to each beat.
+        let kitWish = RecordedKits.backingWish(plan: plan.instruments?.drums, words: brief.style + " " + brief.mood)
         for (part, index) in zip(parts, targets) where index < result.sections.count {
             let section = result.sections[index]
             let existing = BackingEditor.chordSlots(result, sectionID: section.id)
@@ -308,7 +311,10 @@ public enum ClaudeBacking {
                 // Drums you played or programmed stay; only empty parts and template beats change.
                 if BackingEditor.hasHandMadeDrums(result, sectionID: section.id) {
                     repairs.append(String(format: NSLocalizedString("%@: your own drums were kept.", comment: "AI repair"), section.name))
-                } else if result.tracks[1].locked != true { try BackingEditor.placeRhythm(preset, at: .init(sectionID: section.id), in: &result); rhythmTitle = preset.title }
+                } else if result.tracks[1].locked != true {
+                    try BackingEditor.placeRhythm(preset, at: .init(sectionID: section.id), in: &result, wish: kitWish)
+                    rhythmTitle = preset.title
+                }
             } else if part.rhythm != "none" {
                 repairs.append(String(format: NSLocalizedString("%@: unknown beat, the drums stay as they are.", comment: "AI repair"), section.name))
             }
@@ -333,6 +339,11 @@ public enum ClaudeBacking {
         }
         // 59: the instruments the plan picked (ids only), checked against the catalog.
         let instruments = plan.instruments.map { applyInstruments($0, to: &result, repairs: &repairs) } ?? []
+        // 64: the beats placed here play on the kit the drums end up with (the plan's may replace one).
+        if RecordedKits.enabled {
+            let earlier = Set(project.patterns.map(\.id))
+            RecordedKits.fit(&result, patterns: Set(result.patterns.filter { !earlier.contains($0.id) && $0.template != nil }.map(\.id)))
+        }
         // 61: an instrument the library plays with a stand-in says so ("No bansuri in the library — …").
         for note in InstrumentRequest.standInNotes(in: brief.style + " " + brief.mood, project: result) where !repairs.contains(note) {
             repairs.append(note)

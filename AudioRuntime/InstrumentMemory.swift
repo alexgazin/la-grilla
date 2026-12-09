@@ -37,6 +37,11 @@ import UIKit
     func reportUnreadable(packID: String)
 }
 
+/// 64 · Whether a background warm-up (`Session.warmInstruments`) has tried every bank it asked for.
+@MainActor final class InstrumentWarmUp {
+    var done = false
+}
+
 // MARK: The bank cache
 
 /// The decoded instrument banks of this process, by catalog id: an LRU within the device budget.
@@ -502,6 +507,35 @@ enum InstrumentNames {
             for bank in loaded where !samples.studioSounds.contains(bank.id) { samples.insertStudio(bank) }
             self.audio.audition(candidate, range: range, loop: loop, samples: samples)
             self.syncMIDI()
+        }
+    }
+
+    /// 64 · Decodes the catalog banks a generated draft names (its recorded kit first) before its
+    /// preview starts, so the first bar already plays them, not the built-in kit and synth. Waits at
+    /// most `seconds`; what is not ready by then swaps in at the next bar (`loadPreviewInstruments`).
+    func warmPreviewInstruments(for candidate: Project, seconds: Double = 2.5) async {
+        let drums = candidate.tracks.filter { track in track.role == .drums }.compactMap(\.studioSound)
+        let ids = drums + candidate.tracks.filter { track in track.role != .drums }.compactMap(\.studioSound)
+        await warmInstruments(ids, seconds: seconds)
+    }
+
+    /// 64 · Decodes these catalog banks in the background (the recorded kits the new-project cards
+    /// play), so a held card starts on them; returns once every one was tried (a bank that cannot
+    /// open does not hold the preview up) or after `seconds`.
+    func warmInstruments(_ ids: [String], seconds: Double) async {
+        var wanted: [String] = []
+        for id in ids where InstrumentCatalog.entry(id) != nil && !wanted.contains(id) && InstrumentBankCache.shared.bank(id) == nil { wanted.append(id) }
+        guard !wanted.isEmpty else { return }
+        let pending = wanted, availability = InstrumentLibrary.shared.availability
+        let warm = InstrumentWarmUp()
+        // The decode goes on when this returns or is cancelled: the bank then waits in the cache.
+        Task { @MainActor in
+            for id in pending { _ = try? await InstrumentLoader.shared.load(id, availability: availability) }
+            warm.done = true
+        }
+        let deadline = Date().addingTimeInterval(seconds)
+        while !Task.isCancelled, !warm.done, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 40_000_000)
         }
     }
 

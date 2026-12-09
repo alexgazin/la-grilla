@@ -262,6 +262,8 @@ struct AssistantView:View {
                           apply:{apply(proposal)},
                           discard:{resetReview()})
         }
+        // 64: the proposal's recorded kit decodes before Listen, so its first bar plays it.
+        .task(id:Set(candidate.tracks.compactMap(\.studioSound))){await session.warmPreviewInstruments(for:candidate)}
     }
     /// U19: the same request answered another way, as careful or as bold as the slider says.
     private func anotherWay(_ current:AssistantProposal,source:Project){

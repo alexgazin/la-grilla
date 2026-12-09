@@ -14,9 +14,12 @@ public enum HoldPreview {
         }
     }
 
-    /// A new-project template in the chosen key and tempo.
+    /// A new-project template in the chosen key and tempo. 64: its beat plays the studio kit the
+    /// new song will have (`SoundDefaults` gives a song with drums and no genre `RecordedKits.standard`).
     public static func template(_ template: ProjectTemplate, bpm: Double, root: Int, minor: Bool) throws -> Project {
-        try ProjectTemplates.make(name: "Preview", bpm: bpm, root: root, minor: minor, bars: bars, template: template)
+        var project = try ProjectTemplates.make(name: "Preview", bpm: bpm, root: root, minor: minor, bars: bars, template: template)
+        if RecordedKits.enabled, RecordedKits.hasDrums(project) { RecordedKits.apply(RecordedKits.standard, to: &project) }
+        return project
     }
 
     /// A sketch in `style`: drums, chords, bass and a melody, composed locally.

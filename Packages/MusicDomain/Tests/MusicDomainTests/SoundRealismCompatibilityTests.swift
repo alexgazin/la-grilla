@@ -468,8 +468,8 @@ struct SoundRealismContractTests {
         SoundDefaults(studioMix: true, feel: .natural).apply(to: &fresh, genre: nil)
         #expect(fresh.feel == .natural && fresh.studioMix != nil && fresh.masterFX?.limiter == true)
         var plain = Project.demo()
-        SoundDefaults(studioMix: false, feel: FeelLevel.none).apply(to: &plain, genre: nil)
-        #expect(plain.isClassicSound && plain.masterFX == nil, "On the grid and no studio leave a new song classic")
+        SoundDefaults(studioMix: false, feel: FeelLevel.none, instruments: false).apply(to: &plain, genre: nil)
+        #expect(plain.isClassicSound && plain.masterFX == nil, "On the grid, no studio and no recorded instruments leave a new song classic")
         let suite = "grilla.sound-defaults.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }

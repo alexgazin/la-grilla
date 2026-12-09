@@ -59,10 +59,14 @@ public enum BackingEditor {
     /// drum track with no kit of its own (no pad samples or edits, no recorded kit) takes the beat's
     /// recorded kit from the catalog (`BeatPreset.recordedKit`: cajón for acoustic, brushes for
     /// jazz…), as the beat machine does; `recordedKit` is off under UI tests (`Build59Launch`).
+    /// 64: `wish` is what the request asked for (`RecordedKits.backingWish`): its kit instead of the
+    /// beat's, or a drum machine (no recorded kit). The new beat is fitted to the pads of the kit the
+    /// track plays, also one the musician chose (a clap to the snare, an open hat to the cajón's
+    /// tambourine).
     public static func placeRhythm(_ preset: BeatPreset, at span: BarSpan, in project: inout Project,
-                                   recordedKit: Bool = Build59Launch.current.genreInstruments) throws {
+                                   recordedKit: Bool = Build59Launch.current.genreInstruments, wish: RecordedKits.Wish? = nil) throws {
         guard project.tracks[1].locked != true else { throw BackingError.drumsLocked }
-        let draft = BeatDraft(preset)
+        let draft = BeatDraft(preset, recordedKits: false)
         let (start, length) = try span.ticks(in: project)
         let loop = min(draft.length, length)
         var pattern = Pattern(length: loop)
@@ -72,9 +76,14 @@ public enum BackingEditor {
         if span.bars == nil || span.bars?.count == (project.sections.first { $0.id == span.sectionID }?.length ?? 0) / barTicks {
             try update([span.sectionID], in: &project) { $0.rhythm = preset.id }
         }
-        let drums = project.tracks[1]
-        if recordedKit, let kit = preset.recordedKit, drums.studioSound == nil, (drums.padSamples ?? [:]).isEmpty, (drums.padEdits ?? [:]).isEmpty {
-            try project.setKit(kit)
+        if recordedKit {
+            let kit: String?
+            switch wish {
+            case .kit(let id)?: kit = id
+            case .machine?: kit = nil
+            case nil: kit = preset.recordedKit
+            }
+            RecordedKits.apply(kit, to: &project, fitting: [pattern.id])
         }
         project.removeUnusedPatterns()
         try project.validate()

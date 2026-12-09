@@ -161,6 +161,8 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
         // kit (offline rules, `InstrumentCatalog.defaults(for:)`). Off under UI tests unless
         // `--sound-defaults=59` (the caller clears `instruments`).
         if instruments, let genre { applyGenreInstruments(genre, to: &project) }
+        // 64: a song that starts with a beat but no genre (the starter template) plays the studio kit.
+        else if instruments { applyStandardKit(to: &project) }
         // With the studio setting on: the studio piano (or steel guitar for a strummed song) on
         // the chord track, when the kernel can play layered recordings; v1 stays the fallback.
         if studioMix { applyStudioSounds(to: &project) }
@@ -187,9 +189,17 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
         }
         if let id = picks.lead, let index = lead { try? project.setInstrument(id, track: index) }
         if let id = picks.kit, let drums = project.tracks.first(where: { $0.role == .drums }), drums.studioSound == nil,
-           (drums.padEdits ?? [:]).isEmpty {
-            try? project.setKit(id)
+           (drums.padEdits ?? [:]).isEmpty, (try? project.setKit(id)) != nil {
+            // 64: the song's beats play on the pads the kit has.
+            RecordedKits.fit(&project)
         }
+    }
+
+    /// 64 · The studio acoustic kit (`RecordedKits.standard`) for a new song with drums and no genre,
+    /// when its drum track has no sound of its own.
+    func applyStandardKit(to project: inout Project) {
+        guard StudioSoundPCM.kernelSupportsLGS2, RecordedKits.hasDrums(project) else { return }
+        RecordedKits.apply(RecordedKits.standard, to: &project)
     }
 }
 

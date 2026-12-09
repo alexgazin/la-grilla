@@ -187,7 +187,9 @@ struct InstrumentClaudeTests {
             #expect(off == song58, "Off (and under UI tests) a new song is exactly the 58 one")
             var noGenre = try Self.song()
             SoundDefaults(instruments: true).apply(to: &noGenre, genre: nil)
-            #expect(noGenre.tracks.dropFirst().allSatisfy { $0.studioSound == nil })
+            // 64: a song with a beat and no genre plays the studio kit; the other tracks keep theirs.
+            #expect(noGenre.tracks[1].studioSound == (StudioSoundPCM.kernelSupportsLGS2 ? "kit-studio" : nil))
+            #expect(noGenre.tracks.dropFirst(2).allSatisfy { $0.studioSound == nil })
             var electronic = try Self.song()
             SoundDefaults(studioMix: false, instruments: true).apply(to: &electronic, genre: .techno)
             #expect(electronic.tracks.allSatisfy { $0.studioSound == nil }, "Electronic styles keep their machines")

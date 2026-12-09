@@ -59,7 +59,10 @@ struct WholeSongTests {
                 #expect(draft.project.sections.allSatisfy { $0.backing?.players != nil }, "Whole song turns the session players on")
                 #expect(draft.lyricParts.count == 6 && LyricsDraftTask.parts(draft).count == 4, "Choruses written once are sung in every chorus")
                 let guide = try #require(draft.guideIndex)
-                #expect(draft.project.tracks[guide].instrumentSample != nil && draft.sounds.count == 1, "The guide plays the choir pad")
+                let pad = try #require(draft.project.tracks[guide].instrumentSample)
+                #expect(draft.sounds.filter { $0.asset == pad }.count == 1, "The guide plays the choir pad")
+                // 64: the other sounds are the drum machine's pads an electronic beat plays.
+                #expect(draft.sounds.filter { $0.asset != pad }.map(\.asset) == WholeSongRules.drumSounds(draft).map(\.asset))
                 let notes = Compiler.notes(draft.project).filter { $0.track == guide }
                 #expect(notes.count > 40 && notes.allSatisfy { draft.vocalRange.contains($0.pitch) })
                 #expect(draft.project.studioMix != nil && draft.project.masterFX?.limiter == true)

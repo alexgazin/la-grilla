@@ -548,7 +548,10 @@ public enum InstrumentCatalog {
 
     /// The designer's genre table for new songs (offline rules): recorded instruments where the
     /// genre is played by a band, nil where it keeps today's sound (electronic styles keep their
-    /// synthesized machines and basses; chords keep the 58 studio piano or steel guitar).
+    /// synthesized machines and basses; chords keep the 58 studio piano or steel guitar). 64: its
+    /// kits are every generator's (`RecordedKits.kit(for:)`): synthwave plays the big rock kit, and
+    /// afro and reggaeton hand percussion, whose shakers, claps and woodblock are the pads their
+    /// beats write.
     static let genreTable: [BeatPreset.Genre: GenreInstruments] = [
         .boomBap: GenreInstruments(chords: "rhodes", bass: "upright-pizz", kit: "kit-lofi"),
         .westCoast: GenreInstruments(chords: "rhodes", bass: "bass-finger"),
@@ -560,7 +563,9 @@ public enum InstrumentCatalog {
         .jazz: GenreInstruments(bass: "upright-pizz", lead: "sax-tenor", kit: "kit-brushes"),
         .world: GenreInstruments(lead: "concert-flute", kit: "kit-hand-percussion"),
         .acoustic: GenreInstruments(bass: "upright-pizz", kit: "kit-cajon"),
-        .afro: GenreInstruments(lead: "kalimba", kit: "kit-african"),
+        .afro: GenreInstruments(lead: "kalimba", kit: "kit-hand-percussion"),
+        .reggaeton: GenreInstruments(kit: "kit-hand-percussion"),
+        .synthwave: GenreInstruments(kit: "kit-rock"),
     ]
 
     /// Family words in English and Russian for search and typed edits.

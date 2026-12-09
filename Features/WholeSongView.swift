@@ -709,6 +709,8 @@ private struct WholeSongPreviewView: View {
                 quietActions(run)
                 AIUndoNote(text: WS.shown(WS.t("The song opens as a new project. The current one is saved.")))
             }
+            // 64: the song's recorded kit and instruments decode before Listen, so it starts on them.
+            .task(id: Set(draft.project.tracks.compactMap(\.studioSound))) { await session.warmPreviewInstruments(for: draft.project) }
         }
     }
 
@@ -826,6 +828,7 @@ private struct WholeSongGuideVoice: View {
 /// The candidate as Apply writes it. Listen holds the song with the sounds Apply stages (the guide's
 /// choir pad, `draft.sounds`) in the audition library, so the guide plays the sound it will have.
 enum WholeSongPreviewSong {
+    /// 64 · `draft.sounds` also holds the drum machine's pads an electronic beat plays.
     @MainActor static func hold(_ draft: WholeSongDraft, range: Range<Int>, session: Session) -> Bool {
         if !draft.sounds.isEmpty, let samples = try? session.paletteLibrary(draft.sounds.map { (pad: -1, asset: $0.asset, data: $0.data) }) {
             return session.holdPreview(draft.project, range: range, samples: samples)
