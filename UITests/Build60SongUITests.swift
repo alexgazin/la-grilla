@@ -53,8 +53,15 @@ final class Build60SongUITests: XCTestCase {
         XCTAssertTrue(any(app, "song.steps").waitForExistence(timeout: 10), "The steps replace the request")
     }
 
+    /// The steps give way to the result the moment the song is built, so a row can leave between
+    /// two reads. A query count is 0 for a row that is gone; reading `.value` would fail the test.
     @MainActor private func done(_ app: XCUIApplication, _ rows: [Int], timeout: TimeInterval = 30) -> Bool {
-        eventually(timeout) { rows.allSatisfy { any(app, "song.step.\($0)").value as? String == "done" } || app.buttons["song.sing"].exists }
+        eventually(timeout) {
+            app.buttons["song.sing"].exists || rows.allSatisfy { row in
+                app.descendants(matching: .any)
+                    .matching(NSPredicate(format: "identifier == %@ AND value == %@", "song.step.\(row)", "done")).count > 0
+            }
+        }
     }
 
     @MainActor private func shoot(_ name: String) {
@@ -132,8 +139,7 @@ final class Build60SongUITests: XCTestCase {
         XCTAssertTrue(offline.waitForExistence(timeout: 20), "Finish on this iPhone is offered under the failed step")
         XCTAssertTrue(app.buttons["song.step.2.retry"].label.contains("$"))
         offline.tap()
-        let row = any(app, "song.step.2")
-        XCTAssertTrue(eventually(20) { row.value as? String == "done" || app.buttons["song.sing"].exists })
+        XCTAssertTrue(done(app, [2], timeout: 20))
         XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 20))
         let cost = any(app, "song.cost")
         reveal(cost, in: app)
