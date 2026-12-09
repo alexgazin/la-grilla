@@ -197,10 +197,12 @@ struct RecordedKitsTests {
         var song = empty
         try BackingEditor.placeRhythm(lofi, at: part, in: &song, recordedKit: true)
         #expect(song.tracks[1].studioSound == "kit-lofi", "Lo-fi was the built-in kit before")
-        #expect(!Self.playedPads(song).isEmpty && Self.playedPads(song).isSubset(of: try Self.kitPads("kit-lofi")))
+        let lofiPads = try Self.kitPads("kit-lofi")
+        #expect(!Self.playedPads(song).isEmpty && Self.playedPads(song).isSubset(of: lofiPads))
         var asked = empty
         try BackingEditor.placeRhythm(pop, at: part, in: &asked, recordedKit: true, wish: .kit("kit-cajon"))
-        #expect(asked.tracks[1].studioSound == "kit-cajon" && Self.playedPads(asked).isSubset(of: try Self.kitPads("kit-cajon")))
+        let cajonPads = try Self.kitPads("kit-cajon")
+        #expect(asked.tracks[1].studioSound == "kit-cajon" && Self.playedPads(asked).isSubset(of: cajonPads))
         var machine = empty
         try BackingEditor.placeRhythm(pop, at: part, in: &machine, recordedKit: true, wish: .machine(nil))
         #expect(machine.tracks[1].studioSound == nil && Self.playedPads(machine).contains(4), "A drum machine: the beat as written")
@@ -217,7 +219,7 @@ struct RecordedKitsTests {
         try BackingEditor.placeRhythm(pop, at: .init(sectionID: two.sections[0].id), in: &two, recordedKit: true, wish: .machine(nil))
         #expect(Self.playedPads(two).contains(4))
         try BackingEditor.placeRhythm(lofi, at: .init(sectionID: two.sections[1].id), in: &two, recordedKit: true)
-        #expect(two.tracks[1].studioSound == "kit-lofi" && Self.playedPads(two).isSubset(of: try Self.kitPads("kit-lofi")))
+        #expect(two.tracks[1].studioSound == "kit-lofi" && Self.playedPads(two).isSubset(of: lofiPads))
     }
 
     @Test func theBackingComposerPlaysTheKitTheRequestNames() throws {
@@ -225,7 +227,8 @@ struct RecordedKitsTests {
         let project = try Self.bareSong()
         let acoustic = try ClaudeBacking.candidate(plan, brief: BackingBrief(style: "acoustic", form: .keep), project: project)
         #expect(acoustic.project.tracks[1].studioSound == "kit-cajon")
-        #expect(!Self.playedPads(acoustic.project).isEmpty && Self.playedPads(acoustic.project).isSubset(of: try Self.kitPads("kit-cajon")))
+        let cajonPads = try Self.kitPads("kit-cajon")
+        #expect(!Self.playedPads(acoustic.project).isEmpty && Self.playedPads(acoustic.project).isSubset(of: cajonPads))
         let plain = try ClaudeBacking.candidate(plan, brief: BackingBrief(form: .keep), project: project)
         #expect(plain.project.tracks[1].studioSound == "kit-studio" && !Self.playedPads(plain.project).contains(4), "The beat's own kit")
         let electronic = try ClaudeBacking.candidate(plan, brief: BackingBrief(style: "808 pop", form: .keep), project: project)
@@ -240,7 +243,8 @@ struct RecordedKitsTests {
         hipHop.tempo = 88
         let lofi = try PreparedTrackDraft.make(brief: hipHop, name: "Lo-fi", factoryDirectory: nil, sourcePrompt: "lo-fi hip-hop beat")
         #expect(try Self.drumTrack(lofi.project).studioSound == "kit-lofi" && lofi.assets.isEmpty)
-        #expect(!Self.playedPads(lofi.project).isEmpty && Self.playedPads(lofi.project).isSubset(of: try Self.kitPads("kit-lofi")))
+        let lofiPads = try Self.kitPads("kit-lofi")
+        #expect(!Self.playedPads(lofi.project).isEmpty && Self.playedPads(lofi.project).isSubset(of: lofiPads))
         let acoustic = try PreparedTrackDraft.make(brief: TrackBrief(), name: "Acoustic", factoryDirectory: nil, sourcePrompt: "acoustic groove")
         #expect(try Self.drumTrack(acoustic.project).studioSound == "kit-cajon")
         #expect(Self.playedPads(acoustic.project).isSubset(of: try Self.kitPads("kit-cajon")))
@@ -279,8 +283,10 @@ struct RecordedKitsTests {
             try SketchComposer.compose(source, plan: SketchPlan(style: style, bpm: 100, root: 0, minor: true, bars: 4, seed: 42), scope: source.sections[0].id)
         }
         let hipHop = try sketch(.hipHop), jazz = try sketch(.jazz), house = try sketch(.house)
-        #expect(hipHop.tracks[1].studioSound == "kit-lofi" && Self.playedPads(hipHop).isSubset(of: try Self.kitPads("kit-lofi")))
-        #expect(jazz.tracks[1].studioSound == "kit-brushes" && Self.playedPads(jazz).isSubset(of: try Self.kitPads("kit-brushes")))
+        let lofiPads = try Self.kitPads("kit-lofi")
+        #expect(hipHop.tracks[1].studioSound == "kit-lofi" && Self.playedPads(hipHop).isSubset(of: lofiPads))
+        let brushesPads = try Self.kitPads("kit-brushes")
+        #expect(jazz.tracks[1].studioSound == "kit-brushes" && Self.playedPads(jazz).isSubset(of: brushesPads))
         #expect(house.tracks[1].studioSound == nil, "House keeps its machine")
     }
 
