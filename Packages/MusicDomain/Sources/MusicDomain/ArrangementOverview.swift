@@ -36,9 +36,11 @@ public struct ArrangementOverview: Equatable, Sendable {
     public let tracks: [TrackSummary]
     public let bars: Int
 
+    /// The score of the draft the brief makes (`PreparedTrackDraft.arrangedProject`): the same
+    /// tracks and notes the builder's Listen plays and Create saves.
     public static func make(brief: TrackBrief) throws -> Self {
         try Task.checkCancellation()
-        let score = try brief.makeProject(name: "Preview")
+        let score = try PreparedTrackDraft.arrangedProject(brief: brief, name: "Preview")
         return try summarize(score)
     }
 

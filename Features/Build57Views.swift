@@ -398,7 +398,7 @@ struct RestyleView: View {
                     }
                     // 58-LG §3а: a new style replaces every part, so it slides to confirm.
                     AIResultPanel(session: session, request: request, offline: { if let genre { preview(genre) } }, apply: { variant in apply(variant) },
-                                  applyTitle: "Apply to the song", slideToApply: true)
+                                  applyTitle: "Apply to the song", listen: { variant in listen(variant) }, slideToApply: true)
                     AIUndoNote()
                 }.padding(StudioMetrics.standard)
             }
@@ -428,6 +428,13 @@ struct RestyleView: View {
     private func apply(_ variant: AIVariant) -> Bool {
         guard let candidate = variant.candidate, let preview = request.preview else { return false }
         return session.applyAI(candidate, base: preview.baseRevision, toast: NSLocalizedString("New style applied", comment: "Restyle"))
+    }
+
+    /// A new style changes every part, so Listen plays the whole song Apply writes, not only the
+    /// selected part (whose new beat said little about the others).
+    private func listen(_ variant: AIVariant) {
+        guard let candidate = variant.candidate, let first = candidate.sections.first else { return }
+        session.previewAssistant(candidate, wholeSong: true, sectionID: first.id)
     }
 
     private var brief: BackingBrief {

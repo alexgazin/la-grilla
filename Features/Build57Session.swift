@@ -20,6 +20,23 @@ extension Session {
         return true
     }
 
+    /// Commits a previewed mix candidate (the Assistant's mix words) while the song is still the
+    /// revision it was made from: through the mixer path when every action is a mix action, else as
+    /// one Undo (`applyAI`). It is the song Listen played; nothing is worked out again.
+    func applyMixCandidate(_ candidate: Project, actions: [SongAction], base: Int, toast: String) -> Bool {
+        guard actions.allSatisfy(\.isMix) else { return applyAI(candidate, base: base, toast: toast) }
+        endHarmonyPreview()
+        guard project.revision == base, candidate.id == project.id else {
+            message = NSLocalizedString("The song changed while this was being prepared. Ask again.", comment: "AI apply")
+            return false
+        }
+        // Nothing changes (e.g. the limiter is already on): no Undo step, no toast.
+        guard candidate != project else { return true }
+        mixerImmediate { $0 = candidate }
+        if message == nil { showToast(toast) }
+        return true
+    }
+
     /// Applies actions (re-checked against the song as it is now) as one Undo; mix-only
     /// actions go through the mixer path. Returns the actions that were skipped.
     @discardableResult

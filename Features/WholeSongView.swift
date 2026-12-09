@@ -726,7 +726,7 @@ private struct WholeSongPreviewView: View {
     private func listen(_ draft: WholeSongDraft) -> some View {
         Button {
             if model.listening { session.endHarmonyPreview(); model.setListening(false) }
-            else { model.setListening(session.holdPreview(WholeSongPreviewSong.playable(draft), range: 0..<draft.project.length)) }
+            else { model.setListening(WholeSongPreviewSong.hold(draft, range: 0..<draft.project.length, session: session)) }
         } label: {
             Label(model.listening ? WS.t("Stop") : WS.t("Listen"), systemImage: model.listening ? "stop.fill" : "play.fill")
         }
@@ -823,9 +823,17 @@ private struct WholeSongGuideVoice: View {
     }
 }
 
-/// The candidate as it can play before it is applied: the guide's choir pad is not staged yet, so
-/// the guide plays the built-in melody voice.
+/// The candidate as Apply writes it. Listen holds the song with the sounds Apply stages (the guide's
+/// choir pad, `draft.sounds`) in the audition library, so the guide plays the sound it will have.
 enum WholeSongPreviewSong {
+    @MainActor static func hold(_ draft: WholeSongDraft, range: Range<Int>, session: Session) -> Bool {
+        if !draft.sounds.isEmpty, let samples = try? session.paletteLibrary(draft.sounds.map { (pad: -1, asset: $0.asset, data: $0.data) }) {
+            return session.holdPreview(draft.project, range: range, samples: samples)
+        }
+        return session.holdPreview(playable(draft), range: range)
+    }
+
+    /// Without its staged sound the guide plays the built-in melody voice.
     static func playable(_ draft: WholeSongDraft) -> Project {
         var song = draft.project
         if let index = draft.guideIndex { song.tracks[index].instrumentSample = nil }
@@ -845,7 +853,7 @@ private struct WholeSongFormBand: View {
             HStack(spacing: 6) {
                 ForEach(Array(draft.project.sections.enumerated()), id: \.element.id) { index, section in
                     Button {
-                        model.setListening(session.holdPreview(WholeSongPreviewSong.playable(draft), range: section.start..<draft.project.length))
+                        model.setListening(WholeSongPreviewSong.hold(draft, range: section.start..<draft.project.length, session: session))
                     } label: {
                         Text(verbatim: section.name).font(.caption.weight(.semibold)).foregroundStyle(Color.ink)
                             .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)

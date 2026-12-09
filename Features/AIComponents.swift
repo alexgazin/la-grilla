@@ -97,7 +97,9 @@ enum AICost {
     }
     func cancel() { task?.cancel(); phase = .idle }
     func reset() { task?.cancel(); preview = nil; phase = .idle; selected = 0; variation = 0 }
-    func show(_ model: AIPreviewModel) { preview = model; selected = 0; phase = .ready }
+    /// Shows a preview made on this iPhone. A request still running is cancelled, so its answer
+    /// cannot replace this preview after the musician has listened to it (Apply writes what's shown).
+    func show(_ model: AIPreviewModel) { task?.cancel(); preview = model; selected = 0; phase = .ready }
 }
 
 // MARK: - The request block

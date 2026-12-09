@@ -123,6 +123,8 @@ struct AssistantClaudeHeader: View {
         request.start { [weak self] in
             let input = BarEditTask.Input(project: project, bars: scope, text: text, language: language, style: style, variation: ask.variation)
             let outcome = try await ClaudeRunner.run(BarEditTask.self, input: input, settings: ClaudeSettings.load())
+            // A request replaced by "Try again" must not leave its actions behind the newer preview.
+            try Task.checkCancellation()
             self?.answeredByClaude = outcome.source != .offline
             let output = outcome.result.output
             self?.editActions = output.actions
@@ -171,6 +173,7 @@ struct AssistantClaudeHeader: View {
             var words = input
             words.variation = ask.variation
             let outcome = try await AssistantClaude.mixOutcome(words, local: local && ask.variation == 0)
+            try Task.checkCancellation()
             self?.mixActions = outcome.result.output.actions
             self?.answeredByClaude = outcome.source != .offline
             return AssistantClaude.preview(outcome.result.output.project, rows: outcome.result.output.rows, explanation: outcome.result.explanation,

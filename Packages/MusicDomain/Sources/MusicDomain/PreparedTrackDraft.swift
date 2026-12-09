@@ -11,13 +11,7 @@ public struct PreparedTrackDraft: Sendable {
 
     public static func make(brief: TrackBrief, name: String, factoryDirectory: URL?, sourcePrompt: String = "") throws -> Self {
         try Task.checkCancellation()
-        var project = try brief.makeProject(name: name, sourcePrompt: sourcePrompt)
-        // 61: the catalog instruments the description named, on the tracks that suit them
-        // (`Project.setInstrument` / `setKit`: the domain names them, the app loads their banks).
-        if let wanted = brief.instruments {
-            var notes: [String] = []
-            _ = ClaudeBacking.applyInstruments(wanted, to: &project, repairs: &notes)
-        }
+        var project = try arrangedProject(brief: brief, name: name, sourcePrompt: sourcePrompt)
         let assignments = brief.songForm.map { ExpressiveArrangement.instruments(form: $0, project: project) } ?? [:]
         let composedEnding = (brief.songForm?.arrangement ?? .groove) != .groove
         if composedEnding {
@@ -42,6 +36,21 @@ public struct PreparedTrackDraft: Sendable {
         try Task.checkCancellation()
         try project.validate()
         return Self(project: project, assets: files, samples: library, loops: !composedEnding)
+    }
+
+    /// The notes and instruments of the draft a brief makes, before its sample banks load: the
+    /// generator's score with the catalog instruments the description named. The builder's score
+    /// picture (`ArrangementOverview.make(brief:)`) draws this project, so it shows what Listen
+    /// plays and Create saves, the melody line added for a named instrument included.
+    public static func arrangedProject(brief: TrackBrief, name: String, sourcePrompt: String = "") throws -> Project {
+        var project = try brief.makeProject(name: name, sourcePrompt: sourcePrompt)
+        // 61: the catalog instruments the description named, on the tracks that suit them
+        // (`Project.setInstrument` / `setKit`: the domain names them, the app loads their banks).
+        if let wanted = brief.instruments {
+            var notes: [String] = []
+            _ = ClaudeBacking.applyInstruments(wanted, to: &project, repairs: &notes)
+        }
+        return project
     }
 }
 

@@ -32,7 +32,8 @@ struct LyricsFormView: View {
                                   claudeTitle: "Form and chords with Claude", claudeProfile: LyricsFormTask.profile,
                                   claudeNote: "Claude reads the lyrics only after you allow it.", disabled: !hasLyrics, hidesMakeWithPreview: true,
                                   make: { makeOffline() }, claude: { askClaude() })
-                    AIResultPanel(session: session, request: request, offline: { makeOffline() }, apply: { variant in apply(variant) })
+                    AIResultPanel(session: session, request: request, offline: { makeOffline() }, apply: { variant in apply(variant) },
+                                  listen: { variant in listen(variant) })
                     AIUndoNote()
                 }.padding(StudioMetrics.standard)
             }
@@ -96,6 +97,13 @@ struct LyricsFormView: View {
         }
         return AIPreviewModel(title: NSLocalizedString("Song form from lyrics", comment: "Lyrics form"), explanation: result.explanation, costLine: cost, repairs: result.repairs,
                               variants: [AIVariant(label: "A", candidate: result.output.project, rows: rows)], baseRevision: base)
+    }
+
+    /// The form (words, and chords where parts had none) covers every part, so Listen plays the whole
+    /// song Apply writes, not one part of it.
+    private func listen(_ variant: AIVariant) {
+        guard let candidate = variant.candidate, let first = candidate.sections.first else { return }
+        session.previewAssistant(candidate, wholeSong: true, sectionID: first.id)
     }
 
     private func apply(_ variant: AIVariant) -> Bool {
