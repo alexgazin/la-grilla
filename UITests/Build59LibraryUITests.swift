@@ -49,10 +49,13 @@ final class Build59LibraryUITests: XCTestCase {
         let card = app.buttons[role == "drums" ? "sound.kit" : "sound.banks"]
         XCTAssertTrue(card.waitForExistence(timeout: 10))
         // 64: once a recorded instrument plays the track, the sheet shows more above the card and the
-        // card can sit under the floating bar at the screen edge (a sliver counts as hittable, a tap
-        // there misses it): scroll until the whole card is above the bar.
+        // card sits under the floating bar at the screen edge (a sliver counts as hittable, a tap
+        // there misses it). A swipe through the middle starts on a palette card that answers a press
+        // and does not scroll, so drag at the side margin until the card is clear above the bar.
+        var band = app.sheetBand()
         let bar = app.buttons["sound.apply"]
-        for _ in 0..<6 where bar.exists && card.frame.maxY > bar.frame.minY { app.swipeUp() }
+        if bar.exists, bar.frame.minY > band.lowerBound + 120 { band = band.lowerBound...min(band.upperBound, bar.frame.minY - 4) }
+        XCTAssertTrue(app.reach(card, in: band), "The instrument card can be brought above the floating bar")
         card.tap()
         XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10), "The browser is pushed with its search")
         return sound
