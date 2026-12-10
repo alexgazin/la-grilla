@@ -1,6 +1,7 @@
 import SwiftUI
 import MusicDomain
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 // Luz: light on graphite. Matte content, glass chrome, instruments that light up
 // in their track colour. Rules: docs/DESIGN_SYSTEM_RU.md.
@@ -294,10 +295,11 @@ struct StudioSegments<Value: Equatable>: View {
     var surface: Surface = .content
     @Namespace private var puck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
     /// True during a hold and just after, so the release does not also select.
     @State private var holding = false
-    /// 58-LG §3а: a finger sliding along the segments; nil until its first move picks an axis.
-    @State private var sliding: Bool?
+    /// 58-LG §3а: a finger sliding along the segments (sideways; up or down is the scroll view's, see `SegmentSlide`).
+    @State private var sliding = false
     /// True during a slide and just after, so the release does not also tap a segment.
     @State private var slid = false
     @State private var stretch = LuzStretch.rest
@@ -314,7 +316,12 @@ struct StudioSegments<Value: Equatable>: View {
         .padding(StudioMetrics.micro)
         .modifier(SegmentPlate(surface: surface))
         .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width in trackWidth = width }
-        .simultaneousGesture(slide)
+        // 65: a UIKit pan that begins only sideways, instead of a SwiftUI drag that held every swipe (A: a flick
+        // up over Claude | Commands never scrolled the Claude screen).
+        .background {
+            SegmentSlide(enabled: isEnabled, changed: { x, velocity in slideChanged(x: x, velocity: velocity) }, ended: { slideEnded() })
+                .accessibilityHidden(true)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
     }
@@ -353,32 +360,155 @@ struct StudioSegments<Value: Equatable>: View {
         return surface == .content ? AnyShapeStyle(Color.muted) : AnyShapeStyle(.secondary)
     }
 
-    private var slide: some Gesture {
-        DragGesture(minimumDistance: 12)
-            .onChanged { value in slideChanged(value) }
-            .onEnded { _ in slideEnded() }
-    }
-
-    private func slideChanged(_ value: DragGesture.Value) {
-        if sliding == nil { sliding = abs(value.translation.width) > abs(value.translation.height) }
-        guard sliding == true, !holding, !options.isEmpty, trackWidth > 0 else { return }
+    /// The finger at `x` (points across the segments) moving at `velocity` (points a second, sideways).
+    private func slideChanged(x: CGFloat, velocity: CGFloat) {
+        guard isEnabled, !holding, !options.isEmpty, trackWidth > 0 else { return }
+        sliding = true
         slid = true
         let segment = trackWidth / CGFloat(options.count)
-        let index = min(options.count - 1, max(0, Int(value.location.x / segment)))
+        let index = min(options.count - 1, max(0, Int(x / segment)))
         if selection != options[index].0 {
             withAnimation(Luz.Motion.glass(Luz.Motion.glassSlide, reduceMotion: reduceMotion)) { selection = options[index].0 }
             Luz.Haptics.selection()
         }
         guard !reduceMotion else { return }
-        withAnimation(Luz.Motion.drag) { stretch = LuzStretch(lag: LuzStretch.lag(velocity: value.velocity.width), size: segment) }
+        withAnimation(Luz.Motion.drag) { stretch = LuzStretch(lag: LuzStretch.lag(velocity: velocity), size: segment) }
     }
 
     private func slideEnded() {
-        let wasSliding = sliding == true
-        sliding = nil
-        guard wasSliding else { return }
+        guard sliding else { return }
+        sliding = false
         withAnimation(Luz.Motion.glass(Luz.Motion.glassSettle, reduceMotion: reduceMotion)) { stretch = .rest }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { slid = false }
+    }
+}
+
+/// 65 · A pan that begins only sideways: a finger that goes up or down first fails it at once, so the scroll
+/// view around takes the swipe. The SwiftUI drag of 58-LG §3а picked its axis only after its first move,
+/// and by then it held the touch: a flick up that started on a picker in a sheet never scrolled the sheet.
+@MainActor final class SidewaysPanGestureRecognizer: UIPanGestureRecognizer {
+    /// Up or down by this much (points) before sideways is no slide.
+    private let verticalSlop: CGFloat = 4
+    private var start: CGPoint?
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if start == nil { start = touches.first?.location(in: nil) }
+        super.touchesBegan(touches, with: event)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        if state == .possible, let start, let point = touches.first?.location(in: nil) {
+            let across = abs(point.x - start.x), down = abs(point.y - start.y)
+            if down > across, down > verticalSlop { state = .failed; return }
+        }
+        super.touchesMoved(touches, with: event)
+    }
+
+    override func reset() {
+        super.reset()
+        start = nil
+    }
+}
+
+/// 65 · The segments' slide-to-select. Like `UndoGestureInstaller`, it puts its recognizer on the window,
+/// outside SwiftUI's gestures, and takes only touches that start on the segments in the screen they are on (not
+/// on a sheet above them). Taps, holds and the segment buttons go on beside it; the scroll view around the
+/// segments (and a back swipe) waits just the few points it takes to see a swipe go up or down.
+private struct SegmentSlide: UIViewRepresentable {
+    let enabled: Bool
+    let changed: @MainActor (_ x: CGFloat, _ velocity: CGFloat) -> Void
+    let ended: @MainActor () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> Marker {
+        let view = Marker()
+        view.isUserInteractionEnabled = false
+        view.coordinator = context.coordinator
+        context.coordinator.marker = view
+        return view
+    }
+    func updateUIView(_ view: Marker, context: Context) {
+        context.coordinator.enabled = enabled
+        context.coordinator.changed = changed
+        context.coordinator.ended = ended
+    }
+    static func dismantleUIView(_ view: Marker, coordinator: Coordinator) { coordinator.detach() }
+
+    /// Covers the segments, so a touch can be placed on them.
+    final class Marker: UIView {
+        weak var coordinator: Coordinator?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let window { coordinator?.attach(to: window) } else { coordinator?.detach() }
+        }
+    }
+
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var enabled = true
+        var changed: @MainActor (CGFloat, CGFloat) -> Void = { _, _ in }
+        var ended: @MainActor () -> Void = {}
+        weak var marker: UIView?
+        private var pan: SidewaysPanGestureRecognizer?
+
+        func attach(to window: UIWindow) {
+            detach()
+            let pan = SidewaysPanGestureRecognizer(target: self, action: #selector(panned(_:)))
+            pan.maximumNumberOfTouches = 1
+            pan.cancelsTouchesInView = false
+            pan.delaysTouchesBegan = false
+            pan.delaysTouchesEnded = false
+            pan.delegate = self
+            window.addGestureRecognizer(pan)
+            self.pan = pan
+        }
+
+        func detach() {
+            if let pan { pan.view?.removeGestureRecognizer(pan) }
+            pan = nil
+        }
+
+        @objc private func panned(_ pan: UIPanGestureRecognizer) {
+            guard let marker else { return }
+            switch pan.state {
+            case .began, .changed: changed(pan.location(in: marker).x, pan.velocity(in: marker).x)
+            case .ended, .cancelled, .failed: ended()
+            default: break
+            }
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard enabled, let marker, marker.window != nil, marker.bounds.contains(touch.location(in: marker)),
+                  let view = touch.view else { return false }
+            // The screen the segments are on: a sheet over them is another controller's view.
+            guard let root = Self.controller(of: marker)?.view else { return true }
+            return view.isDescendant(of: root)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            !carries(other)
+        }
+
+        /// Up or down first: the slide fails and the scroll goes on. Sideways first: the slide wins.
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            carries(other)
+        }
+
+        /// A pan that would move the segments away: the scroll view they sit in, or a back swipe of their
+        /// navigation stack (both on a view that holds them). SwiftUI's own gestures are left out, so a hold runs on.
+        private func carries(_ other: UIGestureRecognizer) -> Bool {
+            guard let marker, let view = other.view, marker.isDescendant(of: view) else { return false }
+            if let scroll = view as? UIScrollView { return other === scroll.panGestureRecognizer }
+            return view === Self.controller(of: marker)?.navigationController?.view
+        }
+
+        private static func controller(of view: UIView) -> UIViewController? {
+            var responder: UIResponder? = view
+            while let next = responder?.next {
+                if let controller = next as? UIViewController { return controller }
+                responder = next
+            }
+            return nil
+        }
     }
 }
 
