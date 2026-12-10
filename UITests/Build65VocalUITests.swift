@@ -47,13 +47,38 @@ final class Build65VocalUITests: XCTestCase {
         keepScreenshot("65-guide-vocal-track")
     }
 
+    /// Whole Song on this iPhone (no network, rules): with the guide vocal on, the guide singer sings the melody on
+    /// "la" and "loo", so the preview's "The guide voice sings the words" is on and can be switched.
+    @MainActor func testWholeSongGuideVocalOffline() {
+        let app = launch(["--claude-stub", "--network-fixture=offline"])
+        app.buttons["Projects"].tap()
+        let card = app.buttons["project.whole-song"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        card.tap()
+        XCTAssertTrue(app.navigationBars["Whole song"].waitForExistence(timeout: 10))
+        let vocal = app.switches["song.vocal"]
+        scroll(to: vocal, in: app)
+        XCTAssertTrue(vocal.exists && vocal.value as? String == "0", "Off by default")
+        vocal.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        XCTAssertTrue(eventually { vocal.value as? String == "1" })
+        let build = app.buttons["song.build"]
+        scroll(to: build, in: app)
+        build.tap()
+        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45), "The song is built on this iPhone")
+        let voice = app.switches["song.guide-voice"]
+        scroll(to: voice, in: app)
+        XCTAssertTrue(voice.exists && voice.isEnabled, "The guide vocal gives the guide syllables to sing")
+        XCTAssertEqual(voice.value as? String, "1", "The guide voice sings")
+        keepScreenshot("65-whole-song-guide-vocal")
+    }
+
     // MARK: Helpers
 
-    @MainActor private func launch() -> XCUIApplication {
+    @MainActor private func launch(_ extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--project-store-id", UUID().uuidString,
-                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
         app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         return app
@@ -62,6 +87,17 @@ final class Build65VocalUITests: XCTestCase {
     /// Form rows are dragged into the sheet's clear band in the left margin (`GlassReach`).
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         XCTAssertTrue(app.reach(element, in: app.sheetBand(), x: 6, attempts: 22), "Could not reach \(element.debugDescription)")
+    }
+
+    /// Whole Song's sheet scrolls in a ScrollView (`Build60SongUITests.reveal`): swipe until the element is clear of
+    /// the floating bar.
+    @MainActor private func scroll(to element: XCUIElement, in app: XCUIApplication) {
+        let scroll = app.scrollViews.firstMatch
+        for _ in 0..<14 {
+            let viewport = scroll.frame.intersection(app.frame), frame = element.frame
+            if element.exists, element.isHittable, frame.minY >= viewport.minY + 8, frame.maxY <= viewport.maxY - 96 { return }
+            if element.exists, frame.height > 0, frame.minY < viewport.minY + 8 { scroll.swipeDown() } else { scroll.swipeUp() }
+        }
     }
 
     @MainActor private func projectID(_ transport: XCUIElement) -> String {
