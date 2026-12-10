@@ -94,4 +94,38 @@ final class Build66iPadUITests: XCTestCase {
         app.buttons["grid.quick.done"].tap()
         XCTAssertTrue(eventually { !bar.exists }, "Done closes quick entry")
     }
+
+    // 3
+    /// The inspector column is not a sheet: it has one close, its own, and the panels inside leave out their sheet's
+    /// Cancel and Done (build 66's sheet buttons, `SheetButtons.swift`). The chord editor and the EQ, both iPads in
+    /// landscape (from 1,000 pt the panels stand in the column).
+    @MainActor func testInspectorColumnHasOneClose() throws {
+        let app = try launch("grid")
+        XCTAssertGreaterThanOrEqual(app.windows.firstMatch.frame.width, 1_000, "landscape gives the inspector column")
+        let chord = firstChord(app)
+        XCTAssertTrue(chord.waitForExistence(timeout: 10))
+        chord.tap()
+        let inspector = any(app, "ipad.inspector")
+        XCTAssertTrue(inspector.waitForExistence(timeout: 10), "the chord editor stands in the column")
+        XCTAssertTrue(any(app, "chord.display-symbol").waitForExistence(timeout: 5))
+        let close = app.buttons["ipad.inspector.close"]
+        XCTAssertTrue(close.isHittable, "with the column's close")
+        XCTAssertFalse(inspector.buttons["Cancel"].exists, "and no sheet Cancel")
+        close.tap()
+        XCTAssertTrue(eventually { !inspector.exists }, "the close closes it")
+
+        app.buttons["Mixer"].firstMatch.tap()
+        let eq = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mixer.eq.'")).firstMatch
+        XCTAssertTrue(eq.waitForExistence(timeout: 10), "the Mixer's EQ")
+        eq.tap()
+        XCTAssertTrue(inspector.waitForExistence(timeout: 10), "the EQ stands in the column")
+        XCTAssertTrue(app.navigationBars["Parametric EQ"].waitForExistence(timeout: 5))
+        XCTAssertTrue(close.isHittable, "with the column's close")
+        XCTAssertFalse(app.sheetCancel("eq").exists, "no Cancel: the column's edits apply as made, Undo takes them back")
+        XCTAssertFalse(app.sheetDone("eq").exists, "no Done")
+        XCTAssertFalse(app.sheetClose("eq").exists, "no second close")
+        shoot("ipad-66-inspector-eq")
+        close.tap()
+        XCTAssertTrue(eventually { !inspector.exists }, "the close closes it")
+    }
 }
