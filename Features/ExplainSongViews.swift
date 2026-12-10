@@ -39,7 +39,7 @@ struct ExplainSongView: View {
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { explainHere() })
         .onAppear { if plan == nil { explainHere() } }
         // The level always applies: Claude's answer was for the other level, so the explanation
         // on this iPhone takes its place (asking Claude again uses the new level).

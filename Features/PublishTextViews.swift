@@ -50,7 +50,7 @@ struct PublishTextView: View {
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { writeHere() })
         .onAppear { if titles.isEmpty { load() } }
         .onDisappear { request.cancel() }
     }

@@ -273,7 +273,7 @@ struct TrackBuilderView: View {
         .interactiveDismissDisabled(saving)
         .sheet(isPresented: Binding(get: { claudeConsent != nil }, set: { shown in if !shown { claudeConsent = nil } })) {
             if let scope = claudeConsent {
-                AIConsentSheet(scope: scope, allow: { claudeConsent = nil; interpret() }, cancel: { declineClaude() })
+                AIConsentSheet(scope: scope, onDevice: true, allow: { claudeConsent = nil; interpret() }, cancel: { declineClaude() })
             }
         }
         .onAppear { claudeReady = ClaudeAccess.ready }

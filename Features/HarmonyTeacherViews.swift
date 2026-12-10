@@ -62,7 +62,7 @@ struct TeacherPanel: View {
             .padding(StudioMetrics.standard)
         }
         .background(Color.ink)
-        .aiConsent(request)
+        .aiConsent(request, offline: { runOffline() })
         .onAppear { checkCost = canUseClaude ? AICost.estimate(TeacherTask.profile) : nil }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
         .onChange(of: level) { _, _ in session.endHarmonyPreview(); listening = nil; lessonID = nil; request.reset(); report = nil }

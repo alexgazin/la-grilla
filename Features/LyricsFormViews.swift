@@ -43,7 +43,7 @@ struct LyricsFormView: View {
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { makeOffline() })
         .onAppear { load() }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }

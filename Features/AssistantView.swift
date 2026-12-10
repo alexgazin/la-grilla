@@ -42,9 +42,16 @@ struct AssistantView:View {
     @AppStorage("assistant.boldness") private var boldness=0.5
     @State private var variationAttempt=0
     @State private var showExamples=false
+    /// 66: the Claude sheet opens at half height (the grid stays in sight, the bars a proposal
+    /// changes outlined on it) and grows while typing and for the long reviews.
+    @State private var detent:PresentationDetent = .medium
+    private static let resultAnchor="assistant.claude-result"
+    /// 66: the example commands this iPhone does for this song and part (worked out once per change, not per keystroke).
+    @State private var quickExamples:[String]=[]
     private var busy:Bool{claude.request.isWorking}
     var body: some View {
         NavigationStack {
+            ScrollViewReader{proxy in
             ScrollView {
                 VStack(alignment:.leading,spacing:18){
                     AssistantClaudeHeader(ready:claude.ready,commandsOnly:mode == .commands)
@@ -69,11 +76,17 @@ struct AssistantView:View {
                 .padding(18)
             }
             .accessibilityIdentifier("assistant.review-scroll")
-            .scrollDismissesKeyboard(.interactively).background(Color.ink).navigationTitle("Claude").navigationBarTitleDisplayMode(.inline)
+            // 66: a request on its way or its preview comes into view.
+            .onChange(of:claude.request.phase){_,phase in reveal(phase,proxy:proxy)}
+            }
+            .scrollDismissesKeyboard(.interactively).background(detent == .large ? Color.ink:Color.clear).navigationTitle("Claude").navigationBarTitleDisplayMode(.inline)
             .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){closeEditor()}}}
             .sheet(isPresented:$showClaudeSetup,onDismiss:{claude.refresh();if claude.ready{claude.needsConnection=false}}){ClaudeSetupSheet{showClaudeSetup=false}}
         }.tint(.mint)
-        .aiConsent(claude.request)
+        .presentationDetents([.medium,.large],selection:$detent)
+        .onChange(of:focused){_,value in if value{grow()}}
+        .onChange(of:proposal==nil && songEditPlan==nil){_,none in if !none{grow()}}
+        .aiConsent(claude.request,offline:offlineEdit)
         .sheet(isPresented:$showExamples){AssistantExamplesView(language:language,wholeSong:{text in showExamples=false;Task{@MainActor in try? await Task.sleep(for:.milliseconds(450));session.openWholeSong(text)}}){text,claudeExample in input=text;if claudeExample{mode = .claude};showExamples=false}}
         .modifier(SheetMessageAlert(session:session))
         .onChange(of:error){_,value in if value != nil{Luz.Haptics.error()}}
@@ -82,10 +95,15 @@ struct AssistantView:View {
         .onChange(of:phase){_,p in if p == .background{claude.request.cancel()}else if p == .active{claude.refresh()}}
         .onDisappear{claude.request.cancel();session.endHarmonyPreview()}
         .onAppear{appear()}
+        .task(id:"\(session.project.revision)|\(session.section.id)"){updateQuickExamples()}
+    }
+    /// 66 · The quick commands offer only what this iPhone does (free, no Claude needed).
+    private func updateQuickExamples(){
+        quickExamples=AssistantQuickCommands.examples(russian:Locale.current.language.languageCode?.identifier=="ru",project:session.project,selectedSectionID:session.section.id)
     }
     private var sectionLine:some View {
         VStack(alignment:.leading,spacing:6){
-            HStack{Text(session.section.name).fontWeight(.medium);Spacer();Text("\(session.section.length/barTicks) bars · \(Int(session.project.bpm)) BPM").font(.caption.monospaced()).foregroundStyle(Color.muted);CapsuleLabel(text:claude.answeredByClaude && claude.request.phase == .ready ? "CLAUDE":"LOCAL",color:.mint)}
+            HStack{Text(session.section.name).fontWeight(.medium);Spacer();Text("\(session.section.length/barTicks) bars · \(Int(session.project.bpm)) BPM").font(.caption.monospaced()).foregroundStyle(Color.muted);CapsuleLabel(text:claude.answeredByClaude && claude.request.phase == .ready ? "CLAUDE":AIStrings.t("ON THIS IPHONE"),color:.mint)}
             Text(LocalizedStringKey(session.audio.playing ? "PLAYING":"STOPPED")).font(.caption.monospaced()).foregroundStyle(Color.muted)
                 .accessibilityValue(LocalizedStringKey(session.harmonyPreview ? "Preview":"Original")).accessibilityIdentifier("assistant.preview-state")
         }
@@ -133,7 +151,8 @@ struct AssistantView:View {
                 .transition(Luz.Transition.rise(reduceMotion))
         }
         AIResultPanel(session:session,request:claude.request,offline:offlineEdit,
-                      apply:{variant in applyClaude(variant)},listen:{variant in listenClaude(variant)},details:instrumentChips)
+                      apply:{variant in applyClaude(variant)},listen:{variant in listenClaude(variant)},details:instrumentChips,scope:claude.bars)
+            .id(Self.resultAnchor)
             .transition(Luz.Transition.rise(reduceMotion))
     }
     /// 59: "Instruments" in the edit's review: a chip per track whose instrument the edit chooses,
@@ -179,6 +198,20 @@ struct AssistantView:View {
                            askClaude:mode == .claude ? {askClaudeInstead()}:nil)
                 .transition(Luz.Transition.rise(reduceMotion))
         }
+    }
+    /// 66: typing and the long reviews take the whole height.
+    private func grow(){
+        guard detent != .large else{return}
+        withAnimation(reduceMotion ? nil:Luz.Motion.snap){detent = .large}
+    }
+    /// 66: a preview that changes the song shows at half height, so the bars outlined on the grid
+    /// say what it changes; the working card and the result card scroll into view either way.
+    private func reveal(_ phase:AIRequest.Phase,proxy:ScrollViewProxy){
+        guard phase == .working || phase == .ready else{return}
+        if phase == .ready,claude.request.preview?.variants.first?.candidate != nil,detent != .medium{
+            withAnimation(reduceMotion ? nil:Luz.Motion.snap){detent = .medium}
+        }
+        withAnimation(reduceMotion ? nil:Luz.Motion.snap){proxy.scrollTo(Self.resultAnchor,anchor:.top)}
     }
     private func appear(){
         claude.refresh()
@@ -244,7 +277,8 @@ struct AssistantView:View {
                 SmallHeading(text:"PROPOSAL")
                 Spacer()
                 // U19: who built this proposal: the rules on this iPhone (Claude answers in its own preview).
-                CapsuleLabel(text:"OFFLINE BUILDER",color:.mint)
+                // 66: said as every result made here is, "On this iPhone".
+                CapsuleLabel(text:AIStrings.t("ON THIS IPHONE"),color:.mint)
                     .accessibilityIdentifier("assistant.engine-badge")
             }
             AssistantWhy(rationale:AssistantRationale.explain(proposal,project:source),
@@ -463,7 +497,7 @@ struct AssistantView:View {
     }
     private var assistantHints:[String]{
         let history=(session.project.editLog ?? [])+recentPrompts
-        let examples=QuerySuggestions.assistantExamples(russian:Locale.current.language.languageCode?.identifier=="ru")
+        let examples=quickExamples
         let matching=QuerySuggestions.top(input,history:history,examples:examples)
         // 65: when nothing matches the words typed, the exact commands are still offered (never the words themselves).
         guard matching.isEmpty else{return matching}

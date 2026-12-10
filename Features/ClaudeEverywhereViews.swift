@@ -79,6 +79,8 @@ struct AssistantClaudeHeader: View {
             Image(systemName: "sparkles").font(.title2).foregroundStyle(Color.mint).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: StudioMetrics.micro) {
                 Text("Claude, your co-author").font(.headline)
+                // 66: who answers, said quietly (Anthropic's Usage Policy): Claude by Anthropic, or only this iPhone.
+                AIOriginMark(origin: commandsOnly ? .onDevice : .claude)
                 Text("Describe a change or a new song in words: “make the chorus sadder”, “compose a lo-fi track”. Exact commands work on this iPhone, free.")
                     .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                 Text(LocalizedStringKey(statusKey)).font(.caption.weight(.semibold)).foregroundStyle(ready && !commandsOnly ? Color.mint : Color.muted)

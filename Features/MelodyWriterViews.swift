@@ -122,7 +122,7 @@ struct MelodyWriterView: View {
             }
         }
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { run(claude: false) })
         .presentationDetents([.medium, .large], selection: $detent)
         .onAppear {
             if selectedBars != nil { target = .bars }

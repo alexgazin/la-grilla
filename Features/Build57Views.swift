@@ -406,7 +406,7 @@ struct RestyleView: View {
             .navigationTitle("Restyle").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.endHarmonyPreview(); session.sheet = nil }.accessibilityIdentifier("restyle.done") } }
         }
-        .aiConsent(request)
+        .aiConsent(request, offline: genre == nil ? nil : { if let genre { preview(genre) } })
         .modifier(SheetMessageAlert(session: session))
         .onDisappear { session.endHarmonyPreview() }
     }
