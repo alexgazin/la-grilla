@@ -83,6 +83,9 @@ public struct PreparedTrackDraft: Sendable {
         if RecordedKits.enabled, RecordedKits.hasDrums(project), case .kit(let id) = RecordedKits.wish(for: brief, prompt: sourcePrompt) {
             RecordedKits.apply(id, to: &project)
         }
+        // 65: the parts lead into each other the style's way (`StyleForms`): a fill into the hook, a
+        // riser out of a house intro.
+        if StyleForms.enabled { StyleForms.addTransitions(&project, words: sourcePrompt + " " + brief.style.title) }
         // 65 · R: the texture of the style the description names (`Texture`): voicings, places in the
         // stereo field, the room, a bed, chorus octaves and the arc; the levels just below take the bed
         // too. A recipe without its words plays its genre's, or its sketch style's (hip-hop: boom bap).

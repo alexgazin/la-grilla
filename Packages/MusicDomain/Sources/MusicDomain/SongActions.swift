@@ -165,6 +165,8 @@ public enum SongActionResolver {
         case "sweep-down": SectionTransition(beats: 4, sweep: .down)
         case "sweep-up": SectionTransition(beats: 4, sweep: .up)
         case "toms": SectionTransition(fill: .toms, beats: 1, crash: true)
+        case "swell": SectionTransition(beats: 4, swell: true)
+        case "pickup": SectionTransition(beats: 1, pickup: true)
         default: nil
         }
     }

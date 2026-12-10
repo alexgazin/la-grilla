@@ -231,9 +231,9 @@ struct GrooveLibraryTests {
         for index in song.sections.indices.dropFirst() { song.sections[index].transition = nil }
         GrooveLibrary.ensureTransitions(in: &song, feel: .boomBap)
         #expect(song.sections[0].transition == SectionTransition(beats: 1, stop: .all))
-        // No drums, no transitions.
+        // No drums, no fills and no crashes: the form's swells and pickups only (`StyleForms`).
         let quiet = try Build65ArrangementTests.compose("ambient piano, no drums").project
-        #expect(quiet.sections.allSatisfy { $0.transition == nil })
+        #expect(quiet.sections.allSatisfy { $0.transition?.fill == nil && $0.transition?.crash != true }, "\(quiet.sections.map { $0.transition?.summary ?? "-" })")
     }
 
     // MARK: Generators

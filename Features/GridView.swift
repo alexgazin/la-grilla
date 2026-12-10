@@ -1070,7 +1070,7 @@ struct GridView: View {
             Image(systemName:transitionSymbol(section.transition)).font(.system(.caption,weight:.bold))
                 .foregroundStyle(section.transition==nil ? Color.muted:Color.mint)
                 .frame(width:30,height:formBandHeight-6).contentShape(Rectangle())
-        }.disabled(editingLocked).accessibilityLabel(Text(section.transition.map{NSLocalizedString($0.summary,comment:"Transition")} ?? NSLocalizedString("Add a transition",comment:"Transition")))
+        }.disabled(editingLocked).accessibilityLabel(Text(section.transition.map{$0.localizedSummary} ?? NSLocalizedString("Add a transition",comment:"Transition")))
             .accessibilityIdentifier("grid.transition.\(index)")
     }
     private func transitionTitle(_ name:String)->String {

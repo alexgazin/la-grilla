@@ -201,3 +201,17 @@
 "Swing" = "Свинг";
 "Four on the floor" = "Прямая бочка";
 "Boom bap" = "Бум-бэп";
+
+/* 65 · Forms: the whole song's explanation by rules (genre, the form's parts) */
+"A %@ song by rules on this iPhone, form: %@." = "Песня в стиле %@ по правилам на этом iPhone, форма: %@.";
+
+/* 65 · Forms: transitions (`SectionTransition.localizedSummary`), the forms' new part names
+   (`StyleForms.localizedName`) and the offline composer's explanation (genre, the form's parts) */
+"Swell" = "Нарастание";
+"Pickup" = "Затакт";
+"Breakdown" = "Брейкдаун";
+"Groove" = "Грув";
+"Climax" = "Кульминация";
+"Head" = "Тема";
+"Shout chorus" = "Шаут-хорус";
+"Offline plan in the %@ style, form: %@." = "Офлайн-план в стиле «%@», форма: %@.";

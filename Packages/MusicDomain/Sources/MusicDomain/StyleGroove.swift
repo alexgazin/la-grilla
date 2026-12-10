@@ -178,3 +178,36 @@ extension MusicStyleProfile {
         return spec
     }
 }
+
+// MARK: - The profile's form (`StyleForms`)
+
+extension MusicStyleProfile {
+    /// The sub-family's own forms: London and Nordic jazz grow out of an ostinato as British jazz
+    /// does, minimalism adds one layer at a time; the others take their family's forms.
+    public var formSub: StyleForms.Sub? {
+        switch subFamily {
+        case .londonJazz?, .nordicJazz?: .britishJazz
+        case .minimalism?: .minimalism
+        case .spiritualJazz?, .brokenBeat?, .neoSoul?, .cinematic?, nil: nil
+        }
+    }
+
+    /// A form's energy (0 calm … 1 driving, `StyleForms.energy(for:)`), leaning toward the profile's:
+    /// a sparse, minimal or slow one keeps a single peak, a dense or cinematic one drives.
+    public func formEnergy(_ words: Double) -> Double {
+        let styled: Double = energy
+        if styled < 0.4 { return min(words, max(0.2, styled)) }
+        if styled > 0.6 { return max(words, min(0.8, styled)) }
+        return words
+    }
+
+    /// A form's density (0 sparse … 1 busy, `StyleForms.density(for:)`): a sparse profile thins it,
+    /// a dense one fills it; a medium one leaves the words' reading.
+    public func formDensity(_ words: Double) -> Double {
+        switch density {
+        case .sparse?: min(words, 0.2)
+        case .dense?: max(words, 0.8)
+        case .medium?, nil: words
+        }
+    }
+}

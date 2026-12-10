@@ -375,4 +375,43 @@ struct Build66StyleProfileTests {
         #expect(plan.parts.allSatisfy { $0.texture == "handpan" })
         #expect(plan.styleProfile?.family == "londonJazz" && (84...118).contains(plan.tempo))
     }
+
+    // MARK: The form (`StyleForms`)
+
+    /// Andrey's London jazz takes British jazz's forms: the handpan ostinato alone, the band joining
+    /// in, a climax; swells, stops and pickups between the parts, no drum fills; the cello keeps the
+    /// bass line the trio would give the upright bass; three generations in a row differ.
+    @Test func theProfileShapesTheForm() throws {
+        #expect(MusicStyleProfile.read(Self.andrey).formSub == .britishJazz && StyleForms.sub(for: Self.andrey) == .britishJazz)
+        #expect(StyleForms.energy(for: Self.andrey) < 0.34 && StyleForms.density(for: Self.andrey) < 0.5, "Sparse and calm: one peak")
+        #expect(StyleForms.sub(for: "spiritual jazz") == nil && StyleForms.sub(for: "minimal piano ostinato") == .minimalism)
+        var memory = StyleMemoryProfile()
+        var prints: [GenerationFingerprint] = []
+        for variation in 0..<3 {
+            var brief = BackingBrief(style: "", mood: Self.andrey, keepKeyAndTempo: false, form: .free, variation: variation)
+            brief.recent = memory.recent(similarTo: Self.andrey)
+            let plan = RulesBackingComposer.plan(brief, project: .demo())
+            #expect(plan.instruments?.bass == "cello-solo" && plan.instruments?.chords == "hang" && plan.instruments?.drums == "kit-brushes", "\(String(describing: plan.instruments))")
+            #expect((84...118).contains(plan.tempo) && plan.key.mode == "minor")
+            #expect(plan.styleProfile?.family == "londonJazz")
+            let song = try ClaudeBacking.candidate(plan, brief: brief, project: .demo()).project
+            let bass = try #require(song.tracks.first { $0.role == .bass })
+            #expect(bass.studioSound == "cello-solo" && !song.tracks.contains { $0.studioSound == "upright-pizz" })
+            let intro = song.sections[0]
+            #expect(StyleHarmony.kind(of: intro.name) == .intro && intro.backing?.restingTracks?.contains(bass.id) == true, "The handpan starts alone")
+            #expect(Build65FormTests.notes(song, role: .drums, in: intro).isEmpty)
+            #expect(song.sections.dropLast().allSatisfy { $0.transition != nil && $0.transition?.fill == nil }, "\(song.sections.map { $0.transition?.summary ?? "-" })")
+            #expect(song.sections.contains { $0.name == "Climax" && $0.backing?.energy == .dense })
+            #expect(song.sections.allSatisfy { $0.backing?.texture == .handpan })
+            #expect(song.sections.filter { $0.backing?.rhythm != nil }.allSatisfy { GrooveLibrary.feel(at: $0.start, in: song) != .swing })
+            memory.observe(song)
+            prints.append(GenerationFingerprint(project: song))
+        }
+        #expect(zip(prints, prints.dropFirst()).allSatisfy { $0.form != $1.form && $1.differences(from: $0) >= 2 }, "\(prints.map(\.line))")
+        // The whole song takes the same forms.
+        let whole = WholeSongPrompt.rulesPlan(WholeSongBrief(text: Self.andrey, genre: nil, mood: nil, language: .russian), fixture: false)
+        #expect(whole.parts.first?.role == "intro" && whole.parts.contains { $0.name == "Climax" }, "\(whole.parts.map(\.name))")
+        // The forms' new words read from the WholeSong table.
+        #expect(!SectionTransition(beats: 2, swell: true, pickup: true).localizedSummary.isEmpty && !StyleForms.localizedName("Climax").isEmpty)
+    }
 }

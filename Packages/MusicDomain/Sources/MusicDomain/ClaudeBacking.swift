@@ -29,6 +29,9 @@ public struct BackingBrief: Equatable, Sendable {
     /// 65: a new form may get the style's lead or counter-line on a new melody track (`StyleBand`);
     /// false where the caller writes the melody and its instrument (the whole song's guide).
     public var addsLead = true
+    /// 65: the last songs for a similar request (`StyleMemoryProfile.recent(similarTo:)`); a new
+    /// form differs from them (`StyleForms`).
+    public var recent: [GenerationFingerprint] = []
     public init(style: String = "", mood: String = "", keepKeyAndTempo: Bool = true, form: Form = .keep, lockedSections: Set<UUID> = [], variation: Int = 0, styleSummary: String? = nil) {
         self.style = style; self.mood = mood; self.keepKeyAndTempo = keepKeyAndTempo; self.form = form; self.lockedSections = lockedSections; self.variation = variation; self.styleSummary = styleSummary
     }
@@ -403,12 +406,19 @@ public enum ClaudeBacking {
             let earlier = Set(project.patterns.map(\.id))
             RecordedKits.fit(&result, patterns: Set(result.patterns.filter { !earlier.contains($0.id) && $0.template != nil }.map(\.id)))
         }
+        // 65: a new form's resting layers and a transition at every new boundary (`StyleForms`); first,
+        // so the groove library's transitions and the texture's swell into a chorus fill only the
+        // boundaries the form leaves open.
+        if StyleForms.enabled { StyleForms.dress(&result, brief: brief, before: project, changed: changes.map(\.sectionID)) }
+        let dressed = Set(result.tracks.map(\.id))
         grooves?.finish(&result)
         // 65 · R: the style's texture on what this backing wrote (`Texture.arrange`): voicings, a bed,
         // horn voices, chorus octaves, the arc and, for a new form, pans and the room. 66: shaped by
         // the style profile (`MusicStyleProfile.textureSpec`).
         Texture.arrange(&result, words: words, before: project, written: changes.map(\.sectionID), kept: Set(changes.filter(\.keptChords).map(\.sectionID)),
                         form: brief.form, addsLead: brief.addsLead, spec: style?.textureSpec(TextureSpec.preset(words: words), words: words))
+        // 65: a bed the texture added rests where the form rests a new lead.
+        if StyleForms.enabled { StyleForms.restAdded(&result, brief: brief, since: dressed) }
         // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
         // heard (a stand-in synth where nothing else would play; an upright bass chosen here gets its
         // phone lift); only added tracks take the generated-song levels, the musician's own keep theirs.

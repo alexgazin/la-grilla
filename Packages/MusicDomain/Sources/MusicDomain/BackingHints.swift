@@ -110,7 +110,8 @@ public enum RulesBackingComposer {
     public static func role(of name: String) -> Role {
         let text = name.lowercased()
         if text.contains("intro") || text.contains("вступ") { return .intro }
-        if text.contains("chorus") || text.contains("hook") || text.contains("drop") || text.contains("припев") { return .chorus }
+        // 65: a climax (British jazz, film music) is where a chorus would be.
+        if text.contains("chorus") || text.contains("hook") || text.contains("drop") || text.contains("припев") || text.contains("climax") || text.contains("кульминац") { return .chorus }
         if text.contains("bridge") || text.contains("бридж") || text.contains("break") { return .bridge }
         if text.contains("outro") || text.contains("конц") || text.contains("финал") { return .outro }
         return .verse
@@ -163,6 +164,9 @@ public enum RulesBackingComposer {
         // 65: the style's own progressions (a blues plays 12-bar verses and choruses), chosen by the
         // request's words; "Try again" moves on to the next one.
         let family = profile?.harmonyFamily ?? StyleHarmony.family(request: request, project: project, genre: genre)
+        // 65: a new form comes from the style's forms (`StyleForms`), unlike the last songs. 66: shaped
+        // by the style profile (its sub-family's forms, tempo range, techniques and band).
+        if brief.form == .free, StyleForms.enabled { return formPlan(brief, project: project, genre: genre, family: family, beat: beat, profile: profile) }
         let verse = family == .blues ? 12 : 8
         var layout: [(name: String, bars: Int)] = project.sections.map { ($0.name, $0.length / barTicks) }
         if brief.form == .free { layout = [("Intro", 4), ("Verse", verse), ("Chorus", verse), ("Verse", verse), ("Chorus", verse), ("Outro", 4)] }

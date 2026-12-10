@@ -98,10 +98,13 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     /// song's `TextureSpec`); nil = the classic chord (or the 58 feel's voice leading). No schema
     /// change, like 58's feel: an older app ignores the key.
     public var voicing: ChordVoicing?
+    /// 65: tracks (by id) that rest in this part: a build's bass waits for its entry, an ostinato
+    /// intro is the chords alone (`StyleForms`). Their clips stay; the compiled notes leave them out.
+    public var restingTracks: [UUID]?
     public init(texture: ChordTexture? = nil, bass: BassStyle? = nil, energy: SectionEnergy? = nil, rhythm: String? = nil, feel: FeelLevel? = nil, strumHand: StrumHand? = nil,
-                players: SessionPlayers? = nil, voicing: ChordVoicing? = nil) {
+                players: SessionPlayers? = nil, voicing: ChordVoicing? = nil, restingTracks: [UUID]? = nil) {
         self.texture = texture; self.bass = bass; self.energy = energy; self.rhythm = rhythm; self.feel = feel; self.strumHand = strumHand; self.players = players
-        self.voicing = voicing
+        self.voicing = voicing; self.restingTracks = restingTracks
     }
     public var resolvedTexture: ChordTexture { texture ?? .sustain }
     public var resolvedEnergy: SectionEnergy { energy ?? .normal }
@@ -113,7 +116,7 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     public var stored: SectionBacking? {
         let chosen56 = texture != nil || bass != nil || energy != nil || rhythm != nil
         let chosen58 = feel != nil || strumHand != nil
-        return chosen56 || chosen58 || players != nil || voicing != nil ? self : nil
+        return chosen56 || chosen58 || players != nil || voicing != nil || restingTracks != nil ? self : nil
     }
 }
 

@@ -14,12 +14,18 @@ public struct SectionTransition: Codable, Equatable, Hashable, Sendable {
     /// A crash on the first beat of the next part.
     public var crash: Bool?
     public var sweep: Sweep?
+    /// 65: the band grows louder over the window (a crescendo; a soft cymbal roll when drums play
+    /// there). Acoustic and orchestral parts lead in this way instead of a drum fill.
+    public var swell: Bool?
+    /// 65: the bass plays two pickup notes in the last beat that step into the next part's first note.
+    public var pickup: Bool?
 
-    public init(fill: Fill? = nil, beats: Int? = nil, stop: Stop? = nil, crash: Bool? = nil, sweep: Sweep? = nil) {
+    public init(fill: Fill? = nil, beats: Int? = nil, stop: Stop? = nil, crash: Bool? = nil, sweep: Sweep? = nil, swell: Bool? = nil, pickup: Bool? = nil) {
         self.fill = fill; self.beats = beats; self.stop = stop; self.crash = crash; self.sweep = sweep
+        self.swell = swell; self.pickup = pickup
     }
     public var window: Int { min(8, max(1, beats ?? 2)) }
-    public var isEmpty: Bool { fill == nil && stop == nil && crash != true && sweep == nil }
+    public var isEmpty: Bool { fill == nil && stop == nil && crash != true && sweep == nil && swell != true && pickup != true }
     public var stored: SectionTransition? { isEmpty ? nil : self }
 
     public func validate(sectionBeats: Int) throws {
@@ -33,7 +39,21 @@ public struct SectionTransition: Codable, Equatable, Hashable, Sendable {
         if stop != nil { parts.append("Stop") }
         if crash == true { parts.append("Crash") }
         if let sweep { parts.append(sweep == .up ? "Sweep up" : "Sweep down") }
+        if swell == true { parts.append("Swell") }
+        if pickup == true { parts.append("Pickup") }
         return parts.joined(separator: " · ")
+    }
+
+    /// 66 · The summary in the app's language, part by part; 65's swell and pickup read the WholeSong
+    /// table (Localizable.strings is frozen).
+    public var localizedSummary: String {
+        summary.components(separatedBy: " · ").map { part in
+            switch part {
+            case "Swell": WholeSongStrings.t("Swell")
+            case "Pickup": WholeSongStrings.t("Pickup")
+            default: NSLocalizedString(part, comment: "Transition")
+            }
+        }.joined(separator: " · ")
     }
 }
 
@@ -43,7 +63,13 @@ public enum TransitionRender {
     /// Applies every part's transition to compiled notes (absolute ticks).
     public static func apply(_ notes: [CompiledNote], project: Project) -> [CompiledNote] {
         let parts = project.sections.enumerated().filter { $0.element.transition != nil }
-        guard !parts.isEmpty, let drums = project.tracks.firstIndex(where: { $0.role == .drums }) else { return notes }
+        guard !parts.isEmpty else { return notes }
+        guard let drums = project.tracks.firstIndex(where: { $0.role == .drums }) else {
+            // 65: a song without drums still swells and plays its pickups.
+            var result = notes
+            for (index, section) in parts { if let transition = section.transition { result = lead(result, transition, index: index, project: project, drums: nil) } }
+            return result
+        }
         var result = notes
         for (index, section) in parts {
             guard let transition = section.transition else { continue }
@@ -72,6 +98,53 @@ public enum TransitionRender {
                 // 65: a lighter crash after a groove played softly (swing, a brush ballad, a minimal beat).
                 let soft = GrooveLibrary.feel(at: section.start, in: project)?.isSoft == true
                 result.append(CompiledNote(tick: end, duration: 120, pitch: Compiler.drumMap[crash], velocity: soft ? 92 : 108, track: drums, pad: crash, instrument: 1))
+            }
+            result = lead(result, transition, index: index, project: project, drums: drums)
+        }
+        return result
+    }
+
+    /// 65 · A swell and a bass pickup at the end of part `index` (the new transition kinds).
+    static func lead(_ notes: [CompiledNote], _ transition: SectionTransition, index: Int, project: Project, drums: Int?) -> [CompiledNote] {
+        guard transition.swell == true || transition.pickup == true else { return notes }
+        let section = project.sections[index]
+        let end = section.start + section.length
+        let start = max(section.start, end - transition.window * beat)
+        var result = notes
+        if transition.swell == true {
+            // A crescendo: pitched notes that start in the window grow from about 70% to full and a little over.
+            let span = Double(max(1, end - start))
+            for i in result.indices where result[i].pad < 0 && result[i].tick >= start && result[i].tick < end {
+                let scale = 0.7 + 0.4 * Double(result[i].tick - start) / span
+                result[i].velocity = min(127, max(1, Int((Double(result[i].velocity) * scale).rounded())))
+            }
+            // Where the drums play in the window (and the drummer plays fills), a soft cymbal roll grows with it.
+            if let drums, transition.fill == nil, transition.stop != .all, transition.stop != .drums,
+               section.backing?.players?.fills?.amount != FillAmount.none, !project.tracks[drums].isPadMuted(10),
+               result.contains(where: { $0.track == drums && $0.pad >= 0 && $0.tick >= start && $0.tick < end }) {
+                let pad = RecordedKits.padMap(for: project.tracks[drums])[10]
+                for tick in stride(from: start, to: end, by: 120) where !result.contains(where: { $0.track == drums && $0.pad == pad && $0.tick == tick }) {
+                    let velocity = 24 + Int(70 * Double(tick - start) / span)
+                    result.append(CompiledNote(tick: tick, duration: 120, pitch: Compiler.drumMap[pad], velocity: velocity, track: drums, pad: pad, instrument: 1))
+                }
+            }
+        }
+        if transition.pickup == true, index + 1 < project.sections.count,
+           let bass = project.tracks.firstIndex(where: { $0.role == .bass }), !project.tracks[bass].mute,
+           let target = result.filter({ $0.track == bass && $0.tick >= end && $0.tick < end + beat }).min(by: { $0.tick == $1.tick ? $0.pitch < $1.pitch : $0.tick < $1.tick })?.pitch {
+            // Two eighths a whole and a half step under the next part's first bass note.
+            let pickupStart = end - beat
+            result = result.compactMap { note in
+                guard note.track == bass else { return note }
+                if note.tick >= pickupStart && note.tick < end { return nil }
+                if note.tick < pickupStart && note.tick + note.duration > pickupStart { var cut = note; cut.duration = pickupStart - note.tick; return cut }
+                return note
+            }
+            // Notes in this part move with its key change later, so the steps aim at the next part's key.
+            let shift = (project.sections[index + 1].transpose ?? 0) - (section.transpose ?? 0)
+            for (step, offset) in [-2, -1].enumerated() {
+                result.append(CompiledNote(tick: pickupStart + step * beat / 2, duration: beat / 2 - 20, pitch: min(127, max(0, target + shift + offset)),
+                                           velocity: 84 + 8 * step, track: bass, instrument: 2))
             }
         }
         return result

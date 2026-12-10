@@ -105,6 +105,8 @@ enum GrooveArrangement {
                 song.tracks[index].clips.append(Clip(patternID: pattern.id, start: section.start, length: length))
             }
         }
+        // 65: the style's transitions first (`StyleForms`), then the groove's where none was chosen.
+        if StyleForms.enabled { StyleForms.addTransitions(&song, words: prompt + " " + brief.style.title) }
         if grooves {
             GrooveLibrary.ensureTransitions(in: &song, feel: GrooveSpec.trackBuilder(brief, prompt: prompt).feel, seed: UInt64(drumSeed), roles: roles)
         }
@@ -268,6 +270,8 @@ extension GrooveArrangement {
             }
             tick += length
         }
+        // 65: the style's transitions first (`StyleForms`), then the groove's where none was chosen.
+        if StyleForms.enabled { StyleForms.addTransitions(&song, words: prompt + " " + brief.style.title) }
         if grooves {
             GrooveLibrary.ensureTransitions(in: &song, feel: GrooveSpec.trackBuilder(brief, prompt: prompt).feel, seed: UInt64(brief.seed &+ brief.drumVariation))
         }

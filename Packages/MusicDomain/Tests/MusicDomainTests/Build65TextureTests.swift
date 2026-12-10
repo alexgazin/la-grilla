@@ -195,7 +195,8 @@ import Foundation
         #expect(after.masterFX?.space == nil && after.tracks.prefix(demo.tracks.count).map(\.gain) == demo.tracks.map(\.gain), "The classic room; the musician's levels stay")
         // The section holds drop-2 chords (no broken chords on brass), fuller than the close triads.
         #expect(after.sections.allSatisfy { $0.backing?.voicing == .drop2 && ![.broken, .arpeggio, .strum].contains($0.backing?.texture ?? .sustain) })
-        let verse = try #require(after.sections.first { $0.name == "Verse" })
+        // The first verse-like part (jazz forms name it Head or Theme, `StyleForms`).
+        let verse = try #require(after.sections.first { StyleHarmony.kind(of: $0.name) == .verse })
         let held = Self.chords(after, in: verse), close = Self.chords(before, in: verse)
         #expect(held.allSatisfy { $0.count >= 4 && $0.max()! - $0.min()! > 12 }, "\(held.prefix(4))")
         #expect(close.contains { $0.count < 4 || $0.max()! - $0.min()! <= 12 }, "\(close.prefix(4))")
