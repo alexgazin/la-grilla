@@ -1,0 +1,14 @@
+/* 66 · K: App Shortcuts phrases (LaGrillaShortcuts.swift). Every phrase names ${applicationName} once. */
+"Start a new song in ${applicationName}" = "Start a new song in ${applicationName}";
+"New song in ${applicationName}" = "New song in ${applicationName}";
+"Start a ${starter} song in ${applicationName}" = "Start a ${starter} song in ${applicationName}";
+"Record an idea in ${applicationName}" = "Record an idea in ${applicationName}";
+"Hum an idea in ${applicationName}" = "Hum an idea in ${applicationName}";
+"Open ${target} in ${applicationName}" = "Open ${target} in ${applicationName}";
+"Play my song in ${applicationName}" = "Play my song in ${applicationName}";
+"Play my song with ${applicationName}" = "Play my song with ${applicationName}";
+"Start a new beat in ${applicationName}" = "Start a new beat in ${applicationName}";
+"New beat in ${applicationName}" = "New beat in ${applicationName}";
+"Open ${applicationName}" = "Open ${applicationName}";
+"Continue in ${applicationName}" = "Continue in ${applicationName}";
+"Export my song from ${applicationName}" = "Export my song from ${applicationName}";
