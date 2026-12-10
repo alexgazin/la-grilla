@@ -132,7 +132,8 @@ public enum AudibleArrangement {
     /// Measured offline with the app's banks, at the same fader, against the grand piano's chords:
     /// level with them on full-range speakers, 9 LU under them through the phone filter, where the
     /// finger, flatwound and vintage basses sit 0–3 LU under. 65: the double bass (tango, the
-    /// orchestra) and the bowed upright lose 11 dB there.
+    /// orchestra) and the bowed upright lose 11 dB there. 66: the solo cello on a bass line loses 1 LU,
+    /// like the electric basses, and the lift would raise its bow 5 LU everywhere: it is not one of them.
     public static let darkOnPhone: Set<String> = ["upright-pizz", "contrabass", "upright-arco"]
 
     /// Their lift on a bass part: the growl (500 Hz) and the attack (1.5 kHz), +6 dB each. Measured on

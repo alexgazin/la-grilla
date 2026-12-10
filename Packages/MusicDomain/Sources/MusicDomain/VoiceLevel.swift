@@ -69,7 +69,9 @@ public enum VoiceLevel {
     /// them (the strings on the rock ballad's sustained lead, a bass on the bass line), else on the lead
     /// line. An upright, bowed or double bass is measured with its phone lift
     /// (`AudibleArrangement.presence`). The kits play as they are: their level follows the pads a beat
-    /// plays.
+    /// plays. 66: the solo cello on a bass line (London jazz, the classical band) from its decoded bank
+    /// against the bowed upright on the same notes: 6.5 LU over it, about 2 over the median; it loses
+    /// only 1 LU through the phone filter, so it takes no presence lift.
     static let recordings: [String: Double] = [
         // Quiet: the bottom of the flute, the reeds, the slow bows of the violins, the steel guitar.
         "clarinet": 9, "violins": 9, "steel-guitar": 8, "concert-flute": 7.5, "harmonica": 7.5, "organ-church": 5.5, "strings-pizz": 5.5,
@@ -78,7 +80,7 @@ public enum VoiceLevel {
         "tubular-bells": 1.5, "upright-piano": 1.5, "upright-pizz": 1.5,
         // Loud: the bright plucked and struck instruments, the grand pianos, the double bass's boom.
         "bass-vintage": -1.5, "concert-marimba": -1.5, "electric-clean": -1.5, "piccolo": -1.5, "strings-tremolo": -1.5, "xylophone": -1.5,
-        "hang": -2, "kalimba": -2, "ukulele": -2, "banjo": -2.5, "hand-chimes": -2.5, "harpsichord": -2.5, "strings-spiccato": -3,
+        "hang": -2, "kalimba": -2, "ukulele": -2, "cello-solo": -2, "banjo": -2.5, "hand-chimes": -2.5, "harpsichord": -2.5, "strings-spiccato": -3,
         "trumpet-staccato": -3, "honky-tonk": -3.5, "violin-solo-pizz": -3.5, "grand-steinway": -4, "nylon-guitar-v2": -4.5, "piano-v2": -4.5,
         "electric-muted": -5, "strumstick": -5, "mbira": -5.5, "contrabass": -6, "balafon": -8,
     ]

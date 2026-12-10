@@ -414,4 +414,48 @@ struct Build66StyleProfileTests {
         // The forms' new words read from the WholeSong table.
         #expect(!SectionTransition(beats: 2, swell: true, pickup: true).localizedSummary.isEmpty && !StyleForms.localizedName("Climax").isEmpty)
     }
+
+    // MARK: Whole song: tempo, bed; the cello's level
+
+    /// Whole songs in a row move their tempo with the memory inside London jazz's range, as the
+    /// backing composer does (a spelled tempo stays); the bed rests where the form rests the lead.
+    @Test func wholeSongsMoveTheirTempoAndRestTheBed() throws {
+        var memory = StyleMemoryProfile()
+        var tempos: [Int] = []
+        for variation in 0..<3 {
+            var brief = WholeSongBrief(text: Self.andrey, language: .none, variation: variation)
+            brief.recent = memory.recent(similarTo: Self.andrey)
+            let plan = WholeSongPrompt.rulesPlan(brief, fixture: false)
+            #expect((84...118).contains(plan.tempo))
+            tempos.append(plan.tempo)
+            memory.observe(try WholeSongBuilder.draft(plan, brief: brief).project)
+        }
+        #expect(zip(tempos, tempos.dropFirst()).allSatisfy { abs($0 - $1) >= 3 }, "\(tempos)")
+        print("London jazz whole songs in a row: \(tempos) BPM")
+        let lastSong = try #require(memory.recent(similarTo: Self.andrey).last)
+        var spelled = WholeSongBrief(text: Self.andrey + ", \(lastSong.tempo) BPM", language: .none, variation: 3)
+        spelled.recent = memory.recent(similarTo: Self.andrey)
+        #expect(WholeSongPrompt.rulesPlan(spelled, fixture: false).tempo == lastSong.tempo, "A spelled tempo stays")
+        #expect(WholeSongPrompt.rulesPlan(WholeSongBrief(text: Self.andrey, language: .none), fixture: true).tempo == tempos[0], "The fixture keeps its tempo")
+
+        // The bed (`Texture`) rests in the handpan's intro, where the form rests the lead, and plays later.
+        let song = try #require(try WholeSongPipeline.run(WholeSongBrief(text: Self.andrey, language: .none), mode: .rules, defaults: SoundDefaults()).draft).project
+        let bed = try #require(song.tracks.firstIndex(where: Texture.isBed))
+        let intro = song.sections[0]
+        #expect(StyleHarmony.kind(of: intro.name) == .intro && intro.backing?.restingTracks?.contains(song.tracks[bed].id) == true)
+        let bedNotes = Compiler.notes(song).filter { $0.track == bed }
+        #expect(!bedNotes.contains { $0.tick < intro.length } && !bedNotes.isEmpty, "\(song.sections.map(\.name))")
+    }
+
+    /// The solo cello on the bass line plays at a recording's level (2 dB under its fader) and keeps
+    /// its own sound: it carries on a phone, so it takes no presence lift.
+    @Test func theSoloCelloPlaysAtARecordingsLevel() throws {
+        let song = try Self.compose(Self.andrey).result.project
+        let bass = try #require(song.tracks.firstIndex { $0.studioSound == "cello-solo" })
+        #expect(song.tracks[bass].levelMatched == true && song.tracks[bass].equalizer != AudibleArrangement.presence)
+        var library = SampleLibrary()
+        library.insertStudio(try #require(try PreparedStudioBank.make(id: "cello-solo", pcm: InstrumentFixtures.bank(pitches: [36, 48]))))
+        #expect(VoiceLevel.voice(of: bass, in: song, library: library) == .recording("cello-solo") && song.voiceTrims(library)[bass] == -2)
+        #expect(!AudibleArrangement.darkOnPhone.contains("cello-solo"))
+    }
 }
