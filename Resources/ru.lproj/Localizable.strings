@@ -4000,3 +4000,14 @@
 
 /* 59 · Settings › About: third-party notices (Basic Pitch) */
 "Open-source notices" = "Лицензии открытого кода";
+
+/* 65 · Transport loop chip, whole-song overview on the Grid */
+"Loop: %@, bars %@" = "Луп: %@, такты %@";
+"Turns the loop off; the song plays on" = "Выключает луп — песня играет дальше";
+"Play on" = "Играть дальше";
+"Loop off · the song plays on" = "Луп выключен · песня играет дальше";
+"Loop off" = "Луп выключен";
+"Show the whole song" = "Показать всю песню";
+"Zoom back in" = "Вернуть масштаб";
+"Looping" = "Играет по кругу";
+"Tap again to let the song play on" = "Коснитесь ещё раз, чтобы песня играла дальше";

@@ -53,6 +53,9 @@ struct StudioView: View {
     }
     @ViewBuilder private var bottomBar: some View {
         if !landscape{GlassEffectContainer(spacing:LuzGlass.spacing){dock}.modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
+        // 65: in landscape the loop chip floats alone at the bottom (the sidebar column has no height to spare).
+        else if session.partLoop != nil{GlassEffectContainer(spacing:LuzGlass.spacing){TransportLoopChip(session:session).frame(maxWidth:420)}
+            .padding(.horizontal,8).padding(.bottom,4).modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
     }
     @ViewBuilder private var trailingBar: some View {
         if landscape{GlassEffectContainer(spacing:LuzGlass.spacing){compactSidebar}.modifier(StudioChrome(solid:solidChrome,edge:.trailing))}
@@ -267,7 +270,7 @@ struct StudioView: View {
             IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record,onGlass:true){session.record()}.disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
         }
         LuzGlassGroup{
-            IconButton(symbol:"repeat",label:"Toggle loop",color:session.loop ? .mint:.secondary,onGlass:true){session.setLoop(enabled:!session.loop)}.disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
+            IconButton(symbol:"repeat",label:"Toggle loop",color:session.loop ? .mint:.secondary,onGlass:true){session.toggleLoop()}.accessibilityIdentifier("transport.loop").disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
             Button{if session.performance.contextActive{session.sheet = .perform}}label:{CompactPosition(audio:session.audio,bpm:session.project.bpm).frame(minWidth:44,minHeight:44)}.buttonStyle(StudioQuietButtonStyle(plate:false)).accessibilityIdentifier("perform.transport").accessibilityValue(Text(verbatim:session.runtimeTraceReport))
         }
         StudioTabBar(session:session,puck:tabPuck,vertical:true)
@@ -380,7 +383,7 @@ struct StudioView: View {
                 IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record,onGlass:true){session.tab=1;session.record()}.luzBreathe(session.armed)
                     .background(session.recording || session.armed ? Color.record.opacity(0.16):Color.clear,in:Circle())
                     .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
-                IconButton(symbol:"repeat",label:"Toggle loop",color:.secondary,isOn:session.loop,onGlass:true){session.setLoop(enabled:!session.loop)}
+                IconButton(symbol:"repeat",label:"Toggle loop",color:.secondary,isOn:session.loop,onGlass:true){session.toggleLoop()}.accessibilityIdentifier("transport.loop")
                     .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
             }
         }.padding(.top,density.space(4))
@@ -391,9 +394,11 @@ struct StudioView: View {
             if oneHand{oneHandBar}
             HeardCommandRow(session:session) // 60 · G: "Heard …" with Undo, the console's top row (not an overlay)
             QuickBar(session:session).disabled(recordLocked)
+            TransportLoopChip(session:session) // 65: "⟲ Intro · 1–4 · Play on" while a loop holds part of the song
             transport
             StudioTabBar(session:session,puck:tabPuck)
         }.padding(.horizontal,8).padding(.top,6).padding(.bottom,4)
+        .animation(Luz.Motion.glass(Luz.Motion.glassIn,reduceMotion:reduceMotion || Luz.uiTesting),value:session.partLoop)
     }
 }
 
@@ -633,7 +638,7 @@ private struct StudioKeyCommands: View {
         Group {
             Button("Play or stop") { session.togglePlay() }.keyboardShortcut(.space, modifiers: [])
             Button("Start a drum take") { session.tab = 1; session.record() }.keyboardShortcut("r", modifiers: [])
-            Button("Loop on or off") { session.setLoop(enabled: !session.loop) }.keyboardShortcut("l", modifiers: [])
+            Button("Loop on or off") { session.toggleLoop() }.keyboardShortcut("l", modifiers: [])
             Button("Focus or leave the section") { session.toggleFocus() }.keyboardShortcut("f", modifiers: [])
             Button("Undo the last change") { session.undo() }.keyboardShortcut("z", modifiers: .command)
             Button("Redo the last change") { session.redo() }.keyboardShortcut("z", modifiers: [.command, .shift])

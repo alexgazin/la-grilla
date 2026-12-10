@@ -21,8 +21,10 @@ struct TimelineZoomTests {
         let right = try #require(TimelineZoom(barWidth: 300, offset: 2016,
             viewportWidth: 384, anchorX: 330, barCount: 8))
         let small = try #require(right.position(magnification: 0.01))
-        #expect(small.barWidth == 68)
-        #expect(small.offset == 8 * 68 - 384)
+        // 65: zooming out stops where all 8 bars fit the 384 pt view (48 pt), not at 68 pt with 160 pt to scroll.
+        #expect(small.barWidth == 48)
+        #expect(small.offset == 0)
+        #expect(Double(right.barCount) * small.barWidth <= right.viewportWidth)
         let huge = try #require(right.position(magnification: 1000))
         #expect(huge.barWidth == 640)
         #expect(huge.offset >= 0 && huge.offset <= 8 * 640 - 384)

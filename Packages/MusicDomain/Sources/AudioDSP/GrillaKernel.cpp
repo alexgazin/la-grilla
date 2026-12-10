@@ -1736,6 +1736,12 @@ struct LGKernel {
         if(revision>mixSelection){applyEQ(slot.eq);for(int t=0;t<Buses;t++){gains[t].store(slot.gain[t]);pans[t].store(slot.pan[t]);}filterTarget.store(slot.filter);delayTarget.store(slot.delay);mixSelection=revision;mixApplied=std::max(mixApplied,revision);mixPublished.store(mixApplied,std::memory_order_release);}
         slot.state.store(0,std::memory_order_release);
     }
+    // 65 · A snapshot newer than the playing one waits for adoption (adopt's own choice, without claiming it).
+    bool snapshotWaiting()const{
+        const int best=applied.load(std::memory_order_relaxed);
+        for(int i=0;i<3;i++)if(i!=current&&slots[i].state.load(std::memory_order_acquire)==2&&slots[i].revision.load()>=best)return true;
+        return false;
+    }
     void adopt(bool force,double tick){
         int chosen=-1,best=applied.load(std::memory_order_relaxed);
         for(int i=0;i<3;i++)if(slots[i].state.load(std::memory_order_acquire)==2){int rev=slots[i].revision.load();if(rev>=best){best=rev;chosen=i;}}
@@ -2262,7 +2268,12 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
         if(k->counting>0){int beatFrames=int(k->sr*60/k->slots[k->current].bpm);if(k->counting%beatFrames==0)k->click(k->counting>beatFrames*3);k->counting--;k->countRemaining.store(k->counting);}
         else if(k->active&&k->current>=0&&!k->primeHold){   // 60 · the transport waits while takes prime
             auto*s=&k->slots[k->current];double tp=k->ticksPerFrame();double raw=k->origin+k->elapsed*tp;double tick=raw-k->cycle*(s->end-s->start);bool looped=false;
-            if(tick>=s->end-0.5*tp){if(s->loop){k->cycle++;tick-=s->end-s->start;k->cursor=0;k->loopSeam();while(k->cursor<s->count&&s->notes[k->cursor].tick<s->start)k->cursor++;k->lastBeat=-1;looped=true;}else{k->active=false;if(!k->tailOnEnd.load()){k->silence(true);k->fx.reset();k->resetReverbs();}tick=s->end;}}
+            // 65 · A snapshot waiting at the loop's end is taken there, before the wrap: a loop let go (or
+            // lengthened) in its last bar plays on into the next bar instead of going round once more. One
+            // that still loops here starts again at its start (adopt's resetCursor), as the wrap would.
+            const bool playOn=tick>=s->end-0.5*tp&&s->loop&&k->snapshotWaiting();
+            if(playOn)looped=true;
+            else if(tick>=s->end-0.5*tp){if(s->loop){k->cycle++;tick-=s->end-s->start;k->cursor=0;k->loopSeam();while(k->cursor<s->count&&s->notes[k->cursor].tick<s->start)k->cursor++;k->lastBeat=-1;looped=true;}else{k->active=false;if(!k->tailOnEnd.load()){k->silence(true);k->fx.reset();k->resetReverbs();}tick=s->end;}}
             int old=k->current;k->adopt(looped||!k->active,tick);if(k->current!=old){
                 s=&k->slots[k->current];tick=k->origin;tp=k->ticksPerFrame();
                 // Adoption can occur inside a render block. Refresh local mix
