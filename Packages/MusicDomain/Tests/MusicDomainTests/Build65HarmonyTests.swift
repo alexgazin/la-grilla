@@ -332,4 +332,53 @@ struct Build65HarmonyTests {
         let chords = try jazzy.chordText.split(separator: " ").map { try Chord.parse(String($0)) }
         #expect(!chords.isEmpty && chords.allSatisfy { ![.major, .minor].contains($0.quality) }, "\(jazzy.chordText)")
     }
+
+    @Test func everySketchHarmonyHasItsOwnChorus() {
+        for style in SketchStyle.allCases {
+            for minor in [false, true] {
+                for pick in 0..<StyleHarmony.sketchCount(style, minor: minor) {
+                    let verse = StyleHarmony.sketchBars(style, minor: minor, pick: pick).map { "\($0.0)\($0.1.rawValue)" }
+                    let chorus = StyleHarmony.sketchBars(style, minor: minor, pick: pick, part: .chorus).map { "\($0.0)\($0.1.rawValue)" }
+                    #expect(chorus.count == 4 && verse != chorus, "\(style) \(minor) \(pick): \(verse) / \(chorus)")
+                }
+            }
+        }
+    }
+
+    /// Before, a quick track's chorus was a copy of its verse: the same four chords twice.
+    @Test func aQuickTrackChorusAnswersItsVerse() throws {
+        for genre: BeatPreset.Genre in [.trap, .lofi, .jazz, .funk, .house, .pop] {  // each sketch style; every harmony is checked above
+            for seed: UInt32 in [0, 1] {
+                for minor in [true, false] {
+                    let base = try ProjectTemplates.make(name: "New", bpm: QuickTrack.tempo(for: genre, seed: seed), root: 2, minor: minor,
+                                                         bars: QuickTrack.sectionBars, template: .empty)
+                    let song = try QuickTrack.make(from: base, genre: genre, seed: seed).project
+                    #expect(song.sections.map(\.name) == ["Verse", "Chorus"])
+                    let verse = BackingEditor.chordSlots(song, sectionID: song.sections[0].id).map(\.chord)
+                    let chorus = BackingEditor.chordSlots(song, sectionID: song.sections[1].id).map(\.chord)
+                    #expect(chorus.count == 4 && verse.map(\.symbol) != chorus.map(\.symbol), "\(genre) \(seed): \(verse.map(\.symbol)) / \(chorus.map(\.symbol))")
+                    // The chorus of the verse's own harmony, by the same seed, voiced like the verse.
+                    let plan = SketchPlan(style: QuickTrack.style(for: genre), bpm: song.bpm, root: 2, minor: minor, bars: QuickTrack.sectionBars, seed: seed &+ 1)
+                    #expect(chorus == SketchComposer.chorusSequence(plan, register: song.bassOctave), "\(genre) \(seed)")
+                    #expect(chorus.allSatisfy { ($0.voicedNotes ?? []).min() == 60 + $0.root })
+                    // The melody keeps its rhythm and plays the new chords' tones.
+                    let lead = try #require(song.tracks.firstIndex { $0.role == .melody })
+                    let bars = QuickTrack.sectionBars
+                    let verseNotes = MelodyWriting.notes(song, track: lead, bars: 0...(bars - 1))
+                    let chorusNotes = MelodyWriting.notes(song, track: lead, bars: bars...(2 * bars - 1))
+                    #expect(!chorusNotes.isEmpty && chorusNotes.map(\.tick) == verseNotes.map(\.tick), "\(genre) \(seed)")
+                    for note in chorusNotes {
+                        let chord = chorus[min(chorus.count - 1, note.tick / barTicks)]
+                        #expect(ChordTones.pitchClasses(chord).tones.contains(note.pitch % 12), "\(genre) \(seed): \(note.pitch) over \(chord.symbol)")
+                    }
+                    try song.validate()
+                }
+            }
+        }
+        // A locked chord track keeps the copied chorus.
+        var base = try ProjectTemplates.make(name: "New", bpm: QuickTrack.tempo(for: .trap, seed: 0), root: 2, minor: true, bars: QuickTrack.sectionBars, template: .empty)
+        base.tracks[0].locked = true
+        let locked = try QuickTrack.make(from: base, genre: .trap, seed: 0).project
+        #expect(BackingEditor.chordSlots(locked, sectionID: locked.sections[0].id) == BackingEditor.chordSlots(locked, sectionID: locked.sections[1].id))
+    }
 }
