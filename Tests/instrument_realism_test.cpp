@@ -1,0 +1,224 @@
+// 65 · Per-track instrument realism (lg_track_realism): count 0, all-zero tracks and a cleared table
+// are bit-identical to never calling it (built-in, synth, LGS1, LGS2, mono and stereo LGS3 voices,
+// with feel and expression); a stereo bank keeps its recorded side by `width`; `keySpread` puts
+// low notes left and high notes right; `ensemble` widens a track with its lows in the centre; the
+// stereo fields leave the mono sum as it was (a negative keySpread mirrors the spread); `borrow` gives a single-variant bank round robin from
+// its neighbours, deterministically; `damp` stops a ringing string at its note-off; invalid values are
+// refused; rendering never allocates.
+#include "GrillaKernel.h"
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <limits>
+#include <new>
+#include <vector>
+
+static thread_local bool insideRender=false;
+static std::atomic<unsigned> renderAllocations{0};
+[[gnu::noinline]] void*operator new(std::size_t size){if(insideRender)renderAllocations++;if(auto*p=std::malloc(size?size:1))return p;throw std::bad_alloc();}
+[[gnu::noinline]] void*operator new[](std::size_t size){return ::operator new(size);}
+[[gnu::noinline]] void operator delete(void*p)noexcept{std::free(p);}[[gnu::noinline]] void operator delete[](void*p)noexcept{std::free(p);}
+[[gnu::noinline]] void operator delete(void*p,std::size_t)noexcept{std::free(p);}[[gnu::noinline]] void operator delete[](void*p,std::size_t)noexcept{std::free(p);}
+
+namespace {
+constexpr double rate=48000,Pi=3.14159265358979323846;
+struct Stereo {std::vector<float> l,r;};
+bool same(const Stereo &a,const Stereo &b){return a.l.size()==b.l.size()&&std::memcmp(a.l.data(),b.l.data(),a.l.size()*sizeof(float))==0&&std::memcmp(a.r.data(),b.r.data(),a.r.size()*sizeof(float))==0;}
+
+// A 2 s LGS3 bank at 32 kHz: one zone per pitch in `pitches`, each a sine at its pitch whose level
+// is `levels[i]`; stereo banks carry the sine on the left and `right` × it on the right.
+LGSampleBank *bank(const std::vector<int> &pitches,const std::vector<double> &levels,bool stereo=false,double right=0){
+    const int frames=64000,count=int(pitches.size()),channels=stereo?2:1;
+    std::vector<LGSampleZone3> zones(static_cast<size_t>(count));
+    for(int i=0;i<count;i++){auto &z=zones[size_t(i)];z={};z.pitch=pitches[size_t(i)];z.velocityTop=127;z.offset=i*frames;z.frames=frames;z.residentFrames=frames;}
+    int16_t *pcm=nullptr;auto *b=lg_sample_alloc_v3(32000,zones.data(),count,frames*count,stereo?LG_V3_STEREO:0,&pcm);assert(b&&pcm);
+    for(int i=0;i<count;i++){
+        const double hz=440*std::exp2((pitches[size_t(i)]-69)/12.0);
+        for(int f=0;f<frames;f++){
+            const double x=levels[size_t(i)]*9000*std::sin(2*Pi*hz*f/32000.0)*std::min(1.0,(frames-f)/320.0);
+            const size_t at=size_t(i*frames+f)*size_t(channels);
+            pcm[at]=int16_t(std::lround(x));if(stereo)pcm[at+1]=int16_t(std::lround(x*right));
+        }
+    }
+    assert(lg_sample_seal(b)==1);return b;
+}
+
+// The bypass fixture: built-in voices and pads, an LGS1 track, an LGS2 track, a mono and a stereo
+// LGS3 track and a synth track, with feel on two tracks and expression on one.
+Stereo bypass(void(*setup)(LGKernel*)){
+    std::vector<int16_t> pcm(32000);for(int i=0;i<32000;i++)pcm[size_t(i)]=int16_t(8000*std::sin(2*Pi*330*i/32000.0)*std::min(1.0,(32000-i)/320.0));
+    const LGSampleZone one{60,0,32000,0};auto *lgs1=lg_sample_create(32000,&one,1,pcm.data(),32000);
+    const LGSampleZone2 two{62,127,0,0,32000,0};auto *lgs2=lg_sample_create_v2(32000,&two,1,pcm.data(),32000,0);
+    auto *mono=bank({57,60,63},{1,0.8,0.6}),*wide=bank({64},{1},true,0.3);
+    auto *k=lg_create(rate);assert(k&&lgs1&&lgs2);
+    std::vector<LGNote> notes;
+    for(int q=0;q<4;q++){notes.push_back({q*960,120,36,110,1,0,1});notes.push_back({q*960+480,120,38,90,1,2,1});}
+    for(int t:{0,2,3,4,5,6})for(int n=0;n<4;n++)notes.push_back({n*960,700+n*100,55+t*2+n,60+n*15,t,-1,t==0?0:2});
+    std::sort(notes.begin(),notes.end(),[](const LGNote&a,const LGNote&b){return a.tick<b.tick;});
+    std::array<LGSampleBank*,8> instruments{};std::array<LGSampleBank*,16> pads{};instruments[2]=lgs1;instruments[3]=lgs2;instruments[4]=mono;instruments[5]=wide;
+    std::array<LGProjectTrack,7> tracks{{{{-6,0,1},2,0,0,101},{{-6,0,1},2,1,9,102},{{-6,0,1},2,2,1,103},{{-6,0,1},2,0,2,104},{{-6,0,1},2,3,3,105},{{-6,0.3f,1},2,0,4,106},{{-6,0,1},2,0,5,107}}};
+    assert(lg_submit_project_samples(k,notes.data(),int(notes.size()),120,0,3840,1,1,1,tracks.data(),7,-3,0,0,instruments.data(),pads.data()));
+    LGSynthPatch patch{0,0.6f,0.3f,0.01f,0.2f,0.6f,0.3f};assert(lg_synth(k,6,&patch));
+    std::array<LGTrackFeel,7> feel{};feel[3].releaseSeconds=0.6f;feel[3].velocityCurve=1.2f;feel[4].sameNoteFadeMs=40;feel[4].velocityTone=1;feel[5].velocityTone=0.5f;feel[5].pitchCents=5;
+    assert(lg_track_feel(k,feel.data(),7));
+    std::array<LGTrackExpression,7> expression{};expression[5].vibratoCents=20;assert(lg_track_expression(k,expression.data(),7));
+    if(setup)setup(k);
+    lg_seek(k,0);std::array<float,1> a{},b{};lg_render(k,a.data(),b.data(),1);lg_play(k,1);
+    const int frames=int(rate*2.5);
+    Stereo out{std::vector<float>(size_t(frames)),std::vector<float>(size_t(frames))};
+    for(int pos=0;pos<frames;pos+=256){const int n=std::min(256,frames-pos);insideRender=true;lg_render(k,out.l.data()+pos,out.r.data()+pos,n);insideRender=false;}
+    lg_destroy(k);lg_sample_release(lgs1);lg_sample_release(lgs2);lg_sample_release(mono);lg_sample_release(wide);
+    return out;
+}
+
+Stereo play(LGSampleBank *b,const std::vector<LGNote> &notes,int frames,const LGTrackRealism *realism,const LGTrackFeel *feel=nullptr,float gainDB=0){
+    auto *k=lg_create(rate);assert(k);
+    std::array<LGSampleBank*,8> instruments{};std::array<LGSampleBank*,16> pads{};instruments[0]=b;
+    std::array<LGProjectTrack,1> tracks={{{{gainDB,0,1},2,0,0,77}}};
+    assert(lg_submit_project_samples(k,notes.data(),int(notes.size()),120,0,3840*16,0,1,1,tracks.data(),1,0,0,0,instruments.data(),pads.data()));
+    if(feel)assert(lg_track_feel(k,feel,1));
+    if(realism)assert(lg_track_realism(k,realism,1));
+    lg_seek(k,0);std::array<float,1> a{},c{};lg_render(k,a.data(),c.data(),1);lg_play(k,1);
+    Stereo out{std::vector<float>(size_t(frames)),std::vector<float>(size_t(frames))};
+    for(int pos=0;pos<frames;pos+=64){insideRender=true;lg_render(k,out.l.data()+pos,out.r.data()+pos,std::min(64,frames-pos));insideRender=false;}
+    lg_destroy(k);return out;
+}
+double energy(const std::vector<float> &v,int from,int to){double s=0;for(int i=from;i<to;i++)s+=double(v[size_t(i)])*v[size_t(i)];return s;}
+double sideEnergy(const Stereo &s,int from,int to){double e=0;for(int i=from;i<to;i++){const double d=0.5*(double(s.l[size_t(i)])-s.r[size_t(i)]);e+=d*d;}return e;}
+double midEnergy(const Stereo &s,int from,int to){double e=0;for(int i=from;i<to;i++){const double m=0.5*(double(s.l[size_t(i)])+s.r[size_t(i)]);e+=m*m;}return e;}
+// The largest difference between the mono sums L+R of two renders.
+double monoDifference(const Stereo &a,const Stereo &b){double d=0;for(size_t i=0;i<a.l.size();i++)d=std::max(d,std::abs((double(a.l[i])+a.r[i])-(double(b.l[i])+b.r[i])));return d;}
+double peak(const Stereo &s){double p=0;for(size_t i=0;i<s.l.size();i++)p=std::max({p,double(std::abs(s.l[i])),double(std::abs(s.r[i]))});return p;}
+}
+
+int main(){
+    // Bypass.
+    const auto base=bypass(nullptr);
+    assert(same(base,bypass([](LGKernel*k){assert(lg_track_realism(k,nullptr,0)==1);})));
+    assert(same(base,bypass([](LGKernel*k){std::array<LGTrackRealism,8> zero{};assert(lg_track_realism(k,zero.data(),8)==1);})));
+    assert(same(base,bypass([](LGKernel*k){std::array<LGTrackRealism,7> r{};for(auto &x:r)x={1,1,1,4,2};assert(lg_track_realism(k,r.data(),7)==1);assert(lg_track_realism(k,nullptr,0)==1);})));
+    assert(!same(base,bypass([](LGKernel*k){std::array<LGTrackRealism,7> r{};r[5].width=1;assert(lg_track_realism(k,r.data(),7)==1);})));
+    assert(!same(base,bypass([](LGKernel*k){std::array<LGTrackRealism,7> r{};r[4].keySpread=0.5f;assert(lg_track_realism(k,r.data(),7)==1);})));
+    assert(!same(base,bypass([](LGKernel*k){std::array<LGTrackRealism,7> r{};r[3].ensemble=0.5f;assert(lg_track_realism(k,r.data(),7)==1);})));
+    assert(renderAllocations==0);
+
+    // Validation.
+    {
+        auto *k=lg_create(rate);assert(k);
+        LGTrackRealism r{1,1,1,4,2};assert(lg_track_realism(k,&r,1)==1);
+        std::array<LGTrackRealism,9> nine{};assert(lg_track_realism(k,nine.data(),9)==0);
+        assert(lg_track_realism(nullptr,&r,1)==0&&lg_track_realism(k,nullptr,1)==0&&lg_track_realism(k,&r,-1)==0);
+        const auto bad=[&](auto change){auto x=r;change(x);return lg_track_realism(k,&x,1)==0;};
+        assert(bad([](LGTrackRealism &x){x.width=1.01f;}));assert(bad([](LGTrackRealism &x){x.keySpread=-1.1f;}));assert(bad([](LGTrackRealism &x){x.keySpread=1.1f;}));
+        assert(bad([](LGTrackRealism &x){x.ensemble=2;}));assert(bad([](LGTrackRealism &x){x.borrow=4.5f;}));assert(bad([](LGTrackRealism &x){x.damp=2.1f;}));assert(bad([](LGTrackRealism &x){x.damp=-0.1f;}));
+        assert(bad([](LGTrackRealism &x){x.width=std::numeric_limits<float>::quiet_NaN();}));
+        assert(bad([](LGTrackRealism &x){x.borrow=std::numeric_limits<float>::infinity();}));
+        lg_destroy(k);
+    }
+
+    const int frames=int(rate*1.5);
+    // Width: a stereo bank (right = 0.3 × left) plays as the mean of its channels with width 0 and
+    // keeps its recorded side with width 1; the mono sum stays.
+    {
+        auto *b=bank({69},{1},true,0.3);
+        const std::vector<LGNote> note{{0,960,69,110,0,-1,0}};
+        const LGTrackRealism off{},on{1,0,0,0,0},half{0.5f,0,0,0,0};
+        const auto flat=play(b,note,frames,&off),wide=play(b,note,frames,&on),some=play(b,note,frames,&half);
+        assert(same(flat,play(b,note,frames,nullptr)));
+        assert(sideEnergy(flat,0,frames)==0);
+        // Recorded side/mid = (1 − 0.3)/(1 + 0.3).
+        const double ratio=std::sqrt(sideEnergy(wide,4800,24000)/midEnergy(wide,4800,24000));
+        assert(std::abs(ratio-0.7/1.3)<0.01);
+        assert(std::abs(std::sqrt(sideEnergy(some,4800,24000)/midEnergy(some,4800,24000))-0.5*0.7/1.3)<0.01);
+        assert(energy(wide.l,4800,24000)>energy(wide.r,4800,24000)*5);
+        assert(monoDifference(flat,wide)<1e-5);
+        // With the feel's velocity tone the side goes through the same tone.
+        LGTrackFeel feel{};feel.velocityTone=1;
+        const std::vector<LGNote> soft{{0,960,69,40,0,-1,0}};
+        const auto toned=play(b,soft,frames,&on,&feel);
+        assert(std::abs(std::sqrt(sideEnergy(toned,4800,24000)/midEnergy(toned,4800,24000))-0.7/1.3)<0.02);
+        // The fader moves the side with the track: −60 dB is 60 dB down in both.
+        const auto quiet=play(b,note,frames,&on,nullptr,-20);
+        assert(std::abs(10*std::log10(sideEnergy(wide,4800,24000)/sideEnergy(quiet,4800,24000))-20)<0.1);
+        lg_sample_release(b);
+    }
+    // Key spread: low notes left, high notes right, the centre in the middle; the mono sum stays.
+    {
+        auto *b=bank({40,64,100},{1,1,1});
+        const LGTrackRealism spread{0,0.6f,0,0,0},off{};
+        for(int pitch:{40,64,100}){
+            const std::vector<LGNote> note{{0,960,pitch,100,0,-1,0}};
+            const auto s=play(b,note,frames,&spread),flat=play(b,note,frames,&off);
+            const double l=energy(s.l,2400,24000),r=energy(s.r,2400,24000);
+            if(pitch==40)assert(l>r*4);
+            if(pitch==64)assert(std::abs(l-r)<1e-6*std::max(l,r)+1e-12);
+            if(pitch==100)assert(r>l*4);
+            assert(monoDifference(flat,s)<1e-5);
+            // Negative: mirrored (a string section from the hall: high notes left).
+            const LGTrackRealism hall{0,-0.6f,0,0,0};
+            const auto m=play(b,note,frames,&hall);
+            if(pitch==40)assert(energy(m.r,2400,24000)>energy(m.l,2400,24000)*4);
+            if(pitch==100)assert(energy(m.l,2400,24000)>energy(m.r,2400,24000)*4);
+        }
+        lg_sample_release(b);
+    }
+    // Ensemble: a track gets a side from its own sound, its lows kept in the centre; the mono sum stays.
+    {
+        auto *b=bank({33,93},{1,1});
+        const LGTrackRealism wide{0,0,1,0,0},off{};
+        const std::vector<LGNote> low{{0,1920,33,100,0,-1,0}},high{{0,1920,93,100,0,-1,0}};
+        const auto lowWide=play(b,low,frames,&wide),highWide=play(b,high,frames,&wide);
+        const double lowRatio=sideEnergy(lowWide,4800,48000)/midEnergy(lowWide,4800,48000);
+        const double highRatio=sideEnergy(highWide,4800,48000)/midEnergy(highWide,4800,48000);
+        assert(highRatio>0.3&&highRatio<1.5);
+        assert(lowRatio<highRatio*0.15);
+        assert(monoDifference(play(b,high,frames,&off),highWide)<1e-5);
+        assert(peak(highWide)<1);
+        lg_sample_release(b);
+    }
+    // Borrow: one zone per pitch, each at its own level; repeated A4s keep their zone with borrow 0 and
+    // about half of them play a neighbour (G#4 / C5, transposed to A4) with borrow 3, the same in
+    // every render; a neighbour farther than `borrow` is never used.
+    {
+        auto *b=bank({66,69,72,80},{0.5,1,0.25,0.1});
+        std::vector<LGNote> notes;for(int i=0;i<32;i++)notes.push_back({i*480,240,69,100,0,-1,0});
+        const int length=int(rate*8.5);
+        const LGTrackRealism off{},lend{0,0,0,3,0},near{0,0,0,2,0};
+        const auto plain=play(b,notes,length,&off),borrowed=play(b,notes,length,&lend),again=play(b,notes,length,&lend),close=play(b,notes,length,&near);
+        assert(same(borrowed,again));
+        assert(same(plain,close));
+        int own=0,quieter=0;
+        for(int i=0;i<32;i++){
+            const int at=int(i*0.25*rate)+480;
+            const double level=std::sqrt(energy(borrowed.l,at,at+4800)/energy(plain.l,at,at+4800));
+            if(std::abs(level-1)<0.02)own++;else if(level<0.6)quieter++;
+        }
+        assert(own+quieter==32&&own>=8&&quieter>=8);
+        lg_sample_release(b);
+    }
+    // Damp: a ringing bank rings its 2 s sample out after a 0.25 s note; with damp 0.1 s it is silent
+    // 0.35 s in, and a note longer than its sample is left alone.
+    {
+        std::vector<LGSampleZone3> zones(1);zones[0]={};zones[0].pitch=69;zones[0].velocityTop=127;zones[0].frames=64000;zones[0].residentFrames=64000;
+        int16_t *pcm=nullptr;auto *b=lg_sample_alloc_v3(32000,zones.data(),1,64000,LG_V3_RINGS_OUT,&pcm);assert(b&&pcm);
+        for(int f=0;f<64000;f++)pcm[f]=int16_t(std::lround(9000*std::sin(2*Pi*440*f/32000.0)*std::exp(-f/64000.0)*std::min(1.0,(64000-f)/320.0)));
+        assert(lg_sample_seal(b)==1);
+        const std::vector<LGNote> note{{0,480,69,100,0,-1,0}},whole{{0,3840,69,100,0,-1,0}};
+        const LGTrackRealism off{},damped{0,0,0,0,0.1f};
+        const auto ring=play(b,note,frames,&off),stop=play(b,note,frames,&damped);
+        const int after=int(rate*0.4);
+        assert(energy(ring.l,after,after+4800)>1e-3);
+        assert(energy(stop.l,after,after+4800)<energy(ring.l,after,after+4800)*1e-5);
+        assert(energy(stop.l,int(rate*0.1),int(rate*0.2))==energy(ring.l,int(rate*0.1),int(rate*0.2)));
+        assert(same(play(b,whole,frames,&off),play(b,whole,frames,&damped)));
+        lg_sample_release(b);
+    }
+    assert(renderAllocations==0);
+    std::puts("instrument_realism: ok");
+    return 0;
+}
