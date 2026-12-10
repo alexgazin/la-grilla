@@ -798,12 +798,20 @@ struct GridView: View {
             }.font(.headline).foregroundStyle(.primary).frame(maxWidth:.infinity,minHeight:44)
                 .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
         }else{
-            HStack(spacing:2){
-                Button{session.openBacking()}label:{Label("Backing",systemImage:"square.stack.3d.up").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("backing.open")
-                Button{session.presentEditor(.harmony)}label:{Label("Harmony",systemImage:"wand.and.stars").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Harmony lab").accessibilityIdentifier("harmony.open")
-                Button{session.openNotes()}label:{Label("Notes",systemImage:"pianokeys").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Open piano roll").accessibilityIdentifier("notes.open")
-                // 59: Claude by name: edits and new songs in words (exact commands stay on this iPhone).
-                Button{session.presentEditor(.assistant)}label:{Label("Claude",systemImage:"sparkles").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Claude: compose in words").accessibilityIdentifier("assistant.open")
+            // 66 · Design #24 and HIG Toolbars (December 2026 report): the Grid's toolbar in the shell's glass vocabulary.
+            // Two groups a fixed gap apart (what ToolbarSpacer(.fixed) does in a system bar): the labelled tools share one
+            // glass shape, the symbol-only More has its own, so text and symbols never share a group. No prominent item
+            // here: the studio's one prominent action is Play in the transport (Luz: one lime action a screen).
+            HStack(spacing:LuzGlass.gap){
+                HStack(spacing:2){
+                    Button{session.openBacking()}label:{Label("Backing",systemImage:"square.stack.3d.up").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("backing.open")
+                    Button{session.presentEditor(.harmony)}label:{Label("Harmony",systemImage:"wand.and.stars").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Harmony lab").accessibilityIdentifier("harmony.open")
+                    Button{session.openNotes()}label:{Label("Notes",systemImage:"pianokeys").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Open piano roll").accessibilityIdentifier("notes.open")
+                    // 59: Claude by name: edits and new songs in words (exact commands stay on this iPhone).
+                    Button{session.presentEditor(.assistant)}label:{Label("Claude",systemImage:"sparkles").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Claude: compose in words").accessibilityIdentifier("assistant.open")
+                }.padding(.horizontal,4)
+                    // 58-LG: the tools float on glass; labels are hierarchical, lime is kept for Play.
+                    .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
                 Menu{
                     // 60: a whole song from a description (always a new project).
                     Button(WS.t("Whole song…"), systemImage:"sparkles") { session.openWholeSong() }.accessibilityIdentifier("tools.whole-song")
@@ -829,10 +837,11 @@ struct GridView: View {
                     Button("MIDI devices",systemImage:"pianokeys"){session.presentEditor(.midiDevices)}.accessibilityIdentifier("midi.open")
                     Divider()
                     Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
-                }label:{Image(systemName:"ellipsis.circle").frame(width:44,height:44)}.accessibilityLabel("More studio tools").accessibilityIdentifier("tools.more")
-            }.buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(.primary).padding(.horizontal,4)
-                // 58-LG: the tools float on glass; labels are hierarchical, lime is kept for Play.
-                .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
+                }label:{Image(systemName:"ellipsis").frame(width:44,height:44)}.accessibilityLabel("More studio tools").accessibilityIdentifier("tools.more")
+                    // 66: a symbol without a border (HIG), on its own glass circle, with its own glass identity
+                    // (the labelled group keeps "grid.tools" and morphs into the chord entry; More fades).
+                    .luzGlass(in:Circle()).glassEffectID("grid.tools.more",in:gridGlass)
+            }.buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(.primary)
         }
     }
     /// U37 · The kernel's level for the first track of a role (0 when silent).

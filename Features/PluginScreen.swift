@@ -521,10 +521,8 @@ struct PluginScreen: View {
         _ = session.midi.playKey(pitch, down: down, track: session.project.tracks[index], index: index)
     }
 
+    /// 66 · HIG Toolbars: the Keyboard symbol and the Done text are two groups a fixed space apart, Done trailing.
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { finish() }.accessibilityIdentifier("plugin.done")
-        }
         if track != nil {
             ToolbarItem(placement: .primaryAction) {
                 Button { keys.toggle() } label: { Image(systemName: "pianokeys") }
@@ -532,7 +530,11 @@ struct PluginScreen: View {
                     .accessibilityAddTraits(keys ? .isSelected : [])
                     .accessibilityIdentifier("plugin.keys")
             }
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarLeading) { moreMenu }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { finish() }.accessibilityIdentifier("plugin.done")
         }
     }
 

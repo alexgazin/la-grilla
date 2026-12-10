@@ -53,6 +53,8 @@ struct VocalStudioView: View {
                     Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 44, height: 44) }
                         .accessibilityLabel("Undo").disabled(!session.history.canUndo).accessibilityIdentifier("vocal.undo")
                 }
+                // 66 · HIG Toolbars: the Undo symbol and the Done text are two groups, a fixed space apart.
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { session.sheet = nil }.accessibilityIdentifier("vocal.done")
                 }
