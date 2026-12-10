@@ -15,7 +15,11 @@ packs.json and uploaded the same way as application/octet-stream. `--add-stems-m
 exported `htdemucs-4s.lgdm` next to the packs as `stems-model-v1.lgdm` and writes its packs.json entry (sha256 and
 size measured here, `minAppBuild` 61 so build 60 never offers it) before the upload.
 
-Usage: scripts/instruments/upload_packs.py [--dir /home/user/sound-packs] [--dry-run] [--add-stems-model htdemucs-4s.lgdm]
+65 · `--keep-remote`: a deploy folder may hold only the new packs. A pack listed in packs.json but not in the folder
+must already be on the server with the same sha256 (checked through `?hash` before anything is uploaded); it is left
+as it is. Without the flag every listed pack must be in the folder, as before.
+
+Usage: scripts/instruments/upload_packs.py [--dir /home/user/sound-packs] [--dry-run] [--keep-remote] [--add-stems-model htdemucs-4s.lgdm]
 """
 from __future__ import annotations
 
@@ -114,6 +118,8 @@ def main(argv=None) -> int:
     parser.add_argument("--dir", type=Path, default=Path(os.environ.get("LG_SOUND_PACKS", "/home/user/sound-packs")))
     parser.add_argument("--dry-run", action="store_true", help="check files and the server's hashes, upload nothing")
     parser.add_argument("--add-stems-model", type=Path, help="61: add the exported htdemucs-4s.lgdm as the stems-model entry first")
+    parser.add_argument("--keep-remote", action="store_true",
+                        help="65: packs listed but not in --dir must already be on the server with the same sha256")
     args = parser.parse_args(argv)
     base = os.environ.get("LA_GRILLA_PACKS_URL", formats.PACKS_BASE_URL)
     if not base.endswith("/"):
@@ -130,12 +136,22 @@ def main(argv=None) -> int:
     catalog = json.loads(catalog_path.read_text())
     packs = catalog["packs"]
     print(f"{len(packs)} packs in {catalog_path}, server {base}", flush=True)
+    remote_only = set()
     for pack in packs:
         path = args.dir / pack["file"]
+        if not path.exists() and args.keep_remote:
+            if remote_hash(base, pack["file"]) != pack["sha256"]:
+                raise SystemExit(f"{pack['file']}: not in {args.dir} and not on the server with the sha256 packs.json lists")
+            remote_only.add(pack["file"])
+            continue
         if not path.exists() or path.stat().st_size != pack["bytes"] or sha256(path) != pack["sha256"]:
             raise SystemExit(f"{pack['file']}: the local file does not match packs.json")
+    if remote_only:
+        print(f"= {len(remote_only)} listed packs are already on the server and not in {args.dir}", flush=True)
     for pack in packs:
         name, path = pack["file"], args.dir / pack["file"]
+        if name in remote_only:
+            continue
         if remote_hash(base, name) == pack["sha256"]:
             print(f"= {name} already on the server", flush=True)
             continue

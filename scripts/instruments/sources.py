@@ -19,15 +19,20 @@ import re
 import shutil
 import subprocess
 import tarfile
+import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SOURCES_JSON = HERE / "sources.json"
 LOCK_JSON = HERE / "sources.lock.json"
 STAMP = ".lg-source.json"
-ALLOWED_LICENCES = {"CC0-1.0", "public-domain"}
-CREDIT_ONLY_LICENCES = {"CC-BY-4.0"}   # jrhodes3d: owner's decision, credit line in the app
+# Owner's decision (build 65): CC0 and CC BY only. The Unlicense and an explicit public-domain dedication count
+# as CC0. Never NC, SA, ND or a "no redistribution" clause; CC BY sources need their credit line in the app
+# (Settings → Sound sources) and packs are never encrypted (CC BY forbids DRM).
+ALLOWED_LICENCES = {"CC0-1.0", "public-domain", "Unlicense"}
+CREDIT_ONLY_LICENCES = {"CC-BY-3.0", "CC-BY-4.0"}   # jrhodes3d, Accurate-Salamander: credit line in the app
 
 
 def sources_root() -> Path:
@@ -91,24 +96,90 @@ def _fetch_git(source: dict, partial: Path) -> None:
     shutil.rmtree(partial / ".git")
 
 
+def _download(url: str, target: Path) -> None:
+    """One plain GET (resumed with Range after a dropped connection, up to 5 times)."""
+    for attempt in range(6):
+        have = target.stat().st_size if target.exists() else 0
+        headers = {"User-Agent": "la-grilla-instruments/1.0"}
+        if have:
+            headers["Range"] = f"bytes={have}-"
+        request = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response, target.open("ab" if have and response.status == 206 else "wb") as handle:
+                shutil.copyfileobj(response, handle, 1 << 20)
+            return
+        except urllib.error.HTTPError as error:
+            if error.code == 416 and have:   # already complete (a download started by hand or an earlier run)
+                return
+            if attempt == 5 or error.code in (403, 404):
+                raise SystemExit(f"download {url} failed: HTTP {error.code}") from None
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as error:
+            if attempt == 5:
+                raise SystemExit(f"download {url} failed: {error}") from None
+
+
 def _fetch_archive(source: dict, partial: Path) -> None:
+    """A tar (any compression) or zip download, checked against `sha256` (or `sha1`, as archive.org lists it)
+    and unpacked with path-traversal and link checks; `strip` drops that many leading folders."""
     partial.mkdir(parents=True)
     archive = partial.parent / f".{source['id']}.download"
-    request = urllib.request.Request(source["url"], headers={"User-Agent": "la-grilla-instruments/1.0"})
-    with urllib.request.urlopen(request, timeout=120) as response, archive.open("wb") as handle:
-        shutil.copyfileobj(response, handle, 1 << 20)
+    _download(source["url"], archive)
     expected = source.get("sha256")
     actual = sha256_file(archive)
     if expected and actual != expected:
         raise SystemExit(f"{source['id']}: archive sha256 {actual} differs from {expected}")
-    with tarfile.open(archive) as tar:
-        for member in tar.getmembers():
-            name = Path(member.name)
-            if name.is_absolute() or ".." in name.parts or member.issym() or member.islnk():
-                raise SystemExit(f"{source['id']}: unsafe archive member {member.name}")
-        tar.extractall(partial, filter="data")
+    if source.get("sha1"):
+        digest = hashlib.sha1()
+        with archive.open("rb") as handle:
+            for block in iter(lambda: handle.read(1 << 20), b""):
+                digest.update(block)
+        if digest.hexdigest() != source["sha1"]:
+            raise SystemExit(f"{source['id']}: archive sha1 {digest.hexdigest()} differs from {source['sha1']}")
+    strip = int(source.get("strip", 0))
+
+    def target_of(name: str) -> Path | None:
+        path = Path(name)
+        if path.is_absolute() or ".." in path.parts:
+            raise SystemExit(f"{source['id']}: unsafe archive member {name}")
+        parts = path.parts[strip:]
+        return partial.joinpath(*parts) if parts else None
+
+    if zipfile.is_zipfile(archive):
+        with zipfile.ZipFile(archive) as bundle:
+            for info in bundle.infolist():
+                if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                    raise SystemExit(f"{source['id']}: unsafe archive member {info.filename} (link)")
+                target = target_of(info.filename)
+                if target is None or info.is_dir():
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with bundle.open(info) as reader, target.open("wb") as writer:
+                    shutil.copyfileobj(reader, writer, 1 << 20)
+    else:
+        with tarfile.open(archive) as tar:
+            for member in tar.getmembers():
+                target_of(member.name)
+                if member.issym() or member.islnk():
+                    raise SystemExit(f"{source['id']}: unsafe archive member {member.name}")
+            if strip:
+                for member in tar.getmembers():
+                    target = target_of(member.name)
+                    if target is None or not member.isfile():
+                        continue
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    with tar.extractfile(member) as reader, target.open("wb") as writer:
+                        shutil.copyfileobj(reader, writer, 1 << 20)
+            else:
+                tar.extractall(partial, filter="data")
     source["_archiveSha256"] = actual
     archive.unlink()
+
+
+def licence_text(path: Path) -> str:
+    """A licence file's text; a PDF (Karoryfer ships the licence line in its user guide) through pdftotext."""
+    if path.suffix.lower() == ".pdf":
+        return subprocess.check_output(["pdftotext", "-layout", str(path), "-"], text=True, errors="replace")
+    return path.read_text(errors="replace")
 
 
 def _licence_evidence(source: dict, folder: Path) -> dict:
@@ -121,8 +192,8 @@ def _licence_evidence(source: dict, folder: Path) -> dict:
         candidates = [folder / pattern] + sorted(p for p in folder.iterdir() if p.is_file() and licence_name.search(p.name))
     for path in candidates:
         if path.exists():
-            text = path.read_text(errors="replace")
-            if source["licenceMarker"] in text:
+            text = licence_text(path)
+            if source["licenceMarker"] in " ".join(text.split()):
                 return {"file": str(path.relative_to(folder)), "sha256": sha256_file(path), "marker": source["licenceMarker"]}
     raise SystemExit(f"{source['id']}: licence marker {source['licenceMarker']!r} not found in {pattern}")
 
