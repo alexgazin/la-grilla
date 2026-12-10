@@ -59,7 +59,9 @@ struct GrooveArrangementTests {
         }
         let pocket = try initial.suggesting("Boom bap, 8 bars at 96 BPM in E minor")
         let boom = Compiler.notes(try pocket.makeProject(name:"Pocket"))
-        #expect(original.contains{$0.track == 1 && $0.pad == 4})
+        // 65: the drums are grooves of the library (`GrooveLibrary`), so West Coast no longer always
+        // claps; it still plays other drums than boom bap, and boom bap claps nowhere.
+        #expect(original.filter{$0.track == 1} != boom.filter{$0.track == 1})
         #expect(!boom.contains{$0.track == 1 && $0.pad == 4})
         #expect(original.filter{$0.track==2} != boom.filter{$0.track==2})
     }

@@ -60,6 +60,8 @@ public enum FormAnalysis {
         if transition.stop != nil { return "stop" }
         if transition.sweep == .down { return "sweep-down" }
         if transition.sweep == .up { return "sweep-up" }
+        if transition.fill == nil, transition.swell == true { return "swell" }
+        if transition.fill == nil, transition.pickup == true { return "pickup" }
         if transition.fill == .toms { return "toms" }
         return "fill-crash"
     }

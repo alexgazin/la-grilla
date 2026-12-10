@@ -8,10 +8,16 @@ struct ArrangementOverviewTests {
         let summary = try ArrangementOverview.make(brief: brief)
         #expect(summary.sections.map(\.startBar) == [0,8,24])
         #expect(summary.bars == 32 && summary.sections[2].startBar + summary.sections[2].bars == summary.bars)
-        #expect(summary.sections[0].lanes == summary.sections[2].lanes)
+        // 65: the draft leads part A into part B with a transition (`StyleForms`); without it, the
+        // return of part A draws the same notes as the first time. The texture's arc plays the first
+        // of three parts as an intro, a little softer (`Texture.arc`), so the levels may differ.
+        let score = try PreparedTrackDraft.arrangedProject(brief: brief, name: "Check")
+        let plain = try ArrangementOverview.summarize({ var song = score; for index in song.sections.indices { song.sections[index].transition = nil }; return song }())
+        let notes = { (lanes: [ArrangementOverview.Lane]) in lanes.map { $0.bins.map { [$0.onsets, $0.minimumPitch ?? -1, $0.maximumPitch ?? -1] } } }
+        #expect(notes(plain.sections[0].lanes) == notes(plain.sections[2].lanes))
         #expect(summary.sections[0].lanes != summary.sections[1].lanes)
         let counts = summary.sections.flatMap(\.lanes).map(\.eventCount).reduce(0,+)
-        #expect(counts == Compiler.notes(try brief.makeProject(name: "Check")).count)
+        #expect(counts == Compiler.notes(score).count, "The picture draws every note the draft plays")
         #expect(summary.sections.flatMap(\.lanes).allSatisfy { $0.bins.count <= 24 && $0.bins.map(\.onsets).reduce(0,+) == $0.eventCount })
     }
 

@@ -25,7 +25,10 @@ struct ArrangementAuditionTests {
         let reopened = try PortableProject.decode(PortableProject.data(second), asCopy: false)
         let committed = try #require(reopened.arrangementRecipe?.brief)
         #expect(ArrangementAudition.take(in: committed) == .b)
-        #expect(try Compiler.notes(committed.makeProject(name: "Reopened B")) == notesB)
+        // Reopened as the app reopens it (`TrackBuilderView.openSavedArrangement`): the recipe's brief
+        // and its prompt, whose words choose the groove (`GrooveSpec.trackBuilder`).
+        let prompt = try #require(reopened.arrangementRecipe?.prompt)
+        #expect(try Compiler.notes(committed.makeProject(name: "Reopened B", sourcePrompt: prompt)) == notesB)
         let restored = ArrangementAudition.select(.a, in: committed)
         #expect(restored == original)
         #expect(try Compiler.notes(restored.makeProject(name: "Restored A")) == notesA)

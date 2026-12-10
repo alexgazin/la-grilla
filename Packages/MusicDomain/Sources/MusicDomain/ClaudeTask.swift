@@ -234,6 +234,8 @@ public enum ClaudePrimer {
         FEEL (how freely a part is played): none = exactly on the grid; light = slight drift; natural = snare a touch \
         behind, chords roll; loose = wider drift, lazy strum. strumHand (strum texture only): tight|normal|lazy.
 
+        \(MusicStyleProfile.primerSection)
+
         SCALES (semitones above the key root; handpan tunings keep every note playable on the instrument): \(scales)
         When a song has a scale, keep chords and notes inside it.
 

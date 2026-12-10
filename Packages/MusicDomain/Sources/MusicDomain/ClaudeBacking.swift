@@ -29,6 +29,9 @@ public struct BackingBrief: Equatable, Sendable {
     /// 65: a new form may get the style's lead or counter-line on a new melody track (`StyleBand`);
     /// false where the caller writes the melody and its instrument (the whole song's guide).
     public var addsLead = true
+    /// 65: the last songs for a similar request (`StyleMemoryProfile.recent(similarTo:)`); a new
+    /// form differs from them (`StyleForms`).
+    public var recent: [GenerationFingerprint] = []
     public init(style: String = "", mood: String = "", keepKeyAndTempo: Bool = true, form: Form = .keep, lockedSections: Set<UUID> = [], variation: Int = 0, styleSummary: String? = nil) {
         self.style = style; self.mood = mood; self.keepKeyAndTempo = keepKeyAndTempo; self.form = form; self.lockedSections = lockedSections; self.variation = variation; self.styleSummary = styleSummary
     }
@@ -74,6 +77,10 @@ public struct BackingPlan: Codable, Equatable, Sendable {
     public var sections: [Part]
     public var explanation: String
     public var instruments: Instruments? = nil
+    /// 66 · How the style is played (`StyleProfilePlan`: sub-family, feel, kit, space, density,
+    /// harmonic rhythm, substitutions, techniques). Required in the schema; optional here so plans
+    /// written before 66 still read.
+    public var styleProfile: StyleProfilePlan? = nil
 }
 
 public enum ClaudeBacking {
@@ -102,6 +109,7 @@ public enum ClaudeBacking {
     style. The instruments the musician names come first; "only piano" or "no drums" leave the others out. "" \
     keeps a track's sound (a melody "" adds no lead line); electronic styles may answer "" to keep their synths and \
     drum machines.
+    - styleProfile: as in STYLE PROFILE; the parts follow it (its feel picks the rhythms, its voices the textures and basses), and a substitution's instrument goes on the replaced instrument's track.
     - explanation: one or two short sentences on the main idea.
     """
 
@@ -133,6 +141,7 @@ public enum ClaudeBacking {
             "sections": Schema.array(part),
             "explanation": Schema.string("One or two sentences in the musician's language"),
             "instruments": instruments,
+            "styleProfile": StyleProfilePlan.schema,
         ])
     }
 
@@ -247,8 +256,10 @@ public enum ClaudeBacking {
         try project.validate()
         var result = project
         var repairs: [String] = []
+        // 66: how the style is played: the words first, then the plan's styleProfile, then defaults.
+        let style = MusicStyleProfile.resolve(words: brief.style + " " + brief.mood, plan: plan.styleProfile, repairs: &repairs)
         if !brief.keepKeyAndTempo {
-            let tempo = min(220, max(50, plan.tempo))
+            let tempo = min(220, max(50, style?.tempo(claude: plan.tempo, repairs: &repairs) ?? plan.tempo))
             if tempo != plan.tempo { repairs.append(String(format: NSLocalizedString("Tempo %d BPM was moved into 50–220.", comment: "AI repair"), plan.tempo)) }
             result.bpm = Double(tempo)
             if let root = roots.firstIndex(of: plan.key.root) { result.keyRoot = root; result.minor = plan.key.mode == "minor" }
@@ -298,10 +309,12 @@ public enum ClaudeBacking {
         // song's piano and the classic bass under every style; the musician's words win.
         let words = brief.style + " " + brief.mood
         let lineup = StyleBand.lineup(words: words, plan: plan.instruments, project: result,
-                                      lead: !brief.addsLead ? .elsewhere : brief.form != .keep ? .newTrack : .none)
+                                      lead: !brief.addsLead ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style)
         // 64: the drums' kit as asked (the plan's, the request's words, the style's or genre's kit);
         // nil leaves it to each beat.
         let kitWish = RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)
+        // 65: the parts' drums are grooves of the library in the words' feel (`GrooveBacking`).
+        var grooves = GrooveBacking(plan: plan, brief: brief, words: words, lineup: lineup, project: project, profile: style)
         // 65: "no drums" / «без ударных» leaves no beat in the parts the plan writes, whatever the
         // answer says: a kept form took the song's beat along under a calm handpan backing. Only a
         // locked drum track keeps its drums. "only piano" leaves them out too.
@@ -309,6 +322,7 @@ public enum ClaudeBacking {
         if noDrums, result.tracks[1].locked == true {
             repairs.append(NSLocalizedString("The drums track is locked, so the drums stay as they are.", comment: "AI repair"))
         }
+        if let style { parts = MusicStyleProfile.align(parts, style: style, words: words, bpm: result.bpm, chords: lineup.instruments.chords, repairs: &repairs) }
         for (part, index) in zip(parts, targets) where index < result.sections.count {
             let section = result.sections[index]
             let existing = BackingEditor.chordSlots(result, sectionID: section.id)
@@ -345,6 +359,9 @@ public enum ClaudeBacking {
                 // Drums you played or programmed stay; only empty parts and template beats change.
                 if BackingEditor.hasHandMadeDrums(result, sectionID: section.id) {
                     repairs.append(String(format: NSLocalizedString("%@: your own drums were kept.", comment: "AI repair"), section.name))
+                } else if result.tracks[1].locked != true, var groove = grooves {
+                    rhythmTitle = try groove.place(preset, part: part, section: section, in: &result)
+                    grooves = groove
                 } else if result.tracks[1].locked != true {
                     try BackingEditor.placeRhythm(preset, at: .init(sectionID: section.id), in: &result, wish: kitWish)
                     rhythmTitle = preset.title
@@ -374,6 +391,7 @@ public enum ClaudeBacking {
         // 59: the instruments the plan picked (ids only), checked against the catalog; 65: with the
         // style's band on the tracks it left alone, and the band's built-in synths.
         var wanted = lineup.instruments
+        grooves?.instruments(&wanted)
         if noDrums { wanted.drums = nil }
         let instruments = applyInstruments(wanted, to: &result, repairs: &repairs)
         StyleBand.applySynths(lineup.synths, to: &result)
@@ -388,6 +406,19 @@ public enum ClaudeBacking {
             let earlier = Set(project.patterns.map(\.id))
             RecordedKits.fit(&result, patterns: Set(result.patterns.filter { !earlier.contains($0.id) && $0.template != nil }.map(\.id)))
         }
+        // 65: a new form's resting layers and a transition at every new boundary (`StyleForms`); first,
+        // so the groove library's transitions and the texture's swell into a chorus fill only the
+        // boundaries the form leaves open.
+        if StyleForms.enabled { StyleForms.dress(&result, brief: brief, before: project, changed: changes.map(\.sectionID)) }
+        let dressed = Set(result.tracks.map(\.id))
+        grooves?.finish(&result)
+        // 65 · R: the style's texture on what this backing wrote (`Texture.arrange`): voicings, a bed,
+        // horn voices, chorus octaves, the arc and, for a new form, pans and the room. 66: shaped by
+        // the style profile (`MusicStyleProfile.textureSpec`).
+        Texture.arrange(&result, words: words, before: project, written: changes.map(\.sectionID), kept: Set(changes.filter(\.keptChords).map(\.sectionID)),
+                        form: brief.form, addsLead: brief.addsLead, spec: style?.textureSpec(TextureSpec.preset(words: words), words: words))
+        // 65: a bed the texture added rests where the form rests a new lead.
+        if StyleForms.enabled { StyleForms.restAdded(&result, brief: brief, since: dressed) }
         // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
         // heard (a stand-in synth where nothing else would play; an upright bass chosen here gets its
         // phone lift). The tracks whose sound this backing chose (added, an instrument, the band's
@@ -398,6 +429,8 @@ public enum ClaudeBacking {
         let added = AudibleArrangement.added(result, since: project)
         let basses = result.tracks.filter { $0.role == .bass }.map(\.id)
         AudibleArrangement.voice(&result, tracks: added.union(basses).union(instruments.map(\.trackID)))
+        // 66: an acoustic style plays recorded instruments on those tracks, not stand-in synths.
+        style?.finish(&result, tracks: added.union(basses).union(instruments.map(\.trackID)))
         AudibleArrangement.present(&result, tracks: added.union(instruments.map(\.trackID)))
         let before = Dictionary(project.tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let chosen = Set(result.tracks.filter { track in

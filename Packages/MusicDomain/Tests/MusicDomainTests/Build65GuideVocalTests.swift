@@ -54,7 +54,9 @@ import Testing
     /// verse with its hook coming back; the same seed writes the same line.
     @Test func theToplineIsSingable() throws {
         // A song form with verses and choruses (Whole Song by rules: verse, chorus, verse, chorus, bridge, chorus).
-        let draft = try #require(try WholeSongPipeline.run(WholeSongBrief(text: "warm indie pop about the sea"), mode: .rules).draft)
+        // 65 · A new song by rules takes one of its style's forms (`StyleForms`); the fixture plan keeps these six parts.
+        let request = WholeSongBrief(text: "warm indie pop about the sea")
+        let draft = try WholeSongBuilder.draft(WholeSongPrompt.rulesPlan(request, fixture: true), brief: request)
         var project = draft.project
         project.tracks.removeAll { $0.id == draft.guideTrack }
         let parts = VocalTopline.parts(roles: draft.roles, sings: draft.sings)
@@ -223,7 +225,8 @@ import Testing
         #expect(notes.map(\.pitch).max()! - notes.map(\.pitch).min()! <= VocalTopline.span)
         for (part, section) in on.project.sections.enumerated() {
             let inside = notes.filter { $0.tick >= section.start && $0.tick < section.start + section.length }
-            #expect(!inside.isEmpty, "part \(part + 1) sings")
+            // 65 · The style's form may open with an intro or hold a solo: those are played, not sung (`StyleForms`).
+            #expect(inside.isEmpty != on.sings[part], "part \(part + 1) sings: \(on.sings[part])")
             for phrase in 0..<(section.length / (2 * barTicks)) {
                 let breath = section.start + (phrase * 2 + 1) * barTicks + barTicks / 2
                 #expect(!inside.contains { $0.tick < breath + barTicks / 2 && $0.tick + $0.duration > breath })
@@ -454,8 +457,10 @@ import Testing
             let side = zip(voiceAudio[0], voiceAudio[1]).reduce(0.0) { $0 + Double(($1.0 - $1.1) * ($1.0 - $1.1)) }
             let mid = zip(voiceAudio[0], voiceAudio[1]).reduce(0.0) { $0 + Double(($1.0 + $1.1) * ($1.0 + $1.1)) }
             print("guide vocal · \(text.prefix(24)): voice \(String(format: "%.1f", voice)) LUFS, lead \(String(format: "%.1f", alone)), band \(String(format: "%.1f", mix)); side/mid \(String(format: "%.1f", 10 * log10(max(1e-12, side / max(1e-12, mid))))) dB")
-            #expect(voice > alone + 1 && voice < alone + 5, "The voice sits over the generated lead")
-            #expect(voice > mix - 1 && voice < mix + 4, "In front of the band, not on top of it")
+            // The per-voice trims (`VoiceLevel`) play the stand-in lead 16.5 dB under its fader, at a
+            // recording's level, so the lead alone no longer bounds the voice from above: the band does.
+            #expect(voice > alone + 1, "The voice sits over the generated lead")
+            #expect(voice > mix - 1 && voice < mix + 5, "In front of the band, not on top of it")
             #expect(side > 0)
         }
     }

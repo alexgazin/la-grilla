@@ -41,19 +41,19 @@ import Foundation
         mutating func run(_ x: Double) -> Double { let y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y }
     }
 
-    /// Integrated loudness of one track (8 bars) through the phone filter, LUFS.
-    static func phoneLoudness(_ project: Project, track: Int) async throws -> Double {
-        try await loudness(project, track: track).phone
+    /// Integrated loudness of one track (8 bars from tick `from`) through the phone filter, LUFS.
+    static func phoneLoudness(_ project: Project, track: Int, from: Int = 0) async throws -> Double {
+        try await loudness(project, track: track, from: from).phone
     }
 
-    /// Integrated loudness of one track (8 bars) on full-range speakers and through the phone filter, LUFS.
-    static func loudness(_ project: Project, track: Int) async throws -> (full: Double, phone: Double) {
+    /// Integrated loudness of one track (8 bars from tick `from`) on full-range speakers and through the phone filter, LUFS.
+    static func loudness(_ project: Project, track: Int, from: Int = 0) async throws -> (full: Double, phone: Double) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("audible-" + UUID().uuidString + ".wav")
         defer { try? FileManager.default.removeItem(at: url) }
         var song = project
         for index in song.tracks.indices where song.tracks[index].role == .drums { song.tracks[index].studioSound = nil }
         let settings = WAVSettings(sampleRate: 48_000, bitDepth: 16, tailSeconds: 0, dither: false)
-        _ = try await OfflineRenderer.render(song, to: url, settings: settings, range: 0..<min(song.length, 8 * barTicks), isolatedTrack: song.tracks[track].id)
+        _ = try await OfflineRenderer.render(song, to: url, settings: settings, range: from..<min(song.length, from + 8 * barTicks), isolatedTrack: song.tracks[track].id)
         let wav = try LoudnessMeter.readWAV(url)
         let filtered = wav.channels.map { channel in
             var first = HighPass(rate: Double(wav.rate)), second = HighPass(rate: Double(wav.rate))
@@ -93,7 +93,8 @@ import Foundation
 
     @Test func builderBassAndLeadReachAPhoneSpeaker() async throws {
         let text = "house track"
-        let project = try PreparedTrackDraft.arrangedProject(brief: TrackBrief().suggesting(text), name: "Audible", sourcePrompt: text)
+        // The voices alone: the texture's chorus octave (65 · R) would lift the built-in lead too.
+        let project = try Texture.$bypassed.withValue(true) { try PreparedTrackDraft.arrangedProject(brief: TrackBrief().suggesting(text), name: "Audible", sourcePrompt: text) }
         let parts = Self.parts(project)
         let chords = try #require(parts.firstIndex(of: .chords)), bass = try #require(parts.firstIndex(of: .bass)), lead = try #require(parts.firstIndex(of: .lead))
         // Build 64: the bass and the lead on the built-in voice. Then: their own voices, each at its own
@@ -168,8 +169,10 @@ import Foundation
         // 17.2 → 6.0 dB, the bass −6.5 → −0.9 LU against the chords on a phone.
         var before = result.project
         before.tracks[bass].synth = nil; before.tracks[bass].levelMatched = nil
-        let was = try await Self.loudness(before, track: bass), now = try await Self.loudness(result.project, track: bass)
-        let chords = try await Self.phoneLoudness(result.project, track: 0)
+        // Measured where the band plays: since build 65 a house form may open with a calm intro.
+        let from = result.project.sections.first { ($0.backing?.resolvedEnergy ?? .normal) != .calm }?.start ?? 0
+        let was = try await Self.loudness(before, track: bass, from: from), now = try await Self.loudness(result.project, track: bass, from: from)
+        let chords = try await Self.phoneLoudness(result.project, track: 0, from: from)
         #expect((was.full - was.phone) - (now.full - now.phone) > 5, "phone loss \(was.full - was.phone) → \(now.full - now.phone) dB")
         #expect(now.phone - chords > was.phone - chords + 3 && now.phone - chords > -6, "bass \(was.phone - chords) → \(now.phone - chords) LU on a phone")
 

@@ -165,3 +165,53 @@
 
 /* 63 · A requested bansuri is played by the concert flute */
 "No bansuri in the library — the concert flute plays" = "No bansuri in the library — the concert flute plays";
+
+/* 66 · A style profile: an instrument plays instead of another (instrument, replaced instrument) */
+"Chords: %@ instead of %@" = "Chords: %@ instead of %@";
+"Bass: %@ instead of %@" = "Bass: %@ instead of %@";
+"Lead: %@ instead of %@" = "Lead: %@ instead of %@";
+"Drums: %@ instead of %@" = "Drums: %@ instead of %@";
+
+/* 66 · A style profile: the tempo moved into the style's range */
+"The tempo was moved to %@ BPM to fit the style." = "The tempo was moved to %@ BPM to fit the style.";
+
+/* 66 · A style profile: a meter the app does not play */
+"Only 4/4 plays here: %@ became a 4/4 feel." = "Only 4/4 plays here: %@ became a 4/4 feel.";
+
+/* 66 · A style profile: Claude named a value the app does not know */
+"The style value “%@” is unknown; the description is read instead." = "The style value “%@” is unknown; the description is read instead.";
+
+/* 66 · A style profile: a part's beat was replaced (part name) */
+"%@: the beat was changed to fit the style's feel." = "%@: the beat was changed to fit the style's feel.";
+
+/* 66 · A style profile: the track builder's groove was replaced */
+"The builder's groove was changed to fit the style." = "The builder's groove was changed to fit the style.";
+
+/* 65 · Groove library: the feel of a generated part's beat (`GrooveSpec.Feel.localizedTitle`). Swing, Four on the floor
+   and Boom bap repeat their frozen Localizable.strings entries so that every feel reads from this table. */
+"Straight eighths" = "Straight eighths";
+"Straight sixteenths" = "Straight sixteenths";
+"Shuffle" = "Shuffle";
+"Broken beat" = "Broken beat";
+"Half-time" = "Half-time";
+"Afro groove" = "Afro groove";
+"Latin groove" = "Latin groove";
+"Brush ballad" = "Brush ballad";
+"Minimal beat" = "Minimal beat";
+"Swing" = "Swing";
+"Four on the floor" = "Four on the floor";
+"Boom bap" = "Boom bap";
+
+/* 65 · Forms: the whole song's explanation by rules (genre, the form's parts) */
+"A %@ song by rules on this iPhone, form: %@." = "A %@ song by rules on this iPhone, form: %@.";
+
+/* 65 · Forms: transitions (`SectionTransition.localizedSummary`), the forms' new part names
+   (`StyleForms.localizedName`) and the offline composer's explanation (genre, the form's parts) */
+"Swell" = "Swell";
+"Pickup" = "Pickup";
+"Breakdown" = "Breakdown";
+"Groove" = "Groove";
+"Climax" = "Climax";
+"Head" = "Head";
+"Shout chorus" = "Shout chorus";
+"Offline plan in the %@ style, form: %@." = "Offline plan in the %@ style, form: %@.";

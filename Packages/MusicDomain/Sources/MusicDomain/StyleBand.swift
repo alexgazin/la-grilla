@@ -227,16 +227,21 @@ public enum StyleBand {
     /// refuses nothing of it. The lead is filled only where `lead` allows and the plan chose no
     /// instruments of its own (an answer that picks a band and leaves the melody "" wants no lead).
     /// A handpan scale keeps its chords instrument; "keep my sounds" and "only …" fill nothing.
-    public static func lineup(words: String, plan: BackingPlan.Instruments?, project: Project, lead: LeadPlace) -> Lineup {
-        let named = InstrumentRequest.plan(words) ?? BackingPlan.Instruments()
+    /// 66: with a style profile, a substitute plays the replaced instrument's role whatever the plan
+    /// picks ("cello instead of double bass": the cello on the bass, no double bass anywhere), a
+    /// sub-family plays its own band (London jazz: grand piano, arco bass, tenor sax), an acoustic
+    /// profile plays no synths and the profile's kit comes before the band's.
+    public static func lineup(words: String, plan: BackingPlan.Instruments?, project: Project, lead: LeadPlace, profile: MusicStyleProfile? = nil) -> Lineup {
+        let named = profile.map { $0.instruments(in: words) ?? BackingPlan.Instruments() } ?? InstrumentRequest.plan(words) ?? BackingPlan.Instruments()
         let only = InstrumentRequest.namesOnly(words)
         let refused = InstrumentRequest.refused(words)
         let wantsBass = InstrumentRequest.mentionsBass(words)
         let refusesBass = InstrumentRequest.refusesBass(words) || (only && named.bass == nil && !wantsBass)
         let refusesDrums = InstrumentRequest.refusesRhythm(words) || (only && !InstrumentRequest.wantsRhythm(words))
-        let band = enabled ? Self.band(for: words) : nil
+        let band = enabled ? profile?.subFamily?.band ?? Self.band(for: words) : nil
         var lineup = Lineup(instruments: BackingPlan.Instruments(), only: only, refusesBass: refusesBass, refusesDrums: refusesDrums, band: band)
         func isRefused(_ id: String) -> Bool {
+            if profile?.replaces(id) == true { return true }
             guard let entry = InstrumentCatalog.entry(id) else { return false }
             return refused.contains { InstrumentRequest.covers($0, entry) }
         }
@@ -244,8 +249,17 @@ public enum StyleBand {
             let trimmed = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty || trimmed.lowercased() == "none" || isRefused(trimmed) ? nil : trimmed
         }
+        // 66: a substitute plays its role, and only that one.
+        let roles: [MusicStyleProfile.Role] = [.chords, .bass, .lead, .drums]
+        let pinned: [String?] = roles.map { profile?.substitution(for: $0)?.instrument }
+        func swapped(_ id: String?, at place: Int) -> String? {
+            guard let id, let profile else { return id }
+            return profile.substitutions.contains { $0.role != roles[place] && MusicStyleProfile.same($0.instrument, id) } ? nil : id
+        }
         // The plan's picks, and what the musician's words name, per role (chords, bass, melody, drums).
-        let picks: [String?] = [plan?.chords, plan?.bass, plan?.melody, plan?.drums].map(value)
+        let picks: [String?] = [plan?.chords, plan?.bass, plan?.melody, plan?.drums].map(value).enumerated().map { place, pick in
+            pinned[place] ?? swapped(pick, at: place)
+        }
         let asked: [String?] = [named.chords, named.bass, named.melody, named.drums]
         let chose = zip(picks, asked).contains { pick, word in pick != nil && pick != word }
         let fills = band != nil && !only && !InstrumentRequest.keepsSounds(words)
@@ -254,7 +268,15 @@ public enum StyleBand {
             return project.tracks[index].locked != true && project.tracks[index].instrumentSample == nil
         }
         func pick(_ sounds: [Sound], role: TrackRole) -> Sound? {
-            sounds.first { sound in
+            // 66: an acoustic profile plays recorded instruments only; an electronic one a synth bass first.
+            var sounds = sounds
+            if profile?.isAcoustic == true {
+                let fallback: [Sound] = switch role { case .harmony: [i("grand-steinway"), i("piano-v2")]; case .bass: [i("upright-pizz")]; default: [] }
+                sounds = sounds.filter { if case .synth = $0 { false } else { true } } + fallback
+            } else if profile?.isElectronic == true, role == .bass, !sounds.isEmpty {
+                sounds = [synthBass] + sounds
+            }
+            return sounds.first { sound in
                 guard playable(sound, role: role) else { return false }
                 guard case .instrument(let id) = sound else { return true }
                 return !isRefused(id)
@@ -283,7 +305,9 @@ public enum StyleBand {
         if lead != .elsewhere { fill(.melody, band?.lead ?? [], allowed: leadAllowed, into: \.melody, at: 2) }
         if !refusesDrums {
             if let chosen = picks[3] ?? asked[3] { lineup.instruments.drums = chosen }
-            else if fills, free(.drums), let kit = band?.kit, available(kit, role: .drums), !isRefused(kit) { lineup.instruments.drums = kit }
+            else if fills || (profile?.kitID != nil && !only && !InstrumentRequest.keepsSounds(words)), free(.drums), let kit = profile?.kitID ?? band?.kit, available(kit, role: .drums), !isRefused(kit) {
+                lineup.instruments.drums = kit
+            }
         }
         return lineup
     }

@@ -348,14 +348,16 @@ struct OfflineComposerAndHintTests {
         let project = Project.demo()
         // 61: a style word brings the beat ("handpan" alone names only an instrument: no drums).
         let plan = RulesBackingComposer.plan(BackingBrief(style: "acoustic handpan", form: .free), project: project)
-        #expect(plan.sections.map(\.name) == ["Intro", "Verse", "Chorus", "Verse", "Chorus", "Outro"])
+        // 65: one of ambient music's forms (`StyleForms`, a handpan is ambient), calm at its start.
+        #expect(StyleForms.templates(.ambient, sub: nil).map(\.signature).contains(StyleForms.signature(plan.sections.map { ($0.name, $0.bars) })), "\(plan.sections.map(\.name))")
         #expect(plan.sections.allSatisfy { BeatPreset.preset($0.rhythm)?.genre == .acoustic })
-        #expect(plan.sections[2].energy == "dense" && plan.sections[0].energy == "calm")
+        #expect(plan.sections[0].energy == "calm" && plan.sections.contains { $0.energy != "calm" })
         #expect(plan.instruments?.chords == "hang")
         let result = try ClaudeBacking.candidate(plan, brief: BackingBrief(style: "acoustic handpan", form: .free), project: project)
         #expect(result.repairs.isEmpty, "\(result.repairs)")
-        #expect(result.project.length == 40 * barTicks)
-        #expect(result.project.sections[1].backing?.texture == .handpan && result.project.sections[1].backing?.bass == .ostinato)
+        #expect(result.project.length == plan.sections.reduce(0) { $0 + $1.bars } * barTicks)
+        let verse = try #require(result.project.sections.first { StyleForms.letter($0.name) == "v" })
+        #expect(verse.backing?.texture == .handpan && verse.backing?.bass == .ostinato)
     }
 
     @Test func anEmptySongSuggestsComposing() {

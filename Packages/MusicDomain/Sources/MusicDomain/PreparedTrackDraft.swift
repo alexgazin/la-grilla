@@ -77,7 +77,7 @@ public struct PreparedTrackDraft: Sendable {
         // 65: the style the description names plays its band on the tracks it leaves alone (lo-fi:
         // Rhodes keys and an upright bass), and its lead on the lead the builder wrote; the drums
         // stay with the recorded kit below.
-        let lineup = StyleBand.lineup(words: sourcePrompt, plan: wanted, project: project, lead: .existingTrack)
+        let lineup = StyleBand.lineup(words: sourcePrompt, plan: wanted, project: project, lead: .existingTrack, profile: brief.styleProfile)
         var band = lineup.instruments
         band.drums = wanted?.drums
         var notes: [String] = []
@@ -88,6 +88,19 @@ public struct PreparedTrackDraft: Sendable {
         if RecordedKits.enabled, RecordedKits.hasDrums(project), case .kit(let id) = RecordedKits.wish(for: brief, prompt: sourcePrompt) {
             RecordedKits.apply(id, to: &project)
         }
+        // 65: the parts lead into each other the style's way (`StyleForms`): a fill into the hook, a
+        // riser out of a house intro.
+        if StyleForms.enabled { StyleForms.addTransitions(&project, words: sourcePrompt + " " + brief.style.title) }
+        // 65 · R: the texture of the style the description names (`Texture`): voicings, places in the
+        // stereo field, the room, a bed, chorus octaves and the arc; the levels just below take the bed
+        // too. A recipe without its words plays its genre's, or its sketch style's (hip-hop: boom bap).
+        let genre = brief.beatlessGenre ?? BeatPreset.Genre(rawValue: brief.style.rawValue) ?? .boomBap
+        let texture = sourcePrompt.isEmpty ? TextureSpec.preset(for: genre) : TextureSpec.preset(words: sourcePrompt)
+        // 66: shaped by the brief's style profile (London jazz: modern jazz's quartal voicings, a hall).
+        Texture.apply(brief.styleProfile?.textureSpec(texture, words: sourcePrompt) ?? texture, to: &project)
+        // 66: an acoustic style plays no synths: its stand-ins give way to recorded instruments, before
+        // the levels below.
+        if let style = brief.styleProfile { AudibleArrangement.voice(&project); style.finish(&project) }
         // 65: the bass and the lead are heard (a stand-in synth where nothing else plays) at the
         // generated-song levels.
         AudibleArrangement.finish(&project)

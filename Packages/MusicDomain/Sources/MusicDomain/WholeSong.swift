@@ -48,6 +48,9 @@ public struct WholeSongPlan: Codable, Equatable, Sendable {
     public var instruments: BackingPlan.Instruments?
     public var vocal: Vocal
     public var explanation: String
+    /// 66 · How the style is played (`StyleProfilePlan`). Required in the schema; optional here so
+    /// plans written before 66 still read.
+    public var styleProfile: StyleProfilePlan? = nil
 }
 
 /// One guide line for the first part of each singing role (≤ 4 roles, ≤ 32 bars), in the 57 note-line
@@ -169,6 +172,8 @@ public struct WholeSongBrief: Equatable, Sendable {
     public var lockedMelody: WholeSongLockedMelody?
     /// Voice 2.0 (group G): the hummed idea itself; it fills `lockedMelody` when that is not given.
     public var sungIdea: SungIdea?
+    /// 65: the last songs for a similar request; a new song's form differs from them (`StyleForms`).
+    public var recent: [GenerationFingerprint] = []
     /// 65 · "Guide vocal (sketch voice)": the guide singer sings the melody in front of the band (`VocalTopline`):
     /// Claude's lyrics draft where there is one, "la" and "loo" elsewhere; by rules, a singable topline. Off by default.
     public var vocal: Bool
@@ -302,10 +307,11 @@ public enum WholeSongBuilder {
         var instruments = plan.instruments
         instruments?.melody = nil
         let backing = BackingPlan(title: base.name, tempo: tempo, key: .init(root: ClaudeBacking.roots[root], mode: base.minor ? "minor" : "major"),
-                                  sections: parts.map(backingPart), explanation: plan.explanation, instruments: instruments)
+                                  sections: parts.map(backingPart), explanation: plan.explanation, instruments: instruments,
+                                  styleProfile: plan.styleProfile)
         let style = [brief.genre.map(\.title), brief.description].compactMap { $0 }.joined(separator: " ")
         // 65: the band of the style plays the chords and bass; the guide is the song's melody.
-        var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free)
+        var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free, variation: brief.variation)
         backingBrief.addsLead = false
         let candidate = try ClaudeBacking.candidate(backing, brief: backingBrief, project: base)
         repairs += candidate.repairs
@@ -558,7 +564,9 @@ public enum WholeSongRules {
     /// Sound and mix by rules: the genre's studio room with glue and the limiter, and, when
     /// "Recorded instruments by genre" is on, the genre's recorded instruments on tracks the plan
     /// left without a sound. Master target −14 LUFS (streaming).
-    public static func sound(_ draft: WholeSongDraft, defaults: SoundDefaults) -> WholeSongDraft {
+    /// 65 · R: `words` is the request's style (as the plan's backing read it): its texture's bed goes
+    /// under the guide, every part takes its place and the room its space (`Texture`).
+    public static func sound(_ draft: WholeSongDraft, defaults: SoundDefaults, words: String = "") -> WholeSongDraft {
         var result = draft
         var project = draft.project
         project.setStudioMix(StudioMix.preset(for: draft.genre ?? project.studioGenre))
@@ -567,6 +575,10 @@ public enum WholeSongRules {
         // 65: a bass or melody still without a sound gets a stand-in synth, and the parts take the
         // generated-song levels (the guide sets its own just after).
         AudibleArrangement.finish(&project)
+        var texture = words.isEmpty ? TextureSpec.preset(for: draft.genre ?? project.studioGenre) : TextureSpec.preset(words: words)
+        // 66: shaped by the request's style profile (`MusicStyleProfile.textureSpec`).
+        if let profile = MusicStyleProfile.resolve(words: words) { texture = profile.textureSpec(texture, words: words) }
+        Texture.apply(texture, to: &project, scope: .init(tracks: [], vocal: draft.guideTrack))
         // 64: an electronic beat with no recorded kit plays its synthesized machine (808, 909…),
         // staged with the song, never the built-in kit.
         if RecordedKits.enabled, let pads = try? RecordedKits.addMachine(to: &project, fallback: (draft.genre ?? project.studioGenre).flatMap(RecordedKits.machine(for:))) {
