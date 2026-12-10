@@ -59,7 +59,7 @@ struct PhraseBackingView: View {
             }
         }
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { run(claude: false) })
         .presentationDetents([.medium, .large], selection: $detent)
         .onAppear(perform: prepare)
         .onChange(of: track) { _, _ in rerun() }

@@ -59,7 +59,7 @@ struct PartVariantsView: View {
             }
         }
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { run(claude: false) })
         .presentationDetents([.medium, .large], selection: $detent)
         .onAppear {
             if let id = partID, let target = project.sections.first(where: { $0.id == id }), target.id != session.section.id { session.select(target) }

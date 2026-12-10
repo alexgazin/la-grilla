@@ -46,7 +46,7 @@ struct ContinueIdeaView: View {
             }
         }
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { run(claude: false) })
         .presentationDetents([.medium, .large], selection: $detent)
         .onAppear { if !full { run(claude: false) } }
         .onChange(of: length) { _, _ in if !full { run(claude: false) } }

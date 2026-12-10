@@ -3630,8 +3630,6 @@
 "Notes already written stay as they are. Chords, hints, generators and Claude follow the scale." = "Notes already written stay as they are. Chords, hints, generators and Claude follow the scale.";
 "Use it in Claude requests" = "Use it in Claude requests";
 "Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude." = "Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude.";
-"Claude is on for this test" = "Claude is on for this test";
-"Test access is on: Claude works without your own key." = "Test access is on: Claude works without your own key.";
 "Server address (built in)" = "Server address (built in)";
 "The server holds the Claude key and counts requests per code. Requests pass through it and are not stored." = "The server holds the Claude key and counts requests per code. Requests pass through it and are not stored.";
 

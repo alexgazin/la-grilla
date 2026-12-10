@@ -42,7 +42,7 @@ struct MixWordsView: View {
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { _ = understandHere(fallback: false) })
         .onAppear { claudeCost = AICost.estimate(MixWordsTask.profile) }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }

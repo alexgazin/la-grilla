@@ -44,7 +44,7 @@ struct BarEditView: View {
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { runOffline() })
         .onAppear { selectPart(); claudeCost = AICost.estimate(BarEditTask.profile) }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }

@@ -410,7 +410,7 @@ struct RestyleView: View {
             .navigationTitle("Restyle").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "restyle.close") { session.endHarmonyPreview(); session.sheet = nil } } }
         }
-        .aiConsent(request)
+        .aiConsent(request, offline: genre == nil ? nil : { if let genre { preview(genre) } })
         .modifier(SheetMessageAlert(session: session))
         .onDisappear { session.endHarmonyPreview() }
     }

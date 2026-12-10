@@ -199,6 +199,8 @@ struct GridView: View {
                             VStack(spacing:0){fitPartButton.frame(height:clipMode ? 28:formBandHeight+28);trackLabel(.harmony,height:harmonyHeight);trackLabel(.drums,height:drumHeight);if showsRootBassLane { trackLabel(.bass,height:bassHeight) };ForEach(session.displayProject.tracks.filter{$0.role == .melody}){track in melodyTrackLabel(track)};ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()),id:\.element.id){lane,track in audioTrackLabel(track,lane:lane)}}.frame(width:gutter)
                             ScrollView(.horizontal,showsIndicators:true){ZStack(alignment:.topLeading){
                                 timeline
+                                // 66: the bars an AI proposal changes, outlined while its preview is open (report #47).
+                                AIDiffGridOutline(barWidth:barWidth,top:clipMode ? 0:formBandHeight,height:musicHeight)
                                 // 65: drawn every display frame between audio reads; each frame moves the follow-scroll.
                                 // Under a sheet, at the read rate and without the follow.
                                 GridPlayhead(audio:session.audio,barWidth:barWidth,height:musicHeight,top:clipMode ? 0:formBandHeight,
