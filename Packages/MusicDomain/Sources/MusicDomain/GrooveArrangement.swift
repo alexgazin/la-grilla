@@ -29,6 +29,16 @@ enum GrooveArrangement {
         let calm = brief.beatlessGenre.map { RulesBackingComposer.defaults(for: $0).texture }
         let drumSeed = brief.seed &+ brief.drumVariation
         let bassSeed = brief.seed &+ brief.bassVariation
+        // 66: the style profile's groove where the builder's own does not play it (London jazz's
+        // straight eighths under the jazz style), the keys' texture for a chords technique (a handpan
+        // picking its ostinato), the bass's and lead's techniques (a bowed cello, sax long tones).
+        let profile = brief.styleProfile
+        let styledFeel = profile?.feel.flatMap { Self.plays($0, style: brief.style, hipHop: brief.hipHopFeel) ? nil : $0 }
+        let keysTexture: ChordTexture? = profile.flatMap { style in
+            style.technique(for: .chords) == nil ? nil : style.texture(.sustain, calm: false, chordsInstrument: brief.instruments?.chords)
+        }
+        let bassTechnique = profile?.technique(for: .bass), leadTechnique = profile?.technique(for: .lead)
+        let density = profile?.density ?? .medium
         var previousVoicing: [Int] = []
         for (part, range) in [(0, 0..<split), (1, split..<brief.bars)] {
             let length = range.count * barTicks
@@ -36,6 +46,9 @@ enum GrooveArrangement {
             var section = Section(name: NSLocalizedString(sectionName, comment: "Generated section"),
                                   start: range.lowerBound * barTicks, length: length)
             if let calm { section.backing = SectionBacking(texture: calm == .sustain ? nil : calm, energy: part == 0 ? .calm : nil).stored }
+            else if let keysTexture {
+                section.backing = SectionBacking(texture: keysTexture == .sustain ? nil : keysTexture, energy: density == .sparse && part == 0 ? .calm : nil).stored
+            }
             song.sections.append(section)
             var keys = Pattern(length: length), beat = Pattern(length: length)
             var low = Pattern(length: length), tune = Pattern(length: length)
@@ -50,28 +63,34 @@ enum GrooveArrangement {
                 let nextChord = chords[(bar + 1) % chords.count]
                 // 61: a description that wants no drums ("handpan and bansuri flute") leaves them out.
                 if brief.drums != false {
-                    beat.drums += percussion(style: brief.style, feel: brief.hipHopFeel, seed: drumSeed, bar: bar, lift: part == 1)
+                    let hits = styledFeel.map { Self.styledPercussion($0, density: density, seed: drumSeed, bar: bar, lift: part == 1) }
+                        ?? percussion(style: brief.style, feel: brief.hipHopFeel, seed: drumSeed, bar: bar, lift: part == 1)
+                    beat.drums += hits
                         .filter { $0.tick + 120 <= end }
                         .map { DrumEvent(tick: at + $0.tick, pad: $0.pad, velocity: $0.velocity) }
                 }
                 if calm != nil {
                     low.notes?.append(NoteEvent(tick: at, duration: min(end, 2*ppq), pitch: 36+(chord.slashBass ?? chord.root), velocity: 74))
+                } else if let bassTechnique, let line = Self.styledBass(chord, next: nextChord, technique: bassTechnique, density: density, seed: bassSeed,
+                                                                         bar: bar, lift: part == 1, end: end, at: at) {
+                    low.notes?.append(contentsOf: line)
                 } else {
                     low.notes?.append(contentsOf: bassLine(chord, next: nextChord, style: brief.style, feel: brief.hipHopFeel, seed: bassSeed,
                                                            bar: bar, lift: part == 1, end: end, at: at))
                 }
-                if bar >= brief.introBars, calm != nil {
+                let phrase = leadTechnique == .longTones
+                    ? Self.longTones(chord, seed: brief.seed, bar: bar, lift: part == 1, sparse: density == .sparse, end: end, at: at)
+                    : melody(chord, style: brief.style, seed: brief.seed, bar: bar, lift: part == 1, end: end, at: at)
+                if bar >= brief.introBars, calm != nil || keysTexture != nil {
                     keys.chords.append(ChordEvent(tick: at + brief.keysOffset, duration: end - brief.keysOffset, chord: chord))
-                    tune.notes?.append(contentsOf: melody(chord, style: brief.style, seed: brief.seed,
-                                                         bar: bar, lift: part == 1, end: end, at: at))
+                    tune.notes?.append(contentsOf: phrase)
                 } else if bar >= brief.introBars {
                     let stab = (brief.style == .house ? ppq / 2 : 0) + brief.keysOffset
                     keys.chords.append(ChordEvent(tick: at + stab, duration: min(end-stab, part == 1 ? 2*ppq : 3*ppq), chord: chord))
                     if part == 1 && end == barTicks {
                         keys.chords.append(ChordEvent(tick: at + 5*ppq/2 + brief.keysOffset, duration: ppq, chord: chord))
                     }
-                    tune.notes?.append(contentsOf: melody(chord, style: brief.style, seed: brief.seed,
-                                                         bar: bar, lift: part == 1, end: end, at: at))
+                    tune.notes?.append(contentsOf: phrase)
                 }
             }
             for (index, pattern) in [keys, beat, low, tune].enumerated() {

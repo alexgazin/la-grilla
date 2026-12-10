@@ -149,6 +149,11 @@ public enum RecordedKits {
     /// styles cannot play ("rock", "handpan", "reggaeton"), else the brief's style and feel.
     public static func wish(for brief: TrackBrief, prompt: String) -> Wish {
         if let wish = soundWish(in: prompt) { return wish }
+        // 66: the style profile's kit (London jazz: an acoustic kit, brushes when minimal; electronic: a machine).
+        if let profile = brief.styleProfile {
+            if let id = profile.kitID { return .kit(id) }
+            if profile.kit == .electronic { return .machine(nil) }
+        }
         if let genre = RecordedKits.genre(in: prompt), !sketchGenres.contains(genre) { return wish(for: genre) }
         let styled = genre(for: brief.style, feel: brief.hipHopFeel)
         return kit(for: styled).map(Wish.kit) ?? .machine(sketchMachine(brief.style, feel: brief.hipHopFeel))

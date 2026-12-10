@@ -74,6 +74,10 @@ public struct BackingPlan: Codable, Equatable, Sendable {
     public var sections: [Part]
     public var explanation: String
     public var instruments: Instruments? = nil
+    /// 66 · How the style is played (`StyleProfilePlan`: sub-family, feel, kit, space, density,
+    /// harmonic rhythm, substitutions, techniques). Required in the schema; optional here so plans
+    /// written before 66 still read.
+    public var styleProfile: StyleProfilePlan? = nil
 }
 
 public enum ClaudeBacking {
@@ -102,6 +106,7 @@ public enum ClaudeBacking {
     style. The instruments the musician names come first; "only piano" or "no drums" leave the others out. "" \
     keeps a track's sound (a melody "" adds no lead line); electronic styles may answer "" to keep their synths and \
     drum machines.
+    - styleProfile: as in STYLE PROFILE; the parts follow it (its feel picks the rhythms, its voices the textures and basses), and a substitution's instrument goes on the replaced instrument's track.
     - explanation: one or two short sentences on the main idea.
     """
 
@@ -133,6 +138,7 @@ public enum ClaudeBacking {
             "sections": Schema.array(part),
             "explanation": Schema.string("One or two sentences in the musician's language"),
             "instruments": instruments,
+            "styleProfile": StyleProfilePlan.schema,
         ])
     }
 
@@ -247,8 +253,10 @@ public enum ClaudeBacking {
         try project.validate()
         var result = project
         var repairs: [String] = []
+        // 66: how the style is played: the words first, then the plan's styleProfile, then defaults.
+        let style = MusicStyleProfile.resolve(words: brief.style + " " + brief.mood, plan: plan.styleProfile, repairs: &repairs)
         if !brief.keepKeyAndTempo {
-            let tempo = min(220, max(50, plan.tempo))
+            let tempo = min(220, max(50, style?.tempo(claude: plan.tempo, repairs: &repairs) ?? plan.tempo))
             if tempo != plan.tempo { repairs.append(String(format: NSLocalizedString("Tempo %d BPM was moved into 50–220.", comment: "AI repair"), plan.tempo)) }
             result.bpm = Double(tempo)
             if let root = roots.firstIndex(of: plan.key.root) { result.keyRoot = root; result.minor = plan.key.mode == "minor" }
@@ -298,7 +306,7 @@ public enum ClaudeBacking {
         // song's piano and the classic bass under every style; the musician's words win.
         let words = brief.style + " " + brief.mood
         let lineup = StyleBand.lineup(words: words, plan: plan.instruments, project: result,
-                                      lead: !brief.addsLead ? .elsewhere : brief.form != .keep ? .newTrack : .none)
+                                      lead: !brief.addsLead ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style)
         // 64: the drums' kit as asked (the plan's, the request's words, the style's or genre's kit);
         // nil leaves it to each beat.
         let kitWish = RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)
@@ -309,6 +317,7 @@ public enum ClaudeBacking {
         if noDrums, result.tracks[1].locked == true {
             repairs.append(NSLocalizedString("The drums track is locked, so the drums stay as they are.", comment: "AI repair"))
         }
+        if let style { parts = MusicStyleProfile.align(parts, style: style, words: words, bpm: result.bpm, chords: lineup.instruments.chords, repairs: &repairs) }
         for (part, index) in zip(parts, targets) where index < result.sections.count {
             let section = result.sections[index]
             let existing = BackingEditor.chordSlots(result, sectionID: section.id)
@@ -396,6 +405,7 @@ public enum ClaudeBacking {
         AudibleArrangement.voice(&result, tracks: added.union(basses).union(instruments.map(\.trackID)))
         AudibleArrangement.present(&result, tracks: added.union(instruments.map(\.trackID)))
         AudibleArrangement.balance(&result, tracks: added)
+        style?.finish(&result, newSong: brief.form == .free)
         // 61: an instrument the library plays with a stand-in says so ("No bansuri in the library — …").
         for note in InstrumentRequest.standInNotes(in: brief.style + " " + brief.mood, project: result) where !repairs.contains(note) {
             repairs.append(note)

@@ -72,7 +72,7 @@ public struct PreparedTrackDraft: Sendable {
         // 65: the style the description names plays its band on the tracks it leaves alone (lo-fi:
         // Rhodes keys and an upright bass), and its lead on the lead the builder wrote; the drums
         // stay with the recorded kit below.
-        let lineup = StyleBand.lineup(words: sourcePrompt, plan: wanted, project: project, lead: .existingTrack)
+        let lineup = StyleBand.lineup(words: sourcePrompt, plan: wanted, project: project, lead: .existingTrack, profile: brief.styleProfile)
         var band = lineup.instruments
         band.drums = wanted?.drums
         var notes: [String] = []
@@ -86,6 +86,8 @@ public struct PreparedTrackDraft: Sendable {
         // 65: the bass and the lead are heard (a stand-in synth where nothing else plays) at the
         // generated-song levels.
         AudibleArrangement.finish(&project)
+        // 66: the style profile's space, and no synths for an acoustic one.
+        brief.styleProfile?.finish(&project, newSong: true)
         return project
     }
 }

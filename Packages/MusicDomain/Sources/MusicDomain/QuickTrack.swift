@@ -37,15 +37,18 @@ public enum QuickTrack {
 
     /// `base` is the empty project just created at `tempo(for:seed:)`, `sectionBars` long; the
     /// result keeps its id, so applying it is one undoable edit.
-    public static func make(from base: Project, genre: BeatPreset.Genre, seed: UInt32) throws -> Result {
-        guard let preset = preset(for: genre, seed: seed) else { throw MusicError.invalidProject }
+    /// 66 · `style`: a style profile the caller read (nil for a genre tap, as before): its beat where
+    /// it chooses one, its groove for the chords, bass and melody, and the new song's space.
+    public static func make(from base: Project, genre: BeatPreset.Genre, seed: UInt32, style profile: MusicStyleProfile? = nil) throws -> Result {
+        guard var preset = preset(for: genre, seed: seed) else { throw MusicError.invalidProject }
+        if let profile, let styled = profile.rhythm(bpm: Double(preset.bpm), variation: Int(seed % 4)) { preset = styled }
         // The new project is made `sectionBars` long (one verse) at the genre's tempo.
         var empty = base
         empty.bpm = Double(preset.bpm)
         guard empty.length == sectionBars * barTicks, empty.sections.count == 1 else { throw MusicError.invalidProject }
         try empty.validate()
         guard let verse = empty.sections.first else { throw MusicError.invalidProject }
-        let plan = SketchPlan(style: style(for: genre), bpm: Double(preset.bpm), root: empty.keyRoot, minor: empty.minor,
+        let plan = SketchPlan(style: profile?.sketchStyle ?? style(for: genre), bpm: Double(preset.bpm), root: empty.keyRoot, minor: empty.minor,
                               bars: sectionBars, seed: seed &+ 1)
         var song = try SketchComposer.compose(empty, plan: plan, scope: verse.id)
         try song.duplicateSection(verse.id, name: "Chorus")
@@ -62,6 +65,7 @@ public enum QuickTrack {
         let assets = Dictionary(uniqueKeysWithValues: kit.map { ($0.pad, $0.asset) })
         song = try BeatMachine.candidate(song, draft: draft, scope: .song, kit: assets, bass: bass,
                                          options: .init(useTempo: true, muteChordBass: bass != nil))
+        profile?.finish(&song, newSong: true)
         try song.validate()
         return Result(project: song, sounds: sounds)
     }

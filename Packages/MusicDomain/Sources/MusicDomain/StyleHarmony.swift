@@ -13,11 +13,15 @@ public enum StyleHarmony {
     /// Families of styles that share their harmony.
     public enum Family: String, CaseIterable, Sendable {
         case pop, rock, jazz, bossa, blues, funk, soul, flamenco, reggae, ambient, lofi, synthwave, electronic, hipHop, chanson, latin, folk, cinematic
+        /// 66 · Modal vamps of modern British, minimalist, spiritual and Nordic jazz (Portico Quartet,
+        /// GoGo Penguin, Mammal Hands): long minor ninths, Lydian colours, bVI–bVII lifts, no ii–V–I.
+        /// No word reaches it here; `MusicStyleProfile` chooses it for those sub-families.
+        case modal
 
         /// The mode a song of this family takes when nothing else says (nil: either).
         public var usualMinor: Bool? {
             switch self {
-            case .flamenco, .chanson, .hipHop, .synthwave, .electronic, .cinematic, .funk: true
+            case .flamenco, .chanson, .hipHop, .synthwave, .electronic, .cinematic, .funk, .modal: true
             case .blues, .reggae, .folk, .bossa: false
             case .pop, .rock, .jazz, .soul, .ambient, .lofi, .latin: nil
             }
@@ -198,6 +202,25 @@ public enum StyleHarmony {
 
     /// How many sketch progressions a style has in a mode (the sketcher's seed picks one).
     static func sketchCount(_ style: SketchStyle, minor: Bool) -> Int { max(1, sketchPool(style, minor: minor).entries.count) }
+
+    /// 66 · The four-bar (or longer) progression of a family the sketcher plays, one chord a bar
+    /// (a style profile's modal vamp for the track builder), picked by `pick`.
+    static func sketchBars(family: Family, minor: Bool, pick: Int) -> [(Int, Quality)] {
+        let all = (entries[family] ?? []).filter { $0.verse.allSatisfy { $0.beats % 4 == 0 } }
+        let matching = all.filter { $0.minor == minor }
+        let pool = matching.isEmpty ? all : matching
+        let shift = matching.isEmpty ? (minor ? 3 : 9) : 0
+        guard !pool.isEmpty else { return [(0, minor ? .minor : .major)] }
+        let entry = pool[((pick % pool.count) + pool.count) % pool.count]
+        var bars: [(Int, Quality)] = []
+        var beat = 0
+        for token in entry.verse {
+            let end = beat + token.beats
+            while bars.count * 4 < end { bars.append(((token.degree + shift) % 12, token.quality)) }
+            beat = end
+        }
+        return bars.isEmpty ? [(0, minor ? .minor : .major)] : bars
+    }
 
     /// The verses the sketcher can play for a style in a mode: whole-bar chords only (it writes one
     /// chord a bar), in the relative key when the family has none in this mode.
@@ -542,6 +565,16 @@ public enum StyleHarmony {
             "m| i*2 bVI*2 | bIII*2 bVII*2 | iv*2 bVI*2",
             "m| i bVI iv V | bVI bVII i i | bII bII bVI V",
             "m| i bVII bVI V | bVI bIII bVII i | iv iv bVI V",
+        ]),
+        .modal: (("IVmaj7#11 Vsus4", "bVImaj7 bVIIsus4"), [
+            "m| i9*2 IV*2 | bVImaj7*2 bVIIsus4*2 | iv9*2 i9*2",
+            "m| i9*4 | bVImaj7*2 bVII*2 | bIIImaj7*2 iv9*2",
+            "m| i9*2 bIIImaj7*2 | bVImaj7#11*2 bVII*2 | iv9*2 v7*2",
+            "m| i9 i9 bII bII | bVII*2 i9*2 | ivadd9*2 bVImaj7*2",
+            "m| iadd9*2 bVII*2 | bVImaj7*2 iv9*2 | bIIImaj7*2 i11*2",
+            "M| Imaj7#11*2 II*2 | Imaj7#11*2 vi9*2 | IVmaj7*2 Vsus4*2",
+            "M| Isus2*2 bVII*2 | IVadd9*2 Isus2*2 | vi9*2 IVmaj7*2",
+            "M| Imaj9*2 iii7*2 | IVmaj7#11*2 Imaj9*2 | vi9*2 Vsus4*2",
         ]),
     ]
 

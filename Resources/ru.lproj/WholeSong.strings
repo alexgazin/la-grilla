@@ -165,3 +165,24 @@
 
 /* 63 · A requested bansuri is played by the concert flute */
 "No bansuri in the library — the concert flute plays" = "Бансури нет в библиотеке — играет концертная флейта";
+
+/* 66 · A style profile: an instrument plays instead of another (instrument, replaced instrument) */
+"Chords: %@ instead of %@" = "Аккорды: %@ (вместо: %@)";
+"Bass: %@ instead of %@" = "Бас: %@ (вместо: %@)";
+"Lead: %@ instead of %@" = "Мелодия: %@ (вместо: %@)";
+"Drums: %@ instead of %@" = "Ударные: %@ (вместо: %@)";
+
+/* 66 · A style profile: the tempo moved into the style's range */
+"The tempo was moved to %ld BPM to fit the style." = "Темп стал %ld BPM, чтобы подойти стилю.";
+
+/* 66 · A style profile: a meter the app does not play */
+"Only 4/4 plays here: %@ became a 4/4 feel." = "Здесь звучит только 4/4: размер %@ сыгран в 4/4.";
+
+/* 66 · A style profile: Claude named a value the app does not know */
+"The style value “%@” is unknown; the description is read instead." = "Значение стиля «%@» неизвестно; стиль прочитан по описанию.";
+
+/* 66 · A style profile: a part's beat was replaced (part name) */
+"%@: the beat was changed to fit the style's feel." = "%@: бит заменён под грув стиля.";
+
+/* 66 · A style profile: the track builder's groove was replaced */
+"The builder's groove was changed to fit the style." = "Грув конструктора заменён под стиль.";

@@ -48,6 +48,9 @@ public struct WholeSongPlan: Codable, Equatable, Sendable {
     public var instruments: BackingPlan.Instruments?
     public var vocal: Vocal
     public var explanation: String
+    /// 66 · How the style is played (`StyleProfilePlan`). Required in the schema; optional here so
+    /// plans written before 66 still read.
+    public var styleProfile: StyleProfilePlan? = nil
 }
 
 /// One guide line for the first part of each singing role (≤ 4 roles, ≤ 32 bars), in the 57 note-line
@@ -298,7 +301,8 @@ public enum WholeSongBuilder {
         var instruments = plan.instruments
         instruments?.melody = nil
         let backing = BackingPlan(title: base.name, tempo: tempo, key: .init(root: ClaudeBacking.roots[root], mode: base.minor ? "minor" : "major"),
-                                  sections: parts.map(backingPart), explanation: plan.explanation, instruments: instruments)
+                                  sections: parts.map(backingPart), explanation: plan.explanation, instruments: instruments,
+                                  styleProfile: plan.styleProfile)
         let style = [brief.genre.map(\.title), brief.description].compactMap { $0 }.joined(separator: " ")
         // 65: the band of the style plays the chords and bass; the guide is the song's melody.
         var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free)
