@@ -411,12 +411,14 @@ def build_pack(entry: dict, version: int, root: Path) -> dict:
 
 
 def write_catalog(entries: list[dict], root: Path) -> None:
-    """packs.json next to the packs and the committed copy (identical bytes)."""
+    """packs.json next to the packs and the committed copy (identical bytes). Sound packs only: a deploy folder's
+    packs.json merged with the server's (merge_catalog.py) also lists the model packs, which stay server-side (65)."""
     existing = {}
     for path in (root / "packs.json", COMMITTED_CATALOG):
         if path.exists():
             for pack in json.loads(path.read_text()).get("packs", []):
-                existing[pack["id"]] = pack
+                if pack.get("kind") != "model":
+                    existing[pack["id"]] = pack
     for entry in entries:
         existing[entry["id"]] = entry
     order = [p["id"] for p in plan()["packs"]]

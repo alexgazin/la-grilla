@@ -292,7 +292,7 @@ extension InstrumentCatalog {
             tags: ["piano", "grand", "grand piano", "concert grand", "yamaha", "salamander", "acoustic", "classical", "рояль", "фортепиано", "концертный рояль", "ямаха", "классика"],
             genres: ["pop", "jazz", "rnb", "acoustic"], claudeVisible: true, padLabelKeys: nil,
             core: nil,
-            full: PackRef(packID: "salamander-grand-full", file: "grand-salamander.lgs3", layers: 16, roundRobin: 1, releaseSamples: true, installBytes: 1104490812, zoneCount: 549, stereo: true),
+            full: PackRef(packID: "salamander-grand-full", file: "grand-salamander.lgs3", layers: 8, roundRobin: 1, releaseSamples: true, installBytes: 420300712, zoneCount: 309, stereo: true),
             source: SourceCredit(collection: "accurate-salamander", url: "https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/", version: "v6.2e", license: "CC-BY-3.0", credit: "Grand piano: Accurate-Salamander Grand Piano by Chisato Yamauchi, based on Salamander Grand Piano by Alexander Holm — https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/ — CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Samples were edited and converted.")),
         .generated(
             id: "grand-steinway", kind: "melodic", family: "keys", tier: "hero", roles: ["harmony", "melody"], gmProgram: 0,

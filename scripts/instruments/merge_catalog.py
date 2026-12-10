@@ -3,11 +3,13 @@
 
 The server's catalog lists every sound pack and the model packs (speech, stems) that are not in
 Resources/Instruments/packs.json, so a deploy must start from the live file, never from the committed one.
-This reads the deploy folder's packs.json (what `build.py pack` wrote), keeps the entries whose pack file is in
-the folder, and lays them over the server's catalog: a pack with the same id is replaced, a new one is added
-after the last sound pack (model packs stay last). Totals are recomputed over the sound packs, as the server's
-are. The folder's own catalog is kept as packs.built.json and the server's as packs.server.json (the rollback);
-packs.json becomes the merged catalog, and SHA256SUMS lists every pack file and packs.json (`sha256sum -c SHA256SUMS`).
+Every .tar in the folder needs an entry whose size and sha256 match the file, from the folder's packs.json (what
+`build.py pack` wrote, or an earlier merge) or packs.built.json (kept from an earlier run), so a pack rebuilt after
+a merge takes its new entry. Those entries are laid over the server's catalog: a pack with the same id is
+replaced, a new one is added after the last sound pack (model packs stay last). Totals are recomputed over the
+sound packs, as the server's are. The new packs' entries are kept as packs.built.json and the server's catalog as
+packs.server.json (the rollback); packs.json becomes the merged catalog, and SHA256SUMS lists every pack file and
+packs.json (`sha256sum -c SHA256SUMS`).
 
 Reads only: the server is fetched anonymously (GET). Nothing is uploaded; upload_packs.py --keep-remote does that.
 
@@ -66,19 +68,27 @@ def main(argv=None) -> int:
     if not base.endswith("/"):
         base += "/"
     built_path, catalog_path = args.dir / "packs.built.json", args.dir / "packs.json"
-    if not built_path.exists():
-        catalog_path.replace(built_path)
-    built = json.loads(built_path.read_text())
-    present = []
-    for pack in built["packs"]:
-        path = args.dir / pack["file"]
-        if not path.exists():
-            continue
-        if path.stat().st_size != pack["bytes"] or sha256(path) != pack["sha256"]:
-            raise SystemExit(f"{pack['file']}: the file does not match packs.json")
-        present.append(pack)
+    catalogs = [json.loads(path.read_text()) for path in (catalog_path, built_path) if path.exists()]
+    if not catalogs:
+        raise SystemExit(f"no packs.json in {args.dir}")
+    built = catalogs[0]
+    hashes = {tar.name: (tar.stat().st_size, sha256(tar)) for tar in sorted(args.dir.glob("*.tar"))}
+    present, seen = [], set()
+    for catalog in catalogs:
+        for pack in catalog["packs"]:
+            if pack.get("kind") == "model" or pack["file"] in seen or pack["file"] not in hashes:
+                continue
+            if hashes[pack["file"]] == (pack["bytes"], pack["sha256"]):
+                present.append(pack)
+                seen.add(pack["file"])
+    unmatched = sorted(set(hashes) - seen)
+    if unmatched:
+        raise SystemExit(f"no catalog entry in {args.dir} matches {', '.join(unmatched)}: rebuild it or remove it")
     if not present:
-        raise SystemExit(f"no pack listed in {built_path} is in {args.dir}")
+        raise SystemExit(f"no pack in {args.dir}")
+    built_path.write_text(json.dumps(dict(built, packs=present, totals={"packs": len(present), "bytes": sum(p["bytes"] for p in present),
+                                                                        "installBytes": sum(p["installBytes"] for p in present)}),
+                                     indent=1, ensure_ascii=False) + "\n")
     server = json.loads(args.server_catalog.read_text()) if args.server_catalog else server_catalog(base)
     if server.get("format") != "LGPACKS" or server.get("baseURL") != built.get("baseURL"):
         raise SystemExit("the server's catalog is not an LGPACKS catalog for the same base URL")

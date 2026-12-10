@@ -117,13 +117,14 @@ struct InstrumentCatalogTests {
         }
     }
 
-    @Test func onlyTheRhodesNeedsACreditAndMusicMadeWithItIsCC0() throws {
+    /// The licences are the samples' own (65: no licence is claimed for the music people make with them).
+    @Test func onlyTheCCBYRecordingsNeedACredit() throws {
         // 65: the Accurate-Salamander grand (CC BY 3.0) joins the Rhodes; every other shipped recording is CC0 or public domain.
         #expect(InstrumentCatalog.acknowledgements == [SoundSources.salamanderCredit, SourceCredit.jRhodesCredit], "Of the shipped recordings only the Salamander grand and the Rhodes are not CC0 (catalog order)")
         try InstrumentFixtures.with {
             #expect(InstrumentCatalog.acknowledgements == [SourceCredit.jRhodesCredit])
             let rhodes = try #require(InstrumentCatalog.entry("rhodes"))
-            #expect(rhodes.source.requiresCredit && rhodes.source.musicLicense == "CC0-1.0" && rhodes.source.license == SourceCredit.attribution)
+            #expect(rhodes.source.requiresCredit && rhodes.source.license == SourceCredit.attribution)
             #expect(InstrumentCatalog.current.all.filter { $0.id != "rhodes" }.allSatisfy { !$0.source.requiresCredit && $0.source.creditLine == nil })
             #expect(SourceCredit.jRhodesCredit.contains("jRhodes3d") && SourceCredit.jRhodesCredit.contains("https://github.com/sfzinstruments/jlearman.jRhodes3d"))
             let uncredited = SourceCredit(collection: "jrhodes3d", url: "https://example.org", version: "1", license: "CC-BY-4.0")

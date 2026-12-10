@@ -1,6 +1,6 @@
 # Библиотека звуков La Grilla (сборка 59)
 
-Ядро записанных инструментов внутри IPA и полные паки по запросу. Всё — CC0 (общественное достояние), кроме сэмплов jRhodes3d (CC BY 4.0 на распространение сэмплов в приложении; музыка, сделанная с ними, — CC0). Документ собран из рецептов `scripts/instruments/recipes/`, таблиц `Resources/Instruments/core/*.json`, `manifest.json` и `packs.json`.
+Ядро записанных инструментов внутри IPA и полные паки по запросу. Всё — CC0 (общественное достояние), кроме сэмплов jRhodes3d (CC BY 4.0 на распространение сэмплов в приложении) и, с 65, Accurate-Salamander (CC BY 3.0); у CC BY в приложении указан автор. Лицензии относятся к самим сэмплам; музыка, которую делает человек, — его собственная, приложение не назначает ей лицензию. Документ собран из рецептов `scripts/instruments/recipes/`, таблиц `Resources/Instruments/core/*.json`, `manifest.json` и `packs.json`.
 
 ## Коротко
 
@@ -225,7 +225,7 @@
 | P18 | `kit-lofi-full` | `kit-lofi-full-v1.tar` | 6.9 | 41 | kit-lofi | `632affbe70d8f9ec6f7cb3e5aaca00b74d0ce8887dfc727b518416531a13b346` |
 | P19 | `textures-full` | `textures-full-v1.tar` | 5.6 | 32 | tex-wine-glasses, tex-ocean-drum, tex-bowed-vibes, tex-nepalese-bells, tex-glock-gliss | `04dc79052498ddfdd67a273184516c30b767f62c49d1af3984b234b1f55e81e1` |
 | P20 | `rhodes-full` | `rhodes-full-v1.tar` | 26.3 | 158 | rhodes | `c4e85451747ecef47efa432e0bc64e519367a2ed2be8bcc38e9277af6714cd6d` |
-| P21 | `salamander-grand-full` | `salamander-grand-full-v1.tar` | 149.2 | 1104 | grand-salamander | `d79d8e38b4e2388951a01e450fc59e1eddf18a2bfabc31abc583071771ac3405` |
+| P21 | `salamander-grand-full` | `salamander-grand-full-v1.tar` | 57.3 | 420 | grand-salamander | `e6b504a142a5284d1d0af6ea2fc80f649ab1804832e0fda30ae103c0735c64e3` |
 | P22 | `black-and-blue-basses-full` | `black-and-blue-basses-full-v1.tar` | 74.4 | 524 | bass-fivestring, bass-pick | `0f4efbcf97e1041c0e3f2a198f2892bc0e956b48f7e351d8fcda8803d32efaf3` |
 | P23 | `clean-amp-guitar-full` | `clean-amp-guitar-full-v1.tar` | 31.3 | 220 | electric-clean-amp | `440242cf6949336d7ef083e6af49c67a22f798e8120b3e146af2864d1271f7df` |
 | P24 | `steel-pan-full` | `steel-pan-full-v1.tar` | 22.6 | 122 | steel-pan | `a49c9d2ce931a6f08b0619532137296cdd7e663aab3b42d0e798017d959bb4fc` |
@@ -236,7 +236,7 @@
 
 | id | Было (ближайший) | Стало | Слои × RR | Зон (релизы) | Ноты | Стерео side/mid | Загрузка / на iPhone, МБ |
 |---|---|---|---|---|---|---|---|
-| `grand-salamander` | `grand-steinway`: AAC 256k стерео 44,1k, 3 × 1, 193 зоны, −4,0 дБ, 51 / 310 | FLAC стерео 48k | 16 × 1 | 549 (69) | 30, через малую терцию | −2,6 дБ | 149 / 1104 |
+| `grand-salamander` | `grand-steinway`: AAC 256k стерео 44,1k, 3 × 1, 193 зоны, −4,0 дБ, 51 / 310 | FLAC стерео 48k, каждый второй из 16 слоёв источника, хвосты до 10 с | 8 × 1 | 309 (69) | 30, через малую терцию | −2,5 дБ | 57 / 420 |
 | `bass-fivestring` | `bass-finger`: AAC 128k моно 44,1k, 4 × 4, 208 зон, 13 нот, 20 / 110 | FLAC моно 44,1k (источник моно, DI) | 4 × 4 | 840 (168) | каждый полутон 23–64 | моно | 42 / 307 |
 | `bass-pick` | `bass-vintage`: AAC 128k моно, 5 × 3, 255 зон, 17 нот | FLAC моно 44,1k | 2 × 8 | 492 | 41 | моно | 32 / 217 |
 | `electric-clean-amp` | `electric-clean`: AAC 128k моно 44,1k, 4 × 5, 221 зона, 19 нот | FLAC стерео 48k | 2 × 4 | 120 | 19 (сетка 2–4 полутона, как в источнике) | −8,9 дБ | 31 / 220 |
@@ -269,7 +269,7 @@
 | `kalimba-tanzania` | Калимба (Танзания) (Tanzanian kalimba) | VCSL | P11 | 1 × 2 | 24 |
 | `nyunga-nyunga` | Ньюнга-ньюнга (Nyunga nyunga) | VCSL | P11 | 1 × 2 | 19 |
 | `psaltery-bowed` | Смычковый псалтерий (Bowed psaltery) | VCSL | P11 | 1 × 1 | 11 |
-| `grand-salamander` | Рояль Salamander (Salamander grand) | Accurate-Salamander | P21 | 16 × 1 | 549 |
+| `grand-salamander` | Рояль Salamander (Salamander grand) | Accurate-Salamander | P21 | 8 × 1 | 309 |
 | `bass-fivestring` | 5-струнный бас (пальцы) (5-string finger bass) | Karoryfer black and blue | P22 | 4 × 4 | 840 |
 | `bass-pick` | Бас медиатором (Pick bass) | Karoryfer black and blue | P22 | 2 × 8 | 492 |
 | `electric-clean-amp` | Чистая гитара (усилитель) (Clean amp guitar) | FreePats guitar clean | P23 | 2 × 4 | 120 |

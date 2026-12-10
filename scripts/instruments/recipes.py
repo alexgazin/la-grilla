@@ -12,6 +12,7 @@ full pack too), fadeMs (fade at a truncated zone end, default 30), parse spec fi
 measured outside the build for takes the YIN f0 misreads; those regions skip autoTune), parse spec keycenter
 {file-name regex: MIDI note} (the recorded note where a program leaves pitch_keycenter out).
 65 (opt-in): full.maxLayers (velocity layers the full pack keeps, default 8, at most 16; tops spread evenly past 8),
+full.keepLayers (exactly these source layers, by index softest first; the others are left out, not folded in),
 full.releaseTops (the release layers' velocity tops), parse spec gainDB (a level offset for that spec's regions, e.g.
 release samples recorded hotter than the notes), parse spec releaseLayers (a release-only folder keeps its own layer
 count instead of the notes').

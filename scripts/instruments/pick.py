@@ -128,6 +128,13 @@ def full_zones(regions: list[Region], spec: dict, kit: bool) -> list[tuple[Regio
     """Every note region (layers → evenly spread tops) and every release region (kind 1)."""
     notes = [r for r in regions if r.kind == 0]
     layers_available = sorted({r.layer for r in notes})
+    # 65: `keepLayers` (indices into the source's layers, softest first) keeps exactly those layers and
+    # leaves the others out instead of folding them in as variants: a lighter pack of a source with many
+    # velocity steps (Accurate-Salamander: every other one of its 16).
+    if spec.get("keepLayers"):
+        keep = [layers_available[i] for i in spec["keepLayers"]]
+        notes = [r for r in notes if r.layer in keep]
+        layers_available = keep
     # 65: `maxLayers` (default 8, the kernel plays up to 16) keeps more of a finely sampled source's
     # dynamics (Accurate-Salamander records 16 velocity steps).
     most = max(1, min(16, int(spec.get("maxLayers", 8))))

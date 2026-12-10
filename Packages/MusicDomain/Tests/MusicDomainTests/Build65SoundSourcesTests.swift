@@ -10,7 +10,7 @@ struct Build65SoundSourcesTests {
     /// The pack-only instruments build 65 adds, each in its own FLAC pack (minAppBuild 65).
     /// `fallback` is the built-in sound a track plays until the pack is in.
     static let added: [(id: String, pack: String, stereo: Bool, layers: Int, releases: Bool, fallback: String)] = [
-        ("grand-salamander", "salamander-grand-full", true, 16, true, "piano"),
+        ("grand-salamander", "salamander-grand-full", true, 8, true, "piano"),
         ("bass-fivestring", "black-and-blue-basses-full", false, 4, true, "synth-finger-bass"),
         ("bass-pick", "black-and-blue-basses-full", false, 2, false, "synth-finger-bass"),
         ("electric-clean-amp", "clean-amp-guitar-full", true, 2, false, "nylon-guitar"),
@@ -66,8 +66,10 @@ struct Build65SoundSourcesTests {
             #expect((full.zoneCount ?? 0) > 100 && full.installBytes > 0)
             #expect(entry.fallback == added.fallback, "\(added.id) plays a built-in sound until its pack is in")
         }
+        // The grand: every other velocity layer of the source's 16, tails to 10 s, about 400 MB on the iPhone.
         let grand = try #require(InstrumentCatalog.shipped.entry("grand-salamander")?.full)
-        #expect(InstrumentResolver.fullResidentBytes(grand) < 64_000_000, "549 stereo heads fit the smallest device's budget")
+        #expect(grand.zoneCount == 309 && grand.installBytes < 450_000_000, "8 layers × 30 notes + 69 releases")
+        #expect(InstrumentResolver.fullResidentBytes(grand) < 32_000_000, "309 stereo heads fit the smallest device's budget")
     }
 
     @Test func oldIdsKeepTheirPacksAndSavedSongsTheirInstruments() throws {
