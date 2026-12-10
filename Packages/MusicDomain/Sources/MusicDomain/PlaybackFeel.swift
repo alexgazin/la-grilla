@@ -189,8 +189,11 @@ public enum PlaybackFeel {
     /// range and rebased. The feel is decided on absolute ticks, so a fragment hears the same push
     /// and pull as the song. A song on the grid takes `Compiler.notes(project, range:)` unchanged.
     public static func performed(_ project: Project, range: Range<Int>) -> [CompiledNote] {
-        guard project.playsWithFeel else { return Compiler.notes(project, range: range) }
-        let whole = apply(Compiler.notes(project), project: project, floor: range.lowerBound, end: project.length)
+        let articulated = PartArticulation.applies(to: project)
+        guard project.playsWithFeel || articulated else { return Compiler.notes(project, range: range) }
+        let felt = apply(Compiler.notes(project), project: project, floor: range.lowerBound, end: project.length)
+        // 65: each realism track's articulation, as live playback plays it.
+        let whole = articulated ? PartArticulation.apply(felt, project: project) : felt
         let cut: [CompiledNote] = whole.compactMap { note in
             let start = max(note.tick, range.lowerBound), end = min(note.tick + note.duration, range.upperBound)
             guard end > start else { return nil }

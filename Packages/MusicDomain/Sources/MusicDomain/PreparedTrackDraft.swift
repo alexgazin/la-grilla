@@ -48,6 +48,14 @@ public struct PreparedTrackDraft: Sendable {
             project.tracks[index].instrumentSample = loaded[instrument]
             // 65: the arranger's own instrument plays; no stand-in synth stays behind it.
             project.tracks[index].synth = nil
+            // 65 (T): where the catalog has a recording of it, the recording plays (the concert grand
+            // for the old one-layer piano, the concert flute for the synthesized flutes, the recorded
+            // gong) and the arranger's sample stays its fallback. Off under UI tests.
+            if Build59Launch.current.genreInstruments, project.tracks[index].studioSound == nil, let id = instrument.recording,
+               let entry = InstrumentCatalog.entry(id), entry.fits(project.tracks[index].role) {
+                project.tracks[index].studioSound = entry.id
+                project.tracks[index].instrumentRealism = true
+            }
         }
         try Task.checkCancellation()
         try project.validate()
@@ -112,6 +120,17 @@ public struct PreparedTrackDraft: Sendable {
 }
 
 public extension ArrangerTimbre {
+    /// 65 (T): the catalog recording that plays this timbre when the app has it (nil: the pad bed
+    /// stays synthesized).
+    var recording: String? {
+        switch self {
+        case .piano: "grand-steinway"
+        case .flute, .bansuri: "concert-flute"
+        case .gong: "tex-gong"
+        case .ambientPad: nil
+        }
+    }
+
     var sampleName: String {
         switch self {
         case .piano: NSLocalizedString("Acoustic piano", comment: "Recorded instrument")

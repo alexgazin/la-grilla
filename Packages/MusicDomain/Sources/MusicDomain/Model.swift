@@ -347,6 +347,12 @@ public struct Track: Codable, Equatable, Identifiable, Sendable {
     /// whatever plays it: a recording, a synth or the built-in voice. Set on the tracks a generator voices;
     /// nil in older songs and on tracks the musician adds = every voice at its own level, as before.
     public var levelMatched: Bool?
+    /// 65: the track's catalog instrument plays with the 65 realism (`InstrumentRealism`): key spread,
+    /// ensemble, a neighbour's take on repeated notes, the hand on a ringing string, more velocity
+    /// tone, slurs and the player's articulation (`PartArticulation`). Set when the musician picks an
+    /// instrument for the track from 65 on (a generator's pick plays with realism through
+    /// `levelMatched`); nil in older songs, which sound as before.
+    public var instrumentRealism: Bool?
     public init(role: TrackRole) { self.role = role }
     public func isPadMuted(_ pad: Int) -> Bool { mutedPads?.contains(pad) == true }
 }

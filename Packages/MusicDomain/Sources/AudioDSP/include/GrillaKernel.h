@@ -51,8 +51,9 @@ LGSampleBank *lg_sample_create_v2(int32_t rate,const LGSampleZone2 *zones,int32_
 // plays bit-identically to the same LGS2 bank), KIT (pitch = pad 0…15; a pad never falls back to a
 // neighbouring pad — a pad the kit lacks plays its built-in sound — and a layer a pad lacks borrows
 // the nearest layer of the same pad; a choked kit pad fades over 5 ms), STREAMED (zones may be longer
-// than resident), STEREO (2 interleaved channels, played as the mean of L and R on the mono track
-// buses). Melodic layers follow the LGS2 rule: a layer with no zone within 3 semitones borrows the
+// than resident), STEREO (2 interleaved channels: the mean of L and R plays on the mono track bus;
+// 65: with lg_track_realism width > 0 the recorded side (L − R)/2 plays too, so the bank is heard in
+// stereo with the same mono sum). Melodic layers follow the LGS2 rule: a layer with no zone within 3 semitones borrows the
 // nearest layer's zone that has one. Release zones play at note-off (sequenced note end, live
 // note-off, the start of a feel release) at the note's pitch and velocity layer, at releaseGainDB
 // (lg_track_expression), scaled by min(1, held / 0.3 s). Control thread only; release with
@@ -262,6 +263,32 @@ int lg_track_feel(LGKernel *k, const LGTrackFeel *tracks, int count);
 typedef struct { float vibratoRateHz, vibratoCents, vibratoDelaySeconds, tremoloDB, legatoSeconds,
                  attackSkipSeconds, portamentoSeconds, releaseGainDB, chokeFadeMs; int32_t mono; } LGTrackExpression;
 int lg_track_expression(LGKernel *k, const LGTrackExpression *tracks, int count);
+// 65 · Per-track instrument realism, index order following the project tracks (up to 8; tracks
+// past `count` are all zero). Every field 0 = the classic behaviour, so count 0 or all-zero tracks
+// leave the output bit-identical (until 65 every track bus was mono and a stereo bank played as the
+// mean of its channels). The stereo fields add a side signal (L−R)/2 to the track after its pan; the
+// mono sum L+R is unchanged by them. The side follows the track's fader, equalizer, sidechain duck
+// and performance repeat:
+// - width (0…1): an LGS3 stereo bank keeps this share of its recorded side (1 = as recorded);
+// - keySpread (−1…1): melodic sample voices sit across the stereo field by pitch, as a piano or a
+//   harp is heard from the player's seat: the side is the voice × keySpread × clamp((64 − pitch) / 36,
+//   −1, 1) (positive: low left, high right; negative: high left, as a string section from the hall);
+// - ensemble (0…1): a section's width, a decorrelated copy of the track (two allpasses, the lows
+//   under 250 Hz kept in the centre) at this level in the side;
+// - borrow (0…4 semitones): a single-variant LGS3 note zone gets round robin from its neighbours:
+//   about half the hits (seeded per hit as lg_track_feel) play the nearest zone of the same layer at
+//   another pitch within this distance of the note, transposed to it and played at the level of the
+//   note's own zone (RMS of the first 250 ms, within ±6 dB); an unlooped neighbour that would ring
+//   less than 80% as long as the note's own zone, or whose brightness (RMS frequency of its first
+//   250 ms, transposed to the note) is more than 300 cents from the own zone's, is never used.
+//   Changes the mono sum;
+// - damp (0…2 s): a melodic voice of a ringing bank (LG_V3_RINGS_OUT: guitars, basses, plucked strings)
+//   that still sounds at its note-off fades over this time (the feel's release ramp) instead of ringing
+//   its sample out, as a player's hand stops the string. Changes the mono sum.
+// Control thread; adopted at the next block. Returns 0 if invalid (non-finite or out of range,
+// count > 8).
+typedef struct { float width, keySpread, ensemble, borrow, damp; } LGTrackRealism;
+int lg_track_realism(LGKernel *k, const LGTrackRealism *tracks, int count);
 // 59 · Per-note curves (bends and vibrato from the voice, drawn bends), keyed by (track, tick,
 // pitch) of the final performed notes, strictly sorted by that key. A curve's points are
 // points[first ..< first + count]: seconds from the note start (0…3600, not decreasing), cents

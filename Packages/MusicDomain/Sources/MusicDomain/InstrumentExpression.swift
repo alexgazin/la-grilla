@@ -15,6 +15,8 @@ public enum InstrumentExpression {
     public static let releaseGainDB: Float = -4
     /// With legato, the new voice starts this far into its zone (A6: 30–80 ms skips the attack).
     public static let attackSkipSeconds: Float = 0.05
+    /// 65: a realism line slurs a note that starts within this time of the previous one's end.
+    public static let realismLegatoSeconds: Float = 0.03
 
     /// One track's kernel expression for its catalog instrument (all zero for none).
     public static func kernelValue(for track: Track) -> LGTrackExpression {
@@ -40,6 +42,12 @@ public enum InstrumentExpression {
                 value.legatoSeconds = clamp(defaults.legatoSeconds > 0 ? defaults.legatoSeconds : 0.03, 0...0.2)
                 value.attackSkipSeconds = attackSkipSeconds
             }
+        } else if InstrumentRealism.slurs(track) {
+            // 65: a wind, brass or bowed solo line plays one note at a time and slurs the notes
+            // that touch (the articulation pass leaves a breath before the tongued ones).
+            value.mono = 1
+            value.legatoSeconds = realismLegatoSeconds
+            value.attackSkipSeconds = attackSkipSeconds
         }
         if entry.articulations.contains(.release) || entry.full?.releaseSamples == true { value.releaseGainDB = releaseGainDB }
         return value
@@ -67,8 +75,11 @@ public extension Project {
     }
 
     /// Sends the per-track expression to a live or offline kernel. Returns false if the kernel
-    /// refused it.
+    /// refused it. 65: the per-track instrument realism goes with it (`kernelRealism`), so live
+    /// playback and every export hear the same stereo, key spread and damping.
     @discardableResult func applyExpression(to kernel: OpaquePointer) -> Bool {
-        InstrumentKernel.trackExpression(kernel, kernelExpression())
+        let expressed = InstrumentKernel.trackExpression(kernel, kernelExpression())
+        let realism = InstrumentKernel.trackRealism(kernel, kernelRealism())
+        return expressed && realism
     }
 }
