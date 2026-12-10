@@ -43,15 +43,31 @@ public enum InstrumentRequest {
     static func isPunctuation(_ word: String) -> Bool { word.count == 1 && ",.;!?".contains(word) }
 
     /// Whether a negation stands before the word at `index`, within three words and before a break.
+    /// 65: a negation covers the first instrument or beat it names, no further: «без ударных: живой
+    /// хэндпан» leaves out the drums, not the handpan (a colon is no word, so «без» stood three words
+    /// before the handpan and the hang fell back to the default keys). "Or" carries it on: "no
+    /// drums or bass" leaves out both.
     static func negated(_ words: [String], at index: Int) -> Bool {
         var back = index - 1
         while back >= 0, index - back <= 3 {
             let word = words[back]
             if negations.contains(word) { return true }
             if breaks.contains(word) { return false }
+            if names(words, at: back), !alternatives.contains(words[back + 1]) { return false }
             back -= 1
         }
         return false
+    }
+
+    /// 65 · Words that carry a negation on to the next instrument ("no drums or bass").
+    static let alternatives: Set<String> = ["or", "nor", "или", "ни"]
+
+    /// 65 · The word at `index` names a beat ("drums", «ударных») or an instrument ("flute").
+    static func names(_ words: [String], at index: Int) -> Bool {
+        let word = words[index]
+        if beatWords.contains(word) || beatStems.contains(where: { word.hasPrefix($0) }) { return true }
+        let next = index + 1 < words.count && !isPunctuation(words[index + 1]) ? words[index + 1] : ""
+        return InstrumentWords.match(word, next: next) != nil
     }
 
     /// One instrument read from the words, where it starts and whether a negation leaves it out.
