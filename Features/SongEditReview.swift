@@ -14,6 +14,8 @@ struct SongEditReview: View {
     let apply: () -> Void
     /// U5: Discard closes the plan without changing the song.
     var discard: (() -> Void)? = nil
+    /// 65: offered when the plan would change nothing you can hear.
+    var askClaude: (() -> Void)? = nil
     @State private var previewB = false
 
     private var stale: Bool { session.project.id != plan.projectID || session.project.revision != plan.baseRevision }
@@ -51,7 +53,10 @@ struct SongEditReview: View {
                     }.buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("assistant.edit.choice.\(index)")
                 }
             }
-            if plan.isApplicable, let candidate {
+            if plan.isApplicable, let candidate, !SongEditDiff.audible(before: source, after: candidate) {
+                // 65: a plan that changes nothing you can hear is not offered to apply («Слышимых изменений нет»).
+                silentPlan
+            } else if plan.isApplicable, let candidate {
                 ScoreCells(project: source, cells: Set(plan.affectedCells(in: source)))
                 diffSummary(candidate)
                 if stale {
@@ -69,6 +74,24 @@ struct SongEditReview: View {
                                   apply: apply,
                                   discard: discard.map { action in { session.endHarmonyPreview(); action() } },
                                   captionIdentifier: "assistant.edit.window")
+                }
+            }
+        }
+    }
+
+    private var silentPlan: some View {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            Label("Nothing would change in these bars. Reword the request or ask Claude.", systemImage: "speaker.slash")
+                .font(.callout).foregroundStyle(Color.studioText).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("assistant.edit.silent")
+            HStack {
+                if let askClaude {
+                    Button(action: askClaude) { Label("Ask Claude", systemImage: "sparkles") }
+                        .buttonStyle(StudioActionStyle()).accessibilityIdentifier("assistant.edit.ask-claude")
+                }
+                if let discard {
+                    Button("Discard") { session.endHarmonyPreview(); discard() }
+                        .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("assistant.edit.discard")
                 }
             }
         }

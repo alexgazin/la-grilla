@@ -18,8 +18,9 @@ extension XCUIApplication {
         // The tempo and key line is the header's lowest row.
         let tempo = buttons["studio.tempo"].firstMatch
         if tempo.exists, tempo.frame.maxY < window.midY { top = max(top, tempo.frame.maxY + 6) }
-        // The console: the quick bar (when something is pinned), then the transport and the tabs.
-        for bar in [otherElements["quickbar"].firstMatch, buttons["perform.transport"].firstMatch] where bar.exists {
+        // The console: the quick bar (when something is pinned), the loop chip (65: while a loop holds part of the
+        // song; alone at the bottom in landscape), then the transport and the tabs.
+        for bar in [otherElements["quickbar"].firstMatch, buttons["transport.loop-chip"].firstMatch, buttons["perform.transport"].firstMatch] where bar.exists {
             let frame = bar.frame
             if frame.minY > window.midY { bottom = min(bottom, frame.minY - 12) }
         }

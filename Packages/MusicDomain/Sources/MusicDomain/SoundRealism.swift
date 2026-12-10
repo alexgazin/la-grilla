@@ -159,8 +159,8 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
         project.setStudioMix(studioMix(for: genre))
         // 59: with "Recorded instruments by genre" on, the genre's recorded chords, bass, lead and
         // kit (offline rules, `InstrumentCatalog.defaults(for:)`). Off under UI tests unless
-        // `--sound-defaults=59` (the caller clears `instruments`).
-        if instruments, let genre { applyGenreInstruments(genre, to: &project) }
+        // `--sound-defaults=59` (the caller clears `instruments`). 65: an upright bass gets its phone lift.
+        if instruments, let genre { applyGenreInstruments(genre, to: &project); AudibleArrangement.present(&project) }
         // 64: a song that starts with a beat but no genre (the starter template) plays the studio kit.
         else if instruments { applyStandardKit(to: &project) }
         // With the studio setting on: the studio piano (or steel guitar for a strummed song) on
@@ -176,7 +176,8 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
         guard StudioSoundPCM.kernelSupportsLGS2 else { return }
         let picks = InstrumentCatalog.defaults(for: genre)
         func free(_ track: Track) -> Bool {
-            track.instrumentSample == nil && track.synth == nil && track.studioSound == nil && track.locked != true
+            // 65: a stand-in synth (`AudibleArrangement`) is no sound of its own; `setInstrument` clears it.
+            track.instrumentSample == nil && (track.synth == nil || AudibleArrangement.isStandIn(track.synth)) && track.studioSound == nil && track.locked != true
         }
         if let id = picks.chords, let index = project.tracks.firstIndex(where: { $0.role == .harmony && free($0) }) {
             try? project.setInstrument(id, track: index)

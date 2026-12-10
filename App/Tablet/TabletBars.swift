@@ -154,12 +154,14 @@ struct TabletConsole: View {
     let layout: TabletLayout
     let solid: Bool
     @AppStorage("studio.recordLock") private var recordLock = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GlassEffectContainer(spacing: LuzGlass.spacing) {
             VStack(spacing: LuzGlass.gap) {
                 HeardCommandRow(session: session)
                 QuickBar(session: session).disabled(recordLock && session.recording)
+                TransportLoopChip(session: session) // 65: "⟲ Intro · 1–4 · Play on" while a loop holds part of the song
                 if layout.consoleRows == 1 {
                     HStack(spacing: LuzGlass.gap) { TabletTransport(session: session); TabletTabs(session: session).frame(maxWidth: 300) }
                 } else {
@@ -169,6 +171,7 @@ struct TabletConsole: View {
             }
             .frame(maxWidth: TabletLayout.consoleMaxWidth)
             .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
+            .animation(Luz.Motion.glass(Luz.Motion.glassIn, reduceMotion: reduceMotion || Luz.uiTesting), value: session.partLoop)
         }
         .frame(maxWidth: .infinity)
         .modifier(TabletChrome(solid: solid, edge: .bottom))
@@ -193,7 +196,8 @@ private struct TabletTransport: View {
             LuzGlassGroup {
                 IconButton(symbol: "backward.end.fill", label: "Return to start", color: .secondary, onGlass: true) { session.rewind() }
                 recordButton
-                IconButton(symbol: "repeat", label: "Toggle loop", color: .secondary, isOn: session.loop, onGlass: true) { session.setLoop(enabled: !session.loop) }
+                IconButton(symbol: "repeat", label: "Toggle loop", color: .secondary, isOn: session.loop, onGlass: true) { session.toggleLoop() }
+                    .accessibilityIdentifier("transport.loop")
                     .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35 : 1)
             }
         }

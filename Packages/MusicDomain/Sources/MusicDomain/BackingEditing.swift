@@ -326,6 +326,28 @@ public enum BackingEditor {
         }
     }
 
+    /// 65: Takes every drum hit out of a part (clips crossing it are split), for a request that
+    /// leaves the drums out. Returns whether drums you played or programmed were among them; nothing
+    /// changes on a locked drum track.
+    @discardableResult
+    static func removeDrums(sectionID: UUID, in project: inout Project) -> (removed: Bool, handMade: Bool) {
+        guard project.tracks.count > 1, project.tracks[1].locked != true,
+              let section = project.sections.first(where: { $0.id == sectionID }) else { return (false, false) }
+        let end = section.start + section.length
+        let inside = project.tracks[1].clips.compactMap { clip in
+            clip.start < end && clip.start + clip.length > section.start ? project.patterns.first { $0.id == clip.patternID } : nil
+        }.filter { !$0.drums.isEmpty || !($0.drumTakes ?? []).isEmpty }
+        guard !inside.isEmpty else { return (false, false) }
+        let handMade = hasHandMadeDrums(project, sectionID: sectionID)
+        ArrangementDynamics.clear(track: 1, section: section, in: &project)
+        if let index = project.sections.firstIndex(where: { $0.id == sectionID }) {
+            var backing = project.sections[index].backing ?? SectionBacking()
+            backing.rhythm = nil
+            project.sections[index].backing = backing.stored
+        }
+        return (true, handMade)
+    }
+
     // MARK: Split a part
 
     /// Splits a part at a bar inside it; both halves keep the music, colour and backing.

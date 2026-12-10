@@ -148,7 +148,7 @@ enum TabletKeys {
         switch action {
         case .playStop: session.togglePlay()
         case .drumTake: session.tab = 1; session.record()
-        case .loop: session.setLoop(enabled: !session.loop)
+        case .loop: session.toggleLoop()
         case .backToStart: session.rewind()
         case .barBack: moveBar(session, by: -1)
         case .barForward: moveBar(session, by: 1)

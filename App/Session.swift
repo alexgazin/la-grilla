@@ -6,7 +6,7 @@ import AVFoundation
 import Observation
 
 @MainActor @Observable final class Session {
-    var project = Project.demo(){didSet{reconcileEditorSelection()}}; var history = History(); let audio = AudioController()
+    var project = Project.demo(){didSet{reconcileEditorSelection();followSongLength(from:oldValue)}}; var history = History(); let audio = AudioController()
     @ObservationIgnored lazy var performance=PerformanceController(audio:audio)
     @ObservationIgnored lazy var midi:MIDIController={
         let controller=MIDIController(hub:audio.midiHub)
@@ -136,6 +136,22 @@ import Observation
         guard UserDefaults.standard.dictionary(forKey:key) != nil else{return}
         UserDefaults.standard.set(["bars":loopBars,"enabled":loop],forKey:key)
     }
+    /// 65 · How a song opens before its saved listening choice (if any) applies: a song with parts plays
+    /// through, a one-part sketch loops whole. Before, the loop was on for every song and kept the last
+    /// song's length, so a 44-bar song opened looping the first four bars of the selected part.
+    private func applyListeningDefault(){
+        loopBars=max(1,project.length/barTicks);loop=SongLoop.loopsByDefault(sectionCount:project.sections.count)
+    }
+    /// 65 · A loop that covered the whole song keeps covering it after an edit that changes its length
+    /// (Whole song builds the song into a 4-bar sketch); a sketch that grows parts plays through.
+    private func followSongLength(from old:Project){
+        guard old.id==project.id,old.length != project.length || old.sections.count != project.sections.count,
+              !recording,!armed,audioTakeRange==nil,
+              let next=SongLoop.afterEdit(loopBars:loopBars,oldBars:old.length/barTicks,newBars:project.length/barTicks,
+                                          oldSections:old.sections.count,newSections:project.sections.count) else{return}
+        loopBars=next.bars;if let follows=next.loop{loop=follows}
+        saveGeneratedLoopPreference()
+    }
     func adoptGeneratedSketchLoop(bars:Int){
         guard (1...64).contains(bars),!recording,!armed else{return}
         UserDefaults.standard.set(["bars":bars,"enabled":true],forKey:generatedLoopKey(project.id))
@@ -234,7 +250,7 @@ import Observation
             // A failed device engine must not turn a valid stored project into
             // an unsaved seed or lose the user's last-opened selection.
             selectedSection=project.sections[0].id
-            restoreGeneratedLoop()
+            applyListeningDefault();restoreGeneratedLoop()
             if savedRevision>=0{UserDefaults.standard.set(project.id.uuidString,forKey:lastProjectKey)}
             runtimeTrace("bootstrap.prepare.before")
             do{try audio.prepare();sync()}
@@ -592,7 +608,7 @@ import Observation
         case .record: tab=1;record()
         case .undo: undo()
         case .redo: redo()
-        case .loop: setLoop(enabled:!loop)
+        case .loop: toggleLoop()
         case .tempo:
             if case .bpm(let value)? = argument { edit{$0.bpm=Double(value)};showToast(String(format:NSLocalizedString("Tempo %lld BPM",comment:"Command"),value)) }
             else { presentEditor(.settings) }
@@ -1145,7 +1161,30 @@ import Observation
     func duplicateMelody(_ id:UUID){finishTake();let count=project.tracks.count;edit{try $0.duplicateTrack(id)};if project.tracks.count>count{noteTrackID=project.tracks.last?.id}}
     func deleteMelody(_ id:UUID){finishTake();edit{try ProjectTrash.deleteTrack(id,in:&$0)};noteTrackID=project.tracks.first{$0.role == .melody}?.id}
     func setLoop(bars: Int? = nil, enabled: Bool? = nil) {guard !recording && !armed else{message="Finish the take before changing the loop.";return};if let bars{loopBars=bars};if let enabled{loop=enabled};saveGeneratedLoopPreference();sync()}
-    func select(_ section: MusicDomain.Section) {if performance.contextActive{performance.queueSection(section.id);return};guard !recording && !armed else{return};selectedSection=section.id;sync();if !audio.playing{audio.seek(section.start)}}
+    func select(_ section: MusicDomain.Section) {if performance.contextActive{performance.queueSection(section.id);return};guard !recording && !armed else{return}
+        // 65: a loop on a whole part moves to the next part whole (it kept the old part's bar count).
+        let following=focused && section.id != self.section.id
+        selectedSection=section.id;if following{loopBars=max(1,section.length/barTicks);saveGeneratedLoopPreference()};sync();if !audio.playing{audio.seek(section.start)}}
+    /// 65 · The bars a loop holds playback in, for the transport's chip; nil while the song plays through
+    /// (no loop, or a loop over the whole song) and while Perform, a loop take or a punch-in owns the range.
+    var partLoop:SongLoop.Span?{
+        guard loop,!performance.contextActive,audioTakeRange==nil else{return nil}
+        return SongLoop.span(range:loopRange,songLength:project.length,sections:project.sections)
+    }
+    /// 65 · Andrey: "I had to work out how to let go of the loop and play on". One tap from the chip, the
+    /// selected part or the loop button; the transport keeps playing from where it is.
+    func releaseLoop(){
+        guard loop else{return}
+        setLoop(enabled:false)
+        if !loop{showToast(audio.playing ? "Loop off · the song plays on":"Loop off")}
+    }
+    /// 65 · The loop button. Off: as `releaseLoop`. On: a song with parts loops the selected part (a loop
+    /// that would run from the part to the song's end is no part loop); a one-part sketch loops whole.
+    func toggleLoop(){
+        if loop{releaseLoop();return}
+        if project.sections.count>1,loopBars*barTicks>=project.length-section.start{setLoop(bars:max(1,section.length/barTicks),enabled:true)}
+        else{setLoop(enabled:true)}
+    }
     @discardableResult
     func reorderSection(drop items: [String], onto targetID: UUID) -> Bool {
         guard !performance.contextActive, !recording, !armed, items.count == 1 else { return false }
@@ -1276,7 +1315,7 @@ import Observation
             if let id=UUID(uuidString:String(saved[1])),p.sections.contains(where:{$0.id==id}){selectedSection=id}
         }
         restoringWorkspace=false
-        restoreGeneratedLoop();audio.seek(section.start);sync();sheet=nil
+        applyListeningDefault();restoreGeneratedLoop();audio.seek(section.start);sync();sheet=nil
         UserDefaults.standard.set(p.id.uuidString,forKey:lastProjectKey)
     }
     @ObservationIgnored private var restoringWorkspace=false

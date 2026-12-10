@@ -160,14 +160,59 @@ final class ClaudeEverywhereUITests: XCTestCase {
         // Exact commands still work here.
         let input = app.textViews["assistant.input"]
         reveal(input, in: app)
-        input.tap()
-        input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "make it sadder and warmer".count))
+        // 65: a plain tap on a text view lands at its first character (run 48526743629 tapped at 5,8 pt
+        // into the field), so the deletes removed nothing and the field read "tempo 96make it sadder and
+        // warmer". A tap below the text puts the caret at its end, as SongEditUITests.replaceText does.
+        for _ in 0..<3 {
+            input.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.95)).tap()
+            let focus = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: input)
+            guard XCTWaiter.wait(for: [focus], timeout: 3) == .completed else { continue }
+            let current = input.value as? String ?? ""
+            if !current.isEmpty { input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count)) }
+            if (input.value as? String ?? "").isEmpty { break }
+        }
         input.typeText("tempo 96")
+        XCTAssertEqual(input.value as? String, "tempo 96", "The command replaces the words")
         let generate = app.buttons["assistant.generate"]
         reveal(generate, in: app)
         generate.tap()
         XCTAssertTrue(app.buttons["assistant.apply"].waitForExistence(timeout: 8), "A command needs no Claude")
         XCTAssertFalse(card.exists)
+    }
+
+    /// 65 · Andrey: instruments for the selected part without Claude are made on this iPhone (the
+    /// card offers it, no refusal), and the row of exact commands stays under a long request.
+    @MainActor func testWithoutClaudeInstrumentsForThePartAreMadeOnThisIPhone() {
+        let app = launch("assistant", fixture: false)
+        XCTAssertEqual(app.staticTexts["assistant.ai-status"].value as? String, "notConnected")
+        let words = "Quiet ambient, no drums: handpan and bansuri flute, 4 bars"
+        let input = app.textViews["assistant.input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        reveal(input, in: app)
+        input.tap()
+        input.typeText(words)
+        XCTAssertTrue(any(app, "assistant.hints").exists, "The commands row stays while a long request is typed")
+        let generate = app.buttons["assistant.generate"]
+        reveal(generate, in: app)
+        generate.tap()
+        // As in 59, without Claude the card is the answer and nothing is ready to apply yet; the edit
+        // this iPhone found is one tap away on it.
+        XCTAssertTrue(any(app, "assistant.claude-connect").waitForExistence(timeout: 8), "The card says how to connect Claude")
+        XCTAssertFalse(app.buttons["ai.apply"].exists, "Nothing is applied before the musician chooses")
+        let onDevice = app.buttons["assistant.claude-offline"]
+        XCTAssertTrue(onDevice.waitForExistence(timeout: 8), "The card offers the edit on this iPhone")
+        reveal(onDevice, in: app)
+        onDevice.tap()
+        let apply = app.buttons["ai.apply"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 15), "Made on this iPhone, ready to apply")
+        XCTAssertTrue(any(app, "ai.row.0").exists, "Every change is listed")
+        XCTAssertTrue(eventually { !any(app, "assistant.claude-connect").exists }, "The preview takes the card's place")
+        XCTAssertFalse(any(app, "ai.error").exists)
+        shoot("65-assistant-instruments-on-this-iphone")
+        reveal(apply, in: app)
+        apply.tap()
+        XCTAssertTrue(eventually { !app.navigationBars["Claude"].exists }, "Apply closes the Assistant")
+        XCTAssertTrue(eventually { app.buttons["Undo"].firstMatch.isEnabled }, "One Undo brings the song back")
     }
 
     // MARK: New project and What's New

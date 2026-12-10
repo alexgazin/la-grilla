@@ -76,8 +76,10 @@ public enum TrackBriefTask: ClaudeTask {
     - hipHopFeel: boomBap or westCoast (it matters only for hipHop).
     - tempo: BPM from 40 to 240. key: the tonic; minor true for a minor key.
     - length: 4, 8 or 16 bars. chords: standard chord symbols (A–G, optional # or b, a quality, optional /bass), \
-    one per bar and at most one per bar; the cycle repeats. Copy a written chord sequence exactly; for a mood alone \
-    suggest a musical sequence in the key.
+    one per bar and at most one per bar; the cycle repeats. Copy a written chord sequence exactly. When the description \
+    names a style or mood but no chords, write new chords in that style's idiom, not the current ones and not a \
+    I–V–vi–IV loop: house short minor loops (i–bVI–bVII–bVI, i–iv), lo-fi and chillhop maj7–m7–m9 cycles, boom bap \
+    m7 and m9 vamps, jazz ii–V–I and turnarounds with 7ths and 9ths.
     - introBars: bars of only bass and drums at the start (0 for none, fewer than the length). endBreak: a half-bar \
     break before the loop repeats. laidBackKeys: keys played a touch behind the beat.
     - instruments: the instruments the musician names, for the chords, bass, melody and drums tracks: an \
@@ -187,6 +189,8 @@ public enum TrackBriefTask: ClaudeTask {
         if !ids.isEmpty { brief.instruments = wanted }
         if !InstrumentRequest.wantsRhythm(text) && wanted.drums == nil { brief.drums = false }
         else if !ids.isEmpty { brief.drums = nil }
+        // 65: no beat and no groove in the words: the genre's texture and recorded bass, whatever style the answer chose.
+        brief.beatlessGenre = TrackBrief.beatlessGenre(text, drums: brief.drums, styled: TrackBrief.groove(in: text) != nil)
         var notes = InstrumentRequest.standInKeys(in: text, playing: ids)
         for (asked, id) in [(answer?.chords, wanted.chords), (answer?.bass, wanted.bass), (answer?.melody, wanted.melody), (answer?.drums, wanted.drums)] {
             guard let asked, let id, InstrumentRequest.standInNote(forAsked: asked, id: id) != nil else { continue }

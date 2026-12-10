@@ -15,6 +15,19 @@ public enum Compiler {
         let root=chord.bassPitchClass
         return (root==0 ? 36:24+root)+register*12
     }
+    /// 65 · The lowest note the derived bass plays: its catalog instrument's (E1 for most basses, A♯1
+    /// for the finger bass, whose recordings start there), E1 for the stand-in synth
+    /// (`AudibleArrangement`); nil for a classic bass, which plays exactly as before.
+    public static func bassFloor(_ track:Track)->Int? {
+        if let entry=InstrumentCatalog.entry(track.studioSound),!entry.isKit{return entry.range.lowerBound}
+        return AudibleArrangement.isStandIn(track.synth) ? 28:nil
+    }
+    /// 65 · The derived root moved up by octaves to `floor` (a root the chord sets exactly stays).
+    public static func bassPitch(for chord:Chord,register:Int,floor:Int?)->Int {
+        var pitch=bassPitch(for:chord,register:register)
+        if let floor,chord.rootBassPitch==nil{while pitch<floor && pitch+12<=127{pitch+=12}}
+        return pitch
+    }
     public static func notes(_ project: Project, range: Range<Int>? = nil) -> [CompiledNote] {
         let range = range ?? 0..<project.length
         var result: [CompiledNote] = []
@@ -48,7 +61,7 @@ public enum Compiler {
                             }
                             for pitch in chord.chord.notes { result.append(CompiledNote(tick: clip.start + start, duration: end - start, pitch: pitch, velocity: chord.velocity ?? 88, track: index)) }
                             if let bass = bassIndex {
-                                result.append(CompiledNote(tick: clip.start + start, duration: max(1, Int(Double(end-start) * project.bassGate)), pitch: bassPitch(for:chord.chord,register:project.bassOctave), velocity: 94, track: bass,instrument:2))
+                                result.append(CompiledNote(tick: clip.start + start, duration: max(1, Int(Double(end-start) * project.bassGate)), pitch: bassPitch(for:chord.chord,register:project.bassOctave,floor:bassFloor(project.tracks[bass])), velocity: 94, track: bass,instrument:2))
                             }
                         }
                     } else if track.role == .melody {

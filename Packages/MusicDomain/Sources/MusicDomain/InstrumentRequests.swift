@@ -37,21 +37,41 @@ public enum InstrumentRequest {
 
     /// The request's whole words (lower case, ё as е) with its punctuation as words of their own.
     static func words(_ text: String) -> [String] {
-        SongEditParser.tokens(text).map(\.text)
+        // 65: a colon ends a phrase ("no drums: handpan and bansuri").
+        SongEditParser.tokens(text.replacingOccurrences(of: ":", with: ",")).map(\.text)
     }
 
     static func isPunctuation(_ word: String) -> Bool { word.count == 1 && ",.;!?".contains(word) }
 
+    /// 65 · A word that names the drums or a beat.
+    static func isBeatWord(_ word: String) -> Bool { beatWords.contains(word) || beatStems.contains { word.hasPrefix($0) } }
+
     /// Whether a negation stands before the word at `index`, within three words and before a break.
+    /// 65: a negation covers the first instrument or beat it names, no further: «без ударных: живой
+    /// хэндпан» leaves out the drums, not the handpan (before 65 a colon was no word, so «без» stood three words
+    /// before the handpan and the hang fell back to the default keys). "Or" carries it on: "no
+    /// drums or bass" leaves out both.
     static func negated(_ words: [String], at index: Int) -> Bool {
         var back = index - 1
         while back >= 0, index - back <= 3 {
             let word = words[back]
             if negations.contains(word) { return true }
             if breaks.contains(word) { return false }
+            if names(words, at: back), !alternatives.contains(words[back + 1]) { return false }
             back -= 1
         }
         return false
+    }
+
+    /// 65 · Words that carry a negation on to the next instrument ("no drums or bass").
+    static let alternatives: Set<String> = ["or", "nor", "или", "ни"]
+
+    /// 65 · The word at `index` names a beat ("drums", «ударных») or an instrument ("flute").
+    static func names(_ words: [String], at index: Int) -> Bool {
+        let word = words[index]
+        if isBeatWord(word) { return true }
+        let next = index + 1 < words.count && !isPunctuation(words[index + 1]) ? words[index + 1] : ""
+        return InstrumentWords.match(word, next: next) != nil
     }
 
     /// One instrument read from the words, where it starts and whether a negation leaves it out.
@@ -142,9 +162,26 @@ public enum InstrumentRequest {
         if askedForBeat { return true }
         let wanted = found.filter { !$0.negated }
         if wanted.contains(where: { $0.entry.isKit }) { return true }
+        // 65: "only piano", «только гитара»: nothing but the instruments named, so no beat.
+        if namesOnly(text) { return false }
         guard wanted.contains(where: { !$0.entry.isKit }) else { return true }
-        // A style word left over ("lo-fi", «джаз», "ambient") brings that style's beat.
-        return RulesBackingComposer.styleGenre(rest.joined(separator: " ")) != nil
+        // A style word left over ("lo-fi", «джаз», "ambient") brings that style's beat; 65: so does
+        // a style of the band table ("flamenco guitar", "reggae guitar"), but not classical.
+        let style = rest.joined(separator: " ")
+        return RulesBackingComposer.styleGenre(style) != nil || StyleBand.bringsBeat(style)
+    }
+
+    /// 65: true when the request leaves the drums out by name ("no drums", «без ударных»), not only
+    /// names melodic instruments: a backing that keeps the song's form then takes out the beat the
+    /// song had, instead of leaving it under a "no drums" request.
+    public static func refusesRhythm(_ text: String) -> Bool {
+        let list = words(text)
+        var consumed = Set<Int>()
+        for reading in readings(list) { consumed.formUnion(reading.index..<(reading.index + reading.length)) }
+        return list.indices.contains { index in
+            let word = list[index]
+            return !consumed.contains(index) && (beatWords.contains(word) || beatStems.contains { word.hasPrefix($0) }) && negated(list, at: index)
+        }
     }
 
     /// Whether the words name this stand-in (not after "no" or «без»).
@@ -203,14 +240,20 @@ extension MelodyWriting {
 
     /// Writes a calm, singable line over the song's chords on a melody track with no notes
     /// (the track added for a flute asked for by name), so the instrument plays in the preview. Tracks with notes, locked tracks and other roles stay as they are. Deterministic.
-    static func fillSilent(_ track: Int, in project: inout Project) {
+    /// 65 · `only` (song bars, 0-based, inclusive): the line plays in these bars alone. A bar edit adds
+    /// the instrument for the selected bars, so the rest of the song sounds as before (a line over
+    /// the whole song made the edit change bars outside the selection, and it was refused).
+    static func fillSilent(_ track: Int, only: ClosedRange<Int>? = nil, in project: inout Project) {
         guard project.tracks.indices.contains(track), project.tracks[track].role == .melody, project.tracks[track].locked != true,
               isSilent(track, in: project) else { return }
         let count = project.length / barTicks
-        guard count > 0 else { return }
-        let bars = 0...(count - 1)
-        let notes = MelodySketcher.inScale(chords: chords(project, bars: bars), length: count * barTicks, project: project,
-                                           density: MelodyCharacter.calm.density, seed: 1)
+        let first = max(0, only?.lowerBound ?? 0), last = min(count - 1, only?.upperBound ?? count - 1)
+        guard count > 0, first <= last else { return }
+        let bars = first...last
+        // 65: each melody track gets its own line ("handpan and bansuri" adds two tracks in a bar edit).
+        let place = project.tracks[..<track].filter { $0.role == .melody }.count
+        let notes = MelodySketcher.inScale(chords: chords(project, bars: bars), length: bars.count * barTicks, project: project,
+                                           density: MelodyCharacter.calm.density, seed: UInt64(1 + 7 * place))
         guard !notes.isEmpty else { return }
         write(notes, track: track, bars: bars, in: &project)
     }

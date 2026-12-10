@@ -243,20 +243,48 @@ struct PlayingHighlight: View {
 }
 
 /// The grid playhead line and marker, isolated from the grid body.
+/// 65 · Andrey: the line "seems to jump" when you follow it. It moved only when the transport was read
+/// (30 times a second, 15 in eco mode, through a main-actor hop that jitters), so on a 120 Hz screen it
+/// stood still for several frames and then leapt. Now it is drawn every display frame (30 a second in eco
+/// mode) from the audio clock: between reads it runs on at the clock's speed and eases out any error.
 struct GridPlayhead: View {
     let audio: AudioController
     let barWidth: CGFloat
     let height: CGFloat
     /// 56 · Extra space above the ruler (the parts band in the chords view).
     var top: CGFloat = 0
+    /// 65 · Where playback wraps or stops (ticks): the line is never guessed past it.
+    var end: Double? = nil
+    /// 65 · A sheet lies over the Grid: the line is drawn at the read rate, not every display frame.
+    var covered = false
+    /// 65 · Every drawn frame: the tick drawn and the frame's time (seconds), for the follow-scroll.
+    var onFrame: ((Double, Double) -> Void)? = nil
+    @State private var motion = PlayheadMotionBox()
     var body: some View {
-        let x = CGFloat(audio.tick) / CGFloat(barTicks) * barWidth
-        ZStack(alignment: .topLeading) {
-            Rectangle().fill(Color.mint).frame(width: 2, height: height).offset(x: x, y: 28 + top)
-            Image(systemName: "triangle.fill").font(StudioTypography.index).rotationEffect(.degrees(180)).foregroundStyle(Color.mint).offset(x: x - 4, y: 18 + top)
+        TimelineView(.animation(minimumInterval: EcoMode.playheadFrameInterval(lowPower: Luz.ecoMode, covered: covered), paused: !audio.playing)) { context in
+            let x = CGFloat(motion.tick(at: context.date.timeIntervalSinceReferenceDate, audio: audio, end: end)) / CGFloat(barTicks) * barWidth
+            ZStack(alignment: .topLeading) {
+                Rectangle().fill(Color.mint).frame(width: 2, height: height).offset(x: x, y: 28 + top)
+                Image(systemName: "triangle.fill").font(StudioTypography.index).rotationEffect(.degrees(180)).foregroundStyle(Color.mint).offset(x: x - 4, y: 18 + top)
+            }
+            .onChange(of: context.date) { _, date in onFrame?(motion.drawn, date.timeIntervalSinceReferenceDate) }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// 65 · The playhead's state from frame to frame, outside observation: it changes every frame and only
+/// the playhead draws from it.
+@MainActor final class PlayheadMotionBox {
+    private var interpolator = PlayheadInterpolator()
+    var drawn: Double { interpolator.drawn }
+    func tick(at time: Double, audio: AudioController, end: Double?) -> Double {
+        // 65: the clock runs on while the transport is stopped (the engine keeps rendering); it is read only
+        // while playing, so a stopped playhead is not redrawn at every poll.
+        let playing = audio.playing
+        return interpolator.tick(at: time, read: audio.tick, clock: playing ? audio.clock : 0, sampleRate: playing ? audio.sampleRate : 0,
+                                 playing: playing, end: end, maximumLead: EcoMode.playheadLead(lowPower: Luz.ecoMode))
     }
 }
 

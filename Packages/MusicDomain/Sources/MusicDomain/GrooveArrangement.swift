@@ -23,14 +23,19 @@ enum GrooveArrangement {
         song.patterns = []
 
         let split = brief.introBars > 0 ? brief.introBars : brief.bars / 2
+        // 65: a description that wants no beat and names no groove («тихий эмбиент без ударных:
+        // живой хэндпан и бансури») plays its genre's texture on the bar over a held root, as a
+        // relaxed part of a song form does: no house stabs, no club bass line under the handpan.
+        let calm = brief.beatlessGenre.map { RulesBackingComposer.defaults(for: $0).texture }
         let drumSeed = brief.seed &+ brief.drumVariation
         let bassSeed = brief.seed &+ brief.bassVariation
         var previousVoicing: [Int] = []
         for (part, range) in [(0, 0..<split), (1, split..<brief.bars)] {
             let length = range.count * barTicks
             let sectionName = part == 0 ? (brief.introBars > 0 ? "Intro" : "Verse") : "Hook"
-            let section = Section(name: NSLocalizedString(sectionName, comment: "Generated section"),
+            var section = Section(name: NSLocalizedString(sectionName, comment: "Generated section"),
                                   start: range.lowerBound * barTicks, length: length)
+            if let calm { section.backing = SectionBacking(texture: calm == .sustain ? nil : calm, energy: part == 0 ? .calm : nil).stored }
             song.sections.append(section)
             var keys = Pattern(length: length), beat = Pattern(length: length)
             var low = Pattern(length: length), tune = Pattern(length: length)
@@ -49,9 +54,17 @@ enum GrooveArrangement {
                         .filter { $0.tick + 120 <= end }
                         .map { DrumEvent(tick: at + $0.tick, pad: $0.pad, velocity: $0.velocity) }
                 }
-                low.notes?.append(contentsOf: bassLine(chord, next: nextChord, style: brief.style, feel: brief.hipHopFeel, seed: bassSeed,
-                                                       bar: bar, lift: part == 1, end: end, at: at))
-                if bar >= brief.introBars {
+                if calm != nil {
+                    low.notes?.append(NoteEvent(tick: at, duration: min(end, 2*ppq), pitch: 36+(chord.slashBass ?? chord.root), velocity: 74))
+                } else {
+                    low.notes?.append(contentsOf: bassLine(chord, next: nextChord, style: brief.style, feel: brief.hipHopFeel, seed: bassSeed,
+                                                           bar: bar, lift: part == 1, end: end, at: at))
+                }
+                if bar >= brief.introBars, calm != nil {
+                    keys.chords.append(ChordEvent(tick: at + brief.keysOffset, duration: end - brief.keysOffset, chord: chord))
+                    tune.notes?.append(contentsOf: melody(chord, style: brief.style, seed: brief.seed,
+                                                         bar: bar, lift: part == 1, end: end, at: at))
+                } else if bar >= brief.introBars {
                     let stab = (brief.style == .house ? ppq / 2 : 0) + brief.keysOffset
                     keys.chords.append(ChordEvent(tick: at + stab, duration: min(end-stab, part == 1 ? 2*ppq : 3*ppq), chord: chord))
                     if part == 1 && end == barTicks {

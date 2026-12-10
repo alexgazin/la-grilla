@@ -93,7 +93,7 @@ struct Build57WordsBarEditTests {
 
     @Test func plannerTriesTheIPhoneFirst() throws {
         let project = try WordsFixture.song()
-        guard case .ready(let candidate, let rows, _) = BarEditPlanner.local("darker", project: project, bars: 0...3) else { Issue.record("not ready"); return }
+        guard case .ready(let candidate, let rows, _, _) = BarEditPlanner.local("darker", project: project, bars: 0...3) else { Issue.record("not ready"); return }
         #expect(!rows.isEmpty && rows[0].contains("→"))
         #expect(candidate.revision == project.revision && candidate.id == project.id)
         guard case .needsClaude = BarEditPlanner.local("make it sound like a sunset over the sea", project: project, bars: 0...3) else { Issue.record("expected Claude"); return }

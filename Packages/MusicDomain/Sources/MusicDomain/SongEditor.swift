@@ -522,4 +522,13 @@ public struct SongEditDiff: Equatable, Sendable {
     public func events(on trackID: UUID) -> (added: [Event], removed: [Event]) {
         (added.filter { $0.trackID == trackID }, removed.filter { $0.trackID == trackID })
     }
+
+    /// 65 · Whether `after` sounds different from `before`: a note (fills and crashes included), a
+    /// track's sound or mix, the tempo or the master. A review offers Apply only then.
+    public static func audible(before: Project, after: Project) -> Bool {
+        guard before.bpm == after.bpm, before.masterFX == after.masterFX, before.tracks.count == after.tracks.count else { return true }
+        func sound(_ track: Track) -> Track { var track = track; track.clips = []; track.name = nil; track.color = nil; track.locked = nil; return track }
+        guard before.tracks.map(sound) == after.tracks.map(sound) else { return true }
+        return !SongEditDiff(before: before, after: after).isEmpty
+    }
 }

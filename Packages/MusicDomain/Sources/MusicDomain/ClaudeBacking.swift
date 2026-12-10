@@ -26,6 +26,9 @@ public struct BackingBrief: Equatable, Sendable {
     public var variation: Int
     /// The musician's usual choices (style memory), when they allowed sending it.
     public var styleSummary: String?
+    /// 65: a new form may get the style's lead or counter-line on a new melody track (`StyleBand`);
+    /// false where the caller writes the melody and its instrument (the whole song's guide).
+    public var addsLead = true
     public init(style: String = "", mood: String = "", keepKeyAndTempo: Bool = true, form: Form = .keep, lockedSections: Set<UUID> = [], variation: Int = 0, styleSummary: String? = nil) {
         self.style = style; self.mood = mood; self.keepKeyAndTempo = keepKeyAndTempo; self.form = form; self.lockedSections = lockedSections; self.variation = variation; self.styleSummary = styleSummary
     }
@@ -85,7 +88,8 @@ public enum ClaudeBacking {
     - Chords: the beats of a part should add up to bars × 4; a shorter list repeats to fill the part.
     - rhythm: a ready drum beat id, or none for no drums. The song keeps its own tempo.
     - Respect the key, tempo, parts and chords the musician keeps: copy kept chords exactly.
-    - Stay mostly in the key or scale; borrowed chords are fine when they serve the mood.
+    - Harmony as in HARMONY: the style's own progressions, a different one for verse, chorus and bridge. Stay \
+    mostly in the key or scale; borrowed chords are fine when they serve the mood.
     - Give the song a shape: intros and outros calm, choruses denser than verses, a bridge contrasts.
     - Choose one rhythm family for the song; parts may switch beats within the style.
     - Prefer textures and basses that suit the style (handpan or ambient: handpan, pad, arpeggio, ostinato; funk: \
@@ -93,8 +97,11 @@ public enum ClaudeBacking {
     - feel: from the FEEL list for every part (electronic styles light or none, bands natural, lo-fi, jazz and \
     acoustic loose); strumHand matters only with the strum texture.
     - instruments: ids from INSTRUMENTS for the chords, bass and melody tracks and a drumKit or percussion id for \
-    drums, only when the style or the musician asks for a sound ("strings and brass", "brushes", "a band"); "" keeps \
-    a track's sound. Electronic styles usually keep their synths and drum machines: answer "" there.
+    drums: choose the band that plays the style (bossa nova: nylon guitar, upright bass, flute, hand percussion; \
+    rock: electric guitar, bass guitar, rock kit; jazz trio: piano, upright bass, brushes), not the piano for every \
+    style. The instruments the musician names come first; "only piano" or "no drums" leave the others out. "" \
+    keeps a track's sound (a melody "" adds no lead line); electronic styles may answer "" to keep their synths and \
+    drum machines.
     - explanation: one or two short sentences on the main idea.
     """
 
@@ -116,7 +123,7 @@ public enum ClaudeBacking {
         ])
         // 59: plain strings, not a 100-value enum, to keep the schema small; the app checks them
         // against the catalog and repairs or drops unknown ids.
-        let instrument = "An id from INSTRUMENTS, or \"\" to keep the track's sound"
+        let instrument = "An id from INSTRUMENTS that suits the style, or \"\" to keep the track's sound"
         let instruments = Schema.object(["chords": Schema.string(instrument), "bass": Schema.string(instrument),
                                          "melody": Schema.string(instrument), "drums": Schema.string("A drumKit or percussion id from INSTRUMENTS, or \"\"")],
                                         description: "Recorded instruments for the song's tracks")
@@ -136,6 +143,7 @@ public enum ClaudeBacking {
         let key = roots[project.keyRoot] + (project.minor ? " minor" : " major")
         lines.append("Style: " + (brief.style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "your choice" : String(brief.style.prefix(120))))
         if !brief.mood.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines.append("Wishes: " + String(brief.mood.prefix(300))) }
+        if InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood) { lines.append("No drums: rhythm none in every part.") }
         lines.append(brief.keepKeyAndTempo ? "Keep the key \(key) and the tempo \(Int(project.bpm.rounded())) BPM." : "Current key \(key), tempo \(Int(project.bpm.rounded())) BPM; you may change them.")
         if let scale = project.scale, let kind = ScaleCatalog.kind(scale.kind) {
             let notes = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
@@ -152,10 +160,19 @@ public enum ClaudeBacking {
             let slots = BackingEditor.chordSlots(project, sectionID: section.id)
             let chords = slots.map { "\(symbol($0.chord)) \($0.beats)" }.joined(separator: ", ")
             var line = "- \(section.name): \(section.length / barTicks) bars"
-            if !slots.isEmpty { line += brief.lockedSections.contains(section.id) && brief.form == .keep ? "; keep chords exactly: \(chords)" : "; chords now: \(chords)" }
+            // 65: a new form is a new song, so the old chords stay out of it: sent as "chords now",
+            // they pulled every new style back to the last song's loop.
+            if !slots.isEmpty {
+                switch brief.form {
+                case .keep: line += brief.lockedSections.contains(section.id) ? "; keep chords exactly: \(chords)" : "; chords now (yours to change): \(chords)"
+                case .append: line += "; chords: \(chords)"
+                case .free: break
+                }
+            }
             lines.append(line)
         }
-        if brief.variation > 0 { lines.append("Give a different answer from before (variation \(brief.variation)).") }
+        // The header already asks for a different answer; this says what should change.
+        if brief.variation > 0 { lines.append("Other progressions than in the earlier answers.") }
         return lines.joined(separator: "\n")
     }
 
@@ -276,9 +293,22 @@ public enum ClaudeBacking {
         }
         var changes: [Change] = []
         var feels: [(id: UUID, feel: FeelLevel)] = []
-        // 64: the drums' kit as asked (the plan's, the request's words, the genre's kit); nil leaves
-        // it to each beat.
-        let kitWish = RecordedKits.backingWish(plan: plan.instruments?.drums, words: brief.style + " " + brief.mood)
+        // 65: the band the style asks for fills the tracks the plan leaves "" (bossa nova: nylon
+        // guitar, upright bass, a flute line, hand percussion), so a backing is no longer the new
+        // song's piano and the classic bass under every style; the musician's words win.
+        let words = brief.style + " " + brief.mood
+        let lineup = StyleBand.lineup(words: words, plan: plan.instruments, project: result,
+                                      lead: !brief.addsLead ? .elsewhere : brief.form != .keep ? .newTrack : .none)
+        // 64: the drums' kit as asked (the plan's, the request's words, the style's or genre's kit);
+        // nil leaves it to each beat.
+        let kitWish = RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)
+        // 65: "no drums" / «без ударных» leaves no beat in the parts the plan writes, whatever the
+        // answer says: a kept form took the song's beat along under a calm handpan backing. Only a
+        // locked drum track keeps its drums. "only piano" leaves them out too.
+        let noDrums = InstrumentRequest.refusesRhythm(words) || lineup.refusesDrums
+        if noDrums, result.tracks[1].locked == true {
+            repairs.append(NSLocalizedString("The drums track is locked, so the drums stay as they are.", comment: "AI repair"))
+        }
         for (part, index) in zip(parts, targets) where index < result.sections.count {
             let section = result.sections[index]
             let existing = BackingEditor.chordSlots(result, sectionID: section.id)
@@ -307,7 +337,11 @@ public enum ClaudeBacking {
                 try BackingEditor.writeChords(slots, sectionID: section.id, fill: true, in: &result)
             }
             var rhythmTitle = ""
-            if let preset = BeatPreset.library.first(where: { $0.id == part.rhythm }) {
+            if noDrums {
+                if BackingEditor.removeDrums(sectionID: section.id, in: &result).handMade {
+                    repairs.append(String(format: NSLocalizedString("%@: your own drums were taken out, as asked.", comment: "AI repair"), section.name))
+                }
+            } else if let preset = BeatPreset.library.first(where: { $0.id == part.rhythm }) {
                 // Drums you played or programmed stay; only empty parts and template beats change.
                 if BackingEditor.hasHandMadeDrums(result, sectionID: section.id) {
                     repairs.append(String(format: NSLocalizedString("%@: your own drums were kept.", comment: "AI repair"), section.name))
@@ -337,13 +371,31 @@ public enum ClaudeBacking {
             changes[index].feel = result.resolvedFeel(for: section)
             changes[index].strumHand = changes[index].texture == .strum ? section.backing?.strumHand : nil
         }
-        // 59: the instruments the plan picked (ids only), checked against the catalog.
-        let instruments = plan.instruments.map { applyInstruments($0, to: &result, repairs: &repairs) } ?? []
+        // 59: the instruments the plan picked (ids only), checked against the catalog; 65: with the
+        // style's band on the tracks it left alone, and the band's built-in synths.
+        var wanted = lineup.instruments
+        if noDrums { wanted.drums = nil }
+        let instruments = applyInstruments(wanted, to: &result, repairs: &repairs)
+        StyleBand.applySynths(lineup.synths, to: &result)
+        // 65: "no bass" / "only piano": the parts written here play no bass line.
+        if lineup.refusesBass {
+            let written = changes.map(\.sectionID)
+            try BackingEditor.update(written, in: &result) { $0.bass = nil }
+            StyleBand.removeAddedBass(before: project, in: &result)
+        }
         // 64: the beats placed here play on the kit the drums end up with (the plan's may replace one).
         if RecordedKits.enabled {
             let earlier = Set(project.patterns.map(\.id))
             RecordedKits.fit(&result, patterns: Set(result.patterns.filter { !earlier.contains($0.id) && $0.template != nil }.map(\.id)))
         }
+        // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
+        // heard (a stand-in synth where nothing else would play; an upright bass chosen here gets its
+        // phone lift); only added tracks take the generated-song levels, the musician's own keep theirs.
+        let added = AudibleArrangement.added(result, since: project)
+        let basses = result.tracks.filter { $0.role == .bass }.map(\.id)
+        AudibleArrangement.voice(&result, tracks: added.union(basses).union(instruments.map(\.trackID)))
+        AudibleArrangement.present(&result, tracks: added.union(instruments.map(\.trackID)))
+        AudibleArrangement.balance(&result, tracks: added)
         // 61: an instrument the library plays with a stand-in says so ("No bansuri in the library — …").
         for note in InstrumentRequest.standInNotes(in: brief.style + " " + brief.mood, project: result) where !repairs.contains(note) {
             repairs.append(note)

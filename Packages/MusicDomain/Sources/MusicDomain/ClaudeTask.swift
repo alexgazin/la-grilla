@@ -177,7 +177,23 @@ public enum ClaudePrimer {
 
         CHORD SYMBOLS
         A root A–G, optional # or b, then a quality: (none)=major, m, 7, maj7, m7, 6, m6, 9, add9, sus2, sus4, dim, aug, m7b5, \
-        dim7, 7sus4, with an optional /bass note. Examples: Dm, Bbmaj7, F#m7b5, Gsus4, C/E. A chord step is {symbol, beats}.
+        dim7, 7sus4, maj9, m9, 11, m11, 13, 7b9, 7#9, 6/9, madd9, mMaj7, 9sus4, maj7#11, with an optional /bass note. \
+        Examples: Dm, Bbmaj7, F#m7b5, Gsus4, C/E, Em9, A7#9. A chord step is {symbol, beats}.
+
+        HARMONY (the style asked decides the chords; chords the musician keeps are copied exactly)
+        - Write the style's own progressions. Never fall back on the I–V–vi–IV loop unless the style is plain pop or \
+        the musician asks; a new style or another variation gets new chords, not the song's old ones.
+        - Verse and chorus differ (other chords or another order); a prechorus lifts toward the chorus; a bridge goes \
+        somewhere new (relative key, bVI, bVII, iv); intro and outro borrow a few of the song's chords.
+        - Idioms: jazz ii–V–I with 7ths, 9ths, 13ths, turnarounds I–vi–ii–V, minor iim7b5–V7b9–i; bossa maj7, m7, 9 \
+        with chromatic dominants; blues 12 bars of dominant 7ths (I7 IV7 I7 I7, IV7 IV7 I7 I7, V7 IV7 I7 V7); funk \
+        one- or two-chord vamps of m7, 9, 7#9; soul and R&B maj7, m9, 11, IVmaj7–iii7–vi7; lo-fi maj7–m7 cycles with \
+        9ths; rock I–bVII–IV, i–bVI–bVII; synthwave vi–IV–I–V, i–bVI–bIII–bVII; electronic, house and trap short minor \
+        loops (i–bVI, i–bVII–bVI, i–bII); reggae I–IV, i–iv; flamenco i–bVII–bVI–V and the Phrygian bII; ambient and \
+        handpan drones, sus2, add9, modal moves (Dorian i–IV, Lydian I–II); bard song, chanson and romance harmonic \
+        minor i–iv–V7–i with I7 to iv; folk and country I–IV–V with II7; cinematic i–bVI–bIII–bVII and minor iv in \
+        major; latin i–iv–V7 and ii–V montunos.
+        - A "Musician usually" line tells habits (tempo, sounds, forms), never the chords: the style asked comes first.
 
         NOTE LINES (melodies)
         One bar per line of tokens "pitch:beats" separated by spaces, e.g. "D4:1 F4:0.5 A4:0.5 r:1 G4:1". Pitch is a letter, \
