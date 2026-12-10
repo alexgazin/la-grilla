@@ -155,13 +155,26 @@ public enum RulesBackingComposer {
         // instruments ("handpan and bansuri flute") plays without a beat.
         let beat = InstrumentRequest.wantsRhythm(request)
         let (texture, bass) = defaults(for: genre)
+        // 65: the style's own progressions (a blues plays 12-bar verses and choruses), chosen by the
+        // request's words; "Try again" moves on to the next one.
+        let family = StyleHarmony.family(request: request, project: project, genre: genre)
+        let verse = family == .blues ? 12 : 8
         var layout: [(name: String, bars: Int)] = project.sections.map { ($0.name, $0.length / barTicks) }
-        if brief.form == .free { layout = [("Intro", 4), ("Verse", 8), ("Chorus", 8), ("Verse", 8), ("Chorus", 8), ("Outro", 4)] }
+        if brief.form == .free { layout = [("Intro", 4), ("Verse", verse), ("Chorus", verse), ("Verse", verse), ("Chorus", verse), ("Outro", 4)] }
         if brief.form == .append { layout = [(project.sections.contains { role(of: $0.name) == .chorus } ? "Bridge" : "Chorus", 8)] }
+        let verseBars = layout.first { StyleHarmony.kind(of: $0.name) == .verse }?.bars
+        // A new song free to change its key takes the style's usual mode in the relative key (a
+        // trap in A minor instead of C major, a blues in C major instead of A minor).
+        var keyed = project
+        if brief.form == .free, !brief.keepKeyAndTempo, project.scale == nil, let minor = family.usualMinor, minor != project.minor {
+            keyed.keyRoot = (project.keyRoot + (minor ? 9 : 3)) % 12
+            keyed.minor = minor
+        }
+        let harmony = StyleHarmony.song(family, project: keyed, seed: StyleHarmony.seed(request), variation: brief.variation, verseBars: verseBars)
         let parts = layout.enumerated().map { index, part -> BackingPlan.Part in
             let partRole = role(of: part.name)
             let calm = partRole == .intro || partRole == .outro
-            let chords = degrees(partRole, minor: project.minor).map { BackingPlan.ChordStep(symbol: ClaudeBacking.symbol(ScaleChords.degree($0, in: project)), beats: calm ? 8 : 4) }
+            let chords = harmony.plan(StyleHarmony.kind(of: part.name), bars: part.bars)
             let preset = beat ? rhythm(for: genre, bpm: project.bpm, variation: brief.variation + (partRole == .chorus ? 1 : 0)) : nil
             let partTexture = calm && texture != .handpan ? ChordTexture.pad : texture
             // 58: the genre's feel, and its hand when the part strums.
@@ -170,7 +183,7 @@ public enum RulesBackingComposer {
                                     strumHand: partTexture == .strum ? strumHand(for: genre)?.rawValue : nil)
         }
         return BackingPlan(title: project.name, tempo: Int(project.bpm.rounded()),
-                           key: .init(root: ClaudeBacking.roots[project.keyRoot], mode: project.minor ? "minor" : "major"), sections: parts,
+                           key: .init(root: ClaudeBacking.roots[keyed.keyRoot], mode: keyed.minor ? "minor" : "major"), sections: parts,
                            explanation: String(format: NSLocalizedString("Offline plan in the %@ style: calm edges, a denser chorus.", comment: "Offline composer"), NSLocalizedString(genre.title, comment: "Genre")),
                            instruments: InstrumentRequest.plan(request))
     }

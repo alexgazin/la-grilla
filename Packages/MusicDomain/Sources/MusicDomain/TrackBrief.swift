@@ -96,12 +96,15 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         chordText = suggestedChords
     }
 
-    public var suggestedChords: String {
-        let offsets = style == .jazz ? (minor ? [2,7,0,0] : [2,7,0,9])
-                                     : (minor ? [0,8,5,7] : [0,9,5,7])
-        let suffixes = style == .jazz ? (minor ? ["m7b5","7","m7","m7"] : ["m7","7","maj7","m7"])
-                                      : (minor ? ["m","","m","7"] : ["","m","",""])
-        return zip(offsets,suffixes).map { Chord.roots[(root+$0.0)%12]+$0.1 }.joined(separator:" ")
+    /// 65: one of the style's own progressions (`StyleHarmony`), picked by the variation number, so
+    /// "New variation" offers new chords; before, every house brief suggested the same four.
+    public var suggestedChords: String { suggestedChords(pick: UInt64(seed)) }
+
+    func suggestedChords(style: SketchStyle? = nil, pick: UInt64) -> String {
+        let style = style ?? self.style
+        let count = UInt64(StyleHarmony.sketchCount(style, minor: minor))
+        return StyleHarmony.sketchBars(style, minor: minor, pick: Int(pick % count))
+            .map { Chord(root: (root + $0.0) % 12, quality: $0.1).symbol }.joined(separator: " ")
     }
 
     public func makeProject(name:String, sourcePrompt: String = "") throws -> Project {
@@ -240,12 +243,18 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         if let mode=group(#"\b(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную)?\b"#,in:text) {
             result.minor=["minor","минор"].contains(mode);result.chordText="";matched=true
         }
+        var harmonyStyle: SketchStyle? = styled && !result.chordText.isEmpty ? result.style : nil
         if result.style == .hipHop && ["jazz","jazzy","джаз"].contains(where: text.contains) {
             // Use a jazz turnaround in the requested key over the hip-hop beat.
             var harmony = result
             harmony.style = .jazz
             result.chordText = harmony.suggestedChords
+            harmonyStyle = .jazz
         }
+        // 65: the style's suggested chords are picked by the description's words, so two different
+        // requests in one style don't open on the same four chords (written chords, a key or a mood
+        // still clear or replace them below and above).
+        if let harmonyStyle { result.chordText = result.suggestedChords(style: harmonyStyle, pick: StyleHarmony.seed(prompt) &+ UInt64(result.seed)) }
         if let progression=group(#"(?:аккорды|chords)\s*[:=]\s*([^;\n.!?]+)"#,in:prompt) {
             let symbols=try AssistantEngine.chordTokens(progression)
             for symbol in symbols where (try? Chord.parse(symbol)) == nil { throw TrackBriefError.invalidChord(symbol) }
