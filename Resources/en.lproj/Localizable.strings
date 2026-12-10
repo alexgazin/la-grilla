@@ -31,12 +31,12 @@
 "Save" = "Save";
 "Your next idea\nstarts here." = "Your next idea\nstarts here.";
 "A little studio. A world of possibilities." = "A little studio. A world of possibilities.";
-"ON THIS IPHONE" = "ON THIS IPHONE";
+"ON THIS IPHONE" = "On this iPhone";
 "Start with chords or a beat." = "Start with chords or a beat.";
 "Listen to an example" = "Listen to an example";
 "Project needs recovery" = "Project needs recovery";
 "Recover last working copy" = "Recover last working copy";
-"ARRANGEMENT" = "ARRANGEMENT";
+"ARRANGEMENT" = "Arrangement";
 "Edit song sections" = "Edit song sections";
 "Pinch to zoom" = "Pinch to zoom";
 "Make room for an idea." = "Make room for an idea.";
@@ -46,8 +46,8 @@
 "Edit chord" = "Edit chord";
 "Chord symbol" = "Chord symbol";
 "Set" = "Set";
-"ROOT" = "ROOT";
-"QUALITY" = "QUALITY";
+"ROOT" = "Root";
+"QUALITY" = "Quality";
 "Root position" = "Root position";
 "Inversion" = "Inversion";
 "DRUM MACHINE" = "DRUM MACHINE";
@@ -60,8 +60,8 @@
 "Count-in" = "Count-in";
 "Overdub" = "Overdub";
 "Replace" = "Replace";
-"RECORD MODE" = "RECORD MODE";
-"VELOCITY" = "VELOCITY";
+"RECORD MODE" = "Record mode";
+"VELOCITY" = "Velocity";
 "Apply velocity to this bar" = "Apply velocity to this bar";
 "Kick" = "Kick";
 "Snare" = "Snare";
@@ -132,7 +132,7 @@
 "Bars" = "Bars";
 "Bit depth" = "Bit depth";
 "Tail" = "Tail";
-"TRACKS" = "TRACKS";
+"TRACKS" = "Tracks";
 "A stereo audio file using the same instruments as playback. Your live transport keeps running during export." = "A stereo audio file using the same instruments as playback. Your live transport keeps running during export.";
 "Aligned stereo WAV files with a common start and tail. Track gain/pan and mute/solo are included; master gain is excluded." = "Aligned stereo WAV files with a common start and tail. Track gain/pan and mute/solo are included; master gain is excluded.";
 "A portable copy of the entire project, including notes, sections and mixer settings. Import creates a separate project." = "A portable copy of the entire project, including notes, sections and mixer settings. Import creates a separate project.";
@@ -187,7 +187,7 @@
 "Lowest note" = "Lowest note";
 "Highest note" = "Highest note";
 "Generate proposal" = "Generate proposal";
-"ORIGINAL → PROPOSAL" = "ORIGINAL → PROPOSAL";
+"ORIGINAL → PROPOSAL" = "Original → proposal";
 "Contains chromatic notes" = "Contains chromatic notes";
 "Harmony and root bass in this section are affected. Melody and drums stay as written. Chromatic tones are marked. This is a deterministic local suggestion." = "Harmony and root bass in this section are affected. Melody and drums stay as written. Chromatic tones are marked. This is a deterministic local suggestion.";
 "A · Original" = "A · Original";
@@ -216,8 +216,8 @@
 "Review command" = "Review command";
 "Stretch chords evenly" = "Stretch chords evenly";
 "Repeat, one bar per chord" = "Repeat, one bar per chord";
-"PROPOSAL" = "PROPOSAL";
-"ASSUMPTIONS" = "ASSUMPTIONS";
+"PROPOSAL" = "Proposal";
+"ASSUMPTIONS" = "Assumptions";
 "One Undo restores the whole change." = "One Undo restores the whole change.";
 "bars" = "bars";
 "bars per chord" = "bars per chord";
@@ -274,7 +274,7 @@
 "Activity" = "Activity";
 "All channels" = "All channels";
 "Appearance" = "Appearance";
-"BEAT JUMP" = "BEAT JUMP";
+"BEAT JUMP" = "Beat jump";
 "BEAT REPEAT" = "BEAT REPEAT";
 "Bass gate" = "Bass gate";
 "Bluetooth MIDI" = "Bluetooth MIDI";
@@ -289,7 +289,7 @@
 "HIGH PASS" = "HIGH PASS";
 "Input devices" = "Input devices";
 "Key D minor" = "Key D minor";
-"LIVE MIX" = "LIVE MIX";
+"LIVE MIX" = "Live mix";
 "LOW PASS" = "LOW PASS";
 "Light" = "Light";
 "MASTER FILTER" = "MASTER FILTER";
@@ -320,7 +320,7 @@
 "Replay take" = "Replay take";
 "Reset" = "Reset";
 "Return to editing" = "Return to editing";
-"SAVED PERFORMANCE" = "SAVED PERFORMANCE";
+"SAVED PERFORMANCE" = "Saved performance";
 "SNAP  1/16" = "SNAP  1/16";
 "Save mixer & FX snapshot" = "Save mixer & FX snapshot";
 "Send virtual MIDI phrase" = "Send virtual MIDI phrase";
@@ -527,8 +527,8 @@
 "Keep clips inside the 64-bar song limit." = "Keep clips inside the 128-bar song limit.";
 "Move clips" = "Move clips";
 "No microphone is available. Check the audio route and retry." = "No microphone is available. Check the audio route and retry.";
-"ORIGINAL FORM" = "ORIGINAL FORM";
-"PROPOSED FORM" = "PROPOSED FORM";
+"ORIGINAL FORM" = "Original form";
+"PROPOSED FORM" = "Proposed form";
 "Play whole song" = "Play whole song";
 "Recording stopped because the input could not be saved fast enough. Your previous draft is preserved." = "Recording stopped because the input could not be saved fast enough. Your previous draft is preserved.";
 "Resize clip" = "Resize clip";
@@ -670,7 +670,7 @@
 "Hip-hop" = "Hip-hop";
 "Jazz" = "Jazz";
 "Seed" = "Seed";
-"NEW EDITABLE SKETCH" = "NEW EDITABLE SKETCH";
+"NEW EDITABLE SKETCH" = "New editable sketch";
 "Create an editable groove" = "Create an editable groove";
 "Create an empty project" = "Create an empty project";
 "Choose House, Hip-hop or Jazz, 4, 8 or 16 bars, and a tempo of 40–240 BPM." = "Choose House, Hip-hop or Jazz, 4, 8 or 16 bars, and a tempo of 40–240 BPM.";
@@ -1079,7 +1079,7 @@
 "Use up to 60 characters." = "Use up to 60 characters.";
 
 /* Build 45: song edits in words */
-"EDIT PLAN" = "EDIT PLAN";
+"EDIT PLAN" = "Edit plan";
 "Built locally from your words. Nothing changes until you apply." = "Built locally from your words. Nothing changes until you apply.";
 "Kept unchanged: %@" = "Kept unchanged: %@";
 "Your text is kept as a draft. Change the highlighted part and review again." = "Your text is kept as a draft. Change the highlighted part and review again.";
@@ -1087,10 +1087,10 @@
 "The project changed after this plan was made." = "The project changed after this plan was made.";
 "Recalculate" = "Recalculate";
 "Both versions play bars %d–%d at the same level." = "Both versions play bars %d–%d at the same level.";
-"MIDI DIFFERENCE" = "MIDI DIFFERENCE";
+"MIDI DIFFERENCE" = "MIDI difference";
 "No audible change." = "No audible change.";
 "%@: +%lld / −%lld notes" = "%@: +%lld / −%lld notes";
-"AFFECTED CELLS" = "AFFECTED CELLS";
+"AFFECTED CELLS" = "Affected cells";
 "Affected cells" = "Affected cells";
 "This part of the request is not supported yet." = "This part of the request is not supported yet.";
 "This keeps and changes the same part. Choose one." = "This keeps and changes the same part. Choose one.";
@@ -1122,9 +1122,9 @@
 "Three treatments of your own part." = "Three treatments of your own part.";
 "Compares %@ at the same tempo, notes and start. Levels are matched; the master stays yours." = "Compares %@ at the same tempo, notes and start. Levels are matched; the master stays yours.";
 "Matching levels on this section…" = "Matching levels on this section…";
-"KEEP MY SOUND ON" = "KEEP MY SOUND ON";
-"LEVEL" = "LEVEL";
-"CHANGES" = "CHANGES";
+"KEEP MY SOUND ON" = "Keep my sound on";
+"LEVEL" = "Level";
+"CHANGES" = "Changes";
 "Master delay: %.2f (the master level is unchanged)" = "Master delay: %.2f (the master level is unchanged)";
 "The project changed. Compare again before applying." = "The project changed. Compare again before applying.";
 "A · Current" = "A · Current";
@@ -1227,14 +1227,14 @@
 "A compact AAC file (.m4a, 256 kbps) of the same stereo mix as WAV, ready for messages and sharing." = "A compact AAC file (.m4a, 256 kbps) of the same stereo mix as WAV, ready for messages and sharing.";
 "Lesson" = "Lesson";
 "No lesson" = "No lesson";
-"LESSON" = "LESSON";
+"LESSON" = "Lesson";
 "Close lesson" = "Close lesson";
 "Four on the floor" = "Four on the floor";
 "Basic rock beat" = "Basic rock beat";
 "Trap hats" = "Trap hats";
 "Half-time groove" = "Half-time groove";
 "Record %d bars: %d%% · %d hit · %d missed · %d extra" = "Record %d bars: %d%% · %d hit · %d missed · %d extra";
-"RECENTLY DELETED" = "RECENTLY DELETED";
+"RECENTLY DELETED" = "Recently deleted";
 "Kept for 30 days, then removed." = "Kept for 30 days, then removed.";
 "Restore" = "Restore";
 "The project moves to Recently Deleted and can be restored for 30 days." = "The project moves to Recently Deleted and can be restored for 30 days.";
@@ -1260,7 +1260,7 @@
 "Lock part" = "Lock part";
 "Unlock part" = "Unlock part";
 "Locked" = "Locked";
-"RECENT EDITS" = "RECENT EDITS";
+"RECENT EDITS" = "Recent edits";
 "Add a copy of %@ after %@" = "Add a copy of %@ after %@";
 "%d bars" = "%d bars";
 "Hook take %@" = "Hook take %@";
@@ -1397,7 +1397,7 @@
 "One pad" = "One pad";
 "Step view" = "Step view";
 "%@, step %lld" = "%@, step %lld";
-"LAYERS" = "LAYERS";
+"LAYERS" = "Layers";
 "%lld hits" = "%lld hits";
 "More for %@" = "More for %@";
 "Unmute" = "Unmute";
@@ -1409,7 +1409,7 @@
 "Layers" = "Layers";
 "Muted" = "Muted";
 "%@ · %lld" = "%@ · %lld";
-"TAKES" = "TAKES";
+"TAKES" = "Takes";
 "Delete last take" = "Delete last take";
 "Programmed" = "Programmed";
 "Take %lld" = "Take %lld";
@@ -2193,7 +2193,7 @@
 "Note %lld" = "Note %lld";
 "Step %lld, note %lld" = "Step %lld, note %lld";
 "Octave of step %lld" = "Octave of step %lld";
-"PATTERNS" = "PATTERNS";
+"PATTERNS" = "Patterns";
 "Alberti" = "Alberti";
 "Broken chord" = "Broken chord";
 "Pulse" = "Pulse";
@@ -2424,7 +2424,7 @@
 "my version" = "my version";
 "Your version of “%@” by %@" = "Your version of “%@” by %@";
 "Your version of “%@”" = "Your version of “%@”";
-"REMIX LINK" = "REMIX LINK";
+"REMIX LINK" = "Remix link";
 "Choose how others may use the song. A link lets them open it and make their version, with your name on it." = "Choose how others may use the song. A link lets them open it and make their version, with your name on it.";
 "Remix with credit" = "Remix with credit";
 "Not for sale" = "Not for sale";
@@ -2513,7 +2513,7 @@
 "Clear results" = "Clear results";
 "Results from students" = "Results from students";
 "Hear the example" = "Hear the example";
-"EXERCISE" = "EXERCISE";
+"EXERCISE" = "Exercise";
 "Try it in a new song" = "Try it in a new song";
 "Send to students as an assignment" = "Send to students as an assignment";
 "Assignment from %@" = "Assignment from %@";
@@ -2828,7 +2828,7 @@
 "Bar selection" = "Bar selection";
 "Bars %d–%d" = "Bars %d–%d";
 "Before Claude writes a backing" = "Before Claude writes a backing";
-"CHORDS OF THE KEY" = "CHORDS OF THE KEY";
+"CHORDS OF THE KEY" = "Chords of the key";
 "Change the request" = "Change the request";
 "Chords added" = "Chords added";
 "Chords kept" = "Chords kept";
@@ -2849,7 +2849,7 @@
 "Keep %@ at %d BPM" = "Keep %@ at %d BPM";
 "Kept only in this iPhone's Keychain: never in projects, exports or backups of the song." = "Kept only in this iPhone's Keychain: never in projects, exports or backups of the song.";
 "Key and chords stay under your control." = "Key and chords stay under your control.";
-"LENGTH" = "LENGTH";
+"LENGTH" = "Length";
 "La Grilla sends your request to Claude, an AI by Anthropic, to plan the backing." = "La Grilla sends your request to Claude, an AI by Anthropic, to plan the backing.";
 "Listen to this part" = "Listen to this part";
 "Make %@" = "Make %@";
@@ -3217,9 +3217,9 @@
 "Ask again" = "Ask again";
 "Check the assignment in this song" = "Check the assignment in this song";
 "The rules are checked on this iPhone; Claude writes the notes." = "The rules are checked on this iPhone; Claude writes the notes.";
-"NEXT STEP" = "NEXT STEP";
-"BAR BY BAR" = "BAR BY BAR";
-"TRY" = "TRY";
+"NEXT STEP" = "Next step";
+"BAR BY BAR" = "Bar by bar";
+"TRY" = "Try";
 "Check my song with the teacher" = "Check my song with the teacher";
 "Chords from a photo" = "Chords from a photo";
 "Read with Claude" = "Read with Claude";

@@ -627,8 +627,9 @@ struct BeatMachineView: View {
         .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
     }
 
+    /// 66: the Luz section heading, in sentence case (no capitals), read by VoiceOver as a heading.
     private func header(_ title: LocalizedStringKey) -> some View {
-        Text(title).font(.caption.weight(.semibold)).textCase(.uppercase).tracking(1.1).foregroundStyle(Color.muted)
+        SmallHeading(text: title)
     }
 
     private var ready: Bool {

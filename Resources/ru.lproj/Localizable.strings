@@ -31,12 +31,12 @@
 "Save" = "Сохранить";
 "Your next idea\nstarts here." = "Твоя новая идея\nначинается здесь.";
 "A little studio. A world of possibilities." = "Маленькая студия. Мир возможностей.";
-"ON THIS IPHONE" = "НА ЭТОМ IPHONE";
+"ON THIS IPHONE" = "На этом iPhone";
 "Start with chords or a beat." = "Начни с аккордов или бита.";
 "Listen to an example" = "Послушать пример";
 "Project needs recovery" = "Проекту нужно восстановление";
 "Recover last working copy" = "Восстановить рабочую копию";
-"ARRANGEMENT" = "АРАНЖИРОВКА";
+"ARRANGEMENT" = "Аранжировка";
 "Edit song sections" = "Изменить секции";
 "Pinch to zoom" = "Сведи пальцы для масштаба";
 "Make room for an idea." = "Дай идее зазвучать.";
@@ -46,8 +46,8 @@
 "Edit chord" = "Редактор аккорда";
 "Chord symbol" = "Обозначение аккорда";
 "Set" = "Выбрать";
-"ROOT" = "ОСНОВНОЙ ТОН";
-"QUALITY" = "ТИП АККОРДА";
+"ROOT" = "Основной тон";
+"QUALITY" = "Тип аккорда";
 "Root position" = "Основной вид";
 "Inversion" = "Обращение";
 "DRUM MACHINE" = "ДРАМ-МАШИНА";
@@ -60,8 +60,8 @@
 "Count-in" = "Отсчёт";
 "Overdub" = "Наложение";
 "Replace" = "Замена";
-"RECORD MODE" = "РЕЖИМ ЗАПИСИ";
-"VELOCITY" = "СИЛА УДАРА";
+"RECORD MODE" = "Режим записи";
+"VELOCITY" = "Сила удара";
 "Apply velocity to this bar" = "Применить к этому такту";
 "Kick" = "Бочка";
 "Snare" = "Малый";
@@ -133,7 +133,7 @@
 "Bars" = "Такты";
 "Bit depth" = "Разрядность";
 "Tail" = "Хвост";
-"TRACKS" = "ДОРОЖКИ";
+"TRACKS" = "Дорожки";
 "A stereo audio file using the same instruments as playback. Your live transport keeps running during export." = "Стереоаудио с теми же инструментами, что при воспроизведении. Экспорт не останавливает live-движок.";
 "Aligned stereo WAV files with a common start and tail. Track gain/pan and mute/solo are included; master gain is excluded." = "Стерео WAV по дорожкам с общей точкой старта и хвостом. Громкость, панорама и mute/solo учтены; мастер-громкость не применяется.";
 "A portable copy of the entire project, including notes, sections and mixer settings. Import creates a separate project." = "Переносимая копия всего проекта с нотами, секциями и настройками микшера. Импорт создаёт отдельный проект.";
@@ -189,7 +189,7 @@
 "Lowest note" = "Нижняя нота";
 "Highest note" = "Верхняя нота";
 "Generate proposal" = "Создать предложение";
-"ORIGINAL → PROPOSAL" = "ОРИГИНАЛ → ПРЕДЛОЖЕНИЕ";
+"ORIGINAL → PROPOSAL" = "Оригинал → предложение";
 "Contains chromatic notes" = "Есть хроматические ноты";
 "Harmony and root bass in this section are affected. Melody and drums stay as written. Chromatic tones are marked. This is a deterministic local suggestion." = "Изменятся гармония и корневой бас этой секции. Мелодия и барабаны сохранятся. Хроматические звуки отмечены. Предложение рассчитано локально.";
 "A · Original" = "A · Оригинал";
@@ -218,8 +218,8 @@
 "Review command" = "Проверить команду";
 "Stretch chords evenly" = "Растянуть аккорды равномерно";
 "Repeat, one bar per chord" = "Повторить, по такту на аккорд";
-"PROPOSAL" = "ПРЕДЛОЖЕНИЕ";
-"ASSUMPTIONS" = "ДОПУЩЕНИЯ";
+"PROPOSAL" = "Предложение";
+"ASSUMPTIONS" = "Допущения";
 "One Undo restores the whole change." = "Одна отмена вернёт состояние до всех изменений.";
 "bars" = "тактов";
 "bars per chord" = "тактов на аккорд";
@@ -276,7 +276,7 @@
 "Activity" = "События";
 "All channels" = "Все каналы";
 "Appearance" = "Оформление";
-"BEAT JUMP" = "СДВИГ ПО ДОЛЯМ";
+"BEAT JUMP" = "Сдвиг по долям";
 "BEAT REPEAT" = "ПОВТОР ФРАГМЕНТА";
 "Bass gate" = "Длительность баса";
 "Bluetooth MIDI" = "Bluetooth MIDI";
@@ -291,7 +291,7 @@
 "HIGH PASS" = "ВЫСОКИЕ ЧАСТОТЫ";
 "Input devices" = "Устройства ввода";
 "Key D minor" = "Тональность D minor";
-"LIVE MIX" = "ЖИВОЙ МИКШЕР";
+"LIVE MIX" = "Живой микшер";
 "LOW PASS" = "НИЗКИЕ ЧАСТОТЫ";
 "Light" = "Светлая";
 "MASTER FILTER" = "МАСТЕР-ФИЛЬТР";
@@ -322,7 +322,7 @@
 "Replay take" = "Слушать запись";
 "Reset" = "Сбросить";
 "Return to editing" = "Вернуться к редактированию";
-"SAVED PERFORMANCE" = "ЗАПИСАННОЕ ВЫСТУПЛЕНИЕ";
+"SAVED PERFORMANCE" = "Записанное выступление";
 "SNAP  1/16" = "СЕТКА  1/16";
 "Save mixer & FX snapshot" = "Сохранить микшер и эффекты";
 "Send virtual MIDI phrase" = "Сыграть тестовую MIDI-фразу";
@@ -529,8 +529,8 @@
 "Keep clips inside the 64-bar song limit." = "Размещай клипы в пределах 128 тактов песни.";
 "Move clips" = "Перемещать клипы";
 "No microphone is available. Check the audio route and retry." = "Микрофон недоступен. Проверь аудиоподключение и повтори попытку.";
-"ORIGINAL FORM" = "ИСХОДНАЯ ФОРМА";
-"PROPOSED FORM" = "НОВАЯ ФОРМА";
+"ORIGINAL FORM" = "Исходная форма";
+"PROPOSED FORM" = "Новая форма";
 "Play whole song" = "Играть всю песню";
 "Recording stopped because the input could not be saved fast enough. Your previous draft is preserved." = "Запись остановлена: не удалось вовремя сохранить входящий звук. Предыдущий черновик сохранён.";
 "Resize clip" = "Изменить длину клипа";
@@ -672,7 +672,7 @@
 "Hip-hop" = "Хип-хоп";
 "Jazz" = "Джаз";
 "Seed" = "Вариант";
-"NEW EDITABLE SKETCH" = "НОВЫЙ МУЗЫКАЛЬНЫЙ СКЕТЧ";
+"NEW EDITABLE SKETCH" = "Новый музыкальный скетч";
 "Create an editable groove" = "Создать грув с редактируемыми нотами";
 "Create an empty project" = "Создать пустой проект";
 "Choose House, Hip-hop or Jazz, 4, 8 or 16 bars, and a tempo of 40–240 BPM." = "Выбери хаус, хип-хоп или джаз, длину 4, 8 или 16 тактов и темп 40–240 BPM.";
@@ -1081,7 +1081,7 @@
 "Use up to 60 characters." = "До 60 символов.";
 
 /* Build 45: song edits in words */
-"EDIT PLAN" = "ПЛАН ПРАВКИ";
+"EDIT PLAN" = "План правки";
 "Built locally from your words. Nothing changes until you apply." = "Собрано на устройстве по вашим словам. До применения ничего не меняется.";
 "Kept unchanged: %@" = "Без изменений: %@";
 "Your text is kept as a draft. Change the highlighted part and review again." = "Текст сохранён как черновик. Измените выделенную часть и проверьте снова.";
@@ -1089,10 +1089,10 @@
 "The project changed after this plan was made." = "Проект изменился после составления плана.";
 "Recalculate" = "Пересчитать";
 "Both versions play bars %d–%d at the same level." = "Обе версии звучат с такта %d по %d на одном уровне.";
-"MIDI DIFFERENCE" = "РАЗНИЦА MIDI";
+"MIDI DIFFERENCE" = "Разница MIDI";
 "No audible change." = "Слышимых изменений нет.";
 "%@: +%lld / −%lld notes" = "%@: +%lld / −%lld нот";
-"AFFECTED CELLS" = "ЗАТРОНУТЫЕ КЛЕТКИ";
+"AFFECTED CELLS" = "Затронутые клетки";
 "Affected cells" = "Затронутые клетки";
 "This part of the request is not supported yet." = "Эта часть запроса пока не поддерживается.";
 "This keeps and changes the same part. Choose one." = "Одна и та же партия и сохраняется, и меняется. Выберите что-то одно.";
@@ -1124,9 +1124,9 @@
 "Three treatments of your own part." = "Три трактовки вашей партии.";
 "Compares %@ at the same tempo, notes and start. Levels are matched; the master stays yours." = "Сравнение секции «%@» в том же темпе, с теми же нотами и точкой старта. Уровни выровнены, мастер остаётся вашим.";
 "Matching levels on this section…" = "Выравниваю громкость на этой секции…";
-"KEEP MY SOUND ON" = "ОСТАВИТЬ МОЙ ЗВУК";
-"LEVEL" = "УРОВЕНЬ";
-"CHANGES" = "ИЗМЕНЕНИЯ";
+"KEEP MY SOUND ON" = "Оставить мой звук";
+"LEVEL" = "Уровень";
+"CHANGES" = "Изменения";
 "Master delay: %.2f (the master level is unchanged)" = "Мастер‑задержка: %.2f (уровень мастера не меняется)";
 "The project changed. Compare again before applying." = "Проект изменился. Сравните ещё раз перед применением.";
 "A · Current" = "A · Сейчас";
@@ -1229,14 +1229,14 @@
 "A compact AAC file (.m4a, 256 kbps) of the same stereo mix as WAV, ready for messages and sharing." = "Компактный AAC (.m4a, 256 кбит/с) того же стереомикса, что и WAV, — для мессенджеров и отправки.";
 "Lesson" = "Урок";
 "No lesson" = "Без урока";
-"LESSON" = "УРОК";
+"LESSON" = "Урок";
 "Close lesson" = "Закрыть урок";
 "Four on the floor" = "Прямая бочка";
 "Basic rock beat" = "Базовый рок-бит";
 "Trap hats" = "Трэп-хэты";
 "Half-time groove" = "Халф-тайм";
 "Record %d bars: %d%% · %d hit · %d missed · %d extra" = "Запишите тактов: %d — %d%% · попаданий %d · пропусков %d · лишних %d";
-"RECENTLY DELETED" = "НЕДАВНО УДАЛЁННЫЕ";
+"RECENTLY DELETED" = "Недавно удалённые";
 "Kept for 30 days, then removed." = "Хранятся 30 дней, затем удаляются.";
 "Restore" = "Восстановить";
 "The project moves to Recently Deleted and can be restored for 30 days." = "Проект попадёт в «Недавно удалённые», его можно восстановить в течение 30 дней.";
@@ -1262,7 +1262,7 @@
 "Lock part" = "Заблокировать партию";
 "Unlock part" = "Разблокировать партию";
 "Locked" = "Заблокировано";
-"RECENT EDITS" = "НЕДАВНИЕ ПРАВКИ";
+"RECENT EDITS" = "Недавние правки";
 "Add a copy of %@ after %@" = "Копия (%@) после секции «%@»";
 "%d bars" = "%d тактов";
 "Hook take %@" = "Вариант хука %@";
@@ -1399,7 +1399,7 @@
 "One pad" = "Один пэд";
 "Step view" = "Вид шагов";
 "%@, step %lld" = "%@, шаг %lld";
-"LAYERS" = "СЛОИ";
+"LAYERS" = "Слои";
 "%lld hits" = "Ударов: %lld";
 "More for %@" = "Ещё: %@";
 "Unmute" = "Включить звук";
@@ -1411,7 +1411,7 @@
 "Layers" = "Слои";
 "Muted" = "Заглушено";
 "%@ · %lld" = "%@ · %lld";
-"TAKES" = "ДУБЛИ";
+"TAKES" = "Дубли";
 "Delete last take" = "Удалить последний дубль";
 "Programmed" = "Прописано шагами";
 "Take %lld" = "Дубль %lld";
@@ -2195,7 +2195,7 @@
 "Note %lld" = "Нота %lld";
 "Step %lld, note %lld" = "Шаг %lld, нота %lld";
 "Octave of step %lld" = "Октава шага %lld";
-"PATTERNS" = "ПАТТЕРНЫ";
+"PATTERNS" = "Паттерны";
 "Alberti" = "Альбертиев бас";
 "Broken chord" = "Ломаный аккорд";
 "Pulse" = "Пульс";
@@ -2426,7 +2426,7 @@
 "my version" = "моя версия";
 "Your version of “%@” by %@" = "Ваша версия «%@» — автор %@";
 "Your version of “%@”" = "Ваша версия «%@»";
-"REMIX LINK" = "ССЫЛКА ДЛЯ РЕМИКСА";
+"REMIX LINK" = "Ссылка для ремикса";
 "Choose how others may use the song. A link lets them open it and make their version, with your name on it." = "Выберите, как другие могут использовать песню. По ссылке её откроют и сделают свою версию с вашим именем.";
 "Remix with credit" = "Ремикс с указанием автора";
 "Not for sale" = "Не для продажи";
@@ -2515,7 +2515,7 @@
 "Clear results" = "Очистить результаты";
 "Results from students" = "Результаты учеников";
 "Hear the example" = "Послушать пример";
-"EXERCISE" = "УПРАЖНЕНИЕ";
+"EXERCISE" = "Упражнение";
 "Try it in a new song" = "Попробовать в новой песне";
 "Send to students as an assignment" = "Отправить ученикам как задание";
 "Assignment from %@" = "Задание от %@";
@@ -2830,7 +2830,7 @@
 "Bar selection" = "Выбор тактов";
 "Bars %d–%d" = "Такты %d–%d";
 "Before Claude writes a backing" = "Прежде чем Claude напишет подложку";
-"CHORDS OF THE KEY" = "АККОРДЫ ТОНАЛЬНОСТИ";
+"CHORDS OF THE KEY" = "Аккорды тональности";
 "Change the request" = "Изменить запрос";
 "Chords added" = "Аккорды добавлены";
 "Chords kept" = "Аккорды сохранены";
@@ -2851,7 +2851,7 @@
 "Keep %@ at %d BPM" = "Сохранить %@ и %d BPM";
 "Kept only in this iPhone's Keychain: never in projects, exports or backups of the song." = "Хранится только в связке ключей этого iPhone — никогда в проектах, экспорте или копиях песни.";
 "Key and chords stay under your control." = "Тональность и аккорды остаются под вашим контролем.";
-"LENGTH" = "ДЛИТЕЛЬНОСТЬ";
+"LENGTH" = "Длительность";
 "La Grilla sends your request to Claude, an AI by Anthropic, to plan the backing." = "La Grilla отправляет запрос в Claude — ИИ от Anthropic, — чтобы спланировать подложку.";
 "Listen to this part" = "Послушать эту часть";
 "Make %@" = "Сделать: %@";
@@ -3219,9 +3219,9 @@
 "Ask again" = "Спросить ещё раз";
 "Check the assignment in this song" = "Проверить задание этой песни";
 "The rules are checked on this iPhone; Claude writes the notes." = "Правила проверяются на этом iPhone, замечания пишет Claude.";
-"NEXT STEP" = "СЛЕДУЮЩИЙ ШАГ";
-"BAR BY BAR" = "ПО ТАКТАМ";
-"TRY" = "ПОПРОБУЙТЕ";
+"NEXT STEP" = "Следующий шаг";
+"BAR BY BAR" = "По тактам";
+"TRY" = "Попробуйте";
 "Check my song with the teacher" = "Проверить песню с учителем";
 "Chords from a photo" = "Аккорды с фото";
 "Read with Claude" = "Распознать с Claude";
