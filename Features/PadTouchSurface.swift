@@ -43,7 +43,9 @@ struct PadTouchSurface:UIViewRepresentable {
             let item=PadAccessibilityElement(accessibilityContainer:self)
             item.owner=self;item.pad=pad;item.accessibilityIdentifier="jam.pad.\(pad)"
             item.accessibilityLabel=NSLocalizedString(MusicDomain.Compiler.padNames[pad],comment:"Drum pad")
-            item.accessibilityTraits = .button
+            // 66 · J: VoiceOver users play the pads directly (direct touch), without speech over the hits.
+            item.accessibilityTraits = [.button, .allowsDirectInteraction]
+            item.accessibilityDirectTouchOptions = .silentOnTouch
             return item
         }
         accessibilityElements=elements

@@ -140,6 +140,9 @@ struct GridView: View {
     @Environment(\.studioDensity) private var density
     /// U15: VoiceOver users get the song as a table above the grid.
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
+    /// 66 · J: what each chord tile's bar sounds like, for VoiceOver, and the harmony lane's rotors.
+    @State private var speech=GridSpeechCache()
+    @Namespace private var chordRotor
     /// U39: compact lanes are a little lower, large ones a little taller.
     /// 61: the iPad shell keeps the design's lane heights (only the density factor applies).
     private var laneScale:CGFloat{(metrics.scalesLanesWithHeight ? min(1.35,max(0.78,(viewport.height-155)/324)):1)*(1+(CGFloat(density.spacing)-1)/2)}
@@ -1246,8 +1249,14 @@ struct GridView: View {
                 }
             }
         }.frame(height:harmonyHeight)
+        // 66 · J: rotors to each section's first chord and to empty slots; the dense lane stops growing at AX2.
+        .modifier(HarmonyLaneRotors(anchors:AccessibleGridTable.harmonyAnchors(session.displayProject,matrix:speechMatrix),rotor:chordRotor))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of:heldChord){_,id in chordHoldChanged(id)}
     }
+    /// 66 · J: the song as VoiceOver reads it, from the lanes' compilation (memoised per song).
+    private var speechMatrix:AccessibleGridTable.Matrix{speech.matrix(session.displayProject,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic){compiled.notes(session.displayProject)}}
+    private func speechBar(at tick:Int)->AccessibleGridTable.BarInfo?{let bars=speechMatrix.bars,index=tick/barTicks;return bars.indices.contains(index) ? bars[index]:nil}
     /// 65 · The space between chord tiles: 6 pt, 1 pt on the map (where a bar can be 7 pt wide).
     private var chordGap:CGFloat{mapMode ? 1:6}
     func chordCell(clip:Clip,pattern:Pattern,slice:ArrangementChordSlice)->some View {
@@ -1258,7 +1267,7 @@ struct GridView: View {
             // 57 · An empty bar opens quick entry: lengths and the key's chords in one row.
             if event==nil,let part=session.project.sections.first(where:{$0.start<=slice.timelineTick && slice.timelineTick<$0.start+$0.length}) {
                 Luz.Haptics.selection()
-                withAnimation(Luz.Motion.snap){quickChord=QuickChordCursor(sectionID:part.id,beat:(slice.timelineTick-part.start)/(barTicks/4))}
+                withAnimation(reduceMotion ? nil:Luz.Motion.snap){quickChord=QuickChordCursor(sectionID:part.id,beat:(slice.timelineTick-part.start)/(barTicks/4))}
                 return
             }
             selection=ChordSelection(id:event?.id ?? UUID(),patternID:pattern.id,
@@ -1266,7 +1275,10 @@ struct GridView: View {
                 chord:event?.chord ?? Chord(root:session.displayProject.keyRoot,quality:session.displayProject.minor ? .minor:.major),
                 duration:event?.duration ?? slice.duration,timelineTick:slice.timelineTick)
         } label: { ChordTile(chord:event?.chord,width:tileWidth,height:harmonyHeight-16,keyRoot:session.displayProject.keyRoot,minor:session.displayProject.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,showDegrees:showDegrees,audio:session.audio,playRange:slice.timelineTick..<(slice.timelineTick+slice.duration),map:mapMode) }
-        .buttonStyle(StudioQuietButtonStyle()).modifier(TabletHover()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)").offset(x:CGFloat(slice.timelineTick)/CGFloat(barTicks)*barWidth+chordGap/2,y:8)
+        .buttonStyle(StudioQuietButtonStyle()).modifier(TabletHover()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)")
+        .modifier(ChordCellAccessibility(session:session,event:event,patternID:pattern.id,slice:slice,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,
+            bar:speechBar(at:slice.timelineTick),locked:editingLocked,rotor:chordRotor))
+        .offset(x:CGFloat(slice.timelineTick)/CGFloat(barTicks)*barWidth+chordGap/2,y:8)
         // U29: touch and hold a chord to hear it while the finger stays down (dragging still moves it).
         .simultaneousGesture(LongPressGesture(minimumDuration:0.35).sequenced(before:DragGesture())
             .updating($heldChord) { value, state, _ in if case .second(true,_)=value, let event { state=event.id } }
@@ -1562,38 +1574,7 @@ struct TrackLevelBar: View {
     }
 }
 
-/// U15 · The song as a table for VoiceOver: a row per bar, read as "Bar 3, Verse. Harmony: Am.
-/// Drums: 12 hits." A "Bars" rotor jumps between rows; activating a row selects its section and
-/// moves the playhead to the bar. Shown while VoiceOver runs (and in UI tests on request).
-struct GridAccessibleTable: View {
-    @Bindable var session: Session
-    @Namespace private var rotor
-    var body: some View {
-        let rows = AccessibleGridTable.rows(session.displayProject) { MusicalNotation.chordSymbol($0, keyRoot: session.displayProject.keyRoot, minor: session.displayProject.minor) }
-        VStack(alignment: .leading, spacing: 2) {
-            Text("SONG TABLE").font(.caption.weight(.semibold)).tracking(1.1).foregroundStyle(Color.muted).accessibilityAddTraits(.isHeader)
-            ForEach(rows) { row in
-                Button {
-                    let tick = (row.bar - 1) * barTicks
-                    if let section = session.project.sections.first(where: { $0.start <= tick && tick < $0.start + $0.length }) { session.select(section) }
-                    session.audio.seek(tick)
-                } label: {
-                    Text(verbatim: row.label).font(.caption).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                }
-                .buttonStyle(StudioQuietButtonStyle(plate: false))
-                .accessibilityRotorEntry(id: row.bar, in: rotor)
-                .accessibilityIdentifier("grid.table.row.\(row.bar)")
-            }
-        }
-        .padding(10)
-        .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityRotor("Bars") {
-            ForEach(rows) { row in AccessibilityRotorEntry(Text(verbatim: row.label), id: row.bar, in: rotor) }
-        }
-        .accessibilityIdentifier("grid.table")
-    }
-}
+// U15 · The song table for VoiceOver (`GridAccessibleTable`) moved to Build66Access.swift in 66.
 
 /// 56 · The lanes draw from one compilation per musical change instead of one per lane.
 @MainActor final class GridCompiledNotes {

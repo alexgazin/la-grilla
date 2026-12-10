@@ -442,7 +442,7 @@ struct MixerView: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(track?.displayName ?? NSLocalizedString("Master", comment: "Master channel"))
-            .accessibilityValue("\(Int(gain)) dB")
+            .accessibilityValue(Text(verbatim: SpokenLevel.decibels(gain)))
             .accessibilityAdjustableAction { direction in
                 finishGesture()
                 setGain(index, min(6, max(-61, gain + (direction == .increment ? 1 : -1))))
@@ -460,7 +460,7 @@ struct MixerView: View {
                 // Luz: a bipolar knob with a centre detent and double-tap reset.
                 LuzKnob(title: "Pan", value: panBinding(index), range: -1...1, defaultValue: 0, detents: [0], bipolar: true, tint: color,
                         format: { v in abs(v) < 0.01 ? "C" : v < 0 ? "L\(Int((-v * 50).rounded()))" : "R\(Int((v * 50).rounded()))" },
-                        onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.pan.\(index)", size: 44, showsTitle: false)
+                        onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.pan.\(index)", size: 44, showsTitle: false, spokenValue: SpokenLevel.pan)
             }
         } else {
             Text("L  ·  R")
@@ -990,7 +990,7 @@ private struct MixerAudioStrip: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: track.name))
-            .accessibilityValue(Text(verbatim: "\(Int(track.gain)) dB"))
+            .accessibilityValue(Text(verbatim: SpokenLevel.decibels(track.gain)))
             .accessibilityAdjustableAction { direction in
                 session.mixerGesture = false
                 setGain(min(6, max(-61, track.gain + (direction == .increment ? 1 : -1))))
@@ -1005,7 +1005,7 @@ private struct MixerAudioStrip: View {
             LuzKnob(title: "Pan", value: Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }),
                     range: -1...1, defaultValue: 0, detents: [0], bipolar: true, tint: Color.record,
                     format: { v in abs(v) < 0.01 ? "C" : v < 0 ? "L\(Int((-v * 50).rounded()))" : "R\(Int((v * 50).rounded()))" },
-                    onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.audio-pan.\(lane)", size: 44, showsTitle: false)
+                    onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.audio-pan.\(lane)", size: 44, showsTitle: false, spokenValue: SpokenLevel.pan)
         }
     }
 

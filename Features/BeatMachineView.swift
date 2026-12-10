@@ -206,6 +206,8 @@ struct BeatMachineView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(verbatim: KitPads.name(pad, labels: kitLabels)))
                     .accessibilityAddTraits(selectedPad == pad ? .isSelected : [])
+                    // 66 · J: VoiceOver users play the pads directly, without speech over the hits.
+                    .accessibilityDirectTouch(options: .silentOnTouch)
                     .accessibilityIdentifier("beat.pad.\(pad)")
                 }
             }
@@ -251,10 +253,10 @@ struct BeatMachineView: View {
                 ForEach(lanes, id: \.self) { pad in stepRow(pad) }
             }
             HStack(spacing: 8) {
-                Button { varySeed &+= 1; withAnimation(Luz.Motion.snap) { draft.vary(seed: varySeed) } } label: {
+                Button { varySeed &+= 1; withAnimation(reduceMotion ? nil : Luz.Motion.snap) { draft.vary(seed: varySeed) } } label: {
                     Label("Variation", systemImage: "dice").frame(maxWidth: .infinity, minHeight: 40)
                 }.buttonStyle(StudioActionStyle(color: .drums, prominent: false)).accessibilityIdentifier("beat.vary")
-                Button { withAnimation(Luz.Motion.snap) { draft.clear(); bassStep = nil } } label: {
+                Button { withAnimation(reduceMotion ? nil : Luz.Motion.snap) { draft.clear(); bassStep = nil } } label: {
                     Label("Clear", systemImage: "trash").frame(maxWidth: .infinity, minHeight: 40)
                 }.buttonStyle(StudioActionStyle(color: .record, prominent: false)).accessibilityIdentifier("beat.clear")
             }
@@ -274,13 +276,15 @@ struct BeatMachineView: View {
             HStack(spacing: 3) {
                 ForEach(0..<16, id: \.self) { index in
                     let step = page * 16 + index
-                    Button { withAnimation(.snappy(duration: 0.15)) { draft.toggle(pad: pad, step: step) }; Luz.Haptics.selection() } label: {
+                    Button { withAnimation(reduceMotion ? nil : .snappy(duration: 0.15)) { draft.toggle(pad: pad, step: step) }; Luz.Haptics.selection() } label: {
                         StepCell(hit: draft.hit(pad: pad, step: step), color: BeatPad.color(pad), downbeat: index % 4 == 0)
                     }
                     .buttonStyle(StudioQuietButtonStyle(radius: 4, plate: false))
                     .contextMenu { stepMenu(pad: pad, step: step) }
-                    .accessibilityLabel(Text(verbatim: "\(KitPads.name(pad, labels: kitLabels)) \(step + 1)"))
+                    // 66 · J: "Kick, step 3"; the touch-and-hold levels are VoiceOver actions too.
+                    .accessibilityLabel(Text(verbatim: String(format: NSLocalizedString("%@, step %lld", comment: "Step"), KitPads.name(pad, labels: kitLabels), step + 1)))
                     .accessibilityValue(LocalizedStringKey(Self.hitName(draft.hit(pad: pad, step: step))))
+                    .accessibilityActions { stepMenu(pad: pad, step: step) }
                     .accessibilityIdentifier("beat.step.\(pad).\(step)")
                 }
             }
@@ -726,6 +730,7 @@ struct BeatMachineView: View {
 private struct GenreArt: View {
     let genre: BeatPreset.Genre
     let selected: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The cover's asset name, or nil while the catalog has none for this genre.
     static func asset(_ genre: BeatPreset.Genre) -> String? {
@@ -740,11 +745,11 @@ private struct GenreArt: View {
                 .frame(width: 76, height: 76)
                 .clipShape(shape)
                 .overlay { shape.strokeBorder(selected ? Color.mint : .clear, lineWidth: 3) }
-                .scaleEffect(selected ? 1.04 : 1)
+                .scaleEffect(selected && !reduceMotion ? 1.04 : 1)
             Text(LocalizedStringKey(genre.title)).font(.caption.weight(.semibold)).foregroundStyle(selected ? Color.studioText : Color.muted)
                 .lineLimit(1).frame(width: 84)
         }
-        .animation(Luz.Motion.snap, value: selected)
+        .animation(reduceMotion ? nil : Luz.Motion.snap, value: selected)
     }
 
     @ViewBuilder private var cover: some View {
@@ -819,6 +824,7 @@ private struct BeatPad: View {
     let active: Bool
     /// 59: the kit's own name for the pad ("Cajón · bass"), else the classic one.
     let name: String
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static func color(_ pad: Int) -> Color {
         switch pad {
@@ -834,7 +840,8 @@ private struct BeatPad: View {
         let color = Self.color(pad)
         let lit = flashing || playingNow
         VStack(spacing: 4) {
-            Circle().fill(used ? color : color.opacity(0.25)).frame(width: 6, height: 6)
+            // 66 · J: a used pad has a filled dot, an unused one a ring (not colour alone).
+            Group { if used { Circle().fill(color) } else { Circle().strokeBorder(color.opacity(0.6), lineWidth: 1) } }.frame(width: 6, height: 6)
             Text(verbatim: name).font(StudioTypography.pad).foregroundStyle(lit ? Color.ink : Color.studioText)
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
@@ -845,8 +852,8 @@ private struct BeatPad: View {
         }
         .overlay { RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(selected ? color : Color.outline.opacity(0.6), lineWidth: selected ? 2 : 0.75) }
         .shadow(color: lit ? color.opacity(0.7) : .clear, radius: lit ? 12 : 0)
-        .scaleEffect(flashing ? 0.95 : 1)
-        .animation(.easeOut(duration: 0.12), value: lit)
+        .scaleEffect(flashing && !reduceMotion ? 0.95 : 1)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: lit)
     }
 
     private var playingNow: Bool {
@@ -866,6 +873,9 @@ private struct StepCell: View {
         let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
         ZStack {
             shape.fill(fill)
+            // 66 · J: each level has its own mark, not only its shade: a dot for a ghost, a bar for an accent.
+            if hit == .ghost { Circle().fill(Color.ink.opacity(0.7)).frame(width: 5, height: 5) }
+            if hit == .accent { Capsule().fill(Color.ink.opacity(0.75)).frame(width: 3, height: 14) }
             if case let .roll(count) = hit {
                 HStack(spacing: 1) { ForEach(0..<count, id: \.self) { _ in Capsule().fill(Color.ink.opacity(0.7)).frame(width: 2) } }.padding(.vertical, 6)
             }

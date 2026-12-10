@@ -284,7 +284,8 @@ final class StudioTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["New project"].waitForExistence(timeout:5))
         let name=app.textFields["project.name"];XCTAssertTrue(app.reach(name,in:app.sheetBand()),"The project name field");name.tap();name.typeText("Night walk")
         app.buttons["Create"].tap();XCTAssertTrue(app.staticTexts["Night walk"].waitForExistence(timeout:5))
-        app.buttons.matching(NSPredicate(format:"label == '+'")).firstMatch.tap()
+        // 66: an empty chord tile is read as "Add chord" (it drew and read "+" before).
+        app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.chord.' AND label == 'Add chord'")).firstMatch.tap()
         // 57: an empty bar opens quick chord entry; its "More chords" opens the full editor.
         let more=app.buttons["grid.quick.more"];XCTAssertTrue(more.waitForExistence(timeout:5),"The empty bar opens quick chord entry");more.tap()
         XCTAssertTrue(app.navigationBars["Edit chord"].waitForExistence(timeout:5));app.buttons["Minor"].tap();app.buttons["Apply"].tap()

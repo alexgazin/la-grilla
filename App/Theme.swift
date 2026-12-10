@@ -117,6 +117,8 @@ struct IconButton: View {
         }
         .buttonStyle(StudioQuietButtonStyle(radius: StudioMetrics.hitTarget / 2, plate: !onGlass))
         .accessibilityLabel(label)
+        // 66 · J: at the largest text sizes a long press shows the icon and its name enlarged.
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
         .modifier(ToggleAccessibilityValue(isOn: isOn))
     }
 }
