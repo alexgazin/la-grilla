@@ -129,7 +129,7 @@ struct AssistantView:View {
     /// 59: the card when Claude isn't connected, then Claude's preview (Listen → Apply → Try again).
     @ViewBuilder private var claudeBlock:some View {
         if claude.needsConnection {
-            ClaudeConnectCard(offlineTitle:offlineBrief == nil ? nil:"Build it on this iPhone",settings:{focused=false;showClaudeSetup=true},offline:offlineBuilder)
+            ClaudeConnectCard(offlineTitle:connectOffline?.title,settings:{focused=false;showClaudeSetup=true},offline:connectOffline?.action)
                 .transition(Luz.Transition.rise(reduceMotion))
         }
         AIResultPanel(session:session,request:claude.request,offline:offlineEdit,
@@ -147,6 +147,13 @@ struct AssistantView:View {
     private var offlineBuilder:(()->Void)? {
         guard let brief=offlineBrief else{return nil}
         return {session.openTrackBuilder(idea:input,suggestion:brief)}
+    }
+    /// The card's version on this iPhone: the offline builder for a new song; 65: for a bar edit, the edit
+    /// this iPhone found in the words (the card stays the answer, as in 59; the musician chooses).
+    private var connectOffline:(title:LocalizedStringKey,action:()->Void)? {
+        if let offlineBuilder{return ("Build it on this iPhone",offlineBuilder)}
+        guard claude.bars != nil else{return nil}
+        return ("Do it on this iPhone",{error=claude.editPreparedOnThisIPhone()})
     }
     /// "Do it on this iPhone" for a bar edit (the words this iPhone knows).
     private var offlineEdit:(()->Void)? {
@@ -395,9 +402,10 @@ struct AssistantView:View {
     }
     private func askClaudeToEdit(_ bars:ClosedRange<Int>,snapshot:Project,scope:UUID){
         guard claude.ready else {
-            // 65: what this iPhone can do with the words first (instruments, a key, drums left out, note edits).
-            if claude.editOnThisIPhone(input,project:snapshot,bars:bars)==nil{return}
             claude.needsConnection=true
+            // 65: the edit this iPhone can make of the words (instruments, a key, drums left out, note edits)
+            // is the card's "Do it on this iPhone"; it is not shown in place of the card.
+            if claude.prepareOnThisIPhone(input,project:snapshot,bars:bars){return}
             // What the parser on this iPhone made of the words, and what it couldn't do.
             if SongEditParser.intent(input,project:snapshot) == .edit{reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot)}
             return
@@ -457,8 +465,10 @@ struct AssistantView:View {
         let history=(session.project.editLog ?? [])+recentPrompts
         let examples=QuerySuggestions.assistantExamples(russian:Locale.current.language.languageCode?.identifier=="ru")
         let matching=QuerySuggestions.top(input,history:history,examples:examples)
-        // 65: when nothing matches the words typed, the exact commands are still offered.
-        return matching.isEmpty ? QuerySuggestions.top("",history:history,examples:examples):matching
+        // 65: when nothing matches the words typed, the exact commands are still offered (never the words themselves).
+        guard matching.isEmpty else{return matching}
+        let typed=input.trimmingCharacters(in:.whitespacesAndNewlines).lowercased()
+        return QuerySuggestions.top("",history:history,examples:examples,limit:QuerySuggestions.limit+1).filter{$0.lowercased() != typed}.prefix(QuerySuggestions.limit).map{$0}
     }
     /// A hint completes a few typed words; after a longer request it is added on, so the request is kept.
     private func pickHint(_ hint:String){

@@ -170,8 +170,8 @@ final class ClaudeEverywhereUITests: XCTestCase {
         XCTAssertFalse(card.exists)
     }
 
-    /// 65 · Andrey: instruments for the selected part without Claude are made on this iPhone (no
-    /// card, no refusal), and the row of exact commands stays under a long request.
+    /// 65 · Andrey: instruments for the selected part without Claude are made on this iPhone (the
+    /// card offers it, no refusal), and the row of exact commands stays under a long request.
     @MainActor func testWithoutClaudeInstrumentsForThePartAreMadeOnThisIPhone() {
         let app = launch("assistant", fixture: false)
         XCTAssertEqual(app.staticTexts["assistant.ai-status"].value as? String, "notConnected")
@@ -185,10 +185,18 @@ final class ClaudeEverywhereUITests: XCTestCase {
         let generate = app.buttons["assistant.generate"]
         reveal(generate, in: app)
         generate.tap()
+        // As in 59, without Claude the card is the answer and nothing is ready to apply yet; the edit
+        // this iPhone found is one tap away on it.
+        XCTAssertTrue(any(app, "assistant.claude-connect").waitForExistence(timeout: 8), "The card says how to connect Claude")
+        XCTAssertFalse(app.buttons["ai.apply"].exists, "Nothing is applied before the musician chooses")
+        let onDevice = app.buttons["assistant.claude-offline"]
+        XCTAssertTrue(onDevice.waitForExistence(timeout: 8), "The card offers the edit on this iPhone")
+        reveal(onDevice, in: app)
+        onDevice.tap()
         let apply = app.buttons["ai.apply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 15), "Made on this iPhone, ready to apply")
         XCTAssertTrue(any(app, "ai.row.0").exists, "Every change is listed")
-        XCTAssertFalse(any(app, "assistant.claude-connect").exists, "No card when this iPhone can do it")
+        XCTAssertTrue(eventually { !any(app, "assistant.claude-connect").exists }, "The preview takes the card's place")
         XCTAssertFalse(any(app, "ai.error").exists)
         shoot("65-assistant-instruments-on-this-iphone")
         reveal(apply, in: app)

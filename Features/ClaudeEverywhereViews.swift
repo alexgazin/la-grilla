@@ -143,7 +143,25 @@ struct AssistantClaudeHeader: View {
         }
     }
 
-    /// 65 · A bar edit on this iPhone while Claude isn't connected: nil when its preview is on screen.
+    /// 65 · Claude isn't connected: whether this iPhone can make the bar edit of these words. The
+    /// connect card then offers it ("Do it on this iPhone"); nothing is shown or applied until then.
+    func prepareOnThisIPhone(_ text: String, project: Project, bars scope: ClosedRange<Int>) -> Bool {
+        bars = scope; asked = (text, project)
+        if case .success = onDevicePreview() { return true }
+        bars = nil; asked = nil
+        return false
+    }
+
+    /// 65 · The connect card's "Do it on this iPhone": the edit `prepareOnThisIPhone` found. The card
+    /// gives way to the preview, and comes back if the edit can't be made after all.
+    func editPreparedOnThisIPhone() -> String? {
+        guard let asked, let bars else { return AssistantClaude.unknownWords }
+        let reason = editOnThisIPhone(asked.text, project: asked.project, bars: bars)
+        if reason != nil { needsConnection = true }
+        return reason
+    }
+
+    /// 65 · A bar edit on this iPhone (Commands, or the card's choice): nil when its preview is on screen.
     @discardableResult
     func editOnThisIPhone(_ text: String, project: Project, bars scope: ClosedRange<Int>) -> String? {
         reset()
