@@ -159,8 +159,8 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
         project.setStudioMix(studioMix(for: genre))
         // 59: with "Recorded instruments by genre" on, the genre's recorded chords, bass, lead and
         // kit (offline rules, `InstrumentCatalog.defaults(for:)`). Off under UI tests unless
-        // `--sound-defaults=59` (the caller clears `instruments`).
-        if instruments, let genre { applyGenreInstruments(genre, to: &project) }
+        // `--sound-defaults=59` (the caller clears `instruments`). 65: an upright bass gets its phone lift.
+        if instruments, let genre { applyGenreInstruments(genre, to: &project); AudibleArrangement.present(&project) }
         // 64: a song that starts with a beat but no genre (the starter template) plays the studio kit.
         else if instruments { applyStandardKit(to: &project) }
         // With the studio setting on: the studio piano (or steel guitar for a strummed song) on

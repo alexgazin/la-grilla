@@ -4,9 +4,10 @@ import Foundation
 
 /// 65 · Andrey: generated songs "only write drums and keys". The bass and the lead were written but
 /// played the kernel's built-in voice (two sine partials), which a phone speaker cannot reproduce
-/// under 200 Hz and which melted into the chords. `AudibleArrangement` gives those parts a stand-in
-/// synth of their role, starts generated songs from one level table, and the derived bass stays in
-/// its instrument's range.
+/// under 200 Hz and which melted into the chords. A part keeps the voice it was given (the style
+/// band's instrument or synth, the musician's words); `AudibleArrangement` gives the rest a stand-in
+/// synth of their role, lifts an upright bass for a phone, starts generated songs from one level
+/// table, and the derived bass stays in its instrument's range.
 @Suite struct Build65AudibleArrangementTests {
     static let prompts = ["лоу-фай хип-хоп с басом и флейтой", "house track", "jazz trio"]
 
@@ -16,6 +17,14 @@ import Foundation
 
     /// The track plays a recording (a catalog instrument with a bank in the app, or a sample) or a synth.
     static func heard(_ track: Track) -> Bool { !AudibleArrangement.playsBuiltInVoice(track) }
+
+    /// A bass or a lead's own voice: an instrument with a bank in the app (the band's, the words') with
+    /// no synth behind it, a preset synth (the band's for electronic styles) or the part's stand-in.
+    static func ownVoice(_ track: Track, part: AudibleArrangement.Part) -> Bool {
+        if InstrumentCatalog.entry(track.studioSound)?.core != nil { return track.synth == nil }
+        guard let synth = track.synth else { return track.instrumentSample != nil }
+        return SynthPatch.presets.contains { $0.patch == synth } || synth == (part == .bass ? AudibleArrangement.bassSynth : AudibleArrangement.leadSynth)
+    }
 
     // MARK: Phone-speaker loudness (offline render)
 
@@ -32,6 +41,11 @@ import Foundation
 
     /// Integrated loudness of one track (8 bars) through the phone filter, LUFS.
     static func phoneLoudness(_ project: Project, track: Int) async throws -> Double {
+        try await loudness(project, track: track).phone
+    }
+
+    /// Integrated loudness of one track (8 bars) on full-range speakers and through the phone filter, LUFS.
+    static func loudness(_ project: Project, track: Int) async throws -> (full: Double, phone: Double) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("audible-" + UUID().uuidString + ".wav")
         defer { try? FileManager.default.removeItem(at: url) }
         var song = project
@@ -43,7 +57,8 @@ import Foundation
             var first = HighPass(rate: Double(wav.rate)), second = HighPass(rate: Double(wav.rate))
             return channel.map { Float(second.run(first.run(Double($0)))) }
         }
-        return LoudnessMeter.measure(channels: filtered, rate: wav.rate).integratedLUFS
+        return (LoudnessMeter.measure(channels: wav.channels, rate: wav.rate).integratedLUFS,
+                LoudnessMeter.measure(channels: filtered, rate: wav.rate).integratedLUFS)
     }
 
     // MARK: The track builder
@@ -62,11 +77,9 @@ import Foundation
                     #expect(track.gain == AudibleArrangement.levels[part], "\(text): \(part) starts at its level")
                     guard part == .bass || part == .lead else { continue }
                     #expect(Self.heard(track), "\(text): the \(part) is heard, never the built-in voice")
-                    if InstrumentCatalog.entry(track.studioSound) == nil {
-                        #expect(track.synth == (part == .bass ? AudibleArrangement.bassSynth : AudibleArrangement.leadSynth), "\(text): the \(part)'s own stand-in")
-                    } else {
-                        #expect(track.synth == nil, "\(text): an instrument with a bank in the app plays itself")
-                    }
+                    #expect(Self.ownVoice(track, part: part), "\(text): the \(part) plays the band's instrument or synth, or its stand-in")
+                    let dark = part == .bass && AudibleArrangement.darkOnPhone.contains(track.studioSound ?? "")
+                    #expect(track.equalizer == (dark ? AudibleArrangement.presence : nil), "\(text): only an upright bass gets the phone lift")
                 }
             }
         }
@@ -85,12 +98,15 @@ import Foundation
         before.tracks[lead].synth = nil; before.tracks[lead].gain = -11
         before.tracks[chords].gain = -9
         let chordsBefore = try await Self.phoneLoudness(before, track: chords), chordsAfter = try await Self.phoneLoudness(project, track: chords)
-        let bassBefore = try await Self.phoneLoudness(before, track: bass) - chordsBefore
-        let bassAfter = try await Self.phoneLoudness(project, track: bass) - chordsAfter
+        let bassBefore = try await Self.loudness(before, track: bass), bassAfter = try await Self.loudness(project, track: bass)
         let leadBefore = try await Self.phoneLoudness(before, track: lead) - chordsBefore
         let leadAfter = try await Self.phoneLoudness(project, track: lead) - chordsAfter
-        // Measured: bass −11.3 → −6.3 LU, lead −8.8 → +1.7 LU against the chords.
-        #expect(bassBefore < -9 && bassAfter > -8 && bassAfter - bassBefore > 4, "bass \(bassBefore) → \(bassAfter) LU")
+        // The built-in voice is nearly a sine: the phone filter takes about 9 dB of it. The house band's
+        // synth bass keeps its harmonics there (as the stand-in would) and stays within 8 LU of the
+        // chords. Measured: loss 8.9 → 4.1 dB (the stand-in 4.2), bass −8.8 → −5.1 LU, lead −8.0 → +2.5 LU.
+        let lossBefore = bassBefore.full - bassBefore.phone, lossAfter = bassAfter.full - bassAfter.phone
+        #expect(lossAfter < 6 && lossBefore - lossAfter > 3, "phone loss \(lossBefore) → \(lossAfter) dB")
+        #expect(bassAfter.phone - chordsAfter > -8, "bass \(bassBefore.phone - chordsBefore) → \(bassAfter.phone - chordsAfter) LU")
         #expect(leadBefore < -6 && leadAfter > 0, "lead \(leadBefore) → \(leadAfter) LU")
     }
 
@@ -100,7 +116,8 @@ import Foundation
         let house = try #require(try WholeSongPipeline.run(WholeSongBrief(text: "house track"), mode: .rules, defaults: SoundDefaults()).draft)
         let parts = Self.parts(house.project)
         let bass = try #require(parts.firstIndex(of: .bass))
-        #expect(house.project.tracks[bass].synth == AudibleArrangement.bassSynth, "house has no recorded bass: the stand-in plays")
+        #expect(Self.heard(house.project.tracks[bass]) && Self.ownVoice(house.project.tracks[bass], part: .bass),
+                "house has no recorded bass: its band's synth bass (or the stand-in) plays")
         for (index, track) in house.project.tracks.enumerated() where parts[index] != .lead {
             #expect(track.gain == AudibleArrangement.levels[parts[index]], "\(parts[index]) at its level")
         }
@@ -111,6 +128,7 @@ import Foundation
         let lofi = try #require(try WholeSongPipeline.run(WholeSongBrief(text: "lofi hip hop"), mode: .rules, defaults: SoundDefaults()).draft)
         let lofiBass = try #require(lofi.project.tracks.first { $0.role == .bass })
         #expect(lofiBass.studioSound == InstrumentCatalog.defaults(for: .lofi).bass && lofiBass.synth == nil)
+        #expect(lofiBass.equalizer == AudibleArrangement.presence, "the lo-fi upright bass gets its phone lift")
     }
 
     // MARK: The backing composer
@@ -120,7 +138,7 @@ import Foundation
         let brief = BackingBrief(style: "house track", form: .free)
         let result = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: demo), brief: brief, project: demo)
         let bass = try #require(result.project.tracks.firstIndex { $0.role == .bass })
-        #expect(result.project.tracks[bass].synth == AudibleArrangement.bassSynth)
+        #expect(Self.heard(result.project.tracks[bass]) && Self.ownVoice(result.project.tracks[bass], part: .bass), "the band's bass voice, or the stand-in")
         #expect(result.project.tracks.map(\.gain) == demo.tracks.map(\.gain), "the musician's own levels stay")
         // The derived bass was 18–35 LU under the chords through the phone filter.
         var before = result.project
@@ -133,8 +151,48 @@ import Foundation
         bare.tracks.removeAll { $0.role == .bass }
         let added = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: bare), brief: brief, project: bare)
         let new = try #require(added.project.tracks.first { $0.role == .bass })
-        #expect(new.gain == AudibleArrangement.levels[.bass] && new.synth == AudibleArrangement.bassSynth)
+        #expect(new.gain == AudibleArrangement.levels[.bass] && Self.heard(new) && Self.ownVoice(new, part: .bass))
         #expect(added.project.tracks.filter { $0.role != .bass }.map(\.gain) == bare.tracks.map(\.gain))
+    }
+
+    // MARK: An upright bass on a phone
+
+    @Test func anUprightBassKeepsItsPresenceOnAPhone() throws {
+        // The lift is in the growl and the attack, never in the boom.
+        let response = AudibleArrangement.presence.response(at: [60, 500, 1500, 6000], rate: 48_000)
+        #expect(response[0] < 0.5 && response[1] > 5 && response[2] > 5 && response[3] < 2, "\(response)")
+        #expect((try? AudibleArrangement.presence.validate()) != nil)
+        // The builder's bands that play an upright bass lift it; a band with another bass plays it flat.
+        for text in ["jazz trio", "лоу-фай хип-хоп с басом и флейтой"] {
+            let project = try PreparedTrackDraft.arrangedProject(brief: TrackBrief().suggesting(text), name: "Audible", sourcePrompt: text)
+            let bass = try #require(Self.parts(project).firstIndex(of: .bass))
+            #expect(project.tracks[bass].studioSound == "upright-pizz" && project.tracks[bass].equalizer == AudibleArrangement.presence, "\(text)")
+        }
+        // A new song by genre (Settings › Sound for new songs) and a backing whose band brings the upright.
+        var fresh = Project.demo()
+        SoundDefaults().apply(to: &fresh, genre: .lofi)
+        #expect(fresh.tracks[2].studioSound == "upright-pizz" && fresh.tracks[2].equalizer == AudibleArrangement.presence)
+        let brief = BackingBrief(style: "jazz trio", form: .free)
+        let backing = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: Project.demo()), brief: brief, project: Project.demo())
+        let upright = try #require(backing.project.tracks.first { $0.role == .bass })
+        #expect(upright.studioSound == "upright-pizz" && upright.equalizer == AudibleArrangement.presence, "the jazz trio's upright bass is lifted")
+        // The musician's equalizer, a locked track, another bass and a lead keep their sound.
+        var song = Project.demo()
+        try song.addMelody()
+        song.tracks[3].clips = [Clip(patternID: song.patterns[0].id, start: 0, length: barTicks)]
+        for index in [2, 3] { song.tracks[index].studioSound = "upright-pizz" }
+        var own = song
+        own.tracks[2].equalizer = StudioEQ()
+        AudibleArrangement.present(&own)
+        #expect(own.tracks[2].equalizer == StudioEQ() && own.tracks[3].equalizer == nil, "the musician's EQ stays; a lead is no bass")
+        var locked = song
+        locked.tracks[2].locked = true
+        AudibleArrangement.present(&locked)
+        #expect(locked.tracks[2].equalizer == nil)
+        var finger = song
+        finger.tracks[2].studioSound = "bass-finger"
+        AudibleArrangement.present(&finger)
+        #expect(finger.tracks[2].equalizer == nil, "an electric bass reaches a phone as it is")
     }
 
     // MARK: The local composer (Track in a minute, the assistant's sketch)

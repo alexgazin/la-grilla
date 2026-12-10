@@ -20,7 +20,8 @@ public enum AudibleArrangement {
 
     /// Role levels of a generated song, dB. Measured offline through a phone-speaker filter with the
     /// stand-in synths: the lead 2–4 LU over the chords, the bass 3–6 under them (a phone cannot do
-    /// better below 200 Hz), the drums level with the chords.
+    /// better below 200 Hz), the drums level with the chords. The chords there play the kernel's voice;
+    /// the app's recorded chords play about 9 dB under it at the same fader.
     public static let levels: [Part: Double] = [.drums: -6, .chords: -10, .bass: -5, .lead: -6, .layer: -12]
 
     /// The bass stand-in: a filtered saw whose harmonics reach a phone speaker (near the app's "Synth
@@ -98,6 +99,35 @@ public enum AudibleArrangement {
         }
     }
 
+    /// Recordings that keep most of their sound under 200 Hz, where a phone speaker plays nothing: the
+    /// pizzicato upright bass, the bass of most acoustic bands (lo-fi, jazz, boom bap, bossa, folk).
+    /// Measured offline with the app's banks, at the same fader, against the grand piano's chords:
+    /// level with them on full-range speakers, 9 LU under them through the phone filter, where the
+    /// finger, flatwound and vintage basses sit 0–3 LU under.
+    public static let darkOnPhone: Set<String> = ["upright-pizz"]
+
+    /// Their lift on a bass part: the growl (500 Hz) and the attack (1.5 kHz), +6 dB each. Measured on
+    /// the builder's lo-fi, jazz and boom-bap songs: +4.5–5 LU on a phone (the bass −8…−2 → −4…+3 LU
+    /// against the chords), about +1 LU on full-range speakers; nothing changes under 100 Hz.
+    public static let presence: StudioEQ = {
+        var eq = StudioEQ()
+        eq.bands[1] = EQBand(.bell, 500, 6, 0.8)
+        eq.bands[2] = EQBand(.bell, 1500, 6, 0.8)
+        eq.bands[0].enabled = false; eq.bands[3].enabled = false
+        return eq
+    }()
+
+    /// Gives a bass part that plays a `darkOnPhone` recording the `presence` lift, among `tracks`
+    /// (all of them when nil). A track with an equalizer of its own, or a locked one, keeps its sound.
+    public static func present(_ project: inout Project, tracks: Set<UUID>? = nil) {
+        for index in project.tracks.indices where tracks?.contains(project.tracks[index].id) ?? true {
+            let track = project.tracks[index]
+            guard track.locked != true, track.equalizer == nil, let sound = track.studioSound, darkOnPhone.contains(sound),
+                  part(of: index, in: project) == .bass else { continue }
+            project.tracks[index].equalizer = presence
+        }
+    }
+
     /// Sets the level of each track `levels` names, by its part (all of them when `tracks` is nil).
     /// Locked tracks keep theirs.
     public static func balance(_ project: inout Project, tracks: Set<UUID>? = nil) {
@@ -107,9 +137,10 @@ public enum AudibleArrangement {
         }
     }
 
-    /// A freshly generated song: stand-ins, then the level table on every track.
+    /// A freshly generated song: stand-ins, the phone lift, then the level table on every track.
     public static func finish(_ project: inout Project) {
         voice(&project)
+        present(&project)
         balance(&project)
     }
 
