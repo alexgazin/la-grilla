@@ -62,6 +62,13 @@ private struct GridZoomDiagnosticValue:ViewModifier {
     }
 }
 
+/// 65 · The Grid's follow-scroll, outside observation: written every frame, read by no view's body.
+@MainActor private final class GridFollow {
+    var motion=PlayheadFollow()
+    /// A finger is on the bars, or they still glide from one: the follow waits.
+    var touching=false
+}
+
 struct ChordSelection: Identifiable {let id: UUID;let patternID: UUID;let tick: Int;let chord: Chord;var duration: Int = barTicks;var timelineTick: Int = 0}
 struct GridView: View {
     @Bindable var session: Session
@@ -84,6 +91,12 @@ struct GridView: View {
     @State private var timelineGeometry=TimelineGeometry()
     @State private var pinchReference:TimelineZoom?
     @State private var pendingZoom:TimelineZoom.Position?
+    /// 65 · "Show the whole song": the bar width to come back to; nil when the overview is not on.
+    @State private var detailBarWidth:CGFloat?
+    /// 65 · A tap on the selected part lets go of the loop once a double tap (rename) is ruled out.
+    @State private var pendingRelease:Task<Void,Never>?
+    /// 65 · The follow-scroll (a reference: it changes every frame and no view draws from it).
+    @State private var follow=GridFollow()
     @GestureState private var pinchActive=false
     /// U29 · The chord under a holding finger: it sounds until the finger lifts.
     @GestureState private var heldChord:UUID?
@@ -174,7 +187,9 @@ struct GridView: View {
                             VStack(spacing:0){fitPartButton.frame(height:clipMode ? 28:formBandHeight+28);trackLabel(.harmony,height:harmonyHeight);trackLabel(.drums,height:drumHeight);if showsRootBassLane { trackLabel(.bass,height:bassHeight) };ForEach(session.displayProject.tracks.filter{$0.role == .melody}){track in melodyTrackLabel(track)};ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()),id:\.element.id){lane,track in audioTrackLabel(track,lane:lane)}}.frame(width:gutter)
                             ScrollView(.horizontal,showsIndicators:true){ZStack(alignment:.topLeading){
                                 timeline
-                                GridPlayhead(audio:session.audio,barWidth:barWidth,height:musicHeight,top:clipMode ? 0:formBandHeight)
+                                // 65: drawn every display frame between audio reads; each frame moves the follow-scroll.
+                                GridPlayhead(audio:session.audio,barWidth:barWidth,height:musicHeight,top:clipMode ? 0:formBandHeight,
+                                             end:Double(session.loopRange.upperBound)){tick,time in followFrame(tick:tick,time:time)}
                             }.frame(width:CGFloat(timelineBars)*barWidth)}
                                 .scrollPosition($timelinePosition)
                                 .onScrollGeometryChange(for:TimelineGeometry.self){geometry in
@@ -182,6 +197,9 @@ struct GridView: View {
                                 }action:{_,geometry in observeTimeline(geometry)}
                                 .onScrollPhaseChange{_,phase in
                                     if pinchReference==nil,phase == .interacting{pendingZoom=nil}
+                                    // 65: a hand on the bars takes them from the follow until playback starts again.
+                                    follow.touching=phase == .tracking || phase == .interacting || phase == .decelerating
+                                    if phase == .interacting || phase == .decelerating{follow.motion.hold()}
                                 }
                                 .simultaneousGesture(MagnifyGesture().updating($pinchActive){_,active,_ in active=true}.onChanged{value in
                                     zoomTimeline(magnification:value.magnification,anchor:value.startAnchor.x)
@@ -202,8 +220,8 @@ struct GridView: View {
                 .scrollEdgeEffectStyle(.hard,for:.all)
                 .safeAreaBar(edge:.bottom,spacing:0){bottomPanels}
             .onAppear{configureViewport(geometry.size)}.onChange(of:geometry.size){_,size in cancelTimelineGesture();configureViewport(size)}.onChange(of:session.project.id){_,_ in
-                cancelTimelineGesture();zoomed=false;timelinePosition.scrollTo(edge:.leading);configureViewport(geometry.size)
-            }.onChange(of:session.displayProject.length){_,_ in cancelTimelineGesture();configureViewport(geometry.size)}.onChange(of:clipMode){_,mode in cancelTimelineGesture();if !mode{selecting=false;picked=[]}}
+                cancelTimelineGesture();zoomed=false;detailBarWidth=nil;timelinePosition.scrollTo(edge:.leading);configureViewport(geometry.size)
+            }.onChange(of:session.audio.playing){_,playing in if playing{follow.motion.resume()}}.onChange(of:session.displayProject.length){_,_ in cancelTimelineGesture();configureViewport(geometry.size)}.onChange(of:clipMode){_,mode in cancelTimelineGesture();if !mode{selecting=false;picked=[]};if detailBarWidth != nil{configureViewport(geometry.size)}}
             .onChange(of:session.project.revision){_,_ in let existing=Set(session.project.tracks.flatMap(\.clips).map(\.id));picked.formIntersection(existing);if let selected=barSelection,selected.upperBound>=session.project.length/barTicks{barSelection=nil}}
         }.onChange(of:session.pendingTourChord){_,pending in if pending{openTourChord()}}
         .onAppear{if session.pendingTourChord{openTourChord()}}
@@ -303,6 +321,8 @@ struct GridView: View {
     }
     private func configureViewport(_ size:CGSize){
         viewport=size
+        // 65: the whole-song overview stays whole through a rotation, a resize or an edit of the song's length.
+        if detailBarWidth != nil,size.width>gutter{barWidth=CGFloat(TimelineZoom.fitWidth(viewportWidth:Double(size.width-gutter),barCount:timelineBars));return}
         // Up to 4 bars on the iPhone (8 and 16 on the iPad shell, at least 72 pt each): `GridMetrics.fittedBarWidth`.
         if !zoomed,size.width>gutter{barWidth=CGFloat(TimelineZoom.clampedWidth(metrics.fittedBarWidth(viewportWidth:Double(size.width),labelColumn:Double(gutter),songBars:session.displayProject.length/barTicks)))}
     }
@@ -319,14 +339,55 @@ struct GridView: View {
     }
     private func zoomBars(by factor:CGFloat){
         guard !editingLocked else{return}
+        cancelTimelineGesture();zoomed=true;detailBarWidth=nil
+        // 65: ⌘− zooms out until the whole song fits, as the pinch does.
+        barWidth=CGFloat(TimelineZoom.clampedWidth(Double(barWidth*factor),viewportWidth:Double(timelineWidth),barCount:timelineBars))
+    }
+    /// 65 · The horizontal timeline's width: the laid-out one, or the view less the track headers before layout.
+    private var timelineWidth:CGFloat{timelineGeometry.viewportWidth>0 ? timelineGeometry.viewportWidth:max(1,viewport.width-gutter)}
+    /// 65 · Below the classic 68 pt the bars are a map of the song: parts by colour and short names, no
+    /// per-part controls; a tap on a part zooms into it.
+    private var mapMode:Bool{barWidth<CGFloat(TimelineZoom.minimumBarWidth)}
+    /// 65 · The song is wider than the view (from the view's size, so scrolling never redraws the header).
+    private var songOverflows:Bool{CGFloat(timelineBars)*barWidth>viewport.width-gutter+0.5}
+    /// 65 · Andrey: "on long pieces there is no proper zooming out to see the structure as a map". One tap
+    /// fits the whole song into the width; again, back to the bars as they were (at the playhead while it plays).
+    private func toggleWholeSong(){
+        guard pinchReference==nil else{return}
         cancelTimelineGesture();zoomed=true
-        barWidth=CGFloat(TimelineZoom.clampedWidth(Double(barWidth*factor)))
+        let available=timelineWidth
+        if let detail=detailBarWidth {
+            detailBarWidth=nil
+            let tick=session.audio.playing ? session.audio.tick:Double(session.section.start)
+            let maximum=max(0,CGFloat(timelineBars)*detail-available)
+            let offset=min(maximum,max(0,CGFloat(tick)/CGFloat(barTicks)*detail-available*CGFloat(PlayheadFollow.restingAnchor)))
+            withAnimation(reduceMotion ? nil:Luz.Motion.snap){barWidth=detail}
+            follow.motion.resume()
+            DispatchQueue.main.async{timelinePosition.scrollTo(x:offset)}
+        }else{
+            detailBarWidth=barWidth
+            withAnimation(reduceMotion ? nil:Luz.Motion.snap){barWidth=CGFloat(TimelineZoom.fitWidth(viewportWidth:Double(available),barCount:timelineBars))}
+            DispatchQueue.main.async{timelinePosition.scrollTo(edge:.leading)}
+        }
+        Luz.Haptics.selection()
+    }
+    /// 65 · Each drawn playhead frame: the bars follow the playhead continuously (a page at a time with
+    /// Reduce Motion). A scroll or a pinch by hand holds them until playback starts again or "Zoom back in";
+    /// they also wait while a finger is on them, a drag is running or a zoom settles.
+    private func followFrame(tick:Double,time:Double){
+        guard session.audio.playing,!follow.touching,pinchReference==nil,pendingZoom==nil,resizeDraft==nil,targetTrack==nil,
+              timelineGeometry.viewportWidth>0 else{return}
+        let x=tick/Double(barTicks)*Double(barWidth)
+        guard let next=follow.motion.step(playheadX:x,offset:Double(timelineGeometry.offset),viewportWidth:Double(timelineGeometry.viewportWidth),
+                                          contentWidth:Double(timelineGeometry.contentWidth),time:time,pages:reduceMotion)else{return}
+        var transaction=Transaction();transaction.animation=nil
+        withTransaction(transaction){timelinePosition.scrollTo(x:CGFloat(next))}
     }
     private func zoomTimeline(magnification:CGFloat,anchor:CGFloat){
         guard timelineGeometry.viewportWidth>0 else{return}
         if pinchReference==nil {
             GridZoomDiagnostics.shared.begin(unitAnchorX:Double(anchor),viewportWidth:Double(timelineGeometry.viewportWidth),offset:Double(timelineGeometry.offset),contentWidth:Double(timelineGeometry.contentWidth),barWidth:Double(barWidth))
-            resizeDraft=nil;zoomed=true
+            resizeDraft=nil;zoomed=true;detailBarWidth=nil;follow.motion.hold()
             pinchReference=TimelineZoom(barWidth:Double(barWidth),offset:Double(timelineGeometry.offset),viewportWidth:Double(timelineGeometry.viewportWidth),anchorX:Double(anchor*timelineGeometry.viewportWidth),barCount:timelineBars)
         }
         guard let reference=pinchReference,let next=reference.position(magnification:Double(magnification))else{return}
@@ -353,6 +414,11 @@ struct GridView: View {
             Text("\(session.displayProject.length/barTicks) bars")
                 .font(.system(.caption2, design: .monospaced)).foregroundStyle(Color.muted)
                 .modifier(GridZoomDiagnosticValue())
+            // 65: the whole song in the width (a map of its parts), and back; only while the song is wider than the view.
+            if songOverflows || detailBarWidth != nil {
+                IconButton(symbol:"map",label:detailBarWidth == nil ? "Show the whole song":"Zoom back in",color:.muted,isOn:detailBarWidth != nil){toggleWholeSong()}
+                    .disabled(pinchReference != nil).accessibilityIdentifier("grid.whole-song")
+            }
             IconButton(symbol:clipMode ? "pianokeys":"rectangle.3.group",label:clipMode ? "Edit chords":"Arrange clips",color:clipMode ? .mint:.muted){clipMode.toggle()}
                 .background(clipMode ? Color.mint.opacity(0.12):Color.clear,in:RoundedRectangle(cornerRadius:StudioMetrics.controlRadius,style:.continuous))
                 .accessibilityIdentifier("grid.mode.clips").accessibilityValue(LocalizedStringKey(clipMode ? "Clips":"Chords"))
@@ -390,13 +456,26 @@ struct GridView: View {
         if selecting{pickSection(section);return}
         let now=Date()
         if let last=lastChipTap,last.id==section.id,now.timeIntervalSince(last.time)<0.4,!editingLocked {
+            pendingRelease?.cancel();pendingRelease=nil
             lastChipTap=nil;renameText=section.name;renamingSection=section.id;return
         }
         lastChipTap=(section.id,now)
+        // 65: a tap on the part that holds the loop lets the song play on (deselecting it, as Andrey expected);
+        // it waits out the double-tap time so a rename never also lets go of the loop.
+        if selected,session.partLoop != nil,!session.recording,!session.armed,!session.performance.contextActive {
+            pendingRelease?.cancel()
+            pendingRelease=Task{@MainActor in
+                try? await Task.sleep(for:.milliseconds(420))
+                guard !Task.isCancelled else{return}
+                pendingRelease=nil;Luz.Haptics.selection();session.releaseLoop()
+            }
+            return
+        }
         if !selected{Luz.Haptics.selection()};withAnimation(Luz.Motion.snap){session.select(section)}
     }
     private func sectionChip(_ section:MusicDomain.Section)->some View {
         let selected=session.section.id==section.id
+        let looping=selected && session.partLoop != nil
         let tint=SongFormStyle.color(for:section)
         return Button{chipTapped(section,selected:selected)}label:{
             HStack(spacing:8) {
@@ -411,7 +490,10 @@ struct GridView: View {
                 .background(selected ? Color.lifted:Color.panel,in:RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous))
                 .overlay{RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous).strokeBorder(selected ? tint:Color.outline.opacity(0.65),lineWidth:selected ? 1.5:0.75)}
         }.buttonStyle(StudioQuietButtonStyle(radius:Luz.Radius.cell)).accessibilityIdentifier("grid.section.\(section.id)")
-            .simultaneousGesture(TapGesture(count:2).onEnded{guard !editingLocked else{return};lastChipTap=nil;renameText=section.name;renamingSection=section.id})
+            // 65: the part a loop holds says so, and how to let the song play on.
+            .accessibilityValue(looping ? Text("Looping"):Text(verbatim:""))
+            .accessibilityHint(looping ? Text("Tap again to let the song play on"):Text(verbatim:""))
+            .simultaneousGesture(TapGesture(count:2).onEnded{guard !editingLocked else{return};pendingRelease?.cancel();pendingRelease=nil;lastChipTap=nil;renameText=section.name;renamingSection=section.id})
             .accessibilityAction(named:Text("Rename")){guard !editingLocked else{return};renameText=section.name;renamingSection=section.id}
             .accessibilityAddTraits(selected ? .isSelected:[])
             .modifier(ArrangementDragSource(payload:editingLocked ? nil:ArrangementDragPayload(project:session.project,sectionID:section.id).encoded()))
@@ -823,6 +905,7 @@ struct GridView: View {
             .background(Color.panel.opacity(0.85),in:RoundedRectangle(cornerRadius:4,style:.continuous))
             .frame(maxWidth:max(24,CGFloat(ticks)/CGFloat(barTicks)*barWidth-8),alignment:.leading)
             .offset(x:CGFloat(tick)/CGFloat(barTicks)*barWidth+4,y:2)
+            .opacity(mapMode ? 0:1) // 65: on the map the parts' colours carry the song, not the style names
             .allowsHitTesting(false).accessibilityHidden(true)
     }
     @ViewBuilder private var quickCursorOverlay:some View {
@@ -910,29 +993,63 @@ struct GridView: View {
             Color.ink
             ForEach(Array(session.displayProject.sections.enumerated()),id:\.element.id){index,section in
                 let width=CGFloat(section.length)/CGFloat(barTicks)*barWidth
-                let energy=section.backing?.resolvedEnergy ?? .normal
-                HStack(spacing:4){
-                    Text(verbatim:section.name).font(.system(.caption2,weight:.semibold)).lineLimit(1).foregroundStyle(Color.studioText)
-                    if let texture=section.backing?.texture,width>150 {
-                        Text(verbatim:"· "+NSLocalizedString(texture.title,comment:"Texture")).font(.system(.caption2)).lineLimit(1).foregroundStyle(Color.muted)
-                    }
-                    Spacer(minLength:0)
-                    Button{cycleEnergy(section)}label:{EnergyGlyph(energy:energy,compact:true).scaleEffect(0.8)}
-                        .buttonStyle(.plain).disabled(editingLocked)
-                        .accessibilityLabel(LocalizedStringKey(energy.title)).accessibilityIdentifier("grid.energy.\(index)")
-                    if index+1<session.displayProject.sections.count{transitionMenu(section,index:index)}
-                }.padding(.leading,6).frame(width:max(20,width-2),height:formBandHeight-4)
+                // 65: on the map a block is as narrow as its bars (a bar can be 7 pt wide).
+                let blockWidth:CGFloat=max(mapMode ? 2:20,width-2),inset:CGFloat=mapMode ? 3:6
+                formBlockContent(section,index:index,width:width)
+                    .padding(.leading,inset).frame(width:blockWidth,height:formBandHeight-4)
                     .background(SongFormStyle.color(for:section).opacity(session.section.id==section.id ? 0.4:0.2),in:RoundedRectangle(cornerRadius:6,style:.continuous))
                     .contentShape(Rectangle())
-                    .onTapGesture{guard !editingLocked else{return};withAnimation(Luz.Motion.snap){session.select(section)}}
+                    .onTapGesture{formBlockTapped(section)}
                     .contextMenu{
                         Button("Backing…",systemImage:"square.stack.3d.up"){session.openBacking(section.id)}
                         ForEach(SectionEnergy.allCases){level in Button(LocalizedStringKey(level.title)){setEnergy(level,of:section)}}
                     }
                     .offset(x:CGFloat(section.start)/CGFloat(barTicks)*barWidth+1,y:2)
                     .accessibilityElement(children:.contain).accessibilityIdentifier("grid.form.\(index)")
+                    // 65: the map's short names keep the full name for VoiceOver.
+                    .modifier(FormBlockName(name:section.name,active:mapMode))
             }
         }.frame(height:formBandHeight)
+    }
+    /// A part's block: name, texture, energy and transition; 65 · on the map only the name, as far as it fits
+    /// (full, three letters, the initial).
+    @ViewBuilder private func formBlockContent(_ section:MusicDomain.Section,index:Int,width:CGFloat)->some View {
+        HStack(spacing:4){
+            if mapMode {
+                ViewThatFits(in:.horizontal){
+                    Text(verbatim:section.name)
+                    Text(verbatim:String(section.name.prefix(3)))
+                    Text(verbatim:String(section.name.prefix(1)))
+                    Color.clear.frame(width:0,height:0)
+                }.font(.system(.caption2,weight:.semibold)).lineLimit(1).foregroundStyle(Color.studioText)
+                Spacer(minLength:0)
+            }else{
+                let energy=section.backing?.resolvedEnergy ?? .normal
+                Text(verbatim:section.name).font(.system(.caption2,weight:.semibold)).lineLimit(1).foregroundStyle(Color.studioText)
+                if let texture=section.backing?.texture,width>150 {
+                    Text(verbatim:"· "+NSLocalizedString(texture.title,comment:"Texture")).font(.system(.caption2)).lineLimit(1).foregroundStyle(Color.muted)
+                }
+                Spacer(minLength:0)
+                Button{cycleEnergy(section)}label:{EnergyGlyph(energy:energy,compact:true).scaleEffect(0.8)}
+                    .buttonStyle(.plain).disabled(editingLocked)
+                    .accessibilityLabel(LocalizedStringKey(energy.title)).accessibilityIdentifier("grid.energy.\(index)")
+                if index+1<session.displayProject.sections.count{transitionMenu(section,index:index)}
+            }
+        }
+    }
+    /// 65 · A part on the map zooms into it; the part that holds a loop lets the song play on; otherwise selects.
+    private func formBlockTapped(_ section:MusicDomain.Section){
+        guard !editingLocked else{return}
+        if mapMode {
+            // The part opens at the bars' width from before the overview, or as wide as it fits from 68 pt up.
+            let width=detailBarWidth ?? CGFloat(TimelineZoom.clampedWidth(Double(timelineWidth)/Double(max(1,section.length/barTicks))))
+            Luz.Haptics.selection()
+            session.select(section)
+            DispatchQueue.main.async{fitPart(width:width)}
+            return
+        }
+        if session.section.id==section.id,session.partLoop != nil{Luz.Haptics.selection();session.releaseLoop();return}
+        withAnimation(Luz.Motion.snap){session.select(section)}
     }
     /// 57 · The transition at the end of a part: a glyph, and a menu to pick or remove it.
     private func transitionMenu(_ section:MusicDomain.Section,index:Int)->some View {
@@ -979,12 +1096,16 @@ struct GridView: View {
         Button{fitPart()}label:{Image(systemName:"arrow.left.and.right.square").font(.system(.subheadline)).foregroundStyle(Color.muted).frame(maxWidth:.infinity,maxHeight:.infinity)}
             .buttonStyle(.plain).background(Color.ink).accessibilityLabel("Fit part to screen").accessibilityIdentifier("grid.fit-part")
     }
-    private func fitPart(){
+    /// 65 · `width`: the bar width to open the part at (from the map); nil fits the part whole, narrower than
+    /// 68 pt a bar if a long part must. Either way the bars stay where the musician asked (the follow holds).
+    private func fitPart(width requested:CGFloat?=nil){
         let part=session.section,bars=max(1,part.length/barTicks)
         guard timelineGeometry.viewportWidth>0 else{return}
-        zoomed=true
-        let width=CGFloat(TimelineZoom.clampedWidth(Double(timelineGeometry.viewportWidth/CGFloat(bars))))
-        withAnimation(Luz.Motion.snap){barWidth=width}
+        zoomed=true;detailBarWidth=nil
+        let available=Double(timelineGeometry.viewportWidth)
+        let width=requested ?? CGFloat(TimelineZoom.clampedWidth(available/Double(bars),viewportWidth:available,barCount:timelineBars))
+        follow.motion.hold()
+        withAnimation(reduceMotion ? nil:Luz.Motion.snap){barWidth=width}
         DispatchQueue.main.async{timelinePosition.scrollTo(x:CGFloat(part.start)/CGFloat(barTicks)*width)}
     }
     /// 56 · Tap a bar number to pick it; tap another to extend; tap inside the pick to clear.
@@ -1059,20 +1180,34 @@ struct GridView: View {
     @ViewBuilder var timeline: some View {
         if clipMode{clipTimeline}else{VStack(spacing:0) { formBand; ruler; harmonyLane.opacity(laneOpacity(role:.harmony)); drumLane.opacity(laneOpacity(role:.drums)); if showsRootBassLane { bassLane.opacity(laneOpacity(role:.bass)) };ForEach(session.displayProject.tracks.filter{$0.role == .melody}){t in melodyLane(t).opacity(laneOpacity(id:t.id))};ForEach(session.displayProject.audioTracks ?? []){t in audioLane(t).opacity(t.mute ? 0.35:1)} }.overlay(alignment:.topLeading){selectionOverlay}.overlay(alignment:.topLeading){quickCursorOverlay}}
     }
+    /// 65 · Bar numbers every 1, 2, 4… bars, so a zoomed-out song keeps readable numbers (each bar keeps its
+    /// number for taps, VoiceOver and tests; the skipped ones are drawn clear).
+    private var rulerLabelStep:Int{[1,2,4,8,16,32].first{CGFloat($0)*barWidth>=22} ?? 64}
+    private func rulerColor(bar:Int,step:Int,songBars:Int)->Color{
+        if bar%step != 0{return .clear}
+        return bar<songBars ? Color.studioText:Color.muted.opacity(0.6)
+    }
     var ruler: some View {
-        HStack(spacing:0) {
+        let step=rulerLabelStep,songBars=session.displayProject.length/barTicks
+        return HStack(spacing:0) {
             ForEach(0..<timelineBars,id:\.self) { bar in
                 Text(String(format:"%02d",bar+1)).font(.system(.caption2, design: .monospaced, weight: .medium))
-                    .foregroundStyle(bar<session.displayProject.length/barTicks ? Color.studioText:Color.muted.opacity(0.6)).frame(width:barWidth,alignment:.leading)
+                    .foregroundStyle(rulerColor(bar:bar,step:step,songBars:songBars)).fixedSize().frame(width:barWidth,alignment:.leading)
                     .overlay(alignment:.bottomLeading){Rectangle().fill(Color.outline).frame(width:1,height:5).offset(y:7)}
                     .frame(height:28).contentShape(Rectangle())
                     .onTapGesture{tapBar(bar)}
                     .accessibilityIdentifier("grid.bar.\(bar)")
             }
         }.frame(height:28).background(Color.ink).overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.7)).frame(height:0.5)}.overlay(alignment:.topLeading) {
-            Rectangle().fill(Color.mint.opacity(0.6))
-                .frame(width:CGFloat(session.loopRange.count)/CGFloat(barTicks)*barWidth,height:2)
-                .offset(x:CGFloat(session.loopRange.lowerBound)/CGFloat(barTicks)*barWidth)
+            // 65: the loop's bars only while there is a loop: bright while it holds part of the song (the
+            // transport's chip says which), faint over the whole song. The song playing through draws none.
+            if session.loop || session.audioTakeRange != nil || session.performance.contextActive {
+                let held=session.partLoop != nil || session.audioTakeRange != nil
+                Rectangle().fill(Color.mint.opacity(held ? 0.95:0.35))
+                    .frame(width:CGFloat(session.loopRange.count)/CGFloat(barTicks)*barWidth,height:held ? 3:2)
+                    .offset(x:CGFloat(session.loopRange.lowerBound)/CGFloat(barTicks)*barWidth)
+                    .accessibilityHidden(true)
+            }
         }
     }
     var harmonyLane: some View {
@@ -1090,8 +1225,11 @@ struct GridView: View {
         }.frame(height:harmonyHeight)
         .onChange(of:heldChord){_,id in chordHoldChanged(id)}
     }
+    /// 65 · The space between chord tiles: 6 pt, 1 pt on the map (where a bar can be 7 pt wide).
+    private var chordGap:CGFloat{mapMode ? 1:6}
     func chordCell(clip:Clip,pattern:Pattern,slice:ArrangementChordSlice)->some View {
         let event=slice.event,tick=slice.sourceTick
+        let tileWidth:CGFloat=max(mapMode ? 2:8,CGFloat(slice.duration)/CGFloat(barTicks)*barWidth-chordGap)
         return Button {
             if chordHoldEnded { return }
             // 57 · An empty bar opens quick entry: lengths and the key's chords in one row.
@@ -1104,8 +1242,8 @@ struct GridView: View {
                 tick:tick,
                 chord:event?.chord ?? Chord(root:session.displayProject.keyRoot,quality:session.displayProject.minor ? .minor:.major),
                 duration:event?.duration ?? slice.duration,timelineTick:slice.timelineTick)
-        } label: { ChordTile(chord:event?.chord,width:max(8,CGFloat(slice.duration)/CGFloat(barTicks)*barWidth-6),height:harmonyHeight-16,keyRoot:session.displayProject.keyRoot,minor:session.displayProject.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,showDegrees:showDegrees,audio:session.audio,playRange:slice.timelineTick..<(slice.timelineTick+slice.duration)) }
-        .buttonStyle(StudioQuietButtonStyle()).modifier(TabletHover()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)").offset(x:CGFloat(slice.timelineTick)/CGFloat(barTicks)*barWidth+3,y:8)
+        } label: { ChordTile(chord:event?.chord,width:tileWidth,height:harmonyHeight-16,keyRoot:session.displayProject.keyRoot,minor:session.displayProject.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,showDegrees:showDegrees,audio:session.audio,playRange:slice.timelineTick..<(slice.timelineTick+slice.duration),map:mapMode) }
+        .buttonStyle(StudioQuietButtonStyle()).modifier(TabletHover()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)").offset(x:CGFloat(slice.timelineTick)/CGFloat(barTicks)*barWidth+chordGap/2,y:8)
         // U29: touch and hold a chord to hear it while the finger stays down (dragging still moves it).
         .simultaneousGesture(LongPressGesture(minimumDuration:0.35).sequenced(before:DragGesture())
             .updating($heldChord) { value, state, _ in if case .second(true,_)=value, let event { state=event.id } }
@@ -1208,11 +1346,12 @@ struct GridView: View {
     func gridBackground(height: CGFloat)->some View {
         Canvas{context,size in
             context.fill(Path(CGRect(origin:.zero,size:size)),with:.color(.panel))
-            for bar in 0..<timelineBars where bar%2==1 {
+            // 65: zoomed out to a map, beats and then the bar stripes would turn to noise; bars stay.
+            for bar in 0..<timelineBars where bar%2==1 && barWidth>=16 {
                 let rect=CGRect(x:CGFloat(bar)*barWidth,y:0,width:barWidth,height:height)
                 context.fill(Path(rect),with:.color(.raised.opacity(0.22)))
             }
-            for step in 0...timelineBars*4 {
+            for step in stride(from:0,through:timelineBars*4,by:barWidth>=32 ? 1:4) {
                 let x=CGFloat(step)*barWidth/4
                 var line=Path();line.move(to:CGPoint(x:x,y:0));line.addLine(to:CGPoint(x:x,y:height))
                 let major=step%4==0
@@ -1227,6 +1366,15 @@ struct GridView: View {
             var bottom=Path();bottom.move(to:CGPoint(x:0,y:height));bottom.addLine(to:CGPoint(x:size.width,y:height))
             context.stroke(bottom,with:.color(.outline.opacity(0.65)),lineWidth:0.75)
         }
+    }
+}
+
+/// 65 · On the map a part's block shows a short name; VoiceOver still reads the whole one.
+private struct FormBlockName:ViewModifier {
+    let name:String
+    let active:Bool
+    @ViewBuilder func body(content:Content)->some View {
+        if active{content.accessibilityLabel(Text(verbatim:name))}else{content}
     }
 }
 
@@ -1250,10 +1398,21 @@ struct ChordTile: View {
     /// Luz: the chord under the playhead lights up in amber (read in a tiny view).
     var audio:AudioController?=nil
     var playRange:Range<Int>?=nil
+    /// 65 · The Grid is zoomed out to a map of the song: a narrow chord becomes a block.
+    var map=false
     @Environment(\.colorSchemeContrast) private var contrast
     private var inset:CGFloat{width<64 ? 8:12}
     private var symbol:String{chord.map{MusicalNotation.chordSymbol($0,keyRoot:keyRoot,minor:minor,spelling:spelling)} ?? "+"}
     var body: some View {
+        // 65: zoomed out to the whole song a chord is a block in the harmony colour; VoiceOver still reads it.
+        if map,width<24 {
+            RoundedRectangle(cornerRadius:2,style:.continuous).fill(Color.harmony.opacity(chord == nil ? 0.08:0.35))
+                .overlay{if let audio,let playRange{PlayingHighlight(audio:audio,range:playRange,color:.harmony)}}
+                .frame(width:width,height:height)
+                .accessibilityElement().accessibilityLabel(Text(verbatim:symbol))
+        } else { tile }
+    }
+    private var tile: some View {
         VStack(alignment:.leading,spacing:showDegrees ? 6:13) {
             HStack {
                 Text(symbol).font(.system(size:25,weight:.semibold)).tracking(-0.6)
