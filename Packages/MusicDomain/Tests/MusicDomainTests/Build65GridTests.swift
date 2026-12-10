@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 @testable import MusicDomain
+import AudioDSP
 
 /// 65 · Andrey's build-64 notes on the Grid: the loop that held a 44-bar song in its Intro, no zooming
 /// out far enough to see the song as a map, and a playhead that seemed to jump.
@@ -253,5 +254,43 @@ struct PlayheadFollowTests {
         follow.hold()
         follow.resume()
         #expect(!follow.held && follow.anchor == PlayheadFollow.restingAnchor)
+    }
+}
+
+@Suite("65 play on from a loop")
+struct LoopReleaseKernelTests {
+    /// 120 BPM at 48 kHz: a bar is 3840 ticks and 96 000 frames.
+    private func render(_ kernel: OpaquePointer, frames: Int) {
+        var left = [Float](repeating: 0, count: 4_000), right = left
+        var remaining = frames
+        while remaining > 0 { let count = min(remaining, 4_000); lg_render(kernel, &left, &right, Int32(count)); remaining -= count }
+    }
+
+    /// Bars 1–2 loop inside a 4-bar song; halfway into bar 2 (the loop's last bar) a new snapshot arrives,
+    /// released (no loop, the whole song) or not (the same loop). Returns the tick one bar later.
+    private func tickAfterSnapshotInTheLastBar(released: Bool) throws -> Double {
+        let kernel = try #require(lg_create(48_000))
+        defer { lg_destroy(kernel) }
+        var note = LGNote(tick: 0, duration: 960, pitch: 60, velocity: 100, track: 0, pad: -1, instrument: 0)
+        #expect(lg_submit(kernel, &note, 1, 120, 0, 7_680, 1, 1) != 0)
+        lg_seek(kernel, 0); render(kernel, frames: 1); lg_play(kernel, 1)
+        render(kernel, frames: 120_000)
+        let before = lg_tick(kernel)
+        #expect(before > 3_840 && before < 7_680)
+        #expect(lg_submit(kernel, &note, 1, 120, 0, released ? 15_360 : 7_680, released ? 0 : 1, 2) != 0)
+        render(kernel, frames: 96_000)
+        return lg_tick(kernel)
+    }
+
+    /// The musician lets the song play on in the loop's last bar: bar 3 follows, not bar 1 once more.
+    @Test func releasingTheLoopInItsLastBarPlaysOnIntoTheNextBar() throws {
+        let tick = try tickAfterSnapshotInTheLastBar(released: true)
+        #expect(tick > 7_680 && tick < 11_520, "playing on in bar 3, not back at the start: \(tick)")
+    }
+
+    /// An edit that keeps the loop still goes round at the loop's end.
+    @Test func anUnchangedLoopStillGoesRound() throws {
+        let tick = try tickAfterSnapshotInTheLastBar(released: false)
+        #expect(tick > 0 && tick < 3_840, "back in bar 1: \(tick)")
     }
 }
