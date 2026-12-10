@@ -165,3 +165,4 @@
 
 /* 63 · A requested bansuri is played by the concert flute */
 "No bansuri in the library — the concert flute plays" = "Бансури нет в библиотеке — играет концертная флейта";
+"A %@ song by rules on this iPhone, form: %@." = "Песня в стиле %@ по правилам на этом iPhone, форма: %@.";

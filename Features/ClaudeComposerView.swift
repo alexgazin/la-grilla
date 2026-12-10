@@ -45,7 +45,16 @@ struct ClaudeComposerView: View {
     }
     private var brief: BackingBrief {
         let styleText = (genres.map { $0.title } + [style]).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: ", ")
-        return BackingBrief(style: styleText, mood: mood, keepKeyAndTempo: keepKeyAndTempo, form: form, lockedSections: locked, variation: variation)
+        var brief = BackingBrief(style: styleText, mood: mood, keepKeyAndTempo: keepKeyAndTempo, form: form, lockedSections: locked, variation: variation)
+        // 65: the last songs for a similar request, so a new form differs from them (kept on this iPhone).
+        brief.recent = StyleMemoryStore.shared.recent(for: styleText + " " + mood)
+        return brief
+    }
+    /// 65: Claude reads the last songs' fingerprints only with consent to send the style memory.
+    private var claudeBrief: BackingBrief {
+        var brief = brief
+        brief.recent = StyleMemoryStore.shared.recentForRequests(brief.style + " " + brief.mood)
+        return brief
     }
 
     var body: some View {
@@ -262,7 +271,7 @@ struct ClaudeComposerView: View {
     }
 
     private func compose() {
-        let brief = brief, snapshot = session.project, settings = settings
+        let brief = claudeBrief, snapshot = session.project, settings = settings
         guard canUseClaude else { composeOffline(); return }
         phase = .working
         task?.cancel()

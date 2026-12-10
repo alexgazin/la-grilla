@@ -62,6 +62,13 @@ public enum QuickTrack {
         let assets = Dictionary(uniqueKeysWithValues: kit.map { ($0.pad, $0.asset) })
         song = try BeatMachine.candidate(song, draft: draft, scope: .song, kit: assets, bass: bass,
                                          options: .init(useTempo: true, muteChordBass: bass != nil))
+        // 65: the verse leads into the chorus the genre's way (`StyleForms`): a riser and a filter
+        // opening for house, the beat dropping out for hip-hop, a drum roll and a crash for jazz.
+        if StyleForms.enabled, song.sections.count > 1, song.sections[0].transition == nil {
+            let family = StyleHarmony.family(for: genre)
+            song.sections[0].transition = StyleForms.transition(StyleForms.lead(family, sub: nil), family: family, from: StyleForms.side(song, 0),
+                                                                to: StyleForms.side(song, 1), pick: StyleForms.pick(UInt64(seed), 0))
+        }
         try song.validate()
         return Result(project: song, sounds: sounds)
     }

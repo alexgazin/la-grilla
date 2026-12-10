@@ -169,6 +169,8 @@ public struct WholeSongBrief: Equatable, Sendable {
     public var lockedMelody: WholeSongLockedMelody?
     /// Voice 2.0 (group G): the hummed idea itself; it fills `lockedMelody` when that is not given.
     public var sungIdea: SungIdea?
+    /// 65: the last songs for a similar request; a new song's form differs from them (`StyleForms`).
+    public var recent: [GenerationFingerprint] = []
     public init(text: String = "", genre: BeatPreset.Genre? = nil, mood: WholeSongMood? = nil, language: WholeSongLanguage = .english,
                 lyrics: Bool = true, guide: Bool = true, variation: Int = 0, lockedMelody: WholeSongLockedMelody? = nil, sungIdea: SungIdea? = nil) {
         self.text = text; self.genre = genre; self.mood = mood; self.language = language; self.lyrics = lyrics; self.guide = guide

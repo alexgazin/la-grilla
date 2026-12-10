@@ -39,19 +39,19 @@ import Foundation
         mutating func run(_ x: Double) -> Double { let y = b0 * x + z1; z1 = b1 * x - a1 * y + z2; z2 = b2 * x - a2 * y; return y }
     }
 
-    /// Integrated loudness of one track (8 bars) through the phone filter, LUFS.
-    static func phoneLoudness(_ project: Project, track: Int) async throws -> Double {
-        try await loudness(project, track: track).phone
+    /// Integrated loudness of one track (8 bars from tick `from`) through the phone filter, LUFS.
+    static func phoneLoudness(_ project: Project, track: Int, from: Int = 0) async throws -> Double {
+        try await loudness(project, track: track, from: from).phone
     }
 
-    /// Integrated loudness of one track (8 bars) on full-range speakers and through the phone filter, LUFS.
-    static func loudness(_ project: Project, track: Int) async throws -> (full: Double, phone: Double) {
+    /// Integrated loudness of one track (8 bars from tick `from`) on full-range speakers and through the phone filter, LUFS.
+    static func loudness(_ project: Project, track: Int, from: Int = 0) async throws -> (full: Double, phone: Double) {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("audible-" + UUID().uuidString + ".wav")
         defer { try? FileManager.default.removeItem(at: url) }
         var song = project
         for index in song.tracks.indices where song.tracks[index].role == .drums { song.tracks[index].studioSound = nil }
         let settings = WAVSettings(sampleRate: 48_000, bitDepth: 16, tailSeconds: 0, dither: false)
-        _ = try await OfflineRenderer.render(song, to: url, settings: settings, range: 0..<min(song.length, 8 * barTicks), isolatedTrack: song.tracks[track].id)
+        _ = try await OfflineRenderer.render(song, to: url, settings: settings, range: from..<min(song.length, from + 8 * barTicks), isolatedTrack: song.tracks[track].id)
         let wav = try LoudnessMeter.readWAV(url)
         let filtered = wav.channels.map { channel in
             var first = HighPass(rate: Double(wav.rate)), second = HighPass(rate: Double(wav.rate))
@@ -143,7 +143,9 @@ import Foundation
         // The derived bass was 18–35 LU under the chords through the phone filter.
         var before = result.project
         before.tracks[bass].synth = nil
-        let gained = try await Self.phoneLoudness(result.project, track: bass) - Self.phoneLoudness(before, track: bass)
+        // Measured where the band plays: since build 65 a house form may open with a calm intro.
+        let from = result.project.sections.first { ($0.backing?.resolvedEnergy ?? .normal) != .calm }?.start ?? 0
+        let gained = try await Self.phoneLoudness(result.project, track: bass, from: from) - Self.phoneLoudness(before, track: bass, from: from)
         #expect(gained > 10, "the stand-in reaches the phone speaker: +\(gained) dB")
 
         // A song without a bass track gets one at the bass level.

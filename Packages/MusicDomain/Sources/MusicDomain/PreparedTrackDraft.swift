@@ -83,6 +83,9 @@ public struct PreparedTrackDraft: Sendable {
         if RecordedKits.enabled, RecordedKits.hasDrums(project), case .kit(let id) = RecordedKits.wish(for: brief, prompt: sourcePrompt) {
             RecordedKits.apply(id, to: &project)
         }
+        // 65: the parts lead into each other the style's way (`StyleForms`): a fill into the hook, a
+        // riser out of a house intro.
+        if StyleForms.enabled { StyleForms.addTransitions(&project, words: sourcePrompt + " " + brief.style.title) }
         // 65: the bass and the lead are heard (a stand-in synth where nothing else plays) at the
         // generated-song levels.
         AudibleArrangement.finish(&project)

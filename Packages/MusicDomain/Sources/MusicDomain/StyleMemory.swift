@@ -27,7 +27,12 @@ public struct StyleMemoryProfile: Codable, Equatable, Sendable {
     }
     public var songs: Int = 0
     public var weights: [Category: [String: Double]] = [:]
+    /// 65: the fingerprints of the last songs, newest last (`GenerationFingerprint`). Optional, so
+    /// profiles saved before 65 still read.
+    public var recent: [GenerationFingerprint]?
     public static let decay = 0.9
+    /// 65: how many fingerprints the profile keeps.
+    public static let recentLimit = 6
 
     public init() {}
 
@@ -57,6 +62,27 @@ public struct StyleMemoryProfile: Codable, Equatable, Sendable {
             for (a, b) in zip(chords, chords.dropFirst()) where a != b { moves["\(a)→\(b)", default: 0] += 1 }
         }
         for (move, count) in moves.sorted(by: { $0.value > $1.value }).prefix(6) { add(.progression, move, min(1, Double(count) / 4)) }
+        remember(GenerationFingerprint(project: project))
+    }
+
+    /// 65 · Keeps a song's fingerprint. The same song applied again after an edit (same form,
+    /// progression and groove) replaces its earlier fingerprint instead of pushing older songs out.
+    public mutating func remember(_ fingerprint: GenerationFingerprint) {
+        var list = recent ?? []
+        if let last = list.last, last.form == fingerprint.form, last.progression == fingerprint.progression, last.groove == fingerprint.groove {
+            list[list.count - 1] = fingerprint
+        } else {
+            list.append(fingerprint)
+        }
+        recent = Array(list.suffix(Self.recentLimit))
+    }
+
+    /// 65 · The last songs for a request like `words`: those of the family its words or its genre
+    /// name (a handpan request matches the acoustic beats it got), newest last, at most four.
+    public func recent(similarTo words: String) -> [GenerationFingerprint] {
+        let genre = RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
+        let families = Set([StyleHarmony.family(for: words), genre.map(StyleHarmony.family(for:))].compactMap { $0 }.map(\.rawValue))
+        return Array((recent ?? []).filter { families.isEmpty ? $0.family.isEmpty : families.contains($0.family) }.suffix(4))
     }
 
     /// Learns the style words of a request ("handpan", "лофи"…).
@@ -89,13 +115,17 @@ public struct StyleMemoryProfile: Codable, Equatable, Sendable {
     /// the app wrote taught their own i–VI–III–VII back to it); the request decides the harmony.
     /// They stay on the "Your style" screen.
     public static let harmonyCategories: Set<Category> = [.progression, .key]
+    /// 65 · The forms learned from earlier songs stay out of the request line too: they were the
+    /// app's own forms, and sent back they asked for the same form again. The next song is asked to
+    /// differ from the last ones instead (`StyleForms.avoidLine`).
+    public static let repeatCategories: Set<Category> = [.form]
 
     /// One short line for requests (≤500 characters), or nil when there's too little to say:
-    /// tempo, beats, textures, basses, forms, transitions, feel and words, never chords or keys.
+    /// tempo, beats, textures, basses, transitions, feel and words, never chords, keys or forms.
     public var summary: String? {
         guard songs >= 2 else { return nil }
         var parts: [String] = []
-        for category in Category.allCases where !Self.harmonyCategories.contains(category) {
+        for category in Category.allCases where !Self.harmonyCategories.contains(category) && !Self.repeatCategories.contains(category) {
             // A chord name the musician typed in a request is harmony too.
             let top = (weights[category] ?? [:]).filter { category != .word || (try? Chord.parse($0.key)) == nil }
                 .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(3).map(\.key)

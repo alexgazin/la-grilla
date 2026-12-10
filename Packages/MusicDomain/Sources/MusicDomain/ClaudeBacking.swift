@@ -29,6 +29,9 @@ public struct BackingBrief: Equatable, Sendable {
     /// 65: a new form may get the style's lead or counter-line on a new melody track (`StyleBand`);
     /// false where the caller writes the melody and its instrument (the whole song's guide).
     public var addsLead = true
+    /// 65: the last songs for a similar request (`StyleMemoryProfile.recent(similarTo:)`); a new
+    /// form differs from them (`StyleForms`).
+    public var recent: [GenerationFingerprint] = []
     public init(style: String = "", mood: String = "", keepKeyAndTempo: Bool = true, form: Form = .keep, lockedSections: Set<UUID> = [], variation: Int = 0, styleSummary: String? = nil) {
         self.style = style; self.mood = mood; self.keepKeyAndTempo = keepKeyAndTempo; self.form = form; self.lockedSections = lockedSections; self.variation = variation; self.styleSummary = styleSummary
     }
@@ -400,6 +403,8 @@ public enum ClaudeBacking {
         for note in InstrumentRequest.standInNotes(in: brief.style + " " + brief.mood, project: result) where !repairs.contains(note) {
             repairs.append(note)
         }
+        // 65: a new form's resting layers and a transition at every new boundary (`StyleForms`).
+        if StyleForms.enabled { StyleForms.dress(&result, brief: brief, before: project, changed: changes.map(\.sectionID)) }
         result.removeUnusedPatterns()
         try result.validate()
         return Result(project: result, changes: changes, repairs: repairs, instruments: instruments)

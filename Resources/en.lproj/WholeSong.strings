@@ -165,3 +165,4 @@
 
 /* 63 · A requested bansuri is played by the concert flute */
 "No bansuri in the library — the concert flute plays" = "No bansuri in the library — the concert flute plays";
+"A %@ song by rules on this iPhone, form: %@." = "A %@ song by rules on this iPhone, form: %@.";

@@ -88,6 +88,9 @@ public enum Compiler {
         // a song without players compiles exactly as before.
         if project.sections.contains(where: { $0.backing?.players != nil }) { result = SessionPlayers.apply(result, project: project) }
         if shaped { result = BackingRender.shapeDrums(result, project: project) }
+        // 65: tracks that rest in a part (a build's layers enter one by one), before the transitions,
+        // so a bass pickup can lead into the part where the bass comes in.
+        if project.sections.contains(where: { !($0.backing?.restingTracks ?? []).isEmpty }) { result = StyleForms.applyRests(result, project: project) }
         // 57: fills, stops and crashes at the ends of parts.
         if project.sections.contains(where: { $0.transition != nil }) { result = TransitionRender.apply(result, project: project) }
         // I22: a section in another key moves its pitched notes (drums keep their pads).
