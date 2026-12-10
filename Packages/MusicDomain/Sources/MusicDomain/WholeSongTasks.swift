@@ -412,7 +412,8 @@ public enum WholeSongPipeline {
             return try answer(LyricsDraftTask.self, input: .init(brief: brief, draft: draft, language: language), mode: mode)
         case .sound:
             guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
-            return (WholeSongRules.sound(draft, defaults: defaults), nil)
+            let style = [brief.genre.map(\.title), brief.description].compactMap { $0 }.joined(separator: " ")
+            return (WholeSongRules.sound(draft, defaults: defaults, words: style), nil)
         case .guide:
             guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
             return (try WholeSongRules.guide(draft, brief: brief), nil)

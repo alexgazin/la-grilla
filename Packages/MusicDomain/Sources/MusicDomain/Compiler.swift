@@ -34,8 +34,12 @@ public enum Compiler {
         // 56: sections with a texture, bass style or calm/dense version render through BackingRender.
         // 58: so does a song or part with a feel or a strum hand (strum, voicings, bass articulation).
         let feelOn = project.feel != nil || project.sections.contains { $0.backing?.feel != nil || $0.backing?.strumHand != nil }
-        let shaped = project.sections.contains { !($0.backing?.isClassic ?? true) } || feelOn
+        // 65: parts with a voicing (`SectionBacking.voicing`, a generated song's texture) do too.
+        let styles = Set(project.sections.compactMap { $0.backing?.voicing })
+        let shaped = project.sections.contains { !($0.backing?.isClassic ?? true) } || feelOn || !styles.isEmpty
         let bassIndex = project.tracks.firstIndex(where: {$0.role == .bass})
+        // 65 · R: a bass line on a melody track (the track builder's) also keeps the voicings' bottom clear.
+        let hasBass = styles.isEmpty ? bassIndex != nil : InstrumentTargets.track(for: .bass, in: project) != nil
         let bassFeel = feelOn ? bassIndex.map { BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: project.tracks[$0].id), bass808: BackingFeel.is808(project.tracks[$0])) } : nil
         for (index, track) in project.tracks.enumerated() where track.role != .bass {
             let chordFeel = feelOn && track.role == .harmony ? BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: track.id), hasBass: bassIndex != nil) : nil
@@ -44,6 +48,15 @@ public enum Compiler {
                 let ordered = track.role == .harmony && shaped ? pattern.chords.sorted { $0.tick < $1.tick } : pattern.chords
                 // 58 · Р3: one voicing per chord of the pattern, the same on every pass of the loop.
                 let voiced = chordFeel == nil ? [] : VoiceLeading.voicings(ordered.map(\.chord))
+                // 65 · R: each chord in every voicing the parts ask for, voice-led across the pattern in
+                // the register of the chord track's instrument (one voicing per chord on every pass).
+                var styled: [ChordVoicing: [[Int]?]] = [:]
+                let entry = styles.isEmpty ? nil : InstrumentCatalog.entry(track.studioSound)
+                let reach = entry?.range ?? 0...127
+                if track.role == .harmony, !styles.isEmpty {
+                    let register = VoiceLeading.register(for: entry, hasBass: hasBass)
+                    for style in styles { styled[style] = VoiceLeading.voicings(ordered.map(\.chord), style: style, register: register, scale: project.pitchClasses) }
+                }
                 for cycle in stride(from: -clip.offset, to: clip.length, by: pattern.length) {
                     if track.role == .harmony {
                         for (position, chord) in ordered.enumerated() {
@@ -52,7 +65,9 @@ public enum Compiler {
                             if shaped {
                                 var feel = chordFeel
                                 if voiced.indices.contains(position) { feel?.voicing = voiced[position] }
-                                result += BackingRender.chordNotes(chord.chord, start: clip.start + start, end: clip.start + end, velocity: chord.velocity ?? 88, sections: project.sections, track: index, instrument: project.instrumentPitches, feel: feel)
+                                let chordStyles = styled.compactMapValues { $0.indices.contains(position) ? $0[position] : nil }
+                                result += BackingRender.chordNotes(chord.chord, start: clip.start + start, end: clip.start + end, velocity: chord.velocity ?? 88, sections: project.sections, track: index, instrument: project.instrumentPitches, feel: feel,
+                                                                   styled: chordStyles, hasBass: hasBass, reach: reach)
                                 if let bass = bassIndex {
                                     let next = ordered.count > 1 ? ordered[(position + 1) % ordered.count].chord : nil
                                     result += BackingRender.bassNotes(chord.chord, next: next, start: clip.start + start, end: clip.start + end, project: project, track: bass, feel: bassFeel)

@@ -62,6 +62,9 @@ public enum QuickTrack {
         let assets = Dictionary(uniqueKeysWithValues: kit.map { ($0.pad, $0.asset) })
         song = try BeatMachine.candidate(song, draft: draft, scope: .song, kit: assets, bass: bass,
                                          options: .init(useTempo: true, muteChordBass: bass != nil))
+        // 65 · R: the genre's texture: its voicings, places in the stereo field, room, a bed where
+        // the style has one and the swell into the chorus (`Texture`; off under UI tests).
+        Texture.apply(TextureSpec.preset(for: genre), to: &song)
         try song.validate()
         return Result(project: song, sounds: sounds)
     }

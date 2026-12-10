@@ -352,7 +352,9 @@ struct Build65HarmonyTests {
                 for minor in [true, false] {
                     let base = try ProjectTemplates.make(name: "New", bpm: QuickTrack.tempo(for: genre, seed: seed), root: 2, minor: minor,
                                                          bars: QuickTrack.sectionBars, template: .empty)
-                    let song = try QuickTrack.make(from: base, genre: genre, seed: seed).project
+                    // The composer's own chorus: the genre's texture (65 · R) revoices it and doubles the
+                    // lead in the chorus afterwards (`Build65TextureTests`).
+                    let song = try Texture.$bypassed.withValue(true) { try QuickTrack.make(from: base, genre: genre, seed: seed).project }
                     #expect(song.sections.map(\.name) == ["Verse", "Chorus"])
                     let verse = BackingEditor.chordSlots(song, sectionID: song.sections[0].id).map(\.chord)
                     let chorus = BackingEditor.chordSlots(song, sectionID: song.sections[1].id).map(\.chord)

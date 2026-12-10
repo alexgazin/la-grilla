@@ -388,6 +388,10 @@ public enum ClaudeBacking {
             let earlier = Set(project.patterns.map(\.id))
             RecordedKits.fit(&result, patterns: Set(result.patterns.filter { !earlier.contains($0.id) && $0.template != nil }.map(\.id)))
         }
+        // 65 · R: the style's texture on what this backing wrote (`Texture.arrange`): voicings, a bed,
+        // horn voices, chorus octaves, the arc and, for a new form, pans and the room.
+        Texture.arrange(&result, words: words, before: project, written: changes.map(\.sectionID), kept: Set(changes.filter(\.keptChords).map(\.sectionID)),
+                        form: brief.form, addsLead: brief.addsLead)
         // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
         // heard (a stand-in synth where nothing else would play; an upright bass chosen here gets its
         // phone lift); only added tracks take the generated-song levels, the musician's own keep theirs.

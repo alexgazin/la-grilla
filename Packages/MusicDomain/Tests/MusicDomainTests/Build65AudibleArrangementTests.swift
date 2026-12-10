@@ -90,7 +90,8 @@ import Foundation
 
     @Test func builderBassAndLeadReachAPhoneSpeaker() async throws {
         let text = "house track"
-        let project = try PreparedTrackDraft.arrangedProject(brief: TrackBrief().suggesting(text), name: "Audible", sourcePrompt: text)
+        // The voices alone: the texture's chorus octave (65 · R) would lift the built-in lead too.
+        let project = try Texture.$bypassed.withValue(true) { try PreparedTrackDraft.arrangedProject(brief: TrackBrief().suggesting(text), name: "Audible", sourcePrompt: text) }
         let parts = Self.parts(project)
         let chords = try #require(parts.firstIndex(of: .chords)), bass = try #require(parts.firstIndex(of: .bass)), lead = try #require(parts.firstIndex(of: .lead))
         var before = project
