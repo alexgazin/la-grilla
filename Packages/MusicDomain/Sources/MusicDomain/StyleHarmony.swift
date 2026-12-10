@@ -178,15 +178,17 @@ public enum StyleHarmony {
     }
 
     /// The four-bar progression the local sketcher plays for a style (one chord per bar, as degrees
-    /// and qualities above the key root), picked by `pick`.
-    static func sketchBars(_ style: SketchStyle, minor: Bool, pick: Int) -> [(Int, Quality)] {
+    /// and qualities above the key root), picked by `pick`; `part: .chorus` gives the same
+    /// harmony's chorus (a quick track's second section).
+    static func sketchBars(_ style: SketchStyle, minor: Bool, pick: Int, part: PartKind = .verse) -> [(Int, Quality)] {
         let (pool, shift) = sketchPool(style, minor: minor)
         guard !pool.isEmpty else { return [(0, minor ? .minor : .major)] }
         let entry = pool[((pick % pool.count) + pool.count) % pool.count]
+        let tokens = switch part { case .chorus: entry.chorus; case .bridge: entry.bridge; case .prechorus: entry.lift; default: entry.verse }
         // The chord sounding on each downbeat.
         var bars: [(Int, Quality)] = []
         var beat = 0
-        for token in entry.verse {
+        for token in tokens {
             let end = beat + token.beats
             while bars.count * 4 < end { bars.append(((token.degree + shift) % 12, token.quality)) }
             beat = end
