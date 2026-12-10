@@ -820,7 +820,8 @@ private struct SynthEditorView: View {
             .navigationTitle(track?.displayName ?? "")
             .navigationBarTitleDisplayMode(.inline)
             // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the sound back as the sheet found it, Done keeps it.
-            .toolbar { SheetEditButtons(session: session, opened: opened, prefix: "synth", close: { if let panelClose { panelClose() } else { dismiss() } }) }
+            // 66: as a sheet, Cancel and Done; in the iPad inspector column (`panelClose`), the column's own close only.
+            .toolbar { if panelClose == nil { SheetEditButtons(session: session, opened: opened, prefix: "synth", close: { dismiss() }) } }
             .rememberingOpenedSong(session, in: $opened)
         }
         .onAppear { if let synth = track?.synth { patch = synth } }

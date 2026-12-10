@@ -96,6 +96,10 @@ private struct LuzPanelFlag<Panel: View>: ViewModifier {
 
 /// The inspector column: matte, a hairline on its leading edge, a close button at the top (`ipad.inspector.close`),
 /// the panel's own navigation below. The container is `ipad.inspector` (design §4.10).
+/// 66 (HIG Sheets and Inspectors, build 66's sheet buttons): the column is not modal, so it has one close, this one,
+/// with the system close role; the panels inside leave out their sheet's Close, Cancel and Done here (they read
+/// `luzPanelClose`). Their edits apply as they are made, and Undo takes them back: a Cancel that put the song back
+/// to how the panel found it would also take back what was done on the canvas meanwhile.
 private struct TabletInspector<Panel: View>: View {
     let width: Double
     let close: () -> Void
@@ -105,7 +109,7 @@ private struct TabletInspector<Panel: View>: View {
         VStack(spacing: 0) {
             HStack {
                 Spacer(minLength: 0)
-                Button { close() } label: {
+                Button(role: .close) { close() } label: {
                     Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(Color.muted).frame(width: 44, height: 44)
                         .contentShape(.hoverEffect, Circle())
                 }
@@ -127,8 +131,9 @@ private struct TabletInspector<Panel: View>: View {
     }
 }
 
-/// The inspector column has no presentation for `dismiss` to end, so a panel's Done and Cancel call this when it is
-/// set (`TabletInspector`) and `dismiss` otherwise (a sheet, and every iPhone).
+/// The inspector column has no presentation for `dismiss` to end, so a panel closes through this when it is set
+/// (`TabletInspector`) and with `dismiss` otherwise (a sheet, and every iPhone). 66: set means "in the column", where
+/// a panel shows none of its sheet's Close, Cancel or Done (the column's own close is the one close).
 private struct LuzPanelCloseKey: EnvironmentKey {
     static var defaultValue: (() -> Void)? { nil }
 }

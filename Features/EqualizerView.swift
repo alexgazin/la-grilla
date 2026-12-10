@@ -61,7 +61,8 @@ struct EqualizerView: View {
             .background(Color.ink)
             .navigationTitle("Parametric EQ").navigationBarTitleDisplayMode(.inline)
             // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the EQ back as the sheet found it, Done keeps it.
-            .toolbar { SheetEditButtons(session: session, opened: opened, prefix: "eq", close: { close() }) }
+            // 66: as a sheet, Cancel and Done; in the iPad inspector column (`panelClose`), the column's own close only.
+            .toolbar { if panelClose == nil { SheetEditButtons(session: session, opened: opened, prefix: "eq", close: { close() }) } }
             .rememberingOpenedSong(session, in: $opened)
         }
         .tint(.mint)

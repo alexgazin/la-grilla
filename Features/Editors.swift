@@ -75,7 +75,7 @@ struct ChordEditor: View {
                 VStack(spacing:6){SpeechStatus(session:session,entry:.chord,showsPrivacy:false).padding(.horizontal,22)
                 HStack(spacing:12){SpeechTalkButton(session:session,entry:.chord){heard in if let symbol=session.speech.chordHeard(heard,current:text){text=symbol;parse();audition()}}.luzFloatingAction().buttonBorderShape(.circle);chordActions}.padding(.horizontal,22).padding(.vertical,8)}
             }
-            .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){close()}}
+            .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{if panelClose==nil{ToolbarItem(placement:.cancellationAction){Button("Cancel"){close()}}} // 66: the column has its own close
                 if storedChord{ToolbarItem(placement:.primaryAction){moreMenu}}}}
         .onAppear{chord=selection.chord;text=chord.symbol;duration=selection.duration;family=chord.quality.family;formulaText=chord.effectiveIntervals.map(String.init).joined(separator:", ")}
     }
