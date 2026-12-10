@@ -252,3 +252,85 @@ final class Build65GridUITests: XCTestCase {
         stop(app)
     }
 }
+
+/// 65 · A, on the Claude screen: a swipe up that started on the Claude | Commands picker never scrolled the page
+/// (the segments' slide held every drag; the recording showed only the pressed segment). Up or down is the scroll
+/// view's now; sideways still slides the puck, and a tap still chooses.
+final class Build65SegmentsUITests: XCTestCase {
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+
+    @MainActor func testASwipeUpOnAPickerScrollsTheSheetAndASlideStillChooses() throws {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--project-store-id", UUID().uuidString,
+                               "--appearance", "dark", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
+
+        // An empty song and the local sketch, so the review runs on well below the mode picker.
+        app.buttons["Projects"].tap()
+        XCTAssertTrue(app.buttons["project.new"].waitForExistence(timeout: 5)); app.buttons["project.new"].tap()
+        XCTAssertTrue(app.buttons["project.template.empty"].waitForExistence(timeout: 5)); app.buttons["project.create"].tap()
+        XCTAssertTrue(app.staticTexts["grid.empty-state"].waitForExistence(timeout: 5))
+        app.buttons["assistant.open"].tap()
+        XCTAssertTrue(app.buttons["assistant.examples"].waitForExistence(timeout: 5)); app.buttons["assistant.examples"].tap()
+        let example = app.buttons["assistant.example.sketch"]
+        XCTAssertTrue(example.waitForExistence(timeout: 5)); example.tap()
+        let scroll = app.scrollViews["assistant.review-scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 5))
+        let generate = app.buttons["assistant.generate"]
+        XCTAssertTrue(app.reach(generate, in: app.sheetBand(), x: 6, attempts: 22), "Generate in reach"); generate.tap()
+        XCTAssertTrue(app.staticTexts["assistant.sketch.parts"].waitForExistence(timeout: 8))
+
+        let commands = scroll.buttons.matching(NSPredicate(format: "label == %@", "Commands")).firstMatch
+        XCTAssertTrue(commands.waitForExistence(timeout: 5), "Claude's mode picker")
+        func claude() throws -> XCUIElement {
+            let row = commands.frame.midY
+            let segments = scroll.buttons.matching(NSPredicate(format: "label == %@", "Claude")).allElementsBoundByIndex
+            return try XCTUnwrap(segments.first { abs($0.frame.midY - row) < 6 }, "The Claude segment beside Commands")
+        }
+
+        // The picker low in the clear band (the drags run in the margin), with the review under it still to come.
+        // Never back up to the top: a pull down there would take the sheet away.
+        let band = app.sheetBand()
+        let low = (band.lowerBound + (band.upperBound - band.lowerBound) / 2)...band.upperBound
+        if !app.reach(commands, in: low, x: 6, attempts: 22) { XCTAssertTrue(app.reach(commands, in: band, x: 6, attempts: 22), "The mode picker in reach") }
+        XCTAssertTrue(try claude().isSelected); XCTAssertFalse(commands.isSelected)
+
+        // A swipe up that starts on the Commands segment: the page moves with it, and nothing is chosen.
+        let before = commands.frame.midY
+        let distance = min(260, before - band.lowerBound - 40)
+        XCTAssertGreaterThan(distance, 120, "Room for the swipe above the picker at \(before) in \(band)")
+        let start = commands.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -distance)), withVelocity: .fast, thenHoldForDuration: 0.3)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        let after = commands.frame.midY
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "65-segments-swipe-up"; shot.lifetime = .keepAlways; add(shot)
+        XCTAssertGreaterThan(before - after, 40, "A swipe up of \(Int(distance)) pt from the picker scrolls the page (picker \(before) → \(after))")
+        XCTAssertTrue(try claude().isSelected, "A swipe up chooses nothing"); XCTAssertFalse(commands.isSelected)
+
+        // Sideways from Claude to Commands: the slide still chooses (its release does not tap Claude back).
+        XCTAssertTrue(app.isClear(commands, in: band), "The picker still in the clear band after the swipe")
+        let from = try claude().coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        from.press(forDuration: 0.05, thenDragTo: commands.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        XCTAssertTrue(selected(commands, true), "A slide along the picker chooses Commands")
+        XCTAssertFalse(try claude().isSelected)
+
+        // And a tap still chooses (after the 0.35 s in which a slide's release is no tap). Commands has no review
+        // under the picker, so the page may have closed up around it.
+        RunLoop.current.run(until: Date().addingTimeInterval(0.6))
+        XCTAssertTrue(app.reach(commands, in: app.sheetBand(), x: 6, attempts: 12), "The mode picker in reach in Commands")
+        try claude().tap()
+        XCTAssertTrue(selected(commands, false), "A tap on Claude chooses it again")
+        XCTAssertTrue(try claude().isSelected)
+    }
+
+    @MainActor private func selected(_ element: XCUIElement, _ value: Bool, timeout: TimeInterval = 5) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        repeat {
+            if element.exists, element.isSelected == value { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        } while Date() < deadline
+        return element.exists && element.isSelected == value
+    }
+}
