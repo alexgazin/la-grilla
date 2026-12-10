@@ -395,8 +395,13 @@ final class SketchGenerationTests:XCTestCase {
     /// at y 946-956 and nothing happened), so the row is dragged into the sheet's clear band first:
     /// slowly, in the left margin, clear of the score, the cards and their sliders. Rows the Form
     /// has not materialized yet are looked for further down.
+    /// 65: Claude's review list (`assistant.review-scroll`) stood still under that 6 pt margin drag (run 48491960015,
+    /// the same frame for 9 s), so `reach` gave up after one drag. When the margin moves nothing, the drag runs on
+    /// the right side instead, where this list scrolled before 64. The element must still reach the clear band.
     @MainActor private func revealInList(_ element: XCUIElement, app: XCUIApplication) {
-        XCTAssertTrue(app.reach(element, in: app.sheetBand(), x: 6, attempts: 22), "Could not reach \(element.debugDescription)")
+        if app.reach(element, in: app.sheetBand(), x: 6, attempts: 22) { return }
+        let right = app.windows.firstMatch.frame.width * 0.88
+        XCTAssertTrue(app.reach(element, in: app.sheetBand(), x: right, attempts: 22), "Could not reach \(element.debugDescription)")
     }
 
     @MainActor private func launch(language: String = "en", appearance: String = "dark")->XCUIApplication {
