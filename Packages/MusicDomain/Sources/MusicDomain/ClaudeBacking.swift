@@ -302,6 +302,8 @@ public enum ClaudeBacking {
         // 64: the drums' kit as asked (the plan's, the request's words, the style's or genre's kit);
         // nil leaves it to each beat.
         let kitWish = RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)
+        // 65: the parts' drums are grooves of the library in the words' feel (`GrooveBacking`).
+        var grooves = GrooveBacking(plan: plan, brief: brief, words: words, lineup: lineup, project: project)
         // 65: "no drums" / «без ударных» leaves no beat in the parts the plan writes, whatever the
         // answer says: a kept form took the song's beat along under a calm handpan backing. Only a
         // locked drum track keeps its drums. "only piano" leaves them out too.
@@ -345,6 +347,9 @@ public enum ClaudeBacking {
                 // Drums you played or programmed stay; only empty parts and template beats change.
                 if BackingEditor.hasHandMadeDrums(result, sectionID: section.id) {
                     repairs.append(String(format: NSLocalizedString("%@: your own drums were kept.", comment: "AI repair"), section.name))
+                } else if result.tracks[1].locked != true, var groove = grooves {
+                    rhythmTitle = try groove.place(preset, part: part, section: section, in: &result)
+                    grooves = groove
                 } else if result.tracks[1].locked != true {
                     try BackingEditor.placeRhythm(preset, at: .init(sectionID: section.id), in: &result, wish: kitWish)
                     rhythmTitle = preset.title
@@ -374,6 +379,7 @@ public enum ClaudeBacking {
         // 59: the instruments the plan picked (ids only), checked against the catalog; 65: with the
         // style's band on the tracks it left alone, and the band's built-in synths.
         var wanted = lineup.instruments
+        grooves?.instruments(&wanted)
         if noDrums { wanted.drums = nil }
         let instruments = applyInstruments(wanted, to: &result, repairs: &repairs)
         StyleBand.applySynths(lineup.synths, to: &result)
@@ -388,6 +394,7 @@ public enum ClaudeBacking {
             let earlier = Set(project.patterns.map(\.id))
             RecordedKits.fit(&result, patterns: Set(result.patterns.filter { !earlier.contains($0.id) && $0.template != nil }.map(\.id)))
         }
+        grooves?.finish(&result)
         // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
         // heard (a stand-in synth where nothing else would play; an upright bass chosen here gets its
         // phone lift); only added tracks take the generated-song levels, the musician's own keep theirs.

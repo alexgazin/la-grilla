@@ -301,7 +301,7 @@ public enum WholeSongBuilder {
                                   sections: parts.map(backingPart), explanation: plan.explanation, instruments: instruments)
         let style = [brief.genre.map(\.title), brief.description].compactMap { $0 }.joined(separator: " ")
         // 65: the band of the style plays the chords and bass; the guide is the song's melody.
-        var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free)
+        var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free, variation: brief.variation)
         backingBrief.addsLead = false
         let candidate = try ClaudeBacking.candidate(backing, brief: backingBrief, project: base)
         repairs += candidate.repairs

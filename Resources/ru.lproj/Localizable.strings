@@ -2023,6 +2023,16 @@
 "8-bit Adventure" = "8‑битное приключение";
 "Brush Swing" = "Свинг щётками";
 "Bossa Groove" = "Босса‑грув";
+/* 65 · Groove library: the feel of a generated part's beat */
+"Straight eighths" = "Ровные восьмые";
+"Straight sixteenths" = "Ровные шестнадцатые";
+"Shuffle" = "Шаффл";
+"Broken beat" = "Ломаный бит";
+"Half-time" = "Халф-тайм";
+"Afro groove" = "Афро-грув";
+"Latin groove" = "Латиноамериканский грув";
+"Brush ballad" = "Баллада щётками";
+"Minimal beat" = "Минималистичный бит";
 "Desert Groove" = "Грув пустыни";
 "Knocking kick, crunchy snare and dusty hats." = "Стучащая бочка, хрустящий малый и пыльные хэты.";
 "Soft muffled drums with a warm worn tone." = "Мягкие приглушённые барабаны с тёплым потёртым звуком.";

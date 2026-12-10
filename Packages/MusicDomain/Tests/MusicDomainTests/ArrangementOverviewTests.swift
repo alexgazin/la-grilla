@@ -8,7 +8,17 @@ struct ArrangementOverviewTests {
         let summary = try ArrangementOverview.make(brief: brief)
         #expect(summary.sections.map(\.startBar) == [0,8,24])
         #expect(summary.bars == 32 && summary.sections[2].startBar + summary.sections[2].bars == summary.bars)
-        #expect(summary.sections[0].lanes == summary.sections[2].lanes)
+        // 65: generated songs get transitions (`GrooveLibrary.ensureTransitions`): the first A
+        // plays a fill into B and B crashes into the returning A, so the repeat differs only at its
+        // edges; without the transitions it is the same score.
+        #expect(summary.sections[0].lanes.indices.allSatisfy { lane in
+            summary.sections[0].lanes[lane].bins[3..<21] == summary.sections[2].lanes[lane].bins[3..<21]
+        })
+        var plain = try PreparedTrackDraft.arrangedProject(brief: brief, name: "Preview")
+        #expect(plain.sections.contains { $0.transition != nil })
+        for index in plain.sections.indices { plain.sections[index].transition = nil }
+        let score = try ArrangementOverview.summarize(plain)
+        #expect(score.sections[0].lanes == score.sections[2].lanes)
         #expect(summary.sections[0].lanes != summary.sections[1].lanes)
         let counts = summary.sections.flatMap(\.lanes).map(\.eventCount).reduce(0,+)
         #expect(counts == Compiler.notes(try brief.makeProject(name: "Check")).count)

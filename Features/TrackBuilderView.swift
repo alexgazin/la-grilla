@@ -59,7 +59,7 @@ struct TrackBuilderView: View {
                         ArrangementScorePreview(brief: brief, session: session,
                                                 playingPart: session.harmonyPreview ? previewPart : nil,
                                                 canPreview: preparation == nil,
-                                                play: { listen(part: $0) })
+                                                play: { listen(part: $0) }, prompt: trimmedIdea)
                             .listRowInsets(EdgeInsets()).listRowBackground(Color.panel)
                         ArrangementTakePicker(selection: takeBinding)
                             .disabled(preparation != nil && preparingScope == nil)

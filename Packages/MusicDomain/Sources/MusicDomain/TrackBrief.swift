@@ -113,7 +113,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             guard (0..<12).contains(root) else { throw SketchError.invalidPlan }
             let recipe = try ArrangementRecipe(brief: self, prompt: sourcePrompt)
             var project = songForm.arrangement == .groove
-                ? try GrooveArrangement.make(form: songForm, brief: self, name: name)
+                ? try GrooveArrangement.make(form: songForm, brief: self, name: name, prompt: sourcePrompt)
                 : try ExpressiveArrangement.make(form: songForm, brief: self, name: name)
             project.arrangementRecipe = recipe
             return project
@@ -128,7 +128,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         try plan.validate()
         let project = try ProjectTemplates.make(name:name,bpm:plan.bpm,root:root,minor:minor,bars:bars,template:.empty)
         let progression = SketchComposer.chordSequence(plan, cycle: chords, register: project.bassOctave)
-        return try GrooveArrangement.make(from: project, chords: progression, brief: self)
+        return try GrooveArrangement.make(from: project, chords: progression, brief: self, prompt: sourcePrompt)
     }
 
     private static let introPattern = #"\b(?:первые|first|intro(?:\s+of)?|интро)\s*[:—-]?\s*(\d+|один|два|две|четыре|восемь|one|two|four|eight)\b(?:[-\s]+(?:bars?\b|такт[а-я]*))?"#
