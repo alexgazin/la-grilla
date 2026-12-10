@@ -96,6 +96,10 @@ public enum SketchComposer {
             }
             if let pattern{var clip=Clip(patternID:pattern.id,start:0,length:length);clip.id=try identities.next();result.tracks[i].clips=[clip]}
         }
+        // 65: the bass and the melody are heard (a stand-in synth where nothing else plays); the
+        // tracks added here take the generated-song levels.
+        AudibleArrangement.voice(&result)
+        AudibleArrangement.balance(&result,tracks:AudibleArrangement.added(result,since:project))
         // 64: the style's recorded kit (the lo-fi kit for hip-hop, brushes for jazz) on a drum track
         // without a sound of its own; house keeps its machine.
         if RecordedKits.enabled{RecordedKits.apply(RecordedKits.kit(for:plan.style),to:&result)}

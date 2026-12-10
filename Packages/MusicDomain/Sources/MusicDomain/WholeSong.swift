@@ -560,6 +560,9 @@ public enum WholeSongRules {
         project.setStudioMix(StudioMix.preset(for: draft.genre ?? project.studioGenre))
         if defaults.instruments, let genre = draft.genre { defaults.applyGenreInstruments(genre, to: &project) }
         if defaults.studioMix { defaults.applyStudioSounds(to: &project) }
+        // 65: a bass or melody still without a sound gets a stand-in synth, and the parts take the
+        // generated-song levels (the guide sets its own just after).
+        AudibleArrangement.finish(&project)
         // 64: an electronic beat with no recorded kit plays its synthesized machine (808, 909…),
         // staged with the song, never the built-in kit.
         if RecordedKits.enabled, let pads = try? RecordedKits.addMachine(to: &project, fallback: (draft.genre ?? project.studioGenre).flatMap(RecordedKits.machine(for:))) {
@@ -592,6 +595,7 @@ public enum WholeSongRules {
         let made = try synth.asset()
         result.project.tracks[index].instrumentSample = made.asset
         result.project.tracks[index].studioSound = nil
+        result.project.tracks[index].synth = nil
         result.project.tracks[index].gain = -9
         result.project.tracks[index].mute = !brief.guide
         result.sounds = drumSounds(draft) + [WholeSongSound(asset: made.asset, data: made.data)]

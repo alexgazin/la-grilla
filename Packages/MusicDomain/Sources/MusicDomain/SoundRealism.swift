@@ -176,7 +176,8 @@ public struct SoundDefaults: Codable, Equatable, Sendable {
         guard StudioSoundPCM.kernelSupportsLGS2 else { return }
         let picks = InstrumentCatalog.defaults(for: genre)
         func free(_ track: Track) -> Bool {
-            track.instrumentSample == nil && track.synth == nil && track.studioSound == nil && track.locked != true
+            // 65: a stand-in synth (`AudibleArrangement`) is no sound of its own; `setInstrument` clears it.
+            track.instrumentSample == nil && (track.synth == nil || AudibleArrangement.isStandIn(track.synth)) && track.studioSound == nil && track.locked != true
         }
         if let id = picks.chords, let index = project.tracks.firstIndex(where: { $0.role == .harmony && free($0) }) {
             try? project.setInstrument(id, track: index)

@@ -427,7 +427,8 @@ public struct LoopLibrary: Codable, Equatable, Sendable {
                 guard project.tracks[target].locked != true else { throw LoopError.locked }
                 trackIndex = target
                 let track = project.tracks[target]
-                if insertion.useLoopInstrument, track.synth == nil, track.studioSound == nil, track.instrumentSample == nil { applySound(entry, to: &project.tracks[target]) }
+                // 65: a stand-in synth (`AudibleArrangement`) is no sound of the track's own.
+                if insertion.useLoopInstrument, track.synth == nil || AudibleArrangement.isStandIn(track.synth), track.studioSound == nil, track.instrumentSample == nil { applySound(entry, to: &project.tracks[target]) }
             } else {
                 guard project.tracks.count < 8 else { throw LoopError.trackLimit }
                 try project.addMelody(name: insertion.trackName.map { String($0.prefix(60)) })
@@ -471,6 +472,7 @@ public struct LoopLibrary: Codable, Equatable, Sendable {
     static func applySound(_ entry: LoopEntry, to track: inout Track) {
         if let id = entry.instrument, let instrument = InstrumentCatalog.entry(id), !instrument.family.isKit {
             track.studioSound = id
+            track.synth = nil
             return
         }
         let name = switch entry.family { case .bass: "Synth bass"; case .chords: "Warm pad"; default: "Soft lead" }

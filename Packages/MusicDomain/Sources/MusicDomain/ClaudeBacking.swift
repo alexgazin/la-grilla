@@ -388,6 +388,13 @@ public enum ClaudeBacking {
             let earlier = Set(project.patterns.map(\.id))
             RecordedKits.fit(&result, patterns: Set(result.patterns.filter { !earlier.contains($0.id) && $0.template != nil }.map(\.id)))
         }
+        // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
+        // heard (a stand-in synth where nothing else would play); only added tracks take the
+        // generated-song levels, the musician's own keep theirs.
+        let added = AudibleArrangement.added(result, since: project)
+        let basses = result.tracks.filter { $0.role == .bass }.map(\.id)
+        AudibleArrangement.voice(&result, tracks: added.union(basses).union(instruments.map(\.trackID)))
+        AudibleArrangement.balance(&result, tracks: added)
         // 61: an instrument the library plays with a stand-in says so ("No bansuri in the library — …").
         for note in InstrumentRequest.standInNotes(in: brief.style + " " + brief.mood, project: result) where !repairs.contains(note) {
             repairs.append(note)

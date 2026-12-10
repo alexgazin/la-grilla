@@ -41,6 +41,8 @@ public struct PreparedTrackDraft: Sendable {
                 loaded[instrument] = asset
             }
             project.tracks[index].instrumentSample = loaded[instrument]
+            // 65: the arranger's own instrument plays; no stand-in synth stays behind it.
+            project.tracks[index].synth = nil
         }
         try Task.checkCancellation()
         try project.validate()
@@ -81,6 +83,9 @@ public struct PreparedTrackDraft: Sendable {
         if RecordedKits.enabled, RecordedKits.hasDrums(project), case .kit(let id) = RecordedKits.wish(for: brief, prompt: sourcePrompt) {
             RecordedKits.apply(id, to: &project)
         }
+        // 65: the bass and the lead are heard (a stand-in synth where nothing else plays) at the
+        // generated-song levels.
+        AudibleArrangement.finish(&project)
         return project
     }
 }
