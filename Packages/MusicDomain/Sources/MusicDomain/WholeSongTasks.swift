@@ -162,9 +162,11 @@ public enum GuideMelodyTask: ClaudeTask {
         return [.text(lines.joined(separator: "\n"))]
     }
 
-    public static func offlinePlan(_ input: Input) -> GuideMelodyPlan? { WholeSongPrompt.rulesMelody(input.draft, variation: input.brief.variation, fixture: false) }
+    public static func offlinePlan(_ input: Input) -> GuideMelodyPlan? {
+        WholeSongPrompt.rulesMelody(input.draft, variation: input.brief.variation, fixture: false, vocal: input.brief.vocal)
+    }
 
-    public static func fixturePlan(_ input: Input) -> GuideMelodyPlan { WholeSongPrompt.rulesMelody(input.draft, variation: 0, fixture: true) }
+    public static func fixturePlan(_ input: Input) -> GuideMelodyPlan { WholeSongPrompt.rulesMelody(input.draft, variation: 0, fixture: true, vocal: input.brief.vocal) }
 
     public static func result(_ plan: GuideMelodyPlan, input: Input) throws -> ClaudeTaskResult<WholeSongDraft> {
         var draft = try WholeSongMelody.apply(plan, to: input.draft, lockedMelody: input.brief.lockedMelody)
@@ -337,11 +339,25 @@ public enum WholeSongPrompt {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
-    /// Guide melodies by rules: the scale-aware sketcher in the singer's range, the chorus higher.
-    public static func rulesMelody(_ draft: WholeSongDraft, variation: Int, fixture: Bool) -> GuideMelodyPlan {
+    /// Guide melodies by rules: the scale-aware sketcher in the singer's range, the chorus higher. 65: with the
+    /// guide vocal on, the singable topline (`VocalTopline`: phrases with room to breathe, a chorus hook).
+    public static func rulesMelody(_ draft: WholeSongDraft, variation: Int, fixture: Bool, vocal: Bool = false) -> GuideMelodyPlan {
         let project = draft.project
         let range = draft.vocalRange
         var lines: [GuideMelodyPlan.Line] = []
+        if vocal {
+            let targets = Set(draft.melodyTargets)
+            let parts = VocalTopline.parts(roles: draft.roles, sings: draft.sings).filter { targets.contains($0.section) }
+            let written = VocalTopline.write(project, parts: parts, range: VocalTopline.range(project, within: range), seed: UInt64(max(0, variation)) &* 16 &+ 1)
+            for index in draft.melodyTargets {
+                let section = project.sections[index]
+                let bars = (section.start / barTicks)...((section.start + section.length) / barTicks - 1)
+                lines.append(.init(part: index + 1, bars: MelodyWriting.lines(written[index] ?? [], bars: bars)))
+            }
+            let explanation = fixture ? "Fixture: a guide vocal topline."
+                : WholeSongStrings.t("Melodies by rules: chord tones on the strong beats, the chorus higher.")
+            return GuideMelodyPlan(lines: lines, explanation: explanation)
+        }
         for index in draft.melodyTargets {
             let section = project.sections[index]
             let bars = (section.start / barTicks)...((section.start + section.length) / barTicks - 1)

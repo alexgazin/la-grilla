@@ -196,3 +196,9 @@
 "Maximum" = "Максимальная";
 "Best Russian dictation · slower · iPhones with 6 GB" = "Лучшая русская диктовка · медленнее · iPhone с 6 ГБ";
 "Maximum model · %@ on iPhone" = "Максимальная модель · %@ на iPhone";
+
+/* 65 · Черновой вокал (синтез): услышать сгенерированную песню с голосом (свой формантный синтез, честно названный) */
+"Guide vocal (sketch voice)" = "Черновой вокал (синтез)";
+"Guide vocal" = "Черновой вокал";
+"A synthesized guide voice sings a melody on “la” and “loo” over the track: our own synth on the iPhone, not a real singer and not AI. A sketch to hear the song with a voice." = "Синтезированный черновой голос поёт мелодию на «ла» и «лу» поверх трека — свой синтез на iPhone, не настоящий певец и не ИИ. Набросок, чтобы услышать песню с голосом.";
+"A synthesized guide voice sings the melody in front of the band: the lyrics draft when Claude writes one, otherwise “la” and “loo”. Our own synth, not a real singer and not AI." = "Синтезированный черновой голос поёт мелодию перед группой: черновик текста, если его пишет Claude, иначе «ла» и «лу». Свой синтез — не настоящий певец и не ИИ.";

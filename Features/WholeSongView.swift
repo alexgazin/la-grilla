@@ -24,6 +24,8 @@ extension WholeSongStrings {
     var language: WholeSongLanguage = .device(Locale.preferredLanguages.first ?? "en")
     var lyrics = true
     var guide = true
+    /// 65 · "Guide vocal (sketch voice)": the guide singer sings the melody in front of the band. Off by default.
+    var vocal = false
     var engine: WholeSongRun.Engine = .claude
     var name = ""
     /// A sung idea the song keeps exactly (Voice 2.0, A11.6); nil = Claude writes every melody.
@@ -78,7 +80,7 @@ extension WholeSongStrings {
 
     var brief: WholeSongBrief {
         WholeSongBrief(text: text, genre: genre, mood: mood, language: language, lyrics: lyrics && engine == .claude, guide: guide,
-                       variation: variation, lockedMelody: lockedMelody, sungIdea: sungIdea)
+                       variation: variation, lockedMelody: lockedMelody, sungIdea: sungIdea, vocal: vocal)
     }
 
     /// "Your melody": the idea (or none) and the melody the song keeps note for note.
@@ -99,11 +101,18 @@ extension WholeSongStrings {
     /// "The guide voice sings the words" in the preview (design §21.4): on the candidate's guide track, rendered
     /// ahead so Listen can play it; applying the song keeps it.
     func setGuideVoice(_ on: Bool) {
+        let lead: Bool? = run?.brief.vocal == true ? true : nil
         run?.adjust { draft in
             guard let index = draft.guideIndex else { return }
-            draft.project.tracks[index].guideVoice = on ? GuideVoiceSettings(enabled: true) : nil
+            draft.project.tracks[index].guideVoice = on ? GuideVoiceSettings(enabled: true, leadVocal: lead) : nil
         }
-        guard on, let project = run?.draft?.project else { return }
+        guard on else { return }
+        prepareGuideVoice()
+    }
+
+    /// Renders the candidate's guide phrases ahead of Listen (65: right away when the guide vocal is on).
+    private func prepareGuideVoice() {
+        guard let project = run?.draft?.project else { return }
         guideVoicePreparing = true
         Task { @MainActor in
             await GuideVoiceRenderer.shared.prepare(project)
@@ -154,6 +163,7 @@ extension WholeSongStrings {
             }
             if run?.isReady == true {
                 if name.isEmpty { name = run?.draft?.title ?? "" }
+                if run?.brief.vocal == true && guideVoiceOn { prepareGuideVoice() }
                 phase = .ready
                 Luz.Haptics.success()
             }
@@ -435,6 +445,15 @@ private struct WholeSongRequestView: View {
                 }
             }
             .tint(.mint).frame(minHeight: 44).accessibilityIdentifier("song.guide")
+            // 65 · Tester feedback: hear the song with a voice. A synthesized guide voice, said plainly.
+            Toggle(isOn: $model.vocal) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(NSLocalizedString("Guide vocal (sketch voice)", tableName: "Voice", comment: "Whole song: guide vocal switch"))
+                    Text(NSLocalizedString("A synthesized guide voice sings the melody in front of the band: the lyrics draft when Claude writes one, otherwise “la” and “loo”. Our own synth, not a real singer and not AI.", tableName: "Voice", comment: "Whole song: guide vocal note"))
+                        .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .tint(.mint).frame(minHeight: 44).accessibilityIdentifier("song.vocal")
         }
     }
 }

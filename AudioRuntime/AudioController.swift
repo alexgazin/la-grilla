@@ -179,10 +179,11 @@ private enum AudioRender {
         let rendered=tuning.liveBuffers()
         var plan=AudioTrackKernel.plan(p,harmonies:tuning.harmonyPlacements)
         plan.clips=plan.clips.filter{hasTake($0.assetID) || rendered[$0.assetID] != nil}
+        plan=GuideVoiceLive.shared.lane(plan,project:p) // 65 · the guide singer's lanes (this submit never added them)
         if let last=submittedAudio,last.kernel==k,last.plan==plan,last.tune==tuning.revision{return true}
         var takes=kernelTakes
         for (id,buffer) in rendered{takes[id] = .buffer(buffer)}
-        guard AudioTrackKernel.submit(plan,kernel:k,takes:takes) else{return false}
+        guard GuideVoiceLive.shared.submit(plan,kernel:k,takes:takes) else{return false}
         submittedAudio=(k,plan,tuning.revision);return true
     }
     func audioMeter(_ lane:Int)->Float{guard let k=handle?.pointer else{return 0};return lg_audio_meter(k,Int32(lane))}
