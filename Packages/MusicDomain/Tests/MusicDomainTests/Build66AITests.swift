@@ -82,14 +82,38 @@ struct Build66AITests {
         #expect(ClaudeDisclosure.anthropicPrivacy.host == "www.anthropic.com")
     }
 
-    /// The privacy policy says the same as the sheet: 30 days and no training, in both languages.
+    /// The privacy policy says the same as the sheet: 30 days, no training, the two choices and the
+    /// marks, in both languages.
     @Test func thePrivacyPolicyMatchesTheSheet() throws {
         let en = try String(contentsOf: Self.root.appendingPathComponent("docs/privacy/en.md"), encoding: .utf8)
         let ru = try String(contentsOf: Self.root.appendingPathComponent("docs/privacy/ru.md"), encoding: .utf8)
         #expect(en.contains("30 days"))
-        #expect(en.contains("does not train"))
+        #expect(en.contains("not used to train"))
         #expect(ru.contains("30 дней"))
-        #expect(ru.contains("не обучает"))
+        #expect(ru.contains("не используются для обучения"))
+        for (policy, choices) in [(en, ["Send to Claude", "Not now — on this iPhone", "On this iPhone"]),
+                                  (ru, ["Отправить в Claude", "Не сейчас — на этом iPhone", "На этом iPhone"])] {
+            #expect(policy.contains(ClaudeDisclosure.mark))
+            for choice in choices { #expect(policy.contains(choice), "\(choice)") }
+        }
+    }
+
+    /// Guideline 2.2: the shipping words for the built-in connection never read as a test or beta
+    /// build ("Test access is on", "Claude is on for this test" are gone), in both languages.
+    @Test func theBuiltInConnectionIsNotCalledATest() throws {
+        for language in ["en", "ru"] {
+            for table in ["Localizable", "AI"] {
+                let url = Self.root.appendingPathComponent("Resources/\(language).lproj/\(table).strings")
+                let strings = try #require(try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: String])
+                for (key, value) in strings where key.localizedCaseInsensitiveContains("claude") || value.localizedCaseInsensitiveContains("claude") {
+                    for word in ["test access", "for this test", "тестовый доступ", "для теста"] {
+                        #expect(!value.localizedCaseInsensitiveContains(word), "\(language) \(table): \(key)")
+                    }
+                }
+            }
+        }
+        let app = try String(contentsOf: Self.root.appendingPathComponent("Resources/ru.lproj/AI.strings"), encoding: .utf8)
+        #expect(app.contains("\"Claude connected · built-in access\" = \"Claude подключён · встроенный доступ\";"))
     }
 
     // MARK: The AI table

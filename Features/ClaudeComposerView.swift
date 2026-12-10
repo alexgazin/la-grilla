@@ -378,9 +378,10 @@ struct ClaudeSettingsSection: View {
             Label("Claude composes tracks, melodies and backings from your words, with your own Claude key or the La Grilla server.", systemImage: "sparkles")
                 .font(.footnote).foregroundStyle(Color.studioText).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("ai.claude-intro")
-            // 59: the build's tester code or a linked one is in use (the code itself is never shown).
+            // 59: the build's access code or a linked one is in use (the code itself is never shown).
+            // 66 · Guideline 2.2: neutral words, nothing that reads as a test or beta build.
             if testAccess {
-                Label("Test access is on: Claude works without your own key.", systemImage: "checkmark.seal")
+                Label(AIStrings.t(ownAccessCode ? "Claude connected · access code" : "Claude connected · built-in access"), systemImage: "checkmark.seal")
                     .font(.footnote).foregroundStyle(Color.mint).accessibilityIdentifier("ai.test-access")
             }
             Picker("Connection", selection: $settings.route) {
@@ -456,7 +457,10 @@ struct ClaudeSettingsSection: View {
         .onAppear { consented = AIConsent.granted() }
     }
 
-    /// Whether the effective connection is a tester code; a key saved here wins at once.
+    /// An access code of the musician's own (typed, or from an access link), not the build's.
+    private var ownAccessCode: Bool { !settings.accessCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Whether the effective connection is an access code on the built-in server; a key saved here wins at once.
     private var testAccess: Bool {
         let server = ClaudeTransport.defaultServer
         let effective = settings.resolved(hasKey: savedKey != nil, builtInCode: ClaudeTransport.builtInCode, builtInServer: server)

@@ -83,3 +83,7 @@
 "drums" = "drums";
 "bass" = "bass";
 "melody" = "melody";
+
+/* Settings › Claude and the access link: neutral words for the built-in connection (Guideline 2.2). */
+"Claude connected · built-in access" = "Claude connected · built-in access";
+"Claude connected · access code" = "Claude connected · access code";

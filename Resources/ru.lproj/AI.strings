@@ -83,3 +83,7 @@
 "drums" = "ударные";
 "bass" = "бас";
 "melody" = "мелодия";
+
+/* Настройки › Claude и ссылка доступа: нейтральные слова для встроенного подключения (правило 2.2). */
+"Claude connected · built-in access" = "Claude подключён · встроенный доступ";
+"Claude connected · access code" = "Claude подключён · код доступа";
