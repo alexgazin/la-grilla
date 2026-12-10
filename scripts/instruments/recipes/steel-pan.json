@@ -1,0 +1,63 @@
+{
+ "id": "steel-pan",
+ "kind": "melodic",
+ "family": "world",
+ "tier": "standard",
+ "names": {
+  "en": "Steel pan",
+  "ru": "Стил-пэн"
+ },
+ "tags": {
+  "en": [
+   "steel pan",
+   "steel drum",
+   "steelpan",
+   "caribbean",
+   "calypso"
+  ],
+  "ru": [
+   "стил-пэн",
+   "стальной барабан",
+   "карибы",
+   "калипсо"
+  ]
+ },
+ "genres": [
+  "world",
+  "afro",
+  "reggaeton",
+  "pop"
+ ],
+ "gmProgram": 114,
+ "range": [
+  54,
+  86
+ ],
+ "comfortable": [
+  60,
+  83
+ ],
+ "roles": [
+  "melody",
+  "harmony"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.3
+ },
+ "fallback": "marimba",
+ "pack": "P24",
+ "parse": {
+  "type": "sfz",
+  "collection": "jsteeldrum",
+  "program": "jSteelDrum-noxfade.sfz"
+ },
+ "full": {
+  "maxSeconds": 8.0
+ },
+ "packOnly": true,
+ "notes": "jSteelDrum v2 (Jeff Learman, Unlicense): a hand-made Trinidad steel drum, C4-B5, 5 velocity layers, 2-4 takes per note and layer, mid-side stereo decoded to L/R by the author (44.1 kHz/16). The no-crossfade program gives distinct layers. Replaces the synthesized steel pan (the steel-pan synonym played the marimba)."
+}

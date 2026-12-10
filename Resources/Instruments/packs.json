@@ -1535,11 +1535,157 @@
    "credits": [
     "Rhodes samples from jRhodes3d by Jeff Learman, https://github.com/sfzinstruments/jlearman.jRhodes3d (CC BY 4.0)"
    ]
+  },
+  {
+   "id": "salamander-grand-full",
+   "code": "P21",
+   "version": 1,
+   "title": {
+    "en": "Salamander grand (lossless)",
+    "ru": "Рояль Salamander (без потерь)"
+   },
+   "file": "salamander-grand-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/salamander-grand-full-v1.tar",
+   "bytes": 149248000,
+   "sha256": "d79d8e38b4e2388951a01e450fc59e1eddf18a2bfabc31abc583071771ac3405",
+   "manifestSha256": "eb3a906c5c03ce083f0fb1c6ee0c1568f3831142a3000ff54446437b9a1d5fc8",
+   "installBytes": 1104490812,
+   "minAppBuild": 65,
+   "instruments": [
+    {
+     "id": "grand-salamander",
+     "layers": 16,
+     "roundRobin": 1,
+     "zones": 549,
+     "releaseZones": 69,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 1104490812
+    }
+   ],
+   "licences": [
+    "CC-BY-3.0"
+   ],
+   "credits": [
+    "Grand piano: Accurate-Salamander Grand Piano by Chisato Yamauchi, based on Salamander Grand Piano by Alexander Holm — https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/ — CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Samples were edited and converted."
+   ]
+  },
+  {
+   "id": "black-and-blue-basses-full",
+   "code": "P22",
+   "version": 1,
+   "title": {
+    "en": "Five-string basses (lossless)",
+    "ru": "Пятиструнные басы (без потерь)"
+   },
+   "file": "black-and-blue-basses-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/black-and-blue-basses-full-v1.tar",
+   "bytes": 74362880,
+   "sha256": "0f4efbcf97e1041c0e3f2a198f2892bc0e956b48f7e351d8fcda8803d32efaf3",
+   "manifestSha256": "2eace521e6f094c61b033f041bfae8cad0fcbfd83736d19152793ce477eb4e3b",
+   "installBytes": 524040860,
+   "minAppBuild": 65,
+   "instruments": [
+    {
+     "id": "bass-fivestring",
+     "layers": 4,
+     "roundRobin": 4,
+     "zones": 840,
+     "releaseZones": 168,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 307433718
+    },
+    {
+     "id": "bass-pick",
+     "layers": 2,
+     "roundRobin": 8,
+     "zones": 492,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 216607142
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Black And Blue Basses by Karoryfer Samples, CC0 1.0"
+   ]
+  },
+  {
+   "id": "clean-amp-guitar-full",
+   "code": "P23",
+   "version": 1,
+   "title": {
+    "en": "Clean amp guitar (lossless)",
+    "ru": "Чистая гитара (без потерь)"
+   },
+   "file": "clean-amp-guitar-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/clean-amp-guitar-full-v1.tar",
+   "bytes": 31272960,
+   "sha256": "440242cf6949336d7ef083e6af49c67a22f798e8120b3e146af2864d1271f7df",
+   "manifestSha256": "55b8aa6cdeb87f6defae45943324dcda74ee9b62bcd419104fc973bf414438bc",
+   "installBytes": 219728396,
+   "minAppBuild": 65,
+   "instruments": [
+    {
+     "id": "electric-clean-amp",
+     "layers": 2,
+     "roundRobin": 4,
+     "zones": 120,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 219728396
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "FreePats FSBS Electric Guitar Clean, CC0 1.0"
+   ]
+  },
+  {
+   "id": "steel-pan-full",
+   "code": "P24",
+   "version": 1,
+   "title": {
+    "en": "Steel pan (lossless)",
+    "ru": "Стил-пэн (без потерь)"
+   },
+   "file": "steel-pan-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/steel-pan-full-v1.tar",
+   "bytes": 22640640,
+   "sha256": "a49c9d2ce931a6f08b0619532137296cdd7e663aab3b42d0e798017d959bb4fc",
+   "manifestSha256": "c17fb95ae5b4d2787e884f6a51980d070e7324958c05730515eba8a2f96ca9d2",
+   "installBytes": 121685144,
+   "minAppBuild": 65,
+   "instruments": [
+    {
+     "id": "steel-pan",
+     "layers": 5,
+     "roundRobin": 6,
+     "zones": 402,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 44100,
+     "installBytes": 121685144
+    }
+   ],
+   "licences": [
+    "Unlicense"
+   ],
+   "credits": [
+    "jSteelDrum by Jeff Learman, Unlicense (public domain)"
+   ]
   }
  ],
  "totals": {
-  "packs": 20,
-  "bytes": 1109186560,
-  "installBytes": 6289547012
+  "packs": 24,
+  "bytes": 1386711040,
+  "installBytes": 8259492224
  }
 }

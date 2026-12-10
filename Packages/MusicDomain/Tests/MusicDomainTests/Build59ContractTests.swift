@@ -68,7 +68,8 @@ struct Build59ContractTests {
         #expect(piano.core?.format == "LGS2" && piano.core?.folder == "FactoryInstruments" && piano.titleKey == "instrument.piano-v2")
         #expect(InstrumentCatalog.entry(nil) == nil && InstrumentCatalog.entry("nylon-v3") == nil)
         #expect(Set(InstrumentCatalog.all.map(\.id)).count == InstrumentCatalog.all.count)
-        #expect(InstrumentCatalog.all.allSatisfy { StudioSoundID.isValid($0.id) && ["CC0-1.0", "CC-BY-4.0"].contains($0.source.license) })
+        // 65: the owner also allows CC BY 3.0 (Accurate-Salamander, credited) and the Unlicense (jSteelDrum, counted as CC0).
+        #expect(InstrumentCatalog.all.allSatisfy { StudioSoundID.isValid($0.id) && ["CC0-1.0", "CC-BY-4.0", "CC-BY-3.0", "Unlicense"].contains($0.source.license) })
         #expect(InstrumentCatalog.search("рояль").map(\.id).first == "piano-v2")
         #expect(InstrumentFamily.drumKit.artwork == "family-drum-kit" && InstrumentFamily.brass.titleKey == "family.brass")
         // The 58 manifest still agrees with the catalog's copy of its file facts.

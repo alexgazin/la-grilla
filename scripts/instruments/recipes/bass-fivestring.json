@@ -1,0 +1,85 @@
+{
+ "id": "bass-fivestring",
+ "kind": "melodic",
+ "family": "bass",
+ "tier": "standard",
+ "names": {
+  "en": "5-string finger bass",
+  "ru": "5-струнный бас (пальцы)"
+ },
+ "tags": {
+  "en": [
+   "bass",
+   "electric bass",
+   "finger",
+   "five-string",
+   "low b",
+   "semi-acoustic"
+  ],
+  "ru": [
+   "бас",
+   "бас-гитара",
+   "пальцами",
+   "пятиструнный",
+   "полуакустический"
+  ]
+ },
+ "genres": [
+  "pop",
+  "rnb",
+  "funk",
+  "jazz",
+  "rock"
+ ],
+ "gmProgram": 33,
+ "range": [
+  23,
+  64
+ ],
+ "comfortable": [
+  23,
+  52
+ ],
+ "roles": [
+  "bass"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.12
+ },
+ "fallback": "synth-finger-bass",
+ "pack": "P22",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "karoryfer-black-and-blue",
+   "root": "Samples/darkblack/reg",
+   "include": "\\.wav$",
+   "pattern": "darkblack_(?P<note>[a-g]b?\\d)_(?P<layer>p|mp|mf|f)_rr(?P<rr>\\d)\\.wav$",
+   "layers": {
+    "p": 0,
+    "mp": 1,
+    "mf": 2,
+    "f": 3
+   },
+   "octaveOffset": -1
+  },
+  {
+   "type": "folder",
+   "collection": "karoryfer-black-and-blue",
+   "root": "Samples/darkblack/rel",
+   "include": "\\.wav$",
+   "pattern": "darkblack_(?P<note>[a-g]b?\\d)_rel_rr(?P<rr>\\d)\\.wav$",
+   "octaveOffset": -1,
+   "release": "."
+  }
+ ],
+ "full": {
+  "maxSeconds": 12.0
+ },
+ "packOnly": true,
+ "notes": "Black And Blue Basses (Karoryfer, CC0): the dark black Washburn AB-95 5-string, fingers, neck pickup. Every semitone B0-E4, 4 dynamic layers x 4 round robins, release noises (4 round robins). The samples are named an octave above the sounding pitch (darkblack_b1 is B0, 30.9 Hz), so octaveOffset -1. Mono pickup recordings (44.1 kHz/24)."
+}

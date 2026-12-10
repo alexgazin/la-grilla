@@ -26,7 +26,12 @@ def spread_layers(available: list[int], count: int) -> list[int]:
 
 
 def tops_for(count: int) -> list[int]:
-    return TOPS[count]
+    """Velocity tops for `count` layers: the fixed table up to 8, an even spread up to the kernel's 16 (65)."""
+    if count in TOPS:
+        return TOPS[count]
+    if not 8 < count <= 16:
+        raise ValueError(f"{count} layers (the kernel plays 1…16)")
+    return [round(127 * (i + 1) / count) for i in range(count)]
 
 
 def core_zones(regions: list[Region], spec: dict, range_: tuple[int, int], kit: bool) -> list[tuple[Region, int]]:
@@ -123,10 +128,13 @@ def full_zones(regions: list[Region], spec: dict, kit: bool) -> list[tuple[Regio
     """Every note region (layers → evenly spread tops) and every release region (kind 1)."""
     notes = [r for r in regions if r.kind == 0]
     layers_available = sorted({r.layer for r in notes})
-    tops = spec.get("tops") or tops_for(min(8, len(layers_available)))
-    kept = spread_layers(layers_available, 8) if len(layers_available) > 8 else layers_available
-    # The kernel plays at most 8 layers: a source with more velocity steps (Virtuosity's snare has
-    # 36) folds every step into the nearest kept layer as extra variants, so no hit is dropped.
+    # 65: `maxLayers` (default 8, the kernel plays up to 16) keeps more of a finely sampled source's
+    # dynamics (Accurate-Salamander records 16 velocity steps).
+    most = max(1, min(16, int(spec.get("maxLayers", 8))))
+    tops = spec.get("tops") or tops_for(min(most, len(layers_available)))
+    kept = spread_layers(layers_available, most) if len(layers_available) > most else layers_available
+    # A source with more velocity steps than kept layers (Virtuosity's snare has 36) folds every
+    # step into the nearest kept layer as extra variants, so no hit is dropped.
     top_of = {layer: tops[kept.index(min(kept, key=lambda k: (abs(k - layer), k)))] for layer in layers_available}
     rr_max = int(spec.get("rr", 16))
     slots: dict[tuple, list[Region]] = {}
@@ -143,7 +151,8 @@ def full_zones(regions: list[Region], spec: dict, kit: bool) -> list[tuple[Regio
     if spec.get("releases", True):
         releases = sorted((r for r in regions if r.kind == 1), key=lambda r: (r.pitch, r.layer, r.rr, r.file))
         rel_layers = sorted({r.layer for r in releases})
-        rel_tops = dict(zip(rel_layers, tops_for(min(8, len(rel_layers))))) if rel_layers else {}
+        # 65: `releaseTops` gives the release layers' velocity tops (the source program's own splits).
+        rel_tops = dict(zip(rel_layers, spec.get("releaseTops") or tops_for(min(8, len(rel_layers))))) if rel_layers else {}
         rel = renumber_variants([(r, rel_tops.get(r.layer, 127)) for r in releases if r.rr < rr_max])
         out += rel
     return out

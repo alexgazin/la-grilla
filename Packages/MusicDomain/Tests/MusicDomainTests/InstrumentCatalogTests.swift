@@ -118,7 +118,8 @@ struct InstrumentCatalogTests {
     }
 
     @Test func onlyTheRhodesNeedsACreditAndMusicMadeWithItIsCC0() throws {
-        #expect(InstrumentCatalog.acknowledgements == [SourceCredit.jRhodesCredit], "Of the shipped recordings only the Rhodes is not CC0")
+        // 65: the Accurate-Salamander grand (CC BY 3.0) joins the Rhodes; every other shipped recording is CC0 or public domain.
+        #expect(InstrumentCatalog.acknowledgements == [SoundSources.salamanderCredit, SourceCredit.jRhodesCredit], "Of the shipped recordings only the Salamander grand and the Rhodes are not CC0 (catalog order)")
         try InstrumentFixtures.with {
             #expect(InstrumentCatalog.acknowledgements == [SourceCredit.jRhodesCredit])
             let rhodes = try #require(InstrumentCatalog.entry("rhodes"))

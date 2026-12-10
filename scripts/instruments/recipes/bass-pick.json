@@ -1,0 +1,71 @@
+{
+ "id": "bass-pick",
+ "kind": "melodic",
+ "family": "bass",
+ "tier": "standard",
+ "names": {
+  "en": "Pick bass",
+  "ru": "Бас медиатором"
+ },
+ "tags": {
+  "en": [
+   "bass",
+   "electric bass",
+   "pick",
+   "plectrum",
+   "five-string",
+   "rock bass"
+  ],
+  "ru": [
+   "бас",
+   "бас-гитара",
+   "медиатор",
+   "пятиструнный",
+   "рок"
+  ]
+ },
+ "genres": [
+  "rock",
+  "pop",
+  "funk",
+  "synthwave"
+ ],
+ "gmProgram": 34,
+ "range": [
+  23,
+  63
+ ],
+ "comfortable": [
+  23,
+  50
+ ],
+ "roles": [
+  "bass"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.12
+ },
+ "fallback": "synth-finger-bass",
+ "pack": "P22",
+ "parse": {
+  "type": "folder",
+  "collection": "karoryfer-black-and-blue",
+  "root": "Samples/babyblue/reg",
+  "include": "\\.wav$",
+  "pattern": "babyblue_(?P<note>[a-g]b?\\d)_(?P<layer>f|ff)_rr(?P<rr>\\d)\\.wav$",
+  "layers": {
+   "f": 0,
+   "ff": 1
+  },
+  "octaveOffset": -1
+ },
+ "full": {
+  "maxSeconds": 12.0
+ },
+ "packOnly": true,
+ "notes": "Black And Blue Basses (Karoryfer, CC0): the baby blue Thunderbird-shaped parts bass, pick, bridge pickup. Every semitone B0-D4, 2 dynamic layers (4 round robins soft, 8 hard). Named an octave above the sounding pitch, so octaveOffset -1. Mono pickup recordings (44.1 kHz/24)."
+}

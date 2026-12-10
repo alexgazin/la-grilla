@@ -1,7 +1,7 @@
 """Recipes: one JSON file per catalog entry in scripts/instruments/recipes/.
 
 Required: id, kind (melodic | kit | texture), family, tier, names {en, ru}, parse (one spec or a
-list), range [lo, hi] (kits: the pads), pack (P01…P20). Optional: tags {en: [], ru: []}, genres,
+list), range [lo, hi] (kits: the pads), pack (P01…P24). Optional: tags {en: [], ru: []}, genres,
 gmProgram, comfortable, roles, articulations, bendPolicy, expression, fallback, ringsOut, loop,
 core {step, layers, rr, seconds, tops, layerIndices, pitches, softScale}, full {rr, releases, maxSeconds,
 tops, autoTune}, level {pitch, trimDB}, padLabels {pad: {en, ru}}, credit, claudeVisible, notes.
@@ -11,6 +11,10 @@ takes split into velocity layers by brightness, core.brightness_layers), full.au
 full pack too), fadeMs (fade at a truncated zone end, default 30), parse spec fileTune {file name: cents} (tuning
 measured outside the build for takes the YIN f0 misreads; those regions skip autoTune), parse spec keycenter
 {file-name regex: MIDI note} (the recorded note where a program leaves pitch_keycenter out).
+65 (opt-in): full.maxLayers (velocity layers the full pack keeps, default 8, at most 16; tops spread evenly past 8),
+full.releaseTops (the release layers' velocity tops), parse spec gainDB (a level offset for that spec's regions, e.g.
+release samples recorded hotter than the notes), parse spec releaseLayers (a release-only folder keeps its own layer
+count instead of the notes').
 """
 from __future__ import annotations
 
