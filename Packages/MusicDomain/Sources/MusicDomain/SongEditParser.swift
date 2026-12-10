@@ -361,8 +361,9 @@ public enum SongEditParser {
         else if phrase(["бас по бочке", "бас за бочкой", "бас под бочку", "bass from the kick", "bass follow the kick", "bass follows the kick", "bass to the kick", "bass with the kick"]) { edit.kind = .bassFromKick; edit.targets = [.bass] }
         // 57 · Mood words: the chords get darker, brighter or build tension (MoodHarmony).
         else if words.contains(where: { any($0, Lexicon.tension) }) || phrase(["build up", "build-up", "build tension"]) { edit.kind = .tension }
-        else if words.contains(where: { any($0, Lexicon.darker) }) { edit.kind = .darker }
-        else if words.contains(where: { any($0, Lexicon.brighter) }) { edit.kind = .brighter }
+        // 65: a key the words name («в до миноре», "C major") is no mood: «миноре» is not «минорнее».
+        else if moodWords(words).contains(where: { any($0, Lexicon.darker) }) { edit.kind = .darker }
+        else if moodWords(words).contains(where: { any($0, Lexicon.brighter) }) { edit.kind = .brighter }
         else if words.contains(where: { any($0, ["очелове", "humaniz", "humanis", "живее", "loosen"]) }) { edit.kind = .humanize }
         else if words.contains(where: { any($0, ["свинг", "swing", "шаффл", "shuffle"]) }) {
             edit.kind = .swing
@@ -470,7 +471,8 @@ public enum SongEditParser {
                 if let firstIndex, lastIndex.map({ firstIndex > $0 }) ?? true { edit.firstBars = count ?? 1 }
                 else if lastIndex != nil { edit.lastBars = count ?? 1 }
                 else if ["через", "every", "каждый", "каждом"].contains(previous) || (["каждый", "каждом", "every"].contains(before2) && any(previous, ["втор", "other", "second"])) { edit.everyOther = true }
-                else if let n = number(next) ?? (ordinal(previous) ?? Int(previous)) {
+                // 65: "4 bars", «4 такта», «на 4 тактах» are a length, not bar 4 (that is "bar 4", «такт 4», «в 4 такте»).
+                else if let n = number(next) ?? (ordinal(previous) ?? (countsBars(w, before: before2) ? nil : Int(previous))) {
                     // "bar 5", "такт 5", "5-м такте", "bars 5-8", "тактах 5–8", "с 5 по 8 такт"
                     var upper = n
                     if next.contains("-"), let parts = Optional(next.split(separator: "-")), parts.count == 2, let a = Int(parts[0]), let b = Int(parts[1]) { edit.barRange = min(a, b)...max(a, b); continue }
@@ -495,6 +497,58 @@ public enum SongEditParser {
             }
         }
         return edit
+    }
+
+    /// 65 · Whether a bar word after a plain number counts bars ("4 bars", «4 такта», «8 тактов»,
+    /// «на 4 тактах») rather than naming one («в 5 такте», «5 такт», «до 4 такта»: the genitive
+    /// after a preposition is a bar's place). English numbers before "bars" are always a length.
+    static func countsBars(_ word: String, before: String) -> Bool {
+        if !word.hasPrefix("такт") { return true }
+        if ["тактов", "тактах", "тактам", "тактами"].contains(word) { return true }
+        return word == "такта" && !["до", "с", "со", "после", "от", "из", "для", "конца", "конце", "начала", "начале", "середины", "середине"].contains(before)
+    }
+
+    /// 65 · A key the words name: «до минор», «в ля миноре», «фа-диез мажор», "C minor", "in F# major":
+    /// its root (0–11), whether it is minor and the words it takes; nil when they name none.
+    static func namedKey(_ words: [String]) -> (root: Int, minor: Bool, words: Range<Int>)? {
+        for index in words.indices.dropFirst() {
+            let minor = ["минор", "миноре", "минора", "минором", "minor"].contains(words[index])
+            guard minor || ["мажор", "мажоре", "мажора", "мажором", "major"].contains(words[index]) else { continue }
+            var start = index - 1, shift = 0
+            if start > 0, let accidental = accidentals[words[start]] { shift = accidental; start -= 1 }
+            guard let root = noteRoot(words[start]) else { continue }
+            // "a minor change" names no key: a Latin "a" counts after "in"/"to" or before "key".
+            if words[start] == "a", start == 0 || !["in", "to", "into"].contains(words[start - 1]),
+               index + 1 >= words.count || words[index + 1] != "key" { continue }
+            return (((root + shift) % 12 + 12) % 12, minor, start..<(index + 1))
+        }
+        return nil
+    }
+
+    static let accidentals: [String: Int] = ["диез": 1, "бемоль": -1, "sharp": 1, "flat": -1]
+
+    /// A note name: до…си or C…B (H too), with a sign ("c#", "eb") or a hyphenated word («фа-диез»).
+    static func noteRoot(_ word: String) -> Int? {
+        let solfege = ["до": 0, "ре": 2, "ми": 4, "фа": 5, "соль": 7, "ля": 9, "си": 11]
+        let letters: [Character: Int] = ["c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11, "h": 11]
+        let parts = word.split(separator: "-").map(String.init)
+        guard let head = parts.first, parts.count <= 2 else { return nil }
+        var shift = 0
+        if parts.count == 2 { guard let sign = accidentals[parts[1]] else { return nil }; shift = sign }
+        if let root = solfege[head] { return root + shift }
+        guard let letter = head.first, let root = letters[letter] else { return nil }
+        switch head.dropFirst() {
+        case "": return root + shift
+        case "#", "♯": return root + 1 + shift
+        case "b", "♭": return root - 1 + shift
+        default: return nil
+        }
+    }
+
+    /// The words without the key they name, for the mood words.
+    static func moodWords(_ words: [String]) -> [String] {
+        guard let key = namedKey(words) else { return words }
+        return words.enumerated().filter { !key.words.contains($0.offset) }.map(\.element)
     }
 
     static func ordinal(_ token: String) -> Int? {
@@ -857,16 +911,26 @@ public extension SongEditParser {
     /// An instrument without a track word goes to the track that suits it: a kit to the drums, a
     /// bass to the bass, then the chords, then the melodies in order. Empty when the words name no
     /// instrument this catalog has, or ask for another edit (remove, fill, denser…).
-    static func instrumentActions(_ text: String, project: Project) -> [SongAction] {
-        let clauseList = clauses(tokens(text))
+    /// 65: with `newTracks` (a bar edit of part of the song), an instrument without a track word that
+    /// can play a line gets a new melody track of its own (it then plays only in those bars) instead
+    /// of changing the sound of a track the song has in every bar; a kit or a bass keeps its track.
+    static func instrumentActions(_ text: String, project: Project, newTracks: Bool = false) -> [SongAction] {
+        // 65: a colon ends a phrase ("no drums: handpan and bansuri").
+        let all = tokens(text.replacingOccurrences(of: ":", with: ","))
+        let clauseList = clauses(all)
         var assigned: [Int: String] = [:], order: [Int] = [], loose: [InstrumentEntry] = []
         for clause in clauseList {
+            guard let first = clause.first?.offset, let last = clause.last?.offset else { continue }
             // The edit words are read without the instrument words ("strings" is not "strip").
             let edit = analyse(withoutInstruments(clause), project: project)
+            // 65: «без ударных: хэндпан и бансури» leaves the drums out and still asks for the instruments;
+            // only a remove or keep verb ("remove the strings", «оставь гитару») names a part, not a sound.
+            let leavesOut = edit.action == .remove && !clause.contains { any($0.text, Lexicon.remove) }
             // Removing or keeping a part names it; it does not choose its sound.
-            if edit.action == .remove || edit.action == .keep { return [] }
-            if let kind = edit.kind, kind != .hook { return [] }
-            let words = clause.map(\.text).filter { !Token(text: $0, offset: 0, length: 0).isPunctuation }
+            if (edit.action == .remove && !leavesOut) || edit.action == .keep { return [] }
+            if let kind = edit.kind, kind != .hook, !(leavesOut && kind == .remove) { return [] }
+            // 65: the clause's words with its commas and "and"s, which end what a word ties to.
+            let words = all.filter { (first...last).contains($0.offset) }.map(\.text)
             let found = instrumentWords(words, project: project)
             // "Make the melody a trumpet" chooses a sound; "add a melody" writes one.
             if edit.kind == .hook, edit.action != .make || found.isEmpty || found.contains(where: { $0.track == nil }) { return [] }
@@ -884,7 +948,10 @@ public extension SongEditParser {
         var newMelodies: [String] = []
         for entry in loose where !assigned.values.contains(entry.id) {
             let room = project.tracks.count + newMelodies.count < 8
-            if let track = suitedTrack(for: entry, project: project, taken: Set(assigned.keys), roomForMelody: room) {
+            let line = !entry.isKit && entry.roles.contains(.melody) && entry.roles != [.bass] && entry.family != .bass
+            if newTracks, room, line {
+                if !newMelodies.contains(entry.id) { newMelodies.append(entry.id) }
+            } else if let track = suitedTrack(for: entry, project: project, taken: Set(assigned.keys), roomForMelody: room) {
                 order.append(track)
                 assigned[track] = entry.id
             } else if room, !entry.isKit, entry.roles.contains(.melody), !newMelodies.contains(entry.id) {
@@ -928,21 +995,29 @@ extension SongEditParser {
     /// The instruments of one clause in order, each tied to the track word before it ("chords
     /// strings") or right after it ("strings on the chords"). A project track named like an
     /// instrument ("Flute") is a track, not an instrument.
+    /// 65: a comma ends both ties and "and" ends a tie back ("sax, beat": the sax is not on the
+    /// drums); a word after "no", "without" or «без» names what is left out, so it is skipped.
     static func instrumentWords(_ words: [String], project: Project) -> [InstrumentWord] {
         var result: [InstrumentWord] = []
-        var pending: Int? = nil
+        var pending: Int? = nil, tieable = false
         var index = 0
         while index < words.count {
-            let next = index + 1 < words.count ? words[index + 1] : ""
+            let word = words[index]
+            if Token(text: word, offset: 0, length: 0).isPunctuation { pending = nil; tieable = false; index += 1; continue }
+            if InstrumentRequest.breaks.contains(word) { tieable = false; index += 1; continue }
+            let next = index + 1 < words.count && !Token(text: words[index + 1], offset: 0, length: 0).isPunctuation ? words[index + 1] : ""
+            let negated = InstrumentRequest.negated(words, at: index)
             // Two-word names first ("bass guitar" is an instrument, not the bass track).
-            if let match = InstrumentWords.phrase(words[index], next: next) {
-                result.append(InstrumentWord(entry: match.entry, track: pending))
+            if let match = InstrumentWords.phrase(word, next: next) {
+                if !negated { result.append(InstrumentWord(entry: match.entry, track: pending)); tieable = true }
                 pending = nil
                 index += match.length
                 continue
             }
             if let track = instrumentTrackWord(words, at: index, project: project) {
-                if pending == nil, let last = result.indices.last, result[last].track == nil {
+                if negated {
+                    tieable = false
+                } else if pending == nil, tieable, let last = result.indices.last, result[last].track == nil {
                     result[last].track = track.index
                 } else {
                     pending = track.index
@@ -950,8 +1025,8 @@ extension SongEditParser {
                 index += track.length
                 continue
             }
-            if let match = InstrumentWords.match(words[index], next: next) {
-                result.append(InstrumentWord(entry: match.entry, track: pending))
+            if let match = InstrumentWords.match(word, next: next) {
+                if !negated { result.append(InstrumentWord(entry: match.entry, track: pending)); tieable = true }
                 pending = nil
                 index += match.length
                 continue

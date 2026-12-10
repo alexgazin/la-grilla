@@ -37,18 +37,26 @@ public enum InstrumentRequest {
 
     /// The request's whole words (lower case, ё as е) with its punctuation as words of their own.
     static func words(_ text: String) -> [String] {
-        SongEditParser.tokens(text).map(\.text)
+        // 65: a colon ends a phrase ("no drums: handpan and bansuri").
+        SongEditParser.tokens(text.replacingOccurrences(of: ":", with: ",")).map(\.text)
     }
 
     static func isPunctuation(_ word: String) -> Bool { word.count == 1 && ",.;!?".contains(word) }
 
+    /// 65 · A word that names the drums or a beat.
+    static func isBeatWord(_ word: String) -> Bool { beatWords.contains(word) || beatStems.contains { word.hasPrefix($0) } }
+
     /// Whether a negation stands before the word at `index`, within three words and before a break.
+    /// 65: it covers the first thing named after it (and what "or" adds to it): in «без ударных хэндпан»
+    /// the drums are left out, not the handpan; in "no drums or bass" both are.
     static func negated(_ words: [String], at index: Int) -> Bool {
         var back = index - 1
         while back >= 0, index - back <= 3 {
             let word = words[back]
             if negations.contains(word) { return true }
             if breaks.contains(word) { return false }
+            if isBeatWord(word) || InstrumentWords.match(word, next: words[back + 1]) != nil,
+               !["or", "nor", "или", "ни"].contains(words[back + 1]) { return false }
             back -= 1
         }
         return false
@@ -203,14 +211,20 @@ extension MelodyWriting {
 
     /// Writes a calm, singable line over the song's chords on a melody track with no notes
     /// (the track added for a flute asked for by name), so the instrument plays in the preview. Tracks with notes, locked tracks and other roles stay as they are. Deterministic.
-    static func fillSilent(_ track: Int, in project: inout Project) {
+    /// 65 · `only` (song bars, 0-based, inclusive): the line plays in these bars alone. A bar edit adds
+    /// the instrument for the selected bars, so the rest of the song sounds as before (a line over
+    /// the whole song made the edit change bars outside the selection, and it was refused).
+    static func fillSilent(_ track: Int, only: ClosedRange<Int>? = nil, in project: inout Project) {
         guard project.tracks.indices.contains(track), project.tracks[track].role == .melody, project.tracks[track].locked != true,
               isSilent(track, in: project) else { return }
         let count = project.length / barTicks
-        guard count > 0 else { return }
-        let bars = 0...(count - 1)
-        let notes = MelodySketcher.inScale(chords: chords(project, bars: bars), length: count * barTicks, project: project,
-                                           density: MelodyCharacter.calm.density, seed: 1)
+        let first = max(0, only?.lowerBound ?? 0), last = min(count - 1, only?.upperBound ?? count - 1)
+        guard count > 0, first <= last else { return }
+        let bars = first...last
+        // 65: each melody track gets its own line ("handpan and bansuri" adds two tracks in a bar edit).
+        let place = project.tracks[..<track].filter { $0.role == .melody }.count
+        let notes = MelodySketcher.inScale(chords: chords(project, bars: bars), length: bars.count * barTicks, project: project,
+                                           density: MelodyCharacter.calm.density, seed: UInt64(1 + 7 * place))
         guard !notes.isEmpty else { return }
         write(notes, track: track, bars: bars, in: &project)
     }
