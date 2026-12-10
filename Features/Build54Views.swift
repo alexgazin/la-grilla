@@ -17,6 +17,8 @@ struct RemixShareSection: View {
                 Text(credit.author.map { String(format: NSLocalizedString("Your version of “%@” by %@", comment: "Remix credit"), credit.title, $0) }
                      ?? String(format: NSLocalizedString("Your version of “%@”", comment: "Remix credit"), credit.title))
                     .font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("remix.credit")
+                // 66 · G: someone else's song can be reported, and its author blocked (Guideline 1.2).
+                RemixSafetyRow(session: session, credit: credit)
             }
             if !allowed {
                 Text("Choose how others may use the song. A link lets them open it and make their version, with your name on it.")

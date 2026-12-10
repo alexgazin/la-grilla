@@ -136,6 +136,9 @@ struct RoomPanel: View {
                 .accessibilityIdentifier("room.leave")
                 .confirmationDialog(RoomCopy.format("Leave? You keep a copy, “%@”. You can come back while the room is open.", session.project.name), isPresented: $confirmLeave, titleVisibility: .visible) {
                     Button(RoomCopy.text("Leave"), role: .destructive) { room.leave(); session.sheet = nil }.accessibilityIdentifier("room.leave.confirm")
+                    // 66 · G: leave and stop seeing this host's rooms (Settings › Shared songs and rooms to undo).
+                    Button(SafetyCopy.format("Leave and block %@", SharedContentFilter.clean(room.hostDisplayName)), role: .destructive) { room.leaveAndBlockHost(); session.sheet = nil }
+                        .accessibilityIdentifier("room.leave.block")
                 }
         }
     }
@@ -146,7 +149,7 @@ struct RoomPanel: View {
     }
     private func admitTitle(_ room: RoomController) -> Text {
         guard let request = room.joinRequests.first else { return Text(verbatim: "") }
-        return Text(verbatim: RoomCopy.format("%@ wants to join · code %@", request.name, request.code))
+        return Text(verbatim: RoomCopy.format("%@ wants to join · code %@", SharedContentFilter.clean(request.name), request.code))
     }
 }
 
@@ -155,6 +158,8 @@ private struct ParticipantRow: View {
     let session: Session
     let participant: RoomParticipant
     let index: Int
+    /// 66 · G: Report (anyone but you) and Block (the host), Guideline 1.2.
+    @State private var report: ReportTarget?
 
     var body: some View {
         let room = session.room
@@ -162,7 +167,7 @@ private struct ParticipantRow: View {
             ParticipantBadge(participant: participant, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(verbatim: participant.name).font(.body.weight(.semibold)).lineLimit(1)
+                    Text(verbatim: SharedContentFilter.clean(participant.name)).font(.body.weight(.semibold)).lineLimit(1)
                     if participant.isHost { CapsuleLabel(text: RoomCopy.text("host")) }
                     if participant.id == room.me?.id { CapsuleLabel(text: RoomCopy.text("you")) }
                 }
@@ -170,20 +175,39 @@ private struct ParticipantRow: View {
                 if !participant.online { Text(verbatim: RoomCopy.text("offline · retrying")).font(.caption).foregroundStyle(Color.muted) }
             }
             Spacer(minLength: 0)
-            if room.isHost, !participant.isHost {
+            if participant.id != room.me?.id {
                 Menu {
-                    Button(RoomCopy.text("Remove from the room"), role: .destructive) { room.remove(participant) }
-                        .accessibilityIdentifier("room.participant.\(index).remove")
+                    Button { report = ReportTarget(subject: .roomParticipant(name: participant.name), person: participant.name, block: blockAction(room)) } label: {
+                        Label(SafetyCopy.text("Report…"), systemImage: "flag")
+                    }
+                    .accessibilityIdentifier("room.participant.\(index).report")
+                    if room.isHost, !participant.isHost {
+                        Button { room.block(participant) } label: {
+                            Label(SafetyCopy.format("Block %@", SharedContentFilter.clean(participant.name)), systemImage: "hand.raised")
+                        }
+                        .accessibilityIdentifier("room.participant.\(index).block")
+                        Button(RoomCopy.text("Remove from the room"), role: .destructive) { room.remove(participant) }
+                            .accessibilityIdentifier("room.participant.\(index).remove")
+                    }
                 } label: {
                     Image(systemName: "ellipsis").frame(width: StudioMetrics.hitTarget, height: StudioMetrics.hitTarget)
                 }
-                .accessibilityLabel(Text(verbatim: RoomCopy.text("Remove from the room")))
+                .accessibilityLabel(Text(verbatim: SafetyCopy.format("Options for %@", SharedContentFilter.clean(participant.name))))
                 .accessibilityIdentifier("room.participant.\(index).menu")
             }
         }
         .frame(minHeight: 56)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("room.participant.\(index)")
+        .sheet(item: $report) { target in ContentReportSheet(session: session, target: target) }
+    }
+
+    /// "Also block" from a report: the host removes the guest; a guest leaves the host's room; another guest's name is
+    /// only added to the list (their rooms and remix links), as you are not the one who can remove them.
+    private func blockAction(_ room: RoomController) -> (() -> Void)? {
+        if room.isHost, !participant.isHost { return { room.block(participant) } }
+        if !room.isHost, participant.isHost { return { room.leaveAndBlockHost() } }
+        return nil
     }
 }
 
