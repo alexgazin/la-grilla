@@ -272,9 +272,11 @@ struct ClaudeBackingTests {
         #expect(user.contains("keep chords exactly: C 4, Am 4, F 4, G 4"))
         #expect(!user.contains("secret") && !user.contains("First light"), "Lyrics and the project name stay on the device")
         let blocks = body["system"] as? [[String: Any]] ?? []
-        #expect(blocks.count == 2 && blocks.allSatisfy { ($0["cache_control"] as? [String: Any])?["type"] as? String == "ephemeral" }, "Primer and task instructions are cached")
+        // 66: the safety preamble first; it is cached with the primer, whose mark follows it.
+        #expect(blocks.count == 3 && blocks.dropFirst().allSatisfy { ($0["cache_control"] as? [String: Any])?["type"] as? String == "ephemeral" }, "Primer and task instructions are cached")
+        #expect(blocks.first?["text"] as? String == ClaudeSafety.preamble && blocks.first?["cache_control"] == nil)
         let system = blocks.compactMap { $0["text"] as? String }.joined(separator: "\n")
-        #expect(blocks.first?["text"] as? String == ClaudePrimer.text, "The primer is the same for every task")
+        #expect(blocks[1]["text"] as? String == ClaudePrimer.text, "The primer is the same for every task")
         #expect(system.contains("acoustic-frame-dumtak") && system.contains("handpan: ") && system.contains("TASK: ARRANGE A BACKING"))
         let schema = format?["schema"] as? [String: Any]
         let sections = ((schema?["properties"] as? [String: Any])?["sections"] as? [String: Any])?["items"] as? [String: Any]

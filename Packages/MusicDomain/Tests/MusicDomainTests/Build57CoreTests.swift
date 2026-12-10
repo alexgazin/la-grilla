@@ -174,7 +174,8 @@ struct TaskPipelineTests {
         let input = BackingTask.Input(brief: BackingBrief(style: "handpan", form: .keep), project: project, language: "ru")
         let body = try JSONSerialization.jsonObject(with: ClaudePipeline.body(BackingTask.self, input: input, model: .fast)) as! [String: Any]
         let blocks = body["system"] as! [[String: Any]]
-        #expect(blocks.count == 2 && blocks[0]["text"] as? String == ClaudePrimer.text)
+        // 66: the safety preamble, then the shared primer, then the task's instructions.
+        #expect(blocks.count == 3 && blocks[0]["text"] as? String == ClaudeSafety.preamble && blocks[1]["text"] as? String == ClaudePrimer.text)
         #expect(body["fallbacks"] == nil, "No refusal fallbacks on the fast model")
         let text = ((body["messages"] as? [[String: Any]])?.first?["content"] as? [[String: Any]])?.first?["text"] as? String ?? ""
         #expect(text.hasPrefix("Answer language: Russian"))
