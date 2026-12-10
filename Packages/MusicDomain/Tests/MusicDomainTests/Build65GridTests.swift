@@ -23,9 +23,9 @@ struct SongLoopTests {
         let next = try #require(SongLoop.afterEdit(loopBars: 4, oldBars: 4, newBars: 44, oldSections: 1, newSections: 9))
         #expect(next.bars == 44)
         #expect(next.loop == false)
-        // Undo brings the sketch back: the loop follows it again, its on/off untouched.
+        // Undo brings the sketch back as it was: four bars, looping.
         let back = try #require(SongLoop.afterEdit(loopBars: 44, oldBars: 44, newBars: 4, oldSections: 9, newSections: 1))
-        #expect(back.bars == 4 && back.loop == nil)
+        #expect(back.bars == 4 && back.loop == true)
     }
 
     @Test func aWholeSongLoopFollowsTheSongAndAPartLoopStaysAsSet() throws {

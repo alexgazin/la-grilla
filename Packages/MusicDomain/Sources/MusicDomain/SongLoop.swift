@@ -12,13 +12,16 @@ public enum SongLoop {
     public static func loopsByDefault(sectionCount: Int) -> Bool { sectionCount <= 1 }
 
     /// After an edit that changed the song's length or parts: a loop that covered the whole song keeps
-    /// covering it (the new bar count), and a one-part sketch that grew into a song with parts plays
-    /// through (`loop` false). Nil keeps the loop as it is: an explicit part loop, or nothing changed.
+    /// covering it (the new bar count); a one-part sketch that grew into a song with parts plays through
+    /// (`loop` false), and a song brought back to one part loops again (`loop` true: Undo of Whole song
+    /// gives the sketch back as it was). Nil keeps the loop as it is: an explicit part loop, or nothing
+    /// changed; `loop` nil keeps it on or off.
     public static func afterEdit(loopBars: Int, oldBars: Int, newBars: Int,
                                  oldSections: Int, newSections: Int) -> (bars: Int, loop: Bool?)? {
         guard oldBars != newBars || oldSections != newSections, newBars > 0, loopBars >= oldBars else { return nil }
         let grewIntoSong = newBars > oldBars && oldSections <= 1 && newSections > 1
-        return (newBars, grewIntoSong ? false : nil)
+        let backToSketch = oldSections > 1 && newSections <= 1
+        return (newBars, grewIntoSong ? false : backToSketch ? true : nil)
     }
 
     /// What the transport shows while a loop holds playback: the part (or parts) and the bars.
