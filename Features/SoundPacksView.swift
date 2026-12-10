@@ -720,6 +720,9 @@ enum PackCopy {
         case .verifying(let fraction): return String(format: text("Checking files · %lld%%"), whole(fraction))
         case .installing(let done, let total): return String(format: text("Getting ready to play · %lld of %lld"), Int64(done), Int64(total))
         case .installed: return format("Downloaded · %@ on iPhone", bytes(installedSize(pack, manager: manager)))
+        // 65: an update that fixes how an instrument plays says so (it starts on its own on Wi-Fi).
+        case .updateAvailable(let installed, let latest) where InstrumentResolver.fixes(pack, installed: installed, latest: latest):
+            return format("Sound fix · download %@ · light versions play until then", bytes(pack.downloadBytes))
         case .updateAvailable: return format("New version · download %@", bytes(pack.downloadBytes))
         case .damaged: return text("Files damaged; light versions play")
         case .failed(let failure, _): return failed(failure, pack: pack, manager: manager)

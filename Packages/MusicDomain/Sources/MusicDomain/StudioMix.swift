@@ -32,12 +32,14 @@ public extension StudioRoom {
     }
 
     /// The room a genre is usually mixed in: dry for trap, drill, phonk, techno, drum and bass,
-    /// bass music, electro and chiptune; spacious for lo-fi, jazz, acoustic and world; a little
-    /// for every other genre and when the genre is not known.
+    /// bass music, electro and chiptune; spacious for lo-fi and jazz; a little for every other
+    /// genre and when the genre is not known.
+    /// 65: acoustic and world play a little room, not a spacious one: the handpan rings on by itself
+    /// and the flute breathes, and a spacious room on top smeared them (tester: «размазанное»).
     static func preset(for genre: BeatPreset.Genre?) -> StudioRoom {
         switch genre {
         case .trap?, .drill?, .phonk?, .techno?, .dnb?, .bass?, .electro?, .chiptune?: .dry
-        case .lofi?, .jazz?, .acoustic?, .world?: .spacious
+        case .lofi?, .jazz?: .spacious
         default: .little
         }
     }

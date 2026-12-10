@@ -187,6 +187,8 @@ public enum TrackBriefTask: ClaudeTask {
         if !ids.isEmpty { brief.instruments = wanted }
         if !InstrumentRequest.wantsRhythm(text) && wanted.drums == nil { brief.drums = false }
         else if !ids.isEmpty { brief.drums = nil }
+        // 65: no beat and no groove in the words: the genre's texture and recorded bass, whatever style the answer chose.
+        brief.beatlessGenre = TrackBrief.beatlessGenre(text, drums: brief.drums, styled: TrackBrief.groove(in: text) != nil)
         var notes = InstrumentRequest.standInKeys(in: text, playing: ids)
         for (asked, id) in [(answer?.chords, wanted.chords), (answer?.bass, wanted.bass), (answer?.melody, wanted.melody), (answer?.drums, wanted.drums)] {
             guard let asked, let id, InstrumentRequest.standInNote(forAsked: asked, id: id) != nil else { continue }

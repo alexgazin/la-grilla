@@ -55,7 +55,19 @@ public struct PreparedTrackDraft: Sendable {
         var project = try brief.makeProject(name: name, sourcePrompt: sourcePrompt)
         // 61: the catalog instruments the description named, on the tracks that suit them
         // (`Project.setInstrument` / `setKit`: the domain names them, the app loads their banks).
-        if let wanted = brief.instruments {
+        var wanted = brief.instruments
+        // 65: with no beat and no groove, the tracks the description leaves alone play the genre's
+        // recorded instruments (`InstrumentCatalog.defaults(for:)`: the upright bass under a handpan),
+        // not the builder's synth presets.
+        if let genre = brief.beatlessGenre {
+            let picks = InstrumentCatalog.defaults(for: genre)
+            var filled = wanted ?? BackingPlan.Instruments()
+            filled.chords = filled.chords ?? picks.chords
+            filled.bass = filled.bass ?? picks.bass
+            filled.melody = filled.melody ?? picks.lead
+            wanted = filled
+        }
+        if let wanted {
             var notes: [String] = []
             _ = ClaudeBacking.applyInstruments(wanted, to: &project, repairs: &notes)
         }

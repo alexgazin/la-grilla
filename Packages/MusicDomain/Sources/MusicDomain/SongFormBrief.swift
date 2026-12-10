@@ -112,6 +112,16 @@ public struct SongFormBrief: Codable, Equatable, Sendable {
     }
 
     private static let keyPattern = #"(?<![\p{L}\d])([a-g](?:[#♯b♭])?|до|ре|ми|фа|соль|ля|си)[\s-]+(?:(?:natural|натуральный)\s+)?(minor|major|минор|мажор)(?:е|а|у|ом)?\b"#
+
+    /// 65 · The first key a text spells ("in D minor", «в до миноре»), or nil.
+    static func spelledKey(_ text: String) -> (root: Int, minor: Bool)? {
+        guard let key = matches(keyPattern, text).first else { return nil }
+        let source = text as NSString
+        let note = source.substring(with: key.range(at: 1)).lowercased()
+        let aliases = ["до":"C","ре":"D","ми":"E","фа":"F","соль":"G","ля":"A","си":"B"]
+        guard let root = try? Chord.parse(aliases[note] ?? note).root else { return nil }
+        return (root, ["minor","минор"].contains(source.substring(with: key.range(at: 2)).lowercased()))
+    }
     // Part letters: Latin A–D in any case, Cyrillic А, Б, В, Г, С in capitals ("часть А").
     static let marker = #"(?:\b(первая|вторая|третья|четв[её]ртая)\s+часть\b|\b(first|second|third|fourth)\s+part\b|\b(?:part|section|часть|секция)\s+([A-D1-4]|(?-i:[АБВГС]))(?![\p{L}\d]))"#
     static let returns = #"(?:\b(?:возвращаемся|вернуться|вернёмся|возврат|снова|повтор(?:яем|ить)?)\s+(?:(?:в|к|на)\s+)?(первую|первой|вторую|второй|третью|третьей|четв[её]ртую|четв[её]ртой)\s+част[ьи]\b|\b(?:возвращаемся|вернуться|вернёмся|возврат|снова|повтор(?:яем|ить)?)\s+(?:(?:в|к|на)\s+)?част[ьиюе]\s+([A-D1-4]|(?-i:[АБВГС]))(?![\p{L}\d])|\b(?:return|back|repeat)\s+(?:to\s+)?(?:the\s+)?(?:(first|second|third|fourth)\s+part|part\s+([A-D1-4]))\b)"#

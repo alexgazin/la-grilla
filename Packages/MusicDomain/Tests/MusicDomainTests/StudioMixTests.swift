@@ -110,7 +110,8 @@ import AudioDSP
 
     @Test func genrePresetsCoverEveryGenre() {
         let dry: Set<BeatPreset.Genre> = [.trap, .drill, .phonk, .techno, .dnb, .bass, .electro, .chiptune]
-        let spacious: Set<BeatPreset.Genre> = [.lofi, .jazz, .acoustic, .world]
+        // 65: acoustic and world in a little room (the handpan and the flute stay articulate).
+        let spacious: Set<BeatPreset.Genre> = [.lofi, .jazz]
         #expect(Self.allGenres.count == 24)
         for genre in Self.allGenres {
             let expected: StudioRoom = dry.contains(genre) ? .dry : spacious.contains(genre) ? .spacious : .little

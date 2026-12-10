@@ -127,10 +127,30 @@ public enum InstrumentResolver {
     public static func resolve(_ id: String?, availability: InstrumentAvailability, memory: InstrumentMemory = .unlimited) -> InstrumentResolution? {
         guard let entry = InstrumentCatalog.entry(id) else { return nil }
         if let full = entry.full, availability.streaming, let version = availability.installedPacks[full.packID],
-           memory.allows(Self.fullResidentBytes(full)) {
+           !needsNewerTables(entry.id, installed: version), memory.allows(Self.fullResidentBytes(full)) {
             return InstrumentResolution(id: entry.id, tier: .full, packID: full.packID, packVersion: version)
         }
         return InstrumentResolution(id: entry.id, tier: entry.core == nil ? .fallback : .core)
+    }
+
+    /// 65 · The first pack version whose tables play an instrument right, where an older version
+    /// plays it wrong: the overdrive guitar and the archtop in `electric-guitars-full` v1 (the
+    /// overdrive rang on like a bayan, the archtop's C4 takes sounded a semitone sharp; v2, build 64)
+    /// and the hang in `world-full` v1 (bad takes, up to 33 cents out; v2, build 63). The audio is the
+    /// same and the tables are baked into the installed caches, so an older install plays the core
+    /// (rebuilt with the fixed tables) until its update installs, and that update starts on its own
+    /// (`PackEvent.autoUpdate`). Hand-kept: a retable (`build.py retable-packs`) that fixes how an
+    /// instrument plays adds its id and the version it wrote.
+    public static let tablesSince: [String: Int] = ["electric-overdrive": 2, "archtop-guitar": 2, "hang": 2]
+
+    /// 65 · The installed `version` of the instrument's pack is too old to play it right.
+    public static func needsNewerTables(_ id: String, installed version: Int) -> Bool {
+        version < tablesSince[id, default: 1]
+    }
+
+    /// 65 · Updating the pack from `installed` to `latest` fixes how one of its instruments plays.
+    public static func fixes(_ pack: SoundPack, installed: Int, latest: Int) -> Bool {
+        pack.instruments.contains { needsNewerTables($0, installed: installed) && !needsNewerTables($0, installed: latest) }
     }
 
     /// Head length the stream engine keeps in memory per zone (A4: 200 ms).
@@ -171,7 +191,10 @@ public enum InstrumentResolver {
             notice.tiers[track.id] = resolution.tier
             // Only a pack the source knows and that is not playable yet is worth a word: a pack that
             // is installed but held back by memory or streaming cannot be helped by downloading.
-            guard resolution.tier != .full, let pack = entry.full, let state = availability.state(of: pack.packID), !state.isPlayable else { continue }
+            // 65: an installed version too old for the instrument is: its update brings the full version.
+            guard resolution.tier != .full, let pack = entry.full, let state = availability.state(of: pack.packID) else { continue }
+            let outdated = availability.installedPacks[pack.packID].map { needsNewerTables(entry.id, installed: $0) } ?? false
+            guard !state.isPlayable || outdated else { continue }
             if resolution.tier == .core {
                 notice.lightTracks.append(track.id)
                 if !notice.lightInstruments.contains(entry.id) { notice.lightInstruments.append(entry.id) }
@@ -181,6 +204,8 @@ public enum InstrumentResolver {
             }
             if ExportTier.isUnderWay(state) {
                 if !notice.packsInProgress.contains(pack.packID) { notice.packsInProgress.append(pack.packID) }
+            } else if case .installed = state {
+                // Installed and no newer version known (offline): nothing to download yet.
             } else if !notice.packsToDownload.contains(pack.packID) {
                 notice.packsToDownload.append(pack.packID)
                 notice.downloadBytes += availability.downloadBytes[pack.packID] ?? 0
