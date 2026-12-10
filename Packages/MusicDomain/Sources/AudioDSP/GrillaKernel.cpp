@@ -84,7 +84,7 @@ struct LGSampleBank {
     // so the variants of a group are adjacent; each kind has its own layers and nearest tables
     // (zone index, −1 = none: a kit pad the bank does not have).
     bool sealed=true,v3=false,hermite=false,kit=false,streamed=false;int channels=1;int32_t residentFrames=0;
-    struct Zone3 {int32_t pitch,top,variant,kind,offset,frames,resident,loopStart,loopEnd;double tune;float gain;int64_t fileOffset;int32_t variants;};
+    struct Zone3 {int32_t pitch,top,variant,kind,offset,frames,resident,loopStart,loopEnd;double tune;float gain;int64_t fileOffset;int32_t variants;float level=0;};
     std::vector<Zone3> zones3;
     struct Table3 {int layers=0;std::array<int32_t,V3MaxLayers> top{};std::array<std::array<int16_t,128>,V3MaxLayers> nearest{};};
     std::array<Table3,2> tables3{};
@@ -1661,10 +1661,13 @@ struct LGKernel {
                 // 59 · LGS3: the zone of this kind, layer and variant (a kit pad never borrows a pad).
                 const auto *z=v->sample->pick3(LG_ZONE_NOTE,pad>=0?pad:pitch,velocity,mix64(seed^0x5EEDu));
                 // 65 · neighbour round robin (lg_track_realism borrow)
+                const auto *own=z;
                 if(z&&pad<0&&tracked&&realism[size_t(track)].borrow>0)z=borrowZone(*v->sample,z,pitch,realism[size_t(track)].borrow,seed);
                 if(!z)v->sample=nullptr;
                 else{
                     setupZone3(*v,*z,pitch,pad);v->noteVelocity=velocity;
+                    // A borrowed take plays at the level of the note's own zone (within ±6 dB).
+                    if(z!=own&&own->level>0&&z->level>0)v->zoneGain*=std::clamp(own->level/z->level,0.5f,2.f);
                     if(pad>=0)v->duration=double(z->frames)/(sr*v->playbackRatio);
                     else if(v->sample->ringsOut)v->duration=std::min(double(V3MaxSeconds),double(z->frames)/(sr*v->playbackRatio));
                 }
@@ -2824,6 +2827,14 @@ int lg_sample_seal(LGSampleBank *bank){
     }
     const int count=int(zones.size());
     for(int i=0;i<count;){int n=1;while(i+n<count&&zones[size_t(i+n)].variant!=0)n++;for(int j=0;j<n;j++)zones[size_t(i+j)].variants=n;i+=n;}
+    // 65 · Each zone's level (RMS of its first resident 250 ms, with its gain): a borrowed take
+    // (lg_track_realism borrow) plays at the level of the note's own zone.
+    for(auto &z:zones){
+        const int64_t frames=std::min<int64_t>(z.resident,int64_t(bank->rate)/4),channels=bank->channels;
+        double sum=0;
+        for(int64_t f=0;f<frames;f++){double x=0;for(int64_t c=0;c<channels;c++)x+=bank->pcm[size_t((int64_t(z.offset)+f)*channels+c)];sum+=x*x/double(channels*channels);}
+        z.level=frames>0?float(std::sqrt(sum/double(frames))*double(z.gain)):0.f;
+    }
     for(int kind=LG_ZONE_NOTE;kind<=LG_ZONE_RELEASE;kind++){
         auto &table=bank->tables3[size_t(kind)];table=LGSampleBank::Table3{};
         for(const auto &z:zones)if(z.kind==kind){

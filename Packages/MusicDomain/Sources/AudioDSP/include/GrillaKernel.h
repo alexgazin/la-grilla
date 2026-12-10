@@ -277,8 +277,9 @@ int lg_track_expression(LGKernel *k, const LGTrackExpression *tracks, int count)
 //   under 250 Hz kept in the centre) at this level in the side;
 // - borrow (0…4 semitones): a single-variant LGS3 note zone gets round robin from its neighbours:
 //   about half the hits (seeded per hit as lg_track_feel) play the nearest zone of the same layer at
-//   another pitch within this distance of the note, transposed to it; an unlooped neighbour that would
-//   ring less than 80% as long as the note's own zone is never used. Changes the mono sum;
+//   another pitch within this distance of the note, transposed to it and played at the level of the
+//   note's own zone (RMS of the first 250 ms, within ±6 dB); an unlooped neighbour that would ring
+//   less than 80% as long as the note's own zone is never used. Changes the mono sum;
 // - damp (0…2 s): a melodic voice of a ringing bank (LG_V3_RINGS_OUT: guitars, basses, plucked strings)
 //   that still sounds at its note-off fades over this time (the feel's release ramp) instead of ringing
 //   its sample out, as a player's hand stops the string. Changes the mono sum.

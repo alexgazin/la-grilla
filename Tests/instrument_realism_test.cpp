@@ -181,24 +181,36 @@ int main(){
         assert(peak(highWide)<1);
         lg_sample_release(b);
     }
-    // Borrow: one zone per pitch, each at its own level; repeated A4s keep their zone with borrow 0 and
-    // about half of them play a neighbour (G#4 / C5, transposed to A4) with borrow 3, the same in
-    // every render; a neighbour farther than `borrow` is never used.
+    // Borrow: one zone per pitch, each at its own level and with its own second harmonic; repeated
+    // A4s keep their zone with borrow 0, and about half of them play a neighbour (G#4 / C5,
+    // transposed to A4, at A4's level) with borrow 3, the same in every render; a neighbour farther
+    // than `borrow` is never used.
     {
-        auto *b=bank({66,69,72,80},{0.5,1,0.25,0.1});
+        const std::vector<int> pitches{66,69,72,80};const std::vector<double> levels{0.5,1,0.6,0.1},harmonics{0.6,0,0.6,0.6};
+        const int frames=64000,count=4;
+        std::vector<LGSampleZone3> zones(4);
+        for(int i=0;i<count;i++){auto &z=zones[size_t(i)];z={};z.pitch=pitches[size_t(i)];z.velocityTop=127;z.offset=i*frames;z.frames=frames;z.residentFrames=frames;}
+        int16_t *pcm=nullptr;auto *b=lg_sample_alloc_v3(32000,zones.data(),count,frames*count,0,&pcm);assert(b&&pcm);
+        for(int i=0;i<count;i++){
+            const double hz=440*std::exp2((pitches[size_t(i)]-69)/12.0);
+            for(int f=0;f<frames;f++)pcm[size_t(i*frames+f)]=int16_t(std::lround(levels[size_t(i)]*7000*(std::sin(2*Pi*hz*f/32000.0)+harmonics[size_t(i)]*std::sin(4*Pi*hz*f/32000.0))*std::min(1.0,(frames-f)/320.0)));
+        }
+        assert(lg_sample_seal(b)==1);
         std::vector<LGNote> notes;for(int i=0;i<32;i++)notes.push_back({i*480,240,69,100,0,-1,0});
         const int length=int(rate*8.5);
         const LGTrackRealism off{},lend{0,0,0,3,0},near{0,0,0,2,0};
         const auto plain=play(b,notes,length,&off),borrowed=play(b,notes,length,&lend),again=play(b,notes,length,&lend),close=play(b,notes,length,&near);
         assert(same(borrowed,again));
         assert(same(plain,close));
-        int own=0,quieter=0;
+        int own=0,lent=0;
         for(int i=0;i<32;i++){
-            const int at=int(i*0.25*rate)+480;
-            const double level=std::sqrt(energy(borrowed.l,at,at+4800)/energy(plain.l,at,at+4800));
-            if(std::abs(level-1)<0.02)own++;else if(level<0.6)quieter++;
+            const int at=int(i*0.25*rate)+480,to=at+4800;
+            double cross=0;for(int f=at;f<to;f++)cross+=double(borrowed.l[size_t(f)])*plain.l[size_t(f)];
+            const double a=energy(borrowed.l,at,to),p=energy(plain.l,at,to),correlation=cross/std::sqrt(a*p),level=std::sqrt(a/p);
+            if(correlation>0.999&&std::abs(level-1)<0.02)own++;
+            else if(correlation<0.95&&std::abs(level-1)<0.12)lent++;   // another take, at the note's own level
         }
-        assert(own+quieter==32&&own>=8&&quieter>=8);
+        assert(own+lent==32&&own>=8&&lent>=8);
         lg_sample_release(b);
     }
     // Borrow never takes a neighbour that would cut a ringing note short: an unlooped B4 of 0.5 s
