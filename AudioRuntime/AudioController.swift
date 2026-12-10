@@ -666,7 +666,7 @@ private enum AudioRender {
         }
         let next=generation+1
         let notes = compiled.map { LGNote(tick: Int32($0.tick), duration: Int32($0.duration), pitch: Int32($0.pitch), velocity: Int32($0.velocity), track: Int32($0.track), pad: Int32($0.pad),instrument:Int32($0.instrument)) }
-        let mixes=trackMix(p)
+        let mixes=trackMix(p,library:auditionSamples ?? samples)
         let tracks=layout.enumerated().map{i,t in LGProjectTrack(mix:mixes[i],presetVersion:t.preset,instrument:t.instrument,midiChannel:t.channel,identity:t.identity)}
         let fx=p.masterFX ?? MasterFX()
         let ok: Int32
@@ -678,7 +678,7 @@ private enum AudioRender {
             }
         } catch { self.error = error.localizedDescription; return false }
         guard ok != 0 else{error="Audio update could not be queued. Stop and retry.";return false}
-        p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k)
+        p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k, trims: p.voiceTrims(auditionSamples ?? samples)); p.applySynths(to: k)
         // 61 · A, M: the hosted slots and mastering 2.0 (nothing for a song without plug-in instruments or mastering).
         p.applyHosted(to: k); p.applyMastering(to: k)
         // 59: the same expression and note bends the export sends (count 0 for a classic song).
@@ -719,17 +719,19 @@ private enum AudioRender {
     private func midiRouting(_ p:Project)->AudioMIDIRouting {
         AudioMIDIRouting(midi:p.midi ?? MIDISettings(),tracks:p.tracks.map{var track=$0;track.clips=[];return track})
     }
-    private func trackMix(_ p:Project)->[LGTrackMix]{
+    /// 65: a level-matched track plays its voice's trim above its fader (`Project.voiceTrims`; 0 elsewhere).
+    private func trackMix(_ p:Project,library:SampleLibrary)->[LGTrackMix]{
         let solo=p.tracks.contains(where:\.solo)
-        return p.tracks.map{LGTrackMix(gainDB:Float($0.gain),pan:Float($0.pan),audible:!$0.mute && (!solo || $0.solo) ? 1:0)}
+        let gains=p.playingGains(trims:p.voiceTrims(library))
+        return p.tracks.enumerated().map{index,track in LGTrackMix(gainDB:Float(gains[index]),pan:Float(track.pan),audible:!track.mute && (!solo || track.solo) ? 1:0)}
     }
     /// `library`: the banks the last submit routed (an audition's own); nil is the live library.
     @discardableResult func mix(_ p: Project, library: SampleLibrary? = nil)->Bool {
         guard let k=handle?.pointer,generation>0,p.id==submittedProject,trackLayout(p,library:library ?? samples)==submittedLayout else{return false}
-        let tracks=trackMix(p)
+        let tracks=trackMix(p,library:library ?? samples)
         let fx=p.masterFX ?? MasterFX()
         let accepted=tracks.withUnsafeBufferPointer{lg_mix_revision_eq(k,$0.baseAddress,Int32($0.count),Float(p.master),Float(fx.filter),Float(fx.delayWet),Int32(generation),p.equalizerBands())} != 0
-        if accepted{p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k); p.applySynths(to: k); p.applyExpression(to: k); p.applyHosted(to: k); p.applyMastering(to: k)}
+        if accepted{p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k, trims: p.voiceTrims(library ?? samples)); p.applySynths(to: k); p.applyExpression(to: k); p.applyHosted(to: k); p.applyMastering(to: k)}
         if !accepted{error="Audio update could not be queued. Stop and retry."};return accepted
     }
     func play(countInBPM: Double? = nil) {

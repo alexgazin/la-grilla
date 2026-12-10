@@ -343,6 +343,10 @@ public struct Track: Codable, Equatable, Identifiable, Sendable {
     /// 61 · "Keep the plugin's sound in the song": the rendered audio and the stamp it was rendered from (group U).
     /// Nil = not frozen; makes the song 18.
     public var pluginFreeze: FrozenSound?
+    /// 65: the track's voice plays at a recording's loudness (`VoiceLevel`), so its fader means the same
+    /// whatever plays it: a recording, a synth or the built-in voice. Set on the tracks a generator voices;
+    /// nil in older songs and on tracks the musician adds = every voice at its own level, as before.
+    public var levelMatched: Bool?
     public init(role: TrackRole) { self.role = role }
     public func isPadMuted(_ pad: Int) -> Bool { mutedPads?.contains(pad) == true }
 }
