@@ -1,8 +1,44 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// Views where several fingers are music, not commands (pads, keys).
 protocol MusicalTouchSurface: UIView {}
+
+/// 65 · A tap of fingers that stay where they landed. A quick pinch also puts two fingers down and lifts them
+/// within a tap's time, and the system tap let it through: on the Grid (whose pinch is SwiftUI's, not a
+/// UIKit pinch the installer can see) a fast pinch out to the whole-song map undid the song (build-65 CI,
+/// the "Undo" toast and the song gone). A finger that slides, or fingers that move apart or together, are
+/// no tap.
+@MainActor final class StillTapGestureRecognizer: UITapGestureRecognizer {
+    /// How far one finger may slide, or the fingers' spread change, in a tap (points).
+    private let slop: CGFloat = 10
+    private var starts: [ObjectIdentifier: CGPoint] = [:]
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        for touch in touches { starts[ObjectIdentifier(touch)] = touch.location(in: nil) }
+        super.touchesBegan(touches, with: event)
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        super.touchesMoved(touches, with: event)
+        guard state == .possible else { return }
+        let current = Array(event.touches(for: self) ?? touches).compactMap { touch in
+            starts[ObjectIdentifier(touch)].map { (start: $0, now: touch.location(in: nil)) }
+        }
+        func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+        let slides = current.contains { distance($0.start, $0.now) > slop }
+        let spreads = current.indices.contains { i in
+            current.indices.contains { j in j > i && abs(distance(current[i].now, current[j].now) - distance(current[i].start, current[j].start)) > slop }
+        }
+        if slides || spreads { state = .failed }
+    }
+
+    override func reset() {
+        super.reset()
+        starts = [:]
+    }
+}
 
 /// I90: tap with two fingers to undo and three fingers to redo, anywhere
 /// except the pads and keyboards. A short toast confirms the change.
@@ -38,7 +74,8 @@ struct UndoGestureInstaller: UIViewRepresentable {
         func attach(to window: UIWindow) {
             detach()
             for touches in [2, 3] {
-                let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+                // 65: fingers that slide or pinch are no tap (a quick pinch on the Grid undid the song).
+                let tap = StillTapGestureRecognizer(target: self, action: #selector(tapped(_:)))
                 tap.numberOfTouchesRequired = touches
                 tap.cancelsTouchesInView = false
                 tap.delaysTouchesBegan = false
