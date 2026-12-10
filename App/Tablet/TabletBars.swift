@@ -10,6 +10,8 @@ import MusicDomain
 struct TabletTopBar: View {
     @Bindable var session: Session
     let solid: Bool
+    /// 66: the split view's sidebar of songs and parts (View › Songs and parts, ⌃⌘S, does the same).
+    var sidebar: Binding<Bool>? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// U42: with the recording lock on, only the instrument and Stop respond while recording.
     @AppStorage("studio.recordLock") private var recordLock = false
@@ -19,6 +21,13 @@ struct TabletTopBar: View {
         GlassEffectContainer(spacing: LuzGlass.spacing) {
             VStack(spacing: 6) {
                 HStack(spacing: 12) {
+                    if let sidebar {
+                        IconButton(symbol: "sidebar.leading", label: TabletCopy.key("Songs and parts"), color: .secondary, isOn: sidebar.wrappedValue) {
+                            sidebar.wrappedValue.toggle()
+                        }
+                        .hoverEffect(.highlight)
+                        .accessibilityIdentifier("ipad.sidebar.toggle")
+                    }
                     TabletProjectsButton(session: session)
                     TabletTitle(session: session)
                     RoomStrip(session: session)

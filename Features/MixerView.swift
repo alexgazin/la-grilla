@@ -517,6 +517,7 @@ struct MixerView: View {
                 .shadow(color: color.opacity(active && contrast != .increased ? 0.5 : 0), radius: 6)
         }
         .buttonStyle(StudioQuietButtonStyle())
+        .modifier(TabletHover()) // 66: the pointer's highlight on Mute and Solo (iPad only)
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 

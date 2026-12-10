@@ -22,6 +22,13 @@ extension View {
     }
 }
 
+// 66 · The column is laid out beside the canvas (an `HStack` in the split view's detail), not the system `inspector`:
+// on iPadOS 26 the system inspector floats over the content and hands it a trailing safe area, so the Grid's
+// horizontal timeline ran on under the panel (Build61iPadUITests.testInspectorColumn, "the Grid and the panel do not
+// overlap", failed on both iPads) and its close button got no hit point (testCaptureiPadScreens). The canvas keeps its
+// place in the tree whether the panel is a column or a sheet, so a window resized across 1,000 pt (or a folding
+// screen) moves an open panel between column and sheet without losing the canvas's state. iPhone: the same sheet call.
+
 private struct LuzPanelItem<Item: Identifiable, Panel: View>: ViewModifier {
     @Binding var item: Item?
     let onDismiss: (() -> Void)?
@@ -29,21 +36,23 @@ private struct LuzPanelItem<Item: Identifiable, Panel: View>: ViewModifier {
     @Environment(\.tablet) private var tablet
 
     @ViewBuilder func body(content: Content) -> some View {
-        if tablet.inspectorIsColumn {
-            content.inspector(isPresented: shown) { column }
+        if tablet.layout.isTablet {
+            HStack(spacing: 0) {
+                content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                if tablet.inspectorIsColumn, let item {
+                    TabletInspector(width: tablet.layout.inspectorWidth, close: { close() }) { panel(item) }
+                }
+            }
+            .sheet(item: sheetItem, onDismiss: { if !tablet.inspectorIsColumn { onDismiss?() } }, content: panel)
         } else {
             content.sheet(item: $item, onDismiss: onDismiss, content: panel)
         }
     }
 
-    private var shown: Binding<Bool> {
-        Binding(get: { item != nil }, set: { visible in if !visible { close() } })
-    }
-
-    @ViewBuilder private var column: some View {
-        if let item {
-            TabletInspector(width: tablet.layout.inspectorWidth, close: { close() }) { panel(item) }
-        }
+    /// The sheet under 1,000 pt; from 1,000 pt the same item stands in the column, so the sheet's nil is not a close.
+    private var sheetItem: Binding<Item?> {
+        let column = tablet.inspectorIsColumn
+        return Binding(get: { column ? nil : item }, set: { value in if !column || value != nil { item = value } })
     }
 
     private func close() {
@@ -60,17 +69,22 @@ private struct LuzPanelFlag<Panel: View>: ViewModifier {
     @Environment(\.tablet) private var tablet
 
     @ViewBuilder func body(content: Content) -> some View {
-        if tablet.inspectorIsColumn {
-            content.inspector(isPresented: shown) {
-                TabletInspector(width: tablet.layout.inspectorWidth, close: { close() }) { panel() }
+        if tablet.layout.isTablet {
+            HStack(spacing: 0) {
+                content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                if tablet.inspectorIsColumn, isPresented {
+                    TabletInspector(width: tablet.layout.inspectorWidth, close: { close() }) { panel() }
+                }
             }
+            .sheet(isPresented: sheetShown, onDismiss: { if !tablet.inspectorIsColumn { onDismiss?() } }, content: panel)
         } else {
             content.sheet(isPresented: $isPresented, onDismiss: onDismiss, content: panel)
         }
     }
 
-    private var shown: Binding<Bool> {
-        Binding(get: { isPresented }, set: { visible in if !visible { close() } })
+    private var sheetShown: Binding<Bool> {
+        let column = tablet.inspectorIsColumn
+        return Binding(get: { !column && isPresented }, set: { shown in if !column { isPresented = shown } })
     }
 
     private func close() {
@@ -80,8 +94,8 @@ private struct LuzPanelFlag<Panel: View>: ViewModifier {
     }
 }
 
-/// The inspector column: matte, a close button at the top (`ipad.inspector.close`), the panel's own navigation
-/// below. The container is `ipad.inspector` (design §4.10).
+/// The inspector column: matte, a hairline on its leading edge, a close button at the top (`ipad.inspector.close`),
+/// the panel's own navigation below. The container is `ipad.inspector` (design §4.10).
 private struct TabletInspector<Panel: View>: View {
     let width: Double
     let close: () -> Void
@@ -93,6 +107,7 @@ private struct TabletInspector<Panel: View>: View {
                 Spacer(minLength: 0)
                 Button { close() } label: {
                     Image(systemName: "xmark").font(.body.weight(.semibold)).foregroundStyle(Color.muted).frame(width: 44, height: 44)
+                        .contentShape(.hoverEffect, Circle())
                 }
                 .buttonStyle(.plain)
                 .hoverEffect(.highlight)
@@ -102,9 +117,11 @@ private struct TabletInspector<Panel: View>: View {
             .padding(.horizontal, 8)
             panel().environment(\.luzPanelClose, close)
         }
+        .frame(width: CGFloat(width))
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(Color.ink)
+        .overlay(alignment: .leading) { Rectangle().fill(Color.outline.opacity(0.6)).frame(width: 0.5).ignoresSafeArea().accessibilityHidden(true) }
         .tint(.mint)
-        .inspectorColumnWidth(CGFloat(width))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ipad.inspector")
     }
@@ -125,11 +142,13 @@ extension EnvironmentValues {
 
 /// Pointer hover on iPad (design §4.8): the system highlight on clips, cells and controls; never on pads, keys or
 /// steps, which are instruments. Nothing on the iPhone.
+/// 66: on every iPad window, the narrow one and the sheets included (sheets sit outside the tablet shell, where
+/// `\.tablet` reads `.phone`), with the highlight shaped like the control (`shape`).
 struct TabletHover: ViewModifier {
-    @Environment(\.tablet) private var tablet
+    var shape: AnyShape = AnyShape(RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
 
     @ViewBuilder func body(content: Content) -> some View {
-        if tablet.layout.isTablet { content.hoverEffect(.highlight) } else { content }
+        if TabletDevice.isPad { content.contentShape(.hoverEffect, shape).hoverEffect(.highlight) } else { content }
     }
 }
 

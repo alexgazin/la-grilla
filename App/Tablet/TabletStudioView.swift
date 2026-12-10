@@ -10,22 +10,56 @@ import MusicDomain
 /// - the keyboard dock (⇧⌘K) and the console capsule (≤ 720 pt, one row when wide) sit in the bottom bar.
 /// Every floating bar has its own `GlassEffectContainer`; over Jam the chrome is solid. The session's sheets are
 /// still presented by `StudioView`, around this view.
+///
+/// 66 (December 2026 guidelines report, HIG Windows): a `NavigationSplitView`. The sidebar holds the song's parts and
+/// the songs (`TabletSidebar`, ⌃⌘S or the top bar's sidebar button; hidden at first and remembered per window); the
+/// detail is the studio, whose class follows the canvas's own width (`TabletLayout.canvas`), so the sidebar, the
+/// inspector column, a resized window or a folding screen narrow the canvas and never swap the tree or need a minimum
+/// width. The inspector column stands inside the detail (`luzPanel`).
 struct TabletStudioView: View {
     @Bindable var session: Session
+    /// The window's class and width (the shell); the canvas's own come from the detail column.
     let layout: TabletLayout
     let width: Double
     @ObservedObject private var state = TabletState.shared
+    @ObservedObject private var center = TabletRequestCenter.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// ⌥⌘S: the selected track's sound, as its sound button opens it.
     @State private var soundTrack: TabletSoundTarget?
+    /// The sidebar of songs and parts, per window (restored with it).
+    @SceneStorage("tablet.sidebar") private var sidebarShown = false
+    @State private var compactColumn = NavigationSplitViewColumn.detail
 
     /// 58-LG: Jam's chrome is solid (real-time rule).
     private var solidChrome: Bool { session.tab == 1 }
 
     var body: some View {
+        NavigationSplitView(columnVisibility: columns, preferredCompactColumn: $compactColumn) {
+            TabletSidebar(session: session)
+                .navigationSplitViewColumnWidth(CGFloat(TabletLayout.sidebarWidth))
+        } detail: {
+            GeometryReader { proxy in
+                let canvasWidth = Double(proxy.size.width)
+                studio(TabletLayout.canvas(window: layout, width: canvasWidth), width: canvasWidth)
+            }
+            .toolbar(.hidden, for: .navigationBar)
+        }
+        .navigationSplitViewStyle(.balanced)
+        // UI tests start each launch with the sidebar hidden (the system may restore a window from the last run).
+        .onAppear { if Luz.uiTesting, sidebarShown { sidebarShown = false } }
+        .onChange(of: center.requests.sidebar) { _, _ in sidebarShown.toggle() }
+        .onChange(of: center.requests.trackSound) { _, _ in openTrackSound() }
+        .sheet(item: $soundTrack) { target in TrackSoundPicker(session: session, trackID: target.id) }
+    }
+
+    private var columns: Binding<NavigationSplitViewVisibility> {
+        Binding(get: { sidebarShown ? .all : .detailOnly }, set: { visibility in sidebarShown = visibility != .detailOnly })
+    }
+
+    private func studio(_ canvas: TabletLayout, width: Double) -> some View {
         VStack(spacing: 0) {
             TabletNotices(session: session)
-            canvas
+            self.canvas(canvas)
         }
         .overlay(alignment: .top) { TabletToast(session: session, solid: solidChrome) }
         .animation(toastMotion, value: session.toast)
@@ -33,22 +67,20 @@ struct TabletStudioView: View {
         .animation(reduceMotion ? nil : Luz.Motion.morph, value: session.audio.error)
         .background(Color.ink).foregroundStyle(Color.studioText)
         .modifier(TabletStudioCompanions(session: session))
-        .environment(\.tablet, TabletContext(layout: layout, width: width, requests: state.requests))
-        .onChange(of: state.requests.trackSound) { _, _ in openTrackSound() }
-        .sheet(item: $soundTrack) { target in TrackSoundPicker(session: session, trackID: target.id) }
+        .environment(\.tablet, TabletContext(layout: canvas, width: width, requests: center.requests))
     }
 
     /// The workspace between the bars; the bars are safe-area bars, so the content scrolls clear of them.
-    private var canvas: some View {
+    private func canvas(_ canvas: TabletLayout) -> some View {
         TabletWorkspace(session: session)
-            .safeAreaBar(edge: .top, spacing: 0) { TabletTopBar(session: session, solid: solidChrome) }
-            .safeAreaBar(edge: .bottom, spacing: 0) { bottomBar }
+            .safeAreaBar(edge: .top, spacing: 0) { TabletTopBar(session: session, solid: solidChrome, sidebar: $sidebarShown) }
+            .safeAreaBar(edge: .bottom, spacing: 0) { bottomBar(canvas) }
     }
 
-    private var bottomBar: some View {
+    private func bottomBar(_ canvas: TabletLayout) -> some View {
         VStack(spacing: 0) {
-            if state.keyboardDock { TabletKeyboardDock(session: session, layout: layout) }
-            TabletConsole(session: session, layout: layout, solid: solidChrome)
+            if state.keyboardDock { TabletKeyboardDock(session: session, layout: canvas) }
+            TabletConsole(session: session, layout: canvas, solid: solidChrome)
         }
     }
 
