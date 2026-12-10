@@ -201,37 +201,33 @@ struct PlayheadFollowTests {
         #expect(back == 0)
     }
 
-    @Test func aScrollByHandHoldsTheFollowUntilTheMusicArrives() throws {
+    @Test func aScrollByHandHoldsTheBarsUntilPlaybackStartsAgain() throws {
         var follow = PlayheadFollow()
         _ = follow.step(playheadX: 400, offset: 400 - width / 3, viewportWidth: width, contentWidth: content, time: 0)
         follow.hold()
-        // The musician looks ahead (the playhead left of the view) or back: nothing moves.
-        let r6 = follow.step(playheadX: 410, offset: 600, viewportWidth: width, contentWidth: content, time: 0.1)
-        #expect(r6 == nil)
-        let r7 = follow.step(playheadX: 420, offset: 0, viewportWidth: width, contentWidth: content, time: 0.2)
-        #expect(r7 == nil)
+        // Looking ahead, back, or with the playhead walking past the third and up to the edge: nothing moves.
+        var x = 410.0, time = 0.0
+        for offset in [600.0, 0, 300] {
+            for _ in 0..<120 {
+                x += 2; time += 1.0 / 120
+                let stepped = follow.step(playheadX: x, offset: offset, viewportWidth: width, contentWidth: content, time: time)
+                #expect(stepped == nil)
+            }
+        }
         #expect(follow.held)
-        // Looking ahead: the playhead walks in and past the third: follow takes it from there, no jump.
-        let r8 = follow.step(playheadX: 700, offset: 600, viewportWidth: width, contentWidth: content, time: 0.3)
-        #expect(r8 == nil)
-        let caughtStep = follow.step(playheadX: 708, offset: 600, viewportWidth: width, contentWidth: content, time: 0.31)
-        let caught = try #require(caughtStep)
-        #expect(!follow.held)
-        #expect(abs(caught - (708 - width / 3)) < 1e-9 && caught - 600 < 2)
     }
 
-    @Test func aPlayheadCaughtAtTheEdgeGlidesBackToTheThird() throws {
+    @Test func takingOverPastTheThirdGlidesBackInsteadOfJumping() throws {
         var follow = PlayheadFollow()
         follow.hold()
-        // Left at 60 % of the view after a scroll by hand: held while it walks…
+        follow.resume()
+        #expect(!follow.held)
+        // Play starts with the playhead at 60 % of the view: taken where it is (nothing moves this frame)…
         let r9 = follow.step(playheadX: 192, offset: 0, viewportWidth: width, contentWidth: content, time: 0)
         #expect(r9 == nil)
-        // …until the edge, where follow takes it where it is (nothing moves this frame)…
-        let r10 = follow.step(playheadX: 290, offset: 0, viewportWidth: width, contentWidth: content, time: 1)
-        #expect(r10 == nil)
-        #expect(!follow.held)
-        // …and glides it back to the third over the next seconds, a little faster than the music.
-        var offset = 0.0, x = 290.0, time = 1.0
+        #expect(abs(follow.anchor - 0.6) < 1e-9)
+        // …and glided back to the third over the next seconds, a little faster than the music.
+        var offset = 0.0, x = 192.0, time = 0.0
         for _ in 0..<360 {
             x += 0.4; time += 1.0 / 120
             let stepped = follow.step(playheadX: x, offset: offset, viewportWidth: width, contentWidth: content, time: time)

@@ -74,31 +74,33 @@ public struct PlayheadInterpolator: Sendable {
 
 /// 65 · Where the Grid's bars scroll while the song plays: continuously with the playhead, which rests a
 /// third of the way in (the music ahead stays in view), instead of the line running off the screen. The
-/// musician's hands win: a scroll by hand holds the follow, and the music picks it up again when the
-/// playhead walks past the third from the left, or reaches the right edge (then the bars glide it back
-/// to the third, without a jump). Under Reduce Motion the bars turn a page at the edge instead.
+/// musician's hands win: a scroll or a pinch by hand holds the follow, and the bars stay where they were put
+/// until playback starts again (or the bars are brought back to the playhead). Taking over, the follow takes
+/// the playhead where it is: past the third, the bars glide it back there instead of jumping. Under Reduce
+/// Motion the bars turn a page at the right edge instead.
 public struct PlayheadFollow: Sendable {
     /// Where the playhead rests, as a share of the visible bars.
     public static let restingAnchor = 1.0 / 3
-    /// The right edge zone: a held follow picks the playhead up here; Reduce Motion turns the page here.
+    /// Reduce Motion turns the page when the playhead reaches this share of the width.
     public static let edge = 0.9
-    /// How fast a playhead caught at the edge glides back to the third (seconds, e-folding).
+    /// How fast a playhead taken past the third glides back to it (seconds, e-folding).
     public static let settleTime = 0.8
 
-    /// The musician scrolled by hand: the bars stay where they put them.
+    /// The musician scrolled by hand: the bars stay where they put them until `resume`.
     public private(set) var held = false
-    /// Where the playhead is kept (a share of the width): the third, or where it was caught.
+    /// Where the playhead is kept (a share of the width): the third, or where it was taken.
     public private(set) var anchor = restingAnchor
-    private var lastScreen: Double?
+    /// The next frame with the playhead in view takes it where it is.
+    private var catching = true
     private var lastTime: Double?
 
     public init() {}
 
-    /// The musician's fingers took the bars (or a tap moved them somewhere): follow lets go.
-    public mutating func hold() { held = true; lastScreen = nil }
+    /// The musician's fingers took the bars: the follow lets go.
+    public mutating func hold() { held = true }
 
-    /// Play from a stop: follow takes over again, at the third.
-    public mutating func resume() { held = false; anchor = Self.restingAnchor; lastScreen = nil; lastTime = nil }
+    /// Playback starts (or the bars come back to the playhead): the follow takes over again.
+    public mutating func resume() { held = false; catching = true; anchor = Self.restingAnchor; lastTime = nil }
 
     /// One frame: the offset to scroll the bars to, or nil to leave them. `x` is the playhead in content
     /// points, `offset` the bars' current scroll, `time` the frame time in seconds.
@@ -107,23 +109,17 @@ public struct PlayheadFollow: Sendable {
         let maximumOffset = max(0, contentWidth - width)
         let elapsed = lastTime.map { min(0.25, max(0, time - $0)) } ?? 0
         lastTime = time
-        guard width > 0, x.isFinite, offset.isFinite, maximumOffset > 0.5 else { lastScreen = nil; return nil }
+        guard !held, width > 0, x.isFinite, offset.isFinite, maximumOffset > 0.5 else { return nil }
         let screen = x - offset
-        let previous = lastScreen
-        lastScreen = screen
         func clamped(_ value: Double) -> Double { min(maximumOffset, max(0, value)) }
         let visible = screen >= 0 && screen <= width
         var caught = false
-        if held {
-            let third = Self.restingAnchor * width
-            let crossed = visible && screen >= third && (previous.map { $0 < third } ?? false)
-            let atEdge = visible && screen >= Self.edge * width
-            guard crossed || atEdge else { return nil }
+        if catching {
+            catching = false
             // Taken where it is: the glide back to the third starts from here, never with a jump.
-            held = false; caught = true
-            anchor = crossed ? Self.restingAnchor : screen / width
+            if visible { anchor = max(Self.restingAnchor, screen / width); caught = true }
         }
-        var target: Double
+        let target: Double
         if pages {
             guard !visible || screen >= Self.edge * width else { return nil }
             target = clamped(x - (1 - Self.edge) * width)
