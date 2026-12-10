@@ -2,7 +2,8 @@ import Foundation
 import MusicDomain
 
 // Kept apart from FactoryInstruments.swift so the sound-bank check (sound-bank-preview.yml), which builds
-// FactoryInstruments.swift on macOS without the app, does not need `Session`.
+// FactoryInstruments.swift on macOS without the app, needs neither `Session` nor the recorded banks
+// (`prepareStudioSound` in StudioInstruments.swift, which needs UIKit).
 @MainActor extension Session {
     /// 59 · Puts a catalog instrument on a track in one edit (one Undo): the fallback recording or
     /// synth goes into `instrumentSample` and the id into `studioSound`.
@@ -53,5 +54,42 @@ import MusicDomain
         }
         try Task.checkCancellation()
         try await assignSounds([(nil, sound)], trackID: trackID, projectID: projectID, revision: revision)
+    }
+}
+
+extension SoundBankLibrary {
+    /// 59 · A short example of a catalog instrument rendered on this iPhone with its real bank, for
+    /// instruments the app has no bundled preview clip of.
+    func auditionCatalogInstrument(_ entry: InstrumentEntry) async throws -> URL {
+        let prepared = try prepareCatalogInstrument(entry)
+        var project = Project.demo(), library = SampleLibrary()
+        let harmony = project.tracks[0].id
+        project = try TrackSoundPreview.project(from: project, trackID: harmony, palette: .classic)
+        project.tracks[0].instrumentSample = prepared.asset
+        library.insert(try PreparedSampleBank(asset: prepared.asset, data: prepared.data))
+        library.insertStudio(try prepareStudioSound(entry.id))
+        project.tracks[0].studioSound = entry.id
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("wav")
+        let settings = WAVSettings(sampleRate: 48_000, bitDepth: 16, tailSeconds: 0, dither: false)
+        _ = try await OfflineRenderer.render(project, to: path, settings: settings, isolatedTrack: harmony, samples: library)
+        return path
+    }
+
+    func auditionFactoryInstrument(_ instrument: FactoryInstrument) async throws -> URL {
+        let prepared = try prepareFactoryInstrument(instrument)
+        var project = Project.demo(), library = SampleLibrary()
+        let harmony = project.tracks[0].id
+        project = try TrackSoundPreview.project(from: project, trackID: harmony, palette: .classic)
+        project.tracks[0].instrumentSample = prepared.asset
+        library.insert(try PreparedSampleBank(asset: prepared.asset, data: prepared.data))
+        if let id = prepared.studioSound {
+            // 58: a studio sound is heard as itself or not at all (never its v1 in its place).
+            library.insertStudio(try prepareStudioSound(id))
+            project.tracks[0].studioSound = id
+        }
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("wav")
+        let settings = WAVSettings(sampleRate: 48_000, bitDepth: 16, tailSeconds: 0, dither: false)
+        _ = try await OfflineRenderer.render(project, to: path, settings: settings, isolatedTrack: harmony, samples: library)
+        return path
     }
 }
