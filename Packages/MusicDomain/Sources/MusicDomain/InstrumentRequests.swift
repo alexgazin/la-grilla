@@ -163,6 +163,19 @@ public enum InstrumentRequest {
         return RulesBackingComposer.styleGenre(rest.joined(separator: " ")) != nil
     }
 
+    /// 65: true when the request leaves the drums out by name ("no drums", «без ударных»), not only
+    /// names melodic instruments: a backing that keeps the song's form then takes out the beat the
+    /// song had, instead of leaving it under a "no drums" request.
+    public static func refusesRhythm(_ text: String) -> Bool {
+        let list = words(text)
+        var consumed = Set<Int>()
+        for reading in readings(list) { consumed.formUnion(reading.index..<(reading.index + reading.length)) }
+        return list.indices.contains { index in
+            let word = list[index]
+            return !consumed.contains(index) && (beatWords.contains(word) || beatStems.contains { word.hasPrefix($0) }) && negated(list, at: index)
+        }
+    }
+
     /// Whether the words name this stand-in (not after "no" or «без»).
     static func isNamed(_ standIn: StandIn, in words: [String]) -> Bool {
         for index in words.indices where !isPunctuation(words[index]) {

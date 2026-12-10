@@ -2920,6 +2920,7 @@
 "Hints that save time" = "Подсказки, которые экономят время";
 "Repeat bar 1 to 4 or 8 bars, make the chorus when the verse is ready: one tap, or swipe the hint away." = "Повторить такт 1 на 4 или 8 тактов, сделать припев, когда куплет готов — одно касание или смахните подсказку.";
 "%@: your own drums were kept." = "%@: ваши барабаны сохранены.";
+"%@: your own drums were taken out, as asked." = "%@: ваши барабаны убраны, как вы просили.";
 "Not now: use the offline composer" = "Не сейчас — офлайн-композитор";
 "The chords track is locked, so the chords stay as they are." = "Дорожка аккордов заблокирована, аккорды остаются как есть.";
 "New chords" = "Новые аккорды";

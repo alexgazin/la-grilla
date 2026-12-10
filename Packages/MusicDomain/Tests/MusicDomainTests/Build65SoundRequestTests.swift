@@ -107,6 +107,62 @@ struct Build65SoundRequestTests {
         #expect(HandpanBansuriRequestTests.playsHandpanAndFlute(result.project, melody: 3), "\(result.project.tracks.map(\.studioSound))")
     }
 
+    static let andrey = "тихий эмбиент без ударных: хэндпан и бансури"
+    static func drumHits(_ project: Project) -> Int { Compiler.notes(project).filter { $0.pad >= 0 }.count }
+
+    /// The song as it was: the demo's own beat on part 1, a ready beat from the table on part 2.
+    static func songWithBeats() throws -> Project {
+        var project = Project.demo()
+        try SectionEditing.append(name: "Chorus", bars: 4, to: &project)
+        try BackingEditor.placeRhythm(BeatPreset.library[0], at: .init(sectionID: project.sections[1].id), in: &project, recordedKit: false)
+        return project
+    }
+
+    @Test(arguments: Build65SoundRequestTests.beatless + [Build65SoundRequestTests.andrey])
+    func aKeptFormTakesTheBeatOutWhenTheRequestSaysNoDrums(_ text: String) throws {
+        let project = try Self.songWithBeats()
+        #expect(Self.drumHits(project) > 0)
+        #expect(InstrumentRequest.refusesRhythm(text))
+        let brief = BackingBrief(style: text, form: .keep, lockedSections: BackingBrief.lockingWrittenChords(project))
+        let input = BackingTask.Input(brief: brief, project: project, language: "ru")
+        // On this iPhone, and Claude answering a beat anyway: neither leaves a drum hit.
+        let rules = try #require(BackingTask.offlinePlan(input))
+        var claude = rules
+        for index in claude.sections.indices { claude.sections[index].rhythm = BeatPreset.library[0].id }
+        for plan in [rules, claude] {
+            let result = try BackingTask.result(plan, input: input).output
+            #expect(Self.drumHits(result.project) == 0, "\(result.changes.map(\.rhythm))")
+            #expect(result.project.sections.allSatisfy { $0.backing?.rhythm == nil })
+            #expect(result.changes.allSatisfy { $0.rhythm.isEmpty })
+            #expect(HandpanBansuriRequestTests.playsHandpanAndFlute(result.project, melody: 3), "\(result.project.tracks.map(\.studioSound))")
+            #expect(result.repairs.contains(String(format: "%@: your own drums were taken out, as asked.", project.sections[0].name)), "\(result.repairs)")
+            #expect(result.project.sections.map(\.length) == project.sections.map(\.length), "The form stays")
+        }
+        #expect(ClaudeBacking.userMessage(brief, project: project).contains("No drums: rhythm none in every part."))
+    }
+
+    @Test func onlyAnAskedNoDrumsOrALockTouchesTheBeat() throws {
+        let project = try Self.songWithBeats()
+        // Melodic instruments alone add no beat but leave the song's own, as before (a style word
+        // brings its beat); a hang drum or no bass is no "no drums".
+        for text in ["хэндпан и бансури", "handpan ambient, no bass", "hang drum and flute"] {
+            #expect(!InstrumentRequest.refusesRhythm(text), "\(text)")
+            let brief = BackingBrief(style: text, form: .keep)
+            let result = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: project), brief: brief, project: project)
+            #expect(Self.drumHits(result.project) > 0, "\(text)")
+            #expect(!result.repairs.contains { $0.contains("taken out") }, "\(result.repairs)")
+            #expect(!ClaudeBacking.userMessage(brief, project: project).contains("No drums"))
+        }
+        #expect(InstrumentRequest.refusesRhythm("no drums or bass, a flute") && InstrumentRequest.refusesRhythm("без барабанов и баса"))
+        // A locked drum track keeps its drums and says so.
+        var locked = project
+        locked.tracks[1].locked = true
+        let brief = BackingBrief(style: Self.andrey, form: .keep)
+        let result = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: locked), brief: brief, project: locked)
+        #expect(result.project.tracks[1].clips == locked.tracks[1].clips && Self.drumHits(result.project) > 0)
+        #expect(result.repairs.contains("The drums track is locked, so the drums stay as they are."), "\(result.repairs)")
+    }
+
     @Test(arguments: Build65SoundRequestTests.beatless)
     func wholeSongPlaysThemInALittleRoomOnTheUprightBass(_ text: String) throws {
         let language: WholeSongLanguage = text.hasPrefix("quiet") ? .english : .russian

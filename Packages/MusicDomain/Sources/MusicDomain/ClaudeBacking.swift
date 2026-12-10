@@ -136,6 +136,7 @@ public enum ClaudeBacking {
         let key = roots[project.keyRoot] + (project.minor ? " minor" : " major")
         lines.append("Style: " + (brief.style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "your choice" : String(brief.style.prefix(120))))
         if !brief.mood.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines.append("Wishes: " + String(brief.mood.prefix(300))) }
+        if InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood) { lines.append("No drums: rhythm none in every part.") }
         lines.append(brief.keepKeyAndTempo ? "Keep the key \(key) and the tempo \(Int(project.bpm.rounded())) BPM." : "Current key \(key), tempo \(Int(project.bpm.rounded())) BPM; you may change them.")
         if let scale = project.scale, let kind = ScaleCatalog.kind(scale.kind) {
             let notes = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
@@ -279,6 +280,13 @@ public enum ClaudeBacking {
         // 64: the drums' kit as asked (the plan's, the request's words, the genre's kit); nil leaves
         // it to each beat.
         let kitWish = RecordedKits.backingWish(plan: plan.instruments?.drums, words: brief.style + " " + brief.mood)
+        // 65: "no drums" / «без ударных» leaves no beat in the parts the plan writes, whatever the
+        // answer says: a kept form took the song's beat along under a calm handpan backing. Only a
+        // locked drum track keeps its drums.
+        let noDrums = InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood)
+        if noDrums, result.tracks[1].locked == true {
+            repairs.append(NSLocalizedString("The drums track is locked, so the drums stay as they are.", comment: "AI repair"))
+        }
         for (part, index) in zip(parts, targets) where index < result.sections.count {
             let section = result.sections[index]
             let existing = BackingEditor.chordSlots(result, sectionID: section.id)
@@ -307,7 +315,11 @@ public enum ClaudeBacking {
                 try BackingEditor.writeChords(slots, sectionID: section.id, fill: true, in: &result)
             }
             var rhythmTitle = ""
-            if let preset = BeatPreset.library.first(where: { $0.id == part.rhythm }) {
+            if noDrums {
+                if BackingEditor.removeDrums(sectionID: section.id, in: &result).handMade {
+                    repairs.append(String(format: NSLocalizedString("%@: your own drums were taken out, as asked.", comment: "AI repair"), section.name))
+                }
+            } else if let preset = BeatPreset.library.first(where: { $0.id == part.rhythm }) {
                 // Drums you played or programmed stay; only empty parts and template beats change.
                 if BackingEditor.hasHandMadeDrums(result, sectionID: section.id) {
                     repairs.append(String(format: NSLocalizedString("%@: your own drums were kept.", comment: "AI repair"), section.name))

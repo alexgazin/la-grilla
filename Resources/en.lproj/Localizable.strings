@@ -2918,6 +2918,7 @@
 "Hints that save time" = "Hints that save time";
 "Repeat bar 1 to 4 or 8 bars, make the chorus when the verse is ready: one tap, or swipe the hint away." = "Repeat bar 1 to 4 or 8 bars, make the chorus when the verse is ready: one tap, or swipe the hint away.";
 "%@: your own drums were kept." = "%@: your own drums were kept.";
+"%@: your own drums were taken out, as asked." = "%@: your own drums were taken out, as asked.";
 "Not now: use the offline composer" = "Not now: use the offline composer";
 "The chords track is locked, so the chords stay as they are." = "The chords track is locked, so the chords stay as they are.";
 "New chords" = "New chords";
