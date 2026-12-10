@@ -125,7 +125,7 @@
 	<key>NSFaceIDUsageDescription</key>
 	<string>Open projects you chose to hide behind Face ID.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Record a melody you sing or a sound you choose to capture, tune an instrument, and hear your voice commands, which are recognised on this iPhone and never leave it. The microphone turns on only when you tap Record or Speak, open the tuner or turn on hands-free.</string>
+	<string>La Grilla uses the microphone only when you start it: to record vocals, a melody you sing to turn into notes or a sound to sample, to tune an instrument, to measure audio latency and to hear your voice commands. Speech is recognised on this iPhone and its audio never leaves it; recordings stay here unless you share them.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Connect a Bluetooth MIDI keyboard or controller when you open the Bluetooth MIDI picker.</string>
 	<key>UIBackgroundModes</key>
