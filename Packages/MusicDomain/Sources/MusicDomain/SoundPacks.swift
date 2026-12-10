@@ -464,6 +464,9 @@ public enum PackEvent: Equatable, Sendable {
     case foundDownload
     /// Launch: a download paused with resume data.
     case resumable(fraction: Double)
+    /// 65 · Launch, back in the app: an update that fixes how an instrument plays
+    /// (`InstrumentResolver.fixes`) starts on its own when nothing stands in the way.
+    case autoUpdate
 }
 
 /// What the app must do after an event (the machine itself does no I/O).
@@ -527,6 +530,9 @@ public struct PackMachine: Equatable, Sendable {
     public private(set) var latest: [String: Int] = [:]
     /// Packs whose transfer was just cancelled: only they can report a cancel that did not land.
     public private(set) var cancelling: Set<String> = []
+    /// 65 · Updates the musician cancelled, by pack: the version they turned down. `autoUpdate`
+    /// leaves that version alone (the Update button still downloads it); the app keeps the list.
+    public private(set) var declinedUpdates: [String: Int] = [:]
 
     public init(states: [String: PackState] = [:]) {
         self.states = states
@@ -541,6 +547,11 @@ public struct PackMachine: Equatable, Sendable {
     }
 
     public func state(of pack: String) -> PackState { states[pack] ?? .available }
+
+    /// 65 · The updates turned down before this launch (`declinedUpdates`, as the app saved it).
+    public mutating func remember(declined: [String: Int]) {
+        declinedUpdates.merge(declined) { max($0, $1) }
+    }
 
     /// The fraction downloaded so far (the last progress, kept while paused).
     public func fraction(of pack: String) -> Double { fractions[pack] ?? 0 }
@@ -637,7 +648,22 @@ public struct PackMachine: Equatable, Sendable {
         case .latestVersion(let version): return latestVersion(version, pack: pack)
         case .foundDownload: return foundDownload(pack)
         case .resumable(let fraction): return resumable(fraction, pack: pack)
+        case .autoUpdate: return autoUpdate(pack, context: context)
         }
+    }
+
+    /// 65 · A fixed pack reaches the musician without a button, within the same limits as their own
+    /// downloads but never asking: only an update that fixes an instrument they have
+    /// (`InstrumentResolver.fixes`), not one they cancelled, never over cellular unless they allow
+    /// cellular downloads, never in Low Data Mode, and only with room for it. Otherwise the pack stays
+    /// "Update", its old version keeps playing what it plays right and the fixed instruments play
+    /// their core.
+    private mutating func autoUpdate(_ pack: SoundPack, context: PackContext) -> [PackEffect] {
+        guard case .updateAvailable(let installed, let latest) = state(of: pack.id), InstrumentResolver.fixes(pack, installed: installed, latest: latest),
+              (declinedUpdates[pack.id] ?? 0) < latest, pack.minAppBuild <= context.appBuild,
+              context.freeBytes >= (verifiedDownloads.contains(pack.id) ? pack.requiredInstallBytes : pack.requiredFreeBytes),
+              context.online, !context.constrained, !context.expensive || context.cellular == .allow else { return [] }
+        return request(pack, context: context)
     }
 
     /// Download, Update, Retry and "Check again": only from a resting state.
@@ -768,6 +794,8 @@ public struct PackMachine: Equatable, Sendable {
         clearTransfer(id)
         if state.holdsDownloadSlot { cancelling.insert(id) }
         states[id] = restingState(pack)
+        // 65: a cancelled update is not started again on its own.
+        if case .updateAvailable(_, let latest) = states[id] { declinedUpdates[id] = latest }
         return effects
     }
 
@@ -899,6 +927,8 @@ public struct PackMachine: Equatable, Sendable {
             return []
         case .failed(let failure, retryable: true) where context.online && (failure == .network || failure == .timeout):
             return request(pack, context: context)
+        // 65: on Wi-Fi again, a fixing update starts.
+        case .updateAvailable: return autoUpdate(pack, context: context)
         default: return []
         }
     }

@@ -21,6 +21,8 @@ import UserNotifications
 @MainActor @Observable
 final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
     static let installTaskID = "com.alexgazin.LaGrilla.pack-install"
+    /// 65 · `PackMachine.declinedUpdates` across launches: a cancelled update stays the musician's to start.
+    static let declinedUpdatesKey = "packs.declined-updates"
     static let shared = PackManager(launch: .current)
     /// This build for `SoundPack.minAppBuild`; at least 59, the build this code ships in.
     static let appBuild = max(59, Int(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "") ?? 0)
@@ -95,6 +97,9 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
         let transport = Self.transport(launch.packSource, fixture: launch.packFixture, layout: layout, fixtureRoot: fixtureRoot)
         source = transport.source
         installer = transport.installer
+        if !launch.uiTesting, let declined = UserDefaults.standard.dictionary(forKey: Self.declinedUpdatesKey) as? [String: Int] {
+            machine.remember(declined: declined)
+        }
     }
 
     /// Call once from `LaGrillaApp.init()` (before launch ends, as BackgroundTasks requires):
@@ -295,6 +300,7 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
         guard let pack = pack(id) else { return }
         let before = machine
         for effect in machine.send(event, to: pack, context: context()) { perform(effect) }
+        if machine.declinedUpdates != before.declinedUpdates { UserDefaults.standard.set(machine.declinedUpdates, forKey: Self.declinedUpdatesKey) }
         if machine != before { onChange?() }
     }
 
@@ -517,6 +523,8 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
             }
         }
         if fixture == .allStates { seedAllStates() }
+        // 65: an update that fixes how an instrument plays starts on its own (Wi-Fi, room for it).
+        for pack in packs { send(.autoUpdate, pack.id) }
         await refreshInstalledBytes()
     }
 
@@ -600,6 +608,7 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
         refreshStorage()
         for pack in catalog {
             if case .needsStorage = machine.state(of: pack.id) { send(.storageChanged, pack.id) }
+            send(.autoUpdate, pack.id)
         }
         resumeStalledWork()
     }

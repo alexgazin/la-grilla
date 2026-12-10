@@ -3765,6 +3765,7 @@
 "Getting ready to play · %lld of %lld" = "Getting ready to play · %lld of %lld";
 "Downloaded · %@ on iPhone" = "Downloaded · %@ on iPhone";
 "New version · download %@" = "New version · download %@";
+"Sound fix · download %@ · light versions play until then" = "Sound fix · download %@ · light versions play until then";
 "Files damaged; light versions play" = "Files damaged; light versions play";
 "Download stopped · retrying in %lld s" = "Download stopped · retrying in %lld s";
 "Files arrived damaged; download again" = "Files arrived damaged; download again";

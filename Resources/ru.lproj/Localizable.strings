@@ -3767,6 +3767,7 @@
 "Getting ready to play · %lld of %lld" = "Готовлю к игре · %lld из %lld";
 "Downloaded · %@ on iPhone" = "Скачано · %@ на iPhone";
 "New version · download %@" = "Новая версия · скачать %@";
+"Sound fix · download %@ · light versions play until then" = "Исправленный звук · скачать %@ · пока играют лёгкие версии";
 "Files damaged; light versions play" = "Файлы повреждены — играют лёгкие версии";
 "Download stopped · retrying in %lld s" = "Загрузка прервалась · повторю через %lld с";
 "Files arrived damaged; download again" = "Файлы пришли с ошибкой — скачаю заново";
