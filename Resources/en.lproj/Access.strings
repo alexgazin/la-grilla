@@ -1,0 +1,82 @@
+/* 66 · Accessibility of the editors (VoiceOver, Dynamic Type, step modes, piano-roll folds). Localizable.strings is frozen. */
+
+/* Lists and the grid table */
+"%@ and %@" = "%@ and %@";
+"empty bar" = "empty bar";
+"Bar %lld, %@: %@" = "Bar %lld, %@: %@";
+"chords" = "chords";
+"drums" = "drums";
+"bass" = "bass";
+"melody" = "melody";
+"rest" = "rest";
+"muted" = "muted";
+"audio" = "audio";
+"no audio" = "no audio";
+
+/* Chord cells */
+"flat" = "flat";
+"sharp" = "sharp";
+"degree %@" = "degree %@";
+"with %@" = "with %@";
+
+/* Piano roll */
+"All" = "All";
+"Scale" = "Scale";
+"In use" = "In use";
+"Earlier by a step" = "Earlier by a step";
+"Later by a step" = "Later by a step";
+"Down a semitone" = "Down a semitone";
+"Up a semitone" = "Up a semitone";
+"Down a step of the key" = "Down a step of the key";
+"Up a step of the key" = "Up a step of the key";
+"Down an octave" = "Down an octave";
+"Up an octave" = "Up an octave";
+"Duplicate" = "Duplicate";
+"Delete" = "Delete";
+
+/* Step sequencer */
+"On/Off" = "On/Off";
+"Velocity" = "Velocity";
+"Chance" = "Chance";
+"Repeats" = "Repeats";
+"%@, velocity %lld" = "%@, velocity %lld";
+"%@, chance %lld%%" = "%@, chance %lld%%";
+"%@, once" = "%@, once";
+"%@, %lld times" = "%@, %lld times";
+"1/8 triplet" = "1/8 triplet";
+"1/16 triplet" = "1/16 triplet";
+
+/* Levels */
+"%.1f decibels" = "%.1f decibels";
+"centre" = "centre";
+"%lld left" = "%lld left";
+"%lld right" = "%lld right";
+
+/* Grid and song table */
+"Song" = "Song";
+"Sections" = "Sections";
+"Parts" = "Parts";
+"Chord changes" = "Chord changes";
+"Empty bars" = "Empty bars";
+"Add chord" = "Add chord";
+"Next chord in the key" = "Next chord in the key";
+"Previous chord in the key" = "Previous chord in the key";
+"Listen" = "Listen";
+"Move earlier by a beat" = "Move earlier by a beat";
+"Move later by a beat" = "Move later by a beat";
+
+/* Piano roll controls */
+"Rows" = "Rows";
+"%@ at %@" = "%@ at %@";
+
+/* Step values */
+"Tap edits" = "Tap edits";
+"Louder" = "Louder";
+"Softer" = "Softer";
+"More likely" = "More likely";
+"Less likely" = "Less likely";
+"More repeats" = "More repeats";
+"Fewer repeats" = "Fewer repeats";
+
+/* Knobs */
+"Reset to default" = "Reset to default";

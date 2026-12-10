@@ -27,6 +27,9 @@ final class GuideVoiceRenderer: GuideVoiceCache, @unchecked Sendable {
         return renders[key]?.id
     }
 
+    /// 65 · Live playback looks phrases up with the lexicon they were rendered with (English keys matched only by luck).
+    var lexicon: EnglishLexicon? { Self.lexicon }
+
     /// The same, awaited: true when any phrase was rendered. (Views use this form: an Xcode 26.3 IRGen crash hit
     /// a Bool callback converted inside a SwiftUI view file.)
     @discardableResult func prepare(_ project: Project) async -> Bool {
@@ -64,21 +67,10 @@ final class GuideVoiceRenderer: GuideVoiceCache, @unchecked Sendable {
         }
     }
 
-    /// One phrase through `lg_sing_render` (≈ 100× faster than real time).
+    /// One phrase through `lg_sing_render` (≈ 100× faster than real time). 65: the domain renders it
+    /// (`GuideVoice.render`: articulated consonants, scoops, a vibrato that varies by phrase), so tests hear the same.
     static func render(_ phrase: GuidePhrase, bpm: Double) -> [Float]? {
-        let input = GuideVoice.kernelInput(phrase, bpm: bpm)
-        let frames = Int(input.seconds * Double(rate)) + rate / 10
-        var out = [Float](repeating: 0, count: frames)
-        var voice = LGSingVoice(preset: phrase.preset, level: -6, breath: 0.05, vibratoCents: 22, vibratoHz: 5.2, seed: 60)
-        let written = input.notes.withUnsafeBufferPointer { notes in
-            input.phones.withUnsafeBufferPointer { phones in
-                out.withUnsafeMutableBufferPointer { buffer in
-                    lg_sing_render(&voice, notes.baseAddress, Int32(notes.count), phones.baseAddress, Int32(phones.count), Double(rate), buffer.baseAddress, Int32(buffer.count))
-                }
-            }
-        }
-        guard written > 0 else { return nil }
-        return Array(out.prefix(Int(written)))
+        GuideVoice.render(phrase, bpm: bpm, rate: rate)
     }
 
     /// Live playback's take source: the song's own takes plus the guide renders.

@@ -107,6 +107,8 @@ public enum TrackFeel {
         value.sameNoteFadeMs = sameNoteFadeMs
         value.velocityCurve = studio ? studioCurve : curve
         value.velocityTone = track.role == .drums || studio ? 0.5 : track.role == .bass ? 0.8 : 1
+        // 65: a realism track whose bank has one or two velocity layers darkens its soft notes more.
+        if studio, let tone = InstrumentRealism.velocityTone(for: track) { value.velocityTone = tone }
         value.pitchCents = pitchCents * scale
         value.gainDB = gainDB * scale
         value.toneSpread = toneSpread * scale

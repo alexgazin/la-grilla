@@ -6,6 +6,14 @@ source is stereo, mono 128 kbps otherwise) + its LGS3 zone table → `pack.json`
 ustar archive `<packID>-v<version>.tar` in $LG_SOUND_PACKS (default /home/user/sound-packs).
 `packs.json` (the remote catalog, also committed as Resources/Instruments/packs.json) lists every
 pack's file, size and sha256. Packs are never committed.
+
+65 · A plan entry may set `"codec": "flac"` (with its own `minAppBuild` and `version`): the zones are
+fitted to the kernel first, then only the kept zones are joined gaplessly (no priming, no gaps) into one
+16-bit FLAC stream at the source rate and channel count. Its table and pack.json entry carry `pcmSha256`
+(every zone's frames in table order, Int16 LE interleaved), which the installer checks against the cache
+lg_pack_decode writes (build 59's FLAC path: no format change, old packs load as before). A licence whose
+evidence is a PDF is shipped as a generated text notice; the licence member's sha256 is that of the bytes
+written. Pack-only instruments still need a committed preview (`build.py previews <id>`).
 """
 from __future__ import annotations
 
@@ -35,6 +43,8 @@ MAX_PACK_BYTES = 250_000_000
 RESIDENT_LIMIT = 16_000_000
 RESIDENT_TARGET = 15_500_000
 MAX_LAYERS = 16
+# 65: a pack plan entry chooses its codec: "aac" (the default, every pack up to build 64) or "flac" (lossless 16-bit).
+CODECS = {"aac", "flac"}
 MAX_VARIANTS = 16
 DEFAULT_HEAD_MS = 200
 
@@ -154,7 +164,11 @@ def _source_format(regions) -> tuple[int, int]:
     return (48000 if rate >= 48000 else 44100), channels
 
 
-def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
+def build_instrument(recipe: dict, out_dir: Path, work: Path, codec: str = "aac") -> dict:
+    """One instrument of a pack: `<id>.m4a` (AAC, packs before 65) or `<id>.flac` (65: lossless 16-bit, the
+    zones back to back in table order, so the installer's PCM hash equals the table's pcmSha256) + `<id>.json`."""
+    if codec not in CODECS:
+        raise ValueError(f"{recipe['id']}: codec {codec} (one of {sorted(CODECS)})")
     rid = recipe["id"]
     kit = recipe["kind"] == "kit"
     full = dict(recipe.get("full", {}))
@@ -207,6 +221,8 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
     peak = max(s["peakDB"] + r.volume for s, (r, _, _) in zip(stats, chosen))
     applied = min(wanted, core.PEAK_CEILING_DB - peak)
     makeup = round(min(core.MAKEUP_LIMIT_DB, max(0.0, wanted - applied)), 2)
+    if codec == "flac":
+        return _finish_flac(recipe, full, chosen, stats, rate, channels, applied, makeup, wanted, out_dir, work)
     listing = work / "list.txt"
     listing.write_text("".join(f"{s['path']} {10 ** ((applied + r.volume) / 20):.6f}\n" for s, (r, _, _) in zip(stats, chosen)))
     stream = work / "stream.raw"
@@ -254,6 +270,79 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path) -> dict:
     return table
 
 
+def _table_flags(recipe: dict, channels: int) -> int:
+    kit = recipe["kind"] == "kit"
+    return formats.FLAG_HERMITE | (formats.FLAG_KIT if kit else 0) | (formats.FLAG_RINGS_OUT if recipe.get("ringsOut") else 0) | \
+        (formats.FLAG_STEREO if channels == 2 else 0)
+
+
+def _finish_flac(recipe: dict, full: dict, chosen: list, stats: list, rate: int, channels: int, applied: float, makeup: float,
+                 wanted: float, out_dir: Path, work: Path) -> dict:
+    """The lossless half of `build_instrument` (65). The table is fitted to the kernel's limits first, so the stream
+    holds exactly the zones the table keeps, back to back (no gaps, no seeks at install), then FLAC-encoded and
+    decoded again to prove the PCM is bit-exact."""
+    rid, kit = recipe["id"], recipe["kind"] == "kit"
+    known = sources.load_sources()
+    zones, position = [], 0
+    for index, ((region, top, variant), s) in enumerate(zip(chosen, stats)):
+        source = known[region.extra["collection"]]
+        tune = core.auto_tune(region, core.source_cents(source, region), recipe) if full.get("autoTune") and not kit else region.tune
+        z = formats.zone(region.pitch, top, variant, region.kind, position, s["frames"], s["loopStart"], s["loopEnd"] if s["loopEnd"] else 0,
+                         tune, makeup, source=region.file, source_sha256=sources.file_sha(source, region.file), collection=source["id"])
+        z["_index"] = index
+        zones.append(z)
+        position += s["frames"]
+    fitted, changes = fit_table({"rate": rate, "channels": channels, "zones": zones})
+    for change in changes:
+        print(f"  {rid}: {change}", flush=True)
+    kept = fitted["zones"]
+    listing = work / "list.txt"
+    listing.write_text("".join(f"{stats[z['_index']]['path']} {10 ** ((applied + chosen[z['_index']][0].volume) / 20):.6f}\n" for z in kept))
+    stream = work / "stream.raw"
+    concat = audio.lab("concat", listing, stream, channels, "gap=0")
+    for path in work.glob("zone*.raw"):   # the stream holds them now (disk: a hero piano is gigabytes of PCM)
+        path.unlink()
+    for z, start in zip(kept, concat["starts"]):
+        z["offset"] = start
+        del z["_index"]
+    pcm_sha = audio.sha256(stream)
+    target = out_dir / f"{rid}.flac"
+    audio.encode_flac(stream, target, rate, channels)
+    back_sha, back_bytes = audio.flac_pcm_sha256(target)
+    if back_sha != pcm_sha or back_bytes != stream.stat().st_size:
+        raise ValueError(f"{rid} (pack): the FLAC does not decode to the stream bit for bit")
+    stream.unlink()
+    tops = sorted({z["velocityTop"] for z in kept if z["kind"] == 0})
+    table = formats.zone_table(
+        instrument_id=rid, file=target.name, codec=f"flac 16-bit {'stereo' if channels == 2 else 'mono'}", encoder=audio.encoder_version(),
+        rate=rate, channels=channels, priming=0, frames=concat["frames"], bytes_=target.stat().st_size, sha256=audio.sha256(target),
+        pcm_sha256=pcm_sha, flags=_table_flags(recipe, channels), layers=tops, zones=kept, tier="full", kind=recipe["kind"],
+        level={"reference": "piano-v2", "gainDB": round(applied, 2), "makeupDB": makeup, "offsetDB": round(applied + makeup - wanted, 2),
+               "matchedTo": "piano-v2 (as the core)"},
+        digest={"lossless": True, "clipped": concat["clipped"], "fitted": changes})
+    problems = kernel_problems(table)
+    if problems:
+        raise ValueError(f"{rid} (pack): the kernel would refuse the table: {problems[0]}")
+    formats.write_json(out_dir / f"{rid}.json", table)
+    return table
+
+
+LICENCE_URLS = {"CC0-1.0": "https://creativecommons.org/publicdomain/zero/1.0/", "CC-BY-3.0": "https://creativecommons.org/licenses/by/3.0/",
+                "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/", "Unlicense": "https://unlicense.org/"}
+
+
+def _licence_member(source: dict) -> bytes:
+    """The licence text a pack carries for a collection: the evidence file's bytes, or, when the evidence is a PDF
+    (Karoryfer states CC0 in its user guide), a plain-text notice quoting it."""
+    evidence = sources.stamp(source)["licenceEvidence"]
+    path = sources.source_dir(source) / evidence["file"]
+    if path.suffix.lower() != ".pdf":
+        return path.read_bytes()
+    return (f"{source['credit']}\n{source['homepage']}\n\nLicence: {source['licence']} {LICENCE_URLS.get(source['licence'], '')}\n\n"
+            f"The collection states its licence in {evidence['file']} (sha256 {evidence['sha256']}):\n"
+            f"\"{evidence['marker']}\"\n").encode()
+
+
 def build_pack(entry: dict, version: int, root: Path) -> dict:
     code, pack_id = entry["code"], entry["id"]
     staging = root / f".{pack_id}.staging"
@@ -262,18 +351,25 @@ def build_pack(entry: dict, version: int, root: Path) -> dict:
     staging.mkdir(parents=True)
     work = Path(tempfile.mkdtemp(prefix=f"lg-pack-{pack_id}-"))
     known = sources.load_sources()
+    # 65: an entry may choose its codec, its own version and the first app build that installs it.
+    codec = entry.get("codec", "aac")
+    min_app_build = int(entry.get("minAppBuild", MIN_APP_BUILD))
+    version = int(entry.get("version", version))
     instruments, members, collections, credits = [], [], set(), set()
     try:
         for rid in entry["instruments"]:
             recipe = recipes.load(rid)
-            table = build_instrument(recipe, staging, work)
+            table = build_instrument(recipe, staging, work, codec)
             notes = [z for z in table["zones"] if z["kind"] == 0]
-            instruments.append({
+            item = {
                 "id": rid, "file": table["file"], "zonesFile": f"{rid}.json", "rate": table["rate"], "channels": table["channels"],
                 "layers": len(table["layers"]), "roundRobin": 1 + max((z["variant"] for z in notes), default=0),
                 "zones": len(table["zones"]), "releaseZones": sum(1 for z in table["zones"] if z["kind"] == 1),
                 "installBytes": formats.ram_bytes(table), "downloadBytes": table["bytes"],
-            })
+            }
+            if codec == "flac":   # lossless: the installer requires the decoded PCM to hash to this exactly
+                item["pcmSha256"] = table["pcmSha256"]
+            instruments.append(item)
             for spec in recipes.parse_specs(recipe):
                 collections.add(spec["collection"])
             credits.add(recipe.get("credit") or known[recipes.parse_specs(recipe)[0]["collection"]]["credit"])
@@ -287,16 +383,15 @@ def build_pack(entry: dict, version: int, root: Path) -> dict:
         licences = []
         for collection in sorted(collections):
             source = known[collection]
-            evidence = sources.stamp(source)["licenceEvidence"]
-            text = (sources.source_dir(source) / evidence["file"]).read_bytes()
+            text = _licence_member(source)
             name = f"LICENSES/{collection}.txt"
             members.append((name, text))
-            licences.append({"collection": collection, "licence": source["licence"], "file": name, "sha256": evidence["sha256"]})
+            licences.append({"collection": collection, "licence": source["licence"], "file": name, "sha256": hashlib.sha256(text).hexdigest()})
         download = sum(f["bytes"] for f in files)
         install = sum(item["installBytes"] for item in instruments)
         manifest = formats.pack_manifest(pack_id=pack_id, code=code, version=version, title=entry["title"], instruments=instruments,
                                          files=files, licences=licences, credits=sorted(credits), download_bytes=download,
-                                         install_bytes=install, min_app_build=MIN_APP_BUILD)
+                                         install_bytes=install, min_app_build=min_app_build)
         manifest_bytes = (json.dumps(manifest, indent=1, ensure_ascii=False) + "\n").encode()
         file_name = f"{pack_id}-v{version}.tar"
         target = root / file_name
@@ -309,19 +404,21 @@ def build_pack(entry: dict, version: int, root: Path) -> dict:
             manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(), install_bytes=install,
             instruments=[{key: item[key] for key in ("id", "layers", "roundRobin", "zones", "releaseZones", "channels", "rate", "installBytes")}
                          for item in instruments],
-            licences=sorted({item["licence"] for item in licences}), credits=sorted(credits), min_app_build=MIN_APP_BUILD)
+            licences=sorted({item["licence"] for item in licences}), credits=sorted(credits), min_app_build=min_app_build)
     finally:
         shutil.rmtree(work, ignore_errors=True)
         shutil.rmtree(staging, ignore_errors=True)
 
 
 def write_catalog(entries: list[dict], root: Path) -> None:
-    """packs.json next to the packs and the committed copy (identical bytes)."""
+    """packs.json next to the packs and the committed copy (identical bytes). Sound packs only: a deploy folder's
+    packs.json merged with the server's (merge_catalog.py) also lists the model packs, which stay server-side (65)."""
     existing = {}
     for path in (root / "packs.json", COMMITTED_CATALOG):
         if path.exists():
             for pack in json.loads(path.read_text()).get("packs", []):
-                existing[pack["id"]] = pack
+                if pack.get("kind") != "model":
+                    existing[pack["id"]] = pack
     for entry in entries:
         existing[entry["id"]] = entry
     order = [p["id"] for p in plan()["packs"]]

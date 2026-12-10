@@ -96,7 +96,7 @@ final class Build61PluginsUITests: XCTestCase {
         shoot("61-plugin-screen")
         app.buttons["plugin.keys"].tap()
         XCTAssertTrue(eventually { !keyboard.exists }, "The keyboard switch hides the keyboard")
-        app.buttons["plugin.done"].tap()
+        app.buttons["plugin.close"].tap()
         XCTAssertTrue(app.navigationBars["Sound"].waitForExistence(timeout: 10))
     }
 
@@ -151,7 +151,7 @@ final class Build61PluginsUITests: XCTestCase {
         XCTAssertTrue(notes.waitForExistence(timeout: 15)); notes.tap()
         XCTAssertTrue(app.navigationBars["Piano roll"].waitForExistence(timeout: 8))
         app.buttons["notes.add"].tap()
-        app.buttons["Done"].tap()
+        app.sheetClose("pianoroll").tap()
         openSound(app, role: "melody")
         useSampler(app)
         let freeze = app.switches["sound.plugin.freeze"]
@@ -165,7 +165,7 @@ final class Build61PluginsUITests: XCTestCase {
         XCTAssertTrue(notes.waitForExistence(timeout: 15)); notes.tap()
         XCTAssertTrue(app.navigationBars["Piano roll"].waitForExistence(timeout: 8))
         app.buttons["notes.add"].tap()
-        app.buttons["Done"].tap()
+        app.sheetClose("pianoroll").tap()
         openSound(app, role: "melody")
         let refresh = app.buttons["sound.plugin.freeze.refresh"]
         reveal(refresh, in: app)

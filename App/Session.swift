@@ -6,7 +6,7 @@ import AVFoundation
 import Observation
 
 @MainActor @Observable final class Session {
-    var project = Project.demo(){didSet{reconcileEditorSelection();followSongLength(from:oldValue)}}; var history = History(); let audio = AudioController()
+    var project = Project.demo(){didSet{reconcileEditorSelection();followSongLength(from:oldValue)}}; var history = History(){didSet{systemUndo.historyChanged(history.marker)}}; let audio = AudioController()
     @ObservationIgnored lazy var performance=PerformanceController(audio:audio)
     @ObservationIgnored lazy var midi:MIDIController={
         let controller=MIDIController(hub:audio.midiHub)
@@ -121,6 +121,14 @@ import Observation
         guard arguments.contains("--uitesting"),let index=arguments.firstIndex(of:"--project-store-id"),arguments.indices.contains(index+1)else{return nil}
         return UUID(uuidString:arguments[index+1])
     }
+    /// 66 · People blocked on this iPhone by name (remix authors, names in the room; Guideline 1.2). UI tests keep their own list.
+    var blockedPeople=BlockedPeople.load(key:Session.blockedPeopleKey){didSet{blockedPeople.save(key:Session.blockedPeopleKey)}}
+    nonisolated static var blockedPeopleKey:String{
+        let arguments=ProcessInfo.processInfo.arguments
+        guard arguments.contains("--uitesting")else{return BlockedPeople.storageKey}
+        let store=arguments.firstIndex(of:"--project-store-id").flatMap{arguments.indices.contains($0+1) ? arguments[$0+1]:nil} ?? "launch-\(ProcessInfo.processInfo.processIdentifier)"
+        return "safety.qa.\(store).blocked"
+    }
     private var lastProjectKey:String {
         guard ProcessInfo.processInfo.arguments.contains("--uitesting")else{return "studio.lastProjectID"}
         if let id=Self.qaProjectStoreID{return "studio.qa.\(id.uuidString).lastProjectID"}
@@ -129,18 +137,22 @@ import Observation
     private func generatedLoopKey(_ id:UUID)->String{lastProjectKey+".generatedLoop."+id.uuidString}
     private func restoreGeneratedLoop(){
         guard let value=UserDefaults.standard.dictionary(forKey:generatedLoopKey(project.id)),let bars=value["bars"] as? Int,(1...64).contains(bars),let enabled=value["enabled"] as? Bool else{return}
-        loopBars=min(bars,max(1,(project.length-section.start)/barTicks));loop=enabled
+        // 66: a loop drawn on the ruler comes back where it was (a saved choice without "start" loops from the part).
+        loopStart=(value["start"] as? Int).flatMap{SongLoop.keptRegion(startBar:$0,bars:bars,songBars:project.length/barTicks)}.map{$0.lowerBound*barTicks}
+        loopBars=min(bars,max(1,(project.length-(loopStart ?? section.start))/barTicks));loop=enabled
     }
     private func saveGeneratedLoopPreference(){
         let key=generatedLoopKey(project.id)
         guard UserDefaults.standard.dictionary(forKey:key) != nil else{return}
-        UserDefaults.standard.set(["bars":loopBars,"enabled":loop],forKey:key)
+        var value:[String:Any]=["bars":loopBars,"enabled":loop]
+        if let loopStart{value["start"]=loopStart/barTicks}
+        UserDefaults.standard.set(value,forKey:key)
     }
     /// 65 · How a song opens before its saved listening choice (if any) applies: a song with parts plays
     /// through, a one-part sketch loops whole. Before, the loop was on for every song and kept the last
     /// song's length, so a 44-bar song opened looping the first four bars of the selected part.
     private func applyListeningDefault(){
-        loopBars=max(1,project.length/barTicks);loop=SongLoop.loopsByDefault(sectionCount:project.sections.count)
+        loopStart=nil;loopBars=max(1,project.length/barTicks);loop=SongLoop.loopsByDefault(sectionCount:project.sections.count)
     }
     /// 65 · A loop that covered the whole song keeps covering it after an edit that changes its length
     /// (Whole song builds the song into a 4-bar sketch); a sketch that grows parts plays through.
@@ -203,7 +215,7 @@ import Observation
     }
     var section: MusicDomain.Section { displayProject.sections.first(where: {$0.id == selectedSection}) ?? displayProject.sections[0] }
     var loopLengthOptions:[Int]{Array(Set([1,2,4,8,16,32,64]+[loopBars])).sorted()}
-    var loopRange: Range<Int> {if performance.contextActive{return section.start..<section.start+section.length};if let audioTakeRange,audioTakeRange.upperBound<=project.length{return audioTakeRange};if loop,let clip=focusedDrumClip{return clip.start..<clip.start+clip.length};let start = section.start; return loop ? start..<min(project.length,start + loopBars*barTicks) : 0..<project.length }
+    var loopRange: Range<Int> {if performance.contextActive{return section.start..<section.start+section.length};if let audioTakeRange,audioTakeRange.upperBound<=project.length{return audioTakeRange};if loop,let clip=focusedDrumClip{return clip.start..<clip.start+clip.length};return loop ? SongLoop.range(start:loopStart ?? section.start,bars:loopBars,songLength:project.length) : 0..<project.length }
     /// 60 · While loop takes or a punch-in record: the bars the transport plays (nil otherwise).
     var audioTakeRange: Range<Int>?
     var pending: Bool { !performance.contextActive && audio.playing && audio.pendingSnapshot }
@@ -378,7 +390,9 @@ import Observation
         if audio.playing{remoteActive=true}
         guard remoteActive else{return}
         let source=displayProject,seconds=performance.contextActive ? performance.seconds:audio.tick/Double(ppq)*60/source.bpm
-        remote.update(title:source.name,seconds:seconds,duration:Double(source.length)/Double(ppq)*60/source.bpm,playing:audio.playing)
+        // 66 · K: the part under the playhead beside the app's name (next / previous skip by part).
+        let part:String?=performance.contextActive ? section.name:SectionNavigation.index(at:Int(audio.tick),in:source.sections).map{source.sections[$0].name}
+        remote.update(title:source.name,seconds:seconds,duration:Double(source.length)/Double(ppq)*60/source.bpm,playing:audio.playing,section:part)
     }
     private func remoteCommand(_ action:StudioRemoteAction){
         switch action {
@@ -386,6 +400,8 @@ import Observation
         case .pause:if audio.playing{togglePlay()}
         case .toggle:remoteStarting=true;togglePlay();remoteStarting=false
         case .stop:interrupt();remote.clear();remoteActive=false
+        case .nextSection:skipSection(1)
+        case .previousSection:skipSection(-1)
         }
         updateNowPlaying();suspendIdleAudio()
     }
@@ -526,6 +542,19 @@ import Observation
         guard moved else{return}
         restoreGeneratedLoop();sync();scheduleSave();showToast("Restored")
     }
+    /// 66 · HIG Sheets: an editing sheet applies each change as it is made (every one undoable); its Cancel calls
+    /// this with the song as it stood when the sheet opened. The song goes back to that state in one Undo step, so
+    /// Undo brings the sheet's changes back. Nothing happens when the sheet changed nothing or another song is open.
+    /// In a room an editing sheet has a single Close instead (`SheetEditButtons`): edits there are already shared.
+    func cancelSheetEdits(since opened:Project) {
+        guard opened.id==project.id,roomObserver==nil else{return}
+        var restored=opened;restored.revision=project.revision;restored.modified=project.modified
+        guard restored != project else{return}
+        guard !performance.contextActive,!recording,!armed else{return}
+        mixerGesture=false
+        do{try withHistoryTransaction{h,p in try h.apply(&p){$0=restored}};sync();scheduleSave();showToast("Undone")}
+        catch{message=error.localizedDescription}
+    }
     /// U6 · U7 · Hear another state of this song (a history point or a saved version)
     /// without changing the project. Stop with `endHarmonyPreview()`.
     func previewSnapshot(_ snapshot:Project) {
@@ -580,7 +609,7 @@ import Observation
     var focused:Bool{loop && loopRange == section.start..<section.start+section.length}
     func toggleFocus(){
         if focused{setLoop(enabled:false);showToast("Focus off")}
-        else{select(section);setLoop(bars:max(1,section.length/barTicks),enabled:true);showToast("Focus on the section")}
+        else{select(section);loopStart=nil;setLoop(bars:max(1,section.length/barTicks),enabled:true);showToast("Focus on the section")}
     }
     /// U3 · A request left by Siri, Shortcuts or Spotlight.
     func handleLaunch(_ request:LaunchRequest) async {
@@ -594,6 +623,9 @@ import Observation
             if let id=request.projectID{sheet=nil;await openStored(id)}
         case .recordIdea: presentEditor(.voice)
         case .export: finishTake();exportTake=nil;sheet = .export
+        // 66 · K: "New song" (a starter) and "Play my song" from Siri, Shortcuts and the Action button.
+        case .newSong: await openStarter(request.starter.flatMap(SongStarter.init(rawValue:)) ?? .popFour)
+        case .playSong: playFromShortcut()
         }
     }
     /// U4 · U13 · Runs a command from the search field or the quick bar. Commands with a
@@ -1164,7 +1196,7 @@ import Observation
     func select(_ section: MusicDomain.Section) {if performance.contextActive{performance.queueSection(section.id);return};guard !recording && !armed else{return}
         // 65: a loop on a whole part moves to the next part whole (it kept the old part's bar count).
         let following=focused && section.id != self.section.id
-        selectedSection=section.id;if following{loopBars=max(1,section.length/barTicks);saveGeneratedLoopPreference()};sync();if !audio.playing{audio.seek(section.start)}}
+        selectedSection=section.id;if following{loopStart=nil;loopBars=max(1,section.length/barTicks);saveGeneratedLoopPreference()};sync();if !audio.playing{audio.seek(section.start)}}
     /// 65 · The bars a loop holds playback in, for the transport's chip; nil while the song plays through
     /// (no loop, or a loop over the whole song) and while Perform, a loop take or a punch-in owns the range.
     var partLoop:SongLoop.Span?{
@@ -1180,10 +1212,68 @@ import Observation
     }
     /// 65 · The loop button. Off: as `releaseLoop`. On: a song with parts loops the selected part (a loop
     /// that would run from the part to the song's end is no part loop); a one-part sketch loops whole.
+    /// 66: off keeps the loop's bars, and on brings them back (a loop drawn on the ruler stays where it was drawn).
     func toggleLoop(){
         if loop{releaseLoop();return}
-        if project.sections.count>1,loopBars*barTicks>=project.length-section.start{setLoop(bars:max(1,section.length/barTicks),enabled:true)}
+        if loopStart==nil,project.sections.count>1,loopBars*barTicks>=project.length-section.start{setLoop(bars:max(1,section.length/barTicks),enabled:true)}
         else{setLoop(enabled:true)}
+    }
+    // MARK: 66 · The loop on the ruler and the loop button's menu
+    /// 66 · The first tick of a loop drawn on the ruler (Logic's cycle area): it stays there whatever part is
+    /// selected, and the loop button brings it back. Nil: the loop starts at the selected part, as before.
+    var loopStart:Int?
+    /// 66 · The loop's bars as the ruler draws them (song bars from 0), on or off: what the loop button turns on.
+    var loopRegionBars:Range<Int>{
+        let range=SongLoop.range(start:loopStart ?? section.start,bars:loopBars,songLength:project.length)
+        return range.lowerBound/barTicks..<max(range.lowerBound/barTicks+1,(range.upperBound+barTicks-1)/barTicks)
+    }
+    /// 66 · The loop has bars of its own to keep while it is off (drawn on the ruler, or a part chosen from the menu).
+    var keepsLoopRegion:Bool{loopStart != nil}
+    /// 66 · A drag along the ruler drew or moved the loop (song bars from 0): it plays there, on at once.
+    func setLoopRegion(_ bars:Range<Int>){
+        guard !performance.contextActive,!bars.isEmpty else{return}
+        guard !recording && !armed else{message="Finish the take before changing the loop.";return}
+        guard let region=SongLoop.keptRegion(startBar:bars.lowerBound,bars:bars.count,songBars:max(1,project.length/barTicks))else{return}
+        loopStart=region.lowerBound*barTicks
+        setLoop(bars:region.count,enabled:true)
+    }
+    /// 66 · "Loop this part" (the loop button's menu): the selected part, whole.
+    func loopSelectedPart(){
+        guard !performance.contextActive else{return}
+        guard !recording && !armed else{message="Finish the take before changing the loop.";return}
+        setLoopRegion(section.start/barTicks..<max(section.start/barTicks+1,(section.start+section.length)/barTicks))
+    }
+    /// 66 · "Skip loop": the loop lets go and the song plays on from the bar after it (stopped, the playhead
+    /// waits there). Its bars stay for the loop button.
+    func skipLoop(){
+        guard loop,!performance.contextActive,!recording,!armed else{return}
+        let target=SongLoop.skipTarget(range:loopRange,songLength:project.length)
+        setLoop(enabled:false)
+        guard !loop else{return}
+        if let target,audio.tick<Double(target){audio.seek(target)}
+        showToast(TransportText.string(audio.playing ? "Loop skipped · the song plays on":"Loop skipped"))
+    }
+    /// 66 · "Remove loop": the loop is off and its bars are forgotten; the loop button loops the selected part again.
+    func removeLoop(){
+        guard !performance.contextActive else{return}
+        guard !recording && !armed else{message="Finish the take before changing the loop.";return}
+        let was=loop || loopStart != nil
+        loopStart=nil
+        setLoop(bars:max(1,project.length/barTicks),enabled:false)
+        if was{showToast(TransportText.string("Loop removed"))}
+    }
+    // MARK: 66 · System undo (three-finger swipe, shake)
+    /// 66 · Mirrors the song's history into the window's undo manager (`SystemUndoBridge`).
+    let systemUndo=SystemUndoBridge()
+    /// 66 · The window's undo manager, from the Undo gesture installer.
+    func attachSystemUndo(_ manager:UndoManager?){
+        systemUndo.attach(manager,marker:history.marker){[weak self] forward in if forward{self?.redo()}else{self?.undo()}}
+    }
+    /// 66 · «Снять все соло»: every solo off in one Undo.
+    func unsoloAll(){
+        guard MixSolo.any(displayProject) else{return}
+        mixerImmediate{MixSolo.unsoloAll(in:&$0)}
+        Luz.Haptics.selection()
     }
     @discardableResult
     func reorderSection(drop items: [String], onto targetID: UUID) -> Bool {
@@ -1925,7 +2015,13 @@ import Observation
     func openRemix(_ url:URL) async {
         guard let payload=RemixLink.payload(from:url) else { message=RemixLink.Failure.damaged.localizedDescription; return }
         do {
-            let project=try await Task.detached(priority:.userInitiated){try RemixLink.project(from:payload)}.value
+            let opened=try await Task.detached(priority:.userInitiated){try RemixLink.project(from:payload)}.value
+            // 66 · Guideline 1.2: a blocked author's links don't open; words someone else wrote are filtered first.
+            if let author=opened.remixOf?.author,blockedPeople.contains(author){
+                message=SafetyCopy.format("You blocked %@ on this iPhone, so their remix links don't open. Unblock them in Settings › Shared songs and rooms.",SharedContentFilter.clean(author))
+                return
+            }
+            let project=SharedContentFilter.received(opened)
             guard await saveNewProject(project) else { return }
             let credit=project.remixOf
             showToast(credit?.author.map{String(format:NSLocalizedString("Your version of “%@” by %@",comment:"Remix opened"),credit?.title ?? "",$0)}

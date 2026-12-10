@@ -6,7 +6,9 @@ import re
 OPT_IN_DIAGNOSTICS = {"AudioRuntimeContinuityTests/testDiagnosticOnlyFreshInputLifecycleControls"}
 # 61 · The iPad layout (BUILD61_DESIGN §4.10): these classes run on the iPad simulators of the `ipad` job in
 # ios.yml, which requires each of their tests to pass there. The iPhone run leaves them out of its inventory.
-IPAD_ONLY_CLASSES = {"Build61iPadUITests"}
+# 66: Build66iPadUITests (sidebar, number keys) joins them; ios.yml lists both classes in the ipad job and skips both
+# on iPhone.
+IPAD_ONLY_CLASSES = {"Build61iPadUITests", "Build66iPadUITests"}
 
 
 def _declared_tests(directory):

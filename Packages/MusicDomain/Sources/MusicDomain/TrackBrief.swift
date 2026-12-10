@@ -54,6 +54,15 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     /// texture on the bar instead of house stabs, a held bass on the genre's recorded bass (not the
     /// synth preset). Nil plays the style's groove. Absent in older recipes.
     public var beatlessGenre: BeatPreset.Genre?
+    /// 66 · How the description wants the style played (`MusicStyleProfile`: London jazz's straight
+    /// drums, a handpan picking an ostinato, a bowed cello on the bass line instead of the double
+    /// bass); the builder's drums, bass, keys and lead follow it and the draft takes its kit and
+    /// space. Nil plays the builder's own grooves. Absent in older recipes.
+    public var styleProfile: MusicStyleProfile?
+    /// 65 · "Guide vocal (sketch voice)": the draft gets a topline the guide singer sings over the track
+    /// (`VocalTopline`, our formant synth on "la" and "loo", not a real singer). Nil (off) leaves the draft as
+    /// before. Absent in older recipes.
+    public var vocal: Bool?
     public init() {}
 
     /// 61 · The stand-in notes in the app's language ("No bansuri in the library — the concert flute plays").
@@ -61,7 +70,8 @@ public struct TrackBrief: Codable, Equatable, Sendable {
 
     /// 61 · Reads the instruments a description names and whether it wants drums.
     mutating func readInstruments(_ prompt: String, styled: Bool) -> Bool {
-        let wanted = InstrumentRequest.plan(prompt)
+        // 66: with the profile's substitutions ("cello instead of double bass": the cello on the bass).
+        let wanted = styleProfile.map { $0.instruments(in: prompt) } ?? InstrumentRequest.plan(prompt)
         if let wanted {
             instruments = wanted
             let ids = Set([wanted.chords, wanted.bass, wanted.melody, wanted.drums].compactMap { $0 })
@@ -113,22 +123,28 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             guard (0..<12).contains(root) else { throw SketchError.invalidPlan }
             let recipe = try ArrangementRecipe(brief: self, prompt: sourcePrompt)
             var project = songForm.arrangement == .groove
-                ? try GrooveArrangement.make(form: songForm, brief: self, name: name)
+                ? try GrooveArrangement.make(form: songForm, brief: self, name: name, prompt: sourcePrompt)
                 : try ExpressiveArrangement.make(form: songForm, brief: self, name: name)
             project.arrangementRecipe = recipe
             return project
         }
         let tokens = try AssistantEngine.chordTokens(chordText)
         guard tokens.count <= bars else { throw TrackBriefError.tooManyChords }
-        let chords = try tokens.map { symbol -> Chord in
+        var chords = try tokens.map { symbol -> Chord in
             do { return try Chord.parse(symbol) }
             catch { throw TrackBriefError.invalidChord(symbol) }
+        }
+        // 66: the profile's harmonic rhythm: a chord a bar becomes two (slow) or four (still) when
+        // the cycle has room and does not already hold its chords.
+        if let per = styleProfile?.barsPerChord, per > 1, chords.count * per <= bars,
+           !zip(chords, chords.dropFirst()).contains(where: { $0.symbol == $1.symbol }) {
+            chords = chords.flatMap { Array(repeating: $0, count: per) }
         }
         let plan = SketchPlan(style:style,bpm:Double(tempo),root:root,minor:minor,bars:bars,seed:seed)
         try plan.validate()
         let project = try ProjectTemplates.make(name:name,bpm:plan.bpm,root:root,minor:minor,bars:bars,template:.empty)
         let progression = SketchComposer.chordSequence(plan, cycle: chords, register: project.bassOctave)
-        return try GrooveArrangement.make(from: project, chords: progression, brief: self)
+        return try GrooveArrangement.make(from: project, chords: progression, brief: self, prompt: sourcePrompt)
     }
 
     private static let introPattern = #"\b(?:первые|first|intro(?:\s+of)?|интро)\s*[:—-]?\s*(\d+|один|два|две|четыре|восемь|one|two|four|eight)\b(?:[-\s]+(?:bars?\b|такт[а-я]*))?"#
@@ -216,6 +232,11 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         }
         var styled = false
         if let style = Self.groove(in: text) { result.usePreset(style); matched = true; styled = true }
+        // 66: how the description wants the style played; a sub-family no groove word names
+        // ("modern British jazz") plays its groove (London jazz: the jazz style, straight drums).
+        result.styleProfile = MusicStyleProfile.resolve(words: prompt)
+        if !styled, let groove = result.styleProfile?.sketchStyle { result.usePreset(groove); matched = true; styled = true }
+        var keyed = false
         // 65: quiet, ambient and meditative words are calm («тихий эмбиент»), not the 120 BPM default.
         let moods: [(words:[String],tempo:Int,minor:Bool)] = [
             (["ночн","night","тёмн","темн","dark","мрачн"],96,true),
@@ -227,6 +248,9 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         if let token = group(#"(\d+)\s*(?:bpm|бпм|ударов|уд/мин)"#,in:text) ?? group(#"(?:темп|tempo|bpm|бпм)\s*[:=]?\s*(\d+)"#,in:text) {
             guard let value=Int(token),(40...240).contains(value) else { throw TrackBriefError.invalidTempo }
             result.tempo=value; matched=true
+        } else if let range = result.styleProfile?.tempoRange, !range.contains(result.tempo) {
+            // 66: the style's tempo range (London jazz 84–118 BPM).
+            result.tempo = min(range.upperBound, max(range.lowerBound, result.tempo)); matched = true
         }
         let lengthText = text.replacingOccurrences(of: Self.introPattern, with: "", options: .regularExpression)
         if let token = group(#"(\d+)[\s-]*(?:bars?\b|такт)"#,in:lengthText) {
@@ -238,10 +262,10 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         if let note=group(keyPattern,in:text) {
             let aliases=["до":"C","ре":"D","ми":"E","фа":"F","соль":"G","ля":"A","си":"B"]
             result.root=try Chord.parse(aliases[note] ?? note).root
-            result.chordText=""; matched=true
+            result.chordText=""; matched=true; keyed = true
         }
         if let mode=group(#"\b(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную)?\b"#,in:text) {
-            result.minor=["minor","минор"].contains(mode);result.chordText="";matched=true
+            result.minor=["minor","минор"].contains(mode);result.chordText="";matched=true; keyed = true
         }
         var harmonyStyle: SketchStyle? = styled && !result.chordText.isEmpty ? result.style : nil
         if result.style == .hipHop && ["jazz","jazzy","джаз"].contains(where: text.contains) {
@@ -255,6 +279,14 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         // requests in one style don't open on the same four chords (written chords, a key or a mood
         // still clear or replace them below and above).
         if let harmonyStyle { result.chordText = result.suggestedChords(style: harmonyStyle, pick: StyleHarmony.seed(prompt) &+ UInt64(result.seed)) }
+        // 66: a sub-family with its own harmony plays its vamps (London jazz: modal minor ninths, no
+        // ii–V–I), in its usual mode unless the words spell a key or a mode.
+        if let profile = result.styleProfile, let family = profile.harmonyFamily {
+            if !keyed, let minor = profile.prefersMinor { result.minor = minor }
+            result.chordText = MusicStyleProfile.sketchChords(family: family, root: result.root, minor: result.minor,
+                                                              pick: StyleHarmony.seed(prompt) &+ UInt64(result.seed))
+            matched = true
+        }
         if let progression=group(#"(?:аккорды|chords)\s*[:=]\s*([^;\n.!?]+)"#,in:prompt) {
             let symbols=try AssistantEngine.chordTokens(progression)
             for symbol in symbols where (try? Chord.parse(symbol)) == nil { throw TrackBriefError.invalidChord(symbol) }

@@ -10,6 +10,8 @@ import MusicDomain
 struct TabletTopBar: View {
     @Bindable var session: Session
     let solid: Bool
+    /// 66: the split view's sidebar of songs and parts (View › Songs and parts, ⌃⌘S, does the same).
+    var sidebar: Binding<Bool>? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// U42: with the recording lock on, only the instrument and Stop respond while recording.
     @AppStorage("studio.recordLock") private var recordLock = false
@@ -19,6 +21,13 @@ struct TabletTopBar: View {
         GlassEffectContainer(spacing: LuzGlass.spacing) {
             VStack(spacing: 6) {
                 HStack(spacing: 12) {
+                    if let sidebar {
+                        IconButton(symbol: "sidebar.leading", label: TabletCopy.key("Songs and parts"), color: .secondary, isOn: sidebar.wrappedValue) {
+                            sidebar.wrappedValue.toggle()
+                        }
+                        .hoverEffect(.highlight)
+                        .accessibilityIdentifier("ipad.sidebar.toggle")
+                    }
                     TabletProjectsButton(session: session)
                     TabletTitle(session: session)
                     RoomStrip(session: session)
@@ -186,19 +195,21 @@ private struct TabletTransport: View {
         HStack(spacing: LuzGlass.gap) {
             LuzGlassGroup {
                 Button { if session.performance.contextActive { session.sheet = .perform } } label: {
-                    TabletReadout(session: session).padding(.leading, 18).padding(.trailing, 10)
+                    TabletReadout(session: session).padding(.leading, 18).padding(.trailing, 4)
                 }
                 .buttonStyle(StudioQuietButtonStyle(plate: false)).accessibilityIdentifier("perform.transport")
                 .accessibilityValue(Text(verbatim: session.runtimeTraceReport))
                 .overlay(alignment: .bottomTrailing) { HandsFreeIndicator(session: session).padding(.trailing, 8).padding(.bottom, 8) }
+                // 66 · Undo in the transport capsule, as on the iPhone; touch and hold for Redo and the history.
+                TransportUndoButton(session: session).padding(.trailing, 4)
             }
             LuzPlayKey(playing: session.audio.playing) { session.togglePlay() }
             LuzGlassGroup {
                 IconButton(symbol: "backward.end.fill", label: "Return to start", color: .secondary, onGlass: true) { session.rewind() }
                 recordButton
-                IconButton(symbol: "repeat", label: "Toggle loop", color: .secondary, isOn: session.loop, onGlass: true) { session.toggleLoop() }
-                    .accessibilityIdentifier("transport.loop")
-                    .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35 : 1)
+                // 66: a tap toggles (off keeps the bars); touch and hold: loop this part, skip, play on, remove. The
+                // switch is in the loop's own accent (`Color.loop`), as on the iPhone.
+                TransportLoopButton(session: session)
             }
         }
     }
@@ -236,11 +247,14 @@ private struct TabletReadout: View {
 }
 
 /// Grid, Jam and Mixer on one glass capsule, with the iPhone's labels; the chosen tab carries a light puck.
+/// 66 · As the iPhone's `StudioTabBar`: tabs only navigate, every tab shows its filled symbol, and the bar is one
+/// accessibility container, `studio.tabs`, of three buttons that keep their labels.
 private struct TabletTabs: View {
     @Bindable var session: Session
     @Namespace private var puck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.studioDensity) private var density
+    @Environment(\.colorSchemeContrast) private var contrast
     private let tabs: [(symbol: String, label: LocalizedStringKey)] = [
         ("square.grid.3x3", "Grid"), ("square.grid.2x2", "Jam"), ("slider.vertical.3", "Mixer")
     ]
@@ -249,6 +263,8 @@ private struct TabletTabs: View {
         HStack(spacing: 4) { ForEach(tabs.indices, id: \.self) { index in tab(index) } }
             .padding(4)
             .luzGlass(in: LuzGlass.dock)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("studio.tabs")
     }
 
     private func tab(_ index: Int) -> some View {
@@ -256,7 +272,7 @@ private struct TabletTabs: View {
         return Button { select(index) } label: {
             HStack(spacing: 7) {
                 Image(systemName: tabs[index].symbol).font(StudioTypography.icon).accessibilityHidden(true)
-                    .symbolVariant(selected ? .fill : .none)
+                    .symbolVariant(.fill)
                 Text(tabs[index].label).font(StudioTypography.label)
             }
             .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -268,7 +284,7 @@ private struct TabletTabs: View {
     }
 
     private var puckView: some View {
-        Capsule(style: .continuous).fill(Color.studioText.opacity(0.12))
+        Capsule(style: .continuous).fill(Color.studioText.opacity(contrast == .increased ? 0.24 : 0.12))
             .overlay(alignment: .bottom) { Capsule().fill(Color.mint).frame(width: 16, height: 2).padding(.bottom, 3) }
             .matchedGeometryEffect(id: "tab", in: puck)
     }

@@ -1,4 +1,6 @@
+import MusicDomain
 import SwiftUI
+import UIKit
 
 /// The project is not interactive until its stored document and audio graph
 /// have finished bootstrapping. A launch surface never adds an artificial delay.
@@ -27,6 +29,7 @@ struct AppStartView: View {
         Group {
             if session.ready && !splashPreview {
                 StudioView(session: session)
+                    .modifier(StudioMomentDonations(session: session))
                     .transition(.opacity)
             } else {
                 LoadingSplashView(bootstrapReady: session.ready, qaPreview: splashPreview,
@@ -42,9 +45,27 @@ struct AppStartView: View {
             guard session.message == nil, session.audio.error == nil else { return }
             let arguments = ProcessInfo.processInfo.arguments
             let testing = arguments.contains("--uitesting")
-            if testing && arguments.contains("--show-welcome") { welcomeCompleted = false }
-            let respectsWelcome = !testing || arguments.contains("--respect-welcome") || arguments.contains("--show-welcome")
-            showWelcome = !welcomeCompleted && respectsWelcome
+            let askedForWelcome = testing && arguments.contains("--show-welcome")
+            if askedForWelcome || (testing && arguments.contains("--first-run")) { welcomeCompleted = false }
+            // 66 · K: the first launch opens on a playing loop, not on the welcome form (FirstRunPolicy). UI tests
+            // start as before unless they ask: `--show-welcome` for the sheet of 60, `--first-run` for the loop.
+            let respectsWelcome = !testing || arguments.contains("--respect-welcome") || askedForWelcome || arguments.contains("--first-run")
+            let fresh = session.entries.count == 0 || (session.entries.count == 1 && session.project.name == Project.demo().name)
+            let context = FirstRunPolicy.Context(welcomeCompleted: welcomeCompleted, respectsWelcome: respectsWelcome,
+                                                 showWelcome: askedForWelcome,
+                                                 otherAudioPlaying: FirstRun.shared.otherAudioAtLaunch,
+                                                 voiceOverRunning: UIAccessibility.isVoiceOverRunning,
+                                                 freshLibrary: fresh)
+            switch FirstRunPolicy.opening(context) {
+            case .welcomeSheet:
+                showWelcome = true
+            case .playingLoop(let autoplay):
+                welcomeCompleted = true
+                Task { await session.beginFirstRun(autoplay: autoplay) }
+            case .studio:
+                // Songs of their own from before the welcome: they open on their work, and that is the first run done.
+                if respectsWelcome && !welcomeCompleted { welcomeCompleted = true }
+            }
         }
         .sheet(isPresented: $showWelcome, onDismiss: { welcomeCompleted = true }) {
             GettingStartedView(close: {

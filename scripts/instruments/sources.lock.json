@@ -1,5 +1,19 @@
 {
   "collections": {
+    "accurate-salamander": {
+      "url": "https://archive.org/download/httpswww.ir.isas.jaxa.jpcyamauchaccuratesalamander/AccurateSalamanderGrandPianoV6.2e_48khz24bit_flac.zip",
+      "commit": "v6.2e",
+      "licence": "CC-BY-3.0",
+      "licenceEvidence": {
+        "file": "README.txt",
+        "sha256": "28b1310c2be5a90c7aca0cbc9d6f8df734253b68088d76de6d4f92bb98f57b79",
+        "marker": "CC-by (same licence as the original version) http://creativecommons.org/licenses/by/3.0/"
+      },
+      "fileCount": 717,
+      "bytes": 795141106,
+      "listingSha256": "e67894cf1ec2adcc6a78e0b8381de18a9c1df1b28eaf8ebd7e9103fe01266a88",
+      "archiveSha256": "7c74a05dd43b21233a7e55d18a5c7c1d51001c84fb8d42e43aa011e9c9ff6694"
+    },
     "freepats-accordion": {
       "url": "https://github.com/freepats/button-accordion-HN",
       "commit": "d70d16456fd99305d1c24c612b205ab38846eb0f",
@@ -144,6 +158,19 @@
       "bytes": 97000428,
       "listingSha256": "27a10dff75f13d63d1ab8ef50e4e602fdb053b734588d213dd9fc8c26792f7d5"
     },
+    "jsteeldrum": {
+      "url": "https://github.com/sfzinstruments/jlearman.SteelDrum",
+      "commit": "dc15a36ad69a43b0d240fcbd0cc78fbc61b2b47e",
+      "licence": "Unlicense",
+      "licenceEvidence": {
+        "file": "LICENSE",
+        "sha256": "88d9b4eb60579c191ec391ca04c16130572d7eedc4a86daa58bf28c6e14c9bcd",
+        "marker": "This is free and unencumbered software released into the public domain."
+      },
+      "fileCount": 378,
+      "bytes": 43393153,
+      "listingSha256": "1c381e61416ef52ffa45720a288e4163771819ce608ad3fd0b42042579d33223"
+    },
     "karoryfer-bear-sax": {
       "url": "https://github.com/sfzinstruments/karoryfer.bear-sax",
       "commit": "7abb3c652525a15dfac80e1b5dfbba9964ee568f",
@@ -182,6 +209,19 @@
       "fileCount": 535,
       "bytes": 145398028,
       "listingSha256": "55bae67b38f5b872306a9fd19f11658ab99aa4bf1ac84a228f9978b1ba361f6b"
+    },
+    "karoryfer-black-and-blue": {
+      "url": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses",
+      "commit": "6e7d674cdb41be7a54dbccb15472401ad01099b9",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "Black_And_Blue_Basses_user_guide.pdf",
+        "sha256": "082efc14a52093f84d11f522c3a286ce25c6c24ac8f950eb14bd22cc67389053",
+        "marker": "This is free and open-source, with a CC 0 license."
+      },
+      "fileCount": 1397,
+      "bytes": 803609280,
+      "listingSha256": "3802334168791190a33059a94334a7abb1d610d72bf68d4125ecd5dcc321f03c"
     },
     "karoryfer-black-and-green": {
       "url": "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars",

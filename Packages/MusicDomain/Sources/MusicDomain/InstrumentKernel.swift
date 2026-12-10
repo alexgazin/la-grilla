@@ -150,6 +150,14 @@ public enum InstrumentKernel {
         tracks.withUnsafeBufferPointer { lg_track_expression(kernel, $0.baseAddress, Int32(clamping: $0.count)) } != 0
     }
 
+    /// 65 · Per-track instrument realism in project track order (at most 8): stereo width, key
+    /// spread, ensemble, borrowed round robin, damping. Empty clears it; all-zero values are
+    /// bit-identical to never calling it.
+    @discardableResult
+    public static func trackRealism(_ kernel: OpaquePointer, _ tracks: [LGTrackRealism]) -> Bool {
+        tracks.withUnsafeBufferPointer { lg_track_realism(kernel, $0.baseAddress, Int32(clamping: $0.count)) } != 0
+    }
+
     /// Per-note curves for the music snapshot `revision`, sorted by (track, tick, pitch). Empty
     /// clears them (bit-identical).
     @discardableResult

@@ -1,0 +1,112 @@
+{
+ "id": "grand-salamander",
+ "kind": "melodic",
+ "family": "keys",
+ "tier": "hero",
+ "names": {
+  "en": "Salamander grand",
+  "ru": "Рояль Salamander"
+ },
+ "tags": {
+  "en": [
+   "piano",
+   "grand",
+   "grand piano",
+   "concert grand",
+   "yamaha",
+   "salamander",
+   "acoustic",
+   "classical"
+  ],
+  "ru": [
+   "рояль",
+   "фортепиано",
+   "концертный рояль",
+   "ямаха",
+   "классика"
+  ]
+ },
+ "genres": [
+  "pop",
+  "jazz",
+  "rnb",
+  "acoustic"
+ ],
+ "gmProgram": 0,
+ "range": [
+  21,
+  108
+ ],
+ "comfortable": [
+  36,
+  96
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "none",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.6
+ },
+ "fallback": "piano",
+ "pack": "P21",
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "accurate-salamander",
+   "root": "48khz24bit",
+   "include": "\\.flac$",
+   "pattern": "^(?P<midi>\\d{3})_[A-G]#?\\d+v(?P<layer>\\d+)\\.flac$"
+  },
+  {
+   "type": "folder",
+   "collection": "accurate-salamander",
+   "root": "48khz24bit",
+   "include": "\\.flac$",
+   "pattern": "^harm(?P<layer>V3|S|L)(?P<note>[A-G]#?\\d)\\.flac$",
+   "layers": {
+    "V3": 0,
+    "S": 1,
+    "L": 2
+   },
+   "release": ".",
+   "gainDB": -21.0,
+   "releaseLayers": true
+  }
+ ],
+ "full": {
+  "keepLayers": [
+   1,
+   3,
+   5,
+   7,
+   9,
+   11,
+   13,
+   15
+  ],
+  "maxLayers": 8,
+  "maxSeconds": 10.0,
+  "releaseTops": [
+   32,
+   42,
+   127
+  ],
+  "tops": [
+   32,
+   42,
+   52,
+   64,
+   79,
+   95,
+   111,
+   127
+  ]
+ },
+ "packOnly": true,
+ "notes": "Accurate-Salamander Grand Piano v6.2e (Chisato Yamauchi; remaster of Alexander Holm's Salamander Grand, a Yamaha C5), CC BY 3.0: credit line in the app (Settings, Sound sources). 48 kHz/24-bit stereo (AB pair), 16 velocity layers every minor third A0-C8; each file's own sample rate carries its pitch correction, so ffmpeg resamples it to 48 kHz in tune. Release samples: the string-resonance releases (3 layers, every minor third) at the -21 dB the source program gives them; the chromatic hammer-noise releases and pedal noises are left out (the kernel plays one release sample per note-off). Velocity tops are the source program's own splits (v01 1-26 … v16 120-127; releases 1-30, 31-44, 45-127)."
+}

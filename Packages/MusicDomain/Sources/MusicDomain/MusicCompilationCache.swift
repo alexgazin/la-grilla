@@ -105,19 +105,26 @@ public struct MusicCompilationCache:Sendable {
     /// (the whole song), with nothing moved before `loopStart`. A song on the grid gets the
     /// compiled notes themselves. The result is kept with the compilation it came from; track
     /// identities seed the feel, so they are part of its signature.
+    /// 65: then each realism track's articulation (`PartArticulation`), also on the grid; the
+    /// articulation of every track and the tempo are part of the signature.
     public mutating func performedNotes(_ project:Project,loopStart:Int=0)->[CompiledNote] {
         let compiled=notes(project)
-        guard project.playsWithFeel else{performed=nil;return compiled}
-        let identities=project.tracks.map(\.id)
-        if let performed,performed.compilation==compileCount,performed.loopStart==loopStart,performed.tracks==identities{return performed.notes}
-        let result=PlaybackFeel.apply(compiled,project:project,floor:loopStart,end:project.length)
-        performed=Performed(compilation:compileCount,loopStart:loopStart,tracks:identities,notes:result)
+        let kinds=PartArticulation.kinds(project),articulated=kinds.contains{$0 != nil}
+        guard project.playsWithFeel || articulated else{performed=nil;return compiled}
+        let identities=project.tracks.map(\.id),tempo=articulated ? project.bpm:0
+        if let performed,performed.compilation==compileCount,performed.loopStart==loopStart,performed.tracks==identities,
+           performed.kinds==kinds,performed.tempo==tempo{return performed.notes}
+        let felt=PlaybackFeel.apply(compiled,project:project,floor:loopStart,end:project.length)
+        let result=articulated ? PartArticulation.apply(felt,project:project):felt
+        performed=Performed(compilation:compileCount,loopStart:loopStart,tracks:identities,kinds:kinds,tempo:tempo,notes:result)
         return result
     }
     private struct Performed:Sendable {
         let compilation:Int
         let loopStart:Int
         let tracks:[UUID]
+        let kinds:[PartArticulation.Kind?]
+        let tempo:Double
         let notes:[CompiledNote]
     }
     private var performed:Performed?

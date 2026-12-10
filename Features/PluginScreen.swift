@@ -521,10 +521,11 @@ struct PluginScreen: View {
         _ = session.midi.playKey(pitch, down: down, track: session.project.tracks[index], index: index)
     }
 
+    /// 66 · HIG Sheets and Toolbars: the plug-in's sound changes as you play with it, so nothing waits for a
+    /// confirmation: one Close on the leading side keeps the plug-in's state in the song. Keyboard and More are
+    /// symbols, one group on the trailing side.
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { finish() }.accessibilityIdentifier("plugin.done")
-        }
+        ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "plugin.close") { finish() } }
         if track != nil {
             ToolbarItem(placement: .primaryAction) {
                 Button { keys.toggle() } label: { Image(systemName: "pianokeys") }
@@ -532,7 +533,7 @@ struct PluginScreen: View {
                     .accessibilityAddTraits(keys ? .isSelected : [])
                     .accessibilityIdentifier("plugin.keys")
             }
-            ToolbarItem(placement: .topBarLeading) { moreMenu }
+            ToolbarItem(placement: .topBarTrailing) { moreMenu }
         }
     }
 
@@ -560,7 +561,7 @@ struct PluginScreen: View {
                     .accessibilityIdentifier("plugin.restart")
             }
         } label: {
-            Image(systemName: "ellipsis.circle").frame(minWidth: 44, minHeight: 44)
+            Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityLabel(Text(verbatim: PluginCopy.text("More")))
         .accessibilityIdentifier("plugin.more")

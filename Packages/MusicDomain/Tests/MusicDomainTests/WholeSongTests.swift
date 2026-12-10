@@ -183,7 +183,9 @@ struct WholeSongTests {
             let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
             #expect((json["max_tokens"] as? Int ?? 0) <= 6000)
             let system = try #require(json["system"] as? [[String: Any]])
-            #expect(system.first?["text"] as? String == ClaudePrimer.text, "The cached primer goes first")
+            // 66: the safety preamble goes first, then the cached primer.
+            #expect(system.first?["text"] as? String == ClaudeSafety.preamble && system.dropFirst().first?["text"] as? String == ClaudePrimer.text,
+                    "The safety preamble, then the cached primer")
         }
         #expect(SongPlanTask.profile.tier == .heavy && GuideMelodyTask.profile.tier == .heavy && LyricsDraftTask.profile.tier == .heavy)
         #expect(LyricsDraftTask.profile.scopes == [.music, .words] && !LyricsDraftTask.profile.scopes.contains(.lyrics), "A draft, never the musician's lyrics")

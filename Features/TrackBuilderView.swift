@@ -59,7 +59,7 @@ struct TrackBuilderView: View {
                         ArrangementScorePreview(brief: brief, session: session,
                                                 playingPart: session.harmonyPreview ? previewPart : nil,
                                                 canPreview: preparation == nil,
-                                                play: { listen(part: $0) })
+                                                play: { listen(part: $0) }, prompt: trimmedIdea)
                             .listRowInsets(EdgeInsets()).listRowBackground(Color.panel)
                         ArrangementTakePicker(selection: takeBinding)
                             .disabled(preparation != nil && preparingScope == nil)
@@ -101,7 +101,13 @@ struct TrackBuilderView: View {
                     Button(action:interpret) {
                         Label("Suggest settings",systemImage:"wand.and.stars")
                     }.disabled(trimmedIdea.isEmpty || interpreting != nil).accessibilityIdentifier("builder.suggest")
-                    if interpreting != nil { LoadingSkeleton(rows: 2, caption: "Suggesting settings…") }
+                    // 66: what Claude is doing, said for this task (the Stop under the form ends it).
+                    if interpreting != nil { LoadingSkeleton(rows: 2, caption: LocalizedStringKey(Self.readingLine)) }
+                    // 66: Undo of a plan edit sits with the plan; the toolbar keeps Cancel and one confirmation.
+                    if !history.isEmpty && !unreviewedIdea && !saving && interpreting == nil {
+                        Button { undoPlanEdit() } label: { Label("Undo plan edit", systemImage:"arrow.uturn.backward") }
+                            .accessibilityIdentifier("builder.undo")
+                    }
                     if let feedback {
                         Text(feedback).font(.footnote).foregroundStyle(Color.muted)
                     } else if unreviewedIdea {
@@ -222,6 +228,15 @@ struct TrackBuilderView: View {
                         Text(verbatim:preview.project.patterns.flatMap(\.chords).map(\.chord.symbol).joined(separator:"  ·  "))
                             .font(.subheadline.monospaced()).foregroundStyle(Color.harmony)
                     }
+                    // 65 · Tester feedback: hear the track with a voice. A synthesized guide voice, said plainly.
+                    Toggle(isOn: Binding(get: { brief.vocal == true }, set: { brief.vocal = $0 ? true : nil })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(NSLocalizedString("Guide vocal (sketch voice)", tableName: "Voice", comment: "Track builder: guide vocal switch"))
+                            Text(NSLocalizedString("A synthesized guide voice sings a melody on “la” and “loo” over the track: our own synth on the iPhone, not a real singer and not AI. A sketch to hear the song with a voice.", tableName: "Voice", comment: "Track builder: guide vocal note"))
+                                .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .tint(.mint).accessibilityIdentifier("builder.vocal")
                     // Musician feedback: the button always answers — it reads a changed description,
                     // shows the preparation, then playback with the bar that is playing.
                     Button { listen() } label: {
@@ -252,19 +267,19 @@ struct TrackBuilderView: View {
             }
             }
             .disabled(saving || interpreting != nil)
+            // 66 · While Claude reads the description, Stop is the progress control (outside the
+            // disabled form), not a toolbar confirmation.
+            .safeAreaBar(edge: .bottom) { generationSlot }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Build a track")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // 66 · Sheet rules: Cancel leading, one confirmation trailing (Create, as the button under the form).
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { session.sheet=nil }.disabled(saving) }
-                if !history.isEmpty && !unreviewedIdea && !saving && interpreting == nil {
-                    ToolbarItem(placement:.topBarTrailing) {
-                        Button { undoPlanEdit() } label: { Label("Undo plan edit", systemImage:"arrow.uturn.backward") }
-                            .accessibilityIdentifier("builder.undo")
-                    }
-                }
-                if interpreting != nil {
-                    ToolbarItem(placement:.confirmationAction) { Button("Cancel generation") { cancelInterpretation() } }
+                ToolbarItem(placement:.confirmationAction) {
+                    Button("Create", action: save)
+                        .disabled(saving || preparation != nil || interpreting != nil)
+                        .accessibilityIdentifier("builder.create.toolbar")
                 }
             }
             .overlay { if saving { ProgressView("Creating project…") } }
@@ -273,7 +288,7 @@ struct TrackBuilderView: View {
         .interactiveDismissDisabled(saving)
         .sheet(isPresented: Binding(get: { claudeConsent != nil }, set: { shown in if !shown { claudeConsent = nil } })) {
             if let scope = claudeConsent {
-                AIConsentSheet(scope: scope, allow: { claudeConsent = nil; interpret() }, cancel: { declineClaude() })
+                AIConsentSheet(scope: scope, onDevice: true, allow: { claudeConsent = nil; interpret() }, cancel: { declineClaude() })
             }
         }
         .onAppear { claudeReady = ClaudeAccess.ready }
@@ -358,6 +373,9 @@ struct TrackBuilderView: View {
     }
     private func install(_ next:TrackBrief) {
         history.removeAll()
+        // 65: the guide vocal switch stays as the musician set it when a suggestion or preset comes in.
+        var next = next
+        if next.vocal == nil { next.vocal = brief.vocal }
         if next != brief { programmaticChange=next; brief=next }
     }
     private func undoPlanEdit() {
@@ -373,6 +391,25 @@ struct TrackBuilderView: View {
     }
     private func cancelInterpretation() {
         interpreting?.cancel(); interpreting=nil
+    }
+    /// 66 · What Claude is doing while it reads the description (the AI table's line for this task).
+    private static var readingLine: String { AIStrings.t(ClaudeProgress.lines[TrackBriefTask.profile.id] ?? ClaudeProgress.fallbackLine) }
+    /// 66 · The bottom bar holds Stop only while Claude reads the description.
+    @ViewBuilder private var generationSlot: some View {
+        if interpreting != nil { generationBar }
+    }
+    /// 66 · Under the form while Claude reads the description: who works on it and Stop.
+    private var generationBar: some View {
+        VStack(spacing: StudioMetrics.tight) {
+            AIOriginMark(origin: .claude)
+            Button(role: .cancel) { cancelInterpretation() } label: {
+                Label(AIStrings.t("Stop"), systemImage: "stop.circle").glassActionLabel(prominent: false)
+            }
+            .luzFloatingAction()
+            .accessibilityIdentifier("builder.stop")
+        }
+        .padding(.horizontal, StudioMetrics.section)
+        .padding(.vertical, StudioMetrics.tight)
     }
     /// Under the Claude switch: the price of a reading, or how to connect Claude.
     @ViewBuilder private var claudeNote: some View {
@@ -479,6 +516,8 @@ struct TrackBuilderView: View {
                 }
                 // 64: its recorded kit and instruments decode first, so the first bar already plays them.
                 await session.warmPreviewInstruments(for: ready.project)
+                // 65: the guide vocal's phrases render first too (a render finishing during the sketch would end it).
+                if snapshot.vocal == true { await GuideVoiceRenderer.shared.prepare(ready.project) }
                 try Task.checkCancellation()
                 preview = ready
                 await action(ready)

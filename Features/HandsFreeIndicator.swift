@@ -29,7 +29,8 @@ struct HandsFreeIndicator: View {
         }
         return Image(systemName: symbol)
             .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(listener.flash && !reduceMotion ? Color.mint : Color.muted)
+            // 66: on the readout's glass the resting glyph is hierarchical, so it reads on Clear and Tinted.
+            .foregroundStyle(listener.flash && !reduceMotion ? AnyShapeStyle(Color.mint) : AnyShapeStyle(.secondary))
             .frame(width: 16, height: 16)
             .allowsHitTesting(false)
             .accessibilityElement()

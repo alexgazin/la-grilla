@@ -23,6 +23,11 @@ public struct PreparedTrackDraft: Sendable {
                 files[pad.asset.relativePath] = pad.data
             }
         }
+        // 65: the guide vocal's choir pad goes with the draft.
+        if brief.vocal == true, let pad = try? VocalTopline.choirPad(), project.tracks.contains(where: { $0.instrumentSample == pad.asset }) {
+            library.insert(try PreparedSampleBank(asset: pad.asset, data: pad.data))
+            files[pad.asset.relativePath] = pad.data
+        }
         let assignments = brief.songForm.map { ExpressiveArrangement.instruments(form: $0, project: project) } ?? [:]
         let composedEnding = (brief.songForm?.arrangement ?? .groove) != .groove
         if composedEnding {
@@ -43,6 +48,14 @@ public struct PreparedTrackDraft: Sendable {
             project.tracks[index].instrumentSample = loaded[instrument]
             // 65: the arranger's own instrument plays; no stand-in synth stays behind it.
             project.tracks[index].synth = nil
+            // 65 (T): where the catalog has a recording of it, the recording plays (the concert grand
+            // for the old one-layer piano, the concert flute for the synthesized flutes, the recorded
+            // gong) and the arranger's sample stays its fallback. Off under UI tests.
+            if Build59Launch.current.genreInstruments, project.tracks[index].studioSound == nil, let id = instrument.recording,
+               let entry = InstrumentCatalog.entry(id), entry.fits(project.tracks[index].role) {
+                project.tracks[index].studioSound = entry.id
+                project.tracks[index].instrumentRealism = true
+            }
         }
         try Task.checkCancellation()
         try project.validate()
@@ -72,7 +85,7 @@ public struct PreparedTrackDraft: Sendable {
         // 65: the style the description names plays its band on the tracks it leaves alone (lo-fi:
         // Rhodes keys and an upright bass), and its lead on the lead the builder wrote; the drums
         // stay with the recorded kit below.
-        let lineup = StyleBand.lineup(words: sourcePrompt, plan: wanted, project: project, lead: .existingTrack)
+        let lineup = StyleBand.lineup(words: sourcePrompt, plan: wanted, project: project, lead: .existingTrack, profile: brief.styleProfile)
         var band = lineup.instruments
         band.drums = wanted?.drums
         var notes: [String] = []
@@ -83,14 +96,41 @@ public struct PreparedTrackDraft: Sendable {
         if RecordedKits.enabled, RecordedKits.hasDrums(project), case .kit(let id) = RecordedKits.wish(for: brief, prompt: sourcePrompt) {
             RecordedKits.apply(id, to: &project)
         }
+        // 65: the parts lead into each other the style's way (`StyleForms`): a fill into the hook, a
+        // riser out of a house intro.
+        if StyleForms.enabled { StyleForms.addTransitions(&project, words: sourcePrompt + " " + brief.style.title) }
+        // 65 · R: the texture of the style the description names (`Texture`): voicings, places in the
+        // stereo field, the room, a bed, chorus octaves and the arc; the levels just below take the bed
+        // too. A recipe without its words plays its genre's, or its sketch style's (hip-hop: boom bap).
+        let genre = brief.beatlessGenre ?? BeatPreset.Genre(rawValue: brief.style.rawValue) ?? .boomBap
+        let texture = sourcePrompt.isEmpty ? TextureSpec.preset(for: genre) : TextureSpec.preset(words: sourcePrompt)
+        // 66: shaped by the brief's style profile (London jazz: modern jazz's quartal voicings, a hall).
+        Texture.apply(brief.styleProfile?.textureSpec(texture, words: sourcePrompt) ?? texture, to: &project)
+        // 66: an acoustic style plays no synths: its stand-ins give way to recorded instruments, before
+        // the levels below.
+        if let style = brief.styleProfile { AudibleArrangement.voice(&project); style.finish(&project) }
         // 65: the bass and the lead are heard (a stand-in synth where nothing else plays) at the
         // generated-song levels.
         AudibleArrangement.finish(&project)
+        // 65 · "Guide vocal (sketch voice)": a topline the guide singer sings in front of the band, on the
+        // "oo" choir pad until its phrases are rendered (and in exports, which leave the guide singer out).
+        if brief.vocal == true { VocalTopline.add(to: &project, seed: UInt64(brief.seed), sound: try? VocalTopline.choirPad().asset) }
         return project
     }
 }
 
 public extension ArrangerTimbre {
+    /// 65 (T): the catalog recording that plays this timbre when the app has it (nil: the pad bed
+    /// stays synthesized).
+    var recording: String? {
+        switch self {
+        case .piano: "grand-steinway"
+        case .flute, .bansuri: "concert-flute"
+        case .gong: "tex-gong"
+        case .ambientPad: nil
+        }
+    }
+
     var sampleName: String {
         switch self {
         case .piano: NSLocalizedString("Acoustic piano", comment: "Recorded instrument")

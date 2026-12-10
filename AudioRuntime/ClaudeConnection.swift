@@ -76,8 +76,8 @@ struct ClaudeSettings: Sendable, Equatable {
         resolved(hasKey: ClaudeKeychain.hasKey, builtInCode: ClaudeTransport.builtInCode, builtInServer: ClaudeTransport.defaultServer)
     }
 
-    /// 59 · A tester code (built in or from a link) on the built-in server: Settings say
-    /// "Test access is on". Ask it of the effective settings.
+    /// 59 · An access code (built in or from a link) on the built-in server: Settings say
+    /// "Claude connected · built-in access" (or "· access code"). Ask it of the effective settings.
     func usesTestAccess(builtInServer: String) -> Bool {
         route == .server && !accessCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !builtInServer.isEmpty

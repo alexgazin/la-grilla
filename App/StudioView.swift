@@ -93,7 +93,7 @@ struct StudioView: View {
         // U20: UI tests read the launch time from here.
         .overlay(alignment:.topLeading){if Luz.uiTesting{Text(verbatim:"\(session.launchMilliseconds)").font(.caption2).foregroundStyle(Color.clear).frame(width:2,height:2).clipped().allowsHitTesting(false).accessibilityIdentifier("studio.launch-ms")
             Text(verbatim:"\(session.holdPreviews) \(session.holdSounding ? "on":"off")").font(.caption2).foregroundStyle(Color.clear).frame(width:2,height:2).clipped().allowsHitTesting(false).accessibilityIdentifier("studio.hold")}}
-        .background{UndoGestureInstaller(undo:{session.gestureUndo(false)},redo:{session.gestureUndo(true)}).frame(width:0,height:0).accessibilityHidden(true)}
+        .background{UndoGestureInstaller(undo:{session.gestureUndo(false)},redo:{session.gestureUndo(true)},systemUndo:{session.attachSystemUndo($0)}).frame(width:0,height:0).accessibilityHidden(true)}
         // 61 · I: on iPad the menu bar has these commands (TabletCommands); the hidden buttons stay on every iPhone.
         .background{if !TabletDevice.isPad{StudioKeyCommands(session:session)}}
         .overlay(alignment:.top){if visualMetronome && session.audio.playing{VisualMetronome(session:session).allowsHitTesting(false)}}
@@ -270,7 +270,7 @@ struct StudioView: View {
             IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record,onGlass:true){session.record()}.disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
         }
         LuzGlassGroup{
-            IconButton(symbol:"repeat",label:"Toggle loop",color:session.loop ? .mint:.secondary,onGlass:true){session.toggleLoop()}.accessibilityIdentifier("transport.loop").disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
+            TransportLoopButton(session:session) // 66: a tap toggles (off keeps the bars); touch and hold: skip, play on, remove
             Button{if session.performance.contextActive{session.sheet = .perform}}label:{CompactPosition(audio:session.audio,bpm:session.project.bpm).frame(minWidth:44,minHeight:44)}.buttonStyle(StudioQuietButtonStyle(plate:false)).accessibilityIdentifier("perform.transport").accessibilityValue(Text(verbatim:session.runtimeTraceReport))
         }
         StudioTabBar(session:session,puck:tabPuck,vertical:true)
@@ -372,10 +372,12 @@ struct StudioView: View {
     var transport: some View {
         HStack(spacing:LuzGlass.gap){
             LuzGlassGroup{
-                Button{if session.performance.contextActive{session.sheet = .perform}}label:{TransportReadout(session:session).padding(.leading,18).padding(.trailing,10)}
+                Button{if session.performance.contextActive{session.sheet = .perform}}label:{TransportReadout(session:session).padding(.leading,18).padding(.trailing,4)}
                     .buttonStyle(StudioQuietButtonStyle(plate:false)).luzZoomSource(Session.Sheet.perform,in:sheetZoom).accessibilityIdentifier("perform.transport")
                     .accessibilityValue(Text(verbatim:session.runtimeTraceReport))
                     .overlay(alignment:.bottomTrailing){HandsFreeIndicator(session:session).padding(.trailing,8).padding(.bottom,8)} // 60 · G: hands-free glyph, its own element
+                // 66 · Undo in the transport capsule (guidelines report); touch and hold for Redo and the history.
+                TransportUndoButton(session:session).padding(.trailing,4)
             }
             LuzPlayKey(playing:session.audio.playing){session.togglePlay()}
             LuzGlassGroup{
@@ -383,8 +385,7 @@ struct StudioView: View {
                 IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record,onGlass:true){session.tab=1;session.record()}.luzBreathe(session.armed)
                     .background(session.recording || session.armed ? Color.record.opacity(0.16):Color.clear,in:Circle())
                     .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
-                IconButton(symbol:"repeat",label:"Toggle loop",color:.secondary,isOn:session.loop,onGlass:true){session.toggleLoop()}.accessibilityIdentifier("transport.loop")
-                    .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
+                TransportLoopButton(session:session) // 66: a tap toggles (off keeps the bars); touch and hold: skip, play on, remove
             }
         }.padding(.top,density.space(4))
     }
@@ -418,12 +419,23 @@ private struct StudioChrome: ViewModifier {
 /// Grid, Jam and Mixer on one glass capsule (plan §4.1: our own bar, built from real glass). The
 /// puck is a fill that slides to the chosen tab. Dragging along the bar, it follows the finger,
 /// stretches toward it and settles where the finger lifts (58-LG §3а).
+///
+/// 66 · Tabs only navigate (HIG Tab bars): a tab never plays, records or opens a sheet, is never
+/// hidden or disabled (not even by the recording lock), keeps a one-word label and a filled symbol.
+/// The transport is the bar's accessory: the row right above it in portrait, beside it in the
+/// landscape column, in the mini transport on sheets. Why it is not the system `TabView` with
+/// `tabViewBottomAccessory` and `tabBarMinimizeBehavior(.onScrollDown)` (December 2026 report,
+/// re-checked against BUILD58_LIQUID_GLASS §4.1, see DESIGN_SYSTEM_RU §1.1): the system bar is always
+/// glass (Jam's chrome must be solid), stays at the bottom in iPhone landscape (our column on the right
+/// keeps the grid's height), has no density sizes and labels under the 11 pt floor, keeps all three
+/// heavy screens alive, and minimizing on scroll would hide the tabs while the grid is edited.
 private struct StudioTabBar: View {
     @Bindable var session: Session
     let puck: Namespace.ID
     var vertical = false
     @Environment(\.studioDensity) private var density
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var drag: CGFloat = 0
     @State private var stretch = LuzStretch.rest
     @State private var length: CGFloat = 0
@@ -441,6 +453,9 @@ private struct StudioTabBar: View {
             .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width in length = width }
             .luzGlass(in: LuzGlass.dock)
             .simultaneousGesture(slide, including: vertical ? .subviews : .all)
+            // 66: the bar is one container of three tab buttons (Grid, Jam, Mixer keep their labels as ids).
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("studio.tabs")
     }
 
     @ViewBuilder private var stack: some View {
@@ -455,9 +470,9 @@ private struct StudioTabBar: View {
         let selected = session.tab == index
         return Button { select(index) } label: {
             HStack(spacing: 7) {
+                // 66 · HIG Tab bars: filled symbols on every tab; the puck, the label's weight and the lime mark show the choice.
                 Image(systemName: tabs[index].symbol).font(StudioTypography.icon).accessibilityHidden(true)
-                    .symbolVariant(selected ? .fill : .none)
-                    .contentTransition(.symbolEffect(.replace))
+                    .symbolVariant(.fill)
                 Text(tabs[index].label).font(StudioTypography.label)
             }
             .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -468,9 +483,9 @@ private struct StudioTabBar: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// Luz: one puck slides to the selected tab, a light fill with a lime stroke.
+    /// Luz: one puck slides to the selected tab, a light fill with a lime stroke (stronger with Increase Contrast).
     private var puckView: some View {
-        Capsule(style: .continuous).fill(Color.studioText.opacity(0.12))
+        Capsule(style: .continuous).fill(Color.studioText.opacity(contrast == .increased ? 0.24 : 0.12))
             .overlay(alignment: .bottom) { Capsule().fill(Color.mint).frame(width: 16, height: 2).padding(.bottom, 3) }
             .luzStretch(stretch)
             .offset(x: drag)
@@ -526,19 +541,26 @@ private struct TransportReadout: View {
     }
     var body: some View {
         VStack(alignment:.leading,spacing:4){
-            HStack(alignment:.center,spacing:8){
-                Text(String(format:"%02d : %d",Int(session.audio.tick)/barTicks+1,Int(session.audio.tick)%barTicks/ppq+1))
-                    .font(StudioTypography.readout).tracking(-1).monospacedDigit()
-                HStack(spacing:2){
-                    ForEach(0..<4,id:\.self){beat in
-                        Capsule().fill(session.audio.playing && Int(session.audio.tick)%barTicks/ppq == beat ? (session.armed || session.recording ? Color.record:Color.mint):Color.studioText.opacity(0.18))
-                            .frame(width:4,height:beat == 0 ? 14:10)
-                    }
-                }.accessibilityHidden(true)
+            // 66: with Undo in the capsule a narrow phone may lack room for the beat dots; the counter keeps its digits.
+            ViewThatFits(in:.horizontal){
+                HStack(alignment:.center,spacing:8){counter;beatDots}
+                counter
             }
             Text(transportStatus).font(StudioTypography.detail)
                 .foregroundStyle(session.recording || session.armed ? AnyShapeStyle(Color.record):AnyShapeStyle(.secondary)).lineLimit(1)
         }.frame(maxWidth:.infinity,minHeight:52,alignment:.leading)
+    }
+    private var counter:some View{
+        Text(String(format:"%02d : %d",Int(session.audio.tick)/barTicks+1,Int(session.audio.tick)%barTicks/ppq+1))
+            .font(StudioTypography.readout).tracking(-1).monospacedDigit().lineLimit(1).fixedSize()
+    }
+    private var beatDots:some View{
+        HStack(spacing:2){
+            ForEach(0..<4,id:\.self){beat in
+                Capsule().fill(session.audio.playing && Int(session.audio.tick)%barTicks/ppq == beat ? (session.armed || session.recording ? Color.record:Color.mint):Color.studioText.opacity(0.18))
+                    .frame(width:4,height:beat == 0 ? 14:10)
+            }
+        }.accessibilityHidden(true)
     }
 }
 

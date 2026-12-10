@@ -21,6 +21,8 @@ struct EqualizerView: View {
     @State private var comparison: EffectBypass.Comparison?
     @State private var comparedRevision = -1
     @State private var matching = false
+    /// 66 · The song as the sheet found it, for Cancel.
+    @State private var opened: Project?
     private var track: Track? {
         guard case .track(let id)=destination else { return nil }
         return session.project.tracks.first { $0.id == id }
@@ -58,7 +60,10 @@ struct EqualizerView: View {
             }
             .background(Color.ink)
             .navigationTitle("Parametric EQ").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement:.confirmationAction){Button("Done"){close()}} }
+            // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the EQ back as the sheet found it, Done keeps it.
+            // 66: as a sheet, Cancel and Done; in the iPad inspector column (`panelClose`), the column's own close only.
+            .toolbar { if panelClose == nil { SheetEditButtons(session: session, opened: opened, prefix: "eq", close: { close() }) } }
+            .rememberingOpenedSong(session, in: $opened)
         }
         .tint(.mint)
         .onDisappear { session.mixerGesture=false; session.midi.learning=nil; session.endHarmonyPreview() }

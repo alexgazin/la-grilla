@@ -17,7 +17,7 @@ struct WhatsNewView: View {
                 }
             }
             .background(Color.ink)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("whatsnew.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "whatsnew.close") { session.sheet = nil } } }
         }.tint(.mint)
     }
 

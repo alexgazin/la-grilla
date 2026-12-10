@@ -3,6 +3,17 @@ import MusicDomain
 
 /// 57 · Applying AI results and other build-57 session actions.
 extension Session {
+    /// 66 · "What changed" after an AI result is applied: the toast says which bars and parts
+    /// changed (worked out from the two songs, not taken from the answer) and that one Undo brings
+    /// the song back. It stays longer than a short toast so it can be read.
+    func showChangeSummary(_ text: String) {
+        toast = text
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            if toast == text { toast = nil }
+        }
+    }
+
     /// Applies a whole-song candidate as one Undo when the song hasn't changed since it was made.
     /// Returns false (and says why) when it has.
     @discardableResult

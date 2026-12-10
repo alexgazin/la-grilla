@@ -118,11 +118,11 @@ struct MelodyWriterView: View {
             // 58: a half-height sheet shows the system glass; the cards inside stay solid.
             .navigationTitle("Write in the scale").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("melody.done") }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "melody.close") { close() } }
             }
         }
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { run(claude: false) })
         .presentationDetents([.medium, .large], selection: $detent)
         .onAppear {
             if selectedBars != nil { target = .bars }

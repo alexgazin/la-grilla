@@ -94,9 +94,17 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     public var strumHand: StrumHand?
     /// 60: the session players of this part (`SessionPlayers`); nil = classic backing.
     public var players: SessionPlayers?
+    /// 65: how the chord track spreads its chords in this part (`ChordVoicing`, set by a generated
+    /// song's `TextureSpec`); nil = the classic chord (or the 58 feel's voice leading). No schema
+    /// change, like 58's feel: an older app ignores the key.
+    public var voicing: ChordVoicing?
+    /// 65: tracks (by id) that rest in this part: a build's bass waits for its entry, an ostinato
+    /// intro is the chords alone (`StyleForms`). Their clips stay; the compiled notes leave them out.
+    public var restingTracks: [UUID]?
     public init(texture: ChordTexture? = nil, bass: BassStyle? = nil, energy: SectionEnergy? = nil, rhythm: String? = nil, feel: FeelLevel? = nil, strumHand: StrumHand? = nil,
-                players: SessionPlayers? = nil) {
+                players: SessionPlayers? = nil, voicing: ChordVoicing? = nil, restingTracks: [UUID]? = nil) {
         self.texture = texture; self.bass = bass; self.energy = energy; self.rhythm = rhythm; self.feel = feel; self.strumHand = strumHand; self.players = players
+        self.voicing = voicing; self.restingTracks = restingTracks
     }
     public var resolvedTexture: ChordTexture { texture ?? .sustain }
     public var resolvedEnergy: SectionEnergy { energy ?? .normal }
@@ -108,7 +116,7 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     public var stored: SectionBacking? {
         let chosen56 = texture != nil || bass != nil || energy != nil || rhythm != nil
         let chosen58 = feel != nil || strumHand != nil
-        return chosen56 || chosen58 || players != nil ? self : nil
+        return chosen56 || chosen58 || players != nil || voicing != nil || restingTracks != nil ? self : nil
     }
 }
 
@@ -177,9 +185,11 @@ public enum BackingRender {
     /// is not struck again where only the label differs).
     /// 58: a part's own feel and strum hand split runs too (both are nil in a classic song); the
     /// bass ignores the strum hand.
+    /// 65: so does a part's voicing (the bass ignores it).
     static func backing(at tick: Int, in sections: [Section], bass: Bool = false) -> SectionBacking {
         guard let backing = section(at: tick, in: sections)?.backing else { return SectionBacking() }
-        return SectionBacking(texture: backing.texture, bass: backing.bass, energy: backing.energy, feel: backing.feel, strumHand: bass ? nil : backing.strumHand)
+        return SectionBacking(texture: backing.texture, bass: backing.bass, energy: backing.energy, feel: backing.feel, strumHand: bass ? nil : backing.strumHand,
+                              voicing: bass ? nil : backing.voicing)
     }
 
     /// Splits [start, end) at bar lines and groups bars whose `key` is equal.
@@ -255,17 +265,36 @@ public enum BackingRender {
     /// Notes for one chord sounding over [start, end) (absolute ticks). `feel` is nil for a classic
     /// song; with it, parts that play with a feel or a strum hand get guitar shapes and a timed
     /// strum (Р2), voice leading and pedal (Р3).
-    public static func chordNotes(_ chord: Chord, start: Int, end: Int, velocity base: Int, sections: [Section], track: Int, instrument: [Int]? = nil, feel: BackingFeel? = nil) -> [CompiledNote] {
+    ///
+    /// 65: `styled` holds this chord in each voicing the song's parts ask for (`SectionBacking.voicing`,
+    /// voice-led by `Compiler`); a part with a voicing plays it, thinned in calm parts and filled out in
+    /// dense ones (`VoiceLeading.density`), with the root under it when the song has no bass track,
+    /// all inside `reach` (the chord instrument's range). Strums keep their guitar shapes and the
+    /// handpan ripple (or a handpan song) its own notes.
+    public static func chordNotes(_ chord: Chord, start: Int, end: Int, velocity base: Int, sections: [Section], track: Int, instrument: [Int]? = nil, feel: BackingFeel? = nil,
+                                  styled: [ChordVoicing: [Int]] = [:], hasBass: Bool = true, reach: ClosedRange<Int> = 0...127) -> [CompiledNote] {
         let written = chord.notes
         guard end > start, !written.isEmpty else { return [] }
         var result: [CompiledNote] = []
         for run in runs(start, end, key: { backing(at: $0, in: sections) }) {
             let texture = run.key.resolvedTexture, energy = run.key.resolvedEnergy
             let style = feel.map { PartFeel($0, backing: run.key, texture: texture, chord: chord) }
-            let pitches = style?.keyboard(written) ?? written
+            var pitches = style?.keyboard(written) ?? written
+            var voiced = false
+            if let voicing = run.key.voicing, let notes = styled[voicing], !notes.isEmpty, instrument == nil, PartFeel.voiced.contains(texture) {
+                pitches = VoiceLeading.density(notes, energy: energy, ceiling: reach.upperBound)
+                let root = ((chord.root % 12) + 12) % 12
+                if !hasBass, let low = pitches.min(), low % 12 != root {
+                    var bass = 36 + root
+                    while bass + 12 < low { bass += 12 }
+                    while bass >= low { bass -= 12 }
+                    if bass >= max(24, reach.lowerBound) { pitches.insert(bass, at: 0) }
+                }
+                voiced = true
+            }
             if texture == .sustain || texture == .pad, energy != .dense {
                 var held = pitches
-                if texture == .pad, let low = pitches.min() { held = pitches.filter { $0 != low } + [low + 12]; if energy == .calm { held = Array(held.suffix(3)) } }
+                if texture == .pad, !voiced, let low = pitches.min() { held = pitches.filter { $0 != low } + [low + 12]; if energy == .calm { held = Array(held.suffix(3)) } }
                 let v = velocity(base, accent: 0, energy: energy, texture: texture)
                 result += held.map { CompiledNote(tick: run.start, duration: run.end - run.start, pitch: min(127, $0), velocity: v, track: track) }
                 continue

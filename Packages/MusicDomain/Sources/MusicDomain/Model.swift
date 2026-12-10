@@ -343,6 +343,16 @@ public struct Track: Codable, Equatable, Identifiable, Sendable {
     /// 61 · "Keep the plugin's sound in the song": the rendered audio and the stamp it was rendered from (group U).
     /// Nil = not frozen; makes the song 18.
     public var pluginFreeze: FrozenSound?
+    /// 65: the track's voice plays at a recording's loudness (`VoiceLevel`), so its fader means the same
+    /// whatever plays it: a recording, a synth or the built-in voice. Set on the tracks a generator voices;
+    /// nil in older songs and on tracks the musician adds = every voice at its own level, as before.
+    public var levelMatched: Bool?
+    /// 65: the track's catalog instrument plays with the 65 realism (`InstrumentRealism`): key spread,
+    /// ensemble, a neighbour's take on repeated notes, the hand on a ringing string, more velocity
+    /// tone, slurs and the player's articulation (`PartArticulation`). Set when the musician picks an
+    /// instrument for the track from 65 on (a generator's pick plays with realism through
+    /// `levelMatched`); nil in older songs, which sound as before.
+    public var instrumentRealism: Bool?
     public init(role: TrackRole) { self.role = role }
     public func isPadMuted(_ pad: Int) -> Bool { mutedPads?.contains(pad) == true }
 }
@@ -635,6 +645,8 @@ public enum Quantize: Int, CaseIterable, Sendable { case off = 0, eighth = 480, 
 }
 public struct History: Sendable {
     private var past: [Project] = []; private var future: [Project] = []
+    /// 66 · Edits committed to this history (a coalesced mixer move counts once), for the system's Undo.
+    public private(set) var commits = 0
     /// One bounded value/COW certificate, obtained only by full validation.
     /// Never reduce this to a revision/ID pair: callers can mutate values directly.
     private var fullyValidatedProject:Project?
@@ -663,7 +675,7 @@ public struct History: Sendable {
         commit(candidate,replacing:&project,coalescing:coalescing)
     }
     private mutating func commit(_ candidate:Project,replacing project:inout Project,coalescing:Bool) {
-        if !coalescing || past.isEmpty { past.append(project) }
+        if !coalescing || past.isEmpty { past.append(project); commits += 1 }
         if past.count>80{past.removeFirst()}
         future.removeAll();project=candidate;fullyValidatedProject=candidate
     }

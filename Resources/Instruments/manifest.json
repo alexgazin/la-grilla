@@ -23,9 +23,9 @@
   "instruments": 66,
   "kits": 8,
   "textures": 10,
-  "packOnly": 17,
+  "packOnly": 22,
   "coreBytes": 42082935,
-  "previewBytes": 3214910,
+  "previewBytes": 3379363,
   "ramBytes": 202408232
  },
  "instruments": {
@@ -15303,6 +15303,28 @@
   }
  },
  "packOnly": {
+  "bass-fivestring": {
+   "pack": "P22",
+   "collections": [
+    "karoryfer-black-and-blue"
+   ],
+   "preview": {
+    "file": "previews/bass-fivestring.m4a",
+    "bytes": 33751,
+    "sha256": "c8c6953c4e0c01b40740507f60f875584e8e65e743ff46866d7b16f954408e76"
+   }
+  },
+  "bass-pick": {
+   "pack": "P22",
+   "collections": [
+    "karoryfer-black-and-blue"
+   ],
+   "preview": {
+    "file": "previews/bass-pick.m4a",
+    "bytes": 33815,
+    "sha256": "bf27af963d7859c59da92341e8f9bc11a2eb345c42dd1f096529e410d9abd5a8"
+   }
+  },
   "clavisynth-tx81z": {
    "pack": "P03",
    "collections": [
@@ -15312,6 +15334,17 @@
     "file": "previews/clavisynth-tx81z.m4a",
     "bytes": 29843,
     "sha256": "30dc7b391ac7b6367ad38f0bc6fb91893cf583b7a924ee205556ba0d2639ea58"
+   }
+  },
+  "electric-clean-amp": {
+   "pack": "P23",
+   "collections": [
+    "freepats-guitar-clean"
+   ],
+   "preview": {
+    "file": "previews/electric-clean-amp.m4a",
+    "bytes": 31619,
+    "sha256": "171f567ca4e95887e34eb6ded75e7df505e1d0b87e689f811b00ebd278622798"
    }
   },
   "electric-di": {
@@ -15345,6 +15378,17 @@
     "file": "previews/grand-kawai.m4a",
     "bytes": 31504,
     "sha256": "7d8c3d774a96d2ef61888cb54c61643d8c883b5662d17e64b98d4032b24a8b4a"
+   }
+  },
+  "grand-salamander": {
+   "pack": "P21",
+   "collections": [
+    "accurate-salamander"
+   ],
+   "preview": {
+    "file": "previews/grand-salamander.m4a",
+    "bytes": 31502,
+    "sha256": "2fa6760d61f4bdc4f64b340aa2fd0965bb5d5655dc9fd4db63e6d3b6e4ac3efd"
    }
   },
   "harpsichord-english": {
@@ -15477,6 +15521,17 @@
     "file": "previews/saxello.m4a",
     "bytes": 33632,
     "sha256": "c7dd37e6b988f1a564b33b5c753c2beec9747f8f6e1cd1b21841578e734061d6"
+   }
+  },
+  "steel-pan": {
+   "pack": "P24",
+   "collections": [
+    "jsteeldrum"
+   ],
+   "preview": {
+    "file": "previews/steel-pan.m4a",
+    "bytes": 33766,
+    "sha256": "70bb762349b3407a376ac05e03f4dbb5e7fa07ad9ede9fbd7fb474cfbd4b06cb"
    }
   },
   "upright-yamaha": {

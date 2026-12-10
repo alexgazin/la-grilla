@@ -38,11 +38,11 @@ struct MixWordsView: View {
             }
             .background(Color.ink)
             .navigationTitle("Mix in words").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("mixwords.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "mixwords.close") { close() } } }
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { _ = understandHere(fallback: false) })
         .onAppear { claudeCost = AICost.estimate(MixWordsTask.profile) }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }

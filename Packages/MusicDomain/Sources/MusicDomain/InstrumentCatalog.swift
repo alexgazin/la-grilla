@@ -145,8 +145,13 @@ public struct PackRef: Codable, Equatable, Sendable {
     }
 }
 
-/// Provenance of a recording. Only CC0-1.0 or public domain; the one exception is jRhodes3d,
-/// whose `credit` line the app shows in Acknowledgements.
+/// Provenance of a recording. CC0-1.0, public domain (the Unlicense counts as CC0) or, 65, CC BY
+/// (jRhodes3d, Accurate-Salamander), whose `credit` line the app shows in Acknowledgements and in
+/// Settings › Sound sources (`SoundSources`).
+///
+/// `license` is the licence of the samples themselves, as the app distributes them. It says nothing
+/// about the music people make: that is their own, and the app gives it no licence. (65 removed
+/// `musicLicense`, which claimed every recording's music was CC0.)
 public struct SourceCredit: Codable, Equatable, Sendable {
     public var collection: String
     public var url: String
@@ -158,17 +163,17 @@ public struct SourceCredit: Codable, Equatable, Sendable {
         self.collection = collection; self.url = url; self.version = version; self.license = license; self.credit = credit
     }
 
-    /// The licence of the samples themselves.
+    /// CC0 1.0: the samples need no credit.
     public static let publicDomain = "CC0-1.0"
-    /// jRhodes3d: the samples are CC BY 4.0 for distribution in an app; music made with them is CC0.
+    /// CC BY 4.0 (jRhodes3d's samples when an app distributes them): the app shows the author's credit line.
     public static let attribution = "CC-BY-4.0"
 
-    /// The app must show `credit` (Acknowledgements): only for a recording that is not CC0.
-    public var requiresCredit: Bool { license != Self.publicDomain }
+    /// 65 · Licences that ask for no credit: CC0, the Unlicense (jSteelDrum) and an explicit public-domain
+    /// dedication (the owner counts both as CC0).
+    public static let noCreditLicenses: Set<String> = [publicDomain, "Unlicense", "public-domain"]
 
-    /// What the musician's own export carries from this recording: always CC0 (jRhodes3d says so
-    /// for "musicians using this to make music"), so an export never needs a credit.
-    public var musicLicense: String { Self.publicDomain }
+    /// The app must show `credit` (Acknowledgements): only for a recording that is not CC0 or public domain.
+    public var requiresCredit: Bool { !Self.noCreditLicenses.contains(license) }
 
     /// The credit line the app shows; a recording that needs one and has none in the table gets
     /// a line naming its collection and source.
@@ -536,7 +541,7 @@ public enum InstrumentCatalog {
         "brass": "brass-section", "horns": "brass-section", "horn-section": "brass-section", "horn": "french-horn",
         "sax": "sax-alto", "saxophone": "sax-alto", "alto-sax": "sax-alto", "tenor-sax": "sax-tenor", "baritone-sax": "sax-baritone",
         "flute": "concert-flute", "harp": "concert-harp", "marimba": "concert-marimba", "vibraphone": "vibes",
-        "steel-pan": "concert-marimba", "steelpan": "concert-marimba", "handpan": "hang",
+        "steelpan": "steel-pan", "steel-drum": "steel-pan", "стил-пэн": "steel-pan", "handpan": "hang",
         "флейта": "concert-flute", "bansuri": "concert-flute", "бансури": "concert-flute", "bamboo-flute": "concert-flute",
         "бамбуковая-флейта": "concert-flute", "bansuri-flute": "concert-flute", "флейта-бансури": "concert-flute",
         "блокфлейта": "recorder", "хэндпан": "hang", "хендпан": "hang", "ханг": "hang", "hang-drum": "hang", "handpan-drum": "hang",

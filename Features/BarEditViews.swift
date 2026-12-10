@@ -40,11 +40,11 @@ struct BarEditView: View {
             }
             .background(Color.ink)
             .navigationTitle(Text(verbatim: title)).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("edit.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "edit.close") { close() } } }
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { runOffline() })
         .onAppear { selectPart(); claudeCost = AICost.estimate(BarEditTask.profile) }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }

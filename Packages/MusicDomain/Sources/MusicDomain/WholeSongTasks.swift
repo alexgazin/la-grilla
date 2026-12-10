@@ -42,6 +42,8 @@ public enum SongPlanTask: ClaudeTask {
     - instruments: ids from INSTRUMENTS for the chords, bass and melody and a drumKit or percussion id for drums: the \
     band that plays the style (bossa nova: nylon guitar, upright bass, flute; rock: electric guitar, bass guitar), the \
     instruments the musician names first; "" keeps the style's own sound.
+    - styleProfile: as in STYLE PROFILE; the parts follow its feel and voices, a substitution's instrument plays the \
+    replaced one's part.
     - vocal: the singer's comfortable range as note names, at least an octave between E3 and D6 (low A3, high E5 for \
     most voices), and the guide sound that plays the melody until they record: choir, lead or piano.
     - title: short, in the lyrics language when the song has words.
@@ -78,6 +80,7 @@ public enum SongPlanTask: ClaudeTask {
             "scale": Schema.oneOf([""] + ScaleCatalog.all.map(\.id)),
             "parts": Schema.array(part), "instruments": instruments, "vocal": vocal,
             "explanation": Schema.string("One or two sentences in the answer language"),
+            "styleProfile": StyleProfilePlan.schema,
         ])
     }
 
@@ -92,6 +95,8 @@ public enum SongPlanTask: ClaudeTask {
         // without one keeps C's lines. Either way Claude gets notes, never audio.
         if let idea = brief.sungIdea { lines += [idea.planLine(), "Keep that part's chords singable under it."] }
         else if let locked = brief.lockedMelody { lines += WholeSongPrompt.locked(locked) }
+        // 65: the form idea for these words and what to change from the last songs (user turn only).
+        lines += StyleForms.promptLines(brief)
         return [.text(lines.joined(separator: "\n"))]
     }
 
@@ -162,9 +167,11 @@ public enum GuideMelodyTask: ClaudeTask {
         return [.text(lines.joined(separator: "\n"))]
     }
 
-    public static func offlinePlan(_ input: Input) -> GuideMelodyPlan? { WholeSongPrompt.rulesMelody(input.draft, variation: input.brief.variation, fixture: false) }
+    public static func offlinePlan(_ input: Input) -> GuideMelodyPlan? {
+        WholeSongPrompt.rulesMelody(input.draft, variation: input.brief.variation, fixture: false, vocal: input.brief.vocal)
+    }
 
-    public static func fixturePlan(_ input: Input) -> GuideMelodyPlan { WholeSongPrompt.rulesMelody(input.draft, variation: 0, fixture: true) }
+    public static func fixturePlan(_ input: Input) -> GuideMelodyPlan { WholeSongPrompt.rulesMelody(input.draft, variation: 0, fixture: true, vocal: input.brief.vocal) }
 
     public static func result(_ plan: GuideMelodyPlan, input: Input) throws -> ClaudeTaskResult<WholeSongDraft> {
         var draft = try WholeSongMelody.apply(plan, to: input.draft, lockedMelody: input.brief.lockedMelody)
@@ -199,6 +206,7 @@ public enum LyricsDraftTask: ClaudeTask {
     the hook.
     - Rhyme line ends in pairs or alternately where it sounds natural.
     - No real people's names, brands or lines from existing songs.
+    - The words follow SAFETY: any feeling (sadness, anger, heartbreak) is fine, harm is never praised.
     - title: the song's title in the lyrics language.
     - explanation: one short sentence about the theme, in the answer language.
     """
@@ -287,12 +295,23 @@ public enum WholeSongPrompt {
         // 65: the style's harmony family (its words, else the genre); a family with a usual mode
         // (flamenco and chanson minor, blues and folk major) decides when the words and mood don't.
         let words = [brief.text, brief.genre?.title ?? "", brief.mood?.title ?? ""].joined(separator: " ")
-        let family = StyleHarmony.family(for: words) ?? StyleHarmony.family(for: genre)
-        let minor = spelled?.minor ?? brief.mood?.minor ?? family.usualMinor ?? minorGenres.contains(genre)
+        // 66: how the description wants the style played (London jazz: modal vamps, straight drums,
+        // a handpan ostinato, a cello on the bass line); nil plays as before.
+        let profile = MusicStyleProfile.resolve(words: [brief.text, brief.genre?.title ?? ""].joined(separator: " "))
+        let family = profile?.harmonyFamily ?? StyleHarmony.family(for: words) ?? StyleHarmony.family(for: genre)
+        let minor = spelled?.minor ?? brief.mood?.minor ?? profile?.prefersMinor ?? family.usualMinor ?? minorGenres.contains(genre)
         let root = spelled?.root ?? (minor ? [9, 2, 4][variation % 3] : [0, 7, 5][variation % 3])
         var tempo = BeatPreset.presets(genre).first?.bpm ?? 100
         switch brief.mood { case .calm?, .sad?, .dreamy?: tempo -= 6; case .energetic?: tempo += 6; default: break }
+        if let styled = profile?.tempo(for: Double(tempo)) { tempo = styled }
         tempo = min(180, max(60, tempo))
+        // 66: another tempo than the last song's for a similar request, inside the style's range, as the
+        // backing composer moves it (`StyleForms.formPlan`); a tempo the words spell stays as spelled.
+        if !fixture, StyleForms.enabled, profile?.tempo == nil, MusicStyleProfile.spelledTempo(brief.text) == nil, let last = brief.recent.last, abs(last.tempo - tempo) < 3 {
+            let range = profile?.tempoRange, shifts = [6, -6, 9, -9], start = tempo
+            let pick = StyleForms.pick(StyleHarmony.seed(words), variation + brief.recent.count)
+            tempo = (0..<4).map { min(180, max(60, start + shifts[(pick + $0) % 4])) }.first { range?.contains($0) ?? true } ?? min(180, max(60, start + shifts[pick % 4]))
+        }
         var keyed = Project(name: "", bars: 1)
         keyed.keyRoot = root; keyed.minor = minor
         let (texture, bass) = RulesBackingComposer.defaults(for: genre)
@@ -300,34 +319,60 @@ public enum WholeSongPrompt {
         // 61: the instruments the description names go on the tracks (the melody on the guide), and
         // naming only melodic ones with no genre chip ("handpan and bansuri flute") leaves out the beat.
         let beatless = brief.genre == nil && (!InstrumentRequest.wantsRhythm(brief.text) || !StyleBand.wantsBeat(brief.text))
-        let instruments = InstrumentRequest.filled(InstrumentRequest.plan(brief.text))
-        let layout: [(name: String, role: String, bars: Int)] = [
-            ("Verse", "verse", 8), ("Chorus", "chorus", 8), ("Verse", "verse", 8), ("Chorus", "chorus", 8), ("Bridge", "bridge", 8), ("Chorus", "chorus", 8),
+        let instruments = InstrumentRequest.filled(profile.map { $0.instruments(in: brief.text) } ?? InstrumentRequest.plan(brief.text))
+        // 65: a new song's form comes from the style's forms (`StyleForms`), unlike the last songs
+        // for a similar request; the fixture, and a song around the musician's own melody, keep the
+        // six 8-bar parts they always had. 66: the style profile's sub-family, energy and density.
+        let form = !fixture && StyleForms.enabled && brief.lockedMelody == nil
+            ? StyleForms.plan(StyleForms.Request(words: words, family: family, variation: variation, avoid: brief.recent, sung: true)) : nil
+        let layout: [(name: String, role: String, bars: Int, energy: SectionEnergy?, drums: Bool)] = form?.parts.map {
+            ($0.name, StyleForms.role($0), $0.bars, $0.energy, $0.layers.contains(.drums))
+        } ?? [
+            ("Verse", "verse", 8, nil, true), ("Chorus", "chorus", 8, nil, true), ("Verse", "verse", 8, nil, true), ("Chorus", "chorus", 8, nil, true),
+            ("Bridge", "bridge", 8, nil, true), ("Chorus", "chorus", 8, nil, true),
         ]
         // 65: verse, chorus and bridge each get the style's own progression; another version moves on.
-        let harmony = StyleHarmony.song(family, project: keyed, seed: StyleHarmony.seed(words), variation: variation, verseBars: 8)
+        let verseBars = layout.first { $0.role == "verse" }?.bars ?? 8
+        let harmony = StyleHarmony.song(family, project: keyed, seed: StyleHarmony.seed(words), variation: variation, verseBars: verseBars)
         let parts = layout.map { item -> WholeSongPlan.Part in
             let rule: RulesBackingComposer.Role = item.role == "chorus" ? .chorus : item.role == "bridge" ? .bridge : .verse
-            let chords = harmony.plan(StyleHarmony.kind(role: item.role), bars: item.bars)
-            let beat = beatless ? nil : RulesBackingComposer.rhythm(for: genre, bpm: Double(tempo), variation: variation + (rule == .chorus ? 1 : 0))
-            let partTexture = rule == .bridge && texture != .handpan ? ChordTexture.pad : texture
+            let edge = ["intro", "outro"].contains(item.role)
+            var chords = harmony.plan(StyleHarmony.kind(role: item.role), bars: item.bars)
+            let beatVariation = variation + (rule == .chorus ? 1 : 0)
+            var beat = beatless || !item.drums ? nil : RulesBackingComposer.rhythm(for: genre, bpm: Double(tempo), variation: beatVariation)
+            var partTexture = (rule == .bridge || edge) && texture != .handpan ? ChordTexture.pad : texture
+            var partBass = rule == .bridge ? BassStyle.held : bass
+            var partFeel = feel
+            var partEnergy = item.energy ?? RulesBackingComposer.energy(rule)
+            // 66: the profile's harmonic rhythm, beat (where the form's drums play), techniques, density and feel.
+            if let profile {
+                chords = profile.slowed(chords)
+                if !beatless, item.drums, let styled = profile.rhythm(bpm: Double(tempo), variation: beatVariation) { beat = styled }
+                partTexture = profile.texture(partTexture, calm: rule == .bridge || edge, chordsInstrument: instruments.chords)
+                partBass = profile.bass(partBass, calm: rule == .bridge)
+                if form == nil { partEnergy = profile.energy(partEnergy) }
+                partFeel = profile.feelLevel(partFeel)
+            }
             let players: WholeSongPlan.Players = switch rule {
             case .chorus: .init(complexity: 3, intensity: 3, fills: "some", vocalSpace: "gentle")
             case .bridge: .init(complexity: 1, intensity: 1, fills: "few", vocalSpace: "strong")
-            default: .init(complexity: 2, intensity: 2, fills: "few", vocalSpace: "gentle")
+            default: edge ? .init(complexity: 1, intensity: 1, fills: "few", vocalSpace: "off") : .init(complexity: 2, intensity: 2, fills: "few", vocalSpace: "gentle")
             }
+            // An intro, an outro, a solo and a break are played, not sung.
+            let sings = form == nil || !(edge || item.role == "solo" || StyleForms.letter(item.name) == "k")
             return WholeSongPlan.Part(name: item.name, role: item.role, bars: item.bars, chords: chords, rhythm: beat?.id ?? "none",
-                                      bass: (rule == .bridge ? BassStyle.held : bass).rawValue, texture: partTexture.rawValue,
-                                      energy: RulesBackingComposer.energy(rule).rawValue, feel: feel.rawValue,
+                                      bass: partBass.rawValue, texture: partTexture.rawValue, energy: partEnergy.rawValue, feel: partFeel.rawValue,
                                       strumHand: partTexture == .strum ? (RulesBackingComposer.strumHand(for: genre) ?? .normal).rawValue : StrumHand.normal.rawValue,
-                                      players: players, sings: true)
+                                      players: players, sings: sings)
         }
         let explanation = fixture ? "Fixture: a whole song in \(genre.title)."
-            : WholeSongStrings.t("A %@ song by rules on this iPhone: two verses, a chorus three times and a bridge.",
+            : form.map { WholeSongStrings.t("A %@ song by rules on this iPhone, form: %@.", NSLocalizedString(genre.title, comment: "Genre"), $0.parts.map { StyleForms.localizedName($0.name) }.joined(separator: " → ")) }
+            ?? WholeSongStrings.t("A %@ song by rules on this iPhone: two verses, a chorus three times and a bridge.",
                      NSLocalizedString(genre.title, comment: "Genre"))
         return WholeSongPlan(title: title(brief, genre: genre), tempo: tempo, key: .init(root: ClaudeBacking.roots[root], mode: minor ? "minor" : "major"),
                              scale: "", parts: parts, instruments: instruments,
-                             vocal: .init(low: minor ? "A3" : "C4", high: "E5", guide: "choir"), explanation: explanation)
+                             vocal: .init(low: minor ? "A3" : "C4", high: "E5", guide: "choir"), explanation: explanation,
+                             styleProfile: MusicStyleProfile.planField(for: [brief.text, brief.genre?.title ?? ""].joined(separator: " ")))
     }
 
     /// A title from the description's first words, else the genre's name.
@@ -337,11 +382,25 @@ public enum WholeSongPrompt {
         return words.prefix(1).uppercased() + words.dropFirst()
     }
 
-    /// Guide melodies by rules: the scale-aware sketcher in the singer's range, the chorus higher.
-    public static func rulesMelody(_ draft: WholeSongDraft, variation: Int, fixture: Bool) -> GuideMelodyPlan {
+    /// Guide melodies by rules: the scale-aware sketcher in the singer's range, the chorus higher. 65: with the
+    /// guide vocal on, the singable topline (`VocalTopline`: phrases with room to breathe, a chorus hook).
+    public static func rulesMelody(_ draft: WholeSongDraft, variation: Int, fixture: Bool, vocal: Bool = false) -> GuideMelodyPlan {
         let project = draft.project
         let range = draft.vocalRange
         var lines: [GuideMelodyPlan.Line] = []
+        if vocal {
+            let targets = Set(draft.melodyTargets)
+            let parts = VocalTopline.parts(roles: draft.roles, sings: draft.sings).filter { targets.contains($0.section) }
+            let written = VocalTopline.write(project, parts: parts, range: VocalTopline.range(project, within: range), seed: UInt64(max(0, variation)) &* 16 &+ 1)
+            for index in draft.melodyTargets {
+                let section = project.sections[index]
+                let bars = (section.start / barTicks)...((section.start + section.length) / barTicks - 1)
+                lines.append(.init(part: index + 1, bars: MelodyWriting.lines(written[index] ?? [], bars: bars)))
+            }
+            let explanation = fixture ? "Fixture: a guide vocal topline."
+                : WholeSongStrings.t("Melodies by rules: chord tones on the strong beats, the chorus higher.")
+            return GuideMelodyPlan(lines: lines, explanation: explanation)
+        }
         for index in draft.melodyTargets {
             let section = project.sections[index]
             let bars = (section.start / barTicks)...((section.start + section.length) / barTicks - 1)
@@ -412,7 +471,8 @@ public enum WholeSongPipeline {
             return try answer(LyricsDraftTask.self, input: .init(brief: brief, draft: draft, language: language), mode: mode)
         case .sound:
             guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
-            return (WholeSongRules.sound(draft, defaults: defaults), nil)
+            let style = [brief.genre.map(\.title), brief.description].compactMap { $0 }.joined(separator: " ")
+            return (WholeSongRules.sound(draft, defaults: defaults, words: style), nil)
         case .guide:
             guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
             return (try WholeSongRules.guide(draft, brief: brief), nil)

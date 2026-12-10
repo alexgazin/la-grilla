@@ -41,7 +41,8 @@ jobs:
       - name: Tools (ffmpeg is the only external audio tool; its version is recorded in every table)
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q ffmpeg
+          # 65: poppler-utils for pdftotext (Black And Blue states its CC0 licence only in its PDF guide).
+          sudo apt-get install -y -q ffmpeg poppler-utils
           ffmpeg -version | head -1
           df -h "$GITHUB_WORKSPACE"
       - name: Free disk for the sources

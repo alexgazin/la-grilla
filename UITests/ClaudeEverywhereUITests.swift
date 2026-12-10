@@ -113,7 +113,7 @@ final class ClaudeEverywhereUITests: XCTestCase {
         XCTAssertTrue(explanation.label.contains("Fixture"), explanation.label)
         XCTAssertTrue(any(app, "ai.row.0").exists, "Every change is listed")
         XCTAssertTrue(app.buttons["ai.listen"].exists && app.buttons["ai.again"].exists, "Listen and Try again")
-        XCTAssertTrue(app.staticTexts["CLAUDE"].exists, "The answer is marked as Claude's")
+        XCTAssertEqual(app.staticTexts["assistant.engine"].label, "Claude", "The answer is marked as Claude's")
         XCTAssertFalse(app.buttons["Undo"].firstMatch.isEnabled, "Nothing changed before Apply")
         shoot("59-assistant-claude-edit")
         let apply = app.buttons["ai.apply"]
@@ -150,11 +150,11 @@ final class ClaudeEverywhereUITests: XCTestCase {
         settings.tap()
         // The Assistant is titled "Claude" too (58), so its own bar stays: the settings sheet is
         // known by its Done button.
-        let setupDone = app.buttons["claude.setup.done"]
-        XCTAssertTrue(setupDone.waitForExistence(timeout: 8), "Claude's settings open over the Assistant")
+        let setupClose = app.sheetClose("claude.setup")
+        XCTAssertTrue(setupClose.waitForExistence(timeout: 8), "Claude's settings open over the Assistant")
         XCTAssertTrue(any(app, "ai.route").exists && any(app, "ai.claude-intro").exists)
-        setupDone.tap()
-        XCTAssertTrue(eventually { !setupDone.exists }, "Done closes Claude's settings")
+        setupClose.tap()
+        XCTAssertTrue(eventually { !setupClose.exists }, "Close closes Claude's settings")
         XCTAssertTrue(app.navigationBars["Claude"].exists, "The Assistant stays open")
         XCTAssertEqual(app.textViews["assistant.input"].value as? String, "make it sadder and warmer", "The words wait")
         // Exact commands still work here.

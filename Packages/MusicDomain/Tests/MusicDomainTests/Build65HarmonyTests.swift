@@ -16,6 +16,14 @@ struct Build65HarmonyTests {
 
     static func chords(_ part: BackingPlan.Part) -> String { part.chords.map(\.symbol).joined(separator: " ") }
 
+    /// 65: a new form's first verse (a jazz head, a funk groove, a theme) and first chorus (a hook,
+    /// a drop, a shout chorus, a climax); the forms differ by style now (`StyleForms`).
+    /// The first verse, or in a form without one (a DJ form's build and drop) its first part past the intro.
+    static func verse(_ plan: BackingPlan) -> BackingPlan.Part? {
+        plan.sections.first { StyleForms.letter($0.name) == "v" } ?? plan.sections.first { !["i", "o"].contains(StyleForms.letter($0.name)) }
+    }
+    static func chorus(_ plan: BackingPlan) -> BackingPlan.Part? { plan.sections.first { StyleForms.letter($0.name) == "c" } }
+
     static func plan(_ style: String, variation: Int = 0, project: Project = .demo()) -> BackingPlan {
         RulesBackingComposer.plan(BackingBrief(style: style, form: .free, variation: variation), project: project)
     }
@@ -86,7 +94,7 @@ struct Build65HarmonyTests {
         var verses: Set<String> = []
         for request in Self.requests {
             let plan = Self.plan(request)
-            let verse = try #require(plan.sections.first { $0.name == "Verse" })
+            let verse = try #require(Self.verse(plan), "\(request)")
             verses.insert(Self.chords(verse))
         }
         #expect(verses.count >= 8, "\(verses.sorted())")
@@ -100,9 +108,11 @@ struct Build65HarmonyTests {
     @Test func versesAndChorusesDiffer() throws {
         for request in Self.requests {
             let plan = Self.plan(request)
-            let verse = try #require(plan.sections.first { $0.name == "Verse" }), chorus = try #require(plan.sections.first { $0.name == "Chorus" })
-            #expect(Self.chords(verse) != Self.chords(chorus), "\(request)")
-            #expect(plan.sections.count == 6)
+            let verse = try #require(Self.verse(plan), "\(request)")
+            // A form without a chorus (a jazz head with solos) still moves away from the verse's chords.
+            let other = Self.chorus(plan) ?? plan.sections.first { !["v", "s"].contains(StyleForms.letter($0.name)) }
+            #expect(Self.chords(verse) != other.map(Self.chords), "\(request)")
+            #expect((4...8).contains(plan.sections.count), "\(request): \(plan.sections.map(\.name))")
         }
         // Every family's every harmony, in both modes: the verse, the chorus and the bridge differ.
         for family in StyleHarmony.Family.allCases {
@@ -133,7 +143,7 @@ struct Build65HarmonyTests {
         #expect(plan.key == .init(root: "A", mode: "minor"))
         let result = try ClaudeBacking.candidate(plan, brief: brief, project: .demo())
         #expect(result.project.minor && result.project.keyRoot == 9 && result.repairs.isEmpty, "\(result.repairs)")
-        let verse = try #require(plan.sections.first { $0.name == "Verse" })
+        let verse = try #require(Self.verse(plan))
         #expect(try Chord.parse(verse.chords[0].symbol).root == 9)
         // A kept key stays.
         #expect(Self.plan("trap").key == .init(root: "C", mode: "major"))
@@ -144,7 +154,7 @@ struct Build65HarmonyTests {
         for request in ["jazz", "джаз", "jazz ballad", "свинг"] {
             for variation in 0..<6 {
                 let plan = Self.plan(request, variation: variation)
-                let chords = try plan.sections.filter { $0.name == "Verse" || $0.name == "Chorus" }.map { try $0.chords.map { try Chord.parse($0.symbol) } }
+                let chords = try plan.sections.filter { ["v", "c"].contains(StyleForms.letter($0.name)) }.map { try $0.chords.map { try Chord.parse($0.symbol) } }
                 #expect(chords.contains(where: Self.hasTwoFive), "\(request) \(variation): \(plan.sections.map(Self.chords))")
             }
         }
@@ -222,7 +232,7 @@ struct Build65HarmonyTests {
                         #expect(ScaleFit.contains(chord, in: project), "\(request): \(step.symbol) is on the D Kurd")
                     }
                 }
-                if let verse = plan.sections.first(where: { $0.name == "Verse" }) { verses.insert(Self.chords(verse)) }
+                if let verse = Self.verse(plan) { verses.insert(Self.chords(verse)) }
                 let result = try ClaudeBacking.candidate(plan, brief: brief, project: project)
                 #expect(!result.repairs.contains { $0.contains("outside the scale") }, "\(result.repairs)")
             }
@@ -294,9 +304,13 @@ struct Build65HarmonyTests {
         for text in ["jazz ballad about rain", "блюз про дорогу", "bossa nova by the sea", "фламенко", "synthwave night drive",
                      "лоуфай для учёбы", "reggae summer", "русский шансон", "funk party", "folk song", "cinematic trailer", "soul ballad"] {
             let plan = WholeSongPrompt.rulesPlan(WholeSongBrief(text: text), fixture: false)
-            let verse = try #require(plan.parts.first { $0.role == "verse" }), chorus = try #require(plan.parts.first { $0.role == "chorus" })
-            let bridge = try #require(plan.parts.first { $0.role == "bridge" })
-            #expect(verse.chords != chorus.chords && bridge.chords != chorus.chords, "\(text)")
+            // Forms come from the style now (an AABA has no chorus, a ballad may have no bridge),
+            // but every sung song has a verse and a chorus or bridge to sing against it.
+            let verse = try #require(plan.parts.first { $0.role == "verse" }, "\(text)")
+            let chorus = plan.parts.first { $0.role == "chorus" }, bridge = plan.parts.first { $0.role == "bridge" }
+            let contrast = try #require(chorus ?? bridge, "\(text): \(plan.parts.map(\.role))")
+            #expect(verse.chords != contrast.chords, "\(text)")
+            if let chorus, let bridge { #expect(bridge.chords != chorus.chords, "\(text)") }
             verses.insert(verse.chords.map(\.symbol).joined(separator: " "))
         }
         #expect(verses.count >= 9, "\(verses.sorted())")
@@ -352,7 +366,9 @@ struct Build65HarmonyTests {
                 for minor in [true, false] {
                     let base = try ProjectTemplates.make(name: "New", bpm: QuickTrack.tempo(for: genre, seed: seed), root: 2, minor: minor,
                                                          bars: QuickTrack.sectionBars, template: .empty)
-                    let song = try QuickTrack.make(from: base, genre: genre, seed: seed).project
+                    // The composer's own chorus: the genre's texture (65 · R) revoices it and doubles the
+                    // lead in the chorus afterwards (`Build65TextureTests`).
+                    let song = try Texture.$bypassed.withValue(true) { try QuickTrack.make(from: base, genre: genre, seed: seed).project }
                     #expect(song.sections.map(\.name) == ["Verse", "Chorus"])
                     let verse = BackingEditor.chordSlots(song, sectionID: song.sections[0].id).map(\.chord)
                     let chorus = BackingEditor.chordSlots(song, sectionID: song.sections[1].id).map(\.chord)

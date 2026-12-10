@@ -35,7 +35,10 @@ final class ClaudeTestAccessUITests: XCTestCase {
         let settings = launch(["--screen", "settings"])
         let badge = settings.descendants(matching: .any)["ai.test-access"].firstMatch
         for _ in 0..<12 where !badge.exists { settings.swipeUp() }
-        XCTAssertTrue(badge.waitForExistence(timeout: 5), "Settings say test access is on")
+        XCTAssertTrue(badge.waitForExistence(timeout: 5), "Settings say Claude is connected with the link's code")
+        // 66 · Guideline 2.2: neutral words, nothing that reads as a test build.
+        XCTAssertEqual(badge.label, "Claude connected · access code")
+        XCTAssertFalse(settings.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "test access")).firstMatch.exists)
         let code = settings.textFields["ai.code"]
         XCTAssertTrue(code.exists)
         XCTAssertEqual(code.value as? String, "t9-uitest01", "The link's code is saved")
@@ -58,7 +61,10 @@ final class ClaudeTestAccessUITests: XCTestCase {
         let settings = launch(["--reset-claude-access", "--builtin-claude", "--screen", "settings"])
         let badge = settings.descendants(matching: .any)["ai.test-access"].firstMatch
         for _ in 0..<12 where !badge.exists { settings.swipeUp() }
-        XCTAssertTrue(badge.waitForExistence(timeout: 5), "Settings say test access is on")
+        XCTAssertTrue(badge.waitForExistence(timeout: 5), "Settings say Claude is connected with built-in access")
+        // 66 · Guideline 2.2: neutral words, nothing that reads as a test build.
+        XCTAssertEqual(badge.label, "Claude connected · built-in access")
+        XCTAssertFalse(settings.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "test access")).firstMatch.exists)
         let code = settings.textFields["ai.code"]
         for _ in 0..<6 where !code.exists { settings.swipeUp() }
         XCTAssertTrue(code.exists, "The connection is the La Grilla server")
