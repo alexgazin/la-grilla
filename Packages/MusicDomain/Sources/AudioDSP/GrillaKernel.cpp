@@ -84,7 +84,7 @@ struct LGSampleBank {
     // so the variants of a group are adjacent; each kind has its own layers and nearest tables
     // (zone index, −1 = none: a kit pad the bank does not have).
     bool sealed=true,v3=false,hermite=false,kit=false,streamed=false;int channels=1;int32_t residentFrames=0;
-    struct Zone3 {int32_t pitch,top,variant,kind,offset,frames,resident,loopStart,loopEnd;double tune;float gain;int64_t fileOffset;int32_t variants;float level=0,bright=0;};
+    struct Zone3 {int32_t pitch,top,variant,kind,offset,frames,resident,loopStart,loopEnd;double tune;float gain;int64_t fileOffset;int32_t variants;float level=0,bright=0,sideShare=0,sideCross=0;};
     std::vector<Zone3> zones3;
     struct Table3 {int layers=0;std::array<int32_t,V3MaxLayers> top{};std::array<std::array<int16_t,128>,V3MaxLayers> nearest{};};
     std::array<Table3,2> tables3{};
@@ -172,8 +172,10 @@ struct Voice { bool on=false; int pitch=0,track=0,pad=-1,instrument=0; double ph
     int xfade=0,xfadeTotal=0;bool xfadeIn=false;
     // 65 · lg_track_realism: the share of a stereo zone's recorded side (sideWidth) and the key
     // position (sidePosition) of this voice; `side` is the zone's side frame as read, `sideOut` that
-    // side after the voice's gains and tone. All 0 = no side (every voice before 65).
-    float sideWidth=0,sidePosition=0,side=0,sideOut=0,sideTone=0;
+    // side after the voice's gains and tone. All 0 = no side (every voice before 65). `stereoGain`
+    // scales the voice's mid and side together so that its side moves energy out of the centre
+    // instead of adding it (1 without a side).
+    float sideWidth=0,sidePosition=0,side=0,sideOut=0,sideTone=0,stereoGain=1;
     bool releasing() const {return (release>0&&age>=noteOff)||fade.on||releaseSample;}
     // When the note's key goes up (the release starts, or the 8 ms end fade of a classic voice).
     double noteEndTime() const {return synth?noteEnd:release>0?noteOff:duration;}
@@ -531,19 +533,26 @@ struct LGKernel {
     }
     // 65 · Per-track realism (lg_track_realism), published and adopted like the expression. With
     // every track zero `realismOn` stays false and the block renders exactly as before 65.
-    struct RealismTrack {float width=0,keySpread=0,ensemble=0,borrow=0,damp=0;bool stereo() const {return width>0||keySpread!=0||ensemble>0;}};
+    // A section's width is constant-power like a voice's side: the copy plays at ensemble × `ensembleKeep`
+    // and the track's highs (the band the copy has) stay in the centre at `ensembleKeep` = 1/√(1 + ensemble²),
+    // so the track's energy is what it was.
+    struct RealismTrack {float width=0,keySpread=0,ensemble=0,borrow=0,damp=0,ensembleKeep=1;bool stereo() const {return width>0||keySpread!=0||ensemble>0;}};
     std::array<std::array<std::atomic<float>,5>,MaxTracks> realismValues{};
     std::atomic<uint32_t> realismSequence{0};uint32_t realismSeen=0;std::array<RealismTrack,MaxTracks> realism{};bool realismOn=false;
     // The ensemble decorrelator of a track: two Schroeder allpasses (3.1 and 5.3 ms at any rate up
-    // to 96 kHz), then a 250 Hz high-pass so the lows stay in the centre.
-    struct Ensemble {std::array<float,512> a{};std::array<float,1024> b{};int ia=0,ib=0,na=1,nb=1;float hpState=0,hpAlpha=0;
+    // to 96 kHz), then a 250 Hz high-pass so the lows stay in the centre. `centre` is the track's dry
+    // sound with its highs over the same one-pole split at `keep` (the one-pole low and high bands
+    // are in quadrature, so their energies add): with the copy at ensemble × keep in the side the
+    // energy the copy takes comes out of the centre's highs.
+    struct Ensemble {std::array<float,512> a{};std::array<float,1024> b{};int ia=0,ib=0,na=1,nb=1;float hpState=0,hpAlpha=0,lowState=0;
         void prepare(double rate){na=std::clamp(int(rate*0.0031),1,511);nb=std::clamp(int(rate*0.0053),1,1023);hpAlpha=float(1-std::exp(-2*Pi*250/rate));}
-        void clear(){a.fill(0);b.fill(0);hpState=0;}
+        void clear(){a.fill(0);b.fill(0);hpState=0;lowState=0;}
         float process(float x){
             const float da=a[size_t(ia)],ya=-0.5f*x+da;a[size_t(ia)]=x+0.5f*ya;ia=(ia+1)%na;
             const float db=b[size_t(ib)],yb=-0.5f*ya+db;b[size_t(ib)]=ya+0.5f*yb;ib=(ib+1)%nb;
             hpState+=hpAlpha*(yb-hpState);return yb-hpState;
         }
+        float centre(float x,float keep){lowState+=hpAlpha*(x-lowState);return lowState+(x-lowState)*keep;}
     };
     std::array<Ensemble,MaxTracks> ensembles{};bool ensemblesReady=false;
     std::array<EQChannel,MaxTracks> sideEQ{};
@@ -555,6 +564,7 @@ struct LGKernel {
             auto &r=next[size_t(t)];const auto &v=realismValues[size_t(t)];
             r.width=v[0].load(std::memory_order_relaxed);r.keySpread=v[1].load(std::memory_order_relaxed);
             r.ensemble=v[2].load(std::memory_order_relaxed);r.borrow=v[3].load(std::memory_order_relaxed);r.damp=v[4].load(std::memory_order_relaxed);
+            r.ensembleKeep=r.ensemble>0?float(1/std::sqrt(1+double(r.ensemble)*r.ensemble)):1.f;
         }
         std::atomic_thread_fence(std::memory_order_acquire);
         if(realismSequence.load(std::memory_order_relaxed)!=before)return;
@@ -564,13 +574,21 @@ struct LGKernel {
         realismOn=false;for(const auto &r:realism)realismOn=realismOn||r.stereo();
     }
     // 65 · A voice's side gains, decided at trigger: the recorded side of a stereo zone and the
-    // key position of a melodic voice. Both 0 = no side (every voice before 65).
+    // key position of a melodic voice. Both 0 = no side (every voice before 65). The side is
+    // position × mid + width × the recorded side, so the voice's energy over both channels would be
+    // mid² + side² = mid² · (1 + position² + width² · sideShare + 2 · position · width · sideCross)
+    // (the zone's side energy and correlation as shares of its mid's); `stereoGain` brings that back
+    // to mid², the energy of the voice played in the centre: constant power, the image unchanged.
     void placeVoice(Voice &v){
-        v.sideWidth=0;v.sidePosition=0;
+        v.sideWidth=0;v.sidePosition=0;v.stereoGain=1;
         if(v.track<0||v.track>=MaxTracks||!v.sample)return;
         const auto &r=realism[size_t(v.track)];
         if(r.width>0&&v.v3&&v.stereo)v.sideWidth=r.width;
         if(r.keySpread!=0&&v.pad<0)v.sidePosition=r.keySpread*float(std::clamp((64-v.pitch)/36.0,-1.0,1.0));
+        if(v.sideWidth>0||v.sidePosition!=0){
+            const double p=v.sidePosition,w=v.sideWidth,share=w>0&&v.z3?v.z3->sideShare:0,cross=w>0&&v.z3?v.z3->sideCross:0;
+            v.stereoGain=float(1/std::sqrt(std::max(1.0,1+p*p+w*w*share+2*p*w*cross)));
+        }
     }
     // 65 · Neighbour round robin: a single-variant note zone lends about half its hits to the
     // nearest zone of its layer at another pitch within `borrow` semitones of the note. An
@@ -2447,14 +2465,20 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
                 if(v.underrun){k->streamUnderrun(v);continue;}
                 if(v.modOn)sample*=v.frameGain;
                 v.age=double(++v.ageFrames)/k->sr;
-                v.lastSample=sample;v.level=std::abs(sample);
-                buses[v.track]+=sample*expression;
-                // 65 · The voice's side: its recorded side and its key position.
+                v.level=std::abs(sample);
+                // 65 · The voice's side: its recorded side and its key position, mid and side at the
+                // voice's stereo gain (constant power).
                 if(k->realismOn&&(v.sideWidth>0||v.sidePosition!=0)){
-                    float side=sample*v.sidePosition;
-                    if(v.sideWidth>0)side+=v.modOn?v.sideOut*v.frameGain:v.sideOut;
+                    const float mid=sample*v.stereoGain;
+                    float side=mid*v.sidePosition;
+                    if(v.sideWidth>0)side+=(v.modOn?v.sideOut*v.frameGain:v.sideOut)*v.stereoGain;
+                    v.lastSample=mid;
+                    buses[v.track]+=mid*expression;
                     sides[v.track]+=side*expression;
+                    continue;
                 }
+                v.lastSample=sample;
+                buses[v.track]+=sample*expression;
                 continue;
             }
             if(v.pad>=0){const auto &bank=v.presetVersion>=2&&k->kitFrames!=LegacyKitFrames?k->kitV2:k->kit;int frame=v.presetVersion>=3?int(double(v.ageFrames)*v.playbackRatio):v.presetVersion>=2?int(v.ageFrames):int(v.age*k->sr);if(frame>=int(bank[v.pad].size())){k->endOutput(v);v.on=false;continue;}sample=bank[v.pad][frame];if(v.presetVersion>=3){v.toneState+=float(v.toneAlpha)*(sample-v.toneState);sample=v.presetVersion==3?v.toneState:float((sample+0.65*(sample-v.toneState))*0.85);}}
@@ -2484,17 +2508,28 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
                 hostedSend+=amp*k->reverbSend[t].load(std::memory_order_relaxed);
                 continue;
             }
-            left+=amp*k->panLeft[t];right+=amp*k->panRight[t];peak[t]=std::max(peak[t],std::abs(amp));
+            peak[t]=std::max(peak[t],std::abs(amp));
             send+=amp*k->reverbSend[t].load(std::memory_order_relaxed);
             // 65 · The track's side (lg_track_realism), after its pan: its voices' side through the
-            // track's equalizer, and the section width from its own sound.
+            // track's equalizer, and the section width from its own sound, whose energy comes out of
+            // the centre's highs (the room send keeps the whole track). The side turns the track's pan
+            // position (L = centre·panL + side·panR, R = centre·panR − side·panL: a rotation, the
+            // plain L ± side·√½ in the centre), so L² + R² = centre² + side² at any pan, however much
+            // the side has of the centre's sound.
             if(k->realismOn&&k->realism[size_t(t)].stereo()){
                 const auto &r=k->realism[size_t(t)];
-                float side=k->sideEQ[size_t(t)].process(sides[t]);
-                if(r.ensemble>0)side+=k->ensembles[size_t(t)].process(equalized)*r.ensemble;
+                float side=k->sideEQ[size_t(t)].process(sides[t]),centre=amp;
+                if(r.ensemble>0){
+                    auto &ensemble=k->ensembles[size_t(t)];
+                    side+=ensemble.process(equalized)*(r.ensemble*r.ensembleKeep);
+                    centre=ensemble.centre(equalized,r.ensembleKeep)*k->smooth[t];
+                }
                 side*=k->smooth[t];
-                left+=side*k->panLeft[t];right-=side*k->panRight[t];
+                left+=centre*k->panLeft[t];right+=centre*k->panRight[t];
+                left+=side*k->panRight[t];right-=side*k->panLeft[t];
+                continue;
             }
+            left+=amp*k->panLeft[t];right+=amp*k->panRight[t];
         }
         if(!k->lanesClassic)k->lanesFrame(left,right,send,delayIn,ramp,audioPeak,f,frames);   // 60 · the strip path
         else if(k->audioCurrent>=0&&k->active&&k->current>=0){
@@ -2833,15 +2868,21 @@ int lg_sample_seal(LGSampleBank *bank){
     // 65 · Each zone's level (RMS of its first resident 250 ms, with its gain) and brightness (RMS
     // frequency of the same frames, sqrt(mean d² / mean x²) of the mono sum): a borrowed take
     // (lg_track_realism borrow) plays at the level of the note's own zone and only if it sounds as bright.
+    // A stereo zone also keeps the energy of its side (L − R)/2 and the side's correlation with its
+    // mid (L + R)/2 over the same frames, each as a share of the mid's: the recorded side
+    // (lg_track_realism width) plays at the voice's own loudness.
     for(auto &z:zones){
         const int64_t frames=std::min<int64_t>(z.resident,int64_t(bank->rate)/4),channels=bank->channels;
-        double sum=0,change=0,previous=0;
+        double sum=0,change=0,previous=0,side=0,cross=0;
         for(int64_t f=0;f<frames;f++){
-            double x=0;for(int64_t c=0;c<channels;c++)x+=bank->pcm[size_t((int64_t(z.offset)+f)*channels+c)];
+            const int16_t *frame=bank->pcm.data()+size_t((int64_t(z.offset)+f)*channels);
+            double x=0;for(int64_t c=0;c<channels;c++)x+=frame[c];
             x/=double(channels);sum+=x*x;if(f>0)change+=(x-previous)*(x-previous);previous=x;
+            if(channels==2){const double d=0.5*(double(frame[0])-double(frame[1]));side+=d*d;cross+=d*x;}
         }
         z.level=frames>0?float(std::sqrt(sum/double(frames))*double(z.gain)):0.f;
         z.bright=sum>0?float(std::sqrt(change/sum)):0.f;
+        z.sideShare=sum>0?float(side/sum):0.f;z.sideCross=sum>0?float(cross/sum):0.f;
     }
     for(int kind=LG_ZONE_NOTE;kind<=LG_ZONE_RELEASE;kind++){
         auto &table=bank->tables3[size_t(kind)];table=LGSampleBank::Table3{};

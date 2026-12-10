@@ -59,6 +59,9 @@ public enum PartArticulation {
     static let holdLimit = 2 * barTicks
     /// A note that sounds at least this share of the time until the part's next note is held.
     static let heldShare = 0.75
+    /// Notes that start within this time of a chord's first note belong to that chord: the feel rolls
+    /// a block chord over up to 15 ms (`PlaybackFeel.Profile.roll`), a hand spreads one too.
+    static let chordOnsetMs = 30.0
 
     /// The notes with each realism track's articulation; others unchanged. Sorted as the input is
     /// (tick, pitch, then order).
@@ -81,7 +84,7 @@ public enum PartArticulation {
             let ordered = indices.sorted { notes[$0].tick == notes[$1].tick ? notes[$0].pitch < notes[$1].pitch : notes[$0].tick < notes[$1].tick }
             switch kind {
             case .pedal, .strum, .harp:
-                hold(ordered, in: &result, chordEnds: chordEnds, limit: limit)
+                hold(ordered, in: &result, chordEnds: chordEnds, limit: limit, perMs: perMs)
                 spreadChords(ordered, kind: kind, in: &result, dice: dice, perMs: perMs, chordEnds: chordEnds, limit: limit)
             case .bassLine:
                 joinBass(ordered, in: &result, perMs: perMs)
@@ -98,9 +101,17 @@ public enum PartArticulation {
     /// comp, an arpeggio, a strum), the pedal or the fretting hand holds every note of that chord
     /// until it changes (at most `holdLimit`, never past the song). A chord played as stabs with
     /// rests keeps its lengths.
-    static func hold(_ ordered: [Int], in result: inout [CompiledNote], chordEnds: [Range<Int>], limit: Int) {
+    static func hold(_ ordered: [Int], in result: inout [CompiledNote], chordEnds: [Range<Int>], limit: Int, perMs: Double) {
         guard !chordEnds.isEmpty else { return }
-        let onsets = Array(Set(ordered.map { result[$0].tick })).sorted()
+        // The part's onsets, a chord's notes as one (`chordOnsetMs`). The feel rolls a stab's notes a
+        // few ticks apart: taken one by one, each note but the top one would sound "until the next
+        // note" (its own chord's next), the stabs would count as a comp and the pedal would hold them
+        // to the chord change, 5.8 dB louder in the house backing.
+        let together = chordOnsetMs * perMs
+        var onsets: [Int] = []
+        for tick in Set(ordered.map { result[$0].tick }).sorted() where onsets.last.map({ Double(tick - $0) > together }) ?? true {
+            onsets.append(tick)
+        }
         var spanOf: [Int: Int] = [:]
         var counts: [Int: (filling: Int, total: Int)] = [:]
         for index in ordered {

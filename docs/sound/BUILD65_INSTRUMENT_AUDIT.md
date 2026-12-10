@@ -200,10 +200,25 @@ Core banks are mono; on a realism track they now get width from key spread and e
 | solo winds, brass, strings | −99 → −19 … −25.6 |
 | basses, timpani | −99 → −99 (kept centred on purpose) |
 
-Mono compatibility: the mono sum of a realism track is unchanged by width, key spread and ensemble
-(kernel test: difference < 1e-5); the probe's loudness of keys, guitars, mallets, plucked, world
-and basses moved by −0.8 … +1.0 LU (borrowed takes), winds and solo strings by the line changes
-below.
+Loudness: width, key spread and ensemble are constant-power (fix after the first device build).
+They first kept the mono sum L+R and so added the side's energy on top: on a meter that reads both
+channels (K-weighted, kernel test) the piano profile read +0.1 LU, a section +0.55, a stereo
+pack's recorded side +0.5, everything at 1 +2.7, and off the centre the side mixed with the pan
+(a low piano line spread left on a track panned right: −2.9 LU). Now each voice's mid and side
+scale together to the voice's own energy (key position, recorded side and its correlation with the
+mid, measured per zone at seal), the ensemble's copy takes its energy from the centre's highs, and
+the side turns the pan position (L = mid·panL + side·panR, R = mid·panR − side·panL): every case
+reads within ±0.1 LU (everything at 1: −0.2) with its width unchanged. The mono sum plays at
+1/√(1 + side²/mid²): −0.1 dB for the piano profile, −0.8 dB in the highs of a section, about
+−0.5 dB for a stereo pack. The probe's loudness of keys, guitars, mallets, plucked, world and
+basses moved by −0.8 … +1.0 LU (borrowed takes), winds and solo strings by the line changes below.
+
+The 5.8 dB a device heard on the house backing's piano was the pedal, not the stereo: the feel
+rolls a block chord over 4–15 ms, and the pedal took each rolled note's neighbour as the part's next
+note, so every stab "sounded until the next note" and was held to the chord change (4.5× the sound;
+the bass fell to −8 LU under the chords on a phone). A chord's notes within 30 ms of its first now
+count as one onset (`PartArticulation.chordOnsetMs`): the stabs stay stabs, realism moves the
+backing's chords by 0.0 LU and the bass sits −2.1 LU under them again.
 
 **Repeated notes.** One take per note now plays about half its hits from a neighbour within 2–3
 semitones, but only a neighbour that rings at least 80% as long, is played at the note's own level

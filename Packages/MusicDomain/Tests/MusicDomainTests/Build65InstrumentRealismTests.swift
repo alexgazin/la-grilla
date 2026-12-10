@@ -124,6 +124,21 @@ struct Build65InstrumentRealismTests {
         #expect(PartArticulation.apply(arpeggio + stabs, project: Self.chords("grand-steinway", realism: false)) == arpeggio + stabs)
     }
 
+    @Test func aRolledStabIsOneChordAndStaysShort() throws {
+        // The house backing's piano: a stab a beat, rolled by the feel (its notes 5–6 ticks apart).
+        // Counted note by note, each lower note "sounded until the next note" and the pedal held every
+        // stab to the chord change (4.5× the sound, 5.8 dB louder); the chord counts as one onset.
+        let project = Self.chords("grand-steinway")
+        let stabs = (0..<8).flatMap { beat in [67, 76, 79].enumerated().map { Self.note(beat * 960 + $0.offset * 6, 192 - $0.offset * 6, $0.element, track: 0) } }
+        let played = PartArticulation.apply(stabs, project: project)
+        #expect(played.map(\.duration) == stabs.map(\.duration), "a rolled stab stays a stab")
+        // A rolled chord that does sound until the next one is still held: until its key is struck
+        // again, the last one to the chord change.
+        let comp = (0..<4).flatMap { beat in [60, 64, 67].enumerated().map { Self.note(beat * 960 + $0.offset * 6, 900, $0.element, track: 0) } }
+        let pedalled = PartArticulation.apply(comp, project: project)
+        #expect(pedalled.allSatisfy { $0.duration > 900 } && pedalled.filter { $0.tick >= 3 * 960 }.allSatisfy { $0.tick + $0.duration == barTicks }, "a rolled comp is held")
+    }
+
     @Test func aPianoRollsAChordChangeAndAGuitarStrumsDownAndUp() throws {
         let block = [48, 55, 60, 64].map { Self.note(0, 480, $0, track: 0) }
         let rolled = PartArticulation.apply(block, project: Self.chords("grand-steinway")).sorted { $0.pitch < $1.pitch }
@@ -196,6 +211,97 @@ struct Build65InstrumentRealismTests {
         defer { lg_destroy(kernel) }
         flute.tracks[index].instrumentRealism = true
         #expect(flute.applyNoteCurves(to: kernel, notes: notes, revision: 1))
+    }
+
+    // MARK: Loudness
+
+    /// A recorded-instrument stand-in (an LGS3 bank at 32 kHz, one velocity layer, one take): a 1.5 s
+    /// zone every 6 semitones of six harmonics (1/k), struck (decaying, the lows longer) or bowed
+    /// (sustained); a stereo bank has the tone on the left and, on the right, 0.6 × it plus the same
+    /// harmonics in other phases, the side of a close-miked recording.
+    static func recording(_ id: String, struck: Bool, stereo: Bool = false) throws -> PreparedStudioBank {
+        let rate = 32_000, frames = 48_000, pitches = Array(stride(from: 36, through: 96, by: 6)), channels = stereo ? 2 : 1
+        let zones = pitches.enumerated().map { LGSampleZone3(pitch: $0.element, velocityTop: 127, offset: $0.offset * frames, frames: frames) }
+        guard let builder = InstrumentBankBuilder(rate: rate, zones: zones, residentFrames: pitches.count * frames, flags: stereo ? [.stereo] : []) else { throw SampleError.invalid }
+        for (zone, pitch) in pitches.enumerated() {
+            let hz = 440 * pow(2, Double(pitch - 69) / 12), decay = struck ? 1 + Double(pitch) / 40 : 0
+            for frame in 0..<frames {
+                let t = Double(frame) / Double(rate)
+                let envelope = exp(-decay * t) * min(1, t / 0.002) * min(1, Double(frames - frame) / 320)
+                var left = 0.0, other = 0.0
+                for k in 1...6 {
+                    left += sin(2 * .pi * hz * Double(k) * t) / Double(k)
+                    other += sin(2 * .pi * hz * Double(k) * t + 1.3 * Double(k)) / Double(k)
+                }
+                let at = (zone * frames + frame) * channels
+                builder.pcm[at] = Int16((5_000 * left * envelope).rounded())
+                if stereo { builder.pcm[at + 1] = Int16((5_000 * (0.6 * left + 0.5 * other) * envelope).rounded()) }
+            }
+        }
+        guard let sealed = builder.seal(id: id), let bank = PreparedStudioBank.wrapping(sealed, layerCount: 1, tier: .core) else { throw SampleError.invalid }
+        return bank
+    }
+
+    /// One track alone (8 bars from `from`): its integrated loudness over both channels (LUFS) and the
+    /// share of its energy in the side (L − R)/2.
+    static func loudness(_ project: Project, track: Int, samples: SampleLibrary = SampleLibrary(), from: Int = 0) async throws -> (lufs: Double, side: Double) {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("realism-" + UUID().uuidString + ".wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let settings = WAVSettings(sampleRate: 48_000, bitDepth: 16, tailSeconds: 0, dither: false)
+        _ = try await OfflineRenderer.render(project, to: url, settings: settings, range: from..<min(project.length, from + 8 * barTicks),
+                                             isolatedTrack: project.tracks[track].id, samples: samples)
+        let wav = try LoudnessMeter.readWAV(url)
+        var side = 0.0, total = 0.0
+        for (l, r) in zip(wav.channels[0], wav.channels[1]) {
+            side += Double(l - r) * Double(l - r) / 2; total += Double(l) * Double(l) + Double(r) * Double(r)
+        }
+        return (LoudnessMeter.measure(channels: wav.channels, rate: wav.rate).integratedLUFS, total > 0 ? side / total : 0)
+    }
+
+    /// Realism moves a voice across the stereo field and varies its takes; it never makes it louder or
+    /// quieter: the demo's chords on a mono core piano (key spread, ensemble, round robin, pedal), a
+    /// one-layer bank (its darker soft notes too), a stereo pack (the recorded side, then realism over
+    /// it) and a string section (the ensemble's width, the hall's spread, swells) each play within 1 LU
+    /// of the same track without realism, on a meter that reads both channels, and keep their width.
+    @Test func realismKeepsEveryVoiceAtItsLoudness() async throws {
+        let cases: [(id: String, struck: Bool, stereo: Bool)] = [
+            ("grand-steinway", true, false), ("balafon", true, false), ("grand-steinway", true, true), ("strings-ensemble", false, false),
+        ]
+        for item in cases {
+            var library = SampleLibrary()
+            library.insertStudio(try Self.recording(item.id, struck: item.struck, stereo: item.stereo))
+            let realism = Self.chords(item.id), plain = Self.chords(item.id, realism: false)
+            let label = "\(item.id)\(item.stereo ? " (stereo pack)" : "")"
+            #expect(InstrumentRealism.plays(realism.tracks[0]) && !InstrumentRealism.plays(plain.tracks[0]))
+            let with = try await Self.loudness(realism, track: 0, samples: library), without = try await Self.loudness(plain, track: 0, samples: library)
+            #expect(abs(with.lufs - without.lufs) < 1, "\(label): \(without.lufs) → \(with.lufs) LUFS with realism")
+            #expect(with.side > 0.002, "\(label): realism keeps its width (\(with.side) of the energy in the side)")
+            #expect(item.stereo ? without.side > 0.02 : without.side == 0, "\(label): only a stereo pack is wide without realism")
+        }
+    }
+
+    /// The house backing's chords (the band's grand, the built-in voice where no bank has loaded) play
+    /// stabs: realism leaves them stabs and at their level (it held them to every chord change, 5.8 dB
+    /// louder, which buried the bass on a phone).
+    @Test func theHouseBackingsPianoKeepsItsLevelWithRealism() async throws {
+        let demo = Project.demo()
+        let brief = BackingBrief(style: "house track", form: .free)
+        let backing = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: demo), brief: brief, project: demo).project
+        let chords = try #require(backing.tracks.firstIndex { $0.role == .harmony })
+        #expect(backing.tracks[chords].studioSound == "grand-steinway" && InstrumentRealism.plays(backing.tracks[chords]))
+        #expect(PartArticulation.kinds(backing)[chords] == .pedal)
+        let from = backing.sections.first { ($0.backing?.resolvedEnergy ?? .normal) != .calm }?.start ?? 0
+        // The same chords without realism, at the same level (the voice's trim on the fader).
+        var plain = backing
+        plain.tracks[chords].gain = VoiceLevel.playing(backing.tracks[chords].gain, trim: backing.voiceTrims(SampleLibrary())[chords])
+        plain.tracks[chords].levelMatched = nil; plain.tracks[chords].instrumentRealism = nil
+        #expect(!InstrumentRealism.plays(plain.tracks[chords]))
+        let range = from..<min(backing.length, from + 8 * barTicks)
+        let held = PlaybackFeel.performed(backing, range: range).filter { $0.track == chords }.map(\.duration).reduce(0, +)
+        let written = PlaybackFeel.performed(plain, range: range).filter { $0.track == chords }.map(\.duration).reduce(0, +)
+        #expect(held == written, "the stabs keep their lengths: \(written) → \(held) ticks")
+        let with = try await Self.loudness(backing, track: chords, from: from), without = try await Self.loudness(plain, track: chords, from: from)
+        #expect(abs(with.lufs - without.lufs) < 1, "\(without.lufs) → \(with.lufs) LUFS with realism")
     }
 
     // MARK: Arranger timbres

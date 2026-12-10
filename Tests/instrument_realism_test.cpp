@@ -2,7 +2,9 @@
 // are bit-identical to never calling it (built-in, synth, LGS1, LGS2, mono and stereo LGS3 voices,
 // with feel and expression); a stereo bank keeps its recorded side by `width`; `keySpread` puts
 // low notes left and high notes right; `ensemble` widens a track with its lows in the centre; the
-// stereo fields leave the mono sum as it was (a negative keySpread mirrors the spread); `borrow` gives a single-variant bank round robin from
+// stereo fields keep the track's energy over both channels, the side's taken from the centre (constant
+// power: a voice's mono sum plays at its stereo gain), so realism leaves a track's loudness where it
+// was (a negative keySpread mirrors the spread); `borrow` gives a single-variant bank round robin from
 // its neighbours, deterministically, at the note's own level and never from a neighbour that rings
 // much shorter or sounds much brighter; `damp` stops a ringing string at its note-off; invalid values are
 // refused; rendering never allocates.
@@ -16,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <tuple>
 #include <new>
 #include <vector>
 
@@ -77,10 +80,10 @@ Stereo bypass(void(*setup)(LGKernel*)){
     return out;
 }
 
-Stereo play(LGSampleBank *b,const std::vector<LGNote> &notes,int frames,const LGTrackRealism *realism,const LGTrackFeel *feel=nullptr,float gainDB=0){
+Stereo play(LGSampleBank *b,const std::vector<LGNote> &notes,int frames,const LGTrackRealism *realism,const LGTrackFeel *feel=nullptr,float gainDB=0,float pan=0){
     auto *k=lg_create(rate);assert(k);
     std::array<LGSampleBank*,8> instruments{};std::array<LGSampleBank*,16> pads{};instruments[0]=b;
-    std::array<LGProjectTrack,1> tracks={{{{gainDB,0,1},2,0,0,77}}};
+    std::array<LGProjectTrack,1> tracks={{{{gainDB,pan,1},2,0,0,77}}};
     assert(lg_submit_project_samples(k,notes.data(),int(notes.size()),120,0,3840*16,0,1,1,tracks.data(),1,0,0,0,instruments.data(),pads.data()));
     if(feel)assert(lg_track_feel(k,feel,1));
     if(realism)assert(lg_track_realism(k,realism,1));
@@ -92,9 +95,55 @@ Stereo play(LGSampleBank *b,const std::vector<LGNote> &notes,int frames,const LG
 double energy(const std::vector<float> &v,int from,int to){double s=0;for(int i=from;i<to;i++)s+=double(v[size_t(i)])*v[size_t(i)];return s;}
 double sideEnergy(const Stereo &s,int from,int to){double e=0;for(int i=from;i<to;i++){const double d=0.5*(double(s.l[size_t(i)])-s.r[size_t(i)]);e+=d*d;}return e;}
 double midEnergy(const Stereo &s,int from,int to){double e=0;for(int i=from;i<to;i++){const double m=0.5*(double(s.l[size_t(i)])+s.r[size_t(i)]);e+=m*m;}return e;}
-// The largest difference between the mono sums L+R of two renders.
-double monoDifference(const Stereo &a,const Stereo &b){double d=0;for(size_t i=0;i<a.l.size();i++)d=std::max(d,std::abs((double(a.l[i])+a.r[i])-(double(b.l[i])+b.r[i])));return d;}
+// The largest difference between the mono sum L+R of `b` and that of `a` at `scale`.
+double monoDifference(const Stereo &a,const Stereo &b,double scale=1){double d=0;for(size_t i=0;i<a.l.size();i++)d=std::max(d,std::abs(scale*(double(a.l[i])+a.r[i])-(double(b.l[i])+b.r[i])));return d;}
+// The energy of both channels.
+double power(const Stereo &s,int from,int to){return energy(s.l,from,to)+energy(s.r,from,to);}
 double peak(const Stereo &s){double p=0;for(size_t i=0;i<s.l.size();i++)p=std::max({p,double(std::abs(s.l[i])),double(std::abs(s.r[i]))});return p;}
+// Loudness over both channels as a meter reads it: the BS.1770 K-weighting at 48 kHz (the head's
+// shelf and the RLB high-pass), the channels' mean squares summed, in LUFS (ungated: one passage).
+double loudness(const Stereo &s,int from,int to){
+    double sum=0;
+    for(const auto *channel:{&s.l,&s.r}){
+        double x1=0,x2=0,y1=0,y2=0,z1=0,z2=0;
+        for(int i=0;i<to;i++){
+            const double x=(*channel)[size_t(i)];
+            const double y=1.53512485958697*x-2.69169618940638*x1+1.19839281085285*x2+1.69065929318241*y1-0.73248077421585*y2;
+            const double z=y-2*y1+y2+1.99004745483398*z1-0.99007225036621*z2;
+            x2=x1;x1=x;y2=y1;y1=y;z2=z1;z1=z;
+            if(i>=from)sum+=z*z;
+        }
+    }
+    return -0.691+10*std::log10(sum/double(to-from));
+}
+// A recorded-instrument stand-in: an LGS3 bank at 32 kHz, one 2 s zone per pitch of six harmonics
+// (1/k), struck (decaying, lows longer) or bowed (sustained). A stereo bank has the tone on the left
+// and, on the right, 0.6 × it plus the same harmonics in other phases: a side partly correlated with
+// its mid, louder in one channel, as a close-miked recording is.
+LGSampleBank *instrument(const std::vector<int> &pitches,bool struck,bool stereo){
+    const int frames=64000,count=int(pitches.size()),channels=stereo?2:1;
+    std::vector<LGSampleZone3> zones(static_cast<size_t>(count));
+    for(int i=0;i<count;i++){auto &z=zones[size_t(i)];z={};z.pitch=pitches[size_t(i)];z.velocityTop=127;z.offset=i*frames;z.frames=frames;z.residentFrames=frames;}
+    int16_t *pcm=nullptr;auto *b=lg_sample_alloc_v3(32000,zones.data(),count,frames*count,stereo?LG_V3_STEREO:0,&pcm);assert(b&&pcm);
+    for(int i=0;i<count;i++){
+        const double hz=440*std::exp2((pitches[size_t(i)]-69)/12.0),decay=struck?1+pitches[size_t(i)]/40.0:0;
+        for(int f=0;f<frames;f++){
+            const double t=f/32000.0,envelope=std::exp(-decay*t)*std::min(1.0,t/0.002)*std::min(1.0,(frames-f)/320.0);
+            double left=0,other=0;
+            for(int k=1;k<=6;k++){left+=std::sin(2*Pi*hz*k*t)/k;other+=std::sin(2*Pi*hz*k*t+1.3*k)/k;}
+            const size_t at=size_t(i*frames+f)*size_t(channels);
+            pcm[at]=int16_t(std::lround(5000*left*envelope));if(stereo)pcm[at+1]=int16_t(std::lround(5000*(0.6*left+0.5*other)*envelope));
+        }
+    }
+    assert(lg_sample_seal(b)==1);return b;
+}
+// The loudness change of a render against its reference, printed, within `tolerance` LU.
+bool neutral(const char *label,const Stereo &s,const Stereo &reference,int frames,double tolerance){
+    const double change=loudness(s,0,frames)-loudness(reference,0,frames);
+    std::printf("instrument_realism: %-34s %+.2f LU (side/mid %.2f)\n",label,change,std::sqrt(sideEnergy(s,0,frames)/std::max(1e-30,midEnergy(s,0,frames))));
+    std::fflush(stdout);
+    return std::abs(change)<tolerance;
+}
 }
 
 int main(){
@@ -124,7 +173,8 @@ int main(){
 
     const int frames=int(rate*1.5);
     // Width: a stereo bank (right = 0.3 × left) plays as the mean of its channels with width 0 and
-    // keeps its recorded side with width 1; the mono sum stays.
+    // keeps its recorded side with width 1 at the energy the mean had: the mono sum plays at
+    // 1/√(1 + side²/mid²) of the recording's.
     {
         auto *b=bank({69},{1},true,0.3);
         const std::vector<LGNote> note{{0,960,69,110,0,-1,0}};
@@ -137,7 +187,9 @@ int main(){
         assert(std::abs(ratio-0.7/1.3)<0.01);
         assert(std::abs(std::sqrt(sideEnergy(some,4800,24000)/midEnergy(some,4800,24000))-0.5*0.7/1.3)<0.01);
         assert(energy(wide.l,4800,24000)>energy(wide.r,4800,24000)*5);
-        assert(monoDifference(flat,wide)<1e-5);
+        assert(std::abs(power(wide,4800,24000)/power(flat,4800,24000)-1)<0.005);
+        assert(std::abs(power(some,4800,24000)/power(flat,4800,24000)-1)<0.005);
+        assert(monoDifference(flat,wide,1/std::sqrt(1+0.7*0.7/(1.3*1.3)))<1e-3);
         // With the feel's velocity tone the side goes through the same tone.
         LGTrackFeel feel{};feel.velocityTone=1;
         const std::vector<LGNote> soft{{0,960,69,40,0,-1,0}};
@@ -148,7 +200,8 @@ int main(){
         assert(std::abs(10*std::log10(sideEnergy(wide,4800,24000)/sideEnergy(quiet,4800,24000))-20)<0.1);
         lg_sample_release(b);
     }
-    // Key spread: low notes left, high notes right, the centre in the middle; the mono sum stays.
+    // Key spread: low notes left, high notes right, the centre in the middle, at the note's own
+    // energy (a constant-power pan: the mono sum at 1/√(1 + position²)).
     {
         auto *b=bank({40,64,100},{1,1,1});
         const LGTrackRealism spread{0,0.6f,0,0,0},off{};
@@ -159,7 +212,9 @@ int main(){
             if(pitch==40)assert(l>r*4);
             if(pitch==64)assert(std::abs(l-r)<1e-6*std::max(l,r)+1e-12);
             if(pitch==100)assert(r>l*4);
-            assert(monoDifference(flat,s)<1e-5);
+            const double position=0.6*std::clamp((64-pitch)/36.0,-1.0,1.0);
+            assert(std::abs(power(s,0,frames)/power(flat,0,frames)-1)<1e-4);
+            assert(monoDifference(flat,s,1/std::sqrt(1+position*position))<1e-5);
             // Negative: mirrored (a string section from the hall: high notes left).
             const LGTrackRealism hall{0,-0.6f,0,0,0};
             const auto m=play(b,note,frames,&hall);
@@ -168,7 +223,8 @@ int main(){
         }
         lg_sample_release(b);
     }
-    // Ensemble: a track gets a side from its own sound, its lows kept in the centre; the mono sum stays.
+    // Ensemble: a track gets a side from its own sound, its lows kept in the centre; the side's energy
+    // comes out of the centre's highs, so the track's stays and its lows keep their level.
     {
         auto *b=bank({33,93},{1,1});
         const LGTrackRealism wide{0,0,1,0,0},off{};
@@ -178,7 +234,10 @@ int main(){
         const double highRatio=sideEnergy(highWide,4800,48000)/midEnergy(highWide,4800,48000);
         assert(highRatio>0.3&&highRatio<1.5);
         assert(lowRatio<highRatio*0.15);
-        assert(monoDifference(play(b,high,frames,&off),highWide)<1e-5);
+        const auto highFlat=play(b,high,frames,&off),lowFlat=play(b,low,frames,&off);
+        assert(std::abs(power(highWide,4800,48000)/power(highFlat,4800,48000)-1)<0.02);
+        assert(std::abs(power(lowWide,4800,48000)/power(lowFlat,4800,48000)-1)<0.02);
+        assert(midEnergy(lowWide,4800,48000)>0.9*midEnergy(lowFlat,4800,48000));
         assert(peak(highWide)<1);
         lg_sample_release(b);
     }
@@ -262,6 +321,47 @@ int main(){
         assert(energy(stop.l,int(rate*0.1),int(rate*0.2))==energy(ring.l,int(rate*0.1),int(rate*0.2)));
         assert(same(play(b,whole,frames,&off),play(b,whole,frames,&damped)));
         lg_sample_release(b);
+    }
+    // Loudness: the stereo fields move a voice's energy across the field and never add to it (a
+    // constant-power law), so a track with realism is as loud as without it on a meter that reads
+    // both channels (K-weighted): a mono piano with its key spread, ensemble and round robin, a
+    // section's width, the widest settings, and a stereo bank's recorded side; on a panned track
+    // too, where a low line spreads all to one side. Each keeps its stereo image.
+    {
+        const std::vector<int> keys{36,42,48,54,60,66,72,78,84,90,96};
+        auto *piano=instrument(keys,true,false),*section=instrument(keys,false,false),*wide=instrument(keys,true,true);
+        // Four bars of chords from the bass register to the top, a voicing a beat, velocities 80…104.
+        const int voicings[4][5]={{36,48,55,64,72},{41,53,60,69,77},{43,55,62,71,79},{38,50,57,65,84}};
+        std::vector<LGNote> chords;
+        for(int bar=0;bar<4;bar++)for(int beat=0;beat<4;beat++)for(int pitch:voicings[bar])chords.push_back({bar*3840+beat*960,900,pitch,80+((pitch+beat)%4)*8,0,-1,0});
+        // A left-hand line in eighths, every note in the low register (key spread: all to the left).
+        std::vector<LGNote> line;
+        for(int i=0;i<32;i++)line.push_back({i*480,450,36+(i*5)%12,96,0,-1,0});
+        const int length=int(rate*8.5);
+        const LGTrackRealism off{},pianoRealism{0,0.35f,0.1f,2,0},spread{0,0.35f,0,0,0},widest{0,1,0,0,0},ensemble{0,0,0.45f,0,0},
+            fullEnsemble{0,0,1,0,0},sectionRealism{0,-0.25f,0.45f,0,0},recorded{1,0,0,0,0},recordedPiano{1,0.35f,0.1f,2,0},everything{1,1,1,0,0};
+        const auto flat=play(piano,chords,length,&off),bowed=play(section,chords,length,&off),mean=play(wide,chords,length,&off),stereo=play(wide,chords,length,&recorded);
+        const auto left=play(piano,chords,length,&off,nullptr,0,-0.5f),right=play(section,chords,length,&off,nullptr,0,0.6f),low=play(piano,line,length,&off,nullptr,0,0.5f);
+        assert(sideEnergy(flat,0,length)==0&&sideEnergy(mean,0,length)==0);
+        // Realism moves the image: the side's energy is not the reference's (wider in the centre; a
+        // panned low line spreads back towards the middle).
+        const auto moved=[&](const Stereo &s,const Stereo &reference){return std::abs(sideEnergy(s,0,length)-sideEnergy(reference,0,length))>0.002*midEnergy(s,0,length);};
+        for(const auto &[label,bank,notes,realism,pan,reference,tolerance]:{
+                std::make_tuple("piano (spread, ensemble, borrow)",piano,&chords,&pianoRealism,0.f,&flat,0.5),
+                std::make_tuple("key spread 0.35",piano,&chords,&spread,0.f,&flat,0.05),std::make_tuple("key spread 1",piano,&chords,&widest,0.f,&flat,0.15),
+                std::make_tuple("ensemble 0.45",piano,&chords,&ensemble,0.f,&flat,0.05),std::make_tuple("ensemble 1",piano,&chords,&fullEnsemble,0.f,&flat,0.1),
+                std::make_tuple("section (hall spread, ensemble)",section,&chords,&sectionRealism,0.f,&bowed,0.05),
+                std::make_tuple("stereo bank: recorded side",wide,&chords,&recorded,0.f,&mean,0.1),
+                std::make_tuple("stereo piano with realism",wide,&chords,&recordedPiano,0.f,&stereo,0.5),
+                std::make_tuple("stereo bank: everything at 1",wide,&chords,&everything,0.f,&mean,0.3),
+                std::make_tuple("piano panned left",piano,&chords,&pianoRealism,-0.5f,&left,0.5),
+                std::make_tuple("section panned right",section,&chords,&sectionRealism,0.6f,&right,0.05),
+                std::make_tuple("low line panned right, spread 1",piano,&line,&widest,0.5f,&low,0.05)}){
+            const auto s=play(bank,*notes,length,realism,nullptr,0,pan);
+            assert(neutral(label,s,*reference,length,tolerance));
+            assert(moved(s,*reference));
+        }
+        lg_sample_release(piano);lg_sample_release(section);lg_sample_release(wide);
     }
     assert(renderAllocations==0);
     std::puts("instrument_realism: ok");
