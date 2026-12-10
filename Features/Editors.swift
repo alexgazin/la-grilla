@@ -313,6 +313,8 @@ struct SettingsView: View {
         SwiftUI.Section{
             TextField(RoomCopy.text("Musician"),text:Binding(get:{session.room.displayName},set:{value in session.room.displayName=String(value.prefix(40))})).accessibilityIdentifier("settings.room.name")
         }header:{Text(verbatim:RoomCopy.text("Name in rooms"))}footer:{Text(verbatim:RoomCopy.text("Only this room: devices connect directly, with no internet or accounts. Only participants get the notes, edits and sounds. The connection is encrypted with a key from the code."))}
+        // 66 · G: blocked people, Unblock and Report (Guideline 1.2).
+        SharedContentSettingsSection(session:session)
         Section("About La Grilla"){
             Button("Getting started"){session.sheet = .gettingStarted}.accessibilityIdentifier("settings.help")
             // U11: the demo song and the five-step tour, again.
