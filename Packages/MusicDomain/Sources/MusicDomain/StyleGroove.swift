@@ -121,3 +121,60 @@ extension MusicStyleProfile {
         return spec
     }
 }
+
+// MARK: - The profile's texture (`TextureSpec`, `Texture`)
+
+extension MusicStyleProfile {
+    /// The texture preset of the sub-family (`TextureSpec.preset(style:)`).
+    var textureStyle: String? {
+        switch subFamily {
+        case .londonJazz?, .nordicJazz?, .spiritualJazz?: "modern-jazz"
+        case .minimalism?: "minimalism"
+        case .cinematic?: "cinematic"
+        case .neoSoul?: "rnb"
+        case .brokenBeat?: "funk"
+        case nil: nil
+        }
+    }
+
+    /// The texture the profile plays, on top of `base` (the texture engine's preset for the same
+    /// words). A sub-family plays its own preset, also where the engine's phrases read another one
+    /// or none («современный акустический джаз, минимализм» is London jazz: quartal voicings in a
+    /// hall with a strings bed, not minimalism's clusters). A space
+    /// the words spell or Claude chose replaces the preset's. A hall keeps the engine's hall sends,
+    /// because the hall returns about 7 dB less than the classic room; a plate plays the classic
+    /// room for the same reason. An acoustic profile never gets the synth pad. A sparse one swells
+    /// gently and doubles nothing; a dense or cinematic one swells strongly. Horns follow the lead's
+    /// technique.
+    public func textureSpec(_ base: TextureSpec, words: String) -> TextureSpec {
+        var spec = textureStyle.flatMap(TextureSpec.preset(style:)) ?? base
+        let usual = subFamily.map { Self.defaults($0, minimal: has(.minimal)).space }
+        if let chosen = Self.cues(words).space ?? (space != usual ? space : nil) {
+            switch chosen {
+            case .dry: spec.space = .dry; spec.send = min(spec.send, 0.1)
+            case .room: spec.space = .room
+            case .hall: spec.space = .hall; spec.send = max(spec.send, 0.26)
+            case .plate: spec.space = .room; spec.send = max(spec.send, 0.22)
+            }
+        }
+        if isAcoustic, spec.bed == .pad { spec.bed = .strings }
+        if isElectronic, spec.bed == .strings || spec.bed == .organ { spec.bed = .pad }
+        switch density {
+        case .sparse?:
+            if spec.arc == .strong { spec.arc = .gentle }
+            spec.chorusDoubling = false
+            spec.hornVoices = min(spec.hornVoices, 2)
+        case .dense?: spec.arc = .strong
+        case .medium?, nil: break
+        }
+        if has(.cinematic) { spec.arc = .strong }
+        switch technique(for: .lead) {
+        case .stabs?: spec.horns = .stabs
+        case .longTones?, .arco?: spec.horns = .longTones; spec.legato = true
+        case .pizzicato?: spec.legato = false
+        default: break
+        }
+        if technique(for: .bass) == .arco { spec.legato = true }
+        return spec
+    }
+}

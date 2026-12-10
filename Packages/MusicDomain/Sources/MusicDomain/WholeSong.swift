@@ -558,7 +558,9 @@ public enum WholeSongRules {
     /// Sound and mix by rules: the genre's studio room with glue and the limiter, and, when
     /// "Recorded instruments by genre" is on, the genre's recorded instruments on tracks the plan
     /// left without a sound. Master target −14 LUFS (streaming).
-    public static func sound(_ draft: WholeSongDraft, defaults: SoundDefaults) -> WholeSongDraft {
+    /// 65 · R: `words` is the request's style (as the plan's backing read it): its texture's bed goes
+    /// under the guide, every part takes its place and the room its space (`Texture`).
+    public static func sound(_ draft: WholeSongDraft, defaults: SoundDefaults, words: String = "") -> WholeSongDraft {
         var result = draft
         var project = draft.project
         project.setStudioMix(StudioMix.preset(for: draft.genre ?? project.studioGenre))
@@ -567,6 +569,10 @@ public enum WholeSongRules {
         // 65: a bass or melody still without a sound gets a stand-in synth, and the parts take the
         // generated-song levels (the guide sets its own just after).
         AudibleArrangement.finish(&project)
+        var texture = words.isEmpty ? TextureSpec.preset(for: draft.genre ?? project.studioGenre) : TextureSpec.preset(words: words)
+        // 66: shaped by the request's style profile (`MusicStyleProfile.textureSpec`).
+        if let profile = MusicStyleProfile.resolve(words: words) { texture = profile.textureSpec(texture, words: words) }
+        Texture.apply(texture, to: &project, scope: .init(tracks: [], vocal: draft.guideTrack))
         // 64: an electronic beat with no recorded kit plays its synthesized machine (808, 909…),
         // staged with the song, never the built-in kit.
         if RecordedKits.enabled, let pads = try? RecordedKits.addMachine(to: &project, fallback: (draft.genre ?? project.studioGenre).flatMap(RecordedKits.machine(for:))) {

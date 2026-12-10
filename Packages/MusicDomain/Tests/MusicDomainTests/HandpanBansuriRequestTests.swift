@@ -75,7 +75,7 @@ struct HandpanBansuriRequestTests {
         #expect(plan.sections.allSatisfy { $0.rhythm == "none" }, "\(plan.sections.map(\.rhythm))")
         #expect(plan.instruments == BackingPlan.Instruments(chords: "hang", melody: "concert-flute"))
         let result = try ClaudeBacking.candidate(plan, brief: brief, project: project)
-        #expect(result.project.tracks.count == 4, "A melody track for the flute")
+        #expect(result.project.tracks.filter { !Texture.isBed($0) }.count == 4, "A melody track for the flute (65 · R: and a quiet bed under it)")
         #expect(Self.playsHandpanAndFlute(result.project, melody: 3), "\(result.project.tracks.map(\.studioSound))")
         // 63: the added track plays a calm line, so the flute is heard in the preview.
         #expect(Compiler.notes(result.project).contains { $0.track == 3 }, "The flute has notes to play")

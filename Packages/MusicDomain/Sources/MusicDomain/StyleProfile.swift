@@ -664,7 +664,13 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
     /// stabs short offbeat chords, long tones and arco a pad; otherwise `fallback`.
     public func texture(_ fallback: ChordTexture, calm: Bool, chordsInstrument: String?) -> ChordTexture {
         switch technique(for: .chords) {
-        case .picking?: return chordsInstrument == "hang" ? .handpan : .arpeggio
+        case .picking?:
+            if chordsInstrument == "hang" { return .handpan }
+            // Bowed strings, brass and winds hold their chords; they pick nothing.
+            if let entry = InstrumentCatalog.entry(chordsInstrument), [.strings, .brass, .woodwinds].contains(entry.family), !entry.id.contains("pizz") {
+                return fallback
+            }
+            return .arpeggio
         case .stabs?: return calm ? .pad : .offbeat
         case .longTones?, .arco?: return .pad
         case .pizzicato?: return .pulse
@@ -884,36 +890,18 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         return result
     }
 
-    /// The reverb space a new song takes (a dry profile keeps the classic room, with a dry studio).
-    public var reverbSpace: ReverbSpace? {
-        switch space { case .room?: .room; case .hall?: .hall; case .plate?: .plate; case .dry?, nil: nil }
-    }
-
-    /// The studio room a new song with the studio mix on takes.
-    public var studioRoom: StudioRoom? {
-        switch space { case .dry?: .dry; case .room?: .little; case .hall?, .plate?: .spacious; case nil: nil }
-    }
-
-    /// A generated song finished the profile's way: a new song takes its space (reverb and studio
-    /// room) where nothing chose one; an acoustic profile plays no synths (a stand-in or a band
-    /// synth gives way to a recorded instrument for its part).
-    public func finish(_ project: inout Project, newSong: Bool) {
-        if newSong, let space = reverbSpace, project.masterFX?.space == nil {
-            var fx = project.masterFX ?? MasterFX()
-            fx.space = space
-            project.masterFX = fx
-        }
-        if newSong, let room = studioRoom, var mix = project.studioMix {
-            mix.room = room
-            project.studioMix = mix
-        }
+    /// A generated song finished the profile's way: an acoustic profile plays no synths (a stand-in
+    /// or a band synth gives way to a recorded instrument for its part), among `tracks` (all of them
+    /// when nil: the musician's own tracks keep their synths). The space and the room are the
+    /// texture's (`textureSpec(_:words:)`, `Texture.apply`).
+    public func finish(_ project: inout Project, tracks: Set<UUID>? = nil) {
         guard isAcoustic else { return }
-        for index in project.tracks.indices {
+        for index in project.tracks.indices where tracks?.contains(project.tracks[index].id) ?? true {
             let track = project.tracks[index]
             guard track.role != .drums, track.locked != true, track.instrumentSample == nil, let synth = track.synth,
                   AudibleArrangement.isStandIn(synth) || SynthPatch.presets.contains(where: { $0.patch == synth }) else { continue }
             let id: String? = switch AudibleArrangement.part(of: index, in: project) {
-            case .bass: substitution(for: .bass)?.instrument ?? "upright-pizz"
+            case .bass: substitution(for: .bass)?.instrument ?? (replaces("upright-pizz") ? "bass-finger" : "upright-pizz")
             case .chords: subFamily == .londonJazz || family == .jazz ? "grand-steinway" : "piano-v2"
             case .lead: [.jazz, .modal, .soul].contains(harmonyFamily ?? family ?? .pop) ? "sax-tenor" : "concert-flute"
             case .layer: "strings-ensemble"

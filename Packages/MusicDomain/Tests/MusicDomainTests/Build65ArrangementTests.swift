@@ -87,7 +87,8 @@ struct Build65ArrangementTests {
         let bass = bassIndex(project)
         #expect(bass.map { sound(project.tracks[$0]) } == style.bass, "\(project.tracks.map(sound))")
         #expect(playsABass(project) && notes.contains { $0.track == bass }, "A bass line on a bass instrument")
-        let melodies = InstrumentTargets.melodies(project)
+        // The band's own melodies (65 · R: a texture's quiet bed may sit under the lead).
+        let melodies = InstrumentTargets.melodies(project).filter { !Texture.isBed(project.tracks[$0]) }
         if let lead = style.lead {
             #expect(melodies.count == 1 && melodies.first.map { sound(project.tracks[$0]) } == lead, "\(project.tracks.map(sound))")
             #expect(notes.contains { $0.track == melodies.first }, "The lead has a line to play")
@@ -237,7 +238,8 @@ struct Build65ArrangementTests {
         let project = draft.project
         #expect(project.tracks[0].studioSound == (text == "flamenco" ? "nylon-guitar-v2" : "electric-clean"), "\(project.tracks.map(Self.sound))")
         #expect(Self.playsABass(project))
-        #expect(InstrumentTargets.melodies(project) == [draft.guideIndex].compactMap { $0 }, "The guide is the only melody")
+        #expect(InstrumentTargets.melodies(project).filter { !Texture.isBed(project.tracks[$0]) } == [draft.guideIndex].compactMap { $0 },
+                "The guide is the only melody (under it, at most the texture's bed: 65 · R)")
     }
 
     @Test func wholeSongSynthChordsKeepTheirSynth() throws {

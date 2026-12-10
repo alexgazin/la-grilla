@@ -188,7 +188,7 @@ struct Build66StyleProfileTests {
         #expect(!project.tracks.contains { ["upright-pizz", "upright-arco", "contrabass"].contains($0.studioSound ?? "") }, "No double bass anywhere")
         #expect(project.tracks.contains { $0.role == .melody && $0.studioSound == "sax-tenor" }, "\(project.tracks.map(Self.sound))")
         #expect(project.tracks[1].studioSound == "kit-brushes")
-        #expect(project.masterFX?.space == .hall)
+        #expect(project.masterFX?.space == nil, "A handpan rings in the classic room (Texture.rings), whatever the hall the style asks")
         #expect(result.repairs.contains { $0.contains("instead of") }, "\(result.repairs)")
         #expect(!project.tracks.contains { $0.synth != nil }, "Acoustic: no synths")
     }
@@ -278,7 +278,7 @@ struct Build66StyleProfileTests {
         #expect(project.tracks[bass].studioSound == "cello-solo")
         #expect(project.tracks.contains { $0.role == .melody && $0.studioSound == "sax-tenor" })
         #expect(project.tracks[1].studioSound == "kit-brushes")
-        #expect(project.masterFX?.space == .hall)
+        #expect(project.masterFX?.space == nil, "A handpan rings in the classic room (Texture.rings), whatever the hall the style asks")
         #expect(project.sections.allSatisfy { $0.backing?.texture == .handpan }, "The handpan picks its ostinato")
         // The drums are a groove of the library, straight or broken on brushes: no swung ride, no boom bap.
         #expect(!project.patterns.flatMap(\.drums).isEmpty)
@@ -345,6 +345,27 @@ struct Build66StyleProfileTests {
         // The feel's name reads from the WholeSong table (Localizable.strings is frozen).
         #expect(GrooveSpec.Feel.allCases.allSatisfy { !$0.localizedTitle.isEmpty })
         #expect(GrooveLibrary.localizedBeat("Broken beat") == GrooveSpec.Feel.brokenBeat.localizedTitle)
+    }
+
+    // MARK: The texture engine (`TextureSpec`)
+
+    @Test func theProfileShapesTheTexture() throws {
+        // The texture engine reads Andrey's words as minimalism; the profile plays London jazz's texture.
+        #expect(TextureSpec.family(Self.andrey) == "minimalism")
+        let spec = MusicStyleProfile.read(Self.andrey).textureSpec(TextureSpec.preset(words: Self.andrey), words: Self.andrey)
+        #expect(spec.voicing == .quartal && spec.space == .hall && spec.send >= 0.26 && spec.bed == .strings, "\(spec)")
+        #expect(!spec.chorusDoubling && spec.arc != .strong && spec.legato, "Minimal: a gentle arc, nothing doubled; the bowed cello joined")
+        // A spelled space wins; a plate plays the classic room (the plate returns about 7 dB less).
+        #expect(MusicStyleProfile.read("British jazz, dry").textureSpec(TextureSpec(), words: "British jazz, dry").space == .dry)
+        #expect(MusicStyleProfile.read("neo-soul").textureSpec(TextureSpec.preset(words: "neo-soul"), words: "neo-soul").space == .room)
+        #expect(MusicStyleProfile.read("acoustic pop").textureSpec(TextureSpec(bed: .pad), words: "acoustic pop").bed != .pad, "No synth pad")
+        // A British-jazz piano song plays in the hall; Andrey's handpan rings in the classic room.
+        let (_, piano) = try Self.compose("British jazz with piano")
+        #expect(piano.project.masterFX?.space == .hall)
+        let (_, andrey) = try Self.compose(Self.andrey)
+        #expect(andrey.project.masterFX?.space == nil)
+        let chords = try #require(andrey.project.tracks.firstIndex { $0.role == .harmony })
+        #expect(andrey.project.tracks[chords].pan != 0, "Every part takes its place")
     }
 
     @Test func wholeSongRulesPlanPlaysTheProfile() {
