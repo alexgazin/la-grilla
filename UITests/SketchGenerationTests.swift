@@ -395,13 +395,24 @@ final class SketchGenerationTests:XCTestCase {
     /// at y 946-956 and nothing happened), so the row is dragged into the sheet's clear band first:
     /// slowly, in the left margin, clear of the score, the cards and their sliders. Rows the Form
     /// has not materialized yet are looked for further down.
-    /// 65: Claude's review list (`assistant.review-scroll`) stood still under that 6 pt margin drag (run 48491960015,
-    /// the same frame for 9 s), so `reach` gave up after one drag. When the margin moves nothing, the drag runs on
-    /// the right side instead, where this list scrolled before 64. The element must still reach the clear band.
+    /// 65: in Claude's review list the drag began at y 844, on the row of the Claude | Commands picker, and the
+    /// list stood still: the segments take the touch for their slide, even 12 pt to their side (run 48526743629
+    /// shows the Claude puck swell as the 6 pt margin drag ends and the Commands segment pressed under the
+    /// right-side one). When the first drag moves nothing, the drags run in the part of the band above the
+    /// picker; the element must still come clear there.
     @MainActor private func revealInList(_ element: XCUIElement, app: XCUIApplication) {
-        if app.reach(element, in: app.sheetBand(), x: 6, attempts: 22) { return }
-        let right = app.windows.firstMatch.frame.width * 0.88
-        XCTAssertTrue(app.reach(element, in: app.sheetBand(), x: right, attempts: 22), "Could not reach \(element.debugDescription)")
+        let band = app.sheetBand()
+        if app.reach(element, in: band, x: 6, attempts: 22) { return }
+        XCTAssertTrue(app.reach(element, in: aboveModePicker(band, app: app), x: 6, attempts: 22), "Could not reach \(element.debugDescription)")
+    }
+
+    /// The band down to just above Claude's mode picker, when the picker sits in its lower part (else the band).
+    @MainActor private func aboveModePicker(_ band: ClosedRange<CGFloat>, app: XCUIApplication) -> ClosedRange<CGFloat> {
+        let picker = app.buttons["Commands"].firstMatch
+        guard app.scrollViews["assistant.review-scroll"].exists, picker.exists else { return band }
+        let bottom = picker.frame.minY - 12
+        guard bottom > band.lowerBound + 160, bottom < band.upperBound else { return band }
+        return band.lowerBound...bottom
     }
 
     @MainActor private func launch(language: String = "en", appearance: String = "dark")->XCUIApplication {
