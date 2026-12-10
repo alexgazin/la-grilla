@@ -59,28 +59,59 @@ struct TabletWorkspaceRulesTests {
 
     // MARK: Apple Pencil
 
+    /// Two octaves from `low`, every key, 24 pt rows (the roll's All).
+    private func allRows(_ low: Int) -> PianoRollRows { PianoRollFold.all.rows(low: low, notes: [], scale: []) }
+
     @Test func aPencilStrokeDrawsANoteAsLongAsTheStroke() throws {
-        // A 4/4 bar is 160 pt wide here; a 16th step is 240 ticks = 10 pt. The top row is lowPitch + 23.
-        let note = try #require(PencilNoteDrawing.stroke(startX: 23, startY: 30, endX: 61, barWidth: 160, lowPitch: 48, step: 240, patternLength: 4 * barTicks))
+        // A 4/4 bar is 160 pt wide here; a 16th step is 240 ticks = 10 pt. The top row is low + 23.
+        let rows = allRows(48)
+        let note = try #require(PencilNoteDrawing.stroke(startX: 23, startY: 30, endX: 61, barWidth: 160, rows: rows, step: 240, patternLength: 4 * barTicks))
         #expect(note == .init(tick: 480, pitch: 48 + 22, duration: 960), "starts in its step (20–30 pt), ends at the nearest step (≈ 60 pt)")
-        let dot = try #require(PencilNoteDrawing.stroke(startX: 23, startY: 0, endX: 23, barWidth: 160, lowPitch: 48, step: 240, patternLength: 4 * barTicks))
+        let dot = try #require(PencilNoteDrawing.stroke(startX: 23, startY: 0, endX: 23, barWidth: 160, rows: rows, step: 240, patternLength: 4 * barTicks))
         #expect(dot.duration == 240 && dot.pitch == 71, "a touch without travel draws one step")
-        let backwards = try #require(PencilNoteDrawing.stroke(startX: 100, startY: 0, endX: 10, barWidth: 160, lowPitch: 48, step: 240, patternLength: 4 * barTicks))
+        let backwards = try #require(PencilNoteDrawing.stroke(startX: 100, startY: 0, endX: 10, barWidth: 160, rows: rows, step: 240, patternLength: 4 * barTicks))
         #expect(backwards.duration == 240)
-        let clipped = try #require(PencilNoteDrawing.stroke(startX: 630, startY: 0, endX: 2_000, barWidth: 160, lowPitch: 48, step: 240, patternLength: 4 * barTicks))
+        let clipped = try #require(PencilNoteDrawing.stroke(startX: 630, startY: 0, endX: 2_000, barWidth: 160, rows: rows, step: 240, patternLength: 4 * barTicks))
         #expect(clipped.tick == 15_120 && clipped.tick + clipped.duration == 4 * barTicks, "never past the pattern's end")
-        #expect(PencilNoteDrawing.stroke(startX: 10, startY: 24 * 24 + 1, endX: 40, barWidth: 160, lowPitch: 48, step: 240, patternLength: barTicks) == nil, "below the rows")
-        #expect(PencilNoteDrawing.stroke(startX: 10, startY: -1, endX: 40, barWidth: 160, lowPitch: 48, step: 240, patternLength: barTicks) == nil)
-        #expect(PencilNoteDrawing.stroke(startX: 10, startY: 10, endX: 40, barWidth: 0, lowPitch: 48, step: 240, patternLength: barTicks) == nil)
-        let high = try #require(PencilNoteDrawing.stroke(startX: 0, startY: 0, endX: 0, barWidth: 160, lowPitch: 120, step: 240, patternLength: barTicks))
-        #expect(high.pitch == 127, "pitches stay MIDI")
+        #expect(PencilNoteDrawing.stroke(startX: 10, startY: 24 * 24 + 1, endX: 40, barWidth: 160, rows: rows, step: 240, patternLength: barTicks) == nil, "below the rows")
+        #expect(PencilNoteDrawing.stroke(startX: 10, startY: -1, endX: 40, barWidth: 160, rows: rows, step: 240, patternLength: barTicks) == nil)
+        #expect(PencilNoteDrawing.stroke(startX: 10, startY: 10, endX: 40, barWidth: 0, rows: rows, step: 240, patternLength: barTicks) == nil)
+        let high = try #require(PencilNoteDrawing.stroke(startX: 0, startY: 0, endX: 0, barWidth: 160, rows: allRows(120), step: 240, patternLength: barTicks))
+        #expect(high.pitch == 127, "pitches stay MIDI (the window stops at 104–127)")
+    }
+
+    @Test func aPencilStrokeOnFoldedRowsLandsOnAShownRow() throws {
+        // C major from C4: Scale shows the 14 scale keys of the two octaves (B5 down to C4), 41 pt each.
+        let scale: Set<Int> = [0, 2, 4, 5, 7, 9, 11]
+        let rows = PianoRollFold.scale.rows(low: 60, notes: [], scale: scale)
+        #expect(rows.pitches.count == 14 && rows.rowHeight == 41)
+        let top = try #require(PencilNoteDrawing.stroke(startX: 0, startY: 40, endX: 10, barWidth: 160, rows: rows, step: 240, patternLength: barTicks))
+        #expect(top.pitch == 83, "the first row is B5")
+        let second = try #require(PencilNoteDrawing.stroke(startX: 0, startY: 41, endX: 10, barWidth: 160, rows: rows, step: 240, patternLength: barTicks))
+        #expect(second.pitch == 81, "the next row is A5: A♯5, folded away, is never drawn")
+        for y in stride(from: 0.0, to: rows.height, by: 7) {
+            let note = try #require(PencilNoteDrawing.stroke(startX: 0, startY: y, endX: 10, barWidth: 160, rows: rows, step: 240, patternLength: barTicks))
+            #expect(rows.contains(note.pitch) && scale.contains(note.pitch % 12), "every stroke lands on a shown row")
+        }
+        #expect(PencilNoteDrawing.stroke(startX: 0, startY: rows.height, endX: 10, barWidth: 160, rows: rows, step: 240, patternLength: barTicks) == nil, "below the last row")
+        // In use: only the part's pitches, each row as tall as the roll allows (48 pt at most).
+        let used = [NoteEvent(tick: 0, duration: 480, pitch: 64), NoteEvent(tick: 480, duration: 480, pitch: 67)]
+        let inUse = PianoRollFold.inUse.rows(low: 60, notes: used, scale: scale)
+        #expect(inUse.pitches == [67, 64] && inUse.rowHeight == 48)
+        #expect(PencilNoteDrawing.stroke(startX: 0, startY: 47, endX: 0, barWidth: 160, rows: inUse, step: 240, patternLength: barTicks)?.pitch == 67)
+        #expect(PencilNoteDrawing.stroke(startX: 0, startY: 48, endX: 0, barWidth: 160, rows: inUse, step: 240, patternLength: barTicks)?.pitch == 64)
+        #expect(PencilNoteDrawing.stroke(startX: 0, startY: 96, endX: 0, barWidth: 160, rows: inUse, step: 240, patternLength: barTicks) == nil)
     }
 
     @Test func pencilHoverShowsTheNoteATapWouldAdd() throws {
-        let preview = try #require(PencilNoteDrawing.tap(x: 26, y: 50, barWidth: 160, lowPitch: 48, step: 240, patternLength: 4 * barTicks))
+        let rows = allRows(48)
+        let preview = try #require(PencilNoteDrawing.tap(x: 26, y: 50, barWidth: 160, rows: rows, step: 240, patternLength: 4 * barTicks))
         // The roll's tap inserts NoteEvent(tick: 624, duration: 480) and NoteEditing.insert snaps it to 720.
         #expect(preview == .init(tick: NoteEditing.snapped(624, step: 240, length: 4 * barTicks, duration: 480), pitch: 48 + 21, duration: 480))
-        #expect(PencilNoteDrawing.tap(x: 10, y: 24 * 24, barWidth: 160, lowPitch: 48, step: 240, patternLength: barTicks) == nil)
+        #expect(PencilNoteDrawing.tap(x: 10, y: 24 * 24, barWidth: 160, rows: rows, step: 240, patternLength: barTicks) == nil)
+        // On folded rows the preview is the row's pitch, as the roll's own tap (`rows.pitch(atY:)`).
+        let folded = PianoRollFold.scale.rows(low: 60, notes: [], scale: [0, 2, 4, 5, 7, 9, 11])
+        #expect(PencilNoteDrawing.tap(x: 0, y: 100, barWidth: 160, rows: folded, step: 240, patternLength: barTicks)?.pitch == folded.pitch(atY: 100))
     }
 
     // MARK: Windows

@@ -113,7 +113,7 @@ final class ClaudeEverywhereUITests: XCTestCase {
         XCTAssertTrue(explanation.label.contains("Fixture"), explanation.label)
         XCTAssertTrue(any(app, "ai.row.0").exists, "Every change is listed")
         XCTAssertTrue(app.buttons["ai.listen"].exists && app.buttons["ai.again"].exists, "Listen and Try again")
-        XCTAssertTrue(app.staticTexts["CLAUDE"].exists, "The answer is marked as Claude's")
+        XCTAssertEqual(app.staticTexts["assistant.engine"].label, "Claude", "The answer is marked as Claude's")
         XCTAssertFalse(app.buttons["Undo"].firstMatch.isEnabled, "Nothing changed before Apply")
         shoot("59-assistant-claude-edit")
         let apply = app.buttons["ai.apply"]

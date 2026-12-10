@@ -15,6 +15,12 @@ struct DrumLanesView: View {
     let toggle: (_ pad: Int, _ tick: Int) -> Void
     /// I25 · I27: chance and ratchet of a lit step (touch and hold the step).
     var adjust: ((_ pad: Int, _ tick: Int, _ change: StepAdjust) -> Void)? = nil
+    /// 66 · J: what a tap edits. In a value mode a tap (or a VoiceOver action) writes through `edit`
+    /// and lights an unlit step; On/Off toggles through `toggle` as before.
+    var mode: StepEditMode = .onOff
+    var edit: ((_ pad: Int, _ tick: Int, _ change: StepEditing.Change) -> Void)? = nil
+    /// The velocity of a step lit from a value mode (the Velocity slider under the steps).
+    var defaultVelocity = 100
     /// I24: straight or triplet steps.
     var division: StepDivision = .sixteenth
     /// 59: a recorded kit's pad names ("Cajón · bass") and the pads that keep their own sample.
@@ -34,24 +40,25 @@ struct DrumLanesView: View {
 
     var body: some View {
         let lanes = Self.lanes(for: pattern, bar: bar, selected: selectedPad)
-        let hits = Dictionary((pattern?.drums ?? []).filter { $0.tick / barTicks == bar }.map { ("\($0.pad).\($0.tick)", $0.velocity) },
-                              uniquingKeysWith: max)
-        let marks = Dictionary((pattern?.drums ?? []).filter { $0.tick / barTicks == bar && ($0.probability != nil || $0.ratchet != nil) }
-            .map { ("\($0.pad).\($0.tick)", ($0.probability, $0.ratchet)) }, uniquingKeysWith: { a, _ in a })
+        // One hit per pad and step: the loudest, as the lanes have always drawn it.
+        let hits = Dictionary((pattern?.drums ?? []).filter { $0.tick / barTicks == bar }.map { ("\($0.pad).\($0.tick)", $0) },
+                              uniquingKeysWith: { a, b in a.velocity >= b.velocity ? a : b })
         VStack(spacing: 6) {
             HStack(spacing: 0) {
                 Color.clear.frame(width: Self.labelWidth, height: 1)
                 LaneTicker(audio: audio, bar: bar, origin: origin, length: pattern?.length ?? barTicks, division: division)
             }
             ForEach(lanes, id: \.self) { pad in
-                row(pad, hits: hits, marks: marks)
+                row(pad, hits: hits)
             }
         }
+        // 66 · J: the lanes are a dense editor; past AX2 the lane names show in the large content viewer.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("jam.lanes")
     }
 
-    private func row(_ pad: Int, hits: [String: Int], marks: [String: (Int?, Int?)]) -> some View {
+    private func row(_ pad: Int, hits: [String: DrumEvent]) -> some View {
         let selected = pad == selectedPad
         let muted = mutedPads.contains(pad)
         return HStack(spacing: 0) {
@@ -67,6 +74,7 @@ struct DrumLanesView: View {
                     .contentShape(Rectangle())
             }.buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityShowsLargeContentViewer { Text(verbatim: KitPads.name(pad, labels: padLabels)) }
                 .accessibilityIdentifier("jam.lane.\(pad)")
                 // 59: a pad that keeps the musician's own sample over the recorded kit (outside the
                 // button, so it is its own element).
@@ -80,7 +88,7 @@ struct DrumLanesView: View {
             HStack(spacing: division.steps > 16 ? 1 : 2) {
                 ForEach(0..<division.steps, id: \.self) { step in
                     let tick = division.tick(bar: bar, step: step)
-                    cell(pad: pad, step: step, tick: tick, velocity: hits["\(pad).\(tick)"], selected: selected, mark: marks["\(pad).\(tick)"])
+                    cell(pad: pad, step: step, tick: tick, hit: hits["\(pad).\(tick)"], selected: selected)
                         .padding(.leading, step > 0 && step % division.perBeat == 0 ? (division.steps > 16 ? 3 : 4) : 0)
                 }
             }
@@ -88,10 +96,11 @@ struct DrumLanesView: View {
         }
     }
 
-    private func cell(pad: Int, step: Int, tick: Int, velocity: Int?, selected: Bool, mark: (Int?, Int?)? = nil) -> some View {
-        let on = velocity != nil
-        let level = Double(velocity ?? 0) / 127
-        return Button { toggle(pad, tick); Luz.Haptics.selection() } label: {
+    private func cell(pad: Int, step: Int, tick: Int, hit: DrumEvent?, selected: Bool) -> some View {
+        let on = hit != nil
+        let level = Double(hit?.velocity ?? 0) / 127
+        let value = StepEditing.shortValue(hit, mode: mode)
+        return Button { tap(pad: pad, tick: tick, hit: hit); Luz.Haptics.selection() } label: {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .fill(on ? Color.drums.opacity(0.45 + 0.55 * level) : Color.raised.opacity(step % division.perBeat == 0 ? 1 : 0.6))
                 .overlay {
@@ -99,12 +108,17 @@ struct DrumLanesView: View {
                         .strokeBorder(selected && !on ? Color.drums.opacity(0.35) : .clear, lineWidth: 1)
                 }
                 .frame(maxWidth: .infinity).frame(height: 46)
-                .overlay {
-                    // A chance step is outlined with dashes; a ratchet shows ×N.
-                    if let mark {
-                        if mark.0 != nil { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color.ink.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2])) }
-                        if let times = mark.1 { Text(verbatim: "×\(times)").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.ink) }
+                // 66 · J: a lit step carries a bar as tall as its velocity, so on, off and loudness never rest on colour alone.
+                .overlay(alignment: .bottom) {
+                    if let hit {
+                        Capsule().fill(Color.ink.opacity(0.75)).frame(width: 3, height: max(4, 30 * CGFloat(hit.velocity) / 127)).padding(.bottom, 4)
                     }
+                }
+                .overlay {
+                    // A chance step is outlined with dashes; a ratchet shows ×N; a value mode shows the value.
+                    if hit?.probability != nil { RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Color.ink.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [3, 2])) }
+                    if let value { Text(verbatim: value).font(.system(size: 11, weight: .bold)).foregroundStyle(Color.ink).lineLimit(1).minimumScaleFactor(0.6).padding(.horizontal, 1) }
+                    else if let times = hit?.ratchet { Text(verbatim: "×\(times)").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.ink) }
                 }
                 .contentShape(Rectangle())
         }
@@ -124,8 +138,48 @@ struct DrumLanesView: View {
             }
         }
         .accessibilityLabel(Text("\(Text(verbatim: KitPads.name(pad, labels: padLabels))), step \(step + 1)"))
-        .accessibilityValue(LocalizedStringKey(on ? "On" : "Off"))
+        .accessibilityValue(mode == .onOff ? Text(LocalizedStringKey(on ? "On" : "Off")) : Text(verbatim: StepEditing.spokenValue(hit, mode: mode)))
+        .modifier(StepValueActions(mode: mode, hit: hit, defaultVelocity: defaultVelocity) { change in edit?(pad, tick, change) })
         .accessibilityIdentifier(selected ? "jam.step.\(step)" : "jam.lane.\(pad).\(step)")
+    }
+
+    /// On/Off toggles; a value mode lights the step or moves its value to the next preset.
+    private func tap(pad: Int, tick: Int, hit: DrumEvent?) {
+        if mode == .onOff || edit == nil { toggle(pad, tick) }
+        else { edit?(pad, tick, StepEditing.tapped(hit, mode: mode, defaultVelocity: defaultVelocity)) }
+    }
+}
+
+/// 66 · J: VoiceOver actions for a step in a value mode ("Louder", "More likely", "More repeats" and back).
+/// Actions, not an adjustable trait: the step stays a button for every other assistive technology.
+struct StepValueActions: ViewModifier {
+    let mode: StepEditMode
+    let hit: DrumEvent?
+    let defaultVelocity: Int
+    let edit: (StepEditing.Change) -> Void
+
+    private var names: (up: String, down: String)? {
+        switch mode {
+        case .onOff: nil
+        case .velocity: (up: AccessCopy.text("Louder"), down: AccessCopy.text("Softer"))
+        case .chance: (up: AccessCopy.text("More likely"), down: AccessCopy.text("Less likely"))
+        case .repeats: (up: AccessCopy.text("More repeats"), down: AccessCopy.text("Fewer repeats"))
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content.accessibilityActions {
+            if let names {
+                Button(names.up) { apply(1) }
+                if hit != nil { Button(names.down) { apply(-1) } }
+            }
+        }
+    }
+
+    private func apply(_ direction: Int) {
+        guard let change = StepEditing.adjusted(hit, mode: mode, by: direction, defaultVelocity: defaultVelocity) else { return }
+        edit(change)
+        Luz.Haptics.selection()
     }
 }
 

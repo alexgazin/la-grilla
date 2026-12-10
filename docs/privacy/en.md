@@ -20,9 +20,9 @@ The Assistant's exact commands (tempo, key, chords, transpose, harmony and song-
 
 ## Optional Claude features
 
-Composing a backing, a melody or a whole song, edits and new songs in words, reading a track description, editing bars with words, lyrics and lyric drafts, rhymes, explanations, the arrangement doctor, mixing in words, publishing text, the harmony teacher and reading chords from a photo can use Claude, an AI model made by Anthropic. The app shows when a result comes from Claude.
+Composing a backing, a melody or a whole song, edits and new songs in words, reading a track description, editing bars with words, lyrics and lyric drafts, rhymes, explanations, the arrangement doctor, mixing in words, publishing text, the harmony teacher, reading chords from a photo and tidying sung notes can use Claude, an AI model made by Anthropic. The app shows when a result comes from Claude: results made by Claude are marked "Claude · Anthropic", results made on the device "On this iPhone".
 
-**Permission first.** Nothing is sent to Claude until you allow each kind of data, the first time a feature needs it:
+**Permission first.** Nothing is sent to Claude until you allow each kind of data, the first time a feature needs it. Before that first request the app shows what is sent and never sent, where it goes, how long Anthropic keeps it and both privacy policies, with two choices: "Send to Claude" or "Not now — on this iPhone", which makes the device's own version instead. Each kind can be switched off again in Settings › Claude.
 
 - **Music**: tempo, key or scale, chords, section names and lengths, beat, backing and mix settings, and the instrument names of the tracks.
 - **Notes**: the notes of the part or bars you are working on.

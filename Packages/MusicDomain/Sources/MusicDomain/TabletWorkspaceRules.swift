@@ -38,14 +38,12 @@ public enum DegreeEntry {
     }
 }
 
-/// Apple Pencil in the piano roll: a stroke draws a note while fingers keep scrolling. The rows are the roll's
-/// (24 pitches, 24 pt each, the highest at the top); a stroke's start is the note's step and pitch, its length is how
-/// far the stroke goes, in whole steps (at least one). Hovering shows the note a tap would add and never adds it
-/// (HIG Apple Pencil: hover previews, it never acts).
+/// Apple Pencil in the piano roll: a stroke draws a note while fingers keep scrolling. The rows are the roll's own
+/// (`PianoRollRows`: every key, the key's scale or the pitches in use, the highest at the top, each `rowHeight` tall),
+/// so a stroke on folded rows lands on the row it starts in, never on a pitch that is folded away. The stroke's start
+/// is the note's step and row; its length is how far the stroke goes, in whole steps (at least one). Hovering shows
+/// the note a tap would add and never adds it (HIG Apple Pencil: hover previews, it never acts).
 public enum PencilNoteDrawing {
-    public static let rowHeight = 24.0
-    public static let rows = 24
-
     public struct Note: Equatable, Sendable {
         public let tick: Int
         public let pitch: Int
@@ -54,10 +52,10 @@ public enum PencilNoteDrawing {
     }
 
     /// The note a stroke from (`startX`, `startY`) to `endX` draws, or nil when it starts outside the rows.
-    public static func stroke(startX: Double, startY: Double, endX: Double, barWidth: Double, lowPitch: Int,
+    public static func stroke(startX: Double, startY: Double, endX: Double, barWidth: Double, rows: PianoRollRows,
                               step: Int, patternLength: Int) -> Note? {
         guard barWidth > 0, step > 0, patternLength > 0, startX.isFinite, startY.isFinite, endX.isFinite,
-              let pitch = pitch(y: startY, lowPitch: lowPitch) else { return nil }
+              let pitch = pitch(y: startY, rows: rows) else { return nil }
         let ticksPerPoint = Double(barTicks) / barWidth
         let lastStep = max(0, (patternLength - 1) / step * step)
         let tick = min(lastStep, Int(max(0, startX) * ticksPerPoint) / step * step)
@@ -66,18 +64,17 @@ public enum PencilNoteDrawing {
     }
 
     /// The note a tap at (`x`, `y`) adds (the roll's own insert: two steps long, snapped like `NoteEditing.insert`).
-    public static func tap(x: Double, y: Double, barWidth: Double, lowPitch: Int, step: Int, patternLength: Int) -> Note? {
-        guard barWidth > 0, step > 0, patternLength > 0, x.isFinite, y.isFinite, let pitch = pitch(y: y, lowPitch: lowPitch) else { return nil }
+    public static func tap(x: Double, y: Double, barWidth: Double, rows: PianoRollRows, step: Int, patternLength: Int) -> Note? {
+        guard barWidth > 0, step > 0, patternLength > 0, x.isFinite, y.isFinite, let pitch = pitch(y: y, rows: rows) else { return nil }
         let duration = min(step * 2, patternLength)
         let tick = NoteEditing.snapped(Int(max(0, x) / barWidth * Double(barTicks)), step: step, length: patternLength, duration: duration)
         return Note(tick: tick, pitch: pitch, duration: duration)
     }
 
-    static func pitch(y: Double, lowPitch: Int) -> Int? {
-        guard y >= 0 else { return nil }
-        let row = Int(y / rowHeight)
-        guard row < rows else { return nil }
-        return min(127, max(0, lowPitch + rows - 1 - row))
+    /// The pitch of the shown row at `y`; nil above the first row or below the last.
+    static func pitch(y: Double, rows: PianoRollRows) -> Int? {
+        guard !rows.pitches.isEmpty, rows.rowHeight > 0, y >= 0, y < rows.height else { return nil }
+        return rows.pitch(atY: y)
     }
 }
 

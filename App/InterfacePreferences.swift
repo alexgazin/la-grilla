@@ -24,6 +24,10 @@ enum InterfacePreferences {
         let arpPattern = arguments.contains("--arp-pattern")
         defaults.set(arpPattern ? 240 : 0, forKey: "keyboard.arpRate")
         defaults.set(arpPattern ? 4 : 0, forKey: "keyboard.arpMode")
+        // 66 · J: the step editor's tap mode and the piano roll's rows start from their defaults
+        // (`--step-mode velocity|chance|repeats`, `--roll-fold scale|inUse`).
+        defaults.set(StepEditMode(rawValue: value(after: "--step-mode") ?? "")?.rawValue ?? StepEditMode.onOff.rawValue, forKey: "jam.step-mode")
+        defaults.set(PianoRollFold(rawValue: value(after: "--roll-fold") ?? "")?.rawValue ?? PianoRollFold.all.rawValue, forKey: "notes.fold")
     }
 }
 

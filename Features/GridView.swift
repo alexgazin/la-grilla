@@ -67,6 +67,8 @@ private struct GridZoomDiagnosticValue:ViewModifier {
     var motion=PlayheadFollow()
     /// A finger is on the bars, or they still glide from one: the follow waits.
     var touching=false
+    /// 66 · «К плейхеду»: shown once the playhead has been out of view for a moment.
+    var catchPlayhead=CatchPlayhead()
 }
 
 struct ChordSelection: Identifiable {let id: UUID;let patternID: UUID;let tick: Int;let chord: Chord;var duration: Int = barTicks;var timelineTick: Int = 0}
@@ -99,6 +101,13 @@ struct GridView: View {
     @State private var pendingRelease:Task<Void,Never>?
     /// 65 · The follow-scroll (a reference: it changes every frame and no view draws from it).
     @State private var follow=GridFollow()
+    /// 66 · Settings › Transport › Follow the playhead (on: the bars follow while the song plays).
+    @AppStorage(TransportPreferences.followKey) private var followPlayhead=true
+    /// 66 · «К плейхеду» shows, and which way the playhead is (set only when it changes, not every frame).
+    @State private var catchShown=false
+    @State private var catchAhead=true
+    /// 66 · The loop a finger is drawing on the ruler (song bars from 0).
+    @State private var loopDraft:Range<Int>?
     @GestureState private var pinchActive=false
     /// U29 · The chord under a holding finger: it sounds until the finger lifts.
     @GestureState private var heldChord:UUID?
@@ -142,6 +151,9 @@ struct GridView: View {
     @Environment(\.studioDensity) private var density
     /// U15: VoiceOver users get the song as a table above the grid.
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverOn
+    /// 66 · J: what each chord tile's bar sounds like, for VoiceOver, and the harmony lane's rotors.
+    @State private var speech=GridSpeechCache()
+    @Namespace private var chordRotor
     /// U39: compact lanes are a little lower, large ones a little taller.
     /// 61: the iPad shell keeps the design's lane heights (only the density factor applies).
     private var laneScale:CGFloat{(metrics.scalesLanesWithHeight ? min(1.35,max(0.78,(viewport.height-155)/324)):1)*(1+(CGFloat(density.spacing)-1)/2)}
@@ -196,6 +208,8 @@ struct GridView: View {
                             VStack(spacing:0){fitPartButton.frame(height:clipMode ? 28:formBandHeight+28);trackLabel(.harmony,height:harmonyHeight);trackLabel(.drums,height:drumHeight);if showsRootBassLane { trackLabel(.bass,height:bassHeight) };ForEach(session.displayProject.tracks.filter{$0.role == .melody}){track in melodyTrackLabel(track)};ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()),id:\.element.id){lane,track in audioTrackLabel(track,lane:lane)}}.frame(width:gutter)
                             ScrollView(.horizontal,showsIndicators:true){ZStack(alignment:.topLeading){
                                 timeline
+                                // 66: the bars an AI proposal changes, outlined while its preview is open (report #47).
+                                AIDiffGridOutline(barWidth:barWidth,top:clipMode ? 0:formBandHeight,height:musicHeight)
                                 // 65: drawn every display frame between audio reads; each frame moves the follow-scroll.
                                 // Under a sheet, at the read rate and without the follow.
                                 GridPlayhead(audio:session.audio,barWidth:barWidth,height:musicHeight,top:clipMode ? 0:formBandHeight,
@@ -231,7 +245,7 @@ struct GridView: View {
                 .safeAreaBar(edge:.bottom,spacing:0){bottomPanels}
             .onAppear{configureViewport(geometry.size)}.onChange(of:geometry.size){_,size in cancelTimelineGesture();configureViewport(size)}.onChange(of:session.project.id){_,_ in
                 cancelTimelineGesture();zoomed=false;detailBarWidth=nil;timelinePosition.scrollTo(edge:.leading);configureViewport(geometry.size)
-            }.onChange(of:session.audio.playing){_,playing in if playing{follow.motion.resume()}}.onChange(of:gridCovered){_,covered in if !covered{follow.motion.reacquire()}}.onChange(of:session.displayProject.length){_,_ in cancelTimelineGesture();configureViewport(geometry.size)}.onChange(of:clipMode){_,mode in cancelTimelineGesture();if !mode{selecting=false;picked=[]};if detailBarWidth != nil{configureViewport(geometry.size)}}
+            }.onChange(of:session.audio.playing){_,playing in if playing{follow.motion.resume()};follow.catchPlayhead.reset();catchShown=false}.onChange(of:gridCovered){_,covered in if !covered{follow.motion.reacquire()}}.onChange(of:session.displayProject.length){_,_ in cancelTimelineGesture();configureViewport(geometry.size)}.onChange(of:clipMode){_,mode in cancelTimelineGesture();if !mode{selecting=false;picked=[]};if detailBarWidth != nil{configureViewport(geometry.size)}}
             .onChange(of:session.project.revision){_,_ in let existing=Set(session.project.tracks.flatMap(\.clips).map(\.id));picked.formIntersection(existing);if let selected=barSelection,selected.upperBound>=session.project.length/barTicks{barSelection=nil}}
         }.onChange(of:session.pendingTourChord){_,pending in if pending{openTourChord()}}
         .onAppear{if session.pendingTourChord{openTourChord()}}
@@ -261,6 +275,15 @@ struct GridView: View {
                 }.glassEffectID("grid.tools",in:gridGlass)
             }
         }
+        .overlay(alignment:.topTrailing){
+            // 66 · «К плейхеду» floats just above the panels (it never changes their height or the bars' insets).
+            if catchShown{
+                CatchPlayheadButton(ahead:catchAhead){catchPlayhead()}
+                    .alignmentGuide(.top){dimensions in dimensions[.bottom]+LuzGlass.gap}
+                    .transition(.opacity.combined(with:.scale(scale:0.92)))
+            }
+        }
+        .animation(reduceMotion ? nil:Luz.Motion.snap,value:catchShown)
         .padding(.horizontal,12).padding(.top,6).padding(.bottom,7)
         .modifier(TabletCentered())
         .modifier(GridGlassTransition())
@@ -398,6 +421,9 @@ struct GridView: View {
     /// Reduce Motion). A scroll or a pinch by hand holds them until playback starts again or "Zoom back in";
     /// they also wait while a finger is on them, a drag is running or a zoom settles.
     private func followFrame(tick:Double,time:Double){
+        // 66: automatic, or the bars stay where they are (Settings › Transport); «К плейхеду» either way.
+        follow.motion.mode=followPlayhead ? .automatic:.off
+        updateCatch(tick:tick,time:time)
         guard session.audio.playing,!gridCovered,!follow.touching,pinchReference==nil,pendingZoom==nil,resizeDraft==nil,targetTrack==nil,
               timelineGeometry.viewportWidth>0 else{return}
         let x=tick/Double(barTicks)*Double(barWidth)
@@ -407,6 +433,27 @@ struct GridView: View {
                                           contentWidth:Double(timelineGeometry.contentWidth),time:time,pages:reduceMotion,end:end)else{return}
         var transaction=Transaction();transaction.animation=nil
         withTransaction(transaction){timelinePosition.scrollTo(x:CGFloat(next))}
+    }
+    /// 66 · «К плейхеду» while the song plays and the playhead is out of the visible bars (a loop wrap or a seek that
+    /// the follow brings back at once never shows it: `CatchPlayhead` waits a moment).
+    private func updateCatch(tick:Double,time:Double){
+        let width=Double(timelineGeometry.viewportWidth),offset=Double(timelineGeometry.offset)
+        let x=tick/Double(barTicks)*Double(barWidth)
+        let visible=width<=0 || !session.audio.playing || gridCovered || PlayheadFollow.isVisible(playheadX:x,offset:offset,viewportWidth:width)
+        let shows=follow.catchPlayhead.update(visible:visible,time:time)
+        guard shows != catchShown else{return}
+        catchAhead=PlayheadFollow.isAhead(playheadX:x,offset:offset,viewportWidth:width)
+        catchShown=shows
+    }
+    /// 66 · The bars to the playhead, at its resting third; an automatic follow takes them again from there.
+    private func catchPlayhead(){
+        guard timelineGeometry.viewportWidth>0 else{return}
+        let x=session.audio.tick/Double(barTicks)*Double(barWidth)
+        let offset=PlayheadFollow.catchOffset(playheadX:x,viewportWidth:Double(timelineGeometry.viewportWidth),contentWidth:Double(timelineGeometry.contentWidth))
+        follow.motion.resume();follow.catchPlayhead.reset();catchShown=false
+        var transaction=Transaction();transaction.animation=nil
+        withTransaction(transaction){timelinePosition.scrollTo(x:CGFloat(offset))}
+        Luz.Haptics.selection()
     }
     private func zoomTimeline(magnification:CGFloat,anchor:CGFloat){
         guard timelineGeometry.viewportWidth>0 else{return}
@@ -1192,6 +1239,8 @@ struct GridView: View {
                 HStack(spacing:4){
                     // 57: the AI actions come first (Change… · Continue at the end · Variants · Melody), then editing.
                     selectionButton("Change…",symbol:"text.bubble",id:"grid.selection.words"){session.barEditBars=selected;session.presentEditor(.barEdit)}
+                    // 66 · The picked bars become the loop (as a drag along the ruler does), and it turns on.
+                    selectionButton(TransportText.key("Loop these bars"),symbol:"repeat",id:"grid.selection.loop"){session.setLoopRegion(selected.lowerBound..<selected.upperBound+1);if session.message==nil{barSelection=nil;Luz.Haptics.loopSet()}}
                     if selected.upperBound+1>=session.project.sections.map({($0.start+$0.length)/barTicks}).max() ?? 0 {
                         selectionButton("Continue",symbol:"arrow.right.to.line",id:"grid.selection.continue"){session.presentEditor(.continueIdea)}
                     }
@@ -1245,20 +1294,51 @@ struct GridView: View {
                     .foregroundStyle(rulerColor(bar:bar,step:step,songBars:songBars)).fixedSize().frame(width:barWidth,alignment:.leading)
                     .overlay(alignment:.bottomLeading){Rectangle().fill(Color.outline).frame(width:1,height:5).offset(y:7)}
                     .frame(height:28).contentShape(Rectangle())
-                    .onTapGesture{tapBar(bar)}
+                    // 66: a touch reaches the bar through the loop handle above (`LoopRulerControl`); VoiceOver here.
+                    .accessibilityAction{tapBar(bar)}
                     .accessibilityIdentifier("grid.bar.\(bar)")
             }
-        }.frame(height:28).background(Color.ink).overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.7)).frame(height:0.5)}.overlay(alignment:.topLeading) {
-            // 65: the loop's bars only while there is a loop: bright while it holds part of the song (the
-            // transport's chip says which), faint over the whole song. The song playing through draws none.
-            if session.loop || session.audioTakeRange != nil || session.performance.contextActive {
-                let held=session.partLoop != nil || session.audioTakeRange != nil
-                Rectangle().fill(Color.mint.opacity(held ? 0.95:0.35))
-                    .frame(width:CGFloat(session.loopRange.count)/CGFloat(barTicks)*barWidth,height:held ? 3:2)
-                    .offset(x:CGFloat(session.loopRange.lowerBound)/CGFloat(barTicks)*barWidth)
-                    .accessibilityHidden(true)
-            }
+        }.frame(height:28).background(Color.ink).overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.7)).frame(height:0.5)}.overlay(alignment:.topLeading){rulerLoop}
+        .overlay{
+            // 66 · A drag along the bar numbers draws the loop; its edges and middle move it. Taps pick bars.
+            LoopRulerControl(barWidth:barWidth,songBars:songBars,region:rulerLoopRegion,editable:loopEditable,
+                             tapBar:{bar in tapBar(bar)},
+                             draft:{region in loopDraft=region;follow.touching=region != nil},
+                             commit:{region in session.setLoopRegion(region);if session.loop{Luz.Haptics.loopSet()}})
         }
+    }
+    /// 66 · The loop can be drawn now (a take, Perform or a locked edit keeps it as it is).
+    private var loopEditable:Bool{!editingLocked && session.audioTakeRange==nil && !clipMode}
+    /// 66 · The loop the ruler lets a finger adjust: one on part of the song, or one kept while off.
+    private var rulerLoopRegion:Range<Int>?{
+        if session.loop,session.partLoop != nil{return session.loopRange.lowerBound/barTicks..<max(session.loopRange.lowerBound/barTicks+1,(session.loopRange.upperBound+barTicks-1)/barTicks)}
+        return session.keepsLoopRegion && !session.loop ? session.loopRegionBars:nil
+    }
+    /// 65 · 66: the loop's bars in the loop's own colour (`Color.loop`). Bright with a band over the numbers while it
+    /// holds part of the song or a finger draws it, faint over the whole song, dashed while off but kept for the loop
+    /// button. The song playing through with no loop kept draws none.
+    @ViewBuilder private var rulerLoop:some View {
+        if let draft=loopDraft {
+            loopBand(draft.lowerBound*barTicks..<draft.upperBound*barTicks,held:true)
+        }else if session.loop || session.audioTakeRange != nil || session.performance.contextActive {
+            loopBand(session.loopRange,held:session.partLoop != nil || session.audioTakeRange != nil)
+        }else if session.keepsLoopRegion {
+            let bars=session.loopRegionBars
+            RoundedRectangle(cornerRadius:3,style:.continuous)
+                .strokeBorder(Color.loop.opacity(0.6),style:StrokeStyle(lineWidth:1,dash:[3,3]))
+                .frame(width:CGFloat(bars.count)*barWidth,height:28)
+                .offset(x:CGFloat(bars.lowerBound)*barWidth)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+    private func loopBand(_ range:Range<Int>,held:Bool)->some View {
+        ZStack(alignment:.top){
+            if held{Rectangle().fill(Color.loop.opacity(0.16))}
+            Rectangle().fill(Color.loop.opacity(held ? 0.95:0.35)).frame(height:held ? 3:2)
+        }
+        .frame(width:CGFloat(range.count)/CGFloat(barTicks)*barWidth,height:held ? 28:2,alignment:.top)
+        .offset(x:CGFloat(range.lowerBound)/CGFloat(barTicks)*barWidth)
+        .allowsHitTesting(false).accessibilityHidden(true)
     }
     var harmonyLane: some View {
         ZStack(alignment:.topLeading) {
@@ -1273,8 +1353,14 @@ struct GridView: View {
                 }
             }
         }.frame(height:harmonyHeight)
+        // 66 · J: rotors to each section's first chord and to empty slots; the dense lane stops growing at AX2.
+        .modifier(HarmonyLaneRotors(anchors:AccessibleGridTable.harmonyAnchors(session.displayProject,matrix:speechMatrix),rotor:chordRotor))
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
         .onChange(of:heldChord){_,id in chordHoldChanged(id)}
     }
+    /// 66 · J: the song as VoiceOver reads it, from the lanes' compilation (memoised per song).
+    private var speechMatrix:AccessibleGridTable.Matrix{speech.matrix(session.displayProject,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic){compiled.notes(session.displayProject)}}
+    private func speechBar(at tick:Int)->AccessibleGridTable.BarInfo?{let bars=speechMatrix.bars,index=tick/barTicks;return bars.indices.contains(index) ? bars[index]:nil}
     /// 65 · The space between chord tiles: 6 pt, 1 pt on the map (where a bar can be 7 pt wide).
     private var chordGap:CGFloat{mapMode ? 1:6}
     func chordCell(clip:Clip,pattern:Pattern,slice:ArrangementChordSlice)->some View {
@@ -1285,7 +1371,7 @@ struct GridView: View {
             // 57 · An empty bar opens quick entry: lengths and the key's chords in one row.
             if event==nil,let part=session.project.sections.first(where:{$0.start<=slice.timelineTick && slice.timelineTick<$0.start+$0.length}) {
                 Luz.Haptics.selection()
-                withAnimation(Luz.Motion.snap){quickChord=QuickChordCursor(sectionID:part.id,beat:(slice.timelineTick-part.start)/(barTicks/4))}
+                withAnimation(reduceMotion ? nil:Luz.Motion.snap){quickChord=QuickChordCursor(sectionID:part.id,beat:(slice.timelineTick-part.start)/(barTicks/4))}
                 return
             }
             selection=ChordSelection(id:event?.id ?? UUID(),patternID:pattern.id,
@@ -1293,7 +1379,10 @@ struct GridView: View {
                 chord:event?.chord ?? Chord(root:session.displayProject.keyRoot,quality:session.displayProject.minor ? .minor:.major),
                 duration:event?.duration ?? slice.duration,timelineTick:slice.timelineTick)
         } label: { ChordTile(chord:event?.chord,width:tileWidth,height:harmonyHeight-16,keyRoot:session.displayProject.keyRoot,minor:session.displayProject.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,showDegrees:showDegrees,audio:session.audio,playRange:slice.timelineTick..<(slice.timelineTick+slice.duration),map:mapMode) }
-        .buttonStyle(StudioQuietButtonStyle()).modifier(TabletHover()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)").offset(x:CGFloat(slice.timelineTick)/CGFloat(barTicks)*barWidth+chordGap/2,y:8)
+        .buttonStyle(StudioQuietButtonStyle()).modifier(TabletHover()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)")
+        .modifier(ChordCellAccessibility(session:session,event:event,patternID:pattern.id,slice:slice,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,
+            bar:speechBar(at:slice.timelineTick),locked:editingLocked,rotor:chordRotor))
+        .offset(x:CGFloat(slice.timelineTick)/CGFloat(barTicks)*barWidth+chordGap/2,y:8)
         // U29: touch and hold a chord to hear it while the finger stays down (dragging still moves it).
         .simultaneousGesture(LongPressGesture(minimumDuration:0.35).sequenced(before:DragGesture())
             .updating($heldChord) { value, state, _ in if case .second(true,_)=value, let event { state=event.id } }
@@ -1589,38 +1678,7 @@ struct TrackLevelBar: View {
     }
 }
 
-/// U15 · The song as a table for VoiceOver: a row per bar, read as "Bar 3, Verse. Harmony: Am.
-/// Drums: 12 hits." A "Bars" rotor jumps between rows; activating a row selects its section and
-/// moves the playhead to the bar. Shown while VoiceOver runs (and in UI tests on request).
-struct GridAccessibleTable: View {
-    @Bindable var session: Session
-    @Namespace private var rotor
-    var body: some View {
-        let rows = AccessibleGridTable.rows(session.displayProject) { MusicalNotation.chordSymbol($0, keyRoot: session.displayProject.keyRoot, minor: session.displayProject.minor) }
-        VStack(alignment: .leading, spacing: 2) {
-            Text("SONG TABLE").font(.caption.weight(.semibold)).tracking(1.1).foregroundStyle(Color.muted).accessibilityAddTraits(.isHeader)
-            ForEach(rows) { row in
-                Button {
-                    let tick = (row.bar - 1) * barTicks
-                    if let section = session.project.sections.first(where: { $0.start <= tick && tick < $0.start + $0.length }) { session.select(section) }
-                    session.audio.seek(tick)
-                } label: {
-                    Text(verbatim: row.label).font(.caption).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                }
-                .buttonStyle(StudioQuietButtonStyle(plate: false))
-                .accessibilityRotorEntry(id: row.bar, in: rotor)
-                .accessibilityIdentifier("grid.table.row.\(row.bar)")
-            }
-        }
-        .padding(10)
-        .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityRotor("Bars") {
-            ForEach(rows) { row in AccessibilityRotorEntry(Text(verbatim: row.label), id: row.bar, in: rotor) }
-        }
-        .accessibilityIdentifier("grid.table")
-    }
-}
+// U15 · The song table for VoiceOver (`GridAccessibleTable`) moved to Build66Access.swift in 66.
 
 /// 56 · The lanes draw from one compilation per musical change instead of one per lane.
 @MainActor final class GridCompiledNotes {

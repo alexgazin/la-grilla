@@ -787,6 +787,9 @@ private final class KeybedView: UIView, MusicalTouchSurface {
                 key.accessibilityLabel = name
                 key.accessibilityIdentifier = "keyboard.grid.\(row).\(column)"
                 key.accessibilityTraits.insert(.playsSound)
+                // 66 · J: played directly under VoiceOver (direct touch), silently.
+                key.accessibilityTraits.insert(.allowsDirectInteraction)
+                key.accessibilityDirectTouchOptions = .silentOnTouch
                 key.setTitle(name, for: .normal)
                 key.titleLabel?.font = .monospacedSystemFont(ofSize: 12, weight: .semibold)
                 key.layer.cornerRadius = 8
@@ -820,6 +823,9 @@ private final class KeybedView: UIView, MusicalTouchSurface {
             key.accessibilityLabel = name
             key.accessibilityIdentifier = "keyboard.key." + String(pitch)
             key.accessibilityTraits.insert(.playsSound)
+            // 66 · J: played directly under VoiceOver (direct touch), silently.
+            key.accessibilityTraits.insert(.allowsDirectInteraction)
+            key.accessibilityDirectTouchOptions = .silentOnTouch
             // Luz: a quiet keybed; only C and the key's root carry a printed name.
             let pitchClass = (pitch % 12 + 12) % 12
             key.setTitle(scaleOnly || pitchClass == 0 || pitchClass == keyRoot ? name : nil, for: .normal)

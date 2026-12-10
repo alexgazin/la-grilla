@@ -184,7 +184,12 @@ final class Build60AudioUITests: XCTestCase {
         let strip = any(app, "mixer.audio.0")
         XCTAssertTrue(strip.waitForExistence(timeout: 10), "The audio track has a strip")
         let mute = any(app, "mixer.audio-mute.0")
-        for _ in 0..<6 where !mute.isHittable { any(app, "mixer.solo.0").swipeLeft() }
+        // 66: on the iPhone the mixer is a list (the audio track's row is under the tracks); strips scroll sideways on the iPad.
+        let list = app.scrollViews["mixer.list"]
+        for _ in 0..<6 where !mute.isHittable {
+            if list.exists { list.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.8)).press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.3))) }
+            else { any(app, "mixer.solo.0").swipeLeft() }
+        }
         mute.tap()
         XCTAssertTrue(eventually { (mute.value as? String) == "On" })
         app.buttons["Grid"].firstMatch.tap()

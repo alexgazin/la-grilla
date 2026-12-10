@@ -103,8 +103,8 @@ import MusicDomain
             };if target.hasPrefix("voice"){session.sheet = .voice};if target.hasPrefix("assistant"){session.sheet = .assistant};if target.hasPrefix("harmony"){session.sheet = .harmony};if target=="settings"{session.sheet = .settings};if target=="jam"{session.tab=1};if target=="mixer"{session.tab=2};if target=="projects"{session.sheet = .projects};if target.hasPrefix("export"){session.exportPreset=target=="export-wav" ? "wav":target=="export-stems" ? "stems":"midi";session.sheet = .export}
         }
     }.onOpenURL{url in
-        // 59: a tester's access link turns Claude on through the La Grilla server.
-        if ClaudeSettings.acceptAccessLink(url){session.showToast(NSLocalizedString("Claude is on for this test", comment: "Claude test access"));return}
+        // 59: an access link turns Claude on through the La Grilla server. 66 · Guideline 2.2: neutral words.
+        if ClaudeSettings.acceptAccessLink(url){session.showToast(AIStrings.t("Claude connected · access code"));return}
         // 61 · J: a room link (lagrilla://room#…, the host's QR code) joins that room; checked before the remix scheme.
         if RoomProtocol.isRoomLink(url){Task{await session.openRoomLink(url)};return}
         // 54: a remix link (lagrilla://remix#… or the remix page) opens as a new project with credit.

@@ -125,6 +125,8 @@ struct IconButton: View {
         }
         .buttonStyle(StudioQuietButtonStyle(radius: StudioMetrics.hitTarget / 2, plate: !onGlass))
         .accessibilityLabel(label)
+        // 66 · J: at the largest text sizes a long press shows the icon and its name enlarged.
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
         .modifier(ToggleAccessibilityValue(isOn: isOn))
     }
 }
@@ -695,6 +697,8 @@ extension Session.Sheet {
         case .backing, .studioMix, .bass, .commands, .continueIdea, .partVariants, .phraseBacking, .melodyWriter: .glass
         // 61: the stems panel and the room panel open on a partial detent (design §0).
         case .stemMix, .roomPanel: .glass
+        // 66: the Claude sheet opens on a medium detent over the grid (report #47).
+        case .assistant: .glass
         default: .content
         }
     }

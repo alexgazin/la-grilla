@@ -91,7 +91,7 @@ struct RhymeHelperView: View {
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: {})
         .onAppear { if line == nil { pickDefault() } }
         // Swiping the sheet down skips Done.
         .onDisappear { request.cancel() }
