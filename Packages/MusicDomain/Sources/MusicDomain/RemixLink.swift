@@ -137,6 +137,7 @@ public enum RemixLink {
             var c: [C]; var y: SynthPatch?; var q: StudioEQ?; var d: TrackDynamics?; var o: Int?; var gl: Double?; var mp: [Int]?
             var ss: String?           // 58: studio sound id (the recording itself is in the app); 59: a recorded kit too
             var ko: [Int]?            // 59: pads that keep their own sample over the kit (`studioKitOwnPads`)
+            var lm: Bool?             // 65: the voice plays level-matched (`levelMatched`)
         }
         struct C: Codable, Equatable { var p: Int; var s: Int; var l: Int; var o: Int?; var m: Bool?; var c: Int? }
         struct H: Codable, Equatable { var t: Int; var d: Int; var c: Chord; var v: Int? }
@@ -167,7 +168,7 @@ public enum RemixLink {
                       index[clip.patternID].map { C(p: $0, s: clip.start, l: clip.length, o: clip.offset == 0 ? nil : clip.offset, m: clip.muted, c: clip.color) }
                   },
                   y: track.synth, q: track.equalizer, d: track.dynamics, o: track.color, gl: track.glide, mp: track.mutedPads, ss: track.studioSound,
-                  ko: track.studioKitOwnPads)
+                  ko: track.studioKitOwnPads, lm: track.levelMatched)
             }
             p = project.patterns.map { pattern in
                 var lastDrum = 0, lastNote = 0
@@ -229,6 +230,7 @@ public enum RemixLink {
                 track.synth = item.y; track.equalizer = item.q; track.dynamics = item.d; track.color = item.o; track.glide = item.gl; track.mutedPads = item.mp
                 track.studioSound = item.ss
                 track.studioKitOwnPads = item.ko
+                track.levelMatched = item.lm
                 track.clips = try item.c.map { clip in
                     guard patterns.indices.contains(clip.p) else { throw Failure.damaged }
                     var made = Clip(patternID: patterns[clip.p].id, start: clip.s, length: clip.l)

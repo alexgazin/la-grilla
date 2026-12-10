@@ -7,7 +7,9 @@ import Foundation
 /// under 200 Hz and which melted into the chords. A part keeps the voice it was given (the style
 /// band's instrument or synth, the musician's words); `AudibleArrangement` gives the rest a stand-in
 /// synth of their role, lifts an upright bass for a phone, starts generated songs from one level
-/// table, and the derived bass stays in its instrument's range.
+/// table, and the derived bass stays in its instrument's range. Every voice a generator chooses plays
+/// at a recording's loudness (`VoiceLevel`), so the table holds on the device whatever plays a part;
+/// older songs and the musician's own tracks play as before.
 @Suite struct Build65AudibleArrangementTests {
     static let prompts = ["лоу-фай хип-хоп с басом и флейтой", "house track", "jazz trio"]
 
@@ -75,6 +77,7 @@ import Foundation
                 for (index, track) in project.tracks.enumerated() {
                     let part = parts[index]
                     #expect(track.gain == AudibleArrangement.levels[part], "\(text): \(part) starts at its level")
+                    #expect(track.levelMatched == true, "\(text): the \(part)'s voice plays at a recording's level")
                     guard part == .bass || part == .lead else { continue }
                     #expect(Self.heard(track), "\(text): the \(part) is heard, never the built-in voice")
                     #expect(Self.ownVoice(track, part: part), "\(text): the \(part) plays the band's instrument or synth, or its stand-in")
@@ -93,21 +96,36 @@ import Foundation
         let project = try PreparedTrackDraft.arrangedProject(brief: TrackBrief().suggesting(text), name: "Audible", sourcePrompt: text)
         let parts = Self.parts(project)
         let chords = try #require(parts.firstIndex(of: .chords)), bass = try #require(parts.firstIndex(of: .bass)), lead = try #require(parts.firstIndex(of: .lead))
-        var before = project
+        // Build 64: the bass and the lead on the built-in voice. Then: their own voices, each at its own
+        // loudness, at the levels for such voices. Now: the same voices, level-matched, at the level table.
+        var before = project, native = project
+        for index in project.tracks.indices { before.tracks[index].levelMatched = nil; native.tracks[index].levelMatched = nil }
         before.tracks[bass].synth = nil; before.tracks[bass].gain = -4
         before.tracks[lead].synth = nil; before.tracks[lead].gain = -11
         before.tracks[chords].gain = -9
-        let chordsBefore = try await Self.phoneLoudness(before, track: chords), chordsAfter = try await Self.phoneLoudness(project, track: chords)
-        let bassBefore = try await Self.loudness(before, track: bass), bassAfter = try await Self.loudness(project, track: bass)
-        let leadBefore = try await Self.phoneLoudness(before, track: lead) - chordsBefore
-        let leadAfter = try await Self.phoneLoudness(project, track: lead) - chordsAfter
+        for index in project.tracks.indices { native.tracks[index].gain = AudibleArrangement.nativeLevels[parts[index]] ?? project.tracks[index].gain }
+        func against(_ song: Project) async throws -> (bass: (full: Double, phone: Double), lead: Double, chords: (full: Double, phone: Double)) {
+            let c = try await Self.loudness(song, track: chords), b = try await Self.loudness(song, track: bass)
+            return ((b.full, b.phone), try await Self.phoneLoudness(song, track: lead) - c.phone, c)
+        }
+        let old = try await against(before), loud = try await against(native), now = try await against(project)
         // The built-in voice is nearly a sine: the phone filter takes about 9 dB of it. The house band's
-        // synth bass keeps its harmonics there (as the stand-in would) and stays within 8 LU of the
-        // chords. Measured: loss 8.9 → 4.1 dB (the stand-in 4.2), bass −8.8 → −5.1 LU, lead −8.0 → +2.5 LU.
-        let lossBefore = bassBefore.full - bassBefore.phone, lossAfter = bassAfter.full - bassAfter.phone
+        // synth bass keeps its harmonics there (as the stand-in would). Here no bank loads, so the chords
+        // play the built-in voice, the bass the band's synth bass and the lead the stand-in. At their own
+        // loudness they looked balanced against the built-in chords (lead +2.2 LU), while on the device
+        // the recorded piano plays 12 dB under that voice and the lead sat 11 LU over it. Level-matched,
+        // every voice plays at a recording's loudness, here as on the device (measured with the core
+        // banks decoded: the lead +1.3, the bass −1.8 LU on a phone).
+        // Measured here: phone loss 8.9 → 4.1 dB; lead −8.3 (64) → +2.2 → +1.2 LU; bass on a phone
+        // −9.0 → −5.3 → −1.8 LU (+1.1 on full range); the chords −29.2 → −41.7 LUFS.
+        let lossBefore = old.bass.full - old.bass.phone, lossAfter = now.bass.full - now.bass.phone
         #expect(lossAfter < 6 && lossBefore - lossAfter > 3, "phone loss \(lossBefore) → \(lossAfter) dB")
-        #expect(bassAfter.phone - chordsAfter > -8, "bass \(bassBefore.phone - chordsBefore) → \(bassAfter.phone - chordsAfter) LU")
-        #expect(leadBefore < -6 && leadAfter > 0, "lead \(leadBefore) → \(leadAfter) LU")
+        let bassNow = now.bass.phone - now.chords.phone
+        #expect((-3...2).contains(bassNow), "bass \(old.bass.phone - old.chords.phone) → \(loud.bass.phone - loud.chords.phone) → \(bassNow) LU")
+        #expect(old.lead < -6 && (0...4).contains(now.lead), "lead \(old.lead) → \(loud.lead) → \(now.lead) LU")
+        // The trims, not the faders, brought the voices down: the musician's faders read the level table.
+        #expect(project.tracks.indices.allSatisfy { project.tracks[$0].gain == AudibleArrangement.levels[parts[$0]] })
+        #expect(now.chords.full < loud.chords.full - 10, "the built-in chords play at a recording's level: \(loud.chords.full) → \(now.chords.full) LUFS")
     }
 
     // MARK: Whole Song
@@ -121,6 +139,7 @@ import Foundation
         for (index, track) in house.project.tracks.enumerated() where parts[index] != .lead {
             #expect(track.gain == AudibleArrangement.levels[parts[index]], "\(parts[index]) at its level")
         }
+        #expect(house.project.tracks.allSatisfy { $0.levelMatched == true }, "every voice of the new song is level-matched")
         let guide = try #require(house.guideIndex)
         #expect(house.project.tracks[guide].gain == -9 && house.project.tracks[guide].synth == nil && house.project.tracks[guide].instrumentSample != nil,
                 "the guide keeps its own sound and level, with no stand-in behind it")
@@ -140,19 +159,37 @@ import Foundation
         let bass = try #require(result.project.tracks.firstIndex { $0.role == .bass })
         #expect(Self.heard(result.project.tracks[bass]) && Self.ownVoice(result.project.tracks[bass], part: .bass), "the band's bass voice, or the stand-in")
         #expect(result.project.tracks.map(\.gain) == demo.tracks.map(\.gain), "the musician's own levels stay")
-        // The derived bass was 18–35 LU under the chords through the phone filter.
+        // The house band's recorded piano takes the chords: the voices the backing chose play at a
+        // recording's level; the musician's other tracks keep theirs.
+        #expect(!AudibleArrangement.playsAtRecordingLevel(demo) && AudibleArrangement.playsAtRecordingLevel(result.project))
+        #expect(result.project.tracks[bass].levelMatched == true && result.project.tracks[1].levelMatched == nil)
+        // The derived bass was 18–35 LU under the chords through the phone filter: the built-in voice's
+        // low sine loses most of itself there, the band's synth bass keeps its harmonics. Measured: loss
+        // 17.2 → 6.0 dB, the bass −6.5 → −0.9 LU against the chords on a phone.
         var before = result.project
-        before.tracks[bass].synth = nil
-        let gained = try await Self.phoneLoudness(result.project, track: bass) - Self.phoneLoudness(before, track: bass)
-        #expect(gained > 10, "the stand-in reaches the phone speaker: +\(gained) dB")
+        before.tracks[bass].synth = nil; before.tracks[bass].levelMatched = nil
+        let was = try await Self.loudness(before, track: bass), now = try await Self.loudness(result.project, track: bass)
+        let chords = try await Self.phoneLoudness(result.project, track: 0)
+        #expect((was.full - was.phone) - (now.full - now.phone) > 5, "phone loss \(was.full - was.phone) → \(now.full - now.phone) dB")
+        #expect(now.phone - chords > was.phone - chords + 3 && now.phone - chords > -6, "bass \(was.phone - chords) → \(now.phone - chords) LU on a phone")
 
         // A song without a bass track gets one at the bass level.
         var bare = demo
         bare.tracks.removeAll { $0.role == .bass }
         let added = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: bare), brief: brief, project: bare)
         let new = try #require(added.project.tracks.first { $0.role == .bass })
-        #expect(new.gain == AudibleArrangement.levels[.bass] && Self.heard(new) && Self.ownVoice(new, part: .bass))
+        #expect(new.gain == AudibleArrangement.levels[.bass] && new.levelMatched == true && Self.heard(new) && Self.ownVoice(new, part: .bass))
         #expect(added.project.tracks.filter { $0.role != .bass }.map(\.gain) == bare.tracks.map(\.gain))
+
+        // An older song whose chords keep the built-in voice (locked here) keeps every voice at its own
+        // level: nothing is level-matched, and the added bass takes the level for such voices.
+        var old = bare
+        old.tracks[0].locked = true
+        let kept = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: old), brief: brief, project: old)
+        let oldBass = try #require(kept.project.tracks.first { $0.role == .bass })
+        #expect(!AudibleArrangement.playsAtRecordingLevel(kept.project) && kept.project.tracks.allSatisfy { $0.levelMatched == nil })
+        #expect(oldBass.gain == AudibleArrangement.nativeLevels[.bass] && Self.heard(oldBass))
+        #expect(kept.project.voiceTrims(SampleLibrary()).allSatisfy { $0 == 0 })
     }
 
     // MARK: An upright bass on a phone
@@ -204,6 +241,7 @@ import Foundation
         let bass = try #require(parts.firstIndex(of: .bass)), lead = try #require(parts.firstIndex(of: .lead))
         #expect(song.tracks[bass].synth == AudibleArrangement.bassSynth && song.tracks[bass].gain == AudibleArrangement.levels[.bass])
         #expect(song.tracks[lead].synth == AudibleArrangement.leadSynth && song.tracks[lead].gain == AudibleArrangement.levels[.lead])
+        #expect(song.tracks.allSatisfy { $0.levelMatched == true }, "a new song: every voice is level-matched")
         for track in song.tracks where empty.tracks.contains(where: { $0.id == track.id }) {
             #expect(track.gain == empty.tracks.first { $0.id == track.id }?.gain, "the song's own tracks keep their levels")
         }
@@ -254,6 +292,89 @@ import Foundation
         own.tracks[2].synth = SynthPatch.presets[2].patch
         SoundDefaults().applyGenreInstruments(.lofi, to: &own)
         #expect(own.tracks[2].studioSound == nil)
+    }
+
+    // MARK: Level-matched voices
+
+    @Test func generatedVoicesPlayAtARecordingsLevel() throws {
+        let project = try PreparedTrackDraft.arrangedProject(brief: TrackBrief().suggesting("house track"), name: "Audible", sourcePrompt: "house track")
+        let parts = Self.parts(project)
+        let chords = try #require(parts.firstIndex(of: .chords)), bass = try #require(parts.firstIndex(of: .bass)), lead = try #require(parts.firstIndex(of: .lead))
+        // No bank loads here: the chords play the built-in voice, the bass the band's synth bass and the
+        // lead the stand-in. Each plays its trim under the fader; the faders stay the role levels.
+        let none = SampleLibrary()
+        let trims = project.voiceTrims(none)
+        #expect(trims[chords] == -12.5 && trims[bass] == -6 && trims[lead] == -16.5, "\(trims)")
+        #expect(project.playingGains(trims: trims)[lead] == AudibleArrangement.levels[.lead]! - 16.5)
+        // The trim follows what plays: the built-in voice, a recording with its bank, a sample.
+        var song = project
+        song.tracks[lead].synth = nil
+        #expect(VoiceLevel.voice(of: lead, in: song, library: none) == .builtIn && song.voiceTrims(none)[lead] == -12)
+        song.tracks[lead].studioSound = "concert-flute"
+        #expect(song.voiceTrims(none)[lead] == -12, "a recording whose bank has not loaded plays the built-in voice, and its trim")
+        var flute = SampleLibrary()
+        flute.insertStudio(try #require(try PreparedStudioBank.make(id: "concert-flute", pcm: InstrumentFixtures.bank(pitches: [60, 72]))))
+        #expect(VoiceLevel.voice(of: lead, in: song, library: flute) == .recording("concert-flute"))
+        #expect(song.voiceTrims(flute)[lead] == 7.5, "the flute's single notes sit 7 LU under the other recordings")
+        song.tracks[lead].studioSound = "rhodes"
+        #expect(song.voiceTrims(flute)[lead] == -12 && song.voiceTrims(SampleLibrary())[lead] == -12)
+        song.tracks[lead].studioSound = nil
+        song.tracks[lead].instrumentSample = try InstrumentFixtures.padSample("Take", seed: 1).asset
+        #expect(VoiceLevel.voice(of: lead, in: song, library: none) == .sample && song.voiceTrims(none)[lead] == 0)
+        // A synth preset on the chords, a bass and a lead; any other patch takes the presets' median.
+        var synths = project
+        synths.tracks[chords].synth = SynthPatch.presets[0].patch
+        synths.tracks[lead].synth = SynthPatch(wave: .triangle, cutoff: 0.3)
+        #expect(synths.voiceTrims(none)[chords] == -13.5 && synths.voiceTrims(none)[lead] == -10.5)
+    }
+
+    @Test func olderSongsAndTheMusiciansTracksPlayAsBefore() throws {
+        // A song saved before 65 has no flag: every voice at its own level, bit for bit.
+        var old = Project.demo()
+        old.tracks[2].synth = SynthPatch.presets[2].patch
+        #expect(old.voiceTrims(SampleLibrary()).allSatisfy { $0 == 0 })
+        #expect(old.playingGains(trims: old.voiceTrims(SampleLibrary())) == old.tracks.map(\.gain))
+        let json = String(decoding: try JSONEncoder().encode(old), as: UTF8.self)
+        #expect(!json.contains("levelMatched"), "an older song writes no new key")
+        let decoded = try JSONDecoder().decode(Project.self, from: Data(json.utf8))
+        #expect(decoded.tracks.allSatisfy { $0.levelMatched == nil })
+        // The flag travels with a generated song in a remix link; a track the musician adds keeps its level.
+        var made = try PreparedTrackDraft.arrangedProject(brief: TrackBrief().suggesting("jazz trio"), name: "Audible", sourcePrompt: "jazz trio")
+        let opened = try RemixLink.project(from: RemixLink.payload(made, author: nil))
+        #expect(opened.tracks.allSatisfy { $0.levelMatched == true })
+        let classic = try RemixLink.project(from: RemixLink.payload(old, author: nil))
+        #expect(classic.tracks.allSatisfy { $0.levelMatched == nil })
+        if made.tracks.count < 8 {
+            try made.addMelody()
+            #expect(made.tracks.last?.levelMatched == nil && made.voiceTrims(SampleLibrary()).last == 0)
+        }
+        // A fader at off stays off, and a trimmed level stays in the kernel's range.
+        #expect(VoiceLevel.playing(-61, trim: 7.5) == -61 && VoiceLevel.playing(0, trim: 9) == 6 && VoiceLevel.playing(-55, trim: -12) == -60)
+        #expect(VoiceLevel.playing(-4, trim: 0) == -4 && VoiceLevel.playing(-10, trim: -12.5) == -22.5)
+    }
+
+    @Test func aLevelLaneMovesWithTheTrim() async throws {
+        let project = try PreparedTrackDraft.arrangedProject(brief: TrackBrief().suggesting("house track"), name: "Audible", sourcePrompt: "house track")
+        let lead = try #require(Self.parts(project).firstIndex(of: .lead))
+        var solo = project
+        for index in solo.tracks.indices where index != lead { solo.tracks[index].mute = true }
+        var lane = solo
+        lane.tracks[lead].automation = [AutomationLane(parameter: .level, points: [.init(tick: 0, value: lane.tracks[lead].gain)])]
+        // Lanes play in a whole-song render: a lane at the fader's value sounds as the fader does.
+        func render(_ song: Project) async throws -> Double {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("lane-" + UUID().uuidString + ".wav")
+            defer { try? FileManager.default.removeItem(at: url) }
+            let settings = WAVSettings(sampleRate: 48_000, bitDepth: 16, tailSeconds: 0, dither: false)
+            _ = try await OfflineRenderer.render(song, to: url, settings: settings, range: 0..<min(song.length, 4 * barTicks))
+            let wav = try LoudnessMeter.readWAV(url)
+            return LoudnessMeter.measure(channels: wav.channels, rate: wav.rate).integratedLUFS
+        }
+        let flat = try await render(solo), automated = try await render(lane)
+        #expect(abs(flat - automated) < 0.3, "\(flat) vs \(automated) LUFS")
+        var unmatched = solo
+        unmatched.tracks[lead].levelMatched = nil
+        let native = try await render(unmatched)
+        #expect(native - flat > 15, "the stand-in lead at its own level: \(native) vs \(flat) LUFS")
     }
 
     // MARK: Register

@@ -390,12 +390,22 @@ public enum ClaudeBacking {
         }
         // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
         // heard (a stand-in synth where nothing else would play; an upright bass chosen here gets its
-        // phone lift); only added tracks take the generated-song levels, the musician's own keep theirs.
+        // phone lift). The tracks whose sound this backing chose (added, an instrument, the band's
+        // synth, a stand-in) are level-matched when the song's chords play at a recording's level (an
+        // older song on the built-in voice keeps every voice at its own); only added tracks take the
+        // generated-song levels (those for voices at their own level in such a song), the musician's
+        // own keep theirs.
         let added = AudibleArrangement.added(result, since: project)
         let basses = result.tracks.filter { $0.role == .bass }.map(\.id)
         AudibleArrangement.voice(&result, tracks: added.union(basses).union(instruments.map(\.trackID)))
         AudibleArrangement.present(&result, tracks: added.union(instruments.map(\.trackID)))
-        AudibleArrangement.balance(&result, tracks: added)
+        let before = Dictionary(project.tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let chosen = Set(result.tracks.filter { track in
+            before[track.id].map { $0.studioSound != track.studioSound || $0.synth != track.synth } ?? true
+        }.map(\.id))
+        let matched = AudibleArrangement.playsAtRecordingLevel(result)
+        if matched { AudibleArrangement.match(&result, tracks: chosen) }
+        AudibleArrangement.balance(&result, tracks: added, matched: matched)
         // 61: an instrument the library plays with a stand-in says so ("No bansuri in the library — …").
         for note in InstrumentRequest.standInNotes(in: brief.style + " " + brief.mood, project: result) where !repairs.contains(note) {
             repairs.append(note)
