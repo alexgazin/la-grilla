@@ -3,7 +3,8 @@
 // with feel and expression); a stereo bank keeps its recorded side by `width`; `keySpread` puts
 // low notes left and high notes right; `ensemble` widens a track with its lows in the centre; the
 // stereo fields leave the mono sum as it was (a negative keySpread mirrors the spread); `borrow` gives a single-variant bank round robin from
-// its neighbours, deterministically; `damp` stops a ringing string at its note-off; invalid values are
+// its neighbours, deterministically, at the note's own level and never from a neighbour that rings
+// much shorter or sounds much brighter; `damp` stops a ringing string at its note-off; invalid values are
 // refused; rendering never allocates.
 #include "GrillaKernel.h"
 #include <algorithm>
@@ -181,19 +182,19 @@ int main(){
         assert(peak(highWide)<1);
         lg_sample_release(b);
     }
-    // Borrow: one zone per pitch, each at its own level and with its own second harmonic; repeated
-    // A4s keep their zone with borrow 0, and about half of them play a neighbour (G#4 / C5,
-    // transposed to A4, at A4's level) with borrow 3, the same in every render; a neighbour farther
-    // than `borrow` is never used.
+    // Borrow: one zone per pitch, each at its own level and with its own second harmonic (the
+    // neighbours' in another phase, about 200 cents brighter); repeated A4s keep their zone with
+    // borrow 0, and about half of them play a neighbour (F#4 / C5, transposed to A4, at A4's level)
+    // with borrow 3, the same in every render; a neighbour farther than `borrow` is never used.
     {
-        const std::vector<int> pitches{66,69,72,80};const std::vector<double> levels{0.5,1,0.6,0.1},harmonics{0.6,0,0.6,0.6};
+        const std::vector<int> pitches{66,69,72,80};const std::vector<double> levels{0.5,1,0.6,0.1},harmonics{0.6,0.4,0.6,0.6},phases{Pi/2,0,Pi/2,Pi/2};
         const int frames=64000,count=4;
         std::vector<LGSampleZone3> zones(4);
         for(int i=0;i<count;i++){auto &z=zones[size_t(i)];z={};z.pitch=pitches[size_t(i)];z.velocityTop=127;z.offset=i*frames;z.frames=frames;z.residentFrames=frames;}
         int16_t *pcm=nullptr;auto *b=lg_sample_alloc_v3(32000,zones.data(),count,frames*count,0,&pcm);assert(b&&pcm);
         for(int i=0;i<count;i++){
             const double hz=440*std::exp2((pitches[size_t(i)]-69)/12.0);
-            for(int f=0;f<frames;f++)pcm[size_t(i*frames+f)]=int16_t(std::lround(levels[size_t(i)]*7000*(std::sin(2*Pi*hz*f/32000.0)+harmonics[size_t(i)]*std::sin(4*Pi*hz*f/32000.0))*std::min(1.0,(frames-f)/320.0)));
+            for(int f=0;f<frames;f++)pcm[size_t(i*frames+f)]=int16_t(std::lround(levels[size_t(i)]*7000*(std::sin(2*Pi*hz*f/32000.0)+harmonics[size_t(i)]*std::sin(4*Pi*hz*f/32000.0+phases[size_t(i)]))*std::min(1.0,(frames-f)/320.0)));
         }
         assert(lg_sample_seal(b)==1);
         std::vector<LGNote> notes;for(int i=0;i<32;i++)notes.push_back({i*480,240,69,100,0,-1,0});
@@ -221,6 +222,24 @@ int main(){
         zones[1]={};zones[1].pitch=71;zones[1].velocityTop=127;zones[1].offset=64000;zones[1].frames=16000;zones[1].residentFrames=16000;
         int16_t *pcm=nullptr;auto *b=lg_sample_alloc_v3(32000,zones.data(),2,80000,0,&pcm);assert(b&&pcm);
         for(int f=0;f<80000;f++)pcm[f]=int16_t(std::lround(9000*std::sin(2*Pi*(f<64000?440.0:493.88)*f/32000.0)*std::min(1.0,((f<64000?64000:80000)-f)/320.0)));
+        assert(lg_sample_seal(b)==1);
+        std::vector<LGNote> notes;for(int i=0;i<16;i++)notes.push_back({i*960,900,69,100,0,-1,0});
+        const LGTrackRealism off{},lend{0,0,0,2,0};
+        assert(same(play(b,notes,int(rate*8.5),&off),play(b,notes,int(rate*8.5),&lend)));
+        lg_sample_release(b);
+    }
+    // Borrow never takes a neighbour that sounds much brighter: a B4 with a strong third harmonic
+    // (an octave brighter in RMS frequency) is never lent to a pure A4.
+    {
+        std::vector<LGSampleZone3> zones(2);
+        zones[0]={};zones[0].pitch=69;zones[0].velocityTop=127;zones[0].frames=64000;zones[0].residentFrames=64000;
+        zones[1]={};zones[1].pitch=71;zones[1].velocityTop=127;zones[1].offset=64000;zones[1].frames=64000;zones[1].residentFrames=64000;
+        int16_t *pcm=nullptr;auto *b=lg_sample_alloc_v3(32000,zones.data(),2,128000,0,&pcm);assert(b&&pcm);
+        for(int f=0;f<64000;f++){
+            const double fade=std::min(1.0,(64000-f)/320.0),t=f/32000.0;
+            pcm[f]=int16_t(std::lround(9000*std::sin(2*Pi*440*t)*fade));
+            pcm[64000+f]=int16_t(std::lround(6000*(std::sin(2*Pi*493.88*t)+0.8*std::sin(6*Pi*493.88*t))*fade));
+        }
         assert(lg_sample_seal(b)==1);
         std::vector<LGNote> notes;for(int i=0;i<16;i++)notes.push_back({i*960,900,69,100,0,-1,0});
         const LGTrackRealism off{},lend{0,0,0,2,0};

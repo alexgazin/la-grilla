@@ -84,7 +84,7 @@ struct LGSampleBank {
     // so the variants of a group are adjacent; each kind has its own layers and nearest tables
     // (zone index, −1 = none: a kit pad the bank does not have).
     bool sealed=true,v3=false,hermite=false,kit=false,streamed=false;int channels=1;int32_t residentFrames=0;
-    struct Zone3 {int32_t pitch,top,variant,kind,offset,frames,resident,loopStart,loopEnd;double tune;float gain;int64_t fileOffset;int32_t variants;float level=0;};
+    struct Zone3 {int32_t pitch,top,variant,kind,offset,frames,resident,loopStart,loopEnd;double tune;float gain;int64_t fileOffset;int32_t variants;float level=0,bright=0;};
     std::vector<Zone3> zones3;
     struct Table3 {int layers=0;std::array<int32_t,V3MaxLayers> top{};std::array<std::array<int16_t,128>,V3MaxLayers> nearest{};};
     std::array<Table3,2> tables3{};
@@ -575,16 +575,19 @@ struct LGKernel {
     // 65 · Neighbour round robin: a single-variant note zone lends about half its hits to the
     // nearest zone of its layer at another pitch within `borrow` semitones of the note. An
     // unlooped neighbour must ring at least 80% as long as the note's own zone at this pitch, so
-    // a borrowed take never cuts a ringing note short.
+    // a borrowed take never cuts a ringing note short, and sound within 300 cents as bright
+    // (RMS frequency of the first 250 ms, both transposed to the note), so no hit jumps in tone.
     const LGSampleBank::Zone3 *borrowZone(const LGSampleBank &b,const LGSampleBank::Zone3 *z,int pitch,float borrow,uint64_t seed) const {
         if(borrow<=0||!z||z->variants>1||b.kit||spread(seed,9)<0)return z;
         const auto *first=b.zones3.data(),*end=first+b.zones3.size();
         const LGSampleBank::Zone3 *best=nullptr;int bestDistance=1000;
         const bool looped=z->loopEnd>z->loopStart;
         const double own=double(z->frames)*std::exp2(double(z->pitch-pitch)/12);
+        const double tone=double(z->bright)*z->tune*std::exp2(double(pitch-z->pitch)/12);
         const auto consider=[&](const LGSampleBank::Zone3 *c){
             if(c->kind!=z->kind||c->top!=z->top||c->pitch==z->pitch||c->variant!=0)return;
             if(!looped&&double(c->frames)*std::exp2(double(c->pitch-pitch)/12)<0.8*own)return;
+            if(tone>0&&c->bright>0&&std::abs(std::log2(double(c->bright)*c->tune*std::exp2(double(pitch-c->pitch)/12)/tone))>0.25)return;
             const int distance=std::abs(int(c->pitch)-pitch);
             if(distance<=int(borrow)&&(distance<bestDistance||(distance==bestDistance&&spread(seed,10)>=0)))best=c,bestDistance=distance;
         };
@@ -2827,13 +2830,18 @@ int lg_sample_seal(LGSampleBank *bank){
     }
     const int count=int(zones.size());
     for(int i=0;i<count;){int n=1;while(i+n<count&&zones[size_t(i+n)].variant!=0)n++;for(int j=0;j<n;j++)zones[size_t(i+j)].variants=n;i+=n;}
-    // 65 · Each zone's level (RMS of its first resident 250 ms, with its gain): a borrowed take
-    // (lg_track_realism borrow) plays at the level of the note's own zone.
+    // 65 · Each zone's level (RMS of its first resident 250 ms, with its gain) and brightness (RMS
+    // frequency of the same frames, sqrt(mean d² / mean x²) of the mono sum): a borrowed take
+    // (lg_track_realism borrow) plays at the level of the note's own zone and only if it sounds as bright.
     for(auto &z:zones){
         const int64_t frames=std::min<int64_t>(z.resident,int64_t(bank->rate)/4),channels=bank->channels;
-        double sum=0;
-        for(int64_t f=0;f<frames;f++){double x=0;for(int64_t c=0;c<channels;c++)x+=bank->pcm[size_t((int64_t(z.offset)+f)*channels+c)];sum+=x*x/double(channels*channels);}
+        double sum=0,change=0,previous=0;
+        for(int64_t f=0;f<frames;f++){
+            double x=0;for(int64_t c=0;c<channels;c++)x+=bank->pcm[size_t((int64_t(z.offset)+f)*channels+c)];
+            x/=double(channels);sum+=x*x;if(f>0)change+=(x-previous)*(x-previous);previous=x;
+        }
         z.level=frames>0?float(std::sqrt(sum/double(frames))*double(z.gain)):0.f;
+        z.bright=sum>0?float(std::sqrt(change/sum)):0.f;
     }
     for(int kind=LG_ZONE_NOTE;kind<=LG_ZONE_RELEASE;kind++){
         auto &table=bank->tables3[size_t(kind)];table=LGSampleBank::Table3{};
