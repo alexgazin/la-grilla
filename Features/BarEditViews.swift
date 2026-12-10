@@ -122,8 +122,8 @@ struct BarEditView: View {
         let style = StyleMemoryStore.shared.summaryForRequests, language = ClaudeRunner.language
         let ask = request
         request.start {
-            if ask.variation == 0, case .ready(let candidate, let rows, let explanation) = local {
-                return Self.model(candidate: candidate, rows: rows, explanation: explanation, cost: AIPreviewModel.cost(.offline, usage: nil), repairs: [], base: snapshot.revision)
+            if ask.variation == 0, case .ready(let candidate, let rows, let explanation, let repairs) = local {
+                return Self.model(candidate: candidate, rows: rows, explanation: explanation, cost: AIPreviewModel.cost(.offline, usage: nil), repairs: repairs, base: snapshot.revision)
             }
             let input = BarEditTask.Input(project: snapshot, bars: scope, text: words, language: language, style: style, variation: ask.variation)
             let outcome = try await ClaudeRunner.run(BarEditTask.self, input: input, settings: ClaudeSettings.load())
@@ -135,25 +135,40 @@ struct BarEditView: View {
     private func choose(_ index: Int, in plan: SongEditPlan) {
         choices = nil
         switch BarEditPlanner.finish(plan.choosing(index), project: session.project) {
-        case .ready(let candidate, let rows, let explanation):
-            request.show(Self.model(candidate: candidate, rows: rows, explanation: explanation, cost: AIPreviewModel.cost(.offline, usage: nil), repairs: [], base: plan.baseRevision))
+        case .ready(let candidate, let rows, let explanation, let repairs):
+            request.show(Self.model(candidate: candidate, rows: rows, explanation: explanation, cost: AIPreviewModel.cost(.offline, usage: nil), repairs: repairs, base: plan.baseRevision))
         default:
             note = NSLocalizedString("Needs Claude, or pick a hint.", comment: "Bar edit")
         }
     }
 
-    /// The words this iPhone maps to song actions (no Claude).
+    /// The words this iPhone maps to song actions (no Claude). 65: the planner first (note edits,
+    /// instruments, a key, drums left out), then the offline plan's words; when neither works the
+    /// card stays (Retry asks Claude again) and the note says why.
     private func runOffline() {
         let snapshot = session.project
+        switch BarEditPlanner.local(text, project: snapshot, bars: bars) {
+        case .ready(let candidate, let rows, let explanation, let repairs):
+            request.show(Self.model(candidate: candidate, rows: rows, explanation: explanation, cost: AIPreviewModel.cost(.offline, usage: nil), repairs: repairs, base: snapshot.revision))
+            return
+        case .choose(let plan):
+            choices = plan
+            return
+        case .needsClaude(let reasons) where reasons.contains(BarEditPlanner.nothingChanges):
+            note = NSLocalizedString("Nothing would change in these bars. Reword the request or ask Claude.", comment: "Bar edit")
+            return
+        case .needsClaude:
+            break
+        }
         let input = BarEditTask.Input(project: snapshot, bars: bars, text: text, language: ClaudeRunner.language)
         do {
             guard let outcome = try ClaudeRunner.offline(BarEditTask.self, input: input) else {
-                request.reset(); note = NSLocalizedString("Needs Claude, or pick a hint.", comment: "Bar edit"); return
+                note = NSLocalizedString("Needs Claude, or pick a hint.", comment: "Bar edit"); return
             }
             request.show(Self.model(candidate: outcome.result.output.project, rows: outcome.result.output.rows, explanation: outcome.result.explanation,
                                     cost: AIPreviewModel.cost(.offline, usage: nil), repairs: outcome.result.repairs, base: snapshot.revision))
         } catch {
-            request.reset(); note = error.localizedDescription
+            note = error.localizedDescription
         }
     }
 

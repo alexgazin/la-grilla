@@ -170,6 +170,33 @@ final class ClaudeEverywhereUITests: XCTestCase {
         XCTAssertFalse(card.exists)
     }
 
+    /// 65 · Andrey: instruments for the selected part without Claude are made on this iPhone (no
+    /// card, no refusal), and the row of exact commands stays under a long request.
+    @MainActor func testWithoutClaudeInstrumentsForThePartAreMadeOnThisIPhone() {
+        let app = launch("assistant", fixture: false)
+        XCTAssertEqual(app.staticTexts["assistant.ai-status"].value as? String, "notConnected")
+        let words = "Quiet ambient, no drums: handpan and bansuri flute, 4 bars"
+        let input = app.textViews["assistant.input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 10))
+        reveal(input, in: app)
+        input.tap()
+        input.typeText(words)
+        XCTAssertTrue(any(app, "assistant.hints").exists, "The commands row stays while a long request is typed")
+        let generate = app.buttons["assistant.generate"]
+        reveal(generate, in: app)
+        generate.tap()
+        let apply = app.buttons["ai.apply"]
+        XCTAssertTrue(apply.waitForExistence(timeout: 15), "Made on this iPhone, ready to apply")
+        XCTAssertTrue(any(app, "ai.row.0").exists, "Every change is listed")
+        XCTAssertFalse(any(app, "assistant.claude-connect").exists, "No card when this iPhone can do it")
+        XCTAssertFalse(any(app, "ai.error").exists)
+        shoot("65-assistant-instruments-on-this-iphone")
+        reveal(apply, in: app)
+        apply.tap()
+        XCTAssertTrue(eventually { !app.navigationBars["Claude"].exists }, "Apply closes the Assistant")
+        XCTAssertTrue(eventually { app.buttons["Undo"].firstMatch.isEnabled }, "One Undo brings the song back")
+    }
+
     // MARK: New project and What's New
 
     @MainActor func testTheNewProjectClaudeCardMakesASongAndOpensTheComposer() {

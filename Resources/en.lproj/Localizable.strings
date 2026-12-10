@@ -3373,6 +3373,12 @@
 "Your own drums were kept: %@" = "Your own drums were kept: %@";
 "This changes a whole part; select all of it first: %@" = "This changes a whole part; select all of it first: %@";
 "Not a change to the selected bars, left out: %@" = "Not a change to the selected bars, left out: %@";
+/* 65 · Bar edits: what stays inside the selection, and plans that change nothing */
+"Changed bars outside the selection, left out: %@" = "Changed bars outside the selection, left out: %@";
+"%@: the track's sound changes in the whole song." = "%@: the track's sound changes in the whole song.";
+"Done on this iPhone from your words; what didn't fit is listed." = "Done on this iPhone from your words; what didn't fit is listed.";
+"Bars %d–%d: chords %@" = "Bars %d–%d: chords %@";
+"Nothing would change in these bars. Reword the request or ask Claude." = "Nothing would change in these bars. Reword the request or ask Claude.";
 "A fix of an unknown kind was left out: %@" = "A fix of an unknown kind was left out: %@";
 "A fix did not fit the song and was left out: %@" = "A fix did not fit the song and was left out: %@";
 "The form works; a few small ideas below." = "The form works; a few small ideas below.";
