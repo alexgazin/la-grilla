@@ -170,6 +170,8 @@ public final class RoomHost {
     public private(set) var closed = false
     public private(set) var requests: [JoinRequest] = []
     public var onEvent: ((Event) -> Void)?
+    /// 66 · Names this host has blocked (`BlockedPeople`): their requests and QR joins are declined, as if the host said no.
+    public var refuses: ((String) -> Bool)?
     public var assets: RoomAssetStore?
     /// Batches kept for rejoins (2,000; tests shorten it to reach "outside the log").
     public var logLimit = RoomProtocol.logBatches
@@ -335,9 +337,11 @@ public final class RoomHost {
         case .token(let token, let name, let deviceClass):
             guard tokens.remove(token) != nil else { deny(connection.id, .badToken); return }
             guard settings.open else { deny(connection.id, .closed); return }
+            guard refuses?(name) != true else { deny(connection.id, .declined); return }
             admitConnection(connection.id, name: name, deviceClass: deviceClass, byToken: true)
         case .needsApproval(let code, let name, let deviceClass):
             guard settings.open else { deny(connection.id, .closed); return }
+            guard refuses?(name) != true else { deny(connection.id, .declined); return }
             guard !isFull else { deny(connection.id, .full); return }
             let request = JoinRequest(id: connection.id, name: name, code: code, deviceClass: deviceClass)
             requests.append(request)

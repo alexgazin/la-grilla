@@ -270,7 +270,7 @@ struct StudioView: View {
             IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record,onGlass:true){session.record()}.disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
         }
         LuzGlassGroup{
-            IconButton(symbol:"repeat",label:"Toggle loop",color:session.loop ? .mint:.secondary,onGlass:true){session.toggleLoop()}.accessibilityIdentifier("transport.loop").disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
+            IconButton(symbol:"repeat",label:"Toggle loop",color:.secondary,isOn:session.loop,onColor:.loop,onGlass:true){session.toggleLoop()}.accessibilityIdentifier("transport.loop").disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
             Button{if session.performance.contextActive{session.sheet = .perform}}label:{CompactPosition(audio:session.audio,bpm:session.project.bpm).frame(minWidth:44,minHeight:44)}.buttonStyle(StudioQuietButtonStyle(plate:false)).accessibilityIdentifier("perform.transport").accessibilityValue(Text(verbatim:session.runtimeTraceReport))
         }
         StudioTabBar(session:session,puck:tabPuck,vertical:true)
@@ -383,7 +383,7 @@ struct StudioView: View {
                 IconButton(symbol:session.recording ? "stop.circle.fill":"record.circle",label:session.recording ? "Finish drum take":"Record drums",color:.record,onGlass:true){session.tab=1;session.record()}.luzBreathe(session.armed)
                     .background(session.recording || session.armed ? Color.record.opacity(0.16):Color.clear,in:Circle())
                     .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
-                IconButton(symbol:"repeat",label:"Toggle loop",color:.secondary,isOn:session.loop,onGlass:true){session.toggleLoop()}.accessibilityIdentifier("transport.loop")
+                IconButton(symbol:"repeat",label:"Toggle loop",color:.secondary,isOn:session.loop,onColor:.loop,onGlass:true){session.toggleLoop()}.accessibilityIdentifier("transport.loop")
                     .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35:1)
             }
         }.padding(.top,density.space(4))
@@ -418,12 +418,23 @@ private struct StudioChrome: ViewModifier {
 /// Grid, Jam and Mixer on one glass capsule (plan §4.1: our own bar, built from real glass). The
 /// puck is a fill that slides to the chosen tab. Dragging along the bar, it follows the finger,
 /// stretches toward it and settles where the finger lifts (58-LG §3а).
+///
+/// 66 · Tabs only navigate (HIG Tab bars): a tab never plays, records or opens a sheet, is never
+/// hidden or disabled (not even by the recording lock), keeps a one-word label and a filled symbol.
+/// The transport is the bar's accessory: the row right above it in portrait, beside it in the
+/// landscape column, in the mini transport on sheets. Why it is not the system `TabView` with
+/// `tabViewBottomAccessory` and `tabBarMinimizeBehavior(.onScrollDown)` (December 2026 report,
+/// re-checked against BUILD58_LIQUID_GLASS §4.1, see DESIGN_SYSTEM_RU §1.1): the system bar is always
+/// glass (Jam's chrome must be solid), stays at the bottom in iPhone landscape (our column on the right
+/// keeps the grid's height), has no density sizes and labels under the 11 pt floor, keeps all three
+/// heavy screens alive, and minimizing on scroll would hide the tabs while the grid is edited.
 private struct StudioTabBar: View {
     @Bindable var session: Session
     let puck: Namespace.ID
     var vertical = false
     @Environment(\.studioDensity) private var density
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var drag: CGFloat = 0
     @State private var stretch = LuzStretch.rest
     @State private var length: CGFloat = 0
@@ -441,6 +452,9 @@ private struct StudioTabBar: View {
             .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { width in length = width }
             .luzGlass(in: LuzGlass.dock)
             .simultaneousGesture(slide, including: vertical ? .subviews : .all)
+            // 66: the bar is one container of three tab buttons (Grid, Jam, Mixer keep their labels as ids).
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("studio.tabs")
     }
 
     @ViewBuilder private var stack: some View {
@@ -455,9 +469,9 @@ private struct StudioTabBar: View {
         let selected = session.tab == index
         return Button { select(index) } label: {
             HStack(spacing: 7) {
+                // 66 · HIG Tab bars: filled symbols on every tab; the puck, the label's weight and the lime mark show the choice.
                 Image(systemName: tabs[index].symbol).font(StudioTypography.icon).accessibilityHidden(true)
-                    .symbolVariant(selected ? .fill : .none)
-                    .contentTransition(.symbolEffect(.replace))
+                    .symbolVariant(.fill)
                 Text(tabs[index].label).font(StudioTypography.label)
             }
             .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -468,9 +482,9 @@ private struct StudioTabBar: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// Luz: one puck slides to the selected tab, a light fill with a lime stroke.
+    /// Luz: one puck slides to the selected tab, a light fill with a lime stroke (stronger with Increase Contrast).
     private var puckView: some View {
-        Capsule(style: .continuous).fill(Color.studioText.opacity(0.12))
+        Capsule(style: .continuous).fill(Color.studioText.opacity(contrast == .increased ? 0.24 : 0.12))
             .overlay(alignment: .bottom) { Capsule().fill(Color.mint).frame(width: 16, height: 2).padding(.bottom, 3) }
             .luzStretch(stretch)
             .offset(x: drag)

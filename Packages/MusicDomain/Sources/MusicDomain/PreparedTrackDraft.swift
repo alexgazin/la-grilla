@@ -41,6 +41,8 @@ public struct PreparedTrackDraft: Sendable {
                 loaded[instrument] = asset
             }
             project.tracks[index].instrumentSample = loaded[instrument]
+            // 65: the arranger's own instrument plays; no stand-in synth stays behind it.
+            project.tracks[index].synth = nil
         }
         try Task.checkCancellation()
         try project.validate()
@@ -67,15 +69,23 @@ public struct PreparedTrackDraft: Sendable {
             filled.melody = filled.melody ?? picks.lead
             wanted = filled
         }
-        if let wanted {
-            var notes: [String] = []
-            _ = ClaudeBacking.applyInstruments(wanted, to: &project, repairs: &notes)
-        }
+        // 65: the style the description names plays its band on the tracks it leaves alone (lo-fi:
+        // Rhodes keys and an upright bass), and its lead on the lead the builder wrote; the drums
+        // stay with the recorded kit below.
+        let lineup = StyleBand.lineup(words: sourcePrompt, plan: wanted, project: project, lead: .existingTrack)
+        var band = lineup.instruments
+        band.drums = wanted?.drums
+        var notes: [String] = []
+        _ = ClaudeBacking.applyInstruments(band, to: &project, repairs: &notes)
+        StyleBand.applySynths(lineup.synths, to: &project)
         // 64: the drums play a recorded kit that suits the description, its beats fitted to the kit's
         // pads; here, so the picture draws the hits the saved draft plays.
         if RecordedKits.enabled, RecordedKits.hasDrums(project), case .kit(let id) = RecordedKits.wish(for: brief, prompt: sourcePrompt) {
             RecordedKits.apply(id, to: &project)
         }
+        // 65: the bass and the lead are heard (a stand-in synth where nothing else plays) at the
+        // generated-song levels.
+        AudibleArrangement.finish(&project)
         return project
     }
 }

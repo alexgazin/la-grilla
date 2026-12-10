@@ -39,8 +39,9 @@ public enum SongPlanTask: ClaudeTask {
     - players: from PLAYERS; choruses play harder than verses; vocalSpace gentle or strong in sung parts.
     - feel from FEEL; strumHand matters only with the strum texture (answer normal elsewhere).
     - tempo 50–220 BPM; key root and major or minor; scale "" unless the musician asks for a mode or a handpan.
-    - instruments: ids from INSTRUMENTS for the chords, bass and melody and a drumKit or percussion id for drums when \
-    the style asks for a sound; "" keeps the style's own sound.
+    - instruments: ids from INSTRUMENTS for the chords, bass and melody and a drumKit or percussion id for drums: the \
+    band that plays the style (bossa nova: nylon guitar, upright bass, flute; rock: electric guitar, bass guitar), the \
+    instruments the musician names first; "" keeps the style's own sound.
     - vocal: the singer's comfortable range as note names, at least an octave between E3 and D6 (low A3, high E5 for \
     most voices), and the guide sound that plays the melody until they record: choir, lead or piano.
     - title: short, in the lyrics language when the song has words.
@@ -269,6 +270,8 @@ public enum WholeSongPrompt {
     /// The genre of a request when nothing names one: lo-fi for calm and dreamy moods, else pop.
     static func genre(_ brief: WholeSongBrief) -> BeatPreset.Genre {
         if let genre = brief.resolvedGenre { return genre }
+        // 65: a style the genres do not name plays its nearest genre (flamenco: acoustic).
+        if let genre = StyleBand.fallbackGenre(for: brief.text) { return genre }
         switch brief.mood { case .calm?, .dreamy?: return .lofi; case .energetic?: return .house; case .bold?: return .trap; default: return .pop }
     }
 
@@ -296,7 +299,7 @@ public enum WholeSongPrompt {
         let feel = RulesBackingComposer.feel(for: genre)
         // 61: the instruments the description names go on the tracks (the melody on the guide), and
         // naming only melodic ones with no genre chip ("handpan and bansuri flute") leaves out the beat.
-        let beatless = brief.genre == nil && !InstrumentRequest.wantsRhythm(brief.text)
+        let beatless = brief.genre == nil && (!InstrumentRequest.wantsRhythm(brief.text) || !StyleBand.wantsBeat(brief.text))
         let instruments = InstrumentRequest.filled(InstrumentRequest.plan(brief.text))
         let layout: [(name: String, role: String, bars: Int)] = [
             ("Verse", "verse", 8), ("Chorus", "chorus", 8), ("Verse", "verse", 8), ("Chorus", "chorus", 8), ("Bridge", "bridge", 8), ("Chorus", "chorus", 8),

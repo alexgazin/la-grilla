@@ -117,9 +117,8 @@ import UIKit
         switch AVAudioApplication.shared.recordPermission {
         case .denied: failure = .microphone
         case .undetermined:
-            AVAudioApplication.requestRecordPermission { granted in
-                Task { @MainActor in if granted { self.beginCapture(entry) } else { self.failure = .microphone } }
-            }
+            // 66 · K: after the one-button primer (MicrophonePrimer.swift), then the system alert.
+            Task { @MainActor in if await MicrophoneAccess.request() { self.beginCapture(entry) } else { self.failure = .microphone } }
         default: beginCapture(entry)
         }
     }

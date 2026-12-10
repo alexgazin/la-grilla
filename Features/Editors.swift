@@ -313,6 +313,8 @@ struct SettingsView: View {
         SwiftUI.Section{
             TextField(RoomCopy.text("Musician"),text:Binding(get:{session.room.displayName},set:{value in session.room.displayName=String(value.prefix(40))})).accessibilityIdentifier("settings.room.name")
         }header:{Text(verbatim:RoomCopy.text("Name in rooms"))}footer:{Text(verbatim:RoomCopy.text("Only this room: devices connect directly, with no internet or accounts. Only participants get the notes, edits and sounds. The connection is encrypted with a key from the code."))}
+        // 66 · G: blocked people, Unblock and Report (Guideline 1.2).
+        SharedContentSettingsSection(session:session)
         Section("About La Grilla"){
             Button("Getting started"){session.sheet = .gettingStarted}.accessibilityIdentifier("settings.help")
             // U11: the demo song and the five-step tour, again.
@@ -423,7 +425,9 @@ struct BassView: View {
             Picker("Register",selection:Binding(get:{session.project.bassOctave},set:{v in session.edit{try MusicalEditing.setBassRegister(v,in:&$0)}})){Text("Low").tag(-1);Text("Natural").tag(0);Text("High").tag(1)}
             HStack{Text("Gate");Slider(value:Binding(get:{session.project.bassGate},set:{v in session.edit{$0.bassGate=v}}),in:0.1...1).accessibilityLabel("Bass gate");Text("\(Int(session.project.bassGate*100))%").monospacedDigit()}
         }.disabled(editingLocked)}
-    }.tint(.bass).navigationTitle("Bass").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}.presentationDetents([.medium])}
+    }.tint(.bass).navigationTitle("Bass").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}
+        // 66 · HIG Sheets: opens at medium (progressive disclosure) and pulls up to large; the shell adds the grabber.
+        .presentationDetents([.medium,.large])}
 }
 
 /// One host owns the whole 64×48 touch surface, including the displayed thumb.

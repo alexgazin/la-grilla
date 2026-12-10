@@ -83,6 +83,8 @@ struct GridView: View {
     /// U59: stronger contrast for the grid.
     @AppStorage("studio.gridContrast") private var gridContrast = false
     @State private var renameText = ""
+    /// 66 · K: a TipKit moment tip shows above the grid (the gesture tips of U24 wait for it).
+    @State private var momentTipShowing = false
     @State private var selection: ChordSelection?
     @State private var dragStart: Int?
     @State private var viewport=CGSize(width:440,height:630)
@@ -181,10 +183,13 @@ struct GridView: View {
                         if !landscape{sectionChips}
                         // 54: a lesson's exercise or a teacher's assignment, ticked as chords are written.
                         if session.project.harmonyAssignment != nil{AssignmentCheckCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
+                        // 66 · K: the first run's card over the loop it plays (starters, Play, more ways to start).
+                        if FirstRun.shared.shows(session.project){FirstRunCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
                         if !hasMusicalEvents{emptyProjectGuide.padding(.horizontal,16).padding(.bottom,14)}
                         else if session.quickTrackFresh{QuickTrackCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
                         else if ProcessInfo.processInfo.arguments.contains("--next-step"){NextStepCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
-                        CoachTipBanner(tips:[.pinchGrid,.renameSection,.undoHistory]).padding(.horizontal,16).padding(.bottom,10)
+                        if StudioTips.enabled && !FirstRun.shared.shows(session.project){MomentTipRail(showing:$momentTipShowing).padding(.horizontal,16).padding(.bottom,momentTipShowing ? 10:0)}
+                        if !momentTipShowing{CoachTipBanner(tips:[.pinchGrid,.renameSection,.undoHistory]).padding(.horizontal,16).padding(.bottom,10)}
                         if voiceOverOn || ProcessInfo.processInfo.arguments.contains("--voiceover-table"){GridAccessibleTable(session:session).padding(.horizontal,16).padding(.bottom,10)}
                         if clipMode{clipControls.padding(.horizontal,16).padding(.bottom,8)}
                         HStack(spacing:0){
@@ -290,6 +295,8 @@ struct GridView: View {
                 Button{session.presentEditor(.loops)}label:{Label(LoopsText.string("Start from a loop"),systemImage:"square.stack.3d.down.right").lineLimit(2).frame(maxWidth:.infinity,minHeight:44)}
                     .accessibilityIdentifier("grid.empty-loops")
             }.buttonStyle(StudioQuietButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Color.mint)
+            // 66 · K: teach by doing: three progressions in the song's key, heard with one tap.
+            if StarterProgressionRow.enabled{StarterProgressionRow(session:session)}
         }.padding(12).modifier(StudioSurface()).disabled(editingLocked)
     }
     private var emptyClaudeButton:some View {
@@ -798,12 +805,20 @@ struct GridView: View {
             }.font(.headline).foregroundStyle(.primary).frame(maxWidth:.infinity,minHeight:44)
                 .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
         }else{
-            HStack(spacing:2){
-                Button{session.openBacking()}label:{Label("Backing",systemImage:"square.stack.3d.up").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("backing.open")
-                Button{session.presentEditor(.harmony)}label:{Label("Harmony",systemImage:"wand.and.stars").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Harmony lab").accessibilityIdentifier("harmony.open")
-                Button{session.openNotes()}label:{Label("Notes",systemImage:"pianokeys").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Open piano roll").accessibilityIdentifier("notes.open")
-                // 59: Claude by name: edits and new songs in words (exact commands stay on this iPhone).
-                Button{session.presentEditor(.assistant)}label:{Label("Claude",systemImage:"sparkles").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Claude: compose in words").accessibilityIdentifier("assistant.open")
+            // 66 · Design #24 and HIG Toolbars (December 2026 report): the Grid's toolbar in the shell's glass vocabulary.
+            // Two groups a fixed gap apart (what ToolbarSpacer(.fixed) does in a system bar): the labelled tools share one
+            // glass shape, the symbol-only More has its own, so text and symbols never share a group. No prominent item
+            // here: the studio's one prominent action is Play in the transport (Luz: one lime action a screen).
+            HStack(spacing:LuzGlass.gap){
+                HStack(spacing:2){
+                    Button{session.openBacking()}label:{Label("Backing",systemImage:"square.stack.3d.up").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("backing.open")
+                    Button{session.presentEditor(.harmony)}label:{Label("Harmony",systemImage:"wand.and.stars").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Harmony lab").accessibilityIdentifier("harmony.open")
+                    Button{session.openNotes()}label:{Label("Notes",systemImage:"pianokeys").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Open piano roll").accessibilityIdentifier("notes.open")
+                    // 59: Claude by name: edits and new songs in words (exact commands stay on this iPhone).
+                    Button{session.presentEditor(.assistant)}label:{Label("Claude",systemImage:"sparkles").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Claude: compose in words").accessibilityIdentifier("assistant.open")
+                }.padding(.horizontal,4)
+                    // 58-LG: the tools float on glass; labels are hierarchical, lime is kept for Play.
+                    .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
                 Menu{
                     // 60: a whole song from a description (always a new project).
                     Button(WS.t("Whole song…"), systemImage:"sparkles") { session.openWholeSong() }.accessibilityIdentifier("tools.whole-song")
@@ -829,10 +844,11 @@ struct GridView: View {
                     Button("MIDI devices",systemImage:"pianokeys"){session.presentEditor(.midiDevices)}.accessibilityIdentifier("midi.open")
                     Divider()
                     Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
-                }label:{Image(systemName:"ellipsis.circle").frame(width:44,height:44)}.accessibilityLabel("More studio tools").accessibilityIdentifier("tools.more")
-            }.buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(.primary).padding(.horizontal,4)
-                // 58-LG: the tools float on glass; labels are hierarchical, lime is kept for Play.
-                .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
+                }label:{Image(systemName:"ellipsis").frame(width:44,height:44)}.accessibilityLabel("More studio tools").accessibilityIdentifier("tools.more")
+                    // 66: a symbol without a border (HIG), on its own glass circle, with its own glass identity
+                    // (the labelled group keeps "grid.tools" and morphs into the chord entry; More fades).
+                    .luzGlass(in:Circle()).glassEffectID("grid.tools.more",in:gridGlass)
+            }.buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(.primary)
         }
     }
     /// U37 · The kernel's level for the first track of a role (0 when silent).

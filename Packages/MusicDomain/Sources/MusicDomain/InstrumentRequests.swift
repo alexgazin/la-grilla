@@ -162,9 +162,13 @@ public enum InstrumentRequest {
         if askedForBeat { return true }
         let wanted = found.filter { !$0.negated }
         if wanted.contains(where: { $0.entry.isKit }) { return true }
+        // 65: "only piano", «только гитара»: nothing but the instruments named, so no beat.
+        if namesOnly(text) { return false }
         guard wanted.contains(where: { !$0.entry.isKit }) else { return true }
-        // A style word left over ("lo-fi", «джаз», "ambient") brings that style's beat.
-        return RulesBackingComposer.styleGenre(rest.joined(separator: " ")) != nil
+        // A style word left over ("lo-fi", «джаз», "ambient") brings that style's beat; 65: so does
+        // a style of the band table ("flamenco guitar", "reggae guitar"), but not classical.
+        let style = rest.joined(separator: " ")
+        return RulesBackingComposer.styleGenre(style) != nil || StyleBand.bringsBeat(style)
     }
 
     /// 65: true when the request leaves the drums out by name ("no drums", «без ударных»), not only

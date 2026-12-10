@@ -466,12 +466,14 @@ public enum BackingRender {
     /// sixteenth before the chord changes (not on an 808).
     public static func bassNotes(_ chord: Chord, next: Chord?, start: Int, end: Int, project: Project, track: Int, feel: BackingFeel? = nil) -> [CompiledNote] {
         guard end > start else { return [] }
-        let root = Compiler.bassPitch(for: chord, register: project.bassOctave)
+        // 65: inside the bass instrument's range (`Compiler.bassFloor`; a classic bass as before).
+        let floor = Compiler.bassFloor(project.tracks[track])
+        let root = Compiler.bassPitch(for: chord, register: project.bassOctave, floor: floor)
         let classes = Set(chord.notes.map { (($0 % 12) + 12) % 12 })
         let rootClass = ((root % 12) + 12) % 12
         let fifth = classes.contains((rootClass + 7) % 12) || !classes.contains((rootClass + 6) % 12) ? 7 : 6
         let third = classes.contains((rootClass + 3) % 12) && !classes.contains((rootClass + 4) % 12) ? 3 : 4
-        let nextRoot = next.map { Compiler.bassPitch(for: $0, register: project.bassOctave) }
+        let nextRoot = next.map { Compiler.bassPitch(for: $0, register: project.bassOctave, floor: floor) }
         func pitch(_ tone: BassTone, lastBar: Bool) -> Int {
             switch tone {
             case .root: return root

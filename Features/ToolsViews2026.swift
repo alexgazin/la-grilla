@@ -58,7 +58,7 @@ final class TunerBuffer: @unchecked Sendable {
 
     func start(_ session: Session) async {
         guard microphone == nil else { return }
-        guard await AVAudioApplication.requestRecordPermission() else {
+        guard await MicrophoneAccess.request() else { // 66 · K: after the one-button primer, the first time
             denied = true
             problem = NSLocalizedString("The tuner needs the microphone. Allow it for La Grilla in Settings.", comment: "Tuner")
             return
