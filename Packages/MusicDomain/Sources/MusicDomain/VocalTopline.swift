@@ -25,7 +25,9 @@ public enum VocalTopline {
     /// The widest a topline goes, lowest to highest note: a ninth (14 semitones).
     public static let span = 14
     /// The vocal track's level: over the generated lead (−6 dB) so the voice sits in front of the band.
-    public static let gain = -4.0
+    /// 66: −5 (was −4). After the per-voice trims (`VoiceLevel`) the voice measured 3.3–4.2 LU over the band; one dB
+    /// less puts it 2.4–3.2 LU over, as `GuideVoice.faderOffsetDB` intends.
+    public static let gain = -5.0
 
     /// The vocal track's name ("Guide vocal").
     public static var trackName: String { NSLocalizedString("Guide vocal", tableName: "Voice", comment: "Guide vocal: the track the sketch voice sings") }
