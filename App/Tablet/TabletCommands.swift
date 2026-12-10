@@ -63,7 +63,10 @@ private struct TabletStudioMenuCommands: Commands {
         CommandMenu(TabletCopy.text("Chords")) { menu(.chords) }
         CommandMenu(TabletCopy.text("Track")) { menu(.track) }
         CommandMenu(TabletCopy.text("Transport")) { menu(.transport) }
-        CommandGroup(before: .sidebar) { menu(.view) }
+        // Our View items take the place of the system's sidebar group: its Show Sidebar has the same ⌃⌘S as Songs and
+        // parts, and UIKit ends the app at launch on two items with one key in one menu ("Replacement elements contain
+        // duplicates"). Songs and parts shows and hides the same sidebar.
+        CommandGroup(replacing: .sidebar) { menu(.view) }
         CommandMenu(TabletCopy.text("Room")) { menu(.room) }
     }
 
