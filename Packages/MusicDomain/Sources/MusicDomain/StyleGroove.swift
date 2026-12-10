@@ -2,78 +2,11 @@ import Foundation
 
 // MARK: - 66 · The track builder plays a style profile
 
-/// The track builder's drums, bass and lead the way a `MusicStyleProfile` asks, where its three
-/// grooves (house, hip-hop, jazz swing) do not: London jazz's straight eighths with a cross-stick
-/// under the jazz style, a broken beat, half-time, an afro or bossa clave; a bowed bass in long notes
-/// or a plucked ostinato; a lead in long tones. Deterministic per seed and bar, as the grooves are.
+/// The track builder's bass and lead the way a `MusicStyleProfile` asks (its drums are a groove of
+/// `GrooveLibrary` shaped by the profile, `MusicStyleProfile.groove(_:words:)`): a bowed bass in
+/// long notes or a plucked ostinato; a lead in long tones. Deterministic per seed and bar, as the
+/// grooves are.
 extension GrooveArrangement {
-    /// Whether the builder's own groove already plays the feel (no profile drums then).
-    static func plays(_ feel: MusicStyleProfile.Feel, style: SketchStyle, hipHop: HipHopFeel) -> Bool {
-        switch style {
-        case .house: feel == .straight8 || feel == .straight16
-        case .hipHop: hipHop == .westCoast ? feel == .straight16 || feel == .straight8 : feel == .swing || feel == .shuffle
-        case .jazz: feel == .swing || feel == .shuffle
-        }
-    }
-
-    /// One bar of drums in the profile's feel (pads as `Compiler.padNames`: kick 0, snare 1, closed
-    /// hat 2, open hat 3, rim 5, ride 10, clave 13, shaker 14). Sparse plays a kick, a cross-stick
-    /// and quarter-note cymbals; dense adds ghost notes; the hook (`lift`) plays fuller.
-    static func styledPercussion(_ feel: MusicStyleProfile.Feel, density: MusicStyleProfile.Density, seed: UInt32, bar: Int, lift: Bool) -> [DrumEvent] {
-        let variation = Int(seed % 4)
-        let answer = bar % 2 == 1
-        let sparse = density == .sparse && !lift
-        let dense = density == .dense || (lift && density == .medium)
-        var hits: [DrumEvent] = []
-        func hit(_ tick: Int, _ pad: Int, _ velocity: Int) { hits.append(DrumEvent(tick: tick, pad: pad, velocity: min(127, max(1, velocity)))) }
-        func cymbals(every step: Int, pad: Int, swing: Int = 0) {
-            for (n, tick) in stride(from: 0, to: barTicks, by: step).enumerated() {
-                let off = tick % ppq != 0
-                hit(tick + (off ? swing : 0), pad, (tick % ppq == 0 ? 72 : 54) + (bar + n + variation) % 7)
-            }
-        }
-        switch feel {
-        case .straight8, .straight16:
-            let kicks = sparse ? (answer ? [0, 2400] : [0])
-                : [[0, 1440, 1920], [0, 1920, 2400], [0, 720, 1920], [0, 1440, 2880]][(variation + (answer ? 1 : 0)) % 4]
-            for (n, tick) in kicks.enumerated() { hit(tick, 0, n == 0 ? 104 : 86) }
-            for tick in [ppq, 3 * ppq] { hit(tick, sparse ? 5 : 1, sparse ? 72 : 94) }
-            cymbals(every: sparse ? ppq : (feel == .straight16 ? ppq / 4 : ppq / 2), pad: 2)
-            if dense { hit(7 * ppq / 4, 1, 36); hit(15 * ppq / 4, 1, 40) }
-        case .broken:
-            let kicks = answer ? [0, 1200, 2640] : [0, 720, 2160]
-            for (n, tick) in kicks.enumerated() { hit(tick, 0, n == 0 ? 106 : 90) }
-            let snares = answer ? [ppq, 2400] : [ppq, 2640]
-            for tick in snares { hit(tick, 1, 96) }
-            if !sparse { hit(answer ? 3360 : 3600, 1, 42) }
-            cymbals(every: sparse ? ppq / 2 : ppq / 4, pad: 2, swing: 20)
-        case .halfTime:
-            let kicks = answer ? [0, 2160] : [0, 1680]
-            for (n, tick) in kicks.enumerated() { hit(tick, 0, n == 0 ? 106 : 84) }
-            hit(2 * ppq, sparse ? 5 : 1, sparse ? 74 : 98)
-            cymbals(every: sparse ? ppq : ppq / 2, pad: 2)
-            if dense { hit(3 * ppq + ppq / 2, 1, 38) }
-        case .afro:
-            for (n, tick) in [0, 1440, 2400].enumerated() { hit(tick, 0, n == 0 ? 100 : 84) }
-            for tick in [0, 720, 1440, 2400, 2880] { hit(tick, 13, 82) }
-            cymbals(every: ppq / 2, pad: 14)
-        case .latin:
-            for (n, tick) in [0, 1440, 1920, 3360].enumerated() { hit(tick, 0, n == 0 ? 96 : 78) }
-            let clave = answer ? [480, 1440, 2880] : [0, 720, 1680, 2400]
-            for tick in clave { hit(tick, 5, 78) }
-            cymbals(every: ppq / 2, pad: 2)
-        case .swing, .shuffle:
-            let off = ppq * 2 / 3
-            for beat in 0..<4 { hit(beat * ppq, 10, beat % 2 == 0 ? 76 : 70) }
-            for beat in [1, 3] { hit(beat * ppq + off, 10, 58) }
-            hit(0, 0, 92)
-            if !sparse { hit(answer ? 2 * ppq + off : 2 * ppq, 0, 74) }
-            for tick in [ppq, 3 * ppq] { hit(tick, feel == .shuffle ? 1 : 2, feel == .shuffle ? 92 : 60) }
-        }
-        if lift, !sparse, bar % 4 == 3 { hit(3 * ppq + ppq / 4, 1, 47); hit(3 * ppq + 3 * ppq / 4, 1, 61) }
-        return hits.sorted { ($0.tick, $0.pad) < ($1.tick, $1.pad) }
-    }
-
     /// One bar of bass for a technique: arco and long tones a bowed whole note (root and fifth in the
     /// hook's second bars), pizzicato and picking a plucked ostinato (root, fifth, octave), stabs
     /// short syncopated notes; nil leaves the groove's own line.
@@ -119,5 +52,72 @@ extension GrooveArrangement {
             let length = lift ? 2 * ppq - 80 : 3 * ppq
             return NoteEvent(tick: at + tick, duration: min(end - tick, length), pitch: pitch, velocity: i == 0 ? 76 : 70)
         }
+    }
+}
+
+// MARK: - The profile's groove (`GrooveSpec`, `GrooveLibrary`)
+
+extension MusicStyleProfile.Feel {
+    /// The groove library's feel.
+    public var groove: GrooveSpec.Feel {
+        switch self {
+        case .straight8: .straight8
+        case .straight16: .straight16
+        case .swing: .swing
+        case .shuffle: .shuffle
+        case .broken: .brokenBeat
+        case .halfTime: .halfTime
+        case .afro: .afro
+        case .latin: .latin
+        }
+    }
+}
+
+extension MusicStyleProfile {
+    /// The groove the profile plays on top of `base` (the groove library's reading of the same
+    /// words). The feel is the one the words spell or Claude chose; otherwise the sub-family's own
+    /// (London jazz straight or broken on a soft kit, never a swung ride or a boom-bap backbeat;
+    /// minimalism a minimal beat; nordic jazz a brush ballad; neo-soul a laid-back pocket), keeping
+    /// the base's feel when it already is one of those. Then the profile's kit family, density and
+    /// energy. The role, the seed and the groove to avoid stay the base's.
+    public func groove(_ base: GrooveSpec, words: String) -> GrooveSpec {
+        var spec = base
+        let spelled = Self.cues(words).feel
+        let usual = subFamily.flatMap { Self.defaults($0, minimal: has(.minimal)).feel }
+        if let chosen = spelled ?? (feel != usual ? feel : nil) {
+            spec.feel = chosen.groove
+        } else if let subFamily {
+            let own: [GrooveSpec.Feel]? = switch subFamily {
+            case .londonJazz: [.brokenBeat, .straight8, .straight16, .sparse]
+            case .minimalism: [.sparse, .straight8]
+            case .nordicJazz: [.brushesBallad, .sparse, .straight8]
+            case .neoSoul: [.boomBap, .straight16, .halfTime]
+            case .brokenBeat: [.brokenBeat]
+            case .cinematic: [.halfTime, .straight8]
+            case .spiritualJazz: nil
+            }
+            if let own, let first = own.first, !own.contains(base.feel) { spec.feel = first }
+        }
+        let jazzFamily = [.londonJazz, .nordicJazz, .spiritualJazz].contains(subFamily) || family == .jazz
+        switch kit {
+        case .brushes?: spec.kit = .brushes
+        case .acoustic?: spec.kit = jazzFamily ? .jazzKit : .acoustic
+        case .handPercussion?, .cajon?: spec.kit = .percussion
+        case .lofi?: spec.kit = .breakbeat
+        case .electronic?: spec.kit = spec.feel == .fourOnTheFloor ? .tr909 : spec.kitFamily.isMachine ? spec.kitFamily : .tr808
+        case .orchestral?, .noKit?, nil: break
+        }
+        // An acoustic profile never plays a drum machine, nor jazz a boom-bap backbeat, unasked.
+        if isAcoustic, kit != .electronic, spec.kitFamily.isMachine { spec.kit = jazzFamily ? .jazzKit : .acoustic }
+        if jazzFamily, spelled == nil, spec.feel == .boomBap { spec.feel = .brokenBeat }
+        switch density {
+        case .sparse?: spec.density = min(spec.density, 0.3)
+        case .dense?: spec.density = max(spec.density, 0.75)
+        case .medium?, nil: break
+        }
+        // The energy leans the profile's way and keeps what the words said ("calm", "driving").
+        let lean: Double = min(0.8, max(0.25, energy))
+        if lean < 0.5 { spec.energy = min(spec.energy, lean) } else if lean > 0.5 { spec.energy = max(spec.energy, lean) }
+        return spec
     }
 }

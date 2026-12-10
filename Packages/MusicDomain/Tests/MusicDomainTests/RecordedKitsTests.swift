@@ -104,20 +104,32 @@ struct RecordedKitsTests {
         #expect(RecordedKits.backingWish(plan: "trumpet", words: "") == nil, "A melodic id is no kit")
     }
 
+    /// 65: the kit is the one of the groove the library wrote (`GrooveLibrary`): a kit of the feel's
+    /// family, another one on another take. Before, each style and genre always got the same kit
+    /// (house the house machine, rock the rock kit, jazz the brushes).
     @Test func theTrackBuildersWishFollowsTheDescriptionThenTheStyle() {
+        func wishes(_ base: TrackBrief, _ prompt: String) -> Set<String> {
+            Set((UInt32(1)...8).map { seed in
+                var take = base; take.seed = seed
+                switch RecordedKits.wish(for: take, prompt: prompt) {
+                case .kit(let id): return id
+                case .machine(let machine): return "m." + (machine?.rawValue ?? "")
+                }
+            })
+        }
         var brief = TrackBrief()
-        #expect(RecordedKits.wish(for: brief, prompt: "") == .machine(.house))
-        #expect(RecordedKits.wish(for: brief, prompt: "acoustic groove") == .kit("kit-cajon"))
-        #expect(RecordedKits.wish(for: brief, prompt: "rock anthem") == .kit("kit-rock"))
-        #expect(RecordedKits.wish(for: brief, prompt: "house with an 808") == .machine(.classic808))
+        #expect(wishes(brief, "") == ["m.punch909", "m.house", "m.techno"])
+        #expect(wishes(brief, "acoustic groove") == ["kit-cajon", "kit-hand-percussion"])
+        #expect(wishes(brief, "rock anthem") == ["kit-rock", "kit-studio"])
+        #expect(RecordedKits.wish(for: brief, prompt: "house with an 808") == .machine(.classic808), "A machine the words name")
         brief.style = .hipHop
-        #expect(RecordedKits.wish(for: brief, prompt: "") == .kit("kit-lofi"))
-        #expect(RecordedKits.wish(for: brief, prompt: "trap") == .machine(BeatPreset.presets(.trap).first?.kit))
+        #expect(wishes(brief, "").contains("kit-lofi") && wishes(brief, "").count >= 2)
+        #expect(wishes(brief, "trap").allSatisfy { $0.hasPrefix("m.") })
         brief.hipHopFeel = .westCoast
-        #expect(RecordedKits.wish(for: brief, prompt: "") == .machine(.coast))
+        #expect(wishes(brief, "").contains("m.coast"))
         brief.style = .jazz
-        #expect(RecordedKits.wish(for: brief, prompt: "") == .kit("kit-brushes"))
-        #expect(RecordedKits.wish(for: brief, prompt: "handpan with a cajon") == .kit("kit-cajon"))
+        #expect(wishes(brief, "") == ["kit-brushes", "kit-studio"])
+        #expect(RecordedKits.wish(for: brief, prompt: "handpan with a cajon") == .kit("kit-cajon"), "A kit the words name")
     }
 
     // MARK: Never over the musician's kit
@@ -229,8 +241,12 @@ struct RecordedKitsTests {
         #expect(acoustic.project.tracks[1].studioSound == "kit-cajon")
         let cajonPads = try Self.kitPads("kit-cajon")
         #expect(!Self.playedPads(acoustic.project).isEmpty && Self.playedPads(acoustic.project).isSubset(of: cajonPads))
+        // 65: the groove's kit (`GrooveLibrary`): a band kit of its family, varied between takes;
+        // before, always the beat's own studio kit.
         let plain = try ClaudeBacking.candidate(plan, brief: BackingBrief(form: .keep), project: project)
-        #expect(plain.project.tracks[1].studioSound == "kit-studio" && !Self.playedPads(plain.project).contains(4), "The beat's own kit")
+        let band = try #require(plain.project.tracks[1].studioSound)
+        #expect(["kit-studio", "kit-rock"].contains(band) && !Self.playedPads(plain.project).contains(4), "A band kit of the groove")
+        #expect(Self.playedPads(plain.project).isSubset(of: try Self.kitPads(band)))
         let electronic = try ClaudeBacking.candidate(plan, brief: BackingBrief(style: "808 pop", form: .keep), project: project)
         #expect(electronic.project.tracks[1].studioSound == "kit-studio", "Never the built-in kit in place of the beat's kit")
         let named = try ClaudeBacking.candidate(plan, brief: BackingBrief(style: "pop with brushes", form: .keep), project: project)
@@ -241,18 +257,22 @@ struct RecordedKitsTests {
         var hipHop = TrackBrief()
         hipHop.style = .hipHop
         hipHop.tempo = 88
+        // 65: the take whose groove plays the lo-fi kit (other takes play a synthesized hip-hop machine).
+        hipHop.seed = try #require((UInt32(1)...16).first { seed in var take = hipHop; take.seed = seed; return RecordedKits.wish(for: take, prompt: "lo-fi hip-hop beat") == .kit("kit-lofi") })
         let lofi = try PreparedTrackDraft.make(brief: hipHop, name: "Lo-fi", factoryDirectory: nil, sourcePrompt: "lo-fi hip-hop beat")
         #expect(try Self.drumTrack(lofi.project).studioSound == "kit-lofi" && lofi.assets.isEmpty)
         let lofiPads = try Self.kitPads("kit-lofi")
         #expect(!Self.playedPads(lofi.project).isEmpty && Self.playedPads(lofi.project).isSubset(of: lofiPads))
         let acoustic = try PreparedTrackDraft.make(brief: TrackBrief(), name: "Acoustic", factoryDirectory: nil, sourcePrompt: "acoustic groove")
-        #expect(try Self.drumTrack(acoustic.project).studioSound == "kit-cajon")
-        #expect(Self.playedPads(acoustic.project).isSubset(of: try Self.kitPads("kit-cajon")))
-        // House: its synthesized machine, whose pads the draft carries for the preview and the save.
+        let hand = try #require(Self.drumTrack(acoustic.project).studioSound)
+        #expect(["kit-cajon", "kit-hand-percussion"].contains(hand))
+        #expect(Self.playedPads(acoustic.project).isSubset(of: try Self.kitPads(hand)))
+        // House: a synthesized machine, whose pads the draft carries for the preview and the save.
         let house = try PreparedTrackDraft.make(brief: TrackBrief(), name: "House", factoryDirectory: nil)
         let housePads = try Self.drumTrack(house.project).padSamples ?? [:]
         #expect(try Self.drumTrack(house.project).studioSound == nil && housePads.count == 16)
-        #expect(Set(housePads.values.map(\.name)) == (try Self.machineNames(.house)))
+        guard case .machine(let machine?) = RecordedKits.wish(for: TrackBrief(), prompt: "") else { Issue.record("House plays a machine"); return }
+        #expect(Set(housePads.values.map(\.name)) == (try Self.machineNames(machine)))
         #expect(Set(housePads.values.map(\.relativePath)) == Set(house.assets.keys))
         let named = try PreparedTrackDraft.make(brief: TrackBrief(), name: "808", factoryDirectory: nil, sourcePrompt: "house with an 808")
         let namedPads = try Self.drumTrack(named.project).padSamples ?? [:]
@@ -331,7 +351,8 @@ struct RecordedKitsTests {
         #expect(Set(WholeSongRules.drumSounds(trap).map(\.asset)) == pads, "staged with the song")
         let pop = try #require(try WholeSongPipeline.run(WholeSongTests.brief(.pop), mode: .fixture).draft)
         let band = try Self.drumTrack(pop.project)
-        #expect(band.studioSound == "kit-studio" && band.padSamples == nil && WholeSongRules.drumSounds(pop).isEmpty)
+        // 65: a band kit of the pop groove's family (`GrooveLibrary`); before, always the studio kit.
+        #expect(["kit-studio", "kit-rock"].contains(band.studioSound ?? "") && band.padSamples == nil && WholeSongRules.drumSounds(pop).isEmpty)
     }
 
     @Test func whatASongAddsAsItPlaysSoundsOnTheKit() throws {

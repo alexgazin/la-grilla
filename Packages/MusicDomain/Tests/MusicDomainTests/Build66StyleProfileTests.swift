@@ -280,9 +280,12 @@ struct Build66StyleProfileTests {
         #expect(project.tracks[1].studioSound == "kit-brushes")
         #expect(project.masterFX?.space == .hall)
         #expect(project.sections.allSatisfy { $0.backing?.texture == .handpan }, "The handpan picks its ostinato")
-        // Straight drums: no swung ride, every cymbal on an eighth.
-        let drums = project.patterns.flatMap(\.drums)
-        #expect(!drums.isEmpty && drums.filter { [2, 3, 10].contains($0.pad) }.allSatisfy { $0.tick % (ppq / 2) == 0 }, "Straight eighths")
+        // The drums are a groove of the library, straight or broken on brushes: no swung ride, no boom bap.
+        #expect(!project.patterns.flatMap(\.drums).isEmpty)
+        for section in project.sections {
+            let feel = try #require(GrooveLibrary.feel(at: section.start, in: project))
+            #expect([.brokenBeat, .straight8].contains(feel), "\(section.name): \(feel)")
+        }
         // The bowed cello holds long notes.
         let bassNotes = project.tracks[bass].clips.compactMap { clip in project.patterns.first { $0.id == clip.patternID } }.flatMap { $0.notes ?? [] }
         #expect(!bassNotes.isEmpty && bassNotes.allSatisfy { $0.duration >= 2 * ppq - 100 }, "\(bassNotes.map(\.duration))")
@@ -301,6 +304,47 @@ struct Build66StyleProfileTests {
         let project = try PreparedTrackDraft.arrangedProject(brief: brief, name: "T", sourcePrompt: Self.andrey)
         let chords = project.patterns.flatMap(\.chords).sorted { $0.tick < $1.tick }
         #expect(chords.count >= 2)
+    }
+
+    // MARK: The groove library (`GrooveSpec`)
+
+    @Test func theProfileShapesTheGrooveLibrary() throws {
+        // English jazz, which the library alone swings, plays straight or broken on a soft kit.
+        let english = "английский джаз"
+        let swung = GrooveSpec.reading(english, base: GrooveSpec.defaults(for: .jazz))
+        #expect(swung.feel == .swing, "Without the profile: \(swung.feel)")
+        let shaped = MusicStyleProfile.read(english).groove(swung, words: english)
+        #expect(shaped.feel == .brokenBeat && [.jazzKit, .brushes].contains(shaped.kitFamily), "\(shaped)")
+        // Andrey: brushes, sparse and calm; the seed, role and groove to avoid stay.
+        var base = GrooveSpec.reading(Self.andrey, base: GrooveSpec.defaults(for: .jazz))
+        base.seed = 7; base.role = .chorus
+        let spec = MusicStyleProfile.read(Self.andrey).groove(base, words: Self.andrey)
+        #expect([.brokenBeat, .straight8].contains(spec.feel) && spec.kitFamily == .brushes && spec.density <= 0.3 && spec.energy < 0.5, "\(spec)")
+        #expect(spec.seed == 7 && spec.role == .chorus)
+        // A feel the words spell wins; minimalism plays a minimal beat on hand percussion; neo-soul never a jazz ride.
+        #expect(MusicStyleProfile.read("British jazz, broken beat").groove(GrooveSpec(), words: "British jazz, broken beat").feel == .brokenBeat)
+        let minimal = MusicStyleProfile.read("минимализм в духе Райха").groove(GrooveSpec(feel: .straight16), words: "минимализм в духе Райха")
+        #expect(minimal.feel == .sparse && minimal.kitFamily == .percussion, "\(minimal)")
+        #expect(MusicStyleProfile.read("neo-soul").groove(GrooveSpec.defaults(for: .rnb), words: "neo-soul").feel != .swing)
+        #expect(MusicStyleProfile.read("electronic jazz").groove(GrooveSpec.defaults(for: .jazz), words: "electronic jazz").kitFamily.isMachine)
+    }
+
+    @Test func theBackingAndTheBuilderPlayTheProfilesGroove() throws {
+        let (_, result) = try Self.compose(Self.andrey)
+        let song = result.project
+        #expect(song.patterns.compactMap(\.template).allSatisfy { $0.hasPrefix("groove:") }, "\(song.patterns.compactMap(\.template))")
+        #expect(song.tracks[1].studioSound == "kit-brushes")
+        #expect(result.changes.allSatisfy { ["", "Broken beat", "Straight eighths"].contains($0.rhythm) }, "\(result.changes.map(\.rhythm))")
+        // English jazz through the track builder: no swing, whatever the builder's jazz style plays.
+        let input = TrackBriefTask.Input(text: "английский джаз", language: "ru")
+        let brief = try TrackBriefTask.result(try #require(TrackBriefTask.offlinePlan(input)), input: input).output
+        #expect(brief.styleProfile?.subFamily == .londonJazz)
+        #expect(GrooveSpec.trackBuilder(brief, prompt: "английский джаз").feel != .swing)
+        let project = try PreparedTrackDraft.arrangedProject(brief: brief, name: "T", sourcePrompt: "английский джаз")
+        #expect(project.sections.allSatisfy { GrooveLibrary.feel(at: $0.start, in: project) != .swing })
+        // The feel's name reads from the WholeSong table (Localizable.strings is frozen).
+        #expect(GrooveSpec.Feel.allCases.allSatisfy { !$0.localizedTitle.isEmpty })
+        #expect(GrooveLibrary.localizedBeat("Broken beat") == GrooveSpec.Feel.brokenBeat.localizedTitle)
     }
 
     @Test func wholeSongRulesPlanPlaysTheProfile() {

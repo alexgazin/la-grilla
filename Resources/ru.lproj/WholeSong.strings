@@ -186,3 +186,18 @@
 
 /* 66 · A style profile: the track builder's groove was replaced */
 "The builder's groove was changed to fit the style." = "Грув конструктора заменён под стиль.";
+
+/* 65 · Groove library: the feel of a generated part's beat (`GrooveSpec.Feel.localizedTitle`). Swing, Four on the floor
+   and Boom bap repeat their frozen Localizable.strings entries so that every feel reads from this table. */
+"Straight eighths" = "Ровные восьмые";
+"Straight sixteenths" = "Ровные шестнадцатые";
+"Shuffle" = "Шаффл";
+"Broken beat" = "Ломаный бит";
+"Half-time" = "Халф-тайм";
+"Afro groove" = "Афро-грув";
+"Latin groove" = "Латиноамериканский грув";
+"Brush ballad" = "Баллада щётками";
+"Minimal beat" = "Минималистичный бит";
+"Swing" = "Свинг";
+"Four on the floor" = "Прямая бочка";
+"Boom bap" = "Бум-бэп";

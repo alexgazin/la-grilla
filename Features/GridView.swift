@@ -893,8 +893,9 @@ struct GridView: View {
     /// 57 · The beat template each drum clip came from, written at its start.
     private var templateLabels:some View {
         ForEach(session.displayProject.tracks[1].clips){clip in
-            if let id=session.displayProject.patterns.first(where:{$0.id==clip.patternID})?.template,let preset=BeatPreset.preset(id) {
-                laneLabel(NSLocalizedString(preset.title,comment:"Beat"),color:Color.drums,at:clip.start,width:clip.length)
+            // 65: a groove of the library shows its feel ("Broken beat").
+            if let id=session.displayProject.patterns.first(where:{$0.id==clip.patternID})?.template,let title=BeatPreset.preset(id).map({NSLocalizedString($0.title,comment:"Beat")}) ?? GrooveLibrary.localizedTitle(template:id) {
+                laneLabel(title,color:Color.drums,at:clip.start,width:clip.length)
             }
         }
     }

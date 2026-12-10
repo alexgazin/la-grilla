@@ -7,9 +7,12 @@ struct ArrangementScorePreview: View {
     let playingPart: Int?
     let canPreview: Bool
     let play: (Int) -> Void
+    /// 65: the description Listen passes; its words choose the groove (`GrooveSpec.trackBuilder`).
+    var prompt = ""
 
     @State private var chart: ArrangementOverview?
     @State private var renderedBrief: TrackBrief?
+    @State private var renderedPrompt = ""
     @State private var error: String?
     @State private var showSections = false
     @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = 25
@@ -104,7 +107,7 @@ struct ArrangementScorePreview: View {
         }
         .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 12)
         .background(Color.panel)
-        .task(id: brief) { await render(brief) }
+        .task(id: Source(brief: brief, prompt: prompt)) { await render(brief) }
     }
 
     private func sectionHint(_ section: ArrangementOverview.SectionSummary,
@@ -115,9 +118,12 @@ struct ArrangementScorePreview: View {
         return Text("Bars \(section.startBar + 1)–\(section.startBar + section.bars). \(instruments)")
     }
 
+    private struct Source: Equatable { let brief: TrackBrief; let prompt: String }
+
     private func render(_ value: TrackBrief) async {
-        if renderedBrief == value { return }
-        let build = Task.detached(priority: .userInitiated) { try ArrangementOverview.make(brief: value) }
+        let words = prompt
+        if renderedBrief == value && renderedPrompt == words { return }
+        let build = Task.detached(priority: .userInitiated) { try ArrangementOverview.make(brief: value, prompt: words) }
         do {
             let result = try await withTaskCancellationHandler {
                 try await build.value
@@ -125,7 +131,7 @@ struct ArrangementScorePreview: View {
                 build.cancel()
             }
             try Task.checkCancellation()
-            chart=result; renderedBrief=value; error=nil
+            chart=result; renderedBrief=value; renderedPrompt=words; error=nil
         } catch {
             guard !Task.isCancelled else { return }
             chart=nil; renderedBrief=nil; self.error=error.localizedDescription

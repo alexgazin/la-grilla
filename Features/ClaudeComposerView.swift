@@ -233,7 +233,7 @@ struct ClaudeComposerView: View {
     /// "Lo-fi · Root, held · Strum · Loose, lazy strum": the beat, bass, texture and (58) the feel.
     private func partLine(_ change: ClaudeBacking.Change) -> String {
         let feel = change.feel != FeelLevel.none || change.strumHand != nil ? change.localizedFeel : nil
-        return [change.rhythm.isEmpty ? nil : NSLocalizedString(change.rhythm, comment: "Beat"), NSLocalizedString(change.bass.title, comment: "Bass style"),
+        return [change.rhythm.isEmpty ? nil : GrooveLibrary.localizedBeat(change.rhythm), NSLocalizedString(change.bass.title, comment: "Bass style"),
                 NSLocalizedString(change.texture.title, comment: "Texture"), feel].compactMap { $0 }.joined(separator: " · ")
     }
 

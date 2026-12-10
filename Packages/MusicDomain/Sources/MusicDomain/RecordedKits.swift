@@ -149,7 +149,13 @@ public enum RecordedKits {
     /// styles cannot play ("rock", "handpan", "reggaeton"), else the brief's style and feel.
     public static func wish(for brief: TrackBrief, prompt: String) -> Wish {
         if let wish = soundWish(in: prompt) { return wish }
-        // 66: the style profile's kit (London jazz: an acoustic kit, brushes when minimal; electronic: a machine).
+        // 65: the kit of the groove the library wrote (`GrooveArrangement`), varied between takes;
+        // 66: the style profile shapes that groove (`GrooveSpec.trackBuilder`).
+        if GrooveLibrary.enabled, brief.drums != false, (brief.songForm?.arrangement ?? .groove) == .groove {
+            return GrooveLibrary.wish(for: GrooveSpec.trackBuilder(brief, prompt: prompt))
+        }
+        // 66: the style profile's kit where no groove of the library plays (London jazz: an acoustic
+        // kit, brushes when minimal; electronic: a machine).
         if let profile = brief.styleProfile {
             if let id = profile.kitID { return .kit(id) }
             if profile.kit == .electronic { return .machine(nil) }
@@ -217,7 +223,10 @@ public enum RecordedKits {
         guard let index = project.tracks.firstIndex(where: { $0.role == .drums }), takesKit(project.tracks[index]), hasDrums(project) else { return [] }
         var counts: [FactoryDrumKit: Int] = [:]
         for clip in project.tracks[index].clips where clip.muted != true {
-            guard let template = project.patterns.first(where: { $0.id == clip.patternID })?.template, let preset = BeatPreset.preset(template) else { continue }
+            guard let template = project.patterns.first(where: { $0.id == clip.patternID })?.template else { continue }
+            // 65: a groove of the library names its machine (`GrooveLibrary.machine(template:)`).
+            if let machine = GrooveLibrary.machine(template: template) { counts[machine, default: 0] += clip.length; continue }
+            guard let preset = BeatPreset.preset(template) else { continue }
             counts[preset.kit, default: 0] += clip.length
         }
         let written = counts.max { $0.value == $1.value ? $0.key.rawValue > $1.key.rawValue : $0.value < $1.value }?.key

@@ -69,7 +69,9 @@ public enum TransitionRender {
             let crash = RecordedKits.padMap(for: project.tracks[drums])[9]
             if transition.crash == true, index + 1 < project.sections.count, !project.tracks[drums].isPadMuted(9),
                !result.contains(where: { $0.track == drums && ($0.pad == 9 || $0.pad == crash) && $0.tick == end }) {
-                result.append(CompiledNote(tick: end, duration: 120, pitch: Compiler.drumMap[crash], velocity: 108, track: drums, pad: crash, instrument: 1))
+                // 65: a lighter crash after a groove played softly (swing, a brush ballad, a minimal beat).
+                let soft = GrooveLibrary.feel(at: section.start, in: project)?.isSoft == true
+                result.append(CompiledNote(tick: end, duration: 120, pitch: Compiler.drumMap[crash], velocity: soft ? 92 : 108, track: drums, pad: crash, instrument: 1))
             }
         }
         return result
@@ -85,6 +87,12 @@ public enum TransitionRender {
         func hit(_ tick: Int, _ pad: Int, _ velocity: Int) {
             guard !project.tracks[track].isPadMuted(pad) else { return }
             hits.append(CompiledNote(tick: tick, duration: 120, pitch: Compiler.drumMap[kitPad[pad]], velocity: min(127, max(1, velocity)), track: track, pad: kitPad[pad], instrument: 1))
+        }
+        // 65: after a groove of the library, the fill plays in its feel (`GrooveLibrary.fill`):
+        // triplets on a swing, a 3-3-2 tom ostinato on a broken beat, hat rolls on half-time.
+        if let feel = GrooveLibrary.feel(at: start, in: project), let shaped = GrooveLibrary.fill(fill, feel: feel, start: start, end: end) {
+            for note in shaped { hit(note.tick, note.pad, note.velocity) }
+            return hits
         }
         switch fill {
         case .snare:
