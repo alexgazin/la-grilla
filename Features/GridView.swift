@@ -155,6 +155,10 @@ struct GridView: View {
     }
     private var musicHeight:CGFloat{harmonyHeight+drumHeight+(showsRootBassLane ? bassHeight : 0)+CGFloat(session.displayProject.tracks.filter{$0.role == .melody}.count+(session.displayProject.audioTracks?.count ?? 0))*melodyHeight}
     private var editingLocked:Bool{session.performance.contextActive || session.recording || session.armed || pinchReference != nil}
+    /// 65 · A sheet lies over the bars (the chord editor is one on the iPhone; the iPad's inspector column leaves
+    /// them in view): the playhead is drawn at the read rate and the follow waits, so a part playing behind a
+    /// sheet does not redraw and scroll the Grid every display frame.
+    private var gridCovered:Bool{session.sheet != nil || clipSelection != nil || showClipList || (selection != nil && !tablet.inspectorIsColumn)}
     private var hasMusicalEvents:Bool {
         session.displayProject.patterns.contains{!$0.chords.isEmpty || !$0.drums.isEmpty || !($0.notes ?? []).isEmpty}
     }
@@ -188,8 +192,9 @@ struct GridView: View {
                             ScrollView(.horizontal,showsIndicators:true){ZStack(alignment:.topLeading){
                                 timeline
                                 // 65: drawn every display frame between audio reads; each frame moves the follow-scroll.
+                                // Under a sheet, at the read rate and without the follow.
                                 GridPlayhead(audio:session.audio,barWidth:barWidth,height:musicHeight,top:clipMode ? 0:formBandHeight,
-                                             end:Double(session.loopRange.upperBound)){tick,time in followFrame(tick:tick,time:time)}
+                                             end:Double(session.loopRange.upperBound),covered:gridCovered){tick,time in followFrame(tick:tick,time:time)}
                             }.frame(width:CGFloat(timelineBars)*barWidth)}
                                 .scrollPosition($timelinePosition)
                                 .onScrollGeometryChange(for:TimelineGeometry.self){geometry in
@@ -221,7 +226,7 @@ struct GridView: View {
                 .safeAreaBar(edge:.bottom,spacing:0){bottomPanels}
             .onAppear{configureViewport(geometry.size)}.onChange(of:geometry.size){_,size in cancelTimelineGesture();configureViewport(size)}.onChange(of:session.project.id){_,_ in
                 cancelTimelineGesture();zoomed=false;detailBarWidth=nil;timelinePosition.scrollTo(edge:.leading);configureViewport(geometry.size)
-            }.onChange(of:session.audio.playing){_,playing in if playing{follow.motion.resume()}}.onChange(of:session.displayProject.length){_,_ in cancelTimelineGesture();configureViewport(geometry.size)}.onChange(of:clipMode){_,mode in cancelTimelineGesture();if !mode{selecting=false;picked=[]};if detailBarWidth != nil{configureViewport(geometry.size)}}
+            }.onChange(of:session.audio.playing){_,playing in if playing{follow.motion.resume()}}.onChange(of:gridCovered){_,covered in if !covered{follow.motion.reacquire()}}.onChange(of:session.displayProject.length){_,_ in cancelTimelineGesture();configureViewport(geometry.size)}.onChange(of:clipMode){_,mode in cancelTimelineGesture();if !mode{selecting=false;picked=[]};if detailBarWidth != nil{configureViewport(geometry.size)}}
             .onChange(of:session.project.revision){_,_ in let existing=Set(session.project.tracks.flatMap(\.clips).map(\.id));picked.formIntersection(existing);if let selected=barSelection,selected.upperBound>=session.project.length/barTicks{barSelection=nil}}
         }.onChange(of:session.pendingTourChord){_,pending in if pending{openTourChord()}}
         .onAppear{if session.pendingTourChord{openTourChord()}}
@@ -361,7 +366,7 @@ struct GridView: View {
             let tick=session.audio.playing ? session.audio.tick:Double(session.section.start)
             let maximum=max(0,CGFloat(timelineBars)*detail-available)
             let offset=min(maximum,max(0,CGFloat(tick)/CGFloat(barTicks)*detail-available*CGFloat(PlayheadFollow.restingAnchor)))
-            withAnimation(reduceMotion ? nil:Luz.Motion.snap){barWidth=detail}
+            setBarWidthAtOnce(detail)
             follow.motion.resume()
             scrollTimeline(to:offset,barWidth:detail)
         }else{
@@ -375,11 +380,13 @@ struct GridView: View {
     /// Reduce Motion). A scroll or a pinch by hand holds them until playback starts again or "Zoom back in";
     /// they also wait while a finger is on them, a drag is running or a zoom settles.
     private func followFrame(tick:Double,time:Double){
-        guard session.audio.playing,!follow.touching,pinchReference==nil,pendingZoom==nil,resizeDraft==nil,targetTrack==nil,
+        guard session.audio.playing,!gridCovered,!follow.touching,pinchReference==nil,pendingZoom==nil,resizeDraft==nil,targetTrack==nil,
               timelineGeometry.viewportWidth>0 else{return}
         let x=tick/Double(barTicks)*Double(barWidth)
+        // A loop already in view never scrolls the bars (and comes round without a jump back).
+        let end=Double(session.loopRange.upperBound)/Double(barTicks)*Double(barWidth)
         guard let next=follow.motion.step(playheadX:x,offset:Double(timelineGeometry.offset),viewportWidth:Double(timelineGeometry.viewportWidth),
-                                          contentWidth:Double(timelineGeometry.contentWidth),time:time,pages:reduceMotion)else{return}
+                                          contentWidth:Double(timelineGeometry.contentWidth),time:time,pages:reduceMotion,end:end)else{return}
         var transaction=Transaction();transaction.animation=nil
         withTransaction(transaction){timelinePosition.scrollTo(x:CGFloat(next))}
     }
@@ -1105,16 +1112,24 @@ struct GridView: View {
         let available=Double(timelineGeometry.viewportWidth)
         let width=requested ?? CGFloat(TimelineZoom.clampedWidth(available/Double(bars),viewportWidth:available,barCount:timelineBars))
         follow.motion.hold()
-        withAnimation(reduceMotion ? nil:Luz.Motion.snap){barWidth=width}
+        setBarWidthAtOnce(width)
         scrollTimeline(to:min(max(0,CGFloat(timelineBars)*width-CGFloat(available)),CGFloat(part.start)/CGFloat(barTicks)*width),barWidth:width)
     }
-    /// 65 · Scrolls to `x` at the bar width just set. From the map the content is still the view's width when
-    /// the scroll lands (it would stop at 0), so `observeTimeline` scrolls again once it has grown, as after a pinch.
+    /// 65 · A zoom that scrolls to a place: the width changes at once (an animated width would lay the bars
+    /// out narrower frame by frame, and the scroll waits for the last frame), then `scrollTimeline` scrolls.
+    private func setBarWidthAtOnce(_ width:CGFloat){
+        var transaction=Transaction();transaction.animation=nil
+        withTransaction(transaction){barWidth=width}
+    }
+    /// 65 · Scrolls to `x` at the bar width just set. From the map the content is still the view's width: a
+    /// scroll now would stop at 0, and asking again for the same point later does nothing (build-65 CI, the
+    /// Bridge stayed at bar 1). So the first request waits in `observeTimeline` until the wider bars are laid
+    /// out, as after a pinch.
     private func scrollTimeline(to x:CGFloat,barWidth width:CGFloat){
-        if abs(timelineGeometry.contentWidth-CGFloat(timelineBars)*width)>=1 || abs(timelineGeometry.offset-x)>0.5 {
-            pendingZoom=TimelineZoom.Position(barWidth:Double(width),offset:Double(x))
-        }
-        DispatchQueue.main.async{timelinePosition.scrollTo(x:x)}
+        let laidOut=abs(timelineGeometry.contentWidth-CGFloat(timelineBars)*width)<1
+        if laidOut,abs(timelineGeometry.offset-x)<=0.5{pendingZoom=nil;return}
+        pendingZoom=TimelineZoom.Position(barWidth:Double(width),offset:Double(x))
+        if laidOut{timelinePosition.scrollTo(x:x)}
     }
     /// 56 · Tap a bar number to pick it; tap another to extend; tap inside the pick to clear.
     private func tapBar(_ bar:Int){

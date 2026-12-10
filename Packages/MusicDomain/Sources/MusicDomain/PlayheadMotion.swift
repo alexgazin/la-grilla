@@ -102,10 +102,15 @@ public struct PlayheadFollow: Sendable {
     /// Playback starts (or the bars come back to the playhead): the follow takes over again.
     public mutating func resume() { held = false; catching = true; anchor = Self.restingAnchor; lastTime = nil }
 
+    /// The follow paused without the musician (a sheet lay over the bars): it takes the playhead where it is
+    /// now, as at Play, but a hold by hand stays.
+    public mutating func reacquire() { catching = true; lastTime = nil }
+
     /// One frame: the offset to scroll the bars to, or nil to leave them. `x` is the playhead in content
-    /// points, `offset` the bars' current scroll, `time` the frame time in seconds.
+    /// points, `offset` the bars' current scroll, `time` the frame time in seconds, `end` where playback
+    /// wraps or stops (content points).
     public mutating func step(playheadX x: Double, offset: Double, viewportWidth width: Double, contentWidth: Double,
-                              time: Double, pages: Bool = false) -> Double? {
+                              time: Double, pages: Bool = false, end: Double = .infinity) -> Double? {
         let maximumOffset = max(0, contentWidth - width)
         let elapsed = lastTime.map { min(0.25, max(0, time - $0)) } ?? 0
         lastTime = time
@@ -119,6 +124,10 @@ public struct PlayheadFollow: Sendable {
             // Taken where it is: the glide back to the third starts from here, never with a jump.
             if visible { anchor = max(Self.restingAnchor, screen / width); caught = true }
         }
+        // All that is left to play before the loop wraps or the song ends is in view: the bars stay. A loop
+        // that fits the screen never scrolls it (and comes round without a jump back). The playhead may reach
+        // `end` itself, a hair past the right edge.
+        if screen >= 0, x <= end, end <= offset + width + 0.5 { return nil }
         let target: Double
         if pages {
             guard !visible || screen >= Self.edge * width else { return nil }

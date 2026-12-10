@@ -178,22 +178,56 @@ final class Build65GridUITests: XCTestCase {
 
     // MARK: Playhead
 
+    /// One moment of the Grid while it plays, from one snapshot of the hierarchy: the visible timeline, where
+    /// bar 1 starts and how wide a bar is (from any two neighbouring bar numbers), and the transport's tick.
+    /// Separate queries take seconds each on CI while the playhead moves half a bar a second, so the frames
+    /// and the tick would come from different moments (build-65 CI: the follow worked, the check raced it).
+    private struct PlayingGrid {
+        let timeline: CGRect, barOrigin: CGFloat, barWidth: CGFloat, tick: Double
+        /// The playhead on screen.
+        func playheadX(bar: Double) -> CGFloat { barOrigin + CGFloat(tick / bar) * barWidth }
+    }
+
+    @MainActor private func playingGrid(_ app: XCUIApplication) -> PlayingGrid? {
+        guard let root = try? app.snapshot() else { return nil }
+        var pending: [any XCUIElementSnapshot] = [root]
+        var timeline: CGRect?, transport: String?, bars: [Int: CGFloat] = [:]
+        while let node = pending.popLast() {
+            if node.identifier == "grid.timeline", node.elementType == .scrollView { timeline = node.frame }
+            else if node.identifier == "perform.transport", node.elementType == .button { transport = node.value as? String }
+            else if node.identifier.hasPrefix("grid.bar."), node.elementType == .staticText, let index = Int(node.identifier.dropFirst(9)) { bars[index] = node.frame.minX }
+            pending.append(contentsOf: node.children)
+        }
+        guard let timeline, let report = transport?.components(separatedBy: "\n").first,
+              let tick = field("actualTick", in: report).flatMap({ Double($0) }),
+              let index = bars.keys.sorted().first(where: { bars[$0 + 1] != nil }), let start = bars[index], let next = bars[index + 1], next > start
+        else { return nil }
+        let width = next - start
+        return PlayingGrid(timeline: timeline, barOrigin: start - CGFloat(index) * width, barWidth: width, tick: tick)
+    }
+
     /// The bars follow the playhead while the song plays, and a scroll by hand keeps them where it put them.
     @MainActor func testTheBarsFollowThePlayheadUntilAHandScrollsThem() {
         let app = launch()
         wholeSong(app)
         let timeline = app.scrollViews["grid.timeline"]
-        let first = app.staticTexts["grid.bar.0"], second = app.staticTexts["grid.bar.1"]
-        XCTAssertTrue(first.waitForExistence(timeout: 5) && second.exists)
-        let width = second.frame.minX - first.frame.minX
-        XCTAssertGreaterThan(width, 0)
+        let first = app.staticTexts["grid.bar.0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5) && app.staticTexts["grid.bar.1"].exists)
         app.buttons["Play"].firstMatch.tap()
-        XCTAssertTrue(eventually(40) { self.tick(app) > 6.2 * self.bar }, "Playing on: \(current(app))")
-        let now = Int(tick(app) / bar)
-        XCTAssertTrue((max(0, now - 1)...(now + 1)).contains { self.inView(app.staticTexts["grid.bar.\($0)"], timeline) },
-                      "The playing bar \(now + 1) is in view")
-        // Where bar 7 would be past the right edge without the follow, the bars have moved on from bar 1.
-        if CGFloat(now + 1) * width > timeline.frame.width { XCTAssertFalse(inView(first, timeline), "The bars moved on from bar 1") }
+        // Past bar 7 (beyond the 4 bars on screen without the follow), and again four bars on.
+        for target in [6.2, 10.2] {
+            var seen: PlayingGrid?
+            XCTAssertTrue(eventually(40) {
+                seen = self.playingGrid(app)
+                return (seen?.tick ?? 0) > target * self.bar
+            }, "Playing on past bar \(Int(target) + 1): \(current(app))")
+            guard let grid = seen else { return XCTFail("The Grid could not be observed") }
+            let x = grid.playheadX(bar: bar)
+            XCTAssertTrue(x >= grid.timeline.minX - 1 && x <= grid.timeline.maxX + 1,
+                          "The playhead at bar \(String(format: "%.2f", grid.tick / bar + 1)) is in view: x \(x) in \(grid.timeline)")
+            // Without the follow the playhead would be past the right edge; the bars have moved on from bar 1.
+            XCTAssertLessThan(grid.barOrigin + grid.barWidth / 2, grid.timeline.minX, "The bars moved on from bar 1: \(grid)")
+        }
         shoot("65-follow")
 
         // A hand drags the bars back to the start: the follow leaves them there while the song plays on.

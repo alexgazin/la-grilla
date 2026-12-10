@@ -168,6 +168,9 @@ struct PlayheadInterpolatorTests {
         #expect(EcoMode.playheadFrameInterval(lowPower: true) == 1.0 / 30)
         #expect(abs(EcoMode.playheadLead(lowPower: false) - 0.1) < 1e-9)
         #expect(abs(EcoMode.playheadLead(lowPower: true) - 0.2) < 1e-9)
+        // Under a sheet: at the read rate, as before 65.
+        #expect(EcoMode.playheadFrameInterval(lowPower: false, covered: true) == 1.0 / 30)
+        #expect(EcoMode.playheadFrameInterval(lowPower: true, covered: true) == 1.0 / 15)
     }
 }
 
@@ -250,6 +253,75 @@ struct PlayheadFollowTests {
         follow.hold()
         follow.resume()
         #expect(!follow.held && follow.anchor == PlayheadFollow.restingAnchor)
+    }
+
+    /// Build-65 CI (the pinch test in clip mode): a 4-bar loop on screen in an 8-bar timeline scrolled away
+    /// under the musician's hand, and jumped back at every wrap.
+    @Test func aLoopInViewNeverScrollsTheBarsAndComesRoundWithoutAJump() throws {
+        let clips = 8.0 * 80, loopEnd = 4.0 * 80
+        var follow = PlayheadFollow()
+        var time = 0.0
+        for _ in 0..<2 {
+            // Up to the loop's end itself (the drawn playhead stops there until the wrap is read).
+            for frame in 0...800 {
+                let stepped = follow.step(playheadX: min(loopEnd, Double(frame) * 0.4), offset: 0, viewportWidth: width, contentWidth: clips,
+                                          time: time, end: loopEnd)
+                #expect(stepped == nil)
+                time += 1.0 / 120
+            }
+        }
+        // Without the loop's end, the same playhead past the third scrolls the bars.
+        var free = PlayheadFollow()
+        _ = free.step(playheadX: 0, offset: 0, viewportWidth: width, contentWidth: clips, time: 0)
+        let scrolled = free.step(playheadX: 200, offset: 0, viewportWidth: width, contentWidth: clips, time: 0.01)
+        #expect(scrolled != nil)
+    }
+
+    @Test func aPartLoopFurtherOnIsBroughtIntoViewThenStays() throws {
+        let start = 8.0 * 80, loopEnd = 12.0 * 80
+        var follow = PlayheadFollow()
+        // Bars 9–12 loop while bars 1–4 are on screen: straight to the playhead.
+        let toStep = follow.step(playheadX: start, offset: 0, viewportWidth: width, contentWidth: content, time: 0, end: loopEnd)
+        var offset = try #require(toStep)
+        #expect(abs(offset - (start - width / 3)) < 1e-9)
+        // It follows until the loop's last bar is in view; then the bars stay.
+        var x = start, time = 0.0
+        while x < loopEnd {
+            x = min(loopEnd, x + 0.4); time += 1.0 / 120
+            let stepped = follow.step(playheadX: x, offset: offset, viewportWidth: width, contentWidth: content, time: time, end: loopEnd)
+            if let next = stepped { offset = next }
+        }
+        #expect(offset + width >= loopEnd - 0.5 && offset + width <= loopEnd + 1)
+        // Round again: bar 9 is in view and nothing moves.
+        let wrapped = follow.step(playheadX: start, offset: offset, viewportWidth: width, contentWidth: content, time: time + 1.0 / 120, end: loopEnd)
+        #expect(wrapped == nil)
+    }
+
+    @Test func afterASheetTheFollowTakesThePlayheadWhereItIsAndAHoldStays() throws {
+        var follow = PlayheadFollow()
+        let offset = 200 - width / 3
+        _ = follow.step(playheadX: 200, offset: offset, viewportWidth: width, contentWidth: content, time: 0)
+        // A sheet lay over the bars (the follow waited) and the playhead walked on to 70 % of the view:
+        // taken where it is, nothing moves this frame…
+        follow.reacquire()
+        let taken = follow.step(playheadX: offset + 0.7 * width, offset: offset, viewportWidth: width, contentWidth: content, time: 5)
+        #expect(taken == nil)
+        #expect(abs(follow.anchor - 0.7) < 1e-9)
+        // …and the next frame glides on.
+        let glideStep = follow.step(playheadX: offset + 0.7 * width + 0.4, offset: offset, viewportWidth: width, contentWidth: content, time: 5 + 1.0 / 120)
+        let glide = try #require(glideStep)
+        #expect(glide > offset && glide - offset < 3, "a glide, not a jump")
+        // Played out of view meanwhile: straight to it.
+        follow.reacquire()
+        let farStep = follow.step(playheadX: 2000, offset: offset, viewportWidth: width, contentWidth: content, time: 9)
+        let far = try #require(farStep)
+        #expect(abs(far - (2000 - width / 3)) < 1e-9)
+        // A hold by hand outlasts a sheet.
+        follow.hold()
+        follow.reacquire()
+        #expect(follow.held)
+        let held = follow.step(playheadX: 2400, offset: far, viewportWidth: width, contentWidth: content, time: 10)
+        #expect(held == nil)
     }
 }
 
