@@ -32,7 +32,9 @@ public enum SongPlanTask: ClaudeTask {
     bars (an intro or outro may have 2).
     - role: from PART ROLES. Repeats of a chorus have the same name and chords; verses share their chords.
     - sings: true for the verses, prechoruses, choruses and bridges the voice sings; false for intros, outros and solos.
-    - chords: the beats of a part add up to bars × 4, or a shorter loop that repeats evenly. Stay mostly in the key.
+    - chords: the beats of a part add up to bars × 4, or a shorter loop that repeats evenly. The style's own \
+    progressions as in HARMONY, one for the verses, another for the choruses, a new one for a bridge. Stay mostly in \
+    the key.
     - rhythm: a ready beat id from RHYTHMS (one family for the song), or none.
     - players: from PLAYERS; choruses play harder than verses; vocalSpace gentle or strong in sung parts.
     - feel from FEEL; strumHand matters only with the strum texture (answer normal elsewhere).
@@ -279,7 +281,11 @@ public enum WholeSongPrompt {
         let variation = fixture ? 0 : max(0, brief.variation)
         // 65: a key the musician spells («подложка в до миноре», "in D minor") wins over the variation's.
         let spelled = SongFormBrief.spelledKey(brief.text)
-        let minor = spelled?.minor ?? brief.mood?.minor ?? minorGenres.contains(genre)
+        // 65: the style's harmony family (its words, else the genre); a family with a usual mode
+        // (flamenco and chanson minor, blues and folk major) decides when the words and mood don't.
+        let words = [brief.text, brief.genre?.title ?? "", brief.mood?.title ?? ""].joined(separator: " ")
+        let family = StyleHarmony.family(for: words) ?? StyleHarmony.family(for: genre)
+        let minor = spelled?.minor ?? brief.mood?.minor ?? family.usualMinor ?? minorGenres.contains(genre)
         let root = spelled?.root ?? (minor ? [9, 2, 4][variation % 3] : [0, 7, 5][variation % 3])
         var tempo = BeatPreset.presets(genre).first?.bpm ?? 100
         switch brief.mood { case .calm?, .sad?, .dreamy?: tempo -= 6; case .energetic?: tempo += 6; default: break }
@@ -295,9 +301,11 @@ public enum WholeSongPrompt {
         let layout: [(name: String, role: String, bars: Int)] = [
             ("Verse", "verse", 8), ("Chorus", "chorus", 8), ("Verse", "verse", 8), ("Chorus", "chorus", 8), ("Bridge", "bridge", 8), ("Chorus", "chorus", 8),
         ]
+        // 65: verse, chorus and bridge each get the style's own progression; another version moves on.
+        let harmony = StyleHarmony.song(family, project: keyed, seed: StyleHarmony.seed(words), variation: variation, verseBars: 8)
         let parts = layout.map { item -> WholeSongPlan.Part in
             let rule: RulesBackingComposer.Role = item.role == "chorus" ? .chorus : item.role == "bridge" ? .bridge : .verse
-            let chords = RulesBackingComposer.degrees(rule, minor: minor).map { BackingPlan.ChordStep(symbol: ClaudeBacking.symbol(ScaleChords.degree($0, in: keyed)), beats: 4) }
+            let chords = harmony.plan(StyleHarmony.kind(role: item.role), bars: item.bars)
             let beat = beatless ? nil : RulesBackingComposer.rhythm(for: genre, bpm: Double(tempo), variation: variation + (rule == .chorus ? 1 : 0))
             let partTexture = rule == .bridge && texture != .handpan ? ChordTexture.pad : texture
             let players: WholeSongPlan.Players = switch rule {

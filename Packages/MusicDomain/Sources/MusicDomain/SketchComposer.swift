@@ -47,7 +47,7 @@ public enum SketchComposer {
         var namespace=project.id.uuidString+"/"+String(project.revision)+"/"+String(decoding:try encoder.encode(plan),as:UTF8.self)
         if !chordCycle.isEmpty { namespace += "/" + String(decoding:try encoder.encode(chordCycle),as:UTF8.self) }
         var identities=Identities(namespace:namespace)
-        let chords = chordSequence(plan, variation: random.pick(3), cycle: chordCycle, register: project.bassOctave)
+        let chords = chordSequence(plan, variation: random.pick(StyleHarmony.sketchCount(plan.style, minor: plan.minor)), cycle: chordCycle, register: project.bassOctave)
         let length=plan.bars*barTicks
         var harmony=Pattern(length:length);harmony.id=try identities.next()
         var drums=Pattern(length:length);drums.id=try identities.next()
@@ -104,7 +104,7 @@ public enum SketchComposer {
     }
     static func chordSequence(_ plan: SketchPlan, cycle: [Chord], register: Int) -> [Chord] {
         var random = Random(seed: plan.seed)
-        return chordSequence(plan, variation: random.pick(3), cycle: cycle, register: register)
+        return chordSequence(plan, variation: random.pick(StyleHarmony.sketchCount(plan.style, minor: plan.minor)), cycle: cycle, register: register)
     }
 
     private static func chordSequence(_ plan: SketchPlan, variation: Int, cycle: [Chord], register: Int) -> [Chord] {
@@ -122,17 +122,10 @@ public enum SketchComposer {
         }
     }
 
+    /// 65: one of the style's own progressions (`StyleHarmony`: house, hip-hop and jazz each have
+    /// several per mode), picked by the seed; before, three loops of one family served every style.
     private static func progression(_ plan:SketchPlan,variation:Int)->[(Int,Quality)] {
-        if plan.style == .jazz {
-            let values:[(Int,Quality)]=plan.minor ? [(2,.m7b5),(7,.seventh),(0,.m7),(8,.maj7)]:[(2,.m7),(7,.seventh),(0,.maj7),(9,.m7)]
-            let shift=variation==0 ? 0:variation==1 ? 2:3
-            return (0..<4).map{values[($0+shift)%4]}
-        }
-        let offsets=plan.minor ? [[0,8,5,10],[0,5,8,10],[8,10,0,5]]:[[0,9,5,7],[0,5,9,7],[9,5,0,7]]
-        return offsets[variation].map{offset in
-            let minor=plan.minor ? [0,5].contains(offset):offset==9
-            return (offset,minor ? .minor:.major)
-        }
+        StyleHarmony.sketchBars(plan.style, minor: plan.minor, pick: variation)
     }
     private struct Hit {let tick:Int;let pad:Int;let velocity:Int}
     private static func hits(_ style:SketchStyle,bar:Int,random:inout Random)->[Hit] {

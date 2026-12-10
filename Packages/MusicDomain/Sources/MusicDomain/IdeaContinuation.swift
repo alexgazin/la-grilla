@@ -482,14 +482,16 @@ public enum IdeaContinuation {
             .outro: [("A", "retrograde", 0), ("rest", "repeat", 0)],
             .intro: [("rest", "repeat", 0)],
         ]
+        // 65: the new parts take the progressions of the song's style (its beat's family), chosen by
+        // the song's own chords so each song continues its own way; another variation moves on.
+        let written = project.sections.flatMap { BackingEditor.chordSlots(project, sectionID: $0.id) }.map(\.chord.symbol).joined(separator: " ")
+        let harmony = StyleHarmony.song(StyleHarmony.family(request: "", project: project, genre: genre), project: project,
+                                        seed: StyleHarmony.seed(written), variation: input.variation, verseBars: layout.first { $0.role == .verse }?.bars)
         var parts: [ContinueTask.Plan.Part] = []
         for (index, item) in layout.enumerated() {
             let calm = item.role == .intro || item.role == .outro || item.role == .bridge
-            let degrees = RulesBackingComposer.degrees(item.role, minor: project.minor)
-            // The whole progression fits the part: shorter chords in a short part.
-            let usual = item.role == .intro || item.role == .outro ? 8 : 4
-            let length = max(1, min(usual, item.bars * 4 / max(1, degrees.count)))
-            let chords = degrees.map { BackingPlan.ChordStep(symbol: ClaudeBacking.symbol(PartRegeneration.chord(degree: $0, project: project)), beats: length) }
+            let kind: StyleHarmony.PartKind = switch item.role { case .intro: .intro; case .verse: .verse; case .chorus: .chorus; case .bridge: .bridge; case .outro: .outro }
+            let chords = harmony.plan(kind, bars: item.bars)
             let beat = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm, variation: max(0, input.variation) + (item.role == .chorus ? 1 : 0))
             var transition = "none"
             if index + 1 < layout.count {

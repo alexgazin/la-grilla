@@ -85,7 +85,8 @@ public enum ClaudeBacking {
     - Chords: the beats of a part should add up to bars × 4; a shorter list repeats to fill the part.
     - rhythm: a ready drum beat id, or none for no drums. The song keeps its own tempo.
     - Respect the key, tempo, parts and chords the musician keeps: copy kept chords exactly.
-    - Stay mostly in the key or scale; borrowed chords are fine when they serve the mood.
+    - Harmony as in HARMONY: the style's own progressions, a different one for verse, chorus and bridge. Stay \
+    mostly in the key or scale; borrowed chords are fine when they serve the mood.
     - Give the song a shape: intros and outros calm, choruses denser than verses, a bridge contrasts.
     - Choose one rhythm family for the song; parts may switch beats within the style.
     - Prefer textures and basses that suit the style (handpan or ambient: handpan, pad, arpeggio, ostinato; funk: \
@@ -153,10 +154,19 @@ public enum ClaudeBacking {
             let slots = BackingEditor.chordSlots(project, sectionID: section.id)
             let chords = slots.map { "\(symbol($0.chord)) \($0.beats)" }.joined(separator: ", ")
             var line = "- \(section.name): \(section.length / barTicks) bars"
-            if !slots.isEmpty { line += brief.lockedSections.contains(section.id) && brief.form == .keep ? "; keep chords exactly: \(chords)" : "; chords now: \(chords)" }
+            // 65: a new form is a new song, so the old chords stay out of it: sent as "chords now",
+            // they pulled every new style back to the last song's loop.
+            if !slots.isEmpty {
+                switch brief.form {
+                case .keep: line += brief.lockedSections.contains(section.id) ? "; keep chords exactly: \(chords)" : "; chords now (yours to change): \(chords)"
+                case .append: line += "; chords: \(chords)"
+                case .free: break
+                }
+            }
             lines.append(line)
         }
-        if brief.variation > 0 { lines.append("Give a different answer from before (variation \(brief.variation)).") }
+        // The header already asks for a different answer; this says what should change.
+        if brief.variation > 0 { lines.append("Other progressions than in the earlier answers.") }
         return lines.joined(separator: "\n")
     }
 

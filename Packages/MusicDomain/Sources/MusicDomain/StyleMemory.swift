@@ -84,12 +84,21 @@ public struct StyleMemoryProfile: Codable, Equatable, Sendable {
 
     public mutating func remove(_ category: Category, _ key: String) { weights[category]?[key] = nil }
 
-    /// One short line for requests (≤500 characters), or nil when there's too little to say.
+    /// 65 · What the request line leaves out: the chord moves and keys learned from earlier songs.
+    /// Sent with every request, they pulled each new song back to the last one's chords (the songs
+    /// the app wrote taught their own i–VI–III–VII back to it); the request decides the harmony.
+    /// They stay on the "Your style" screen.
+    public static let harmonyCategories: Set<Category> = [.progression, .key]
+
+    /// One short line for requests (≤500 characters), or nil when there's too little to say:
+    /// tempo, beats, textures, basses, forms, transitions, feel and words, never chords or keys.
     public var summary: String? {
         guard songs >= 2 else { return nil }
         var parts: [String] = []
-        for category in Category.allCases {
-            let top = top(category, category == .progression ? 4 : 3)
+        for category in Category.allCases where !Self.harmonyCategories.contains(category) {
+            // A chord name the musician typed in a request is harmony too.
+            let top = (weights[category] ?? [:]).filter { category != .word || (try? Chord.parse($0.key)) == nil }
+                .sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.prefix(3).map(\.key)
             if !top.isEmpty { parts.append("\(category.title.lowercased()): \(top.joined(separator: ", "))") }
         }
         let text = parts.joined(separator: "; ")
