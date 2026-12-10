@@ -221,7 +221,7 @@ struct PianoRollView: View {
                                 .frame(width:barWidth,alignment:.leading)
                         }}.foregroundStyle(Color.muted).frame(height:24).background(Color.raised)
                             .overlay(alignment:.bottom){Rectangle().fill(Color.outline).frame(height:0.5)}
-                        RollCanvas(chordTones:chordTones(for:p),ghost:ghostNotes(for:p),scale:keyScale,pattern:p,projectID:session.project.id,revision:session.project.revision,clipID:clip?.id,sectionID:session.section.id,selected:selected,lowPitch:lowPitch,barWidth:barWidth,snap:snap,tick:sourcePlayhead,editingChanged:{noteDragging=$0},select:{id in selected=id},insert:{tick,pitch in add(p,tick:tick,pitch:pitch)},move:{id,tick,pitch in change(p.id){NoteEditing.move(id,in:&$0,tick:tick,pitch:pitch,step:snap)}},resize:{id,duration in change(p.id){NoteEditing.resize(id,in:&$0,duration:duration,step:snap)}},hold:{pitch in if let pitch,let id=track?.id{session.previewHold(pitches:[pitch],trackID:id)}else{session.endHold()}},bpm:session.project.bpm)
+                        RollCanvas(chordTones:chordTones(for:p),ghost:ghostNotes(for:p),scale:keyScale,pattern:p,projectID:session.project.id,revision:session.project.revision,clipID:clip?.id,sectionID:session.section.id,selected:selected,lowPitch:lowPitch,barWidth:barWidth,snap:snap,tick:sourcePlayhead,editingChanged:{noteDragging=$0},select:{id in selected=id},insert:{tick,pitch in add(p,tick:tick,pitch:pitch)},move:{id,tick,pitch in change(p.id){NoteEditing.move(id,in:&$0,tick:tick,pitch:pitch,step:snap)}},resize:{id,duration in change(p.id){NoteEditing.resize(id,in:&$0,duration:duration,step:snap)}},hold:{pitch in if let pitch,let id=track?.id{session.previewHold(pitches:[pitch],trackID:id)}else{session.endHold()}},bpm:session.project.bpm,draw:{tick,pitch,duration in addDrawn(p,tick:tick,pitch:pitch,duration:duration)})
                             .frame(width:CGFloat(p.length)/CGFloat(barTicks)*barWidth,height:576)
                     }
                 }
@@ -273,6 +273,8 @@ struct PianoRollView: View {
     }
     func change(_ id:UUID,_ action:(inout Pattern)throws->Void){session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==id}){try action(&p.patterns[i])}}}
     func add(_ p:Pattern,tick:Int,pitch:Int){Luz.Haptics.selection();change(p.id){try NoteEditing.insert(NoteEvent(tick:tick,duration:snap*2,pitch:pitch),into:&$0,step:snap)};selected=session.project.patterns.first{$0.id==p.id}?.notes?.last?.id;preview(pitch)}
+    /// 66 · A note Apple Pencil drew (`PencilNoteDrawing`): one edit, selected and heard, as a tap's note.
+    func addDrawn(_ p:Pattern,tick:Int,pitch:Int,duration:Int){Luz.Haptics.selection();change(p.id){try NoteEditing.insert(NoteEvent(tick:tick,duration:duration,pitch:pitch),into:&$0,step:snap)};selected=session.project.patterns.first{$0.id==p.id}?.notes?.last?.id;preview(pitch)}
     func preview(_ pitch:Int){if session.ensureAudio(),let id=track?.id,let i=session.project.tracks.firstIndex(where:{$0.id==id}){session.audio.previewNote(pitch,track:i)}}
     func isBlack(_ pitch:Int)->Bool{[1,3,6,8,10].contains(pitch%12)}
 }
@@ -327,6 +329,10 @@ private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
             scroll.accessibilityIdentifier = "notes.viewport"
             scroll.contentInsetAdjustmentBehavior = .never
             scroll.panGestureRecognizer.maximumNumberOfTouches = 1
+            // 66: fingers (and the pointer) scroll; Apple Pencil draws and moves notes (`PianoCanvasInput`).
+            scroll.panGestureRecognizer.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue),
+                                                             NSNumber(value: UITouch.TouchType.indirect.rawValue),
+                                                             NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)]
             scroll.delegate = self
             let pinch = UIPinchGestureRecognizer(target: self, action: #selector(magnify(_:)))
             scroll.addGestureRecognizer(pinch)
@@ -434,23 +440,73 @@ private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
 
 /// Only a hold beginning on a note may claim the move recognizer. In
 /// particular, the full-size drawing has no drag recognizer on empty canvas.
+///
+/// 66 · Apple Pencil (December 2026 guidelines report: "in the piano roll Apple Pencil draws notes and fingers
+/// scroll"): a Pencil stroke on empty canvas draws a note as long as the stroke, a stroke that starts on a note moves
+/// it at once (no hold), a Pencil tap adds or selects as a finger's does. The viewport's scroll takes fingers and the
+/// pointer only, so a finger keeps scrolling while the Pencil draws. Hovering (Pencil or pointer) shows the note a
+/// tap would add and never adds it. iOS 27's `GestureInputKinds` can replace the touch-type checks later.
 private struct PianoCanvasInput: UIViewRepresentable {
     let hitNote: (CGPoint) -> NoteEvent?
     let tap: (CGPoint) -> Void
     let drag: (NoteEvent, CGSize) -> Void
     let end: (CGSize) -> Void
     let cancel: () -> Void
+    /// The stroke in progress (start, current), nil when it ends.
+    var sketch: ((CGPoint, CGPoint)?) -> Void = { _ in }
+    /// A finished stroke on empty canvas (start, end).
+    var drawn: (CGPoint, CGPoint) -> Void = { _, _ in }
+    /// The hovering Pencil or pointer, nil when it leaves.
+    var hover: (CGPoint?) -> Void = { _ in }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var input: PianoCanvasInput
         var note: NoteEvent?
         var start: CGPoint = .zero
+        var pencilNote: NoteEvent?
+        var pencilStart: CGPoint = .zero
         init(_ input: PianoCanvasInput) { self.input = input }
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            if recognizer is UIPanGestureRecognizer {
+                pencilStart = touch.location(in: recognizer.view)
+                pencilNote = input.hitNote(pencilStart)
+                return true
+            }
             guard recognizer is UILongPressGestureRecognizer else { return true }
+            // The Pencil moves notes with its own stroke; the hold stays the finger's.
+            guard touch.type != .pencil else { return false }
             start = touch.location(in: recognizer.view)
             note = input.hitNote(start)
             return note != nil
+        }
+        /// A finger scrolling the roll while the Pencil draws: two touches, two recognizers, both at once.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            recognizer is UIPanGestureRecognizer && other.view is UIScrollView
+        }
+        @objc func penciled(_ recognizer: UIPanGestureRecognizer) {
+            let location = recognizer.location(in: recognizer.view)
+            if let pencilNote {
+                let delta = CGSize(width: location.x-pencilStart.x, height: location.y-pencilStart.y)
+                switch recognizer.state {
+                case .began, .changed: input.drag(pencilNote, delta)
+                case .ended: input.end(delta); self.pencilNote = nil
+                case .cancelled, .failed: input.cancel(); self.pencilNote = nil
+                default: break
+                }
+                return
+            }
+            switch recognizer.state {
+            case .began, .changed: input.sketch((pencilStart, location))
+            case .ended: input.sketch(nil); input.drawn(pencilStart, location)
+            case .cancelled, .failed: input.sketch(nil)
+            default: break
+            }
+        }
+        @objc func hovered(_ recognizer: UIHoverGestureRecognizer) {
+            switch recognizer.state {
+            case .began, .changed: input.hover(recognizer.location(in: recognizer.view))
+            default: input.hover(nil)
+            }
         }
         @objc func tapped(_ recognizer: UITapGestureRecognizer) { input.tap(recognizer.location(in: recognizer.view)) }
         @objc func held(_ recognizer: UILongPressGestureRecognizer) {
@@ -473,8 +529,15 @@ private struct PianoCanvasInput: UIViewRepresentable {
         hold.minimumPressDuration = 0.35; hold.delegate = delegate
         let tap = UITapGestureRecognizer(target: delegate, action: #selector(Coordinator.tapped(_:)))
         tap.require(toFail: hold)
+        let pencil = UIPanGestureRecognizer(target: delegate, action: #selector(Coordinator.penciled(_:)))
+        pencil.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.pencil.rawValue)]
+        pencil.maximumNumberOfTouches = 1
+        pencil.delegate = delegate
+        let hover = UIHoverGestureRecognizer(target: delegate, action: #selector(Coordinator.hovered(_:)))
         view.addGestureRecognizer(hold)
         view.addGestureRecognizer(tap)
+        view.addGestureRecognizer(pencil)
+        view.addGestureRecognizer(hover)
         return view
     }
     func updateUIView(_ view: UIView, context: Context) { context.coordinator.input = self }
@@ -517,6 +580,38 @@ final class RollOverlayCache {
     }
 }
 
+/// 66 · Apple Pencil's stroke in progress and the hover preview. Observable on its own, so a moving Pencil redraws
+/// only `RollPencilPreview`, never the canvas.
+@MainActor @Observable final class RollPencil {
+    var sketch:PencilNoteDrawing.Note?
+    var hover:PencilNoteDrawing.Note?
+}
+
+/// The stroke's note (mint, filled) and the hovered tap's note (an outline only: hover never acts).
+private struct RollPencilPreview:View {
+    let pencil:RollPencil
+    let lowPitch:Int
+    let barWidth:CGFloat
+
+    var body:some View {
+        ZStack(alignment:.topLeading){
+            if let note=pencil.sketch {
+                RoundedRectangle(cornerRadius:3).fill(Color.mint.opacity(0.55)).overlay{RoundedRectangle(cornerRadius:3).strokeBorder(Color.mint,lineWidth:1.5)}
+                    .frame(width:width(note),height:20).offset(x:x(note),y:y(note))
+            } else if let note=pencil.hover {
+                RoundedRectangle(cornerRadius:3).strokeBorder(Color.mint.opacity(0.8),style:StrokeStyle(lineWidth:1.5,dash:[4,3]))
+                    .frame(width:width(note),height:20).offset(x:x(note),y:y(note))
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func x(_ note:PencilNoteDrawing.Note)->CGFloat {CGFloat(note.tick)/CGFloat(barTicks)*barWidth}
+    private func y(_ note:PencilNoteDrawing.Note)->CGFloat {CGFloat(lowPitch+23-note.pitch)*24+2}
+    private func width(_ note:PencilNoteDrawing.Note)->CGFloat {max(4,CGFloat(note.duration)/CGFloat(barTicks)*barWidth-2)}
+}
+
 private struct RollCanvas:View {
     var chordTones:[ChordSpan]=[]
     var ghost:[NoteEvent]=[]
@@ -530,7 +625,11 @@ private struct RollCanvas:View {
     var hold:(Int?)->Void={_ in}
     /// 59: the song tempo, for drawing a note's vibrato in time.
     var bpm:Double=120
+    /// 66: a note Apple Pencil drew (tick, pitch, duration).
+    var draw:(Int,Int,Int)->Void={_,_,_ in}
     @Environment(\.scenePhase) private var scenePhase
+    /// 66: the Pencil's stroke and the hover preview, kept outside the canvas's state so only their outline redraws.
+    @State private var pencil=RollPencil()
     @State private var interaction:Interaction?
     @State private var gestureAnchor:Anchor?
     @State private var invalidated=false
@@ -560,6 +659,10 @@ private struct RollCanvas:View {
     private func endpoint(_ note:NoteEvent)->CGFloat {CGFloat(note.tick+note.duration)/CGFloat(barTicks)*barWidth}
     private func gripCenter(_ note:NoteEvent)->CGPoint {CGPoint(x:min(max(22,endpoint(note)+14),max(22,contentWidth-22)),y:min(554,max(22,rect(note).midY)))}
     private func position(_ tick:Int)->String {MusicalPosition(tick:tick).description}
+    /// 66: the note a Pencil stroke from `start` to `end` draws (the shared model rule, `PencilNoteDrawing`).
+    private func pencilNote(from start:CGPoint,to end:CGPoint)->PencilNoteDrawing.Note? {
+        PencilNoteDrawing.stroke(startX:Double(start.x),startY:Double(start.y),endX:Double(end.x),barWidth:Double(barWidth),lowPitch:lowPitch,step:snap,patternLength:pattern.length)
+    }
 
     var body:some View {
         ZStack(alignment:.topLeading){
@@ -571,7 +674,13 @@ private struct RollCanvas:View {
                 update(.move, translation: translation, note: note)
             }, end: { translation in
                 finish(.move, translation: translation)
-            }, cancel: cancel)
+            }, cancel: cancel, sketch: { stroke in
+                pencil.sketch = stroke.flatMap { stroke in pencilNote(from: stroke.0, to: stroke.1) }
+            }, drawn: { start, end in
+                if let note = pencilNote(from: start, to: end) { draw(note.tick, note.pitch, note.duration) }
+            }, hover: { point in
+                pencil.hover = point.flatMap { point in hit(point) == nil ? PencilNoteDrawing.tap(x: Double(point.x), y: Double(point.y), barWidth: Double(barWidth), lowPitch: lowPitch, step: snap, patternLength: pattern.length) : nil }
+            })
             .accessibilityLabel("Piano roll")
             .accessibilityValue(Text(verbatim:selectedNote.map{MusicalNotation.noteName($0.pitch,keyRoot:0,minor:false)+" · "+MusicalPosition(tick:$0.tick).description+expressionWords($0)} ?? NSLocalizedString("No note selected",comment:"Piano roll")))
             .accessibilityHint("Swipe up or down to move between notes. The Actions rotor moves the selected note.")
@@ -591,6 +700,7 @@ private struct RollCanvas:View {
             .accessibilityAction(named:Text("Up a semitone")){if let note=selectedNote{move(note.id,note.tick,min(127,note.pitch+1))}}
             .accessibilityAction(named:Text("Down a semitone")){if let note=selectedNote{move(note.id,note.tick,max(0,note.pitch-1))}}
             .accessibilityIdentifier("notes.canvas")
+            RollPencilPreview(pencil:pencil,lowPitch:lowPitch,barWidth:barWidth)
             if let note=displayedSelection,(lowPitch...lowPitch+23).contains(note.pitch) {
                 resizeGrip(note).position(gripCenter(note))
             }
