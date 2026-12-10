@@ -121,6 +121,14 @@ import Observation
         guard arguments.contains("--uitesting"),let index=arguments.firstIndex(of:"--project-store-id"),arguments.indices.contains(index+1)else{return nil}
         return UUID(uuidString:arguments[index+1])
     }
+    /// 66 · People blocked on this iPhone by name (remix authors, names in the room; Guideline 1.2). UI tests keep their own list.
+    var blockedPeople=BlockedPeople.load(key:Session.blockedPeopleKey){didSet{blockedPeople.save(key:Session.blockedPeopleKey)}}
+    nonisolated static var blockedPeopleKey:String{
+        let arguments=ProcessInfo.processInfo.arguments
+        guard arguments.contains("--uitesting")else{return BlockedPeople.storageKey}
+        let store=arguments.firstIndex(of:"--project-store-id").flatMap{arguments.indices.contains($0+1) ? arguments[$0+1]:nil} ?? "launch-\(ProcessInfo.processInfo.processIdentifier)"
+        return "safety.qa.\(store).blocked"
+    }
     private var lastProjectKey:String {
         guard ProcessInfo.processInfo.arguments.contains("--uitesting")else{return "studio.lastProjectID"}
         if let id=Self.qaProjectStoreID{return "studio.qa.\(id.uuidString).lastProjectID"}
@@ -378,7 +386,9 @@ import Observation
         if audio.playing{remoteActive=true}
         guard remoteActive else{return}
         let source=displayProject,seconds=performance.contextActive ? performance.seconds:audio.tick/Double(ppq)*60/source.bpm
-        remote.update(title:source.name,seconds:seconds,duration:Double(source.length)/Double(ppq)*60/source.bpm,playing:audio.playing)
+        // 66 · K: the part under the playhead beside the app's name (next / previous skip by part).
+        let part:String?=performance.contextActive ? section.name:SectionNavigation.index(at:Int(audio.tick),in:source.sections).map{source.sections[$0].name}
+        remote.update(title:source.name,seconds:seconds,duration:Double(source.length)/Double(ppq)*60/source.bpm,playing:audio.playing,section:part)
     }
     private func remoteCommand(_ action:StudioRemoteAction){
         switch action {
@@ -386,6 +396,8 @@ import Observation
         case .pause:if audio.playing{togglePlay()}
         case .toggle:remoteStarting=true;togglePlay();remoteStarting=false
         case .stop:interrupt();remote.clear();remoteActive=false
+        case .nextSection:skipSection(1)
+        case .previousSection:skipSection(-1)
         }
         updateNowPlaying();suspendIdleAudio()
     }
@@ -594,6 +606,9 @@ import Observation
             if let id=request.projectID{sheet=nil;await openStored(id)}
         case .recordIdea: presentEditor(.voice)
         case .export: finishTake();exportTake=nil;sheet = .export
+        // 66 · K: "New song" (a starter) and "Play my song" from Siri, Shortcuts and the Action button.
+        case .newSong: await openStarter(request.starter.flatMap(SongStarter.init(rawValue:)) ?? .popFour)
+        case .playSong: playFromShortcut()
         }
     }
     /// U4 · U13 · Runs a command from the search field or the quick bar. Commands with a
@@ -1925,7 +1940,13 @@ import Observation
     func openRemix(_ url:URL) async {
         guard let payload=RemixLink.payload(from:url) else { message=RemixLink.Failure.damaged.localizedDescription; return }
         do {
-            let project=try await Task.detached(priority:.userInitiated){try RemixLink.project(from:payload)}.value
+            let opened=try await Task.detached(priority:.userInitiated){try RemixLink.project(from:payload)}.value
+            // 66 · Guideline 1.2: a blocked author's links don't open; words someone else wrote are filtered first.
+            if let author=opened.remixOf?.author,blockedPeople.contains(author){
+                message=SafetyCopy.format("You blocked %@ on this iPhone, so their remix links don't open. Unblock them in Settings › Shared songs and rooms.",SharedContentFilter.clean(author))
+                return
+            }
+            let project=SharedContentFilter.received(opened)
             guard await saveNewProject(project) else { return }
             let credit=project.remixOf
             showToast(credit?.author.map{String(format:NSLocalizedString("Your version of “%@” by %@",comment:"Remix opened"),credit?.title ?? "",$0)}

@@ -288,7 +288,8 @@ private struct RoomHome: View {
                       actions: [(title: RoomCopy.key("Check again"), run: { room.startBrowsing() })])
                 .accessibilityIdentifier("room.isolated")
         }
-        if room.nearby.isEmpty {
+        // 66 · G: rooms whose host you blocked don't show.
+        if room.visibleNearby.isEmpty {
             VStack(spacing: StudioMetrics.tight) {
                 LuzEmptyState(symbol: "dot.radiowaves.left.and.right", title: RoomCopy.key("No one nearby yet"),
                               detail: RoomCopy.key("Ask a friend to open Room nearby on their iPhone. Wi-Fi and Bluetooth must be on; a router isn't needed."), art: "empty-room")
@@ -301,7 +302,7 @@ private struct RoomHome: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("room.nearby.empty")
         } else {
-            ForEach(room.nearby) { nearby in NearbyRow(room: nearby, join: { joinTarget = nearby }) }
+            ForEach(room.visibleNearby) { nearby in NearbyRow(room: nearby, join: { joinTarget = nearby }) }
         }
     }
 }
@@ -316,7 +317,7 @@ private struct NearbyRow: View {
         HStack(spacing: StudioMetrics.compact) {
             ParticipantBadge(participant: RoomParticipant(id: advert.roomID, name: advert.hostName, slot: 0, isHost: true), size: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: RoomCopy.format("%@'s room", advert.hostName)).font(.headline).lineLimit(1)
+                Text(verbatim: RoomCopy.format("%@'s room", SharedContentFilter.clean(advert.hostName))).font(.headline).lineLimit(1)
                 Text(verbatim: caption).font(.caption).foregroundStyle(Color.muted).lineLimit(1)
             }
             Spacer(minLength: 0)

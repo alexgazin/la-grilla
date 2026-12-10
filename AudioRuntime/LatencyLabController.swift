@@ -295,7 +295,7 @@ final class LatencySampleCollector: @unchecked Sendable {
     /// Starts the microphone for `seconds` and holds the low-latency mode, so the measurement uses
     /// the buffer recording uses.
     private func listen(_ session: Session, seconds: Double, attempt: Int) async -> Listening {
-        let permitted = await AVAudioApplication.requestRecordPermission()
+        let permitted = await MicrophoneAccess.request() // 66 · K: after the one-button primer, the first time
         guard attempt == generation else { return .cancelled }
         guard permitted else { return .denied }
         guard let owner = session.beginMicrophone(stop: { [weak self] in self?.interrupt() }) else { return .failed }

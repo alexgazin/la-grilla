@@ -83,6 +83,8 @@ struct GridView: View {
     /// U59: stronger contrast for the grid.
     @AppStorage("studio.gridContrast") private var gridContrast = false
     @State private var renameText = ""
+    /// 66 · K: a TipKit moment tip shows above the grid (the gesture tips of U24 wait for it).
+    @State private var momentTipShowing = false
     @State private var selection: ChordSelection?
     @State private var dragStart: Int?
     @State private var viewport=CGSize(width:440,height:630)
@@ -181,10 +183,13 @@ struct GridView: View {
                         if !landscape{sectionChips}
                         // 54: a lesson's exercise or a teacher's assignment, ticked as chords are written.
                         if session.project.harmonyAssignment != nil{AssignmentCheckCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
+                        // 66 · K: the first run's card over the loop it plays (starters, Play, more ways to start).
+                        if FirstRun.shared.shows(session.project){FirstRunCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
                         if !hasMusicalEvents{emptyProjectGuide.padding(.horizontal,16).padding(.bottom,14)}
                         else if session.quickTrackFresh{QuickTrackCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
                         else if ProcessInfo.processInfo.arguments.contains("--next-step"){NextStepCard(session:session).padding(.horizontal,16).padding(.bottom,10)}
-                        CoachTipBanner(tips:[.pinchGrid,.renameSection,.undoHistory]).padding(.horizontal,16).padding(.bottom,10)
+                        if StudioTips.enabled && !FirstRun.shared.shows(session.project){MomentTipRail(showing:$momentTipShowing).padding(.horizontal,16).padding(.bottom,momentTipShowing ? 10:0)}
+                        if !momentTipShowing{CoachTipBanner(tips:[.pinchGrid,.renameSection,.undoHistory]).padding(.horizontal,16).padding(.bottom,10)}
                         if voiceOverOn || ProcessInfo.processInfo.arguments.contains("--voiceover-table"){GridAccessibleTable(session:session).padding(.horizontal,16).padding(.bottom,10)}
                         if clipMode{clipControls.padding(.horizontal,16).padding(.bottom,8)}
                         HStack(spacing:0){
@@ -292,6 +297,8 @@ struct GridView: View {
                 Button{session.presentEditor(.loops)}label:{Label(LoopsText.string("Start from a loop"),systemImage:"square.stack.3d.down.right").lineLimit(2).frame(maxWidth:.infinity,minHeight:44)}
                     .accessibilityIdentifier("grid.empty-loops")
             }.buttonStyle(StudioQuietButtonStyle()).font(.subheadline.weight(.medium)).foregroundStyle(Color.mint)
+            // 66 · K: teach by doing: three progressions in the song's key, heard with one tap.
+            if StarterProgressionRow.enabled{StarterProgressionRow(session:session)}
         }.padding(12).modifier(StudioSurface()).disabled(editingLocked)
     }
     private var emptyClaudeButton:some View {

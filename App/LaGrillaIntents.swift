@@ -7,12 +7,15 @@ import MusicDomain
 /// request that the running session handles on the main actor; project data never
 /// passes through the system except a project's name and tempo for the picker.
 struct LaunchRequest: Codable, Equatable {
-    enum Kind: String, Codable { case newBeat, openProject, recordIdea, export }
+    /// 66 · K: `newSong` (a song starter) and `playSong` (LaGrillaShortcuts.swift).
+    enum Kind: String, Codable { case newBeat, openProject, recordIdea, export, newSong, playSong }
     var kind: Kind
     var bpm: Int?
     var keyRoot: Int?
     var minor: Bool?
     var projectID: UUID?
+    /// 66 · K: a `SongStarter` raw value for `newSong`; nil is "Pop in four chords".
+    var starter: String?
 
     static let key = "studio.launchRequest"
     static func post(_ request: LaunchRequest) {
@@ -122,20 +125,7 @@ struct ProjectQuery: EntityStringQuery {
     func suggestedEntities() async throws -> [ProjectEntity] { Array(await all().prefix(10)) }
 }
 
-struct LaGrillaShortcuts: AppShortcutsProvider {
-    static var appShortcuts: [AppShortcut] {
-        AppShortcut(intent: NewBeatIntent(), phrases: ["Start a new beat in \(.applicationName)", "New beat in \(.applicationName)"],
-                    shortTitle: "New beat", systemImageName: "square.grid.3x3")
-        AppShortcut(intent: RecordIdeaIntent(), phrases: ["Record an idea in \(.applicationName)", "Hum an idea in \(.applicationName)"],
-                    shortTitle: "Record idea", systemImageName: "mic")
-        AppShortcut(intent: OpenProjectIntent(), phrases: ["Open \(\.$target) in \(.applicationName)"],
-                    shortTitle: "Open project", systemImageName: "music.note.list")
-        AppShortcut(intent: OpenStudioIntent(), phrases: ["Open \(.applicationName)", "Continue in \(.applicationName)"],
-                    shortTitle: "Open last project", systemImageName: "music.note.list")
-        AppShortcut(intent: ExportProjectIntent(), phrases: ["Export my song from \(.applicationName)"],
-                    shortTitle: "Export song", systemImageName: "square.and.arrow.up")
-    }
-}
+// 66 · K: `LaGrillaShortcuts` (the App Shortcuts, EN + RU) moved to LaGrillaShortcuts.swift.
 
 /// U3 · Keeps Spotlight's list of projects current (names and tempo only).
 enum ProjectSpotlight {

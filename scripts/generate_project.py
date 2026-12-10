@@ -56,8 +56,9 @@ if all((ROOT/f'Resources/{lang}.lproj/Instruments.strings').exists() for lang in
  for f,lang in zip(instrument_localized,['en','ru']):objects[f]['name']=lang
  resource_refs.append(obj('instrument_strings','PBXVariantGroup',children=instrument_localized,name='Instruments.strings',sourceTree='<group>'))
 # 60: each build-60 feature has its own table (owned by one group), so Localizable.strings stays frozen.
-# 61: Stems (T), Room (J), Plugins (U), Tablet (I) and Master (M). 66: AI (F, the consent sheet and the AI marks).
-for table in ['Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops','Stems','Room','Plugins','Tablet','Master','AI']:
+# 61: Stems (T), Room (J), Plugins (U), Tablet (I) and Master (M). 66: Safety (G, report and block) and
+# AI (F, the consent sheet and the AI marks).
+for table in ['Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops','Stems','Room','Plugins','Tablet','Master','Safety','AI']:
  if all((ROOT/f'Resources/{lang}.lproj/{table}.strings').exists() for lang in ['en','ru']):
   table_localized=[ref('Resources/'+lang+f'.lproj/{table}.strings','text.plist.strings') for lang in ['en','ru']]
   for f,lang in zip(table_localized,['en','ru']):objects[f]['name']=lang
@@ -67,6 +68,13 @@ for table in ['Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loop
   plural_table=[ref('Resources/'+lang+f'.lproj/{table}.stringsdict','text.plist.xml') for lang in ['en','ru']]
   for f,lang in zip(plural_table,['en','ru']):objects[f]['name']=lang
   resource_refs.append(obj(f'{table.lower()}_plurals','PBXVariantGroup',children=plural_table,name=f'{table}.stringsdict',sourceTree='<group>'))
+# 66 · K: onboarding copy (Onboarding) and the App Shortcuts phrases in Russian (AppShortcuts, read by Siri and
+# Shortcuts); their own block so the feature-table list above stays as other groups left it.
+for table in ['Onboarding','AppShortcuts']:
+ if all((ROOT/f'Resources/{lang}.lproj/{table}.strings').exists() for lang in ['en','ru']):
+  table_localized=[ref('Resources/'+lang+f'.lproj/{table}.strings','text.plist.strings') for lang in ['en','ru']]
+  for f,lang in zip(table_localized,['en','ru']):objects[f]['name']=lang
+  resource_refs.append(obj(f'{table.lower()}_strings','PBXVariantGroup',children=table_localized,name=f'{table}.strings',sourceTree='<group>'))
 factory=ROOT/'Resources/FactoryInstruments'
 if factory.is_dir():resource_refs.append(ref(str(factory.relative_to(ROOT)),'folder'))
 # 59: the core instrument library (group B), a folder reference like FactoryInstruments.
