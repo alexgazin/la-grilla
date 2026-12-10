@@ -1,0 +1,40 @@
+/* 66 · Transport, loop, playhead, mixer and haptics (guidelines report, December 2026).
+   Keys are the English text, as in Localizable.strings (frozen since build 60). */
+
+/* The loop switch and its menu */
+"Loop this part" = "Loop this part";
+"Skip loop" = "Skip loop";
+"Play on" = "Play on";
+"Remove loop" = "Remove loop";
+"Loop these bars" = "Loop these bars";
+"Loop skipped" = "Loop skipped";
+"Loop skipped · the song plays on" = "Loop skipped · the song plays on";
+"Loop removed" = "Loop removed";
+"Touch and hold for Skip loop, Play on and Remove loop." = "Touch and hold for Skip loop, Play on and Remove loop.";
+
+/* Undo in the transport and the system's Undo */
+"Undo last edit" = "Undo last edit";
+"Redo" = "Redo";
+"Edit history" = "Edit history";
+"Touch and hold for Redo and the edit history." = "Touch and hold for Redo and the edit history.";
+"Song edit" = "Song edit";
+
+/* The playhead */
+"Catch playhead" = "Catch playhead";
+"Brings the bars to the playhead." = "Brings the bars to the playhead.";
+"Follow the playhead" = "Follow the playhead";
+"Off, the bars stay where you put them while the song plays; Catch playhead brings them to it." = "Off, the bars stay where you put them while the song plays; Catch playhead brings them to it.";
+
+/* The mixer */
+"Channels" = "Channels";
+"Unsolo all" = "Unsolo all";
+"Details…" = "Details…";
+"Reset level and pan" = "Reset level and pan";
+"Reset master level" = "Reset master level";
+"Reset to 0 dB" = "Reset to 0 dB";
+"Center pan" = "Center pan";
+"Reset" = "Reset";
+
+/* Haptics */
+"Haptics" = "Haptics";
+"Short taps that match what you see. Silent while the built-in microphone records." = "Short taps that match what you see. Silent while the built-in microphone records.";

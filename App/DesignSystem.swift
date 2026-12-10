@@ -46,6 +46,8 @@ enum Luz {
     }
 
     /// One haptic vocabulary for the whole app (generators are kept prepared).
+    /// 66 · Short, consistent and optional (guidelines report, «Жесты и хаптика»): each haptic matches something
+    /// seen, Settings › Haptics turns them all off, and none plays while the built-in microphone records.
     @MainActor enum Haptics {
         private static let selector = UISelectionFeedbackGenerator()
         private static let light = UIImpactFeedbackGenerator(style: .light)
@@ -53,15 +55,25 @@ enum Luz {
         private static let soft = UIImpactFeedbackGenerator(style: .soft)
         private static let notifier = UINotificationFeedbackGenerator()
 
+        /// 66 · Settings › Haptics (on by default).
+        static let preferenceKey = "studio.haptics"
+        static var enabled: Bool { UserDefaults.standard.object(forKey: preferenceKey) as? Bool ?? true }
+        /// 66 · Switched on, and the built-in microphone is not recording (it would hear the Taptic Engine).
+        static var plays: Bool { HapticsPolicy.plays(enabled: enabled, builtInMicrophoneOpen: MicrophoneHaptics.builtInMicrophoneOpen) }
+
         /// Detents, snapping, segment changes, 0 dB on a fader.
-        static func selection() { selector.selectionChanged(); selector.prepare() }
+        static func selection() { guard plays else { return }; selector.selectionChanged(); selector.prepare() }
         /// A played instrument; intensity follows velocity (1...127).
-        static func hit(velocity: Int) { light.impactOccurred(intensity: CGFloat(min(127, max(1, velocity))) / 127); light.prepare() }
-        static func transportStart() { medium.impactOccurred(); medium.prepare() }
-        static func transportStop() { soft.impactOccurred(); soft.prepare() }
-        static func success() { notifier.notificationOccurred(.success) }
-        static func warning() { notifier.notificationOccurred(.warning) }
-        static func error() { notifier.notificationOccurred(.error) }
+        static func hit(velocity: Int) { guard plays else { return }; light.impactOccurred(intensity: CGFloat(min(127, max(1, velocity))) / 127); light.prepare() }
+        static func transportStart() { guard plays else { return }; medium.impactOccurred(); medium.prepare() }
+        static func transportStop() { guard plays else { return }; soft.impactOccurred(); soft.prepare() }
+        /// 66 · A command done by a gesture (the two-finger Undo): one light tap.
+        static func tap() { guard plays else { return }; light.impactOccurred(); light.prepare() }
+        /// 66 · A loop drawn on the ruler lands: one firm tap as the loop colour fills it.
+        static func loopSet() { guard plays else { return }; medium.impactOccurred(intensity: 0.6); medium.prepare() }
+        static func success() { guard plays else { return }; notifier.notificationOccurred(.success) }
+        static func warning() { guard plays else { return }; notifier.notificationOccurred(.warning) }
+        static func error() { guard plays else { return }; notifier.notificationOccurred(.error) }
     }
 }
 
@@ -366,6 +378,11 @@ struct LuzKnob: View {
         .accessibilityRepresentation {
             Slider(value: $value, in: range) { Text(title) } onEditingChanged: { onEditingChanged($0) }
                 .accessibilityValue(Text(verbatim: format(value)))
+                // 66 · The double-tap reset, for VoiceOver too (guidelines report, «Микшер и браузер звуков»).
+                .accessibilityAction(named: Text(TransportText.string("Reset"))) {
+                    guard enabled else { return }
+                    value = defaultValue; onEditingChanged(false)
+                }
                 .accessibilityIdentifier(identifier)
         }
     }

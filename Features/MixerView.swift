@@ -21,10 +21,14 @@ struct MixerView: View {
     @Environment(\.tablet) private var tablet
     /// 61 · I: the travel scale of the current fader drag (×0.1 with ⌥ on iPad, else 1).
     @State private var dragScale = 1.0
+    /// 66 · The channel whose details are open (a long press on its row, or "Details…" in its menu; `masterBus` for the master).
+    @State private var details: Int?
 
     var body: some View {
         Group {
             if dynamicType.isAccessibilitySize { accessibleMixer }
+            // 66 · On a phone the channels are rows, every one in reach (guidelines report, «Микшер и браузер звуков»).
+            else if !tablet.layout.isTablet { phoneMixer }
             else { standardMixer }
         }
         // 61 · I: the EQ and the synth are panels: sheets on the iPhone, the inspector from a 1,000 pt iPad window.
@@ -117,6 +121,7 @@ struct MixerView: View {
                 .accessibilityIdentifier("mixer.show-more")
             }
             MixPresetMenu(session: session)
+            if tablet.layout.isTablet { unsoloAllButton }
             // 57: the decorative "STEREO" mark gave its place to "Mix in words", so the
             // heading still fits a small iPhone and the strips below keep their position.
             // 58: the studio mix lives on the master strip (its "STEREO OUT" box and its menu),
@@ -163,6 +168,192 @@ struct MixerView: View {
             Capsule().fill(Color.studioText.opacity(0.12))
                 .frame(height: 1).padding(.horizontal, 20)
         }
+    }
+
+    // MARK: 66 · The phone's mixer: one row a channel
+
+    /// 66 · The mixer on a phone: the master first, then every track and audio track as a row, so each level, pan,
+    /// mute and solo reads at once without sideways scrolling (the strips showed two channels at a time). A long press
+    /// on a row's free space opens its details; "Unsolo all" stays in one place above the rows.
+    private var phoneMixer: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 12) {
+                deskHeading
+                HStack(spacing: 8) {
+                    Text(TransportText.string("Channels")).font(.footnote.weight(.semibold)).foregroundStyle(Color.muted)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    unsoloAllButton
+                }
+                VStack(spacing: 0) {
+                    phoneRow(index: masterBus, track: nil)
+                        .background(Color.raised.opacity(0.45))
+                    ForEach(Array(session.displayProject.tracks.enumerated()), id: \.element.id) { index, track in
+                        rowSeam
+                        phoneRow(index: index, track: track)
+                    }
+                    ForEach(Array((session.displayProject.audioTracks ?? []).enumerated()), id: \.element.id) { lane, track in
+                        rowSeam
+                        MixerAudioStrip(session: session, track: track, lane: lane, height: 0, tight: false, row: true)
+                    }
+                }
+                .background(Color.panel)
+                .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .stroke(Color.outline.opacity(contrast == .increased ? 1 : 0.8), lineWidth: 1)
+                }
+                MasterSpectrum(audio: session.audio)
+                deskFootnote
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
+            .padding(.bottom, 18)
+            .disabled(session.performance.replaying)
+        }
+        .scrollEdgeEffectStyle(.hard, for: .vertical)
+        .accessibilityIdentifier("mixer.list")
+    }
+
+    private var rowSeam: some View {
+        Rectangle().fill(Color.outline.opacity(contrast == .increased ? 1 : 0.6)).frame(height: 1).padding(.horizontal, 12)
+            .accessibilityHidden(true)
+    }
+
+    /// 66 · «Снять все соло»: every solo off in one Undo; dimmed while nothing is soloed.
+    private var unsoloAllButton: some View {
+        let soloed = MixSolo.count(session.displayProject)
+        return Button { session.unsoloAll() } label: {
+            Label(TransportText.string("Unsolo all"), systemImage: "speaker.wave.2")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(soloed > 0 ? Color.studioText : Color.muted)
+                .frame(minHeight: 44).padding(.horizontal, 10)
+                .background(Color.raised.opacity(0.55), in: RoundedRectangle(cornerRadius: StudioMetrics.controlRadius, style: .continuous))
+        }
+        .buttonStyle(StudioQuietButtonStyle())
+        .disabled(soloed == 0 || session.performance.contextActive)
+        .accessibilityIdentifier("mixer.unsolo-all")
+    }
+
+    /// 66 · One channel as a row: its name (the menu), sound and level on top; the level fader, EQ, pan, mute and solo
+    /// below. The master has its studio mix and output instead of a sound, pan and switches.
+    private func phoneRow(index: Int, track: Track?) -> some View {
+        let color = track.map { Color.track($0) } ?? .mint
+        let gain = track?.gain ?? session.displayProject.master
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                channelHeading(track: track, color: color)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                soundSlot(track: track, color: color)
+                    .frame(width: 112)
+                gainReadout(index: index, gain: gain, color: color, narrow: true)
+                    .frame(width: 84)
+            }
+            HStack(spacing: 6) {
+                MixerRowFader(gain: gain, level: session.audio.meters[index], color: color,
+                              label: track?.displayName ?? NSLocalizedString("Master", comment: "Master channel"),
+                              identifier: "mixer.fader.\(index)",
+                              set: { value in setGain(index, value) },
+                              began: { session.mixerGesture = false; activeFader = index },
+                              ended: { finishGesture() })
+                    .frame(maxWidth: .infinity)
+                if advanced { eqButton(track).frame(width: 52) }
+                if let track {
+                    LuzKnob(title: "Pan", value: panBinding(index), range: -1...1, defaultValue: 0, detents: [0], bipolar: true, tint: color,
+                            format: { v in abs(v) < 0.01 ? "C" : v < 0 ? "L\(Int((-v * 50).rounded()))" : "R\(Int((v * 50).rounded()))" },
+                            onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.pan.\(index)", size: 40, showsTitle: false)
+                    HStack(spacing: 6) { switchPair(index: index, track: track, color: color) }
+                        .frame(width: 94)
+                } else {
+                    outputState.frame(width: 94)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background {
+            // The row's free space: a long press opens the details (the controls keep their own touches).
+            Color.clear.contentShape(Rectangle())
+                .onLongPressGesture(minimumDuration: 0.45) { openDetails(index) }
+        }
+        .popover(isPresented: Binding(get: { details == index }, set: { open in if !open, details == index { details = nil } }),
+                 arrowEdge: .top) {
+            channelDetails(index: index, track: track)
+                .presentationCompactAdaptation(.popover)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("mixer.strip.\(index)")
+    }
+
+    private func openDetails(_ index: Int) {
+        guard !session.performance.contextActive else { return }
+        finishGesture(); details = index; Luz.Haptics.selection()
+    }
+
+    private func panText(_ value: Double) -> String {
+        abs(value) < 0.01 ? "C" : value < 0 ? "L\(Int((-value * 50).rounded()))" : "R\(Int((value * 50).rounded()))"
+    }
+
+    /// 66 · Level back to 0 dB, and pan to the centre (the double tap's reset, as a menu item and in the details).
+    private func resetChannel(_ index: Int, pan: Bool) {
+        finishGesture()
+        session.mixerImmediate { project in
+            if index == masterBus { project.master = 0; return }
+            guard project.tracks.indices.contains(index) else { return }
+            project.tracks[index].gain = 0
+            if pan { project.tracks[index].pan = 0 }
+        }
+        finishGesture()
+        Luz.Haptics.selection()
+    }
+
+    /// 66 · A channel's details (the popover from a long press on its row, or "Details…"): its level and pan with
+    /// their resets, mute and solo, the reverb send and drive; for the master, its level and "Unsolo all".
+    private func channelDetails(index: Int, track: Track?) -> some View {
+        let color = track.map { Color.track($0) } ?? .mint
+        let gain = track?.gain ?? session.displayProject.master
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: track.map { roleSymbol($0.role) } ?? "speaker.wave.2.fill").foregroundStyle(color).accessibilityHidden(true)
+                Text(verbatim: track?.displayName ?? NSLocalizedString("Master", comment: "Master channel")).font(.headline).lineLimit(1)
+                Spacer(minLength: 12)
+                Text(verbatim: gain <= -61 ? "−∞ dB" : String(format: "%.1f dB", gain)).font(.callout.monospacedDigit()).foregroundStyle(color)
+            }
+            .accessibilityElement(children: .combine)
+            if let track {
+                Toggle("Mute", isOn: Binding(get: { session.displayProject.tracks.indices.contains(index) && session.displayProject.tracks[index].mute },
+                                             set: { value in session.mixerImmediate { if $0.tracks.indices.contains(index) { $0.tracks[index].mute = value } } }))
+                    .accessibilityIdentifier("mixer.details.mute")
+                Toggle("Solo", isOn: Binding(get: { session.displayProject.tracks.indices.contains(index) && session.displayProject.tracks[index].solo },
+                                             set: { value in session.mixerImmediate { if $0.tracks.indices.contains(index) { $0.tracks[index].solo = value } } }))
+                    .accessibilityIdentifier("mixer.details.solo")
+                LabeledContent("Pan", value: panText(track.pan))
+                let dynamics = track.dynamics ?? TrackDynamics()
+                Picker("Reverb send", selection: Binding(get: { dynamics.reverbSend }, set: { send in setDynamics(track.id) { $0.reverbSend = send } })) {
+                    Text("Off").tag(0.0); Text("Small").tag(0.15); Text("Medium").tag(0.3); Text("Large").tag(0.5)
+                }
+                Picker("Drive", selection: Binding(get: { dynamics.drive }, set: { amount in setDynamics(track.id) { $0.drive = amount } })) {
+                    Text("Off").tag(0.0); Text("Light").tag(0.3); Text("Heavy").tag(0.7)
+                }
+                Button(TransportText.string("Center pan"), systemImage: "arrow.left.and.right") {
+                    finishGesture(); session.mixerImmediate { if $0.tracks.indices.contains(index) { $0.tracks[index].pan = 0 } }; Luz.Haptics.selection()
+                }
+                .disabled(abs(track.pan) < 0.01)
+                .accessibilityIdentifier("mixer.details.center-pan")
+            } else {
+                Button(TransportText.string("Unsolo all"), systemImage: "speaker.wave.2") { session.unsoloAll() }
+                    .disabled(!MixSolo.any(session.displayProject))
+                    .accessibilityIdentifier("mixer.details.unsolo-all")
+            }
+            Button(TransportText.string("Reset to 0 dB"), systemImage: "arrow.counterclockwise") { resetChannel(index, pan: false) }
+                .disabled(gain == 0)
+                .accessibilityIdentifier("mixer.details.reset-level")
+        }
+        .padding(16)
+        .frame(minWidth: 260, idealWidth: 300)
+        .tint(color)
+        .disabled(session.performance.contextActive)
+        .accessibilityIdentifier("mixer.details")
     }
 
     private var consoleSeam: some View {
@@ -228,6 +419,15 @@ struct MixerView: View {
                 }.accessibilityIdentifier("mixer.track.listen")
                 Button("Rename…", systemImage: "pencil") { renameText = track.displayName; renamingTrack = track.id }
                     .accessibilityIdentifier("mixer.track.rename")
+                // 66 · The details popover (also a long press on the row) and the double tap's reset, as menu items.
+                if !tablet.layout.isTablet, let index = session.displayProject.tracks.firstIndex(where: { $0.id == track.id }) {
+                    Button(TransportText.string("Details…"), systemImage: "info.circle") { openDetails(index) }
+                        .accessibilityIdentifier("mixer.track.details")
+                }
+                Button(TransportText.string("Reset level and pan"), systemImage: "arrow.counterclockwise") {
+                    if let index = session.displayProject.tracks.firstIndex(where: { $0.id == track.id }) { resetChannel(index, pan: true) }
+                }
+                .accessibilityIdentifier("mixer.track.reset")
                 // 60: the session player of this track (group R).
                 if let player = PlayerRole(trackRole: track.role) {
                     Button(PlayersText.string("Player…"), systemImage: "person.fill") { session.openPlayer(player) }.accessibilityIdentifier("mixer.track.player")
@@ -284,6 +484,16 @@ struct MixerView: View {
                     .accessibilityIdentifier("mixer.master.mastering")
                 // I58: a starting mix by role (one Undo).
                 Button("Balance by role", systemImage: "slider.horizontal.3") { session.mixerImmediate { RoleBalance.apply(to: &$0) } }
+                // 66 · «Снять все соло» and the master's reset as menu items (guidelines report).
+                Button(TransportText.string("Unsolo all"), systemImage: "speaker.wave.2") { session.unsoloAll() }
+                    .disabled(!MixSolo.any(session.displayProject))
+                    .accessibilityIdentifier("mixer.master.unsolo-all")
+                Button(TransportText.string("Reset master level"), systemImage: "arrow.counterclockwise") { resetChannel(masterBus, pan: false) }
+                    .accessibilityIdentifier("mixer.master.reset")
+                if !tablet.layout.isTablet {
+                    Button(TransportText.string("Details…"), systemImage: "info.circle") { openDetails(masterBus) }
+                        .accessibilityIdentifier("mixer.master.details")
+                }
                 // 54: AUv3 effects after the mix and instrument plugins.
                 Button("Plugins…", systemImage: "puzzlepiece.extension") { session.presentEditor(.plugins) }.accessibilityIdentifier("mixer.plugins")
             } label: { headingLabel(track: nil, color: color) }
@@ -449,6 +659,11 @@ struct MixerView: View {
                 setGain(index, min(6, max(-61, gain + (direction == .increment ? 1 : -1))))
                 finishGesture()
             }
+            // 66 · The double tap's reset for VoiceOver (guidelines report).
+            .accessibilityAction(named: Text(TransportText.string("Reset to 0 dB"))) {
+                finishGesture(); setGain(index, 0); finishGesture()
+            }
+            .accessibilityIdentifier("mixer.fader.\(index)")
     }
 
     @ViewBuilder private func panSlot(index: Int, track: Track?, color: Color) -> some View {
@@ -928,10 +1143,43 @@ private struct MixerAudioStrip: View {
     let lane: Int
     let height: CGFloat
     let tight: Bool
+    /// 66 · A row of the phone's mixer instead of a strip.
+    var row = false
     @State private var dragStart: Double?
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
+        if row { rowBody } else { stripBody }
+    }
+
+    /// 66 · The phone's row: name, processing and level on top; the level fader, pan, mute and solo below.
+    private var rowBody: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                heading.frame(maxWidth: .infinity, minHeight: 44)
+                processingSlot.frame(width: 112)
+                Text(verbatim: track.gain <= -61 ? "−∞ dB" : String(format: "%.1f dB", track.gain))
+                    .font(.system(.callout, design: .monospaced, weight: .medium)).foregroundStyle(Color.record)
+                    .frame(width: 84, height: 44)
+            }
+            HStack(spacing: 6) {
+                MixerRowFader(gain: track.gain, level: session.audio.audioMeter(lane), color: Color.record, label: track.name,
+                              identifier: "mixer.audio-fader.\(lane)",
+                              set: { value in setGain(value) },
+                              began: { session.mixerGesture = false },
+                              ended: { session.mixerGesture = false })
+                    .frame(maxWidth: .infinity)
+                LuzKnob(title: "Pan", value: Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }),
+                        range: -1...1, defaultValue: 0, detents: [0], bipolar: true, tint: Color.record,
+                        format: { v in abs(v) < 0.01 ? "C" : v < 0 ? "L\(Int((-v * 50).rounded()))" : "R\(Int((v * 50).rounded()))" },
+                        onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.audio-pan.\(lane)", size: 40, showsTitle: false)
+                switches.frame(width: 94)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+    }
+
+    private var stripBody: some View {
         VStack(spacing: 0) {
             heading.frame(height: 34)
             if !tight { processingSlot.frame(height: 56) }
@@ -997,6 +1245,9 @@ private struct MixerAudioStrip: View {
                 setGain(min(6, max(-61, track.gain + (direction == .increment ? 1 : -1))))
                 session.mixerGesture = false
             }
+            .accessibilityAction(named: Text(TransportText.string("Reset to 0 dB"))) {
+                session.mixerGesture = false; setGain(0); session.mixerGesture = false
+            }
             .accessibilityIdentifier("mixer.audio-fader.\(lane)")
     }
 
@@ -1036,6 +1287,77 @@ private struct MixerAudioStrip: View {
     }
 
     private func setGain(_ value: Double) { session.mixerEdit { AudioTrackEditing.setMix(track.id, gain: value, in: &$0) } }
+}
+
+/// 66 · A channel's level as a horizontal fader for the phone's rows: the strips' −61…+6 dB travel, a 0 dB detent
+/// that ticks once, a relative drag (the cap never jumps to the finger), and a double tap or the VoiceOver action
+/// back to 0 dB. The thin line under the travel is the engine's meter.
+private struct MixerRowFader: View {
+    let gain: Double
+    let level: Float
+    let color: Color
+    let label: String
+    let identifier: String
+    let set: (Double) -> Void
+    let began: () -> Void
+    let ended: () -> Void
+    @State private var origin: Double?
+    @State private var scrolling = false
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    private func unit(_ value: Double) -> CGFloat { CGFloat((min(6, max(-61, value)) + 61) / 67) }
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = max(1, geometry.size.width - 14)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.ink).frame(height: 6)
+                    .overlay { Capsule().stroke(Color.outline.opacity(contrast == .increased ? 1 : 0.6), lineWidth: 0.75) }
+                    .padding(.horizontal, 7)
+                Capsule().fill(color.opacity(0.4)).frame(width: max(6, width * unit(gain)), height: 6).padding(.leading, 7)
+                Capsule().fill(color).frame(width: max(0, width * CGFloat(min(1, max(0, level)))), height: 2)
+                    .padding(.leading, 7).offset(y: 9).accessibilityHidden(true)
+                Rectangle().fill(Color.muted).frame(width: 1, height: 16).offset(x: 7 + width * unit(0))
+                RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.lifted)
+                    .overlay { RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(origin == nil ? Color.outline : color, lineWidth: 1) }
+                    .overlay { Rectangle().fill(color).frame(width: 2, height: 14) }
+                    .frame(width: 14, height: 30)
+                    .offset(x: width * unit(gain))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            // Beside the list's scrolling, not instead of it: a drag that starts upright scrolls the rows and leaves the
+            // level alone; one that starts sideways moves the level.
+            .simultaneousGesture(DragGesture(minimumDistance: 6)
+                .onChanged { value in
+                    if origin == nil, !scrolling {
+                        guard abs(value.translation.width) > abs(value.translation.height) else { scrolling = true; return }
+                        origin = gain; began()
+                    }
+                    guard let origin else { return }
+                    var target = min(6, max(-61, origin + Double(value.translation.width / width) * 67))
+                    if abs(target) < 0.75 { target = 0 }
+                    if target == 0 && gain != 0 { Luz.Haptics.selection() }
+                    if target != gain { set(target) }
+                }
+                .onEnded { _ in
+                    if origin != nil { ended() }
+                    origin = nil; scrolling = false
+                })
+            .simultaneousGesture(TapGesture(count: 2).onEnded {
+                began(); if gain != 0 { set(0) }; ended(); Luz.Haptics.selection()
+            })
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: label))
+        .accessibilityValue(Text(verbatim: "\(Int(gain)) dB"))
+        .accessibilityAdjustableAction { direction in
+            began(); set(min(6, max(-61, gain + (direction == .increment ? 1 : -1)))); ended()
+        }
+        .accessibilityAction(named: Text(TransportText.string("Reset to 0 dB"))) { began(); set(0); ended() }
+        .accessibilityIdentifier(identifier)
+    }
 }
 
 /// 60 · The same controls for accessibility text sizes (a form).

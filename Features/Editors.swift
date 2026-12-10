@@ -176,6 +176,10 @@ struct SettingsView: View {
     @State private var latencyLabOpen=false
     private var advanced:Bool{showMore || (FeatureLevel(rawValue:featureLevel) ?? .full) == .full}
     @AppStorage("studio.hapticBeats") private var hapticBeats=false
+    /// 66 · Every haptic in the app (guidelines report: haptics are optional); on by default.
+    @AppStorage(Luz.Haptics.preferenceKey) private var haptics=true
+    /// 66 · The Grid's bars follow the playhead while the song plays (off: they stay; «К плейхеду» brings them).
+    @AppStorage(TransportPreferences.followKey) private var followPlayhead=true
     @AppStorage("studio.voiceCountIn") private var voiceCountIn=false
     @AppStorage("studio.hitCaptions") private var hitCaptions=false
     @AppStorage("studio.gridContrast") private var gridContrast=false
@@ -239,7 +243,11 @@ struct SettingsView: View {
             }
             Text("Names and degrees change the display, not the sound. Auto keeps the chord spelling you entered and otherwise follows the key. Minor degrees use the natural minor scale.").font(.caption).foregroundStyle(.secondary)
         }
-        Section("Transport"){Toggle("Loop",isOn:Binding(get:{session.loop},set:{session.setLoop(enabled:$0)}));Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0)})){ForEach(session.loopLengthOptions,id:\.self){n in Text("\(n) bars").tag(n)}}}
+        Section{
+            Toggle("Loop",isOn:Binding(get:{session.loop},set:{session.setLoop(enabled:$0)}));Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0)})){ForEach(session.loopLengthOptions,id:\.self){n in Text("\(n) bars").tag(n)}}
+            // 66 · Follow the playhead automatically, or keep the bars where you put them.
+            Toggle(isOn:$followPlayhead){Text(TransportText.string("Follow the playhead"))}.accessibilityIdentifier("settings.follow-playhead")
+        }header:{Text("Transport")}footer:{Text(TransportText.string("Off, the bars stay where you put them while the song plays; Catch playhead brings them to it."))}
         // 60 · Voice 2.0 (group G): Settings › Voice, in simple and full mode.
         Section{NavigationLink{VoiceSettingsView(session:session)}label:{Label{Text("Voice",tableName:"Voice")}icon:{Image(systemName:"waveform")}}.accessibilityIdentifier("settings.voice")}
         // U60: simple mode keeps MIDI, timing and backup behind "Show more".
@@ -263,7 +271,14 @@ struct SettingsView: View {
             Toggle("Show time in minutes and seconds",isOn:$showSeconds).accessibilityIdentifier("settings.show-seconds")
             Toggle("Suggest the next step",isOn:Binding(get:{!nextStepOff},set:{nextStepOff = !$0})).accessibilityIdentifier("settings.next-step")
             // U41 · U43 · U57 · U59
-            Toggle("Feel the beat (haptics on every beat)",isOn:$hapticBeats).accessibilityIdentifier("settings.haptic-beats")
+            // 66 · One switch for every haptic; none plays while the built-in microphone records.
+            Toggle(isOn:$haptics){
+                VStack(alignment:.leading,spacing:2){
+                    Text(TransportText.string("Haptics"))
+                    Text(TransportText.string("Short taps that match what you see. Silent while the built-in microphone records.")).font(.caption).foregroundStyle(.secondary)
+                }
+            }.accessibilityIdentifier("settings.haptics")
+            Toggle("Feel the beat (haptics on every beat)",isOn:$hapticBeats).accessibilityIdentifier("settings.haptic-beats").disabled(!haptics)
             Toggle("Count in out loud before a take",isOn:$voiceCountIn).accessibilityIdentifier("settings.voice-count-in")
             Toggle("Show what plays as captions",isOn:$hitCaptions).accessibilityIdentifier("settings.hit-captions")
             Toggle("High-contrast grid",isOn:$gridContrast).accessibilityIdentifier("settings.grid-contrast")

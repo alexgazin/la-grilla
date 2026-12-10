@@ -186,19 +186,20 @@ private struct TabletTransport: View {
         HStack(spacing: LuzGlass.gap) {
             LuzGlassGroup {
                 Button { if session.performance.contextActive { session.sheet = .perform } } label: {
-                    TabletReadout(session: session).padding(.leading, 18).padding(.trailing, 10)
+                    TabletReadout(session: session).padding(.leading, 18).padding(.trailing, 4)
                 }
                 .buttonStyle(StudioQuietButtonStyle(plate: false)).accessibilityIdentifier("perform.transport")
                 .accessibilityValue(Text(verbatim: session.runtimeTraceReport))
                 .overlay(alignment: .bottomTrailing) { HandsFreeIndicator(session: session).padding(.trailing, 8).padding(.bottom, 8) }
+                // 66 · Undo in the transport capsule, as on the iPhone; touch and hold for Redo and the history.
+                TransportUndoButton(session: session).padding(.trailing, 4)
             }
             LuzPlayKey(playing: session.audio.playing) { session.togglePlay() }
             LuzGlassGroup {
                 IconButton(symbol: "backward.end.fill", label: "Return to start", color: .secondary, onGlass: true) { session.rewind() }
                 recordButton
-                IconButton(symbol: "repeat", label: "Toggle loop", color: .secondary, isOn: session.loop, onGlass: true) { session.toggleLoop() }
-                    .accessibilityIdentifier("transport.loop")
-                    .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35 : 1)
+                // 66: a tap toggles (off keeps the bars); touch and hold: loop this part, skip, play on, remove.
+                TransportLoopButton(session: session)
             }
         }
     }

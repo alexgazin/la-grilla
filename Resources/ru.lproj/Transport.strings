@@ -1,0 +1,40 @@
+/* 66 · Транспорт, луп, плейхед, микшер и хаптика (отчёт о гайдлайнах, декабрь 2026).
+   Ключи — английский текст, как в Localizable.strings (заморожен с 60-й сборки). */
+
+/* Кнопка лупа и её меню */
+"Loop this part" = "Зациклить часть";
+"Skip loop" = "Пропустить луп";
+"Play on" = "Играть дальше";
+"Remove loop" = "Убрать луп";
+"Loop these bars" = "Зациклить такты";
+"Loop skipped" = "Луп пропущен";
+"Loop skipped · the song plays on" = "Луп пропущен · песня играет дальше";
+"Loop removed" = "Луп убран";
+"Touch and hold for Skip loop, Play on and Remove loop." = "Удерживай, чтобы пропустить луп, играть дальше или убрать луп.";
+
+/* Отмена в транспорте и системная отмена */
+"Undo last edit" = "Отменить правку";
+"Redo" = "Повторить";
+"Edit history" = "История правок";
+"Touch and hold for Redo and the edit history." = "Удерживай для повтора и истории правок.";
+"Song edit" = "правку песни";
+
+/* Плейхед */
+"Catch playhead" = "К плейхеду";
+"Brings the bars to the playhead." = "Возвращает такты к плейхеду.";
+"Follow the playhead" = "Следовать за плейхедом";
+"Off, the bars stay where you put them while the song plays; Catch playhead brings them to it." = "Если выключено, такты остаются там, где ты их оставил, пока песня играет; «К плейхеду» вернёт их к нему.";
+
+/* Микшер */
+"Channels" = "Каналы";
+"Unsolo all" = "Снять все соло";
+"Details…" = "Подробнее…";
+"Reset level and pan" = "Сбросить уровень и панораму";
+"Reset master level" = "Сбросить уровень мастера";
+"Reset to 0 dB" = "Сбросить до 0 дБ";
+"Center pan" = "Панораму в центр";
+"Reset" = "Сбросить";
+
+/* Хаптика */
+"Haptics" = "Тактильные сигналы";
+"Short taps that match what you see. Silent while the built-in microphone records." = "Короткие отклики в лад тому, что на экране. Молчат, пока пишет встроенный микрофон.";
