@@ -2491,6 +2491,12 @@
 			"path" = "UITests/Build61iPadUITests.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
+		"1FF720755BE0A318009772A2" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "UITests/Build65GridUITests.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
 		"FBA7C91466F791AA69EC0500" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -2742,6 +2748,7 @@
 				"62D34F02B4B5BC07A421C94E",
 				"21F55421702BB5AEBDC1C39B",
 				"86D5CBB3C3CEBDBB7E418028",
+				"1FF720755BE0A318009772A2",
 				"FBA7C91466F791AA69EC0500",
 				"EC11CC277B38E7141A590858",
 				"A7AD5FD069493392923E73CB",
@@ -4023,6 +4030,10 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "86D5CBB3C3CEBDBB7E418028";
 		};
+		"1A6D6780BCF01BC3B580C015" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "1FF720755BE0A318009772A2";
+		};
 		"01F051F5C5B737487D3476F4" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "FBA7C91466F791AA69EC0500";
@@ -4262,6 +4273,7 @@
 				"684C9CEBA3CF60FA9D5569D1",
 				"76B1AAAA70E739150D4DEC2D",
 				"6F4AD769FB5E7910EE95582D",
+				"1A6D6780BCF01BC3B580C015",
 				"01F051F5C5B737487D3476F4",
 				"CFBCB4CE9422545C53E155D9",
 				"901C5302D31816C536B4C41D",
