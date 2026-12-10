@@ -201,6 +201,20 @@ int main(){
         assert(own+quieter==32&&own>=8&&quieter>=8);
         lg_sample_release(b);
     }
+    // Borrow never takes a neighbour that would cut a ringing note short: an unlooped B4 of 0.5 s
+    // is never lent to an A4 of 2 s.
+    {
+        std::vector<LGSampleZone3> zones(2);
+        zones[0]={};zones[0].pitch=69;zones[0].velocityTop=127;zones[0].frames=64000;zones[0].residentFrames=64000;
+        zones[1]={};zones[1].pitch=71;zones[1].velocityTop=127;zones[1].offset=64000;zones[1].frames=16000;zones[1].residentFrames=16000;
+        int16_t *pcm=nullptr;auto *b=lg_sample_alloc_v3(32000,zones.data(),2,80000,0,&pcm);assert(b&&pcm);
+        for(int f=0;f<80000;f++)pcm[f]=int16_t(std::lround(9000*std::sin(2*Pi*(f<64000?440.0:493.88)*f/32000.0)*std::min(1.0,((f<64000?64000:80000)-f)/320.0)));
+        assert(lg_sample_seal(b)==1);
+        std::vector<LGNote> notes;for(int i=0;i<16;i++)notes.push_back({i*960,900,69,100,0,-1,0});
+        const LGTrackRealism off{},lend{0,0,0,2,0};
+        assert(same(play(b,notes,int(rate*8.5),&off),play(b,notes,int(rate*8.5),&lend)));
+        lg_sample_release(b);
+    }
     // Damp: a ringing bank rings its 2 s sample out after a 0.25 s note; with damp 0.1 s it is silent
     // 0.35 s in, and a note longer than its sample is left alone.
     {

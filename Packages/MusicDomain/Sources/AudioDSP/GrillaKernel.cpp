@@ -573,13 +573,18 @@ struct LGKernel {
         if(r.keySpread!=0&&v.pad<0)v.sidePosition=r.keySpread*float(std::clamp((64-v.pitch)/36.0,-1.0,1.0));
     }
     // 65 · Neighbour round robin: a single-variant note zone lends about half its hits to the
-    // nearest zone of its layer at another pitch within `borrow` semitones of the note.
+    // nearest zone of its layer at another pitch within `borrow` semitones of the note. An
+    // unlooped neighbour must ring at least 80% as long as the note's own zone at this pitch, so
+    // a borrowed take never cuts a ringing note short.
     const LGSampleBank::Zone3 *borrowZone(const LGSampleBank &b,const LGSampleBank::Zone3 *z,int pitch,float borrow,uint64_t seed) const {
         if(borrow<=0||!z||z->variants>1||b.kit||spread(seed,9)<0)return z;
         const auto *first=b.zones3.data(),*end=first+b.zones3.size();
         const LGSampleBank::Zone3 *best=nullptr;int bestDistance=1000;
+        const bool looped=z->loopEnd>z->loopStart;
+        const double own=double(z->frames)*std::exp2(double(z->pitch-pitch)/12);
         const auto consider=[&](const LGSampleBank::Zone3 *c){
             if(c->kind!=z->kind||c->top!=z->top||c->pitch==z->pitch||c->variant!=0)return;
+            if(!looped&&double(c->frames)*std::exp2(double(c->pitch-pitch)/12)<0.8*own)return;
             const int distance=std::abs(int(c->pitch)-pitch);
             if(distance<=int(borrow)&&(distance<bestDistance||(distance==bestDistance&&spread(seed,10)>=0)))best=c,bestDistance=distance;
         };
