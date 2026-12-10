@@ -13,6 +13,8 @@ public struct TimelineZoom: Sendable {
     public struct Position: Equatable, Sendable {
         public let barWidth: Double
         public let offset: Double
+        /// 65: the Grid also waits for a part opened from the whole-song map to lay out before it scrolls there.
+        public init(barWidth: Double, offset: Double) { self.barWidth = barWidth; self.offset = offset }
     }
 
     public let initialBarWidth: Double

@@ -363,7 +363,7 @@ struct GridView: View {
             let offset=min(maximum,max(0,CGFloat(tick)/CGFloat(barTicks)*detail-available*CGFloat(PlayheadFollow.restingAnchor)))
             withAnimation(reduceMotion ? nil:Luz.Motion.snap){barWidth=detail}
             follow.motion.resume()
-            DispatchQueue.main.async{timelinePosition.scrollTo(x:offset)}
+            scrollTimeline(to:offset,barWidth:detail)
         }else{
             detailBarWidth=barWidth
             withAnimation(reduceMotion ? nil:Luz.Motion.snap){barWidth=CGFloat(TimelineZoom.fitWidth(viewportWidth:Double(available),barCount:timelineBars))}
@@ -1106,7 +1106,15 @@ struct GridView: View {
         let width=requested ?? CGFloat(TimelineZoom.clampedWidth(available/Double(bars),viewportWidth:available,barCount:timelineBars))
         follow.motion.hold()
         withAnimation(reduceMotion ? nil:Luz.Motion.snap){barWidth=width}
-        DispatchQueue.main.async{timelinePosition.scrollTo(x:CGFloat(part.start)/CGFloat(barTicks)*width)}
+        scrollTimeline(to:min(max(0,CGFloat(timelineBars)*width-CGFloat(available)),CGFloat(part.start)/CGFloat(barTicks)*width),barWidth:width)
+    }
+    /// 65 · Scrolls to `x` at the bar width just set. From the map the content is still the view's width when
+    /// the scroll lands (it would stop at 0), so `observeTimeline` scrolls again once it has grown, as after a pinch.
+    private func scrollTimeline(to x:CGFloat,barWidth width:CGFloat){
+        if abs(timelineGeometry.contentWidth-CGFloat(timelineBars)*width)>=1 || abs(timelineGeometry.offset-x)>0.5 {
+            pendingZoom=TimelineZoom.Position(barWidth:Double(width),offset:Double(x))
+        }
+        DispatchQueue.main.async{timelinePosition.scrollTo(x:x)}
     }
     /// 56 · Tap a bar number to pick it; tap another to extend; tap inside the pick to clear.
     private func tapBar(_ bar:Int){
