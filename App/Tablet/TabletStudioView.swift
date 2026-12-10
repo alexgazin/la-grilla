@@ -150,7 +150,7 @@ private struct TabletStudioCompanions: ViewModifier {
         content
             .overlay { if AudioRuntimeQA.enabled { AudioRuntimeQAView(session: session) } }
             .overlay(alignment: .topLeading) { if Luz.uiTesting { TabletTestReadouts(session: session) } }
-            .background { UndoGestureInstaller(undo: { session.gestureUndo(false) }, redo: { session.gestureUndo(true) }).frame(width: 0, height: 0).accessibilityHidden(true) }
+            .background { UndoGestureInstaller(undo: { session.gestureUndo(false) }, redo: { session.gestureUndo(true) }, systemUndo: { session.attachSystemUndo($0) }).frame(width: 0, height: 0).accessibilityHidden(true) }
             .overlay(alignment: .top) { if visualMetronome && session.audio.playing { TabletBeatLight(audio: session.audio).allowsHitTesting(false) } }
             .background { TabletBarAnnouncer(audio: session.audio) }
             .overlay(alignment: .bottom) { ComfortCompanions(session: session) }
