@@ -306,6 +306,8 @@ struct LuzKnob: View {
     var identifier: String = ""
     var size: CGFloat = 56
     var showsTitle = true
+    /// 66 · J: what VoiceOver says for the value when the label is a code ("L25" → "25 left"); nil = `format`.
+    var spokenValue: ((Double) -> String)? = nil
     @State private var origin: Double?
     @Environment(\.isEnabled) private var enabled
     @Environment(\.colorSchemeContrast) private var contrast
@@ -365,8 +367,13 @@ struct LuzKnob: View {
         // Assistive technologies and UI tests see a standard slider.
         .accessibilityRepresentation {
             Slider(value: $value, in: range) { Text(title) } onEditingChanged: { onEditingChanged($0) }
-                .accessibilityValue(Text(verbatim: format(value)))
+                .accessibilityValue(Text(verbatim: spokenValue?(value) ?? format(value)))
                 .accessibilityIdentifier(identifier)
+                // 66 · J: the double-tap reset has a path for VoiceOver and Switch Control.
+                .accessibilityAction(named: Text(verbatim: AccessCopy.text("Reset to default"))) {
+                    guard enabled else { return }
+                    value = defaultValue; onEditingChanged(false)
+                }
         }
     }
 }

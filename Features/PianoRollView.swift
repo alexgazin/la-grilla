@@ -18,6 +18,12 @@ struct PianoRollView: View {
     @State private var renderedWidth: CGFloat = 0
     private static let measureZoom = ProcessInfo.processInfo.arguments.contains("--measure-piano-zoom")
     @State private var lowPitch=60
+    /// 66 · J: rows shown — every key, the key's scale (and any note off it) or only the pitches in use.
+    @AppStorage("notes.fold") private var foldRaw=PianoRollFold.all.rawValue
+    private var fold:PianoRollFold{PianoRollFold(rawValue:foldRaw) ?? .all}
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The rows of the roll for `pattern` (two octaves from `lowPitch`, folded).
+    private func rows(_ pattern:Pattern?)->PianoRollRows{fold.rows(low:lowPitch,notes:pattern?.notes ?? [],scale:keyScale)}
     @State private var listMode=false
     @State private var renaming=false
     @State private var trackName=""
@@ -98,9 +104,9 @@ struct PianoRollView: View {
         }
     }
     /// The visible pitch range and, under it, the chord sounding now (F9).
-    private var rollHeaderCenter:some View{
+    private func rollHeaderCenter(_ rows:PianoRollRows)->some View{
         VStack(spacing:1){
-            Text("\(noteName(lowPitch)) – \(noteName(lowPitch+23))").font(.caption.monospaced()).foregroundStyle(Color.muted)
+            Text("\(noteName(rows.lowest)) – \(noteName(rows.highest))").font(.caption.monospaced()).foregroundStyle(Color.muted)
             chordNowLabel
         }
     }
@@ -121,7 +127,7 @@ struct PianoRollView: View {
                     if listMode {eventList(pattern).frame(height:dynamicType.isAccessibilitySize ? 280:nil)} else {roll(pattern)}
                     if showSyllables {PianoSyllableRow(session:session,patternID:pattern.id).padding(.horizontal,16)}
                     if let note {NoteInspector(session:session,patternID:pattern.id,note:note,snap:snap,spelling:spelling)
-                        .transition(.move(edge:.bottom).combined(with:.opacity))}
+                        .transition(reduceMotion ? AnyTransition.opacity:AnyTransition.move(edge:.bottom).combined(with:.opacity))}
                     editBar(pattern).padding(.horizontal,16)
                     NoteToolsMenu(session:session,patternID:pattern.id,selected:selected).padding(.horizontal,16)
                 } else {LuzEmptyState(symbol:"pianokeys",title:"Add a melody track",detail:"Write a melody above your harmony.").padding(.horizontal,16)}
@@ -156,8 +162,22 @@ struct PianoRollView: View {
                 HStack{trackControl;Spacer(minLength:6);sectionControl}
             }
             HStack(spacing:12){StudioSegments(title:"Snap",selection:$snap,options:[(240,"1/16"),(480,"1/8"),(960,"1/4")])
+                if !listMode{foldMenu}
                 Button{listMode.toggle()}label:{Image(systemName:listMode ? "pianokeys":"list.bullet").frame(width:44,height:44)}.accessibilityLabel(LocalizedStringKey(listMode ? "Show piano roll":"Show note list"))}
         }
+    }
+    /// 66 · J: «Все / Лад / Используемые» (All / Scale / In use).
+    private var foldMenu:some View {
+        Menu{
+            ForEach(PianoRollFold.allCases){mode in
+                Button{foldRaw=mode.rawValue}label:{if mode==fold{Label(mode.title,systemImage:"checkmark")}else{Text(verbatim:mode.title)}}
+                    .accessibilityIdentifier("notes.fold.\(mode.rawValue)")
+            }
+        }label:{Image(systemName:fold == .all ? "pianokeys":"rectangle.compress.vertical").frame(width:44,height:44)}
+            .accessibilityLabel(Text(verbatim:AccessCopy.text("Rows")))
+            .accessibilityValue(Text(verbatim:fold.title))
+            .accessibilityShowsLargeContentViewer{Label(fold.title,systemImage:"rectangle.compress.vertical")}
+            .accessibilityIdentifier("notes.fold")
     }
     private var trackControl:some View {
         Button{showTrackActions=true}label:{
@@ -201,32 +221,38 @@ struct PianoRollView: View {
         pendingTrackRename=false;pendingOriginal=nil
     }
     func roll(_ p:Pattern)->some View {
-        VStack(spacing:0){
-            HStack{Button{lowPitch=max(0,lowPitch-12)}label:{Label("Octave",systemImage:"minus").frame(minHeight:44)}.disabled(lowPitch==0);Spacer(minLength:4);rollHeaderCenter;Spacer(minLength:4);Button{lowPitch=min(104,lowPitch+12)}label:{Image(systemName:"plus").frame(width:44,height:44)}.disabled(lowPitch==104)}.padding(.horizontal,16)
-            PianoRollViewport(bars: CGFloat(p.length)/CGFloat(barTicks), barWidth: $barWidth,
+        let rows=self.rows(p)
+        return VStack(spacing:0){
+            // 66 · J: In use shows every used pitch, so the octave buttons have nothing to move.
+            HStack{Button{lowPitch=max(0,lowPitch-12)}label:{Label("Octave",systemImage:"minus").frame(minHeight:44)}.disabled(lowPitch==0 || fold == .inUse);Spacer(minLength:4);rollHeaderCenter(rows);Spacer(minLength:4);Button{lowPitch=min(104,lowPitch+12)}label:{Image(systemName:"plus").frame(width:44,height:44)}.disabled(lowPitch==104 || fold == .inUse)}.padding(.horizontal,16)
+            PianoRollViewport(bars: CGFloat(p.length)/CGFloat(barTicks), barWidth: $barWidth, contentHeight: CGFloat(rows.height),
                               editing: noteDragging, focus: focusRect, measure: Self.measureZoom ? { width, visible in
                 renderedWidth = width; rollViewport = visible
             } : nil, visibleBar: { bar in
                 if firstVisibleBar != bar { firstVisibleBar = bar }
             }) {
                 HStack(spacing:0){
-                    VStack(spacing:0){Color.raised.frame(height:24);ForEach((lowPitch...lowPitch+23).reversed(),id:\.self){pitch in Button{preview(pitch)}label:{
+                    VStack(spacing:0){Color.raised.frame(height:24);ForEach(rows.pitches,id:\.self){pitch in Button{preview(pitch)}label:{
                         Text(noteName(pitch)).font(.system(size:11,weight:pitch%12==0 ? .bold:.medium,design:.monospaced))
                             .foregroundStyle(isBlack(pitch) ? Color.keyboardIvory:Color.keyboardGraphite)
-                            .frame(width:48,height:24).background(isBlack(pitch) ? Color.keyboardGraphite:Color.keyboardIvory)
+                            .frame(width:48,height:CGFloat(rows.rowHeight)).background(isBlack(pitch) ? Color.keyboardGraphite:Color.keyboardIvory)
                             .overlay(alignment:.bottom){Rectangle().fill(Color.ink.opacity(0.2)).frame(height:0.5)}
                             .overlay(alignment:.trailing){Rectangle().fill(Color.outline).frame(width:0.5)}
-                    }.buttonStyle(StudioQuietButtonStyle()).accessibilityLabel("Preview \(noteName(pitch))")}}
+                    }.buttonStyle(StudioQuietButtonStyle()).accessibilityLabel("Preview \(noteName(pitch))")
+                        .accessibilityShowsLargeContentViewer{Text(verbatim:noteName(pitch))}}}
                     VStack(spacing:0){
                         HStack(spacing:0){ForEach(0..<p.length/barTicks,id:\.self){bar in
                             HStack(spacing:5){Rectangle().fill(Color.muted).frame(width:1,height:8);Text(String(format:"%02d",bar+1)).font(.system(.caption2,design:.monospaced,weight:.semibold));Spacer(minLength:0)}
                                 .frame(width:barWidth,alignment:.leading)
+                                .accessibilityShowsLargeContentViewer{Text(verbatim:String(bar+1))}
                         }}.foregroundStyle(Color.muted).frame(height:24).background(Color.raised)
                             .overlay(alignment:.bottom){Rectangle().fill(Color.outline).frame(height:0.5)}
-                        RollCanvas(chordTones:chordTones(for:p),ghost:ghostNotes(for:p),scale:keyScale,pattern:p,projectID:session.project.id,revision:session.project.revision,clipID:clip?.id,sectionID:session.section.id,selected:selected,lowPitch:lowPitch,barWidth:barWidth,snap:snap,tick:sourcePlayhead,editingChanged:{noteDragging=$0},select:{id in selected=id},insert:{tick,pitch in add(p,tick:tick,pitch:pitch)},move:{id,tick,pitch in change(p.id){NoteEditing.move(id,in:&$0,tick:tick,pitch:pitch,step:snap)}},resize:{id,duration in change(p.id){NoteEditing.resize(id,in:&$0,duration:duration,step:snap)}},hold:{pitch in if let pitch,let id=track?.id{session.previewHold(pitches:[pitch],trackID:id)}else{session.endHold()}},bpm:session.project.bpm)
-                            .frame(width:CGFloat(p.length)/CGFloat(barTicks)*barWidth,height:576)
+                        RollCanvas(chordTones:chordTones(for:p),ghost:ghostNotes(for:p),scale:keyScale,pattern:p,projectID:session.project.id,revision:session.project.revision,clipID:clip?.id,sectionID:session.section.id,selected:selected,rows:rows,barWidth:barWidth,snap:snap,tick:sourcePlayhead,paste:pasteLanding(p),editingChanged:{noteDragging=$0},select:{id in selected=id},insert:{tick,pitch in add(p,tick:tick,pitch:pitch)},move:{id,tick,pitch in change(p.id){NoteEditing.move(id,in:&$0,tick:tick,pitch:pitch,step:snap)}},resize:{id,duration in change(p.id){NoteEditing.resize(id,in:&$0,duration:duration,step:snap)}},hold:{pitch in if let pitch,let id=track?.id{session.previewHold(pitches:[pitch],trackID:id)}else{session.endHold()}},bpm:session.project.bpm)
+                            .frame(width:CGFloat(p.length)/CGFloat(barTicks)*barWidth,height:CGFloat(rows.height))
                     }
                 }
+                // 66 · J: the roll is a dense editor; past AX2 keys and bars show in the large content viewer.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             .background(Color.panel)
             Text("Tap to add · hold and drag to move · drag selected note end to resize").font(.caption2).foregroundStyle(Color.muted).padding(.horizontal,16).padding(.top,7)
@@ -253,24 +279,63 @@ struct PianoRollView: View {
     }
     /// The selected note and its resize grip in viewport content coordinates (key column 48, ruler 24).
     private var focusRect:(id:UUID,rect:CGRect)? {
-        guard let note,(lowPitch...lowPitch+23).contains(note.pitch) else{return nil}
+        let rows=self.rows(pattern)
+        guard let note,let top=rows.y(of:note.pitch) else{return nil}
         let x=48+CGFloat(note.tick)/CGFloat(barTicks)*barWidth,width=max(4,CGFloat(note.duration)/CGFloat(barTicks)*barWidth)+44
-        return (note.id,CGRect(x:x,y:24+CGFloat(lowPitch+23-note.pitch)*24-10,width:width,height:44))
+        return (note.id,CGRect(x:x,y:24+CGFloat(top+rows.rowHeight/2)-22,width:width,height:44))
     }
     func editBar(_ p:Pattern)->some View {
         HStack(spacing:2){
-            IconButton(symbol:"plus",label:"Add note",color:.mint){add(p,tick:(note.map{$0.tick+$0.duration} ?? 0),pitch:note?.pitch ?? 72)}.accessibilityIdentifier("notes.add")
-            IconButton(symbol:"doc.on.doc",label:"Copy note"){clipboard=note}.disabled(note==nil)
-            IconButton(symbol:"doc.on.clipboard",label:"Paste note"){if var n=clipboard{n.tick=note.map{$0.tick+$0.duration} ?? n.tick;change(p.id){try NoteEditing.insert(n,into:&$0,step:snap)}}}.disabled(clipboard==nil)
-            IconButton(symbol:"plus.square.on.square",label:"Duplicate note"){if let id=selected{change(p.id){try NoteEditing.duplicate(id,in:&$0,step:snap)}}}.disabled(note==nil)
-            IconButton(symbol:"trash",label:"Delete note",color:.record){if let id=selected{change(p.id){$0.notes?.removeAll{$0.id==id}};selected=nil}}.disabled(note==nil)
-            Spacer(minLength:0)
+            // 66 · J: every edit of the selected note is a button (move, transpose, octave, duplicate, delete),
+            // so no gesture is the only way; they scroll after the four note buttons.
+            ScrollView(.horizontal,showsIndicators:false){
+                HStack(spacing:2){
+                    IconButton(symbol:"plus",label:"Add note",color:.mint){add(p,tick:(note.map{$0.tick+$0.duration} ?? 0),pitch:note?.pitch ?? 72)}.accessibilityIdentifier("notes.add")
+                    IconButton(symbol:"doc.on.doc",label:"Copy note"){clipboard=note}.disabled(note==nil)
+                    IconButton(symbol:"doc.on.clipboard",label:"Paste note"){paste(p)}.disabled(clipboard==nil)
+                        .accessibilityValue(Text(verbatim:pasteLanding(p).map{landingWords($0)} ?? ""))
+                    IconButton(symbol:"plus.square.on.square",label:"Duplicate note"){operate(.duplicate,in:p)}.disabled(note==nil)
+                    IconButton(symbol:"trash",label:"Delete note",color:.record){operate(.delete,in:p)}.disabled(note==nil)
+                    Rectangle().fill(Color.outline).frame(width:0.5,height:24).padding(.horizontal,4).accessibilityHidden(true)
+                    ForEach([NoteOperation.earlier,.later,.down,.up,.octaveDown,.octaveUp]){operation in
+                        Button{operate(operation,in:p)}label:{Image(systemName:operation.symbol).font(StudioTypography.icon).frame(minWidth:44,minHeight:44).contentShape(Rectangle())}
+                            .buttonStyle(StudioQuietButtonStyle(radius:22)).disabled(note==nil)
+                            .accessibilityLabel(Text(verbatim:operation.title(fold:fold)))
+                            .accessibilityShowsLargeContentViewer{Label(operation.title(fold:fold),systemImage:operation.symbol)}
+                            .accessibilityIdentifier("notes.op.\(operation.rawValue)")
+                    }
+                }
+            }.scrollBounceBehavior(.basedOnSize,axes:.horizontal)
             if !dynamicType.isAccessibilitySize,let track {TrackSoundButton(session:session,trackID:track.id,compact:true).frame(width:80)}
             let count = Text("\(p.notes?.count ?? 0)").font(.caption.monospaced())
                 .foregroundStyle(Color.muted).accessibilityIdentifier("notes.count")
             if Self.measureZoom {
                 count.accessibilityValue(Text(verbatim: "\(renderedWidth),\(rollViewport.minY)"))
             } else { count }
+        }
+    }
+    /// 66 · J: where Paste would put the copied note (drawn as a dashed outline before pasting).
+    private func pasteLanding(_ p:Pattern)->NoteEvent?{clipboard.map{NotePaste.landing($0,after:note,patternLength:p.length,step:snap)}}
+    /// "C5 at 2:1".
+    private func landingWords(_ n:NoteEvent)->String{AccessCopy.format("%@ at %@",noteName(n.pitch),MusicalPosition(tick:n.tick).description)}
+    private func paste(_ p:Pattern){
+        guard let copied=clipboard else{return}
+        let after=note
+        var pasted:UUID?
+        change(p.id){pasted=try NotePaste.paste(copied,after:after,into:&$0,step:snap)}
+        if let pasted{selected=pasted;if let n=session.project.patterns.first(where:{$0.id==p.id})?.notes?.first(where:{$0.id==pasted}){AccessAnnouncer.say(landingWords(n))}}
+    }
+    /// One button's edit of the selected note, then the selection that follows (the copy, or none).
+    private func operate(_ operation:NoteOperation,in p:Pattern){
+        guard let id=selected else{return}
+        var next:Set<UUID>=[]
+        let keyRoot=session.project.keyRoot,minor=session.project.minor,fold=self.fold,snap=self.snap
+        change(p.id){next=operation.apply(to:&$0,ids:[id],step:snap,fold:fold,keyRoot:keyRoot,minor:minor)}
+        selected=next.first
+        Luz.Haptics.selection()
+        if let id=next.first,let n=session.project.patterns.first(where:{$0.id==p.id})?.notes?.first(where:{$0.id==id}){
+            if operation == .down || operation == .up || operation == .octaveDown || operation == .octaveUp{preview(n.pitch)}
+            AccessAnnouncer.say(landingWords(n))
         }
     }
     func change(_ id:UUID,_ action:(inout Pattern)throws->Void){session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==id}){try action(&p.patterns[i])}}}
@@ -285,6 +350,8 @@ struct PianoRollView: View {
 private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
     let bars: CGFloat
     @Binding var barWidth: CGFloat
+    /// 66 · J: the rows' height (576 pt for two octaves of keys; folded rows may be fewer).
+    var contentHeight: CGFloat = 576
     let editing: Bool
     /// The selected note (content coordinates) is scrolled into view when the selection changes.
     var focus: (id: UUID, rect: CGRect)? = nil
@@ -298,7 +365,7 @@ private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.update(content: content(), bars: bars, width: barWidth, editing: editing,
+        controller.update(content: content(), bars: bars, width: barWidth, height: contentHeight, editing: editing,
                           setWidth: { barWidth = $0 }, measure: measure)
         controller.visibleBar = visibleBar
         controller.reveal(focus)
@@ -309,6 +376,7 @@ private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
         private let host: UIHostingController<Content>
         private var width: CGFloat = 240
         private var bars: CGFloat = 1
+        private var rowsHeight: CGFloat = 576
         private var setWidth: ((CGFloat) -> Void)?
         private var measure: ((CGFloat, CGRect) -> Void)?
         private var lastMeasurement = CGRect.null
@@ -338,12 +406,13 @@ private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
             host.didMove(toParent: self)
         }
 
-        func update(content: Content, bars: CGFloat, width: CGFloat, editing: Bool,
+        func update(content: Content, bars: CGFloat, width: CGFloat, height: CGFloat, editing: Bool,
                     setWidth: @escaping (CGFloat) -> Void, measure: ((CGFloat, CGRect) -> Void)?) {
             loadViewIfNeeded()
             self.measure = measure
             self.setWidth = setWidth
             self.bars = bars
+            self.rowsHeight = height
             self.width = width
             host.rootView = content
             scroll.panGestureRecognizer.isEnabled = !editing
@@ -356,7 +425,7 @@ private struct PianoRollViewport<Content: View>: UIViewControllerRepresentable {
             applyReveal()
         }
         private func layoutCanvas() {
-            let size = CGSize(width: 48+bars*width, height: 24+24*24)
+            let size = CGSize(width: 48+bars*width, height: 24+rowsHeight)
             if host.view.frame.size != size { host.view.frame = CGRect(origin: .zero, size: size) }
             if scroll.contentSize != size { scroll.contentSize = size }
             reportGeometry()
@@ -525,7 +594,9 @@ private struct RollCanvas:View {
     /// F9: pitch classes of the song key's scale (faint row tint everywhere).
     var scale:Set<Int>=[]
     let pattern:Pattern;let projectID:UUID;let revision:Int;let clipID:UUID?;let sectionID:UUID
-    let selected:UUID?;let lowPitch:Int;let barWidth:CGFloat;let snap:Int;let tick:Double
+    let selected:UUID?;let rows:PianoRollRows;let barWidth:CGFloat;let snap:Int;let tick:Double
+    /// 66 · J: where Paste would put the copied note, outlined with dashes (nil = nothing copied).
+    var paste:NoteEvent?=nil
     let editingChanged:(Bool)->Void
     let select:(UUID?)->Void;let insert:(Int,Int)->Void;let move:(UUID,Int,Int)->Void;let resize:(UUID,Int)->Void
     /// U29: the pitch a held note sounds at while it is moved (nil when the finger lifts).
@@ -542,7 +613,7 @@ private struct RollCanvas:View {
     private enum Operation:Equatable {case move,resize}
     private struct Context:Equatable {
         let projectID:UUID;let revision:Int;let clipID:UUID?;let sectionID:UUID;let patternID:UUID
-        let length:Int;let selected:UUID?;let lowPitch:Int;let barWidth:CGFloat;let snap:Int
+        let length:Int;let selected:UUID?;let rows:PianoRollRows;let barWidth:CGFloat;let snap:Int
     }
     private struct Anchor {
         let context:Context;let operation:Operation;let original:NoteEvent
@@ -552,15 +623,17 @@ private struct RollCanvas:View {
         var preview:NoteEvent
         var original:NoteEvent {anchor.original}
     }
-    private var context:Context {Context(projectID:projectID,revision:revision,clipID:clipID,sectionID:sectionID,patternID:pattern.id,length:pattern.length,selected:selected,lowPitch:lowPitch,barWidth:barWidth,snap:snap)}
+    private var context:Context {Context(projectID:projectID,revision:revision,clipID:clipID,sectionID:sectionID,patternID:pattern.id,length:pattern.length,selected:selected,rows:rows,barWidth:barWidth,snap:snap)}
     private var selectedNote:NoteEvent? {pattern.notes?.first{$0.id==selected}}
     private var displayedSelection:NoteEvent? {interaction?.preview ?? selectedNote}
     private var contentWidth:CGFloat {CGFloat(pattern.length)/CGFloat(barTicks)*barWidth}
     private var touching:Bool {gestureAnchor != nil || resizing}
-    private func rect(_ n:NoteEvent)->CGRect {CGRect(x:CGFloat(n.tick)/CGFloat(barTicks)*barWidth,y:CGFloat(lowPitch+23-n.pitch)*24+2,width:max(4,CGFloat(n.duration)/CGFloat(barTicks)*barWidth-2),height:20)}
-    private func hit(_ point:CGPoint)->NoteEvent? {(pattern.notes ?? []).filter{(lowPitch...lowPitch+23).contains($0.pitch)}.sorted{($0.id==selected ? 0:1)<($1.id==selected ? 0:1)}.first{rect($0).insetBy(dx:-8,dy:-2).contains(point)}}
+    private var rowHeight:CGFloat {CGFloat(rows.rowHeight)}
+    private var rowsHeight:CGFloat {CGFloat(rows.height)}
+    private func rect(_ n:NoteEvent)->CGRect {CGRect(x:CGFloat(n.tick)/CGFloat(barTicks)*barWidth,y:CGFloat(rows.y(of:n.pitch) ?? -rows.rowHeight)+2,width:max(4,CGFloat(n.duration)/CGFloat(barTicks)*barWidth-2),height:rowHeight-4)}
+    private func hit(_ point:CGPoint)->NoteEvent? {(pattern.notes ?? []).filter{rows.contains($0.pitch)}.sorted{($0.id==selected ? 0:1)<($1.id==selected ? 0:1)}.first{rect($0).insetBy(dx:-8,dy:-2).contains(point)}}
     private func endpoint(_ note:NoteEvent)->CGFloat {CGFloat(note.tick+note.duration)/CGFloat(barTicks)*barWidth}
-    private func gripCenter(_ note:NoteEvent)->CGPoint {CGPoint(x:min(max(22,endpoint(note)+14),max(22,contentWidth-22)),y:min(554,max(22,rect(note).midY)))}
+    private func gripCenter(_ note:NoteEvent)->CGPoint {CGPoint(x:min(max(22,endpoint(note)+14),max(22,contentWidth-22)),y:min(rowsHeight-22,max(22,rect(note).midY)))}
     private func position(_ tick:Int)->String {MusicalPosition(tick:tick).description}
 
     var body:some View {
@@ -568,7 +641,7 @@ private struct RollCanvas:View {
             drawing.allowsHitTesting(false)
             PianoCanvasInput(hitNote: hit, tap: { point in
                 if let note = hit(point) { select(note.id) }
-                else { insert(Int(point.x/barWidth*CGFloat(barTicks)), min(127,max(0,lowPitch+23-Int(point.y/24)))) }
+                else { insert(Int(point.x/barWidth*CGFloat(barTicks)), rows.pitch(atY:Double(point.y))) }
             }, drag: { note, translation in
                 update(.move, translation: translation, note: note)
             }, end: { translation in
@@ -593,7 +666,7 @@ private struct RollCanvas:View {
             .accessibilityAction(named:Text("Up a semitone")){if let note=selectedNote{move(note.id,note.tick,min(127,note.pitch+1))}}
             .accessibilityAction(named:Text("Down a semitone")){if let note=selectedNote{move(note.id,note.tick,max(0,note.pitch-1))}}
             .accessibilityIdentifier("notes.canvas")
-            if let note=displayedSelection,(lowPitch...lowPitch+23).contains(note.pitch) {
+            if let note=displayedSelection,rows.contains(note.pitch) {
                 resizeGrip(note).position(gripCenter(note))
             }
             if let draft=interaction?.preview {
@@ -618,10 +691,10 @@ private struct RollCanvas:View {
     }
     private var drawing:some View {
         Canvas{context,size in
-            for row in 0..<24 {
-                let pitch=lowPitch+23-row,y=CGFloat(row)*24
+            for (row,pitch) in rows.pitches.enumerated() {
+                let y=CGFloat(row)*rowHeight
                 let black=[1,3,6,8,10].contains(pitch%12)
-                context.fill(Path(CGRect(x:0,y:y,width:size.width,height:24)),with:.color(black ? .ink:.panel))
+                context.fill(Path(CGRect(x:0,y:y,width:size.width,height:rowHeight)),with:.color(black ? .ink:.panel))
                 var line=Path();line.move(to:CGPoint(x:0,y:y));line.addLine(to:CGPoint(x:size.width,y:y))
                 context.stroke(line,with:.color(pitch%12==11 ? .outline:.raised),lineWidth:0.5)
             }
@@ -633,14 +706,14 @@ private struct RollCanvas:View {
                 let color:Color=bar ? .muted.opacity(0.5):beat ? .outline:.raised
                 context.stroke(line,with:.color(color),lineWidth:bar ? 1:0.5)
             }
-            for note in ghost where (lowPitch...lowPitch+23).contains(note.pitch) {
+            for note in ghost where rows.contains(note.pitch) {
                 context.fill(Path(roundedRect:rect(note),cornerRadius:3),with:.color(.studioText.opacity(0.12)))
             }
             let drag=interaction
             for original in pattern.notes ?? [] {
                 var note=original
                 if let drag,drag.original.id==original.id{note=drag.preview}
-                guard (lowPitch...lowPitch+23).contains(note.pitch) else{continue}
+                guard rows.contains(note.pitch) else{continue}
                 let r=rect(note),active=note.id==selected || note.id==drag?.original.id
                 let shape=Path(roundedRect:r,cornerRadius:4)
                 context.fill(shape,with:.color(.mint.opacity(active ? 1:0.35+Double(note.velocity)/254)))
@@ -663,6 +736,10 @@ private struct RollCanvas:View {
                 if let span=chordTones.first(where:{$0.range.contains(note.tick)}),!span.tones.contains(note.pitch%12) {
                     context.fill(Path(ellipseIn:CGRect(x:r.minX+2,y:r.midY-3,width:6,height:6)),with:.color(.harmony))
                 }
+            }
+            // 66 · J: the paste preview, where the copied note lands.
+            if let paste,rows.contains(paste.pitch){
+                context.stroke(Path(roundedRect:rect(paste),cornerRadius:4),with:.color(.studioText.opacity(0.8)),style:StrokeStyle(lineWidth:1.5,dash:[4,3]))
             }
             if tick>=0 && tick<Double(pattern.length){let x=CGFloat(tick)/CGFloat(barTicks)*barWidth;var line=Path();line.move(to:CGPoint(x:x,y:0));line.addLine(to:CGPoint(x:x,y:size.height));context.stroke(line,with:.color(.mint),lineWidth:1.5)}
         }
@@ -692,17 +769,17 @@ private struct RollCanvas:View {
     /// everywhere; inside each chord its tones are tinted, the root strongest.
     /// One rectangle per tinted row and chord, behind the grid lines and notes.
     private func drawChordRows(in context:GraphicsContext,width:CGFloat){
-        for row in 0..<24 where scale.contains((lowPitch+23-row)%12) {
-            context.fill(Path(CGRect(x:0,y:CGFloat(row)*24,width:width,height:24)),with:.color(.harmony.opacity(0.06)))
+        for (row,pitch) in rows.pitches.enumerated() where scale.contains(pitch%12) {
+            context.fill(Path(CGRect(x:0,y:CGFloat(row)*rowHeight,width:width,height:rowHeight)),with:.color(.harmony.opacity(0.06)))
         }
         for span in chordTones {
             let minX=CGFloat(span.range.lowerBound)/CGFloat(barTicks)*barWidth
             let maxX=min(width,CGFloat(span.range.upperBound)/CGFloat(barTicks)*barWidth)
             guard maxX>minX else{continue}
-            for row in 0..<24 {
-                let opacity=chordRowOpacity((lowPitch+23-row)%12,in:span)
+            for (row,pitch) in rows.pitches.enumerated() {
+                let opacity=chordRowOpacity(pitch%12,in:span)
                 guard opacity>0 else{continue}
-                context.fill(Path(CGRect(x:minX,y:CGFloat(row)*24,width:maxX-minX,height:24)),with:.color(.harmony.opacity(opacity)))
+                context.fill(Path(CGRect(x:minX,y:CGFloat(row)*rowHeight,width:maxX-minX,height:rowHeight)),with:.color(.harmony.opacity(opacity)))
             }
         }
     }
@@ -727,7 +804,7 @@ private struct RollCanvas:View {
                 .onEnded{drag in finish(.resize,translation:drag.translation)})
     }
     private func endpointGuide(_ note:NoteEvent)->some View {
-        Path{path in path.move(to:CGPoint(x:endpoint(note),y:max(0,rect(note).minY-58)));path.addLine(to:CGPoint(x:endpoint(note),y:min(576,rect(note).maxY+10)))}
+        Path{path in path.move(to:CGPoint(x:endpoint(note),y:max(0,rect(note).minY-58)));path.addLine(to:CGPoint(x:endpoint(note),y:min(rowsHeight,rect(note).maxY+10)))}
             .stroke(Color.mint,style:StrokeStyle(lineWidth:1,dash:[3,3])).allowsHitTesting(false)
     }
     private func readout(_ note:NoteEvent)->some View {
@@ -744,7 +821,7 @@ private struct RollCanvas:View {
     private func readoutPosition(_ note:NoteEvent)->CGPoint {
         let finger=gripCenter(note)
         let center=NoteGesturePreview.readoutCenter(finger:.init(x:Double(finger.x),y:Double(finger.y)),noteMinY:Double(rect(note).minY),
-                                                    readoutWidth:128,readoutHeight:48,contentWidth:Double(contentWidth),contentHeight:576)
+                                                    readoutWidth:128,readoutHeight:48,contentWidth:Double(contentWidth),contentHeight:rows.height)
         return CGPoint(x:center.x,y:center.y)
     }
     private func update(_ operation:Operation,translation:CGSize,note:NoteEvent?){
@@ -768,7 +845,7 @@ private struct RollCanvas:View {
         // Build 44: the same model function computes the drawn and the saved note.
         NoteGesturePreview.preview(interaction.original,operation:interaction.operation == .resize ? .resize:.move,
                                    patternLength:pattern.length,translationX:Double(translation.width),translationY:Double(translation.height),
-                                   barWidth:Double(barWidth),step:snap,visiblePitches:lowPitch...lowPitch+23)
+                                   barWidth:Double(barWidth),step:snap,rows:rows)
     }
     private func finish(_ operation:Operation,translation:CGSize){
         defer{cancel()}
