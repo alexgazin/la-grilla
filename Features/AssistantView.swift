@@ -105,7 +105,8 @@ struct AssistantView:View {
         TextEditor(text:$input).focused($focused).frame(height:110).scrollContentBackground(.hidden).padding(8).modifier(StudioSurface()).overlay(alignment:.topLeading){if input.isEmpty && !focused{Text(LocalizedStringKey(mode == .claude ? "Try: make the chorus sadder":"Try: Tempo 110")).font(.subheadline).foregroundStyle(Color.muted).padding(16).allowsHitTesting(false).accessibilityHidden(true)}}.accessibilityLabel("Command").accessibilityIdentifier("assistant.input")
             .onChange(of:input){_,value in inputChanged(value)}
         // U69: hints from what you asked before and phrases the assistant understands.
-        if proposal==nil,songEditPlan==nil,input.count<40{QueryHintsRow(hints:assistantHints,identifier:"assistant.hint"){input=$0}}
+        // 65: it stays while a long request is typed (it used to vanish at 40 characters or when nothing matched).
+        if proposal==nil,songEditPlan==nil{QueryHintsRow(hints:assistantHints,identifier:"assistant.hint"){pickHint($0)}}
     }
     @ViewBuilder private var errorBlock:some View {
         if let error{
@@ -167,7 +168,8 @@ struct AssistantView:View {
         if let songEditPlan,let songEditSource{
             SongEditReview(session:session,plan:songEditPlan,source:songEditSource,candidate:songEditCandidate,
                            choose:{reviewSongEdit(songEditPlan.choosing($0),source:songEditSource)},
-                           recalculate:{generate()},apply:{applySongEdit(songEditPlan)},discard:{clearSongEdit()})
+                           recalculate:{generate()},apply:{applySongEdit(songEditPlan)},discard:{clearSongEdit()},
+                           askClaude:mode == .claude ? {askClaudeInstead()}:nil)
                 .transition(Luz.Transition.rise(reduceMotion))
         }
     }
@@ -372,6 +374,9 @@ struct AssistantView:View {
     }
     /// Commands only: what this iPhone can do with the words, or why it can't.
     private func answerWithCommands(_ route:AssistantRoute,snapshot:Project,scope:UUID){
+        // 65: the bar edit this iPhone can do comes first (instruments for these bars, a key, drums left out):
+        // the parser's plan alone made only «Убрать Барабаны · такт 4» of the ambient request.
+        if case .claudeEdit(let bars)=route,claude.editOnThisIPhone(input,project:snapshot,bars:bars)==nil{return}
         if SongEditParser.intent(input,project:snapshot) == .edit{reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot);return}
         if case .claudeMix=route,MixWordsTask.offlinePlan(.init(text:input,project:snapshot,language:ClaudeRunner.language)) != nil{claude.mix(input,project:snapshot);return}
         if case .composer=route,let brief=try? TrackBrief.offlineCreationRequest(input){session.openTrackBuilder(idea:input,suggestion:brief);return}
@@ -390,6 +395,8 @@ struct AssistantView:View {
     }
     private func askClaudeToEdit(_ bars:ClosedRange<Int>,snapshot:Project,scope:UUID){
         guard claude.ready else {
+            // 65: what this iPhone can do with the words first (instruments, a key, drums left out, note edits).
+            if claude.editOnThisIPhone(input,project:snapshot,bars:bars)==nil{return}
             claude.needsConnection=true
             // What the parser on this iPhone made of the words, and what it couldn't do.
             if SongEditParser.intent(input,project:snapshot) == .edit{reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot)}
@@ -407,10 +414,16 @@ struct AssistantView:View {
         }
         session.openComposer(idea:input)
     }
+    /// 65: when this iPhone can't do it either, Claude's card stays (Retry) and the reason shows under the field.
     private func editOnThisIPhone(){
-        guard !claude.editOnThisIPhone() else{return}
-        claude.request.reset()
-        error=NSLocalizedString("This iPhone doesn't know these words. Ask Claude, or try a command.",comment:"Assistant")
+        error=claude.editOnThisIPhone()
+    }
+    /// 65: "Ask Claude" under a review that would change nothing.
+    private func askClaudeInstead(){
+        let snapshot=session.project,scope=session.section.id
+        clearSongEdit();error=nil;claude.reset();claude.refresh()
+        guard claude.ready else{claude.needsConnection=true;return}
+        claude.edit(input,project:snapshot,bars:AssistantRoute.bars(for:input,project:snapshot,selectedSectionID:scope))
     }
     private func listenClaude(_ variant:AIVariant){
         guard let candidate=variant.candidate else{return}
@@ -441,7 +454,17 @@ struct AssistantView:View {
         catch{self.error=error.localizedDescription}
     }
     private var assistantHints:[String]{
-        QuerySuggestions.top(input,history:(session.project.editLog ?? [])+recentPrompts,examples:QuerySuggestions.assistantExamples(russian:Locale.current.language.languageCode?.identifier=="ru"))
+        let history=(session.project.editLog ?? [])+recentPrompts
+        let examples=QuerySuggestions.assistantExamples(russian:Locale.current.language.languageCode?.identifier=="ru")
+        let matching=QuerySuggestions.top(input,history:history,examples:examples)
+        // 65: when nothing matches the words typed, the exact commands are still offered.
+        return matching.isEmpty ? QuerySuggestions.top("",history:history,examples:examples):matching
+    }
+    /// A hint completes a few typed words; after a longer request it is added on, so the request is kept.
+    private func pickHint(_ hint:String){
+        let typed=input.trimmingCharacters(in:.whitespacesAndNewlines)
+        if typed.count<40 || hint.lowercased().hasPrefix(typed.lowercased()){input=hint;return}
+        input=typed+(".!?".contains(typed.last ?? ".") ? " ":". ")+hint
     }
     private func rememberPrompt(_ text:String){
         let prompt=text.trimmingCharacters(in:.whitespacesAndNewlines)

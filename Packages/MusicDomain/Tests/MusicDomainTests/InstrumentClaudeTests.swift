@@ -166,9 +166,15 @@ struct InstrumentClaudeTests {
             let input = BarEditTask.Input(project: project, bars: bars, text: "припев струнными и медью", language: "ru")
             let plan = try #require(BarEditTask.offlinePlan(input))
             let result = try BarEditTask.result(plan, input: input)
-            #expect(result.output.project.tracks[0].studioSound == "strings-ensemble" && result.output.project.tracks[3].studioSound == "brass-section")
-            #expect(result.output.rows == ["Harmony → String ensemble", "Lead → Brass section"])
-            #expect(Compiler.notes(result.output.project) == Compiler.notes(project), "No note moves")
+            // 65: in part of the song each named instrument gets a new track that plays only in the
+            // selected bars; the song's own tracks keep their sound and every note.
+            let edited = result.output.project
+            #expect(edited.tracks.count == 6 && edited.tracks[4].studioSound == "strings-ensemble" && edited.tracks[5].studioSound == "brass-section")
+            #expect(edited.tracks[0].studioSound == project.tracks[0].studioSound && edited.tracks[3].studioSound == project.tracks[3].studioSound)
+            #expect(result.output.rows == ["Melody 2 → String ensemble", "Melody 3 → Brass section"])
+            #expect(Compiler.notes(edited).filter { $0.track < 4 } == Compiler.notes(project), "No note moves")
+            let added = Compiler.notes(edited).filter { $0.track >= 4 }
+            #expect(Set(added.map(\.track)) == [4, 5] && added.allSatisfy { bars.contains($0.tick / barTicks) }, "Both play, in the chorus only")
         }
     }
 

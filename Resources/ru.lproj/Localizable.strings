@@ -3376,6 +3376,12 @@
 "Your own drums were kept: %@" = "Ваши барабаны сохранены: %@";
 "This changes a whole part; select all of it first: %@" = "Это меняет всю часть — сначала выделите её целиком: %@";
 "Not a change to the selected bars, left out: %@" = "Не относится к выбранным тактам, пропущено: %@";
+/* 65 · Bar edits: what stays inside the selection, and plans that change nothing */
+"Changed bars outside the selection, left out: %@" = "Меняло такты вне выделения, пропущено: %@";
+"%@: the track's sound changes in the whole song." = "%@: звук дорожки меняется во всей песне.";
+"Done on this iPhone from your words; what didn't fit is listed." = "Сделано на этом iPhone по вашим словам; что не подошло — ниже.";
+"Bars %d–%d: chords %@" = "Такты %d–%d: аккорды %@";
+"Nothing would change in these bars. Reword the request or ask Claude." = "В этих тактах ничего не изменится. Переформулируйте запрос или спросите Claude.";
 "A fix of an unknown kind was left out: %@" = "Исправление неизвестного вида пропущено: %@";
 "A fix did not fit the song and was left out: %@" = "Исправление не подошло к песне и пропущено: %@";
 "The form works; a few small ideas below." = "Форма работает; ниже несколько небольших идей.";

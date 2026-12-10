@@ -133,18 +133,56 @@ struct AssistantClaudeHeader: View {
         }
     }
 
-    /// The same bar edit from the words this iPhone knows (false when it knows none of them).
+    /// The same bar edit from the words this iPhone knows: nil when its preview is on screen, else
+    /// why not (an English key for the caller to localize).
     @discardableResult
-    func editOnThisIPhone() -> Bool {
-        guard let asked, let bars else { return false }
+    func editOnThisIPhone() -> String? {
+        switch onDevicePreview() {
+        case .success(let model): request.show(model); return nil
+        case .failure(let reason): return reason.key
+        }
+    }
+
+    /// 65 · A bar edit on this iPhone while Claude isn't connected: nil when its preview is on screen.
+    @discardableResult
+    func editOnThisIPhone(_ text: String, project: Project, bars scope: ClosedRange<Int>) -> String? {
+        reset()
+        bars = scope; asked = (text, project)
+        switch onDevicePreview() {
+        case .success(let model):
+            // Started as a request on this iPhone, so "Try again" shows it again rather than an older request.
+            request.start(onDevice: true) { model }
+            return nil
+        case .failure(let reason):
+            bars = nil; asked = nil
+            return reason.key
+        }
+    }
+
+    struct OnDeviceFailure: Error { let key: String }
+    static let unknownWords = "This iPhone doesn't know these words. Ask Claude, or try a command."
+    static let nothingChanges = "Nothing would change in these bars. Reword the request or ask Claude."
+
+    /// 65 · The bar edit's planner first (note edits, instruments, a key, drums left out), as the
+    /// Grid's bar edit does; then the words of the offline plan, each change kept inside the bars.
+    private func onDevicePreview() -> Result<AIPreviewModel, OnDeviceFailure> {
+        guard let asked, let bars else { return .failure(OnDeviceFailure(key: AssistantClaude.unknownWords)) }
+        switch BarEditPlanner.local(asked.text, project: asked.project, bars: bars) {
+        case .ready(let candidate, let rows, let explanation, let repairs):
+            answeredByClaude = false; editActions = []
+            return .success(AssistantClaude.preview(candidate, rows: rows, explanation: explanation, source: .offline,
+                                                    usage: nil, repairs: repairs, base: asked.project.revision))
+        case .needsClaude(let reasons) where reasons.contains(BarEditPlanner.nothingChanges):
+            return .failure(OnDeviceFailure(key: AssistantClaude.nothingChanges))
+        case .choose, .needsClaude: break
+        }
         let input = BarEditTask.Input(project: asked.project, bars: bars, text: asked.text, language: ClaudeRunner.language)
-        guard let outcome = try? ClaudeRunner.offline(BarEditTask.self, input: input) else { return false }
+        guard let outcome = try? ClaudeRunner.offline(BarEditTask.self, input: input) else { return .failure(OnDeviceFailure(key: AssistantClaude.unknownWords)) }
         answeredByClaude = false
         let output = outcome.result.output
         editActions = output.actions
-        request.show(AssistantClaude.preview(output.project, rows: output.rows, explanation: outcome.result.explanation, source: .offline,
-                                  usage: nil, repairs: outcome.result.repairs, base: asked.project.revision))
-        return true
+        return .success(AssistantClaude.preview(output.project, rows: output.rows, explanation: outcome.result.explanation, source: .offline,
+                                                usage: nil, repairs: outcome.result.repairs, base: asked.project.revision))
     }
 
     /// 59 · The musician swapped or removed an instrument chip: the same edit with these actions,
