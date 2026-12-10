@@ -41,7 +41,13 @@ public enum AssistantRoute: Equatable, Sendable {
         let section = selectedSectionID ?? project.sections.first?.id
         if SongEditParser.intent(request, project: project) == .edit {
             let plan = SongEditParser.plan(request, project: project, selectedSectionID: section)
-            if plan.isApplicable || (plan.needsClarification && plan.problems.isEmpty) { return .localEdit }
+            if plan.needsClarification && plan.problems.isEmpty { return .localEdit }
+            // 65: a plan that changes nothing you can hear (the drums of a bar that only plays a fill)
+            // is no local edit; Claude reads the words instead.
+            if plan.isApplicable {
+                guard let candidate = try? SongEditor.apply(plan, to: project) else { return .localEdit }
+                if SongEditDiff.audible(before: project, after: candidate) { return .localEdit }
+            }
         }
         // 4. The Assistant's own commands: tempo, key, chords, jazz up, a sketch.
         if let section, commandWorks(request, project: project, sectionID: section) { return .command }

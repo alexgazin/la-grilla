@@ -72,7 +72,10 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
         case "setTexture": return String(format: NSLocalizedString("%@: texture %@", comment: "Action"), partName, NSLocalizedString((ChordTexture(rawValue: value) ?? .sustain).title, comment: "Texture"))
         case "setBass": return String(format: NSLocalizedString("%@: bass %@", comment: "Action"), partName, NSLocalizedString((BassStyle(rawValue: value) ?? .held).title, comment: "Bass style"))
         case "setRhythm": return String(format: NSLocalizedString("%@: beat %@", comment: "Action"), partName, NSLocalizedString(BeatPreset.preset(value)?.title ?? value, comment: "Beat"))
-        case "setChords": return String(format: NSLocalizedString("%@: chords %@", comment: "Action"), partName, value)
+        case "setChords":
+            // 65: a bar edit's chords name their bars, not a part.
+            if partName.isEmpty, fromBar >= 1, toBar >= fromBar { return String(format: NSLocalizedString("Bars %d–%d: chords %@", comment: "Action"), fromBar, toBar, value) }
+            return String(format: NSLocalizedString("%@: chords %@", comment: "Action"), partName, value)
         case "addTransition": return String(format: NSLocalizedString("End of %@: %@", comment: "Action"), partName, NSLocalizedString(SongActionResolver.transition(value)?.summary ?? value, comment: "Transition"))
         case "removeTransition": return String(format: NSLocalizedString("End of %@: straight on", comment: "Action"), partName)
         case "repeatBars": return String(format: NSLocalizedString("Repeat bars %d–%d ×%d", comment: "Action"), fromBar, toBar, Int(amount))
@@ -214,7 +217,9 @@ public enum SongActionResolver {
         return number == project.tracks.filter({ $0.role == .melody }).count + 1 ? number : nil
     }
 
-    public static func apply(_ action: SongAction, to project: inout Project) throws {
+    /// 65 · `only` (song bars, 0-based, inclusive): a melody track the action adds plays only in these
+    /// bars (a bar edit's selection); nil plays it over the whole song.
+    public static func apply(_ action: SongAction, to project: inout Project, only: ClosedRange<Int>? = nil) throws {
         switch action.kind {
         case "setEnergy":
             let id = try section(action, in: project).id
@@ -303,7 +308,7 @@ public enum SongActionResolver {
                 try grown.addMelody()
                 try grown.setInstrument(found.entry.id, track: grown.tracks.count - 1)
                 // 63: the new track plays at once (an empty flute track was silent in the preview).
-                MelodyWriting.fillSilent(grown.tracks.count - 1, in: &grown)
+                MelodyWriting.fillSilent(grown.tracks.count - 1, only: only, in: &grown)
                 project = grown
                 break
             }
