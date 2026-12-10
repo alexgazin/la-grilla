@@ -111,6 +111,19 @@ public enum SketchComposer {
         return chordSequence(plan, variation: random.pick(StyleHarmony.sketchCount(plan.style, minor: plan.minor)), cycle: cycle, register: register)
     }
 
+    /// 65 · The chorus answering the verse `compose` writes for `plan`: the same harmony's chorus
+    /// (`StyleHarmony`, picked by the same seed), one chord a bar, voiced like the verse.
+    static func chorusSequence(_ plan: SketchPlan, register: Int) -> [Chord] {
+        var random = Random(seed: plan.seed)
+        let pick = random.pick(StyleHarmony.sketchCount(plan.style, minor: plan.minor))
+        let progression = StyleHarmony.sketchBars(plan.style, minor: plan.minor, pick: pick, part: .chorus)
+        return (0..<plan.bars).map { bar in
+            let (offset, quality) = progression[bar % progression.count]
+            let root = (plan.root + offset) % 12
+            return Chord(root: root, quality: quality, voicedNotes: quality.intervals.map { 60 + root + $0 }, rootBassPitch: 36 + root + register * 12)
+        }
+    }
+
     private static func chordSequence(_ plan: SketchPlan, variation: Int, cycle: [Chord], register: Int) -> [Chord] {
         let progression = progression(plan, variation: variation)
         return (0..<plan.bars).map { bar in

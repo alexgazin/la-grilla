@@ -105,8 +105,8 @@ public enum ClaudeBacking {
     - explanation: one or two short sentences on the main idea.
     """
 
-    /// Primer and instructions together (what the system prompt holds).
-    public static var system: String { ClaudePrimer.text + "\n\n" + instructions }
+    /// The safety preamble, primer and instructions together (what the system prompt holds).
+    public static var system: String { ClaudePipeline.systemText(BackingTask.self) }
 
     /// The plan's schema as a Sendable value.
     public static var planSchema: JSONValue {

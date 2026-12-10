@@ -49,6 +49,7 @@ public enum QuickTrack {
                               bars: sectionBars, seed: seed &+ 1)
         var song = try SketchComposer.compose(empty, plan: plan, scope: verse.id)
         try song.duplicateSection(verse.id, name: "Chorus")
+        try answerVerse(in: &song, plan: plan)
         let draft = BeatDraft(preset)
         let kit = try PaletteEngine.kit(draft.kit)
         var sounds = kit
@@ -63,6 +64,22 @@ public enum QuickTrack {
                                          options: .init(useTempo: true, muteChordBass: bass != nil))
         try song.validate()
         return Result(project: song, sounds: sounds)
+    }
+
+    /// 65 · The chorus is no longer a copy of the verse: it plays the chorus of the verse's own
+    /// progression (`SketchComposer.chorusSequence`, same seed), and its copied melody moves onto
+    /// the new chords' tones, keeping its rhythm. A locked chord track keeps the copy, and a
+    /// locked melody keeps its notes.
+    static func answerVerse(in song: inout Project, plan: SketchPlan) throws {
+        guard song.tracks[0].locked != true, let chorus = song.sections.first(where: { $0.name == "Chorus" }) else { return }
+        let chords = SketchComposer.chorusSequence(plan, register: song.bassOctave)
+        try BackingEditor.writeChords(chords.map { BackingEditor.ChordSlot($0, beats: 4) }, sectionID: chorus.id, fill: true, in: &song)
+        guard let lead = song.tracks.firstIndex(where: { $0.role == .melody }), song.tracks[lead].locked != true else { return }
+        let first = chorus.start / barTicks
+        let bars = first...(first + chorus.length / barTicks - 1)
+        let notes = MelodyWriting.notes(song, track: lead, bars: bars)
+        guard !notes.isEmpty else { return }
+        MelodyWriting.write(LoopLibrary.fitToChords(notes, start: chorus.start, project: song), track: lead, bars: bars, in: &song)
     }
 }
 
