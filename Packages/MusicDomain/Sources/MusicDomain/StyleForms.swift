@@ -516,11 +516,12 @@ public enum StyleForms {
     }
 
     /// A transition, the style's way, at each boundary in `boundaries` (part `index` into the next;
-    /// every boundary when nil) that has none (`transition(_:family:from:to:pick:)`).
-    public static func addTransitions(_ project: inout Project, words: String, variation: Int = 0, boundaries: [Int]? = nil) {
+    /// every boundary when nil) that has none (`transition(_:family:from:to:pick:)`). 66 · `profile`:
+    /// a style profile the caller already holds (a track builder recipe's), in place of the words'.
+    public static func addTransitions(_ project: inout Project, words: String, variation: Int = 0, boundaries: [Int]? = nil, profile: MusicStyleProfile? = nil) {
         let genre = RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
-        let family = Self.family(words, project: project, genre: genre ?? project.studioGenre)
-        let lead = Self.lead(family, sub: Self.sub(for: words))
+        let family = profile?.harmonyFamily ?? Self.family(words, project: project, genre: genre ?? project.studioGenre)
+        let lead = Self.lead(family, sub: profile?.formSub ?? Self.sub(for: words))
         let seed = StyleHarmony.seed(words) &+ UInt64(max(0, variation))
         for index in boundaries ?? Array(0..<max(0, project.sections.count - 1)) where index + 1 < project.sections.count && project.sections[index].transition == nil {
             let chosen = Self.transition(lead, family: family, from: side(project, index), to: side(project, index + 1), pick: pick(seed, index))

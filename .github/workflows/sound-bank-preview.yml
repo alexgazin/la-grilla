@@ -18,6 +18,19 @@ jobs:
           BANK=$(bash scripts/ci/fetch_test_sound_bank.sh "$TEMP_BANK")
           mkdir "$TEMP_BANK/Verify"
           cp AudioRuntime/{SoundFontProgramTable,SoundBankLibrary,InstrumentPreparation,StarterDrumKit,FactoryInstruments}.swift scripts/verify_sound_bank_preview.swift "$TEMP_BANK/Verify/"
+          # FactoryInstruments.swift reads the recorded banks' badges from StudioInstruments, which needs UIKit and
+          # AudioDSP. This check runs on macOS without the app, so a stand-in with the same names (no bundled
+          # recordings) takes its place.
+          cat > "$TEMP_BANK/Verify/StudioInstrumentsStandIn.swift" <<'EOF'
+          import Foundation
+          import MusicDomain
+          enum StudioInstruments {
+              static var folder: URL? { nil }
+              static func manifest(_ sound: StudioSound) -> StudioSoundManifest? { nil }
+              static func isAvailable(_ sound: StudioSound) -> Bool { true }
+              static func megabytes(_ bytes: Int) -> String { String(format: "%.1f", Double(bytes) / 1_000_000) }
+          }
+          EOF
           cat > "$TEMP_BANK/Package.swift" <<EOF
           // swift-tools-version: 6.0
           import PackageDescription

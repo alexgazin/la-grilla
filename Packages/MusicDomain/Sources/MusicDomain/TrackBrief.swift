@@ -59,6 +59,10 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     /// bass); the builder's drums, bass, keys and lead follow it and the draft takes its kit and
     /// space. Nil plays the builder's own grooves. Absent in older recipes.
     public var styleProfile: MusicStyleProfile?
+    /// 65 · "Guide vocal (sketch voice)": the draft gets a topline the guide singer sings over the track
+    /// (`VocalTopline`, our formant synth on "la" and "loo", not a real singer). Nil (off) leaves the draft as
+    /// before. Absent in older recipes.
+    public var vocal: Bool?
     public init() {}
 
     /// 61 · The stand-in notes in the app's language ("No bansuri in the library — the concert flute plays").

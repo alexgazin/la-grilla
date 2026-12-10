@@ -222,6 +222,15 @@ struct TrackBuilderView: View {
                         Text(verbatim:preview.project.patterns.flatMap(\.chords).map(\.chord.symbol).joined(separator:"  ·  "))
                             .font(.subheadline.monospaced()).foregroundStyle(Color.harmony)
                     }
+                    // 65 · Tester feedback: hear the track with a voice. A synthesized guide voice, said plainly.
+                    Toggle(isOn: Binding(get: { brief.vocal == true }, set: { brief.vocal = $0 ? true : nil })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(NSLocalizedString("Guide vocal (sketch voice)", tableName: "Voice", comment: "Track builder: guide vocal switch"))
+                            Text(NSLocalizedString("A synthesized guide voice sings a melody on “la” and “loo” over the track: our own synth on the iPhone, not a real singer and not AI. A sketch to hear the song with a voice.", tableName: "Voice", comment: "Track builder: guide vocal note"))
+                                .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .tint(.mint).accessibilityIdentifier("builder.vocal")
                     // Musician feedback: the button always answers — it reads a changed description,
                     // shows the preparation, then playback with the bar that is playing.
                     Button { listen() } label: {
@@ -358,6 +367,9 @@ struct TrackBuilderView: View {
     }
     private func install(_ next:TrackBrief) {
         history.removeAll()
+        // 65: the guide vocal switch stays as the musician set it when a suggestion or preset comes in.
+        var next = next
+        if next.vocal == nil { next.vocal = brief.vocal }
         if next != brief { programmaticChange=next; brief=next }
     }
     private func undoPlanEdit() {
@@ -479,6 +491,8 @@ struct TrackBuilderView: View {
                 }
                 // 64: its recorded kit and instruments decode first, so the first bar already plays them.
                 await session.warmPreviewInstruments(for: ready.project)
+                // 65: the guide vocal's phrases render first too (a render finishing during the sketch would end it).
+                if snapshot.vocal == true { await GuideVoiceRenderer.shared.prepare(ready.project) }
                 try Task.checkCancellation()
                 preview = ready
                 await action(ready)

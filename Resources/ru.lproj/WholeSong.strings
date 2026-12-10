@@ -173,7 +173,7 @@
 "Drums: %@ instead of %@" = "Ударные: %@ (вместо: %@)";
 
 /* 66 · A style profile: the tempo moved into the style's range */
-"The tempo was moved to %ld BPM to fit the style." = "Темп стал %ld BPM, чтобы подойти стилю.";
+"The tempo was moved to %@ BPM to fit the style." = "Темп стал %@ BPM, чтобы подойти стилю.";
 
 /* 66 · A style profile: a meter the app does not play */
 "Only 4/4 plays here: %@ became a 4/4 feel." = "Здесь звучит только 4/4: размер %@ сыгран в 4/4.";

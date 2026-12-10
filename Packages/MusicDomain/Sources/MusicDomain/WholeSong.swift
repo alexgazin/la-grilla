@@ -174,10 +174,14 @@ public struct WholeSongBrief: Equatable, Sendable {
     public var sungIdea: SungIdea?
     /// 65: the last songs for a similar request; a new song's form differs from them (`StyleForms`).
     public var recent: [GenerationFingerprint] = []
+    /// 65 · "Guide vocal (sketch voice)": the guide singer sings the melody in front of the band (`VocalTopline`):
+    /// Claude's lyrics draft where there is one, "la" and "loo" elsewhere; by rules, a singable topline. Off by default.
+    public var vocal: Bool
     public init(text: String = "", genre: BeatPreset.Genre? = nil, mood: WholeSongMood? = nil, language: WholeSongLanguage = .english,
-                lyrics: Bool = true, guide: Bool = true, variation: Int = 0, lockedMelody: WholeSongLockedMelody? = nil, sungIdea: SungIdea? = nil) {
+                lyrics: Bool = true, guide: Bool = true, variation: Int = 0, lockedMelody: WholeSongLockedMelody? = nil, sungIdea: SungIdea? = nil,
+                vocal: Bool = false) {
         self.text = text; self.genre = genre; self.mood = mood; self.language = language; self.lyrics = lyrics; self.guide = guide
-        self.variation = variation; self.sungIdea = sungIdea
+        self.variation = variation; self.sungIdea = sungIdea; self.vocal = vocal
         self.lockedMelody = lockedMelody ?? sungIdea.map(WholeSongLockedMelody.init(idea:))
     }
     /// True when the song gets words.
@@ -599,6 +603,7 @@ public enum WholeSongRules {
         if let id = draft.melodyInstrument, result.project.tracks[index].studioSound == id {
             result.project.tracks[index].gain = -9
             result.project.tracks[index].mute = !brief.guide
+            if brief.vocal { vocal(&result, track: index) }
             result.sounds = drumSounds(draft)
             try result.project.validate()
             return result
@@ -610,9 +615,17 @@ public enum WholeSongRules {
         result.project.tracks[index].synth = nil
         result.project.tracks[index].gain = -9
         result.project.tracks[index].mute = !brief.guide
+        if brief.vocal { vocal(&result, track: index) }
         result.sounds = drumSounds(draft) + [WholeSongSound(asset: made.asset, data: made.data)]
         try result.project.validate()
         return result
+    }
+
+    /// 65 · "Guide vocal (sketch voice)": the guide track becomes the song's vocal (`VocalTopline.dress`): the guide
+    /// singer sings it in front of the band, the words where Claude's draft gave them and "la", "loo" elsewhere.
+    static func vocal(_ draft: inout WholeSongDraft, track index: Int) {
+        let parts = VocalTopline.parts(roles: draft.roles, sings: draft.sings)
+        VocalTopline.dress(&draft.project, track: index, roles: Dictionary(parts.map { ($0.section, $0.role) }, uniquingKeysWith: { first, _ in first }))
     }
 
     /// The guide on or off in the preview ("turn it off once you've recorded your voice").

@@ -23,6 +23,11 @@ public struct PreparedTrackDraft: Sendable {
                 files[pad.asset.relativePath] = pad.data
             }
         }
+        // 65: the guide vocal's choir pad goes with the draft.
+        if brief.vocal == true, let pad = try? VocalTopline.choirPad(), project.tracks.contains(where: { $0.instrumentSample == pad.asset }) {
+            library.insert(try PreparedSampleBank(asset: pad.asset, data: pad.data))
+            files[pad.asset.relativePath] = pad.data
+        }
         let assignments = brief.songForm.map { ExpressiveArrangement.instruments(form: $0, project: project) } ?? [:]
         let composedEnding = (brief.songForm?.arrangement ?? .groove) != .groove
         if composedEnding {
@@ -99,6 +104,9 @@ public struct PreparedTrackDraft: Sendable {
         // 65: the bass and the lead are heard (a stand-in synth where nothing else plays) at the
         // generated-song levels.
         AudibleArrangement.finish(&project)
+        // 65 · "Guide vocal (sketch voice)": a topline the guide singer sings in front of the band, on the
+        // "oo" choir pad until its phrases are rendered (and in exports, which leave the guide singer out).
+        if brief.vocal == true { VocalTopline.add(to: &project, seed: UInt64(brief.seed), sound: try? VocalTopline.choirPad().asset) }
         return project
     }
 }

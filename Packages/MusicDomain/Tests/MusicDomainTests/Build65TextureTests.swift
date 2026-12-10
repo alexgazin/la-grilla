@@ -231,7 +231,10 @@ import Foundation
         #expect(!after.tracks.contains(where: Texture.isBed))
         let mixBefore = try await Self.measure(before, bars: 4..<20), mixAfter = try await Self.measure(after, bars: 4..<20)
         print("British jazz with cello (backing): before \(mixBefore); after \(mixAfter)")
-        #expect(mixBefore.width < -60 && mixAfter.width > -25)
+        // The per-voice trims (`VoiceLevel`) play the built-in voice standing in for the cellos at a
+        // recording's level, 8.5 dB under the built-in kit and bass in the middle: less of this render
+        // is the cellos' side (−27 dB), still a stereo hall where the plain backing was mono.
+        #expect(mixBefore.width < -60 && mixAfter.width > -30, "width \(mixBefore.width) → \(mixAfter.width) dB")
     }
 
     @Test func wholeSongsTakeTheirRoomAndKeepTheGuideInTheMiddle() async throws {

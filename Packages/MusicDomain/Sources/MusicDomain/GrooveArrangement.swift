@@ -105,8 +105,9 @@ enum GrooveArrangement {
                 song.tracks[index].clips.append(Clip(patternID: pattern.id, start: section.start, length: length))
             }
         }
-        // 65: the style's transitions first (`StyleForms`), then the groove's where none was chosen.
-        if StyleForms.enabled { StyleForms.addTransitions(&song, words: prompt + " " + brief.style.title) }
+        // 65: the style's transitions first (`StyleForms`), then the groove's where none was chosen. From
+        // the recipe alone (its style and profile), so a reopened recipe plays the same transitions.
+        if StyleForms.enabled { StyleForms.addTransitions(&song, words: brief.style.title, profile: brief.styleProfile) }
         if grooves {
             GrooveLibrary.ensureTransitions(in: &song, feel: GrooveSpec.trackBuilder(brief, prompt: prompt).feel, seed: UInt64(drumSeed), roles: roles)
         }
@@ -233,6 +234,9 @@ extension GrooveArrangement {
                 } ?? percussion(style: brief.style, feel: brief.hipHopFeel, seed: drumSeed, bar: bar, lift: !part.relaxed)
                 for hit in hits {
                     if form.offbeatHats && [2,3,10].contains(hit.pad) { continue }
+                    // A musician's form on four on the floor («прямая бочка») keeps a straight kick: the
+                    // groove's phrase turns keep their ghost notes, never a pushed kick.
+                    if groove != nil && spec.feel == .fourOnTheFloor && hit.pad == 0 && hit.tick % ppq != 0 { continue }
                     if part.relaxed && hit.velocity < 64 && groove == nil { continue }
                     var event = DrumEvent(tick: at+hit.tick, pad: hit.pad, velocity: part.relaxed && groove == nil ? hit.velocity*2/3 : hit.velocity)
                     event.ratchet = groove == nil ? nil : groove?.events.first { $0.tick == at + hit.tick && $0.pad == hit.pad }?.ratchet
@@ -270,8 +274,9 @@ extension GrooveArrangement {
             }
             tick += length
         }
-        // 65: the style's transitions first (`StyleForms`), then the groove's where none was chosen.
-        if StyleForms.enabled { StyleForms.addTransitions(&song, words: prompt + " " + brief.style.title) }
+        // 65: the style's transitions first (`StyleForms`), then the groove's where none was chosen. From
+        // the recipe alone (its style and profile), so a reopened recipe plays the same transitions.
+        if StyleForms.enabled { StyleForms.addTransitions(&song, words: brief.style.title, profile: brief.styleProfile) }
         if grooves {
             GrooveLibrary.ensureTransitions(in: &song, feel: GrooveSpec.trackBuilder(brief, prompt: prompt).feel, seed: UInt64(brief.seed &+ brief.drumVariation))
         }

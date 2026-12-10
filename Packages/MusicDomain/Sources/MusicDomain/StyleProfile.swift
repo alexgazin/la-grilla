@@ -783,7 +783,8 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         if let tempo { return tempo }
         guard subFamily != nil, let range = tempoRange, !range.contains(asked) else { return asked }
         let moved = min(range.upperBound, max(range.lowerBound, asked))
-        repairs.append(WholeSongStrings.t("The tempo was moved to %ld BPM to fit the style.", moved))
+        // The WholeSong table takes only %@ placeholders (Build60ContractTests).
+        repairs.append(WholeSongStrings.t("The tempo was moved to %@ BPM to fit the style.", String(moved)))
         return moved
     }
 
