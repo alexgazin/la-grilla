@@ -66,6 +66,7 @@ extension AccessibleGridTable {
     public struct Matrix: Equatable, Sendable {
         public var bars: [BarInfo]
         public var tracks: [TrackRow]
+        public init(bars: [BarInfo], tracks: [TrackRow]) { self.bars = bars; self.tracks = tracks }
         /// First bar of each section (1-based), for the Sections rotor.
         public var sectionStarts: [Int] { bars.filter { $0.bar == 1 || bars[$0.bar - 2].sectionIndex != $0.sectionIndex }.map(\.bar) }
         public var emptyBars: [Int] { bars.filter(\.isEmpty).map(\.bar) }
