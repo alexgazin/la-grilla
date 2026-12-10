@@ -196,7 +196,8 @@ private struct TabletTransport: View {
             LuzGlassGroup {
                 IconButton(symbol: "backward.end.fill", label: "Return to start", color: .secondary, onGlass: true) { session.rewind() }
                 recordButton
-                IconButton(symbol: "repeat", label: "Toggle loop", color: .secondary, isOn: session.loop, onGlass: true) { session.toggleLoop() }
+                // 66: the loop switch in the loop's own accent (`Color.loop`), as on the iPhone.
+                IconButton(symbol: "repeat", label: "Toggle loop", color: .secondary, isOn: session.loop, onColor: .loop, onGlass: true) { session.toggleLoop() }
                     .accessibilityIdentifier("transport.loop")
                     .disabled(session.performance.contextActive).opacity(session.performance.contextActive ? 0.35 : 1)
             }
@@ -236,11 +237,14 @@ private struct TabletReadout: View {
 }
 
 /// Grid, Jam and Mixer on one glass capsule, with the iPhone's labels; the chosen tab carries a light puck.
+/// 66 · As the iPhone's `StudioTabBar`: tabs only navigate, every tab shows its filled symbol, and the bar is one
+/// accessibility container, `studio.tabs`, of three buttons that keep their labels.
 private struct TabletTabs: View {
     @Bindable var session: Session
     @Namespace private var puck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.studioDensity) private var density
+    @Environment(\.colorSchemeContrast) private var contrast
     private let tabs: [(symbol: String, label: LocalizedStringKey)] = [
         ("square.grid.3x3", "Grid"), ("square.grid.2x2", "Jam"), ("slider.vertical.3", "Mixer")
     ]
@@ -249,6 +253,8 @@ private struct TabletTabs: View {
         HStack(spacing: 4) { ForEach(tabs.indices, id: \.self) { index in tab(index) } }
             .padding(4)
             .luzGlass(in: LuzGlass.dock)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("studio.tabs")
     }
 
     private func tab(_ index: Int) -> some View {
@@ -256,7 +262,7 @@ private struct TabletTabs: View {
         return Button { select(index) } label: {
             HStack(spacing: 7) {
                 Image(systemName: tabs[index].symbol).font(StudioTypography.icon).accessibilityHidden(true)
-                    .symbolVariant(selected ? .fill : .none)
+                    .symbolVariant(.fill)
                 Text(tabs[index].label).font(StudioTypography.label)
             }
             .foregroundStyle(selected ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
@@ -268,7 +274,7 @@ private struct TabletTabs: View {
     }
 
     private var puckView: some View {
-        Capsule(style: .continuous).fill(Color.studioText.opacity(0.12))
+        Capsule(style: .continuous).fill(Color.studioText.opacity(contrast == .increased ? 0.24 : 0.12))
             .overlay(alignment: .bottom) { Capsule().fill(Color.mint).frame(width: 16, height: 2).padding(.bottom, 3) }
             .matchedGeometryEffect(id: "tab", in: puck)
     }
