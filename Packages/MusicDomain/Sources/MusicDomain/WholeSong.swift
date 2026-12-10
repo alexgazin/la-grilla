@@ -300,7 +300,10 @@ public enum WholeSongBuilder {
         let backing = BackingPlan(title: base.name, tempo: tempo, key: .init(root: ClaudeBacking.roots[root], mode: base.minor ? "minor" : "major"),
                                   sections: parts.map(backingPart), explanation: plan.explanation, instruments: instruments)
         let style = [brief.genre.map(\.title), brief.description].compactMap { $0 }.joined(separator: " ")
-        let candidate = try ClaudeBacking.candidate(backing, brief: BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free), project: base)
+        // 65: the band of the style plays the chords and bass; the guide is the song's melody.
+        var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free)
+        backingBrief.addsLead = false
+        let candidate = try ClaudeBacking.candidate(backing, brief: backingBrief, project: base)
         repairs += candidate.repairs
         let melodyInstrument = self.melodyInstrument(plan.instruments?.melody, brief: brief, repairs: &repairs)
         var project = candidate.project

@@ -150,10 +150,12 @@ public enum RulesBackingComposer {
 
     public static func plan(_ brief: BackingBrief, project: Project) -> BackingPlan {
         let request = brief.style + " " + brief.mood
-        let genre = genre(for: request) ?? (project.scale?.layout != nil ? .acoustic : .pop)
+        // 65: a style the genres do not name plays its nearest genre (flamenco: acoustic, reggae:
+        // its own band over the studio beats) instead of pop.
+        let genre = genre(for: request) ?? StyleBand.fallbackGenre(for: request) ?? (project.scale?.layout != nil ? .acoustic : .pop)
         // 61: the instruments the words name go on the tracks; a request that names only melodic
-        // instruments ("handpan and bansuri flute") plays without a beat.
-        let beat = InstrumentRequest.wantsRhythm(request)
+        // instruments ("handpan and bansuri flute") plays without a beat. 65: so does classical.
+        let beat = InstrumentRequest.wantsRhythm(request) && StyleBand.wantsBeat(request)
         let (texture, bass) = defaults(for: genre)
         var layout: [(name: String, bars: Int)] = project.sections.map { ($0.name, $0.length / barTicks) }
         if brief.form == .free { layout = [("Intro", 4), ("Verse", 8), ("Chorus", 8), ("Verse", 8), ("Chorus", 8), ("Outro", 4)] }
