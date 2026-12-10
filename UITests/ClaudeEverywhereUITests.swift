@@ -160,9 +160,19 @@ final class ClaudeEverywhereUITests: XCTestCase {
         // Exact commands still work here.
         let input = app.textViews["assistant.input"]
         reveal(input, in: app)
-        input.tap()
-        input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: "make it sadder and warmer".count))
+        // 65: a plain tap on a text view lands at its first character (run 48526743629 tapped at 5,8 pt
+        // into the field), so the deletes removed nothing and the field read "tempo 96make it sadder and
+        // warmer". A tap below the text puts the caret at its end, as SongEditUITests.replaceText does.
+        for _ in 0..<3 {
+            input.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.95)).tap()
+            let focus = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: input)
+            guard XCTWaiter.wait(for: [focus], timeout: 3) == .completed else { continue }
+            let current = input.value as? String ?? ""
+            if !current.isEmpty { input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count)) }
+            if (input.value as? String ?? "").isEmpty { break }
+        }
         input.typeText("tempo 96")
+        XCTAssertEqual(input.value as? String, "tempo 96", "The command replaces the words")
         let generate = app.buttons["assistant.generate"]
         reveal(generate, in: app)
         generate.tap()
