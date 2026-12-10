@@ -233,8 +233,9 @@ import Foundation
         print("British jazz with cello (backing): before \(mixBefore); after \(mixAfter)")
         // The per-voice trims (`VoiceLevel`) play the built-in voice standing in for the cellos at a
         // recording's level, 8.5 dB under the built-in kit and bass in the middle: less of this render
-        // is the cellos' side (−27 dB), still a stereo hall where the plain backing was mono.
-        #expect(mixBefore.width < -60 && mixAfter.width > -30, "width \(mixBefore.width) → \(mixAfter.width) dB")
+        // is the cellos' side (−27 dB), still a stereo hall where the plain backing was mono. (The cellos
+        // play the chords here; the solo cello's own trim does not reach this render.)
+        #expect(mixBefore.width < -60 && mixAfter.width > -28, "width \(mixBefore.width) → \(mixAfter.width) dB")
     }
 
     @Test func wholeSongsTakeTheirRoomAndKeepTheGuideInTheMiddle() async throws {

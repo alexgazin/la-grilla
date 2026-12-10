@@ -304,6 +304,13 @@ public enum WholeSongPrompt {
         switch brief.mood { case .calm?, .sad?, .dreamy?: tempo -= 6; case .energetic?: tempo += 6; default: break }
         if let styled = profile?.tempo(for: Double(tempo)) { tempo = styled }
         tempo = min(180, max(60, tempo))
+        // 66: another tempo than the last song's for a similar request, inside the style's range, as the
+        // backing composer moves it (`StyleForms.formPlan`); a tempo the words spell stays as spelled.
+        if !fixture, StyleForms.enabled, profile?.tempo == nil, MusicStyleProfile.spelledTempo(brief.text) == nil, let last = brief.recent.last, abs(last.tempo - tempo) < 3 {
+            let range = profile?.tempoRange, shifts = [6, -6, 9, -9], start = tempo
+            let pick = StyleForms.pick(StyleHarmony.seed(words), variation + brief.recent.count)
+            tempo = (0..<4).map { min(180, max(60, start + shifts[(pick + $0) % 4])) }.first { range?.contains($0) ?? true } ?? min(180, max(60, start + shifts[pick % 4]))
+        }
         var keyed = Project(name: "", bars: 1)
         keyed.keyRoot = root; keyed.minor = minor
         let (texture, bass) = RulesBackingComposer.defaults(for: genre)

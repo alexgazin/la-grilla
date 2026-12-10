@@ -578,7 +578,11 @@ public enum WholeSongRules {
         var texture = words.isEmpty ? TextureSpec.preset(for: draft.genre ?? project.studioGenre) : TextureSpec.preset(words: words)
         // 66: shaped by the request's style profile (`MusicStyleProfile.textureSpec`).
         if let profile = MusicStyleProfile.resolve(words: words) { texture = profile.textureSpec(texture, words: words) }
+        let dressed = Set(project.tracks.map(\.id))
         Texture.apply(texture, to: &project, scope: .init(tracks: [], vocal: draft.guideTrack))
+        // 66: the bed rests where the style's form rests the lead (an ostinato intro stays the chords
+        // alone), as in a backing (`StyleForms.restAdded`).
+        if StyleForms.enabled, !words.isEmpty { StyleForms.restAdded(&project, brief: BackingBrief(style: words, form: .free), since: dressed) }
         // 64: an electronic beat with no recorded kit plays its synthesized machine (808, 909…),
         // staged with the song, never the built-in kit.
         if RecordedKits.enabled, let pads = try? RecordedKits.addMachine(to: &project, fallback: (draft.genre ?? project.studioGenre).flatMap(RecordedKits.machine(for:))) {
