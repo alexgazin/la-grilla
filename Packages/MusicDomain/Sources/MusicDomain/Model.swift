@@ -639,6 +639,8 @@ public enum Quantize: Int, CaseIterable, Sendable { case off = 0, eighth = 480, 
 }
 public struct History: Sendable {
     private var past: [Project] = []; private var future: [Project] = []
+    /// 66 · Edits committed to this history (a coalesced mixer move counts once), for the system's Undo.
+    public private(set) var commits = 0
     /// One bounded value/COW certificate, obtained only by full validation.
     /// Never reduce this to a revision/ID pair: callers can mutate values directly.
     private var fullyValidatedProject:Project?
@@ -667,7 +669,7 @@ public struct History: Sendable {
         commit(candidate,replacing:&project,coalescing:coalescing)
     }
     private mutating func commit(_ candidate:Project,replacing project:inout Project,coalescing:Bool) {
-        if !coalescing || past.isEmpty { past.append(project) }
+        if !coalescing || past.isEmpty { past.append(project); commits += 1 }
         if past.count>80{past.removeFirst()}
         future.removeAll();project=candidate;fullyValidatedProject=candidate
     }

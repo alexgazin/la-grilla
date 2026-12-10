@@ -317,7 +317,9 @@ struct WholeSongView: View {
         .sheet(isPresented: $showSetup, onDismiss: { model.refreshConnection() }) { ClaudeSetupSheet { showSetup = false }.scrollContentBackground(.hidden) }
         .sheet(isPresented: Binding(get: { model.consentNeeded != nil }, set: { if !$0 { model.consentNeeded = nil } })) {
             if let scope = model.consentNeeded {
-                AIConsentSheet(scope: scope, allow: { model.consentNeeded = nil; model.build() }, cancel: { model.consentNeeded = nil })
+                // 66: "Not now — on this iPhone" builds the song with the iPhone engine (nothing is sent).
+                AIConsentSheet(scope: scope, onDevice: true, allow: { model.consentNeeded = nil; model.build() },
+                               cancel: { model.consentNeeded = nil; model.engine = .iphone; model.build() })
             }
         }
         .onAppear { model.watchNetwork(); model.refreshConnection() }
@@ -327,7 +329,7 @@ struct WholeSongView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(WS.t("Close")) { close() }.accessibilityIdentifier("song.close")
+            SheetCloseButton(id: "song.close") { close() }
         }
         ToolbarItem(placement: .primaryAction) {
             Button { showSetup = true } label: { Image(systemName: "gearshape") }

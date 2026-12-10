@@ -218,9 +218,9 @@ jobs:
           GRILLA_NATIVE_TIMEOUT_SECONDS=5700
           GRILLA_NATIVE_LABEL=full-native-ui
           INVENTORY=(--functional-inventory UITests)
-          # 61: the iPad layout's tests run in the ipad job below (scripts/ci/native_scope.py IPAD_ONLY_CLASSES).
-          FILTER=(-skip-testing:LaGrillaUITests/ScreenshotTests/testCaptureCompactScreens -skip-testing:LaGrillaUITests/Build61iPadUITests)
-          if test "$GRILLA_UI_ONLY" = 1; then FILTER=(-skip-testing:LaGrillaUITests/ScreenshotTests -skip-testing:LaGrillaUITests/Build61iPadUITests); SCOPE=ui-only; fi
+          # 61, 66: the iPad layout's tests run in the ipad job below (scripts/ci/native_scope.py IPAD_ONLY_CLASSES).
+          FILTER=(-skip-testing:LaGrillaUITests/ScreenshotTests/testCaptureCompactScreens -skip-testing:LaGrillaUITests/Build61iPadUITests -skip-testing:LaGrillaUITests/Build66iPadUITests)
+          if test "$GRILLA_UI_ONLY" = 1; then FILTER=(-skip-testing:LaGrillaUITests/ScreenshotTests -skip-testing:LaGrillaUITests/Build61iPadUITests -skip-testing:LaGrillaUITests/Build66iPadUITests); SCOPE=ui-only; fi
           if test "$GRILLA_INTEGRATION_ONLY" = 1; then
             FILTER=(-only-testing:LaGrillaUITests/ArrangementUITests -only-testing:LaGrillaUITests/AudioRuntimeContinuityTests -only-testing:LaGrillaUITests/DrumRuntimeContinuityTests -only-testing:LaGrillaUITests/LiveEditingTests -only-testing:LaGrillaUITests/VoiceReviewUITests)
             SCOPE=integration-only
@@ -397,7 +397,7 @@ jobs:
 
   ipad:
     # 61 · I: the iPad layout (BUILD61_DESIGN §4.10, §12) on both iPad simulators. The iPhone run above leaves
-    # Build61iPadUITests out; here each of its tests must actually pass (run_native --require-test), except the one
+    # Build61iPadUITests and Build66iPadUITests out; here each of their tests must actually pass (run_native --require-test), except the one
     # a device cannot reach: a 13-inch portrait window is 1,032 pt wide, so the inspector is a column there and the
     # narrow-window sheet is tested on the 11-inch iPad. The iPhone destinations above are unchanged.
     if: "!contains(github.event.head_commit.message, '[device-only]')"
@@ -443,7 +443,7 @@ jobs:
             if test "$case_id" != "$GRILLA_UNREACHABLE"; then REQUIRED+=(--require-test "$case_id"); fi
           done
           test "${#REQUIRED[@]}" -gt 0
-          python3 scripts/ci/run_native.py --timeout-seconds 3300 --label ipad-layout --scope focused "${REQUIRED[@]}" --log ipad-uitests.log --status ipad-process-status.json -- xcodebuild -only-testing:LaGrillaUITests/Build61iPadUITests -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath iPadResults.xcresult ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
+          python3 scripts/ci/run_native.py --timeout-seconds 3300 --label ipad-layout --scope focused "${REQUIRED[@]}" --log ipad-uitests.log --status ipad-process-status.json -- xcodebuild -only-testing:LaGrillaUITests/Build61iPadUITests -only-testing:LaGrillaUITests/Build66iPadUITests -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath iPadResults.xcresult ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
       - name: Export iPad screenshots
         if: always() && !cancelled()
         timeout-minutes: 2

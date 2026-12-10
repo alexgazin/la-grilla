@@ -48,13 +48,13 @@ struct VocalStudioView: View {
         content
             .navigationTitle(VocalCopy.text("Vocal studio"))
             .navigationBarTitleDisplayMode(.inline)
+            // 66 · HIG Sheets: every vocal edit is one step of the sheet's own Undo, so nothing waits for a
+            // confirmation: one Close on the leading side, Undo on the trailing side.
             .toolbar {
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "vocal.close") { session.sheet = nil } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 44, height: 44) }
                         .accessibilityLabel("Undo").disabled(!session.history.canUndo).accessibilityIdentifier("vocal.undo")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { session.sheet = nil }.accessibilityIdentifier("vocal.done")
                 }
             }
             .navigationDestination(isPresented: $liveTuning) { liveTuningScreen }

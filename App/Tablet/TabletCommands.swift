@@ -10,38 +10,57 @@ import MusicDomain
 /// Like the hidden buttons, the studio's commands rest while a sheet is open (text fields keep their own keys), and
 /// the letters musical typing plays (S, F) are off while "Play from the keyboard" is on. Commands that only the
 /// tablet shell carries out (inspector, keyboard dock, zoom, delete clip) are off in a narrow window.
+///
+/// 66 (December 2026 guidelines report, HIG The menu bar): the menus never change their items, they disable them;
+/// every item is also on screen (`TabletStudioView`'s bars, sidebar and the Grid's quick entry). New here: the Chords
+/// menu (1–7 write the key's chords in the Grid), View › Songs and parts (⌃⌘S) and File › Open in a new window (⌥⌘N).
+/// The system's Format menu is gone: La Grilla has no styled text, and its Bold, Italic (⌘I), Bigger (⌘+) and
+/// Smaller (⌘−) sat before View with the same keys as Inspector and Zoom. In a window that shows a song's card (the
+/// studio is in another window, `TabletWindows`) the studio's commands rest.
 struct TabletCommands: Commands {
     let session: Session
     @ObservedObject private var state = TabletState.shared
+    /// The key window holds the studio; nil until a window says (then the commands act, as before build 66).
+    @FocusedValue(\.tabletHoldsStudio) private var holdsStudio
 
     var body: some Commands {
-        TabletSystemMenuCommands(session: session, state: state)
-        TabletStudioMenuCommands(session: session, state: state)
+        CommandGroup(replacing: .textFormatting) {}
+        TabletSystemMenuCommands(context: context)
+        TabletStudioMenuCommands(context: context)
     }
+
+    private var context: TabletMenuContext { TabletMenuContext(session: session, state: state, away: holdsStudio == false) }
+}
+
+/// What every item needs: the session, the shell's state and whether the key window shows a song's card. Each item
+/// observes `TabletState.shared` itself, as before.
+private struct TabletMenuContext {
+    let session: Session
+    let state: TabletState
+    let away: Bool
 }
 
 /// File, Edit and Help: our items in the system's menus.
 private struct TabletSystemMenuCommands: Commands {
-    let session: Session
-    @ObservedObject var state: TabletState
+    let context: TabletMenuContext
 
     var body: some Commands {
-        CommandGroup(replacing: .newItem) { TabletMenuItems(actions: [.newSong, .projects, .anySong], session: session, state: state) }
-        CommandGroup(replacing: .saveItem) { TabletMenuItems(actions: [.savesOnItsOwn], session: session, state: state) }
-        CommandGroup(replacing: .importExport) { TabletMenuItems(actions: [.export], session: session, state: state) }
-        CommandGroup(replacing: .undoRedo) { TabletMenuItems(actions: [.undo, .redo, .repeatLast], session: session, state: state) }
-        CommandGroup(after: .pasteboard) { TabletMenuItems(actions: [.copyBars, .pasteBars, .duplicate, .deleteClip], session: session, state: state) }
-        CommandGroup(replacing: .help) { TabletMenuItems(actions: [.help], session: session, state: state) }
+        CommandGroup(replacing: .newItem) { TabletMenuItems(actions: [.newSong, .newWindow, .projects, .anySong], context: context) }
+        CommandGroup(replacing: .saveItem) { TabletMenuItems(actions: [.savesOnItsOwn], context: context) }
+        CommandGroup(replacing: .importExport) { TabletMenuItems(actions: [.export], context: context) }
+        CommandGroup(replacing: .undoRedo) { TabletMenuItems(actions: [.undo, .redo, .repeatLast], context: context) }
+        CommandGroup(after: .pasteboard) { TabletMenuItems(actions: [.copyBars, .pasteBars, .duplicate, .deleteClip], context: context) }
+        CommandGroup(replacing: .help) { TabletMenuItems(actions: [.help], context: context) }
     }
 }
 
-/// Song, Track, Transport and Room, and our items in the system's View menu.
+/// Song, Chords, Track, Transport and Room, and our items in the system's View menu.
 private struct TabletStudioMenuCommands: Commands {
-    let session: Session
-    @ObservedObject var state: TabletState
+    let context: TabletMenuContext
 
     var body: some Commands {
         CommandMenu(TabletCopy.text("Song")) { menu(.song) }
+        CommandMenu(TabletCopy.text("Chords")) { menu(.chords) }
         CommandMenu(TabletCopy.text("Track")) { menu(.track) }
         CommandMenu(TabletCopy.text("Transport")) { menu(.transport) }
         CommandGroup(before: .sidebar) { menu(.view) }
@@ -49,19 +68,24 @@ private struct TabletStudioMenuCommands: Commands {
     }
 
     private func menu(_ menu: TabletShortcut.Menu) -> TabletMenuItems {
-        TabletMenuItems(actions: TabletShortcuts.menu(menu).map(\.action), session: session, state: state)
+        TabletMenuItems(actions: TabletShortcuts.menu(menu).map(\.action), context: context)
     }
 }
 
 /// The items of one group, on iPad only (every iPhone keeps its hidden key commands and gets none of these).
 private struct TabletMenuItems: View {
     let actions: [TabletShortcut.Action]
-    let session: Session
-    @ObservedObject var state: TabletState
+    let context: TabletMenuContext
 
     var body: some View {
         if TabletDevice.isPad {
-            ForEach(actions, id: \.self) { action in TabletMenuItem(shortcut: TabletShortcuts.shortcut(action), session: session, state: state) }
+            ForEach(actions, id: \.self) { action in
+                if action == .newWindow {
+                    TabletNewWindowItem(shortcut: TabletShortcuts.shortcut(action), context: context)
+                } else {
+                    TabletMenuItem(shortcut: TabletShortcuts.shortcut(action), context: context)
+                }
+            }
         }
     }
 }
@@ -69,31 +93,51 @@ private struct TabletMenuItems: View {
 /// One menu item: its title, its key, when it rests and what it does.
 private struct TabletMenuItem: View {
     let shortcut: TabletShortcut
-    let session: Session
-    @ObservedObject var state: TabletState
+    let context: TabletMenuContext
+    @ObservedObject private var state = TabletState.shared
 
     var body: some View {
-        Button(TabletCopy.text(shortcut.title)) { TabletCommandActions.perform(shortcut.action, session: session, state: state) }
-            .keyboardShortcut(key)
-            .disabled(resting)
+        Button(TabletCopy.text(shortcut.title)) { TabletCommandActions.perform(shortcut.action, session: context.session, state: context.state) }
+            .keyboardShortcut(TabletKeys.shortcut(shortcut, layout: context.state.layout))
+            .disabled(TabletKeys.resting(shortcut, context: context))
     }
+}
 
-    /// The item's key. In a narrow window the iPhone tree's header keeps its own ⌘K (Search actions), so
-    /// Commands… shows there without a key instead of a second ⌘K.
-    private var key: KeyboardShortcut? {
-        if shortcut.action == .commands && !state.layout.isTablet { return nil }
-        return KeyboardShortcut(TabletKeys.equivalent(shortcut.key), modifiers: TabletKeys.modifiers(shortcut.modifiers))
-    }
+/// 66 · File › Open in a new window (⌥⌘N): the song on screen in a window of its own, which takes the studio
+/// (`TabletWindows`). Off where the system shows one window (`supportsMultipleScenes`).
+private struct TabletNewWindowItem: View {
+    let shortcut: TabletShortcut
+    let context: TabletMenuContext
+    @ObservedObject private var state = TabletState.shared
+    @Environment(\.openWindow) private var openWindow
 
-    private var resting: Bool {
-        if shortcut.action == .help || shortcut.action == .savesOnItsOwn { return false }
-        if state.sheetOpen { return true }
-        if state.musicalTyping && shortcut.yieldsToMusicalTyping { return true }
-        return TabletCommandActions.tabletOnly.contains(shortcut.action) && !state.layout.isTablet
+    var body: some View {
+        Button(TabletCopy.text(shortcut.title)) { TabletWindows.shared.open(context.session.project.id, with: openWindow) }
+            .keyboardShortcut(TabletKeys.shortcut(shortcut, layout: context.state.layout))
+            .disabled(TabletKeys.resting(shortcut, context: context) || !UIApplication.shared.supportsMultipleScenes)
     }
 }
 
 enum TabletKeys {
+    /// The item's key. In a narrow window the iPhone tree's header keeps its own ⌘K (Search actions), so
+    /// Commands… shows there without a key instead of a second ⌘K.
+    @MainActor static func shortcut(_ shortcut: TabletShortcut, layout: TabletLayout) -> KeyboardShortcut? {
+        if shortcut.action == .commands && !layout.isTablet { return nil }
+        return KeyboardShortcut(equivalent(shortcut.key), modifiers: modifiers(shortcut.modifiers))
+    }
+
+    /// When an item is disabled (never hidden): Help and "Saves on its own" always answer; the rest wait while a sheet
+    /// is open or the key window shows a song's card, S and F are notes while the keyboard plays, the tablet
+    /// shell's own commands are off in a narrow window, and the number keys write chords in the Grid only.
+    @MainActor fileprivate static func resting(_ shortcut: TabletShortcut, context: TabletMenuContext) -> Bool {
+        let state = context.state
+        if shortcut.action == .help || shortcut.action == .savesOnItsOwn { return false }
+        if context.away || state.sheetOpen { return true }
+        if state.musicalTyping && shortcut.yieldsToMusicalTyping { return true }
+        if shortcut.action.degree != nil && state.workspace != 0 { return true }
+        return TabletCommandActions.tabletOnly.contains(shortcut.action) && !state.layout.isTablet
+    }
+
     static func equivalent(_ key: TabletShortcut.Key) -> KeyEquivalent {
         switch key {
         case .character(let character): KeyEquivalent(character)
@@ -118,9 +162,17 @@ enum TabletKeys {
 /// What each command does: the same calls as the studio's buttons and the iPhone's hidden key commands.
 @MainActor enum TabletCommandActions {
     /// Carried out by the tablet shell's workspaces only.
-    static let tabletOnly: Set<TabletShortcut.Action> = [.inspector, .keyboard, .zoomIn, .zoomOut, .deleteClip, .trackSound]
+    static let tabletOnly: Set<TabletShortcut.Action> = [.inspector, .keyboard, .zoomIn, .zoomOut, .deleteClip, .trackSound, .sidebar,
+                                                         .degree1, .degree2, .degree3, .degree4, .degree5, .degree6, .degree7]
+
+    /// The shell's requests (`TabletRequestCenter`, which the menu bar does not observe).
+    private static func request(_ change: (inout TabletRequests) -> Void) { TabletRequestCenter.shared.request(change) }
 
     static func perform(_ action: TabletShortcut.Action, session: Session, state: TabletState) {
+        if let degree = action.degree {
+            request { requests in requests.chordDegree = degree; requests.chord += 1 }
+            return
+        }
         switch action {
         case .newSong: session.sheet = .newProject
         case .projects: session.sheet = .projects
@@ -133,13 +185,13 @@ enum TabletKeys {
         case .copyBars: copyBars(session)
         case .pasteBars: pasteBars(session)
         case .duplicate: duplicateSection(session)
-        case .deleteClip: state.request { requests in requests.deleteClip += 1 }
+        case .deleteClip: request { requests in requests.deleteClip += 1 }
         case .commands: session.sheet = .commands
         case .tempo: session.openProjectSettings()
         case .mastering: session.presentEditor(.master)
         case .muteSelected: toggle(session, solo: false)
         case .soloSelected: toggle(session, solo: true)
-        case .trackSound: state.request { requests in requests.trackSound += 1 }
+        case .trackSound: request { requests in requests.trackSound += 1 }
         default: performStudio(action, session: session, state: state)
         }
     }
@@ -155,10 +207,11 @@ enum TabletKeys {
         case .grid: session.tab = 0
         case .jam: session.tab = 1
         case .mixer: session.tab = 2
-        case .inspector: state.request { requests in requests.inspector += 1 }
+        case .inspector: request { requests in requests.inspector += 1 }
+        case .sidebar: request { requests in requests.sidebar += 1 }
         case .keyboard: state.keyboardDock.toggle()
-        case .zoomIn: state.request { requests in requests.zoomIn += 1 }
-        case .zoomOut: state.request { requests in requests.zoomOut += 1 }
+        case .zoomIn: request { requests in requests.zoomIn += 1 }
+        case .zoomOut: request { requests in requests.zoomOut += 1 }
         case .focusSection: session.toggleFocus()
         case .roomPanel: session.presentEditor(session.roomObserver == nil ? .room : .roomPanel)
         case .karaoke: session.presentEditor(.karaoke)

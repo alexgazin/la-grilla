@@ -54,7 +54,7 @@ final class TranspositionUITests:XCTestCase {
         let apply=app.buttons["transpose.apply"]
         reveal(apply,in:app);XCTAssertTrue(apply.isEnabled);apply.tap()
         XCTAssertTrue(existsOrWait(app.navigationBars["Settings"],timeout:5))
-        app.buttons["Done"].tap()
+        app.sheetClose("settings").tap()
         wait(app.navigationBars["Settings"]){!app.navigationBars["Settings"].exists}
         assertAdopted(transport,afterClock:initialClock)
         let appliedReport=current(transport)
@@ -123,7 +123,7 @@ final class TranspositionUITests:XCTestCase {
         let enabledDegrees=setDegrees("1",control:degrees,observed:originalDegreesObservation)
         XCTAssertEqual(enabledDegrees,"1")
         XCTAssertEqual(field("revision",in:current(transport)),revisionAfterKey,"Display preferences must not edit music")
-        app.buttons["Done"].tap()
+        app.sheetClose("settings").tap()
         openChord(app)
         let symbol=app.textFields["chord.symbol"]
         symbol.tap()
@@ -172,7 +172,7 @@ final class TranspositionUITests:XCTestCase {
         XCTAssertEqual(restoredDegrees,originalDegrees)
         XCTAssertEqual(field("revision",in:current(transport)),revisionBeforeRestore)
         keepReport("Original native note names=\(originalSpelling), scale degrees=\(originalDegrees); both restored through visible Settings after relaunch/persistence assertions. Music revision unchanged.",name:"Audit-notation-original-preferences-restored")
-        app.buttons["Done"].tap()
+        app.sheetClose("settings").tap()
     }
 
     @MainActor private func openSettings(_ app:XCUIApplication){

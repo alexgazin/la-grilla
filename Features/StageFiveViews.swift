@@ -114,7 +114,7 @@ struct ChordImportView: View {
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { readOffline() })
         .onDisappear { session.endHarmonyPreview() }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.audio, .mp3, .wav, .aiff, .mpeg4Audio]) { result in
             if case .success(let url) = result { Task { await analyse(url) } } else if case .failure(let failure) = result { error = failure.localizedDescription }

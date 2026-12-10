@@ -58,7 +58,7 @@ final class TunerBuffer: @unchecked Sendable {
 
     func start(_ session: Session) async {
         guard microphone == nil else { return }
-        guard await AVAudioApplication.requestRecordPermission() else {
+        guard await MicrophoneAccess.request() else { // 66 · K: after the one-button primer, the first time
             denied = true
             problem = NSLocalizedString("The tuner needs the microphone. Allow it for La Grilla in Settings.", comment: "Tuner")
             return
@@ -144,7 +144,7 @@ struct TunerView: View {
             }
             .background(Color.ink)
             .navigationTitle("Tuner").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "tuner.close") { session.sheet = nil } } }
         }
         .tint(.mint)
         .task { model.reference = reference; await model.start(session) }
@@ -263,7 +263,7 @@ struct MarkersView: View {
                 } header: { Text("In this song") }
             }
             .navigationTitle("Markers").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "markers.close") { session.sheet = nil } } }
         }
         .tint(.mint)
     }

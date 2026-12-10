@@ -17,6 +17,9 @@ struct JamView: View {
     @AppStorage("jam.stepDivision") private var stepDivisionRaw = StepDivision.sixteenth.rawValue
     private var stepDivision: StepDivision { StepDivision(rawValue: stepDivisionRaw) ?? .sixteenth }
     @State private var velocity = 100.0
+    /// 66 · J: what a tap on a step edits (On/Off · Velocity · Chance · Repeats); editing a value lights the step.
+    @AppStorage("jam.step-mode") private var stepModeRaw = StepEditMode.onOff.rawValue
+    private var stepMode: StepEditMode { StepEditMode(rawValue: stepModeRaw) ?? .onOff }
     @State private var pressed: Set<Int> = []
     /// U37: pads that just sounded from the song (or a hit) light up for a moment.
     @State private var flashing: Set<Int> = []
@@ -114,7 +117,7 @@ struct JamView: View {
         IconButton(symbol:"metronome",label:"Metronome",color:.muted,isOn:session.metronome){session.metronome.toggle();session.audio.metronome(session.metronome)}
     }
     private var recordingOptions:some View{
-        Menu{Toggle("Count-in",isOn:$session.countIn);Toggle("Overdub",isOn:$session.overdub);Toggle("Velocity from touch",isOn:$session.padVelocityFromTouch);Toggle("Haptics on hits",isOn:$padHaptics);Picker("Note repeat",selection:$session.noteRepeat){Text("Off").tag(NoteRepeat.Rate?.none);Text(verbatim:"1/8").tag(Optional(NoteRepeat.Rate.eighth));Text(verbatim:"1/16").tag(Optional(NoteRepeat.Rate.sixteenth));Text(verbatim:"1/32").tag(Optional(NoteRepeat.Rate.thirtySecond));Text(verbatim:"1/8T").tag(Optional(NoteRepeat.Rate.eighthTriplet));Text(verbatim:"1/16T").tag(Optional(NoteRepeat.Rate.sixteenthTriplet))};Picker("Lesson",selection:$lessonID){Text("No lesson").tag("");if let task=session.project.assignment{Text(verbatim:"★ "+task.title).tag("assignment")};ForEach(DrumLesson.library){lesson in Text(LocalizedStringKey(lesson.title)).tag(lesson.id)}};Button("Keep the last 4 bars I played"){_ = session.keepRecentHits(bars:4)}.disabled(session.recording || session.armed);Button("Rhythm trainer",systemImage:"metronome"){session.presentEditor(.rhythmTrainer)}.accessibilityIdentifier("trainer.open")}label:{Image(systemName:"slider.horizontal.3").foregroundStyle(Color.muted).frame(width:44,height:44).background(Color.raised.opacity(0.45),in:RoundedRectangle(cornerRadius:StudioMetrics.controlRadius,style:.continuous))}.accessibilityLabel("Drum recording options").disabled(session.performance.contextActive)
+        Menu{Toggle("Count-in",isOn:$session.countIn);Toggle("Overdub",isOn:$session.overdub);Toggle("Velocity from touch",isOn:$session.padVelocityFromTouch);Toggle("Haptics on hits",isOn:$padHaptics);Picker("Note repeat",selection:$session.noteRepeat){Text("Off").tag(NoteRepeat.Rate?.none);Text(verbatim:"1/8").tag(Optional(NoteRepeat.Rate.eighth));Text(verbatim:"1/16").tag(Optional(NoteRepeat.Rate.sixteenth));Text(verbatim:"1/32").tag(Optional(NoteRepeat.Rate.thirtySecond));Text(verbatim:NoteRepeat.Rate.eighthTriplet.fullName).tag(Optional(NoteRepeat.Rate.eighthTriplet));Text(verbatim:NoteRepeat.Rate.sixteenthTriplet.fullName).tag(Optional(NoteRepeat.Rate.sixteenthTriplet))};Picker("Lesson",selection:$lessonID){Text("No lesson").tag("");if let task=session.project.assignment{Text(verbatim:"★ "+task.title).tag("assignment")};ForEach(DrumLesson.library){lesson in Text(LocalizedStringKey(lesson.title)).tag(lesson.id)}};Button("Keep the last 4 bars I played"){_ = session.keepRecentHits(bars:4)}.disabled(session.recording || session.armed);Button("Rhythm trainer",systemImage:"metronome"){session.presentEditor(.rhythmTrainer)}.accessibilityIdentifier("trainer.open")}label:{Image(systemName:"slider.horizontal.3").foregroundStyle(Color.muted).frame(width:44,height:44).background(Color.raised.opacity(0.45),in:RoundedRectangle(cornerRadius:StudioMetrics.controlRadius,style:.continuous))}.accessibilityLabel("Drum recording options").disabled(session.performance.contextActive)
     }
     // Luz: the shared segments (sliding puck, tick) instead of a hand-made switch.
     @ViewBuilder private var editorMode:some View {
@@ -204,21 +207,47 @@ struct JamView: View {
     }
     var stepEditor: some View {
         VStack(spacing:16){
-            HStack{Menu{ForEach(0..<16,id:\.self){i in Button(LocalizedStringKey(Compiler.padNames[i])){selectedPad=i}}}label:{Label(LocalizedStringKey(Compiler.padNames[selectedPad]),systemImage:"waveform").font(.subheadline.weight(.semibold)).foregroundStyle(Color.drums).frame(minHeight:44)};Spacer();Menu{ForEach(StepDivision.allCases){division in Button{stepDivisionRaw=division.rawValue}label:{if division==stepDivision{Label(division.title,systemImage:"checkmark")}else{Text(verbatim:division.title)}}}}label:{Text(verbatim:stepDivision.title).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Color.drums).frame(minWidth:52,minHeight:44)}.accessibilityLabel("Step size").accessibilityValue(Text(verbatim:stepDivision.title)).accessibilityIdentifier("jam.step-division");Picker("Bar",selection:$stepBar){ForEach(0..<(drumPattern?.length ?? barTicks)/barTicks,id:\.self){i in Text("Bar \(i+1)").tag(i)}}.frame(width:dynamicType.isAccessibilitySize ? 150:110)}
+            HStack{Menu{ForEach(0..<16,id:\.self){i in Button(LocalizedStringKey(Compiler.padNames[i])){selectedPad=i}}}label:{Label(LocalizedStringKey(Compiler.padNames[selectedPad]),systemImage:"waveform").font(.subheadline.weight(.semibold)).foregroundStyle(Color.drums).frame(minHeight:44)};Spacer();Menu{ForEach(StepDivision.allCases){division in Button{stepDivisionRaw=division.rawValue}label:{if division==stepDivision{Label(division.fullName,systemImage:"checkmark")}else{Text(verbatim:division.fullName)}}}}label:{Text(verbatim:stepDivision.title).font(.subheadline.monospacedDigit().weight(.semibold)).foregroundStyle(Color.drums).frame(minWidth:52,minHeight:44)}.accessibilityLabel("Step size").accessibilityValue(Text(verbatim:stepDivision.fullName)).accessibilityIdentifier("jam.step-division");Picker("Bar",selection:$stepBar){ForEach(0..<(drumPattern?.length ?? barTicks)/barTicks,id:\.self){i in Text("Bar \(i+1)").tag(i)}}.frame(width:dynamicType.isAccessibilitySize ? 150:110)}
             Picker("Step view",selection:$lanes){Text("Lanes").tag(true);Text("One pad").tag(false)}.pickerStyle(.segmented).accessibilityIdentifier("jam.step-view")
-            if lanes{DrumLanesView(pattern:drumPattern,bar:stepBar,selectedPad:$selectedPad,audio:session.audio,origin:drumClipStart,mutedPads:Set(session.displayProject.tracks.first{$0.role == .drums}?.mutedPads ?? []),toggle:{pad,tick in toggleStep(tick,pad:pad)},adjust:{pad,tick,change in adjustStep(pad:pad,tick:tick,change:change)},division:stepDivision,padLabels:KitPads.labels(for:session.displayProject.tracks.first{$0.role == .drums}),ownPads:KitPads.own(for:session.displayProject.tracks.first{$0.role == .drums})).transition(Luz.Transition.replace(reduceMotion))}else{singlePadSteps.transition(Luz.Transition.replace(reduceMotion))}
+            stepModePicker
+            if lanes{DrumLanesView(pattern:drumPattern,bar:stepBar,selectedPad:$selectedPad,audio:session.audio,origin:drumClipStart,mutedPads:Set(session.displayProject.tracks.first{$0.role == .drums}?.mutedPads ?? []),toggle:{pad,tick in toggleStep(tick,pad:pad)},adjust:{pad,tick,change in adjustStep(pad:pad,tick:tick,change:change)},mode:stepMode,edit:{pad,tick,change in editStep(pad:pad,tick:tick,change:change)},defaultVelocity:Int(velocity),division:stepDivision,padLabels:KitPads.labels(for:session.displayProject.tracks.first{$0.role == .drums}),ownPads:KitPads.own(for:session.displayProject.tracks.first{$0.role == .drums})).transition(Luz.Transition.replace(reduceMotion))}else{singlePadSteps.transition(Luz.Transition.replace(reduceMotion))}
             VStack(alignment:.leading,spacing:8){HStack{SmallHeading(text:"VELOCITY");Spacer();Text(String(Int(velocity))).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.drums).monospacedDigit()};Slider(value:$velocity,in:1...127,step:1).tint(.drums);Button("Apply velocity to this bar"){guard let id=drumPattern?.id else{return};session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==id}){for n in p.patterns[i].drums.indices where p.patterns[i].drums[n].pad==selectedPad && p.patterns[i].drums[n].tick/barTicks==stepBar{p.patterns[i].drums[n].velocity=Int(velocity)}}}}.font(.caption).frame(minHeight:44)}
         }.animation(reduceMotion ? .easeOut(duration:0.15):Luz.Motion.morph,value:lanes).padding(14).modifier(StudioSurface())
     }
     private var singlePadSteps:some View {
         LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:6),count:min(8,max(3,stepDivision.perBeat == 2 ? 4:stepDivision.perBeat))),spacing:10){ForEach(0..<stepDivision.steps,id:\.self){step in
                 let tick=stepDivision.tick(bar:stepBar,step:step)
-                let exists=drumPattern?.drums.contains(where:{$0.pad==selectedPad && $0.tick==tick}) ?? false
-                Button{toggleStep(tick);Luz.Haptics.selection()}label:{VStack(spacing:9){Text(String(step+1)).font(StudioTypography.index);RoundedRectangle(cornerRadius:3,style:.continuous).fill(exists ? Color.ink.opacity(0.55):Color.drums.opacity(0.35)).frame(height:26)}.foregroundStyle(exists ? Color.ink:Color.muted).padding(8).frame(height:61)
+                let hit=drumPattern?.drums.first(where:{$0.pad==selectedPad && $0.tick==tick})
+                let exists=hit != nil
+                Button{tapStep(tick,pad:selectedPad,hit:hit);Luz.Haptics.selection()}label:{VStack(spacing:9){Text(String(step+1)).font(StudioTypography.index)
+                    // 66 · J: a lit step shows its level as a bar's height and, in a value mode, the value itself.
+                    ZStack(alignment:.bottom){RoundedRectangle(cornerRadius:3,style:.continuous).fill(exists ? Color.ink.opacity(0.55):Color.drums.opacity(0.35))
+                        if let hit{RoundedRectangle(cornerRadius:2,style:.continuous).fill(Color.ink.opacity(0.8)).frame(width:6,height:max(4,26*CGFloat(hit.velocity)/127))}
+                        if let value=StepEditing.shortValue(hit,mode:stepMode){Text(verbatim:value).font(.system(size:11,weight:.bold)).foregroundStyle(Color.studioText).lineLimit(1).minimumScaleFactor(0.7).frame(maxHeight:.infinity)}
+                    }.frame(height:26)}.foregroundStyle(exists ? Color.ink:Color.muted).padding(8).frame(height:61)
                     // Luz lit step: an active step glows in the drum colour; every fourth step marks the beat.
                     .litInstrument(.drums,isDown:exists,radius:Luz.Radius.cell,intensity:step%stepDivision.perBeat==0 ? 1:0.75)
-                    .overlay{StepPlayhead(audio:session.audio,tick:tick,origin:drumClipStart,length:drumPattern?.length ?? barTicks,unit:stepDivision.ticks)}}.buttonStyle(StudioQuietButtonStyle(plate:false)).accessibilityLabel("Step \(step+1)").accessibilityValue(LocalizedStringKey(exists ? "On":"Off")).accessibilityIdentifier("jam.step.\(step)")
+                    .overlay{StepPlayhead(audio:session.audio,tick:tick,origin:drumClipStart,length:drumPattern?.length ?? barTicks,unit:stepDivision.ticks)}}.buttonStyle(StudioQuietButtonStyle(plate:false)).accessibilityLabel("Step \(step+1)")
+                    .accessibilityValue(stepMode == .onOff ? Text(LocalizedStringKey(exists ? "On":"Off")):Text(verbatim:StepEditing.spokenValue(hit,mode:stepMode)))
+                    .modifier(StepValueActions(mode:stepMode,hit:hit,defaultVelocity:Int(velocity)){change in editStep(pad:selectedPad,tick:tick,change:change)})
+                    .accessibilityIdentifier("jam.step.\(step)")
             }}
+    }
+    /// 66 · J: the picker over the steps; at accessibility sizes a menu, so the four names stay whole.
+    @ViewBuilder private var stepModePicker:some View {
+        let picker=Picker(selection:$stepModeRaw){ForEach(StepEditMode.allCases){mode in Text(verbatim:mode.title).tag(mode.rawValue)}}label:{Text(verbatim:AccessCopy.text("Tap edits"))}
+        if dynamicType.isAccessibilitySize{picker.pickerStyle(.menu).frame(minHeight:44).accessibilityIdentifier("jam.step-mode")}
+        else{picker.pickerStyle(.segmented).accessibilityIdentifier("jam.step-mode")}
+    }
+    /// A tap in the current mode: On/Off toggles as before; a value mode lights the step or moves its value on.
+    private func tapStep(_ tick:Int,pad:Int,hit:DrumEvent?){
+        if stepMode == .onOff{toggleStep(tick,pad:pad)}
+        else{editStep(pad:pad,tick:tick,change:StepEditing.tapped(hit,mode:stepMode,defaultVelocity:Int(velocity)))}
+    }
+    /// 66 · J: writes a step's value (one undoable edit); a value written to an unlit step lights it.
+    func editStep(pad:Int,tick:Int,change:StepEditing.Change){
+        guard let id=drumPattern?.id else{return}
+        session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==id}){StepEditing.apply(change,pad:pad,tick:tick,in:&p.patterns[i])}}
     }
     func toggleStep(_ tick: Int,pad:Int?=nil){let selectedPad=pad ?? self.selectedPad;guard let pattern=drumPattern else{return};session.edit{p in guard let i=p.patterns.firstIndex(where:{$0.id==pattern.id})else{return};if p.patterns[i].drums.contains(where:{$0.pad==selectedPad && $0.tick==tick}){p.patterns[i].drums.removeAll(where:{$0.pad==selectedPad && $0.tick==tick});DrumTakes.pruneEmpty(&p.patterns[i])}else{p.patterns[i].drums.append(DrumEvent(tick:tick,pad:selectedPad,velocity:Int(velocity)))}}}
 }

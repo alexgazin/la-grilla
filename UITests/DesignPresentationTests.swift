@@ -39,7 +39,7 @@ final class DesignPresentationTests: XCTestCase {
         try requireReachable(app.buttons["notes.add"], minimumTarget: true)
         try requireReachable(app.buttons["notes.play"], minimumTarget: true)
         try keepScreen(app, name: "Design26-" + name + "-piano", light: appearance == "light")
-        app.buttons["Done"].tap()
+        app.sheetClose("pianoroll").tap()
 
         try requireReachable(app.buttons["perform.transport"])
         let baseline = try sourceState(app)
@@ -88,7 +88,7 @@ final class DesignPresentationTests: XCTestCase {
         app.buttons["notes.open"].tap()
         try requireReachable(app.navigationBars["Piano roll"])
         XCTAssertEqual(app.staticTexts["notes.count"].label, "5", "Reopening the editor must preserve the seeded notes")
-        app.buttons["Done"].tap()
+        app.sheetClose("pianoroll").tap()
         let final = try assertUnchanged(app, baseline: baseline)
 
         let receipt = XCTAttachment(string:

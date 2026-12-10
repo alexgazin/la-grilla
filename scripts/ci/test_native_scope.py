@@ -24,8 +24,9 @@ class NativeScopeTests(unittest.TestCase):
             path=Path(folder)
             (path/"Studio.swift").write_text("final class StudioTests:XCTestCase {func testCreate(){}}")
             (path/"Tablet.swift").write_text("final class Build61iPadUITests: XCTestCase {func testInspectorColumn(){} func testKeyboardShortcuts(){}}")
+            (path/"Workspace.swift").write_text("final class Build66iPadUITests: XCTestCase {func testSidebar(){}}")
             self.assertEqual(functional_inventory(path),["StudioTests/testCreate"])
-            self.assertEqual(ipad_inventory(path),["Build61iPadUITests/testInspectorColumn","Build61iPadUITests/testKeyboardShortcuts"])
+            self.assertEqual(ipad_inventory(path),["Build61iPadUITests/testInspectorColumn","Build61iPadUITests/testKeyboardShortcuts","Build66iPadUITests/testSidebar"])
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(ValueError):ipad_inventory(folder)
     def test_no_tests_is_not_an_inventory(self):

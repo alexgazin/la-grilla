@@ -15,10 +15,10 @@ struct TabletKeyboardDock: View {
             .frame(height: layout == .wide ? 196 : 176)
             .background(Color.ink)
             .overlay(alignment: .top) { Rectangle().fill(Color.outline.opacity(0.6)).frame(height: 0.5).accessibilityHidden(true) }
-            .onDisappear { state.musicalTyping = false }
+            .onDisappear { state.set(\.musicalTyping, false) }
     }
 
     private var musicalTyping: Binding<Bool> {
-        Binding(get: { state.musicalTyping }, set: { on in state.musicalTyping = on })
+        Binding(get: { state.musicalTyping }, set: { on in state.set(\.musicalTyping, on) })
     }
 }

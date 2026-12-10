@@ -34,7 +34,7 @@ struct DoctorPanel: View {
             }
             if !fromClaude { WordsCostLine(text: AICost.free) }
         }
-        .aiConsent(request)
+        .aiConsent(request, offline: { refresh(force: true) })
         .onAppear { refresh(force: false) }
         .onChange(of: session.project.revision) { _, _ in if !fromClaude { refresh(force: false) } else { selected = [] } }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }

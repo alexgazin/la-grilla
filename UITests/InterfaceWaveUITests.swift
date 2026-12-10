@@ -135,7 +135,7 @@ final class InterfaceWaveUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Clip list"].waitForExistence(timeout: 8))
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.clip.add.drums.'")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Clip settings"].waitForExistence(timeout: 8))
-        app.buttons["Done"].tap()
+        app.sheetDone("clip").tap()
         XCTAssertTrue(eventually { clips.count >= 3 })
         let before = clips.count
         app.buttons["grid.select"].tap()
@@ -189,7 +189,7 @@ final class InterfaceWaveUITests: XCTestCase {
         let midi = app.buttons["settings.midi"]
         reach(midi, in: form, up: false)
         XCTAssertTrue(midi.exists)
-        app.navigationBars["Settings"].buttons["Done"].tap()
+        app.sheetClose("settings").tap()
         // The mixer keeps automation behind Show more too.
         app.buttons["Mixer"].firstMatch.tap()
         XCTAssertTrue(app.buttons["mixer.show-more"].waitForExistence(timeout: 10))
@@ -264,7 +264,7 @@ final class InterfaceWaveUITests: XCTestCase {
         measure(metrics: [XCTOSSignpostMetric(subsystem: "com.lagrilla.studio", category: "Screens", name: "Open piano roll"), XCTClockMetric()], options: options) {
             open.tap()
             XCTAssertTrue(app.navigationBars["Piano roll"].waitForExistence(timeout: 10))
-            app.navigationBars["Piano roll"].buttons["Done"].tap()
+            app.sheetClose("pianoroll").tap()
             XCTAssertTrue(open.waitForExistence(timeout: 10))
         }
         let started = Date()

@@ -76,6 +76,8 @@ private struct InstrumentKeyboard: View {
     /// I30: step input writes an eighth note per key at a cursor that advances when all keys are up.
     @State private var stepCursor: Int?
     @State private var stepHeld: Set<Int> = []
+    /// 66 · K: Capture (Ableton Note): keys played without Record in the last minutes, kept after the fact.
+    @State private var capture = KeyCapture()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var track: Track? {
@@ -97,8 +99,16 @@ private struct InstrumentKeyboard: View {
             }
             .background(Color.ink).navigationTitle("Keyboard").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Done") { dismiss() }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCloseButton(id: "keyboard.close") { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    // 66 · K: "Keep what I played": the last pass of what was played without Record (one Undo).
+                    Button { if let track { keepCaptured(track) } } label: { Image(systemName: "clock.arrow.circlepath") }
+                        .accessibilityLabel(Text(verbatim: OnboardingCopy.text("Keep what I played")))
+                        .accessibilityHint(Text(verbatim: OnboardingCopy.text("Adds the keys you just played to this part, without recording first")))
+                        .accessibilityIdentifier("keyboard.capture")
+                        .disabled(!capture.hasNotes || take != nil || track?.role != .melody)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     // I18 · I20: grid layout, number of octaves and key width.
@@ -424,6 +434,12 @@ private struct InstrumentKeyboard: View {
                 }
             }
             take?.receive(pitch, down: down, velocity: velocity)
+            // 66 · K: everything played outside Record and step input stays available to Capture for five minutes.
+            if take == nil, stepCursor == nil, track.role == .melody {
+                var tick: Int?
+                if down, session.audio.playing { session.audio.refreshClock(); tick = Int(session.audio.tick) }
+                capture.receive(pitch, down: down, velocity: velocity, tick: tick)
+            }
         } else if down {
             error = NSLocalizedString("Keyboard input unavailable. Release the keys and try again.", comment: "Instrument input")
         }
@@ -483,6 +499,31 @@ private struct InstrumentKeyboard: View {
         lastPhrase = LastPhrase(patternID: phrase.patternID, raw: raw, ids: inserted, grid: grid)
     }
 
+    /// 66 · K: Capture lays the last pass of the part (or, played with the transport stopped, the notes from the
+    /// first one on) into the part's clip as one edit, at the phrase timing; "Timing of the last phrase" can still
+    /// change it, and one Undo takes it back.
+    private func keepCaptured(_ track: Track) {
+        guard let clip = sourceClip(track), let pattern = session.project.patterns.first(where: { $0.id == clip.patternID }) else { return }
+        let bpm = session.project.bpm
+        let now = ProcessInfo.processInfo.systemUptime
+        let window = NoteCaptureBuffer.seconds(bars: max(1, pattern.length / barTicks), bpm: bpm)
+        let raw = capture.buffer.capture(lastSeconds: window, now: now, bpm: bpm, partStart: clip.start - clip.offset, length: pattern.length)
+        guard !raw.isEmpty else { return }
+        let patternID = clip.patternID, grid = phraseGrid
+        var inserted: [UUID] = []
+        session.edit { project in
+            guard let i = project.patterns.firstIndex(where: { $0.id == patternID }) else { throw MusicError.invalidProject }
+            inserted = try Self.insert(raw, grid: grid, into: &project.patterns[i])
+        }
+        guard !inserted.isEmpty else { return }
+        lastPhrase = LastPhrase(patternID: patternID, raw: raw, ids: inserted, grid: grid)
+        capture.clear()
+        Luz.Haptics.selection()
+        let kept = OnboardingCopy.format("Kept %lld notes. Undo takes them back.", inserted.count)
+        UIAccessibility.post(notification: .announcement, argument: kept)
+        session.showToast(kept)
+    }
+
     /// 55: the phrase's notes at `grid` (0 = as played); returns the inserted notes' identifiers.
     private static func insert(_ raw: [NoteEvent], grid: Int, into pattern: inout Pattern) throws -> [UUID] {
         let length = pattern.length
@@ -527,6 +568,23 @@ private struct InstrumentKeyboard: View {
                 .foregroundStyle(current == 0 ? Color.muted : Color.mint).frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityLabel("Phrase timing").accessibilityIdentifier("keyboard.phrase-timing")
+    }
+}
+
+/// 66 · K: the keyboard's Capture buffer (`NoteCaptureBuffer`); only "has notes" is observed, so playing does
+/// not redraw the keyboard.
+@MainActor @Observable private final class KeyCapture {
+    @ObservationIgnored private(set) var buffer = NoteCaptureBuffer()
+    private(set) var hasNotes = false
+
+    func receive(_ pitch: Int, down: Bool, velocity: Int, tick: Int?) {
+        buffer.receive(pitch: pitch, down: down, velocity: velocity, time: ProcessInfo.processInfo.systemUptime, tick: tick)
+        if !hasNotes, !buffer.isEmpty { hasNotes = true }
+    }
+
+    func clear() {
+        buffer.clear()
+        hasNotes = false
     }
 }
 
@@ -729,6 +787,9 @@ private final class KeybedView: UIView, MusicalTouchSurface {
                 key.accessibilityLabel = name
                 key.accessibilityIdentifier = "keyboard.grid.\(row).\(column)"
                 key.accessibilityTraits.insert(.playsSound)
+                // 66 · J: played directly under VoiceOver (direct touch), silently.
+                key.accessibilityTraits.insert(.allowsDirectInteraction)
+                key.accessibilityDirectTouchOptions = .silentOnTouch
                 key.setTitle(name, for: .normal)
                 key.titleLabel?.font = .monospacedSystemFont(ofSize: 12, weight: .semibold)
                 key.layer.cornerRadius = 8
@@ -762,6 +823,9 @@ private final class KeybedView: UIView, MusicalTouchSurface {
             key.accessibilityLabel = name
             key.accessibilityIdentifier = "keyboard.key." + String(pitch)
             key.accessibilityTraits.insert(.playsSound)
+            // 66 · J: played directly under VoiceOver (direct touch), silently.
+            key.accessibilityTraits.insert(.allowsDirectInteraction)
+            key.accessibilityDirectTouchOptions = .silentOnTouch
             // Luz: a quiet keybed; only C and the key's root carry a printed name.
             let pitchClass = (pitch % 12 + 12) % 12
             key.setTitle(scaleOnly || pitchClass == 0 || pitchClass == keyRoot ? name : nil, for: .normal)

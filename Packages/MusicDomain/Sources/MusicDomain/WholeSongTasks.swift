@@ -206,6 +206,7 @@ public enum LyricsDraftTask: ClaudeTask {
     the hook.
     - Rhyme line ends in pairs or alternately where it sounds natural.
     - No real people's names, brands or lines from existing songs.
+    - The words follow SAFETY: any feeling (sadness, anger, heartbreak) is fine, harm is never praised.
     - title: the song's title in the lyrics language.
     - explanation: one short sentence about the theme, in the answer language.
     """

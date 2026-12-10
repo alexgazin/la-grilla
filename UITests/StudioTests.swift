@@ -67,7 +67,7 @@ final class StudioTests: XCTestCase {
         theme.tap();app.buttons["Dark"].tap()
         waitForSettingsTheme(theme,light:false)
         let darkShot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());darkShot.name="ProfessionalShell-settings-dark";darkShot.lifetime = .keepAlways;add(darkShot)
-        app.buttons["Done"].tap()
+        app.sheetClose("settings").tap()
     }
     /// A selected Picker value can update before its presented Form has adopted
     /// the requested appearance. Check rendered cell pixels, not the stored
@@ -175,7 +175,7 @@ final class StudioTests: XCTestCase {
         XCTAssertTrue(row.label.contains("G5"));XCTAssertTrue(row.label.contains("960 ticks"));XCTAssertTrue(row.label.contains("v100"))
         XCTAssertGreaterThanOrEqual(row.frame.height,88,"Large-type note rows must reserve height for pitch and wrapped metadata")
         let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png");shot.name="OriginalVision-qa-large-type-piano-roll";shot.lifetime = .keepAlways;add(shot)
-        app.buttons["Done"].tap();app.buttons["Mixer"].tap();XCTAssertTrue(app.sliders["Gain Harmony"].waitForExistence(timeout:5))
+        app.sheetClose("pianoroll").tap();app.buttons["Mixer"].tap();XCTAssertTrue(app.sliders["Gain Harmony"].waitForExistence(timeout:5))
         try app.performAccessibilityAudit(for:[.sufficientElementDescription])
     }
     @MainActor func testLandscapeKeepsPadsAndTransportReachable() {
@@ -200,7 +200,7 @@ final class StudioTests: XCTestCase {
         let received=app.staticTexts["midi.fixture-received"]
         reveal(received,in:form,up:false);XCTAssertGreaterThan(Int(received.label) ?? 0,0)
         reveal(app.buttons["midi.panic"],in:form,app:app);app.buttons["midi.panic"].tap()
-        app.buttons["Done"].tap();XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout:5))
+        app.sheetClose("midi").tap();XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout:5))
     }
     @MainActor private func reveal(_ element:XCUIElement,in scroll:XCUIElement,up:Bool=true){
         // Form rows are virtualized. Scroll only the form and stop when the
@@ -225,7 +225,7 @@ final class StudioTests: XCTestCase {
         XCTAssertTrue(app.buttons["perform.record"].waitForExistence(timeout:5));app.buttons["perform.record"].tap()
         XCTAssertTrue(app.staticTexts["perform.mode"].waitForExistence(timeout:5));XCTAssertEqual(app.staticTexts["perform.mode"].label,"RECORDING")
         app.buttons["perform.section.Chorus"].tap()
-        app.buttons["perform.done"].tap();app.buttons["Jam"].tap();app.buttons["Kick"].tap()
+        app.buttons["perform.close"].tap();app.buttons["Jam"].tap();app.buttons["Kick"].tap()
         app.buttons["perform.transport"].tap();XCTAssertTrue(app.buttons["perform.record"].waitForExistence(timeout:5));app.buttons["perform.record"].tap()
         let replay=app.buttons["perform.replay"]
         for _ in 0..<6 {if replay.isHittable{break};app.scrollViews.firstMatch.swipeUp()}
@@ -234,7 +234,7 @@ final class StudioTests: XCTestCase {
         // Stop at the header: another downward swipe at the top dismisses the sheet.
         for _ in 0..<6 {if mode.isHittable{break};app.scrollViews.firstMatch.swipeDown()}
         XCTAssertTrue(mode.waitForExistence(timeout:5));XCTAssertEqual(mode.label,"TAKE REPLAY")
-        app.buttons["perform.panic"].tap();app.buttons["perform.done"].tap()
+        app.buttons["perform.panic"].tap();app.buttons["perform.close"].tap()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout:5))
     }
     @MainActor func testFinitePerformanceWAVExportOffersShare() {
@@ -284,7 +284,8 @@ final class StudioTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["New project"].waitForExistence(timeout:5))
         let name=app.textFields["project.name"];XCTAssertTrue(app.reach(name,in:app.sheetBand()),"The project name field");name.tap();name.typeText("Night walk")
         app.buttons["Create"].tap();XCTAssertTrue(app.staticTexts["Night walk"].waitForExistence(timeout:5))
-        app.buttons.matching(NSPredicate(format:"label == '+'")).firstMatch.tap()
+        // 66: an empty chord tile is read as "Add chord" (it drew and read "+" before).
+        app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.chord.' AND label == 'Add chord'")).firstMatch.tap()
         // 57: an empty bar opens quick chord entry; its "More chords" opens the full editor.
         let more=app.buttons["grid.quick.more"];XCTAssertTrue(more.waitForExistence(timeout:5),"The empty bar opens quick chord entry");more.tap()
         XCTAssertTrue(app.navigationBars["Edit chord"].waitForExistence(timeout:5));app.buttons["Minor"].tap();app.buttons["Apply"].tap()
@@ -303,7 +304,7 @@ final class StudioTests: XCTestCase {
         app.buttons["notes.undo"].tap();XCTAssertTrue(app.staticTexts["notes.count"].label=="1")
         app.buttons["Show note list"].tap();XCTAssertTrue(app.descendants(matching:.any)["notes.list"].waitForExistence(timeout:5))
         app.buttons["notes.play"].tap();XCTAssertEqual(app.staticTexts["notes.status"].label,"PLAYING")
-        app.buttons["Done"].tap();XCTAssertTrue(app.staticTexts["PLAYING"].exists)
+        app.sheetClose("pianoroll").tap();XCTAssertTrue(app.staticTexts["PLAYING"].exists)
         app.buttons["Stop"].tap()
     }
     @MainActor func testEightTrackMixerMasterIsIndependent() {

@@ -101,7 +101,13 @@ struct TrackBuilderView: View {
                     Button(action:interpret) {
                         Label("Suggest settings",systemImage:"wand.and.stars")
                     }.disabled(trimmedIdea.isEmpty || interpreting != nil).accessibilityIdentifier("builder.suggest")
-                    if interpreting != nil { LoadingSkeleton(rows: 2, caption: "Suggesting settings…") }
+                    // 66: what Claude is doing, said for this task (the Stop under the form ends it).
+                    if interpreting != nil { LoadingSkeleton(rows: 2, caption: LocalizedStringKey(Self.readingLine)) }
+                    // 66: Undo of a plan edit sits with the plan; the toolbar keeps Cancel and one confirmation.
+                    if !history.isEmpty && !unreviewedIdea && !saving && interpreting == nil {
+                        Button { undoPlanEdit() } label: { Label("Undo plan edit", systemImage:"arrow.uturn.backward") }
+                            .accessibilityIdentifier("builder.undo")
+                    }
                     if let feedback {
                         Text(feedback).font(.footnote).foregroundStyle(Color.muted)
                     } else if unreviewedIdea {
@@ -261,19 +267,19 @@ struct TrackBuilderView: View {
             }
             }
             .disabled(saving || interpreting != nil)
+            // 66 · While Claude reads the description, Stop is the progress control (outside the
+            // disabled form), not a toolbar confirmation.
+            .safeAreaBar(edge: .bottom) { generationSlot }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Build a track")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // 66 · Sheet rules: Cancel leading, one confirmation trailing (Create, as the button under the form).
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { session.sheet=nil }.disabled(saving) }
-                if !history.isEmpty && !unreviewedIdea && !saving && interpreting == nil {
-                    ToolbarItem(placement:.topBarTrailing) {
-                        Button { undoPlanEdit() } label: { Label("Undo plan edit", systemImage:"arrow.uturn.backward") }
-                            .accessibilityIdentifier("builder.undo")
-                    }
-                }
-                if interpreting != nil {
-                    ToolbarItem(placement:.confirmationAction) { Button("Cancel generation") { cancelInterpretation() } }
+                ToolbarItem(placement:.confirmationAction) {
+                    Button("Create", action: save)
+                        .disabled(saving || preparation != nil || interpreting != nil)
+                        .accessibilityIdentifier("builder.create.toolbar")
                 }
             }
             .overlay { if saving { ProgressView("Creating project…") } }
@@ -282,7 +288,7 @@ struct TrackBuilderView: View {
         .interactiveDismissDisabled(saving)
         .sheet(isPresented: Binding(get: { claudeConsent != nil }, set: { shown in if !shown { claudeConsent = nil } })) {
             if let scope = claudeConsent {
-                AIConsentSheet(scope: scope, allow: { claudeConsent = nil; interpret() }, cancel: { declineClaude() })
+                AIConsentSheet(scope: scope, onDevice: true, allow: { claudeConsent = nil; interpret() }, cancel: { declineClaude() })
             }
         }
         .onAppear { claudeReady = ClaudeAccess.ready }
@@ -385,6 +391,25 @@ struct TrackBuilderView: View {
     }
     private func cancelInterpretation() {
         interpreting?.cancel(); interpreting=nil
+    }
+    /// 66 · What Claude is doing while it reads the description (the AI table's line for this task).
+    private static var readingLine: String { AIStrings.t(ClaudeProgress.lines[TrackBriefTask.profile.id] ?? ClaudeProgress.fallbackLine) }
+    /// 66 · The bottom bar holds Stop only while Claude reads the description.
+    @ViewBuilder private var generationSlot: some View {
+        if interpreting != nil { generationBar }
+    }
+    /// 66 · Under the form while Claude reads the description: who works on it and Stop.
+    private var generationBar: some View {
+        VStack(spacing: StudioMetrics.tight) {
+            AIOriginMark(origin: .claude)
+            Button(role: .cancel) { cancelInterpretation() } label: {
+                Label(AIStrings.t("Stop"), systemImage: "stop.circle").glassActionLabel(prominent: false)
+            }
+            .luzFloatingAction()
+            .accessibilityIdentifier("builder.stop")
+        }
+        .padding(.horizontal, StudioMetrics.section)
+        .padding(.vertical, StudioMetrics.tight)
     }
     /// Under the Claude switch: the price of a reading, or how to connect Claude.
     @ViewBuilder private var claudeNote: some View {

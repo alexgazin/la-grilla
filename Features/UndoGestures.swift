@@ -42,33 +42,39 @@ protocol MusicalTouchSurface: UIView {}
 
 /// I90: tap with two fingers to undo and three fingers to redo, anywhere
 /// except the pads and keyboards. A short toast confirms the change.
+/// 66: it also hands the window's undo manager to the song (`systemUndo`), so the system's three-finger swipe,
+/// shake and ⌘Z undo and redo the song as well (`SystemUndoBridge`).
 struct UndoGestureInstaller: UIViewRepresentable {
     let undo: () -> Bool
     let redo: () -> Bool
+    /// 66 · The window's undo manager when the studio is in a window, nil when it leaves it.
+    var systemUndo: (@MainActor (UndoManager?) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeUIView(context: Context) -> InstallerView {
         let view = InstallerView()
+        context.coordinator.systemUndo = systemUndo
         view.coordinator = context.coordinator
         view.isUserInteractionEnabled = false
         return view
     }
     func updateUIView(_ view: InstallerView, context: Context) {
-        context.coordinator.undo = undo; context.coordinator.redo = redo
+        context.coordinator.undo = undo; context.coordinator.redo = redo; context.coordinator.systemUndo = systemUndo
     }
-    static func dismantleUIView(_ view: InstallerView, coordinator: Coordinator) { coordinator.detach() }
+    static func dismantleUIView(_ view: InstallerView, coordinator: Coordinator) { coordinator.detach(); coordinator.systemUndo?(nil) }
 
     final class InstallerView: UIView {
         weak var coordinator: Coordinator?
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if let window { coordinator?.attach(to: window) } else { coordinator?.detach() }
+            if let window { coordinator?.attach(to: window) } else { coordinator?.detach(); coordinator?.systemUndo?(nil) }
         }
     }
 
     @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var undo: () -> Bool = { false }
         var redo: () -> Bool = { false }
+        var systemUndo: (@MainActor (UndoManager?) -> Void)?
         private var recognizers: [UITapGestureRecognizer] = []
 
         func attach(to window: UIWindow) {
@@ -86,6 +92,7 @@ struct UndoGestureInstaller: UIViewRepresentable {
             }
             // Three fingers must not also count as two.
             if recognizers.count == 2 { recognizers[0].require(toFail: recognizers[1]) }
+            systemUndo?(window.undoManager)
         }
 
         func detach() {
@@ -96,7 +103,8 @@ struct UndoGestureInstaller: UIViewRepresentable {
         @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
             guard recognizer.state == .ended else { return }
             let done = recognizer.numberOfTouchesRequired == 2 ? undo() : redo()
-            if done { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
+            // 66: through Luz, so Settings › Haptics and a take on the built-in microphone silence it.
+            if done { Luz.Haptics.tap() }
         }
 
         func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {

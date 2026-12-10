@@ -27,12 +27,19 @@ struct ClaudeComposerView: View {
     @State private var offlineOnly = false
     /// Read from the Keychain once, then after the settings sheet closes.
     @State private var connected = false
+    /// 66: when the request was sent (the working line's clock).
+    @State private var startedAt = Date()
+    /// 66: what the plan on screen changes, bar by bar (worked out off the main thread).
+    @State private var change: AIChangeSummary?
+    /// 66: the A side (the song as it is) is playing, not the plan.
+    @State private var playingOriginal = false
 
     enum Phase {
         case idle
         case working
         case failed(String)
-        case ready(ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, baseRevision: Int)
+        /// `claude`: the plan came from Claude (or its UI-test answer), not the offline composer.
+        case ready(ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, baseRevision: Int, claude: Bool)
     }
 
     /// A melody or a recording the musician made: then the AI never rewrites the form.
@@ -64,7 +71,7 @@ struct ClaudeComposerView: View {
             }
             .navigationTitle("Compose with Claude").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { close() }.accessibilityIdentifier("ai.close") }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "ai.close") { close() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSetup = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Claude settings").accessibilityIdentifier("ai.settings")
                 }
@@ -89,22 +96,19 @@ struct ClaudeComposerView: View {
 
     // MARK: Consent (App Store 5.1.2(i))
 
+    /// 66 · The same facts as every consent sheet (`AIConsentFacts`): what is sent and never sent,
+    /// where it goes, retention and training, both privacy policies, how to take it back.
     private var consent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(Color.mint)
-                Text("Before Claude writes a backing").font(.title3.weight(.semibold))
-                Text("La Grilla sends your request to Claude, an AI by Anthropic, to plan the backing.").font(.subheadline)
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("Sent: your text, key, tempo, part names and bars, chords and styles.", systemImage: "arrow.up.circle")
-                    Label("Never sent: audio, lyrics, your name, contacts or other projects.", systemImage: "lock.circle")
-                    Label("Through the La Grilla server, requests are counted per access code; nothing is stored.", systemImage: "server.rack")
-                }.font(.footnote).foregroundStyle(Color.studioText)
-                Link("Anthropic's privacy policy", destination: URL(string: "https://www.anthropic.com/legal/privacy")!).font(.footnote.weight(.semibold))
+                Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(Color.mint).accessibilityHidden(true)
+                Text("Before Claude writes a backing").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                AIOriginMark(origin: .claude)
+                AIConsentFacts(scope: .music)
                 Text("Templates and the offline composer work without this.").font(.caption).foregroundStyle(Color.muted)
-                Button { AIConsent.grant(.music); consented = true } label: { Text("Allow and continue").frame(maxWidth: .infinity, minHeight: 44) }
+                Button { AIConsent.grant(.music); consented = true } label: { Text(AIStrings.t(ClaudeDisclosure.send)).frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.consent.allow")
-                Button { offlineOnly = true } label: { Text("Not now: use the offline composer").frame(maxWidth: .infinity, minHeight: 44) }
+                Button { offlineOnly = true } label: { Text(AIStrings.t(ClaudeDisclosure.notNowOnDevice)).frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier("ai.consent.later")
             }.padding(20)
         }
@@ -114,7 +118,7 @@ struct ClaudeComposerView: View {
 
     @ViewBuilder private var content: some View {
         switch phase {
-        case .ready(let result, let explanation, let usage, let base): preview(result, explanation: explanation, usage: usage, base: base)
+        case .ready(let result, let explanation, let usage, let base, let claude): preview(result, explanation: explanation, usage: usage, base: base, claude: claude)
         default: request
         }
     }
@@ -174,8 +178,19 @@ struct ClaudeComposerView: View {
                     Button { composeOffline() } label: { Label("Use the offline composer", systemImage: "iphone") }.accessibilityIdentifier("ai.offline")
                 }
                 if case .working = phase {
-                    HStack(spacing: 10) { ProgressView(); Text("Claude is writing the plan…").font(.subheadline) }.accessibilityIdentifier("ai.working")
-                    Button("Cancel", role: .cancel) { task?.cancel(); phase = .idle }
+                    // 66: who works on it and what it does for this task, then Stop.
+                    AIOriginMark(origin: .claude)
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        TimelineView(.periodic(from: startedAt, by: 0.5)) { context in
+                            Text(verbatim: AIStrings.t(AIWorkingCard.status(onDevice: false, started: startedAt, now: context.date))).font(.subheadline)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("ai.working")
+                    Button(role: .cancel) { task?.cancel(); phase = .idle } label: { Label(AIStrings.t("Stop"), systemImage: "stop.circle") }
+                        .accessibilityIdentifier("ai.cancel")
                 } else {
                     Button { compose() } label: {
                         Label(canUseClaude ? "Compose" : "Compose offline", systemImage: "sparkles").frame(maxWidth: .infinity, minHeight: 44)
@@ -194,16 +209,22 @@ struct ClaudeComposerView: View {
         return String(format: NSLocalizedString("%@ · about $%.3f per generation", comment: "AI composer"), NSLocalizedString(settings.model.title, comment: "AI model"), dollars)
     }
 
-    private func preview(_ result: ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, base: Int) -> some View {
+    private func preview(_ result: ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, base: Int, claude: Bool) -> some View {
         List {
             Section {
+                // 66: who made the plan, always.
+                AIOriginMark(origin: claude ? .claude : .onDevice)
                 Text(verbatim: explanation).font(.subheadline).accessibilityIdentifier("ai.explanation")
                 if let usage {
                     Text(String(format: NSLocalizedString("Cost: about $%.3f (%d in, %d out tokens)", comment: "AI composer"), usage.dollars, usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens, usage.outputTokens))
                         .font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
+                } else if claude {
+                    Text(verbatim: NSLocalizedString("Test answer", comment: "AI cost")).font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
                 } else {
-                    Text("Offline plan: free.").font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
+                    Text(verbatim: AICost.free).font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
                 }
+                // 66: the changed bars and what changes, before Apply (the outlines on the grid say the same).
+                if let change, !change.isEmpty { AIChangePreview(summary: change) }
             }
             Section("Parts") {
                 ForEach(Array(result.changes.enumerated()), id: \.offset) { index, change in
@@ -227,8 +248,19 @@ struct ClaudeComposerView: View {
                 }
             }
             Section {
-                Button { listen(result.project) } label: { Label(session.harmonyPreview ? "Stop" : "Listen", systemImage: session.harmonyPreview ? "stop.fill" : "play.fill") }
-                    .accessibilityIdentifier("ai.listen")
+                // 66: A/B — the song as it is, then the plan (A only when the form stays the same length).
+                if result.project.length == session.project.length, base == session.project.revision {
+                    let playingA = session.harmonyPreview && playingOriginal
+                    Button { listen(session.project, original: true) } label: {
+                        Label(AIStrings.t(playingA ? "Stop" : "A · Before"), systemImage: playingA ? "stop.fill" : "play.fill")
+                    }
+                    .accessibilityIdentifier("ai.listen.a")
+                }
+                let playingB = session.harmonyPreview && !playingOriginal
+                Button { listen(result.project) } label: {
+                    Label(AIStrings.t(playingB ? "Stop" : result.project.length == session.project.length ? "B · After" : "Listen"), systemImage: playingB ? "stop.fill" : "play.fill")
+                }
+                .accessibilityIdentifier("ai.listen")
                 Button { apply(result.project, base: base) } label: { Label("Apply to the song", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.apply")
                 Button { variation += 1; session.endHarmonyPreview(); compose() } label: { Label("Try again", systemImage: "arrow.clockwise") }.accessibilityIdentifier("ai.again")
@@ -237,6 +269,19 @@ struct ClaudeComposerView: View {
         }
         // 64: the candidate's recorded kit decodes before Listen, so its first bar plays it.
         .task(id: Set(result.project.tracks.compactMap(\.studioSound))) { await session.warmPreviewInstruments(for: result.project) }
+        // 66: what the plan changes, once per plan; the grid outlines the same bars.
+        .task(id: "\(base)|\(variation)|\(explanation)") { await workOutChange(result.project, base: base) }
+        .onDisappear { AIDiffHighlight.shared.clear() }
+    }
+
+    /// 66 · The plan against the song as it is (only while the song is still the one it was made from).
+    private func workOutChange(_ candidate: Project, base: Int) async {
+        guard session.project.revision == base else { change = nil; AIDiffHighlight.shared.clear(); return }
+        let source = session.project
+        let summary = await Task.detached(priority: .userInitiated) { AIChangeSummary(before: source, after: candidate) }.value
+        guard !Task.isCancelled else { return }
+        change = summary
+        AIDiffHighlight.shared.show(summary.changedBars.map(\.index))
     }
 
     /// "Lo-fi · Root, held · Strum · Loose, lazy strum": the beat, bass, texture and (58) the feel.
@@ -274,6 +319,7 @@ struct ClaudeComposerView: View {
         let brief = claudeBrief, snapshot = session.project, settings = settings
         guard canUseClaude else { composeOffline(); return }
         phase = .working
+        startedAt = Date(); change = nil
         task?.cancel()
         task = Task { @MainActor in
             do {
@@ -281,7 +327,8 @@ struct ClaudeComposerView: View {
                 let outcome = try await ClaudeRunner.run(BackingTask.self, input: input, settings: settings)
                 try Task.checkCancellation()
                 StyleMemoryStore.shared.observe(words: brief.style + " " + brief.mood)
-                phase = .ready(outcome.result.output, explanation: outcome.result.explanation, usage: outcome.usage, baseRevision: snapshot.revision)
+                phase = .ready(outcome.result.output, explanation: outcome.result.explanation, usage: outcome.usage, baseRevision: snapshot.revision,
+                               claude: outcome.source != .offline)
                 Luz.Haptics.success()
             } catch is CancellationError {
             } catch { phase = .failed(error.localizedDescription) }
@@ -293,13 +340,16 @@ struct ClaudeComposerView: View {
         do {
             let plan = RulesBackingComposer.plan(brief, project: snapshot)
             let result = try ClaudeBacking.candidate(plan, brief: brief, project: snapshot)
-            phase = .ready(result, explanation: plan.explanation, usage: nil, baseRevision: snapshot.revision)
+            change = nil
+            phase = .ready(result, explanation: plan.explanation, usage: nil, baseRevision: snapshot.revision, claude: false)
         } catch { phase = .failed(error.localizedDescription) }
     }
 
-    private func listen(_ candidate: Project) {
-        if session.harmonyPreview { session.endHarmonyPreview(); return }
+    /// Plays the plan, or (66, A) the song as it is; the same button again stops.
+    private func listen(_ candidate: Project, original: Bool = false) {
+        if session.harmonyPreview, playingOriginal == original { session.endHarmonyPreview(); return }
         guard let first = candidate.sections.first else { return }
+        playingOriginal = original
         session.previewAssistant(candidate, wholeSong: true, sectionID: first.id)
     }
 
@@ -308,10 +358,13 @@ struct ClaudeComposerView: View {
         guard session.project.revision == base else {
             phase = .failed(NSLocalizedString("The song changed while Claude was writing. Compose again.", comment: "AI composer")); return
         }
+        let summary = change
         session.edit { $0 = candidate }
         guard session.message == nil else { return }
         if let first = session.project.sections.first { session.select(first) }
-        session.showToast(NSLocalizedString("Backing applied: one Undo brings the song back", comment: "AI composer"))
+        // 66: one Undo, and what changed (bars, chords, parts) when it was worked out.
+        if let summary, !summary.isEmpty { session.showChangeSummary(summary.applied) }
+        else { session.showToast(NSLocalizedString("Backing applied: one Undo brings the song back", comment: "AI composer")) }
         session.sheet = nil
     }
 
@@ -334,9 +387,10 @@ struct ClaudeSettingsSection: View {
             Label("Claude composes tracks, melodies and backings from your words, with your own Claude key or the La Grilla server.", systemImage: "sparkles")
                 .font(.footnote).foregroundStyle(Color.studioText).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("ai.claude-intro")
-            // 59: the build's tester code or a linked one is in use (the code itself is never shown).
+            // 59: the build's access code or a linked one is in use (the code itself is never shown).
+            // 66 · Guideline 2.2: neutral words, nothing that reads as a test or beta build.
             if testAccess {
-                Label("Test access is on: Claude works without your own key.", systemImage: "checkmark.seal")
+                Label(AIStrings.t(ownAccessCode ? "Claude connected · access code" : "Claude connected · built-in access"), systemImage: "checkmark.seal")
                     .font(.footnote).foregroundStyle(Color.mint).accessibilityIdentifier("ai.test-access")
             }
             Picker("Connection", selection: $settings.route) {
@@ -377,9 +431,45 @@ struct ClaudeSettingsSection: View {
             Text("Prices are per generation, about 4,500 tokens in and 2,500 out. Templates and the offline composer are free.")
         }
         .onChange(of: settings) { _, value in value.save() }
+        consentSection
     }
 
-    /// Whether the effective connection is a tester code; a key saved here wins at once.
+    /// 66 · App Store 5.1.2(i): each kind of data Claude may receive, on or off here at any time
+    /// (each is asked for before it is first sent), where it goes, how long it is kept, and both
+    /// privacy policies. Switching one off never turns off a feature: its version on this iPhone stays.
+    private var consentSection: some View {
+        Section {
+            ForEach(ClaudeDisclosure.kinds, id: \.rawValue) { kind in
+                Toggle(isOn: Binding(get: { consented.contains(kind) }, set: { on in
+                    if on { AIConsent.grant(kind) } else { AIConsent.withdrawScope(kind) }
+                    consented = AIConsent.granted()
+                })) {
+                    Text(verbatim: AIConsentSheet.title(kind.titles.first ?? "")).fixedSize(horizontal: false, vertical: true)
+                }
+                .tint(.mint)
+                .accessibilityIdentifier("ai.consent.scope.\(kind.rawValue)")
+            }
+            Link(AIStrings.t(ClaudeDisclosure.ourPolicy), destination: ClaudeDisclosure.privacyPolicy(russian: Locale.current.language.languageCode?.identifier == "ru"))
+                .accessibilityIdentifier("ai.consent.policy")
+            Link(AIStrings.t(ClaudeDisclosure.anthropicPolicy), destination: ClaudeDisclosure.anthropicPrivacy)
+                .accessibilityIdentifier("ai.consent.anthropic-policy")
+        } header: {
+            Text(AIStrings.t("What Claude may receive"))
+        } footer: {
+            VStack(alignment: .leading, spacing: StudioMetrics.micro) {
+                Text(AIStrings.t("Claude is an AI model made by Anthropic. Each kind is asked for before it is first sent. Switch one off to stop sending it; the versions on this iPhone keep working."))
+                Text(AIStrings.t(ClaudeDisclosure.destination(throughServer: settings.effective.route == .server)))
+                Text(AIStrings.t(ClaudeDisclosure.retention(throughServer: settings.effective.route == .server)))
+            }
+            .accessibilityIdentifier("ai.consent.facts")
+        }
+        .onAppear { consented = AIConsent.granted() }
+    }
+
+    /// An access code of the musician's own (typed, or from an access link), not the build's.
+    private var ownAccessCode: Bool { !settings.accessCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    /// Whether the effective connection is an access code on the built-in server; a key saved here wins at once.
     private var testAccess: Bool {
         let server = ClaudeTransport.defaultServer
         let effective = settings.resolved(hasKey: savedKey != nil, builtInCode: ClaudeTransport.builtInCode, builtInServer: server)

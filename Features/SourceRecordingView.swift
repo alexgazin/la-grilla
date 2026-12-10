@@ -14,7 +14,7 @@ struct SourceRecordingView:View {
             if let error{Text(LocalizedStringKey(error)).foregroundStyle(Color.record)}
             Button{if let player{session.finishTake();session.audio.stop();if player.isPlaying{player.stop()}else{player.currentTime=0;player.play()};playing=player.isPlaying}}label:{Label(LocalizedStringKey(playing ? "Stop":"Play original"),systemImage:playing ? "stop.fill":"play.fill").frame(maxWidth:.infinity,minHeight:52).background(Color.record,in:RoundedRectangle(cornerRadius:StudioMetrics.controlRadius,style:.continuous)).foregroundStyle(Color.ink)}.disabled(player==nil)
             Text("The saved source recording. Your edited MIDI notes are separate.").font(.caption).foregroundStyle(Color.muted)
-        }.padding(24).frame(maxWidth:.infinity,maxHeight:.infinity).background(Color.ink).navigationTitle("Source recording").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){dismiss()}}}}
+        }.padding(24).frame(maxWidth:.infinity,maxHeight:.infinity).background(Color.ink).navigationTitle("Source recording").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){SheetCloseButton(id: "source.close"){dismiss()}}}}
             .task{do{let url=try await session.store.assetURL(record,projectID:session.project.id);_ = session.ensureAudio();let value=try AVAudioPlayer(contentsOf:url);value.prepareToPlay();player=value}catch{self.error=error.localizedDescription}}
             .onReceive(Timer.publish(every:0.2,on:.main,in:.common).autoconnect()){_ in playing=player?.isPlaying ?? false}
             .onDisappear{player?.stop();player=nil}
