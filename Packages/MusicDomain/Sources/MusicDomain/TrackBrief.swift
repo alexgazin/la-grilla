@@ -54,6 +54,10 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     /// texture on the bar instead of house stabs, a held bass on the genre's recorded bass (not the
     /// synth preset). Nil plays the style's groove. Absent in older recipes.
     public var beatlessGenre: BeatPreset.Genre?
+    /// 65 · "Guide vocal (sketch voice)": the draft gets a topline the guide singer sings over the track
+    /// (`VocalTopline`, our formant synth on "la" and "loo", not a real singer). Nil (off) leaves the draft as
+    /// before. Absent in older recipes.
+    public var vocal: Bool?
     public init() {}
 
     /// 61 · The stand-in notes in the app's language ("No bansuri in the library — the concert flute plays").
