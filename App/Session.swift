@@ -526,6 +526,19 @@ import Observation
         guard moved else{return}
         restoreGeneratedLoop();sync();scheduleSave();showToast("Restored")
     }
+    /// 66 · HIG Sheets: an editing sheet applies each change as it is made (every one undoable); its Cancel calls
+    /// this with the song as it stood when the sheet opened. The song goes back to that state in one Undo step, so
+    /// Undo brings the sheet's changes back. Nothing happens when the sheet changed nothing or another song is open.
+    /// In a room an editing sheet has a single Close instead (`SheetEditButtons`): edits there are already shared.
+    func cancelSheetEdits(since opened:Project) {
+        guard opened.id==project.id,roomObserver==nil else{return}
+        var restored=opened;restored.revision=project.revision;restored.modified=project.modified
+        guard restored != project else{return}
+        guard !performance.contextActive,!recording,!armed else{return}
+        mixerGesture=false
+        do{try withHistoryTransaction{h,p in try h.apply(&p){$0=restored}};sync();scheduleSave();showToast("Undone")}
+        catch{message=error.localizedDescription}
+    }
     /// U6 · U7 · Hear another state of this song (a history point or a saved version)
     /// without changing the project. Stop with `endHarmonyPreview()`.
     func previewSnapshot(_ snapshot:Project) {
