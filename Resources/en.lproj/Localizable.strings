@@ -3990,3 +3990,14 @@
 
 /* 59 · Settings › About: third-party notices (Basic Pitch) */
 "Open-source notices" = "Open-source notices";
+
+/* 65 · Transport loop chip, whole-song overview on the Grid */
+"Loop: %@, bars %@" = "Loop: %@, bars %@";
+"Turns the loop off; the song plays on" = "Turns the loop off; the song plays on";
+"Play on" = "Play on";
+"Loop off · the song plays on" = "Loop off · the song plays on";
+"Loop off" = "Loop off";
+"Show the whole song" = "Show the whole song";
+"Zoom back in" = "Zoom back in";
+"Looping" = "Looping";
+"Tap again to let the song play on" = "Tap again to let the song play on";

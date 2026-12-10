@@ -96,8 +96,10 @@ struct JamView: View {
             HStack(spacing:6){loopControl;quantizeControl;Spacer(minLength:0);metronomeControl;recordingOptions}
         }
     }
+    // 65: a song with parts plays through unless asked to loop, so the menu says when the loop is off, picking
+    // a length turns it on, and "Loop off" lets the song play on.
     private var loopControl:some View{
-        Menu{ForEach(session.loopLengthOptions,id:\.self){n in Button("\(n) bars"){session.setLoop(bars:n)}}}label:{HStack(spacing:6){Image(systemName:"repeat").foregroundStyle(Color.drums);Text("\(session.loopBars) bars").monospacedDigit();Image(systemName:"chevron.down").font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.muted)}.modifier(JamUtilitySurface())}.disabled(session.performance.contextActive)
+        Menu{ForEach(session.loopLengthOptions,id:\.self){n in Button("\(n) bars"){session.setLoop(bars:n,enabled:true)}};if session.loop{Button("Loop off"){session.releaseLoop()}}}label:{HStack(spacing:6){Image(systemName:"repeat").foregroundStyle(session.loop ? Color.drums:Color.muted);if session.loop{Text("\(session.loopBars) bars").monospacedDigit()}else{Text("Loop off")};Image(systemName:"chevron.down").font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.muted)}.modifier(JamUtilitySurface())}.disabled(session.performance.contextActive)
     }
     private var quantizeControl:some View{
         // 55: recorded hits stay as played, or are pulled to a grid; each take can change it later.
@@ -149,7 +151,7 @@ struct JamView: View {
                 Picker("Quantize",selection:$session.quantize){ForEach(Quantize.menu,id:\.rawValue){value in Text(LocalizedStringKey(value.label)).tag(value)}}
                 Toggle("Count-in",isOn:$session.countIn);Toggle("Overdub",isOn:$session.overdub)
                 Toggle("Metronome",isOn:Binding(get:{session.metronome},set:{session.metronome=$0;session.audio.metronome($0)}))
-                Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0)})){ForEach(session.loopLengthOptions,id:\.self){bars in Text("\(bars) bars").tag(bars)}}.disabled(session.performance.contextActive)
+                Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0,enabled:true)})){ForEach(session.loopLengthOptions,id:\.self){bars in Text("\(bars) bars").tag(bars)}}.disabled(session.performance.contextActive)
         }label:{Image(systemName:"slider.horizontal.3").foregroundStyle(Color.muted).frame(width:44,height:44).background(Color.raised.opacity(0.45),in:RoundedRectangle(cornerRadius:StudioMetrics.controlRadius,style:.continuous))}.accessibilityLabel("Drum recording options")
     }
     @ViewBuilder private var soundControl:some View{
