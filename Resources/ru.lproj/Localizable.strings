@@ -1553,6 +1553,17 @@
 "Record idea" = "Записать идею";
 "Open project" = "Открыть проект";
 "Export song" = "Экспорт песни";
+"Start a new song" = "Начать новую песню";
+"Opens La Grilla on a new song from a starter: chords, a beat and bass, already playing." = "Открывает La Grilla на новой песне из заготовки: аккорды, бит и бас уже играют.";
+"Song starter" = "Заготовка песни";
+"New song from ${starter}" = "Новая песня: ${starter}";
+"Pop in four chords" = "Поп в четыре аккорда";
+"12-bar blues" = "Блюз в 12 тактов";
+"Ballad" = "Баллада";
+"Play my song" = "Включить мою песню";
+"Opens La Grilla and plays the song you worked on last." = "Открывает La Grilla и включает последнюю песню, над которой ты работал.";
+"New song" = "Новая песня";
+"Play song" = "Включить песню";
 "Fill %lld" = "Сбивка %lld";
 "Comp %lld" = "Сборка %lld";
 "Variations of this beat…" = "Варианты этого бита…";

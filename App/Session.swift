@@ -378,7 +378,9 @@ import Observation
         if audio.playing{remoteActive=true}
         guard remoteActive else{return}
         let source=displayProject,seconds=performance.contextActive ? performance.seconds:audio.tick/Double(ppq)*60/source.bpm
-        remote.update(title:source.name,seconds:seconds,duration:Double(source.length)/Double(ppq)*60/source.bpm,playing:audio.playing)
+        // 66 · K: the part under the playhead beside the app's name (next / previous skip by part).
+        let part:String?=performance.contextActive ? section.name:SectionNavigation.index(at:Int(audio.tick),in:source.sections).map{source.sections[$0].name}
+        remote.update(title:source.name,seconds:seconds,duration:Double(source.length)/Double(ppq)*60/source.bpm,playing:audio.playing,section:part)
     }
     private func remoteCommand(_ action:StudioRemoteAction){
         switch action {
@@ -386,6 +388,8 @@ import Observation
         case .pause:if audio.playing{togglePlay()}
         case .toggle:remoteStarting=true;togglePlay();remoteStarting=false
         case .stop:interrupt();remote.clear();remoteActive=false
+        case .nextSection:skipSection(1)
+        case .previousSection:skipSection(-1)
         }
         updateNowPlaying();suspendIdleAudio()
     }
@@ -594,6 +598,9 @@ import Observation
             if let id=request.projectID{sheet=nil;await openStored(id)}
         case .recordIdea: presentEditor(.voice)
         case .export: finishTake();exportTake=nil;sheet = .export
+        // 66 · K: "New song" (a starter) and "Play my song" from Siri, Shortcuts and the Action button.
+        case .newSong: await openStarter(request.starter.flatMap(SongStarter.init(rawValue:)) ?? .popFour)
+        case .playSong: playFromShortcut()
         }
     }
     /// U4 · U13 · Runs a command from the search field or the quick bar. Commands with a

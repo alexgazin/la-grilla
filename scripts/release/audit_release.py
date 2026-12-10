@@ -54,7 +54,8 @@ assert not offenders,'Apple AI (Speech/FoundationModels) in app sources: '+', '.
 # network after the room's own explainer, notifications on the first "Minimize" of a separation. Nothing is asked at
 # launch, on the first screen or in What's New, so the files that run then never call a permission API.
 asks=re.compile(r'requestRecordPermission|\.requestAuthorization\(|AVCaptureDevice\.requestAccess|PHPhotoLibrary\.request|CLLocationManager\(|NWBrowser\(|NWListener\(|NetServiceBrowser\(|CBCentralManager\(|registerForRemoteNotifications')
-launch_files=['App/LaGrillaApp.swift','App/AppStartView.swift','Features/GettingStartedView.swift','Features/WhatsNewView.swift']
+# 66 · K: the first run (playing loop, its card, TipKit) is the first screen now.
+launch_files=['App/LaGrillaApp.swift','App/AppStartView.swift','Features/GettingStartedView.swift','Features/WhatsNewView.swift','App/FirstRun.swift','Features/FirstRunViews.swift','App/StudioTips.swift']
 askers=[name for name in launch_files if (ROOT/name).exists() and asks.search((ROOT/name).read_text(errors='replace'))]
 assert not askers,'A permission is asked at launch, on the first screen or in What\'s New: '+', '.join(askers)
 # 60 · Voice 2.0: our own recognizer (SpeechDSP: whisper.cpp and ggml on the CPU, MIT). CoreML stays banned:

@@ -1551,6 +1551,17 @@
 "Record idea" = "Record idea";
 "Open project" = "Open project";
 "Export song" = "Export song";
+"Start a new song" = "Start a new song";
+"Opens La Grilla on a new song from a starter: chords, a beat and bass, already playing." = "Opens La Grilla on a new song from a starter: chords, a beat and bass, already playing.";
+"Song starter" = "Song starter";
+"New song from ${starter}" = "New song from ${starter}";
+"Pop in four chords" = "Pop in four chords";
+"12-bar blues" = "12-bar blues";
+"Ballad" = "Ballad";
+"Play my song" = "Play my song";
+"Opens La Grilla and plays the song you worked on last." = "Opens La Grilla and plays the song you worked on last.";
+"New song" = "New song";
+"Play song" = "Play song";
 "Fill %lld" = "Fill %lld";
 "Comp %lld" = "Comp %lld";
 "Variations of this beat…" = "Variations of this beat…";
