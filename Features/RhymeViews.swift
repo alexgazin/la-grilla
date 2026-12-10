@@ -87,7 +87,7 @@ struct RhymeHelperView: View {
             }
             // 58: the rhyme sheet opens at half height over the lyrics and shows the system glass.
             .navigationTitle("Rhymes").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { request.cancel(); close() }.accessibilityIdentifier("rhyme.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "rhyme.close") { request.cancel(); close() } } }
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))

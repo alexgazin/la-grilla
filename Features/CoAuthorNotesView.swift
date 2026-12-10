@@ -34,7 +34,7 @@ struct CoAuthorNotesView: View {
             }
             .background(Color.ink)
             .navigationTitle("Notes for co-authors").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "coauthor.close") { session.sheet = nil } } }
         }.tint(.mint)
     }
 

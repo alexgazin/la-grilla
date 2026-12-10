@@ -36,6 +36,8 @@ struct DrumSamplePicker: View {
     @State private var loopURL: URL?
     /// I6: the loop opened in the slice editor.
     @State private var slicing: SlicedLoop?
+    /// 66 · The song as the sheet found it, for Cancel.
+    @State private var opened: Project?
     struct SlicedLoop: Identifiable { let id = UUID(); let url: URL }
 
     private var track: Track? {
@@ -100,14 +102,18 @@ struct DrumSamplePicker: View {
             .scrollContentBackground(.hidden).background(Color.ink)
             .navigationTitle("Pad samples").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the pads back as the sheet found them, Done
+                // (trailing) keeps them; My kits moves to the trailing side, a fixed space before Done.
+                ToolbarItem(placement: .topBarTrailing) {
                     Button("My kits") { kitTarget = KitTarget(id: session.project.revision) }
                         .disabled(!editable)
                         .accessibilityIdentifier("pad-samples.my-kits")
                         .accessibilityValue(Text(verbatim: padSummary))
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                SheetEditButtons(session: session, opened: opened, prefix: "pad-samples", close: { dismiss() })
             }
+            .rememberingOpenedSong(session, in: $opened)
         }
         .tint(.drums)
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.wav, .aiff, .audio, .movie]) { result in

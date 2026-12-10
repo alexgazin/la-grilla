@@ -312,7 +312,7 @@ final class ArrangementUITests: XCTestCase {
         XCTAssertTrue(decrement.waitForExistence(timeout:5))
         for _ in 0..<3{decrement.tap()}
         wait(length,NSPredicate(format:"value == '1.00 bars'"))
-        app.buttons["Done"].tap()
+        app.sheetDone("clip").tap()
         let clip=app.buttons[id]
         wait(clip,NSPredicate(format:"value == '1.00 bars'"))
         wait(clip,NSPredicate(format:"hittable == true"))
@@ -329,7 +329,7 @@ final class ArrangementUITests: XCTestCase {
         XCTAssertEqual(clip.frame.minX,initialX+bar,accuracy:3)
         clip.tap();XCTAssertTrue(app.navigationBars["Clip settings"].waitForExistence(timeout:5))
         XCTAssertEqual(app.steppers["clip.start"].value as? String,"2:1")
-        app.buttons["Done"].tap()
+        app.sheetDone("clip").tap()
         let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png")
         shot.name="OriginalVision-original-vision-arrangement-clips";shot.lifetime = .keepAlways;add(shot)
         app.buttons["Undo"].tap()
@@ -359,13 +359,13 @@ final class ArrangementUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Clip settings"].waitForExistence(timeout:5))
         XCTAssertEqual(app.steppers["clip.start"].value as? String,"5:1")
         XCTAssertEqual(app.steppers["clip.length"].value as? String,"1.00 bars")
-        app.buttons["Done"].tap()
+        app.sheetDone("clip").tap()
         XCTAssertEqual(app.buttons[originalID].value as? String,originalLength)
         XCTAssertTrue(app.buttons["Undo"].isEnabled);app.buttons["Undo"].tap()
         app.buttons["grid.clips.list"].tap()
         let rows=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.clip.list.'"))
         XCTAssertEqual(rows.count,2)
-        app.buttons["Done"].tap();XCTAssertTrue(app.buttons["Redo"].isEnabled);app.buttons["Redo"].tap()
+        app.sheetClose("grid.clips").tap();XCTAssertTrue(app.buttons["Redo"].isEnabled);app.buttons["Redo"].tap()
         app.buttons["grid.clips.list"].tap();XCTAssertEqual(rows.count,3)
     }
 
@@ -385,7 +385,7 @@ final class ArrangementUITests: XCTestCase {
         clip.tap();XCTAssertTrue(app.navigationBars["Clip settings"].waitForExistence(timeout:5))
         XCTAssertEqual(app.steppers["clip.start"].value as? String,"2:1")
         XCTAssertEqual(app.steppers["clip.length"].value as? String,"4.00 bars")
-        app.buttons["Done"].tap();app.buttons["Undo"].tap()
+        app.sheetDone("clip").tap();app.buttons["Undo"].tap()
         waitForClipPosition(clip,x:initialX,length:"4.00 bars",in:app)
         XCTAssertEqual(clip.frame.minX,initialX,accuracy:3)
         XCTAssertEqual(clip.value as? String,"4.00 bars")
@@ -408,7 +408,7 @@ final class ArrangementUITests: XCTestCase {
 
     @MainActor func testSectionChipsDragWholeSectionAndUndo(){
         let app=launch("perform")
-        XCTAssertTrue(app.buttons["perform.done"].waitForExistence(timeout:5));app.buttons["perform.done"].tap()
+        XCTAssertTrue(app.buttons["perform.close"].waitForExistence(timeout:5));app.buttons["perform.close"].tap()
         wait(app.buttons["grid.mode.clips"],NSPredicate(format:"value == 'Clips'"))
         let sections=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.section.'"))
         XCTAssertEqual(sections.count,2)

@@ -20,15 +20,18 @@ struct RhythmTrainerView: View {
             }
             .background(Color.ink)
             .navigationTitle("Rhythm trainer").navigationBarTitleDisplayMode(.inline)
+            // 66 · HIG Sheets: a practice tool with nothing to confirm has one Close on the leading side; inside an
+            // exercise, Back to the list takes the leading side and Close moves to the trailing side.
             .toolbar {
                 if exercise != nil {
                     ToolbarItem(placement: .topBarLeading) {
                         Button { trainer.reset(); exercise = nil } label: { Label("Exercises", systemImage: "chevron.left") }
                             .labelStyle(.titleAndIcon).frame(minHeight: 44).accessibilityIdentifier("trainer.back")
                     }
+                    ToolbarItem(placement: .topBarTrailing) { SheetCloseButton(id: "trainer.close") { trainer.stop(); session.sheet = nil } }
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { trainer.stop(); session.sheet = nil }.accessibilityIdentifier("trainer.done")
+                if exercise == nil {
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "trainer.close") { trainer.stop(); session.sheet = nil } }
                 }
             }
         }

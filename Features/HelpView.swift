@@ -22,8 +22,9 @@ struct HelpView: View {
             .scrollContentBackground(.hidden).background(Color.ink)
             .navigationTitle("Help").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Getting started") { session.sheet = .gettingStarted } }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("help.done") }
+                // 66 · HIG Sheets: nothing to confirm, so one Close on the leading side; Getting started moves to the trailing side.
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "help.close") { session.sheet = nil } }
+                ToolbarItem(placement: .topBarTrailing) { Button("Getting started") { session.sheet = .gettingStarted } }
             }
         }.tint(.mint)
     }

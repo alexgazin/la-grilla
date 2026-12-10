@@ -179,7 +179,7 @@ final class Build60AudioUITests: XCTestCase {
     // 11
     @MainActor func testMixerAudioStrips() {
         let app = launch(["--audio-fixture=take"])
-        app.buttons["audio.done"].tap()
+        app.buttons["audio.close"].tap()
         app.buttons["Mixer"].tap()
         let strip = any(app, "mixer.audio.0")
         XCTAssertTrue(strip.waitForExistence(timeout: 10), "The audio track has a strip")

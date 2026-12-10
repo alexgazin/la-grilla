@@ -97,8 +97,8 @@ private struct InstrumentKeyboard: View {
             }
             .background(Color.ink).navigationTitle("Keyboard").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Done") { dismiss() }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCloseButton(id: "keyboard.close") { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     // I18 · I20: grid layout, number of octaves and key width.

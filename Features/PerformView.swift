@@ -50,7 +50,7 @@ struct PerformView:View {
             }}
             }
             .navigationTitle("Perform").navigationBarTitleDisplayMode(.inline)
-            .toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){tilt.stop();session.sheet=nil}.accessibilityIdentifier("perform.done")};ToolbarItem(placement:.principal){Button{stage.toggle()}label:{Image(systemName:stage ? "arrow.down.right.and.arrow.up.left":"arrow.up.left.and.arrow.down.right").frame(minWidth:44,minHeight:44)}.accessibilityLabel(stage ? "Leave stage mode":"Stage mode").accessibilityIdentifier("perform.stage")};ToolbarItem(placement:.primaryAction){Button("Panic"){tilt.stop();live.panic();session.pollPerformance()}.foregroundStyle(Color.record).accessibilityIdentifier("perform.panic")}}
+            .toolbar{ToolbarItem(placement:.cancellationAction){SheetCloseButton(id: "perform.close"){tilt.stop();session.sheet=nil}};ToolbarItem(placement:.principal){Button{stage.toggle()}label:{Image(systemName:stage ? "arrow.down.right.and.arrow.up.left":"arrow.up.left.and.arrow.down.right").frame(minWidth:44,minHeight:44)}.accessibilityLabel(stage ? "Leave stage mode":"Stage mode").accessibilityIdentifier("perform.stage")};ToolbarItem(placement:.primaryAction){Button("Panic"){tilt.stop();live.panic();session.pollPerformance()}.foregroundStyle(Color.record).accessibilityIdentifier("perform.panic")}}
         }.disabled(makingSong).presentationDetents([.large])
         .statusBarHidden(stage).persistentSystemOverlays(stage ? .hidden:.automatic).interactiveDismissDisabled(stage)
         // A downward effect/scroll gesture must not close a running set.

@@ -55,7 +55,7 @@ struct PartVariantsView: View {
             // 58: a half-height sheet shows the system glass; the cards inside stay solid.
             .navigationTitle("New variants").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("variants.done") }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "variants.close") { close() } }
             }
         }
         .modifier(SheetMessageAlert(session: session))

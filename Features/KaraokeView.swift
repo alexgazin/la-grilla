@@ -64,9 +64,9 @@ struct KaraokeView: View {
 
     private var topBar: some View {
         HStack(spacing: StudioMetrics.tight) {
-            Button(StemsCopy.text("Done")) { close() }
+            // 66 · HIG: the standard Close symbol on the leading side, never a lone Done.
+            SheetCloseButton(id: "karaoke.close") { close() }
                 .font(StudioTypography.action).frame(minWidth: StudioMetrics.hitTarget, minHeight: StudioMetrics.hitTarget)
-                .accessibilityIdentifier("karaoke.done")
             Text(verbatim: session.project.name).font(.headline).lineLimit(1).frame(maxWidth: .infinity)
             textMenu
         }

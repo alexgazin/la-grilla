@@ -9,6 +9,8 @@ struct AutomationEditorView: View {
     @State private var parameter: AutomationLane.Parameter = .level
     @State private var selected: Int?
     @State private var dragging: AutomationLane?
+    /// 66 · The song as the sheet found it, for Cancel.
+    @State private var opened: Project?
 
     private var trackIndex: Int? {
         session.project.tracks.firstIndex { $0.id == session.automationTrackID } ?? (session.project.tracks.isEmpty ? nil : 0)
@@ -56,7 +58,9 @@ struct AutomationEditorView: View {
             }
             .background(Color.ink)
             .navigationTitle("Automation").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the lanes back as the sheet found them, Done keeps them.
+            .toolbar { SheetEditButtons(session: session, opened: opened, prefix: "automation", close: { dismiss() }) }
+            .rememberingOpenedSong(session, in: $opened)
         }
         .tint(.mint)
     }

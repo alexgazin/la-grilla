@@ -100,7 +100,7 @@ final class PianoTouchUITests:XCTestCase {
         XCTAssertTrue(c.waitForExistence(timeout: 5))
         c.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 0.35)
         app.buttons["keyboard.record"].tap()
-        app.buttons["Done"].firstMatch.tap()
+        app.sheetClose("keyboard").tap()
         XCTAssertEqual(app.staticTexts["notes.count"].label, "2")
         app.buttons["notes.undo"].tap()
         XCTAssertEqual(app.staticTexts["notes.count"].label, "1")

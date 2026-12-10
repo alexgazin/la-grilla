@@ -46,7 +46,7 @@ struct PublishTextView: View {
             .background(Color.ink)
             .overlay(alignment: .top) { if copied { copiedBadge } }
             .navigationTitle("Words for sharing").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("publish.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "publish.close") { close() } } }
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))

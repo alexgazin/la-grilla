@@ -173,7 +173,7 @@ struct HarmonyCourseView: View {
             .navigationDestination(for: String.self) { id in
                 if let lesson = HarmonyCourse.lesson(id) { LessonView(session: session, lesson: lesson, teacher: teacher) }
             }
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("course.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "course.close") { dismiss() } } }
         }
         .onDisappear { session.endHarmonyPreview() }
     }
@@ -346,12 +346,14 @@ struct AudioTracksView: View {
                 }
             }
             .navigationTitle("Audio tracks").navigationBarTitleDisplayMode(.inline)
+            // 66 · HIG Sheets: the audio hub records and edits through its own buttons, each step undoable, so it has
+            // one Close on the leading side; Undo moves to the trailing side.
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "audio.close") { take.cancel(); dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 44, height: 44) }
                         .accessibilityLabel("Undo").disabled(!session.history.canUndo || take.isCapturing).accessibilityIdentifier("audio.undo")
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { take.cancel(); dismiss() }.accessibilityIdentifier("audio.done") }
             }
             .navigationDestination(for: AudioTracksDestination.self) { destination in screen(destination) }
             .renameAlert("Rename track", item: $renaming, text: $renameText, limit: 40) { id, name in
@@ -1090,7 +1092,7 @@ struct PluginsView: View {
                 if PluginUI.visible { PluginTracksSection(session: session, target: source ?? melodicTracks.first?.id) }
             }
             .navigationTitle("Plugins").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("plugins.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "plugins.close") { dismiss() } } }
             .task {
                 effects = PluginCatalog.installed(.effect); instruments = PluginCatalog.installed(.instrument)
                 if source == nil { source = session.noteTrackID ?? melodicTracks.first?.id }

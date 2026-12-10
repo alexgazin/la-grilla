@@ -697,7 +697,7 @@ struct GridView: View {
     private var clipList:some View {
         NavigationStack {
             clipListContents.navigationTitle("Clip list")
-                .toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){showClipList=false}}}
+                .toolbar{ToolbarItem(placement:.cancellationAction){SheetCloseButton(id: "grid.clips.close"){showClipList=false}}}
         }.tint(.mint)
     }
     private var clipListContents:some View {

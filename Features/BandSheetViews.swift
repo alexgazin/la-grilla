@@ -33,7 +33,7 @@ struct BandSheetView: View {
             .safeAreaBar(edge: .bottom) { exportBar }
             .navigationTitle("Band sheet").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("bandsheet.done") }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "bandsheet.close") { session.sheet = nil } }
             }
         }
         .modifier(SheetMessageAlert(session: session))

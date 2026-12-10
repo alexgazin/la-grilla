@@ -139,7 +139,7 @@ final class LiveEditingTests:XCTestCase {
         center.withOffset(CGVector(dx:0,dy:20)).tap()
         waitForBassValue(toggle,initial:initial,restored:true)
         playing(app.staticTexts["bass.playback-state"])
-        app.buttons["Done"].tap()
+        app.sheetDone("bass").tap()
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout:5))
 
         // Opening Notes creates the first melody if none exists. Both that path
@@ -162,7 +162,7 @@ final class LiveEditingTests:XCTestCase {
         XCTAssertTrue(app.navigationBars["Piano roll"].waitForExistence(timeout:5))
         playing(app.staticTexts["notes.status"])
         screenshot("OriginalVision-qa-live-track-editing")
-        app.buttons["Done"].tap()
+        app.sheetClose("pianoroll").tap()
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout:5));app.buttons["Stop"].tap()
     }
 
@@ -197,7 +197,7 @@ final class LiveEditingTests:XCTestCase {
         XCTAssertEqual(menus.count,original.count)
         playing(app.staticTexts["section.playback-state"])
         XCTAssertFalse(app.alerts["Stop playback first"].exists)
-        app.buttons["Done"].tap()
+        app.sheetClose("sections").tap()
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout:5));app.buttons["Stop"].tap()
     }
 

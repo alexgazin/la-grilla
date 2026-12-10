@@ -43,7 +43,7 @@ struct RoomPanel: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(RoomCopy.text("Done")) { session.sheet = nil }.accessibilityIdentifier("room-panel.done")
+                    SheetCloseButton(id: "room-panel.close") { session.sheet = nil }
                 }
             }
         }
