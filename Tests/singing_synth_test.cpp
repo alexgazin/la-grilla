@@ -1,6 +1,9 @@
 // 60 · Voice 2.0 (group G, architect B1 `singing_synth_test`): the guide singer. Pitch of sustained vowels
 // (median ≤ 5 cents), vowel F1/F2 by LPC against the preset table (±10 %), the vowel lands on the note's tick
 // (±10 ms), onset consonants lead by 40–120 ms, peak ≤ −1 dBFS, melisma holds the voice, byte-identical renders.
+// 66 · A singer, not a vowel machine: vibrato only on long notes and only 250–400 ms in, at a wandering 5–6.5 Hz;
+// legato glides that prepare and overshoot; brighter when louder; a decay at phrase ends; a breath only after a long
+// rest and never on the beat; no NaN or clipping anywhere.
 #include "GrillaSing.h"
 
 #include <algorithm>
@@ -22,9 +25,9 @@ void check(bool ok, const char *what) {
 }
 
 std::vector<float> render(const std::vector<LGSingNote> &notes, const std::vector<LGSingPhone> &phones, int preset, uint32_t seed = 7,
-                          float vibrato = 0.01f) {
-    LGSingVoice voice{preset, -3.0f, 0.0f, vibrato, 5.0f, seed};
-    std::vector<float> out((size_t)(kRate * 4));
+                          float vibrato = 0.01f, float vibratoHz = 5.0f, float breath = 0.0f) {
+    LGSingVoice voice{preset, -3.0f, breath, vibrato, vibratoHz, seed};
+    std::vector<float> out((size_t)(kRate * 6));
     int n = lg_sing_render(&voice, notes.data(), (int)notes.size(), phones.data(), (int)phones.size(), kRate, out.data(), (int)out.size());
     out.resize(n > 0 ? (size_t)n : 0);
     return out;
@@ -100,6 +103,62 @@ std::vector<double> envelope(const std::vector<float> &x, double cutoff, bool hi
         env.push_back(std::sqrt(s / 80));
     }
     return env;
+}
+
+/// Cents of `hz` against MIDI `note`.
+double cents(double hz, double note) { return 1200 * std::log2(hz / (440.0 * std::pow(2.0, (note - 69) / 12.0))); }
+
+/// The pitch line (cents against `note`) every 5 ms over [from, to).
+std::vector<double> pitchLine(const std::vector<float> &x, double from, double to, double note) {
+    std::vector<double> line;
+    for (double t = from; t < to && (size_t)(t * kRate) + 1100 < x.size(); t += 0.005) line.push_back(cents(pitch(x, (size_t)(t * kRate)), note));
+    return line;
+}
+
+/// RMS of the line around its mean (cents).
+double wobble(const std::vector<double> &line) {
+    if (line.empty()) return 0;
+    double mean = 0; for (double v : line) mean += v; mean /= line.size();
+    double s = 0; for (double v : line) s += (v - mean) * (v - mean);
+    return std::sqrt(s / line.size());
+}
+
+double rms(const std::vector<float> &x, double from, double to) {
+    size_t a = (size_t)std::max(0.0, from * kRate), b = std::min(x.size(), (size_t)(to * kRate));
+    double s = 0; for (size_t i = a; i < b; ++i) s += (double)x[i] * x[i];
+    return b > a ? std::sqrt(s / (b - a)) : 0;
+}
+
+double db(double ratio) { return 20 * std::log10(std::max(ratio, 1e-12)); }
+
+/// Energy in [lo, hi) Hz over [from, from + 0.4 s) (a Hann-windowed DFT, 2.5 Hz bins).
+double band(const std::vector<float> &x, double from, double lo, double hi) {
+    size_t a = (size_t)(from * kRate), n = (size_t)(0.4 * kRate);
+    double e = 0;
+    for (double f = lo; f < hi; f += 2.5) {
+        double re = 0, im = 0;
+        for (size_t i = 0; i < n; ++i) {
+            double v = x[a + i] * (0.5 - 0.5 * std::cos(2 * kPi * i / n));
+            re += v * std::cos(2 * kPi * f * i / kRate); im += v * std::sin(2 * kPi * f * i / kRate);
+        }
+        e += re * re + im * im;
+    }
+    return e;
+}
+
+/// How periodic the sound over 2 kHz is (normalised autocorrelation at the period): breath noise lowers it.
+double periodicity(const std::vector<float> &x, double from, double hz) {
+    double a = std::exp(-2 * kPi * 2000 / kRate), y = 0;
+    std::vector<double> high(x.size());
+    for (size_t i = 0; i < x.size(); ++i) { y = (1 - a) * x[i] + a * y; high[i] = x[i] - y; }
+    size_t start = (size_t)(from * kRate), n = (size_t)(0.3 * kRate);
+    double best = 0;
+    for (int lag = (int)(kRate / hz) - 3; lag <= (int)(kRate / hz) + 3; ++lag) {
+        double num = 0, p = 0, q = 0;
+        for (size_t i = start; i < start + n; ++i) { num += high[i] * high[i + lag]; p += high[i] * high[i]; q += high[i + lag] * high[i + lag]; }
+        best = std::max(best, num / std::sqrt(p * q + 1e-18));
+    }
+    return best;
 }
 
 } // namespace
@@ -183,6 +242,128 @@ int main() {
         double hz = pitch(x, (size_t)(0.95 * kRate));
         check(std::fabs(1200 * std::log2(hz / (440.0 * std::pow(2.0, (57 - 69) / 12.0)))) < 15, "the held vowel moves to the new pitch");
     }
+    // 66 · Vibrato: none on short notes, none in a long note's first 250 ms, then 5–6.5 Hz with a rate that wanders.
+    {
+        std::vector<LGSingPhone> phones = {{LG_PH_A, 0, LG_SING_NUCLEUS}};
+        std::vector<LGSingNote> notes = {{0.2, 2.4, 57.0f, 0.8f, 0, 0, 1}};
+        auto x = render(notes, phones, 0, 7, 25.0f, 5.8f);
+        double early = wobble(pitchLine(x, 0.2 + 0.03, 0.2 + 0.22, 57));
+        auto late = pitchLine(x, 0.2 + 0.8, 0.2 + 2.2, 57);
+        double depth = wobble(late);
+        // Rate from the upward zero crossings of the line around its running mean (125 ms).
+        std::vector<double> crossings;
+        auto centred = [&](size_t i) { double mean = 0; for (size_t k = i - 12; k <= i + 12; ++k) mean += late[k]; return late[i] - mean / 25; };
+        for (size_t i = 12; i + 13 < late.size(); ++i) {
+            double a = centred(i), b = centred(i + 1);
+            if (a < 0 && b >= 0) crossings.push_back((i + a / (a - b)) * 0.005);
+        }
+        double rate = crossings.size() >= 2 ? (crossings.size() - 1) / (crossings.back() - crossings.front()) : 0;
+        double shortest = 1e9, longest = 0;
+        for (size_t i = 1; i < crossings.size(); ++i) { shortest = std::min(shortest, crossings[i] - crossings[i - 1]); longest = std::max(longest, crossings[i] - crossings[i - 1]); }
+        std::printf("     long note: wobble %.1f cents in its first 250 ms, %.1f cents later at %.2f Hz (cycles %.0f–%.0f ms)\n", early, depth, rate, shortest * 1000, longest * 1000);
+        check(early <= 4.0, "no vibrato in a long note's first 250 ms");
+        check(depth >= 10.0, "a long note has vibrato");
+        check(rate >= 4.9 && rate <= 6.6, "vibrato at 5–6.5 Hz");
+        check(longest - shortest >= 0.006, "the vibrato rate wanders");
+        // Short notes ("la" on one pitch, 300 ms apart, legato): no vibrato.
+        std::vector<LGSingPhone> la;
+        std::vector<LGSingNote> run;
+        for (int i = 0; i < 6; ++i) {
+            la.push_back({LG_PH_L, 0, LG_SING_ONSET}); la.push_back({LG_PH_A, 0, LG_SING_NUCLEUS});
+            run.push_back({0.3 + 0.3 * i, 0.24, 57.0f, 0.8f, 0, 2 * i, 2});
+        }
+        auto y = render(run, la, 0, 7, 25.0f, 5.8f);
+        double most = 0;
+        for (int i = 0; i < 6; ++i) most = std::max(most, wobble(pitchLine(y, 0.3 + 0.3 * i + 0.03, 0.3 + 0.3 * i + 0.2, 57)));
+        std::printf("     short notes: wobble at most %.1f cents\n", most);
+        check(most <= 4.0, "no vibrato on short notes");
+        check(depth >= 3 * most, "the long note's vibrato stands out over the short notes' steadiness");
+        auto other = render(notes, phones, 0, 8, 25.0f, 5.8f);
+        check(other.size() == x.size() && std::memcmp(other.data(), x.data(), x.size() * sizeof(float)) != 0, "another seed sings another vibrato");
+    }
+    // 66 · Legato: the pitch prepares (dips away) before the change, overshoots after it, then settles.
+    {
+        std::vector<LGSingPhone> phones = {{LG_PH_A, 0, LG_SING_NUCLEUS}};
+        std::vector<LGSingNote> notes = {{0.2, 0.6, 57.0f, 0.8f, 0, 0, 1}, {0.8, 0.7, 62.0f, 0.8f, 0, 1, 0}};
+        auto x = render(notes, phones, 0);
+        auto before = pitchLine(x, 0.8 - 0.25, 0.8 - 0.04, 57), after = pitchLine(x, 0.8 + 0.02, 0.8 + 0.25, 62);
+        double dip = *std::min_element(before.begin(), before.end()), over = *std::max_element(after.begin(), after.end());
+        double settled = 0; for (double v : pitchLine(x, 1.2, 1.3, 62)) settled = std::max(settled, std::fabs(v));
+        std::printf("     legato up a fourth: preparation %.1f cents, overshoot %+.1f cents, settled within %.1f\n", dip, over, settled);
+        check(dip <= -2.0 && dip >= -15.0, "a legato change prepares with a small dip");
+        check(over >= 6.0 && over <= 30.0, "a legato change overshoots a little");
+        check(settled <= 6.0, "then the note settles");
+    }
+    // 66 · Brighter when louder (the source's tilt: presence and air over 2.5 kHz against the body of the voice),
+    // breathier when softer (with the guide's own breath setting); and the vowels reach past 5 kHz (the five-formant
+    // cascade alone stopped them at 4 kHz).
+    {
+        std::vector<LGSingPhone> phones = {{LG_PH_A, 0, LG_SING_NUCLEUS}};
+        struct Tone { double presence, air, periodic; };
+        auto tone = [&](float velocity) {
+            auto x = render({{0.2, 1.4, 50.0f, velocity, 0, 0, 1}}, phones, 0);
+            auto breathy = render({{0.2, 1.4, 50.0f, velocity, 0, 0, 1}}, phones, 0, 7, 0.01f, 5.0f, 0.05f);
+            double body = band(x, 0.6, 50, 1000);
+            return Tone{10 * std::log10(band(x, 0.6, 2500, 5000) / body), 10 * std::log10(band(x, 0.6, 5000, 7900) / body), periodicity(breathy, 0.6, 146.83)};
+        };
+        Tone soft = tone(0.3f), loud = tone(1.0f);
+        std::printf("     2.5–5 kHz / 5–8 kHz against under 1 kHz: soft %.1f / %.1f dB, loud %.1f / %.1f dB; periodicity over 2 kHz soft %.2f, loud %.2f\n",
+                    soft.presence, soft.air, loud.presence, loud.air, soft.periodic, loud.periodic);
+        check(loud.presence >= soft.presence + 4.0 && loud.air >= soft.air + 4.0, "a loud note is brighter than a soft one");
+        check(soft.air >= -55.0, "the vowel has air over 5 kHz");
+        check(soft.periodic < loud.periodic - 0.03, "a soft note is breathier");
+    }
+    // 66 · A phrase's last note decays gently instead of stopping.
+    {
+        std::vector<LGSingPhone> phones = {{LG_PH_A, 0, LG_SING_NUCLEUS}};
+        auto x = render({{0.2, 1.0, 50.0f, 0.8f, 0, 0, 1}}, phones, 0);
+        double middle = rms(x, 0.6, 0.8), last = rms(x, 1.2 - 0.05, 1.2), after = rms(x, 1.2 + 0.01, 1.2 + 0.03);
+        std::printf("     phrase end: last 50 ms %.1f dB, 10–30 ms after %.1f dB against the middle\n", db(last / middle), db(after / middle));
+        check(db(last / middle) <= -4.0, "the last note fades at the phrase end");
+        check(db(after / middle) >= -40.0 && db(after / middle) <= db(last / middle), "and rings out briefly");
+    }
+    // 66 · A breath before a phrase after a long rest, quiet and before the consonant; none in a short rest.
+    {
+        std::vector<LGSingPhone> phones;
+        for (int i = 0; i < 3; ++i) { phones.push_back({LG_PH_L, 0, LG_SING_ONSET}); phones.push_back({LG_PH_A, 0, LG_SING_NUCLEUS}); }
+        // A short rest (200 ms before the "l") ahead of the second note, a long one (640 ms) ahead of the third.
+        std::vector<LGSingNote> notes = {{0.2, 0.5, 55.0f, 0.8f, 0, 0, 2}, {0.96, 0.5, 57.0f, 0.8f, 0, 2, 2}, {2.1, 0.5, 55.0f, 0.8f, 0, 4, 2}};
+        auto x = render(notes, phones, 0);
+        double onset2 = 0.96 - 0.06, onset3 = 2.1 - 0.06, voice = rms(x, 2.2, 2.45);
+        double breath = rms(x, onset3 - 0.3, onset3 - 0.05), gap = rms(x, onset3 - 0.035, onset3 - 0.005), shortRest = rms(x, onset2 - 0.08, onset2 - 0.01);
+        std::printf("     breath %.1f dB under the voice; the 30 ms before the consonant %.1f dB; a short rest %.1f dB\n", db(breath / voice), db(gap / voice), db(shortRest / voice));
+        check(db(breath / voice) >= -42.0 && db(breath / voice) <= -22.0, "a quiet breath after a long rest");
+        check(gap <= 0.3 * breath, "the breath ends before the consonant (never on the beat)");
+        check(shortRest <= 0.1 * breath, "no breath in a short rest");
+        auto again = render(notes, phones, 0);
+        check(again.size() == x.size() && std::memcmp(again.data(), x.data(), x.size() * sizeof(float)) == 0, "breaths render byte-identically");
+    }
+    // 66 · No NaN, no clipping: extreme pitches, bends, velocities and every phone, at every rate and preset.
+    {
+        std::vector<LGSingPhone> phones;
+        std::vector<LGSingNote> notes;
+        double t = 0.2;
+        for (int i = 0; i < 40; ++i) {
+            int first = (int)phones.size();
+            phones.push_back({LG_PH_P + (i % (LG_PH_COUNT - LG_PH_P)), i % 2, LG_SING_ONSET});
+            phones.push_back({LG_PH_A + (i % 13), 0, LG_SING_NUCLEUS});
+            if (i % 3 == 0) phones.push_back({LG_PH_P + ((i * 7) % (LG_PH_COUNT - LG_PH_P)), 0, LG_SING_CODA});
+            double length = 0.05 + 0.6 * ((i * 37) % 11) / 10.0;
+            notes.push_back({t, length, (float)(36 + (i * 13) % 49), (float)(((i * 5) % 11) / 10.0), (float)((i % 5) * 60 - 120), first, (int)phones.size() - first});
+            t += length + ((i % 4 == 0) ? 0.5 : 0.0);
+        }
+        bool clean = true;
+        for (double rate : {8000.0, 16000.0, 44100.0, 48000.0, 96000.0}) {
+            for (int preset = 0; preset < 4; ++preset) {
+                LGSingVoice voice{preset, -1.0f, 1.0f, 60.0f, 7.0f, 99};
+                std::vector<float> out((size_t)(rate * (t + 1)));
+                int n = lg_sing_render(&voice, notes.data(), (int)notes.size(), phones.data(), (int)phones.size(), rate, out.data(), (int)out.size());
+                if (n <= 0) { clean = false; continue; }
+                for (int i = 0; i < n; ++i) if (!std::isfinite(out[(size_t)i]) || std::fabs(out[(size_t)i]) > std::pow(10.0f, -1.0f / 20.0f) + 1e-6f) clean = false;
+            }
+        }
+        check(clean, "no NaN and no clipping at any rate or preset");
+    }
     // Bad input is refused.
     {
         LGSingVoice voice{0, -3, 0, 0, 0, 1};
@@ -190,6 +371,11 @@ int main() {
         LGSingPhone phone{LG_PH_A, 0, LG_SING_NUCLEUS};
         float out[100];
         check(lg_sing_render(&voice, &note, 1, &phone, 1, kRate, out, 100) == -1, "a note past the phones is refused");
+        LGSingNote bad{0.1, NAN, 60, 1, 0, 0, 1};
+        check(lg_sing_render(&voice, &bad, 1, &phone, 1, kRate, out, 100) == -1, "a note of no length is refused");
+        LGSingPhone syllable[] = {{LG_PH_S, 0, LG_SING_ONSET}, {LG_PH_T, 0, LG_SING_ONSET}, {LG_PH_A, 0, LG_SING_NUCLEUS}};
+        check(std::fabs(lg_sing_onset_lead(syllable, 3) - 0.12) < 1e-9 && std::fabs(lg_sing_onset_lead(syllable + 1, 2) - 0.07) < 1e-9 &&
+              lg_sing_onset_lead(syllable + 2, 1) == 0, "the onset lead callers leave room for");
     }
     if (failures) { std::printf("singing_synth_test: %d failures\n", failures); return 1; }
     std::printf("singing_synth_test passed\n");

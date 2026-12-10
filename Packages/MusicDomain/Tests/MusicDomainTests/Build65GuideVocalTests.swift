@@ -392,7 +392,8 @@ import Testing
         let project = try Self.builder(Self.boomBap, vocal: true)
         let voices = GuideVoice.phrases(project, lexicon: Self.lexicon).map { GuideVoice.voice($0, bpm: project.bpm) }
         #expect(Set(voices.map { "\($0.vibratoCents)/\($0.vibratoHz)" }).count > 1 || voices.count == 1)
-        #expect(voices.allSatisfy { (18...30).contains($0.vibratoCents) && (4.89...5.61).contains($0.vibratoHz) })
+        // 66: the rate centres on 5.3–6.0 Hz (the synth lets it wander around that).
+        #expect(voices.allSatisfy { (18...30).contains($0.vibratoCents) && (5.29...6.01).contains($0.vibratoHz) })
         let once = try #require(GuideVoice.render(phrase, bpm: 88, rate: 48_000)), twice = try #require(GuideVoice.render(phrase, bpm: 88, rate: 48_000))
         #expect(once == twice && (once.map { abs($0) }.max() ?? 0) > 0.1)
     }
@@ -460,7 +461,8 @@ import Testing
             // The per-voice trims (`VoiceLevel`) play the stand-in lead 16.5 dB under its fader, at a
             // recording's level, so the lead alone no longer bounds the voice from above: the band does.
             #expect(voice > alone + 1, "The voice sits over the generated lead")
-            #expect(voice > mix - 1 && voice < mix + 5, "In front of the band, not on top of it")
+            // 66: at `VocalTopline.gain` −5 the voice measured 3.2 (boom bap) and 2.4 LU (song form) over the band.
+            #expect(voice > mix - 1 && voice < mix + 4, "In front of the band, not on top of it")
             #expect(side > 0)
         }
     }

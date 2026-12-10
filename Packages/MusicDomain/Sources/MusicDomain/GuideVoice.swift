@@ -39,6 +39,9 @@ public struct GuidePhrase: Equatable, Sendable {
     public var syllables: [SungSyllable]
     public var language: VoiceLanguage
     public var preset: Int32
+    /// 66 · The singer has a rest before the phrase to breathe in (`GuideVoice.breathRestSeconds`, or the track's
+    /// first phrase): its render starts early enough for a breath (`GuideVoice.lead`).
+    public var breathes = true
 }
 
 /// What the app has rendered: cache key → the take's id (the renderer registers each phrase it renders).
@@ -54,9 +57,18 @@ public extension GuideVoiceCache {
 }
 
 public enum GuideVoice {
-    /// The singer starts consonants up to 120 ms before a note; renders start this early.
-    public static let leadSeconds = 0.15
+    /// The singer starts consonants up to 120 ms before a note and, 66, breathes in for up to 300 ms before that
+    /// when the phrase follows a rest (`lg_sing_render` breathes into 0.3 s of silence before a note): renders of
+    /// such phrases start this early.
+    public static let leadSeconds = 0.5
+    /// 66 · The lead of a phrase that follows the previous one with no rest to breathe in: room for its consonants.
+    public static let tightLeadSeconds = 0.15
+    /// 66 · A rest this long before a phrase gives the singer time to breathe in.
+    public static let breathRestSeconds = 0.3
     public static let tailSeconds = 0.12
+
+    /// 66 · Seconds a phrase's render starts before its first note.
+    public static func lead(_ phrase: GuidePhrase) -> Double { phrase.breathes ? leadSeconds : tightLeadSeconds }
     /// A gap this long (or a part boundary) ends a phrase.
     public static let phraseGap = barTicks / 2
     public static let maximumPhraseBars = 8
@@ -73,7 +85,10 @@ public enum GuideVoice {
             let notes = melodyNotes(project, track: track)
             guard !notes.isEmpty else { continue }
             let starts = Set(project.sections.map(\.start))
+            let secondsPerTick = 60.0 / project.bpm / Double(ppq)
             var current: [NoteEvent] = []
+            // 66: the end of the note before the current run (nil before the first): a phrase after a rest breathes.
+            var endBefore: Int?
             func flush() {
                 defer { current = [] }
                 guard let first = current.first else { return }
@@ -88,14 +103,19 @@ public enum GuideVoice {
                 let mean = Double(current.map(\.pitch).reduce(0, +)) / Double(current.count)
                 let high = settings.high ?? (mean >= 64)
                 let preset = Int32((high ? 2 : 0) + (settings.preset == .bright ? 1 : 0))
-                result.append(GuidePhrase(track: track.id, startTick: first.tick, notes: rebased, syllables: sung, language: language, preset: preset))
+                let breathes = endBefore.map { Double(first.tick - $0) * secondsPerTick >= breathRestSeconds } ?? true
+                result.append(GuidePhrase(track: track.id, startTick: first.tick, notes: rebased, syllables: sung, language: language, preset: preset,
+                                          breathes: breathes))
             }
             for note in notes {
                 if let last = current.last {
                     let gap = note.tick - (last.tick + last.duration)
                     let crossesPart = starts.contains { $0 > last.tick && $0 <= note.tick }
                     let tooLong = note.tick - (current.first?.tick ?? note.tick) >= maximumPhraseBars * barTicks
-                    if gap >= phraseGap || crossesPart || tooLong { flush() }
+                    if gap >= phraseGap || crossesPart || tooLong {
+                        flush()
+                        endBefore = last.tick + last.duration
+                    }
                 }
                 current.append(note)
             }
@@ -121,6 +141,7 @@ public enum GuideVoice {
     /// The cache key of a phrase rendered at a tempo and rate: notes, syllables, voice and synth version.
     public static func cacheKey(_ phrase: GuidePhrase, bpm: Double, rate: Int) -> String {
         var text = "guide/v\(lg_sing_version())/\(phrase.preset)/\(rate)/\(String(format: "%.4f", bpm))/\(phrase.language.rawValue)"
+        if !phrase.breathes { text += "/tight" }
         for (note, syllable) in zip(phrase.notes, phrase.syllables) {
             text += "|\(note.tick),\(note.duration),\(note.pitch),\(note.velocity),\(String(describing: note.expression?.bend))"
             text += ":" + syllable.phones.map { "\($0.code.rawValue)\($0.soft ? "'" : "")\($0.role.rawValue)" }.joined(separator: ".")
@@ -129,23 +150,24 @@ public enum GuideVoice {
     }
 
     /// The notes and phones of a phrase as the synth takes them (seconds from the render start, which is
-    /// `leadSeconds` before the first note).
+    /// `lead(phrase)` before the first note).
     public static func kernelInput(_ phrase: GuidePhrase, bpm: Double) -> (notes: [LGSingNote], phones: [LGSingPhone], seconds: Double) {
         let secondsPerTick = 60.0 / bpm / Double(ppq)
         let pairs = Array(zip(phrase.notes, phrase.syllables))
+        let leadIn = lead(phrase)
         var notes: [LGSingNote] = [], phones: [LGSingPhone] = []
         var end = 0.0
         for (index, (note, syllable)) in pairs.enumerated() {
-            let start = leadSeconds + Double(note.tick) * secondsPerTick
+            let start = leadIn + Double(note.tick) * secondsPerTick
             var length = max(0.06, Double(note.duration) * secondsPerTick)
             // 65 · The synth never starts a consonant before the previous note ends, so legato "la la la" lost its
-            // l's: a note now gives way to the next syllable's onset (at least 60 % of it stays).
+            // l's: a note now gives way to the next syllable's onset (at least 60 % of it stays). 66: exactly the
+            // room the synth's onsets take (`lg_sing_onset_lead`), so they sound in full and nothing gaps.
             if index + 1 < pairs.count {
                 let next = pairs[index + 1]
-                let onsets = next.1.phones.filter { $0.role == .onset }.count
-                if onsets > 0 {
-                    let lead = min(0.12, max(0.04, Double(onsets) * onsetSeconds))
-                    let room = leadSeconds + Double(next.0.tick) * secondsPerTick - lead - start
+                let lead = onsetLead(next.1)
+                if lead > 0 {
+                    let room = leadIn + Double(next.0.tick) * secondsPerTick - lead - start
                     length = min(length, max(room, length * 0.6, 0.06))
                 }
             }
@@ -158,8 +180,12 @@ public enum GuideVoice {
         return (notes, phones, end + tailSeconds)
     }
 
-    /// 65 · Seconds the synth gives one onset consonant (it squeezes a syllable's onsets into 40–120 ms).
-    static let onsetSeconds = 0.07
+    /// 66 · Seconds the synth starts a syllable's onset consonants before its note: their natural lengths within
+    /// 40–120 ms (`lg_sing_onset_lead`), 0 without onsets.
+    static func onsetLead(_ syllable: SungSyllable) -> Double {
+        let phones = syllable.phones.map(\.kernel)
+        return phones.withUnsafeBufferPointer { lg_sing_onset_lead($0.baseAddress, Int32($0.count)) }
+    }
     /// 65 · Cents below the note a sung note starts (the synth glides up over 80 ms): the first note of a phrase,
     /// and a long note after a leap up of a third or more. A note's own bend wins.
     public static let phraseScoopCents: Float = -35, leapScoopCents: Float = -25
@@ -175,12 +201,13 @@ public enum GuideVoice {
         return 0
     }
 
-    /// 65 · The voice a phrase is sung with: the vibrato's depth (18–30 cents) and rate (4.9–5.6 Hz) and the
-    /// noise seed vary from phrase to phrase (from its notes and syllables, so a cached take stays exact), so the
-    /// guide does not wobble the same way on every note of the song.
+    /// 65 · The voice a phrase is sung with: the vibrato's depth (18–30 cents) and rate and the noise seed vary
+    /// from phrase to phrase (from its notes and syllables, so a cached take stays exact), so the guide does not
+    /// wobble the same way on every note of the song. 66: the rate centres on 5.3–6.0 Hz and the synth lets it
+    /// wander about ±0.4 Hz around that (singers' 5–6.5 Hz).
     public static func voice(_ phrase: GuidePhrase, bpm: Double) -> LGSingVoice {
         let seed = StableID.seed(cacheKey(phrase, bpm: bpm, rate: 0))
-        let cents = 18 + Float(seed % 13), hz = 4.9 + Float((seed >> 8) % 8) / 10
+        let cents = 18 + Float(seed % 13), hz = 5.3 + Float((seed >> 8) % 8) / 10
         return LGSingVoice(preset: phrase.preset, level: -6, breath: 0.05, vibratoCents: cents, vibratoHz: hz, seed: UInt32(truncatingIfNeeded: seed >> 16) | 1)
     }
 
@@ -244,7 +271,7 @@ public enum GuideVoice {
             for phrase in all where phrase.track == track.id {
                 guard let id = cache.take(for: cacheKey(phrase, bpm: project.bpm, rate: 48_000)) else { continue }
                 let input = kernelInput(phrase, bpm: project.bpm)
-                let start = Double(phrase.startTick) - leadSeconds / secondsPerTick
+                let start = Double(phrase.startTick) - GuideVoice.lead(phrase) / secondsPerTick
                 let end = start + input.seconds / secondsPerTick
                 guard !coveredByVoice(project, startTick: phrase.startTick, endTick: Int(end)) else { continue }
                 let offset = start < 0 ? -start * secondsPerTick : 0
@@ -269,8 +296,9 @@ public enum GuideVoice {
 
     /// 65 · The guide lane's level from its track's fader. The synth sings every phrase to a −6 dBFS peak, with
     /// little crest: at the fader + 3 dB (the 60 lane) the voice measured 12–13 LU over a generated song's lead at
-    /// its own fader. 7 dB under the fader, a lead vocal at −4 dB sits 1–3 LU over the lead and the band
-    /// (`Build65GuideVocalTests.theVoiceSitsInFrontOfTheBand`), and the −9 dB guide of 60 a little under them.
+    /// its own fader. 7 dB under the fader, a lead vocal at `VocalTopline.gain` sits 2–3 LU over the band and well
+    /// over the trimmed stand-in lead (`Build65GuideVocalTests.theVoiceSitsInFrontOfTheBand`), and the −9 dB guide
+    /// of 60 a little under them.
     public static let faderOffsetDB = -7.0
 
     /// 65 · A lead vocal's double: two artificial copies at ±0.5, 10 dB under the voice, detuned and late.
