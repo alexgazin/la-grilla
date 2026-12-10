@@ -61,8 +61,9 @@ public extension SoundDefaults {
     func applyStudioSounds(to project: inout Project) {
         guard StudioSoundPCM.kernelSupportsLGS2 else { return }
         let sound = Self.studioSound(for: project)
+        // 65: a chords track playing a built-in synth (a synthwave band's pad) keeps it.
         for index in project.tracks.indices where project.tracks[index].role == .harmony
-            && project.tracks[index].instrumentSample == nil && project.tracks[index].studioSound == nil {
+            && project.tracks[index].instrumentSample == nil && project.tracks[index].studioSound == nil && project.tracks[index].synth == nil {
             project.tracks[index].studioSound = sound.rawValue
         }
     }
