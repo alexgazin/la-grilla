@@ -28,7 +28,7 @@ for key,value in catalogs['ru'].items():
     assert placeholder.findall(key)==placeholder.findall(value),f'Changed formatting: {key}'
 # 60 · Feature tables (Localizable.strings is frozen): each one has RU and EN with the same keys, no
 # duplicates, and Russian keeps every format of its key. Their keys are checked against code by each group's tests.
-for table in ('Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops','Stems','Room','Plugins','Tablet','Master'):
+for table in ('Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops','Stems','Room','Plugins','Tablet','Master','AI'):
     paths={language:root/f'Resources/{language}.lproj/{table}.strings' for language in ('en','ru')}
     if not any(path.exists() for path in paths.values()):continue
     assert all(path.exists() for path in paths.values()),f'{table}.strings needs both RU and EN'

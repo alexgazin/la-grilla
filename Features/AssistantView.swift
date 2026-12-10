@@ -95,18 +95,27 @@ struct AssistantView:View {
         .onChange(of:phase){_,p in if p == .background{claude.request.cancel()}else if p == .active{claude.refresh()}}
         .onDisappear{claude.request.cancel();session.endHarmonyPreview()}
         .onAppear{appear()}
-        .task(id:"\(session.project.revision)|\(session.section.id)"){updateQuickExamples()}
+        .task(id:"\(session.project.revision)|\(session.section.id)"){await updateQuickExamples()}
     }
-    /// 66 · The quick commands offer only what this iPhone does (free, no Claude needed).
-    private func updateQuickExamples(){
-        quickExamples=AssistantQuickCommands.examples(russian:Locale.current.language.languageCode?.identifier=="ru",project:session.project,selectedSectionID:session.section.id)
+    /// 66 · The quick commands offer only what this iPhone does (free, no Claude needed). Each
+    /// example is tried on the song off the main thread, once per change of the song or part.
+    private func updateQuickExamples()async{
+        let project=session.project,section=session.section.id,russian=Locale.current.language.languageCode?.identifier=="ru"
+        let examples=await Task.detached(priority:.utility){AssistantQuickCommands.examples(russian:russian,project:project,selectedSectionID:section)}.value
+        guard !Task.isCancelled else{return}
+        quickExamples=examples
     }
     private var sectionLine:some View {
         VStack(alignment:.leading,spacing:6){
-            HStack{Text(session.section.name).fontWeight(.medium);Spacer();Text("\(session.section.length/barTicks) bars · \(Int(session.project.bpm)) BPM").font(.caption.monospaced()).foregroundStyle(Color.muted);CapsuleLabel(text:claude.answeredByClaude && claude.request.phase == .ready ? "CLAUDE":AIStrings.t("ON THIS IPHONE"),color:.mint)}
+            HStack{Text(session.section.name).fontWeight(.medium);Spacer();Text("\(session.section.length/barTicks) bars · \(Int(session.project.bpm)) BPM").font(.caption.monospaced()).foregroundStyle(Color.muted);engineLabel}
             Text(LocalizedStringKey(session.audio.playing ? "PLAYING":"STOPPED")).font(.caption.monospaced()).foregroundStyle(Color.muted)
                 .accessibilityValue(LocalizedStringKey(session.harmonyPreview ? "Preview":"Original")).accessibilityIdentifier("assistant.preview-state")
         }
+    }
+    /// Who answers what is on screen. 66: sentence case like every header ("Claude", "On this iPhone").
+    private var engineLabel:some View {
+        CapsuleLabel(text:claude.answeredByClaude && claude.request.phase == .ready ? "Claude":AIStrings.t(ClaudeDisclosure.onDevice),color:.mint)
+            .accessibilityIdentifier("assistant.engine")
     }
     @ViewBuilder private var starters:some View {
         Button { session.openTrackBuilder(idea:input) } label: {
@@ -278,7 +287,7 @@ struct AssistantView:View {
                 Spacer()
                 // U19: who built this proposal: the rules on this iPhone (Claude answers in its own preview).
                 // 66: said as every result made here is, "On this iPhone".
-                CapsuleLabel(text:AIStrings.t("ON THIS IPHONE"),color:.mint)
+                CapsuleLabel(text:AIStrings.t(ClaudeDisclosure.onDevice),color:.mint)
                     .accessibilityIdentifier("assistant.engine-badge")
             }
             AssistantWhy(rationale:AssistantRationale.explain(proposal,project:source),

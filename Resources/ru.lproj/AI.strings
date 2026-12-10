@@ -1,0 +1,85 @@
+/* 66 · ИИ-поверхности и требования к ИИ (инженер F): лист согласия, пометки «Claude · Anthropic» и
+   «На этом iPhone», статусы работы, A/B, изменённые такты и «Что изменилось».
+   Ключи читает AIStrings.t (MusicDomain/ClaudeDisclosure.swift). */
+
+/* Пометки */
+"Made with Claude, an AI model by Anthropic" = "Создано Claude — ИИ-моделью Anthropic";
+"On this iPhone" = "На этом iPhone";
+"Made on this iPhone, without Claude" = "Сделано на этом iPhone, без Claude";
+
+/* Согласие (App Store 5.1.2(i)) */
+"Send to Claude" = "Отправить в Claude";
+"Not now — on this iPhone" = "Не сейчас — на этом iPhone";
+"Not now" = "Не сейчас";
+"Send to Claude?" = "Отправить в Claude?";
+"Claude is an AI model made by Anthropic. Before anything is sent, here is what this feature shares:" = "Claude — ИИ-модель компании Anthropic. Пока ничего не отправлено, вот что передаёт эта функция:";
+"The words of your request, when you write one" = "Слова вашего запроса, если вы их пишете";
+"Never sent: audio or voice recordings, the project name, your name, contacts or other projects." = "Никогда не отправляются: аудио и записи голоса, название проекта, ваше имя, контакты и другие проекты.";
+"Never sent: audio or voice recordings, your lyrics, the project name, your name, contacts or other projects." = "Никогда не отправляются: аудио и записи голоса, ваш текст песни, название проекта, ваше имя, контакты и другие проекты.";
+"Where: to Anthropic over HTTPS, through the La Grilla server." = "Куда: в Anthropic по HTTPS, через сервер La Grilla.";
+"Where: straight to Anthropic over HTTPS, with your own key." = "Куда: напрямую в Anthropic по HTTPS, с вашим ключом.";
+"The La Grilla server passes requests on and counts them; it does not store them. Anthropic deletes API requests within 30 days (longer only to enforce its usage policy or the law) and does not train its models on them." = "Сервер La Grilla передаёт запросы дальше и считает их, но не хранит. Anthropic удаляет запросы к API в течение 30 дней (дольше — только чтобы применить свои правила использования или по закону) и не обучает на них свои модели.";
+"Anthropic deletes API requests within 30 days (longer only to enforce its usage policy or the law) and does not train its models on them." = "Anthropic удаляет запросы к API в течение 30 дней (дольше — только чтобы применить свои правила использования или по закону) и не обучает на них свои модели.";
+"You can take this back at any time in Settings › Claude. Without it, the versions on this iPhone keep working, and nothing you pay for depends on it." = "Разрешение можно отозвать в любой момент в Настройках › Claude. Без него версии на этом iPhone продолжают работать, и ничего из оплаченного от него не зависит.";
+"Privacy policies" = "Политики конфиденциальности";
+"La Grilla privacy policy" = "Политика конфиденциальности La Grilla";
+"Anthropic privacy policy" = "Политика конфиденциальности Anthropic";
+
+/* Настройки › Claude */
+"What Claude may receive" = "Что может получать Claude";
+"Claude is an AI model made by Anthropic. Each kind is asked for before it is first sent. Switch one off to stop sending it; the versions on this iPhone keep working." = "Claude — ИИ-модель компании Anthropic. Разрешение на каждый вид данных спрашивается перед первой отправкой. Выключите вид, чтобы больше его не отправлять; версии на этом iPhone продолжают работать.";
+
+/* Статусы работы (никогда не «Обработка…») */
+"Sending to Claude (Anthropic)…" = "Отправляем в Claude (Anthropic)…";
+"Still working: long answers take up to a minute. Stop at any time." = "Ещё работаем: длинный ответ занимает до минуты. Остановить можно в любой момент.";
+"Claude is working on your request…" = "Claude работает над запросом…";
+"Working on this iPhone…" = "Работаем на этом iPhone…";
+"Claude is rewriting the chosen bars…" = "Claude переписывает выбранные такты…";
+"Claude is planning the backing, part by part…" = "Claude планирует аккомпанемент, часть за частью…";
+"Claude is adjusting the mix…" = "Claude настраивает микс…";
+"Claude is writing melody variants…" = "Claude пишет варианты мелодии…";
+"Claude is writing a backing for your phrase…" = "Claude пишет аккомпанемент к вашей фразе…";
+"Claude is writing new versions of the part…" = "Claude пишет новые версии партии…";
+"Claude is writing new versions of the melody…" = "Claude пишет новые версии мелодии…";
+"Claude is continuing your idea…" = "Claude продолжает вашу идею…";
+"Claude is fitting the lyrics to the parts…" = "Claude раскладывает текст по частям песни…";
+"Claude is looking for rhymes…" = "Claude подбирает рифмы…";
+"Claude is reading the harmony of the song…" = "Claude разбирает гармонию песни…";
+"Claude is checking the arrangement…" = "Claude проверяет аранжировку…";
+"Claude is checking your progression…" = "Claude проверяет вашу последовательность аккордов…";
+"Claude is writing titles and a description…" = "Claude пишет названия и описание…";
+"Claude is writing titles and a description from the lyrics…" = "Claude пишет названия и описание по тексту песни…";
+"Claude is reading the chords in the photo…" = "Claude читает аккорды на фото…";
+"Claude is writing notes for the band…" = "Claude пишет заметки для группы…";
+"Claude is reading your description…" = "Claude читает ваше описание…";
+"Claude is tidying the sung notes…" = "Claude приводит в порядок спетые ноты…";
+"Claude is planning the form and the chords…" = "Claude планирует форму и аккорды…";
+"Claude is writing the guide melody…" = "Claude пишет опорную мелодию…";
+"Claude is drafting the words…" = "Claude набрасывает слова песни…";
+"Stop" = "Стоп";
+
+/* A/B */
+"A · Before" = "A · До";
+"B · After" = "B · После";
+"Listen" = "Послушать";
+
+/* Изменённые такты и «Что изменилось» */
+"Changed bars" = "Изменённые такты";
+"changed" = "изменён";
+"unchanged" = "без изменений";
+"Bar %lld: %@ becomes %@" = "Такт %lld: %@ становится %@";
+"Tempo %@ → %@ BPM" = "Темп %@ → %@ BPM";
+"Key %@ → %@" = "Тональность %@ → %@";
+"The form becomes %@" = "Новая форма: %@";
+"Bar %lld" = "Такт %lld";
+"Bars %lld–%lld" = "Такты %lld–%lld";
+"changes in %@" = "меняется: %@";
+"And %lld more bars" = "И ещё тактов: %lld";
+"The sound or the mix changes" = "Меняется звук или микс";
+"Nothing you can hear changes" = "На слух ничего не меняется";
+"Applied. One Undo brings it back." = "Применено. Одна отмена всё вернёт.";
+"What changed: %@. One Undo brings it back." = "Что изменилось: %@. Одна отмена всё вернёт.";
+"chords" = "аккорды";
+"drums" = "ударные";
+"bass" = "бас";
+"melody" = "мелодия";
