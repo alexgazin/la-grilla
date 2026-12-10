@@ -146,7 +146,7 @@ final class Build60PlayersLoopsUITests: XCTestCase {
         drop.tap()
         XCTAssertTrue(any(app, "loops.toast").waitForExistence(timeout: 10), "The toast names the bars and the track")
         shoot("60-loops-drop")
-        app.buttons["loops.done"].tap()
+        app.buttons["loops.close"].tap()
         let undo = app.buttons["Undo"]
         XCTAssertTrue(undo.waitForExistence(timeout: 10))
         let track = app.buttons.matching(NSPredicate(format: "label == %@", "Studio piano")).firstMatch

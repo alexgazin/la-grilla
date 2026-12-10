@@ -54,9 +54,9 @@ struct MIDIDevicesView:View {
                 Text("Late events play at the first available audio sample. Bluetooth audio latency is separate from Bluetooth MIDI.").font(.caption).foregroundStyle(.secondary)
                 Button("Panic · release all notes",role:.destructive){session.panicMIDI()}.frame(minHeight:44).accessibilityIdentifier("midi.panic")
             }
-        }.accessibilityIdentifier("midi.form").navigationTitle("MIDI devices").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){midi.learning=nil;session.sheet=nil}.accessibilityIdentifier("midi.done").accessibilityValue(Text(verbatim:midi.fixtureRequested ? midi.fixtureReadiness:""))}}}
+        }.accessibilityIdentifier("midi.form").navigationTitle("MIDI devices").toolbar{ToolbarItem(placement:.cancellationAction){SheetCloseButton(id: "midi.close"){midi.learning=nil;session.sheet=nil}.accessibilityValue(Text(verbatim:midi.fixtureRequested ? midi.fixtureReadiness:""))}}}
         .onAppear{midi.prepare();session.syncMIDI()}.onDisappear{midi.learning=nil}
-        .sheet(isPresented:$bluetooth,onDismiss:{midi.endpointsChanged()}){NavigationStack{BluetoothMIDIPicker().navigationTitle("Bluetooth MIDI").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){bluetooth=false}}}}}
+        .sheet(isPresented:$bluetooth,onDismiss:{midi.endpointsChanged()}){NavigationStack{BluetoothMIDIPicker().navigationTitle("Bluetooth MIDI").toolbar{ToolbarItem(placement:.cancellationAction){SheetCloseButton(id: "midi.bluetooth.close"){bluetooth=false}}}}}
     }
     private func reconnect(){
         midi.retry()

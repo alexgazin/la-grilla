@@ -22,7 +22,7 @@ struct RoomView: View {
                         if !room.introSeen, !room.inRoom {
                             Button(RoomCopy.text("Not now")) { session.sheet = nil }.accessibilityIdentifier("room.intro.later")
                         } else {
-                            Button(RoomCopy.text("Done")) { session.sheet = nil }.accessibilityIdentifier("room.done")
+                            SheetCloseButton(id: "room.close") { session.sheet = nil }
                         }
                     }
                 }

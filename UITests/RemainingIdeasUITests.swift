@@ -92,7 +92,8 @@ final class RemainingIdeasUITests: XCTestCase {
         let voice = app.buttons["pad-editor.voice"]
         for _ in 0..<6 where !voice.exists || !voice.isHittable { app.swipeUp() }
         XCTAssertTrue(voice.exists, "Voice treatment in the pad editor")
-        app.navigationBars.buttons["Cancel"].firstMatch.tap()
+        // 66: Pad samples now has its own Cancel too, so the editor's Cancel is found by identifier.
+        app.buttons["pad-editor.cancel"].tap()
         // I34: layers on a pad from the sample library.
         let library = app.buttons["pad-samples.library.0"]
         XCTAssertTrue(library.waitForExistence(timeout: 10))
@@ -150,7 +151,7 @@ final class RemainingIdeasUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Automation"].waitForExistence(timeout: 8))
         XCTAssertTrue(any(app, "automation.chart").exists)
         XCTAssertTrue(any(app, "automation.parameter").exists)
-        app.navigationBars["Automation"].buttons["Done"].tap()
+        app.sheetDone("automation").tap()
         // The record switch shows its state.
         let write = app.buttons["mixer.automation"]
         XCTAssertTrue(write.waitForExistence(timeout: 8))

@@ -144,7 +144,7 @@ struct TunerView: View {
             }
             .background(Color.ink)
             .navigationTitle("Tuner").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "tuner.close") { session.sheet = nil } } }
         }
         .tint(.mint)
         .task { model.reference = reference; await model.start(session) }
@@ -263,7 +263,7 @@ struct MarkersView: View {
                 } header: { Text("In this song") }
             }
             .navigationTitle("Markers").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "markers.close") { session.sheet = nil } } }
         }
         .tint(.mint)
     }

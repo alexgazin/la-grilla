@@ -35,13 +35,12 @@ struct StemMixSheet: View {
             }
             .navigationTitle(StemsCopy.text("Stems"))
             .navigationBarTitleDisplayMode(.inline)
+            // 66 · HIG Sheets: each move is one step of the sheet's own Undo, so one Close on the leading side.
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "stem-mix.close") { session.sheet = nil } }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 44, height: 44) }
                         .disabled(!session.history.canUndo).accessibilityLabel("Undo").accessibilityIdentifier("stem-mix.undo")
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(StemsCopy.text("Done")) { session.sheet = nil }.accessibilityIdentifier("stem-mix.done")
                 }
             }
             .safeAreaBar(edge: .bottom) { if !lanes.isEmpty { bottomBar } }

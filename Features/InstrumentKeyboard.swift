@@ -99,8 +99,8 @@ private struct InstrumentKeyboard: View {
             }
             .background(Color.ink).navigationTitle("Keyboard").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button("Done") { dismiss() }
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCloseButton(id: "keyboard.close") { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     // 66 · K: "Keep what I played": the last pass of what was played without Record (one Undo).

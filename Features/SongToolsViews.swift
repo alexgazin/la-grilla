@@ -22,7 +22,7 @@ struct ArrangementDoctorView: View {
             }
             .background(Color.ink)
             .navigationTitle("Check the song").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.endHarmonyPreview(); session.sheet = nil }.accessibilityIdentifier("doctor.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "doctor.close") { session.endHarmonyPreview(); session.sheet = nil } } }
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
@@ -72,7 +72,7 @@ struct EarTrainingView: View {
             }
             .padding(18).background(Color.ink)
             .navigationTitle("Ear training").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "ear.close") { session.sheet = nil } } }
         }
         .tint(.mint)
         .onAppear { if questions.isEmpty { start() } }

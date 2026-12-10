@@ -20,7 +20,7 @@ struct ClaudeSetupSheet: View {
         NavigationStack {
             Form { ClaudeSettingsSection() }
                 .navigationTitle("Claude").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { done() }.accessibilityIdentifier("claude.setup.done") } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "claude.setup.close") { done() } } }
         }
         .presentationDetents([.medium, .large])
     }

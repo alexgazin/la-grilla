@@ -55,7 +55,7 @@ struct ClaudeComposerView: View {
             }
             .navigationTitle("Compose with Claude").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { close() }.accessibilityIdentifier("ai.close") }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "ai.close") { close() } }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSetup = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Claude settings").accessibilityIdentifier("ai.settings")
                 }

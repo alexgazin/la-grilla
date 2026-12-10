@@ -56,7 +56,7 @@ struct BeatMachineView: View {
             .navigationTitle("Beat machine").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { close() }.accessibilityIdentifier("beat.close")
+                    SheetCloseButton(id: "beat.close") { close() }
                 }
             }
             // 59: "More…" opens the kit browser inside this navigation.

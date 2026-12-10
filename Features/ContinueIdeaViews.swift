@@ -42,7 +42,7 @@ struct ContinueIdeaView: View {
             // 58: a half-height sheet shows the system glass; the cards inside stay solid.
             .navigationTitle("Continue the idea").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("continue.done") }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "continue.close") { close() } }
             }
         }
         .modifier(SheetMessageAlert(session: session))
