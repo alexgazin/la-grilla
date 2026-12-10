@@ -73,7 +73,7 @@ targets:
         # 61 · iPhone and iPad (group I's tablet shell from 700 pt; every iPhone keeps today's StudioView).
         TARGETED_DEVICE_FAMILY: '1,2'
         MARKETING_VERSION: '1.0.0'
-        CURRENT_PROJECT_VERSION: '64'
+        CURRENT_PROJECT_VERSION: '65'
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # 59: Apple-hosted asset packs (extension, App Group, Background Assets keys). NO until the
         # owner has a paid developer account and registers group.com.alexgazin.LaGrilla.packs.
