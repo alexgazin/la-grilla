@@ -86,7 +86,11 @@ public enum EcoMode {
     public static func padGlow(lowPower: Bool) -> Double { lowPower ? 0.2 : 0.12 }
     /// 65 · How often the Grid's playhead is drawn (seconds between frames): every display frame (up to
     /// 120 Hz with ProMotion), 30 a second in eco mode. It moves between reads (`PlayheadInterpolator`).
-    public static func playheadFrameInterval(lowPower: Bool) -> Double? { lowPower ? 1.0 / 30 : nil }
+    /// `covered`: a sheet lies over the Grid; the line is drawn at the read rate there, as before 65, so a
+    /// part playing behind a sheet does not redraw the Grid every display frame.
+    public static func playheadFrameInterval(lowPower: Bool, covered: Bool = false) -> Double? {
+        covered ? 1 / meterRate(lowPower: lowPower) : lowPower ? 1.0 / 30 : nil
+    }
     /// 65 · How far past the last read the playhead may be guessed (seconds): three reads' worth.
     public static func playheadLead(lowPower: Bool) -> Double { 3 / meterRate(lowPower: lowPower) }
 }
