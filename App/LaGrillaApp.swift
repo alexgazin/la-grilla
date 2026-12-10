@@ -19,10 +19,27 @@ import MusicDomain
         // and the launch check. BackgroundTasks needs it before launch ends; nothing under `--pack-source=none`.
         PackManager.registerBackgroundTasks()
     }
-    var body: some Scene {WindowGroup {AppStartView(session:session).modifier(StudioDensityModifier()).modifier(StudioQATypeSize()).preferredColorScheme(appearance==1 ? .light:appearance==2 ? .dark:nil).tint(.mint).task {
+    var body: some Scene {
+        // 66 · Every window's root is `TabletSceneRoot`: on iPhone (one window) it is the studio, as before; on iPad one
+        // window at a time holds the studio and the others show their song (a window per song, `TabletWindows`).
+        WindowGroup {TabletSceneRoot(session:session){studioWindow}}
+        // 61 · I: the iPad menu bar and ⌘ overlay (design §4.7); empty until group I fills it.
+        .commands{TabletCommands(session:session)}
+        // 59: the pack downloads' background URLSession woke the app; return once it delivered its events.
+        .backgroundTask(.urlSession(URLSessionPackSource.sessionIdentifier)){await PackManager.handleBackgroundURLSession()}
+        // 66 · iPad: a song in a window of its own (File › Open in a new window, the sidebar's songs), restored with its
+        // song. Links and files never open one: they go to the window with the studio.
+        WindowGroup(id:TabletWindows.songWindow,for:UUID.self){song in TabletSceneRoot(session:session,song:song){studioWindow}}
+        .handlesExternalEvents(matching:[])
+    }
+    /// The studio and the launch's work, in the window that holds the studio.
+    private var studioWindow: some View {AppStartView(session:session).modifier(StudioDensityModifier()).modifier(StudioQATypeSize()).preferredColorScheme(appearance==1 ? .light:appearance==2 ? .dark:nil).tint(.mint).task {
         if ProcessInfo.processInfo.arguments.contains("--uitesting") && !ProcessInfo.processInfo.arguments.contains("--respect-appearance"){appearance=2}
         if let index=ProcessInfo.processInfo.arguments.firstIndex(of:"--appearance"),ProcessInfo.processInfo.arguments.count>index+1{appearance=ProcessInfo.processInfo.arguments[index+1]=="light" ? 1:2}
         await session.bootstrap()
+        // 66: the one-time launch work runs once; a window that takes the studio later only picks up a waiting Siri or
+        // Shortcuts request.
+        guard TabletWindows.shared.launchOnce() else {if let request=LaunchRequest.take(){await session.handleLaunch(request)};return}
         // 59: sound packs, when this launch has a source (never under --pack-source=none).
         InstrumentLibrary.shared.attachLaunchPacks()
         if !ProcessInfo.processInfo.arguments.contains("--uitesting") { LocalDiagnostics.shared.start() }
@@ -108,10 +125,5 @@ import MusicDomain
         if let raw, let reason=AVAudioSession.RouteChangeReason(rawValue:raw), reason == .oldDeviceUnavailable || reason == .newDeviceAvailable {session.interrupt(reason:"route reason=\(raw)")}
     }
     .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.mediaServicesWereResetNotification).receive(on:RunLoop.main)){_ in session.interrupt(reason:"media services reset")}
-    }
-    // 61 · I: the iPad menu bar and ⌘ overlay (design §4.7); empty until group I fills it.
-    .commands{TabletCommands(session:session)}
-    // 59: the pack downloads' background URLSession woke the app; return once it delivered its events.
-    .backgroundTask(.urlSession(URLSessionPackSource.sessionIdentifier)){await PackManager.handleBackgroundURLSession()}
     }
 }

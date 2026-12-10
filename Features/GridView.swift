@@ -335,12 +335,23 @@ struct GridView: View {
         pinchReference=nil;pendingZoom=nil;resizeDraft=nil
     }
     /// 61 · I: the menu bar's requests on the iPad shell (never on the iPhone): ⌘I opens the first chord of the part
-    /// in the inspector or closes it, ⌘+ and ⌘− zoom the bars, ⌫ deletes the selected clips.
+    /// in the inspector or closes it, ⌘+ and ⌘− zoom the bars, ⌫ deletes the selected clips. 66: 1–7 write chords.
     private func tabletRequest(_ old:TabletRequests,_ new:TabletRequests){
         if new.inspector != old.inspector,tablet.inspectorIsColumn{if selection != nil{selection=nil}else if !editingLocked{openFirstChord()}}
         if new.zoomIn != old.zoomIn{zoomBars(by:1.25)}
         if new.zoomOut != old.zoomOut{zoomBars(by:0.8)}
         if new.deleteClip != old.deleteClip,selecting,!picked.isEmpty{batch(.delete)}
+        if new.chord != old.chord{writeDegree(new.chordDegree)}
+    }
+    /// 66 · A number key (Chords menu, Hookpad's degree keys) writes the key's chord on that degree at the quick-entry
+    /// cursor, which opens on the bar under the playhead; the cursor moves on, as after a chord button.
+    private func writeDegree(_ degree:Int){
+        guard !editingLocked,selection==nil,
+              let chord=DegreeEntry.chord(degree:degree,keyRoot:session.project.keyRoot,minor:session.project.minor),
+              let cursor=quickChord ?? DegreeEntry.start(playheadTick:Int(session.audio.tick),sections:session.project.sections).map({QuickChordCursor(sectionID:$0.sectionID,beat:$0.beat)})
+        else{return}
+        if quickChord==nil{withAnimation(Luz.Motion.snap){quickChord=cursor}}
+        writeQuick(chord,at:cursor)
     }
     private func zoomBars(by factor:CGFloat){
         guard !editingLocked else{return}
@@ -496,7 +507,7 @@ struct GridView: View {
                 .foregroundStyle(Color.studioText)
                 .background(selected ? Color.lifted:Color.panel,in:RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous))
                 .overlay{RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous).strokeBorder(selected ? tint:Color.outline.opacity(0.65),lineWidth:selected ? 1.5:0.75)}
-        }.buttonStyle(StudioQuietButtonStyle(radius:Luz.Radius.cell)).accessibilityIdentifier("grid.section.\(section.id)")
+        }.buttonStyle(StudioQuietButtonStyle(radius:Luz.Radius.cell)).modifier(TabletHover()).accessibilityIdentifier("grid.section.\(section.id)")
             // 65: the part a loop holds says so, and how to let the song play on.
             .accessibilityValue(looping ? Text("Looping"):Text(verbatim:""))
             .accessibilityHint(looping ? Text("Tap again to let the song play on"):Text(verbatim:""))
@@ -960,7 +971,7 @@ struct GridView: View {
             Text(verbatim:title).font(.system(.caption,design:.rounded,weight:.bold)).frame(width:32,height:32)
                 .foregroundStyle(on ? AnyShapeStyle(Color.ink):AnyShapeStyle(.primary)).background(Circle().fill(on ? Color.mint:Color.studioText.opacity(0.10)))
                 .frame(width:44,height:44).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(LocalizedStringKey(beats==2 ? "½ bar":beats==4 ? "1 bar":beats==8 ? "2 bars":"4 bars")).accessibilityIdentifier("grid.quick.length.\(index)")
+        }.buttonStyle(.plain).modifier(TabletHover(shape:AnyShape(Circle()))).accessibilityLabel(LocalizedStringKey(beats==2 ? "½ bar":beats==4 ? "1 bar":beats==8 ? "2 bars":"4 bars")).accessibilityIdentifier("grid.quick.length.\(index)")
     }
     private func quickChordButton(_ chord:Chord,index:Int,cursor:QuickChordCursor)->some View {
         Button{writeQuick(chord,at:cursor)}label:{
@@ -968,7 +979,7 @@ struct GridView: View {
                 Text(verbatim:MusicalNotation.chordSymbol(chord,keyRoot:session.project.keyRoot,minor:session.project.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic)).font(.system(.subheadline,weight:.semibold))
                 Text(verbatim:["I","II","III","IV","V","VI","VII"][index]).font(.system(.caption2,design:.serif)).foregroundStyle(.secondary)
             }.frame(minWidth:52,minHeight:44).foregroundStyle(.primary).background(RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous).fill(Color.studioText.opacity(0.10)))
-        }.buttonStyle(.plain).accessibilityIdentifier("grid.quick.chord.\(index)")
+        }.buttonStyle(.plain).modifier(TabletHover()).accessibilityIdentifier("grid.quick.chord.\(index)")
     }
     private func writeQuick(_ chord:Chord,at cursor:QuickChordCursor){
         let beats=quickBeats,before=session.project.revision

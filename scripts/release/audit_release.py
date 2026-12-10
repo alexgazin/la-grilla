@@ -15,7 +15,12 @@ reasons={x['NSPrivacyAccessedAPIType']:x['NSPrivacyAccessedAPITypeReasons'] for 
 # 59: sound packs check free space before a download (E174.1) and show it on the packs screen (85F4.1).
 assert reasons=={'NSPrivacyAccessedAPICategoryUserDefaults':['CA92.1'],'NSPrivacyAccessedAPICategorySystemBootTime':['35F9.1'],'NSPrivacyAccessedAPICategoryDiskSpace':['E174.1','85F4.1']},reasons
 assert source['ITSAppUsesNonExemptEncryption'] is False
-assert source['UIApplicationSceneManifest']['UIApplicationSupportsMultipleScenes'] is False
+# 66: a window per song on iPad (December 2026 guidelines report; HIG Windows). Still one kernel and one session
+# (61, D8): one window at a time holds the studio and the others show their song (App/Tablet/TabletWindows.swift).
+# No UISceneConfigurations: SwiftUI's WindowGroups make the scenes.
+assert source['UIApplicationSceneManifest']['UIApplicationSupportsMultipleScenes'] is True
+assert source['UIApplicationSceneManifest']['UISceneConfigurations']=={}
+assert 'TabletSceneRoot(session:session' in (ROOT/'App/LaGrillaApp.swift').read_text(),'every window shows the studio only where it holds it'
 # 59: 'processing' lets a downloaded sound pack finish installing (decoding) in a BGProcessingTask.
 assert source['UIBackgroundModes']==['audio','processing']
 # 61: stems separate in a BGContinuedProcessingTask (iOS 26), one identifier per job under this wildcard.
