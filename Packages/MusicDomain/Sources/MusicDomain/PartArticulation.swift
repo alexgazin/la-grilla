@@ -115,10 +115,15 @@ public enum PartArticulation {
             counts[span, default: (0, 0)].filling += filling ? 1 : 0
             counts[span, default: (0, 0)].total += 1
         }
+        // A key struck again under the pedal (or a string picked again) restarts the same string: the
+        // earlier sound stops there, so repeated chords never pile up copies of one note.
+        var strikes: [Int: [Int]] = [:]
+        for index in ordered { strikes[result[index].pitch, default: []].append(result[index].tick) }
         for (index, span) in spanOf {
             guard let count = counts[span], count.filling * 2 > count.total else { continue }
             let note = result[index]
-            let held = min(chordEnds[span].upperBound, note.tick + holdLimit, limit) - note.tick
+            let again = strikes[note.pitch]?.first { $0 > note.tick } ?? Int.max
+            let held = min(chordEnds[span].upperBound, note.tick + holdLimit, limit, again) - note.tick
             if held > note.duration { result[index].duration = held }
         }
     }

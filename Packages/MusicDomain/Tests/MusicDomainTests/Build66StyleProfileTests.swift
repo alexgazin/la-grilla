@@ -257,7 +257,8 @@ struct Build66StyleProfileTests {
         let primer = ClaudePrimer.text
         #expect(primer.contains("STYLE PROFILE") && primer.contains("londonJazz") && primer.contains("английский"))
         #expect(primer.contains("honour \"X instead of Y\""))
-        #expect(primer == ClaudePrimer.text && ClaudeBacking.system.hasPrefix(primer))
+        // The safety preamble (66) comes first, then the cached primer, unchanged.
+        #expect(primer == ClaudePrimer.text && ClaudeBacking.system.hasPrefix(ClaudeSafety.preamble + "\n\n" + primer))
         #expect(primer.contains(MusicStyleProfile.primerSection))
         #expect(ClaudeBacking.instructions.contains("styleProfile") && SongPlanTask.instructions.contains("styleProfile"))
         #expect(TrackBriefTask.instructions.contains("londonJazz") && TrackBriefTask.instructions.contains("not the current ones"))
