@@ -36,6 +36,12 @@ public struct MusicCompilationCache:Sendable {
         /// set, since strum spreads are milliseconds turned into ticks.
         let feel:FeelLevel?
         let feelTempo:Double?
+        /// 65: the derived bass's lowest note follows the bass track's instrument (`Compiler.bassFloor`).
+        let bassFloor:Int?
+
+        static func bassFloor(_ project:Project)->Int? {
+            project.tracks.first{$0.role == .bass}.flatMap(Compiler.bassFloor)
+        }
 
         static func feelTempo(_ project:Project)->Double? {
             // A strum hand alone also times the strum in milliseconds.
@@ -50,13 +56,14 @@ public struct MusicCompilationCache:Sendable {
             bassOctave=project.bassOctave;bassGate=project.bassGate;sections=project.sections.map(SectionInput.init)
             instrument=project.instrumentPitches
             feel=project.feel;feelTempo=Self.feelTempo(project)
+            bassFloor=Self.bassFloor(project)
         }
         func matches(_ project:Project,range:Range<Int>)->Bool {
             guard self.range==range,length==project.length,
                   bassOctave==project.bassOctave,bassGate==project.bassGate,sections.count==project.sections.count,
                   patterns==project.patterns,tracks.count==project.tracks.count,
                   instrument==project.instrumentPitches else{return false}
-            guard feel==project.feel,feelTempo==Self.feelTempo(project) else{return false}
+            guard feel==project.feel,feelTempo==Self.feelTempo(project),bassFloor==Self.bassFloor(project) else{return false}
             // Do not build a temporary [TrackInput] on every fader move. Exact
             // array equality keeps COW's fast path while detecting in-place
             // musical edits even when project UUID/revision did not change.
