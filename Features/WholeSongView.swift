@@ -313,7 +313,7 @@ struct WholeSongView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button(WS.t("Close")) { close() }.accessibilityIdentifier("song.close")
+            SheetCloseButton(id: "song.close") { close() }
         }
         ToolbarItem(placement: .primaryAction) {
             Button { showSetup = true } label: { Image(systemName: "gearshape") }

@@ -172,7 +172,8 @@ struct RoomMergeReportSheet: View {
         .padding(StudioMetrics.section)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("room.merge-report")
-        .presentationDetents([.medium])
+        // 66 · HIG Sheets: medium for a glance, large to read a long report (or at large text sizes).
+        .presentationDetents([.medium, .large])
     }
 
     private func text(_ report: RoomMergeReport) -> String {

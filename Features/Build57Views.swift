@@ -160,6 +160,8 @@ struct ScalePickerView: View {
     /// 58: the handpan sound goes on the melody when a song first gets a handpan tuning.
     @AppStorage("scale.handpan-sound") private var handpanSoundDefault = true
     @State private var preparingSound = false
+    /// 66 · The song as the sheet found it, for Cancel.
+    @State private var opened: Project?
 
     var body: some View {
         NavigationStack {
@@ -187,7 +189,9 @@ struct ScalePickerView: View {
             }
             .luzForm()
             .navigationTitle("Scale or handpan").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("scale.done") } }
+            // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the key and scale back as the sheet found them, Done keeps them.
+            .toolbar { SheetEditButtons(session: session, opened: opened, prefix: "scale", close: { session.sheet = nil }) }
+            .rememberingOpenedSong(session, in: $opened)
             .onAppear { root = session.project.keyRoot }
         }
         .modifier(SheetMessageAlert(session: session))
@@ -404,7 +408,7 @@ struct RestyleView: View {
             }
             .background(Color.ink)
             .navigationTitle("Restyle").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.endHarmonyPreview(); session.sheet = nil }.accessibilityIdentifier("restyle.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "restyle.close") { session.endHarmonyPreview(); session.sheet = nil } } }
         }
         .aiConsent(request)
         .modifier(SheetMessageAlert(session: session))

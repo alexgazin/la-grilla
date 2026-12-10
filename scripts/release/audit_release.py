@@ -9,11 +9,17 @@ assert manifest['NSPrivacyTracking'] is False and not manifest['NSPrivacyTrackin
 # 57: optional AI features send notes, lyrics or a chord-sheet photo to Claude only after per-kind consent;
 # never linked to the person, never used for tracking, only to answer the request.
 collected={x['NSPrivacyCollectedDataType']:x for x in manifest['NSPrivacyCollectedDataTypes']}
-assert set(collected)=={'NSPrivacyCollectedDataTypeOtherUserContent','NSPrivacyCollectedDataTypePhotosorVideos'},collected
-assert all(x['NSPrivacyCollectedDataTypeLinked'] is False and x['NSPrivacyCollectedDataTypeTracking'] is False and x['NSPrivacyCollectedDataTypePurposes']==['NSPrivacyCollectedDataTypePurposeAppFunctionality'] for x in collected.values())
+# 66 · G: style memory (opt-in, the "Style memory" consent kind) is a summary of how you make songs, sent so Claude's
+# answers fit your style: Product Interaction for Product Personalization (docs/store/APP_STORE_COMPLIANCE_2026_RU.md).
+purposes={'NSPrivacyCollectedDataTypeOtherUserContent':['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+          'NSPrivacyCollectedDataTypePhotosorVideos':['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+          'NSPrivacyCollectedDataTypeProductInteraction':['NSPrivacyCollectedDataTypePurposeProductPersonalization']}
+assert set(collected)==set(purposes),collected
+assert all(x['NSPrivacyCollectedDataTypeLinked'] is False and x['NSPrivacyCollectedDataTypeTracking'] is False and x['NSPrivacyCollectedDataTypePurposes']==purposes[name] for name,x in collected.items())
 reasons={x['NSPrivacyAccessedAPIType']:x['NSPrivacyAccessedAPITypeReasons'] for x in manifest['NSPrivacyAccessedAPITypes']}
 # 59: sound packs check free space before a download (E174.1) and show it on the packs screen (85F4.1).
-assert reasons=={'NSPrivacyAccessedAPICategoryUserDefaults':['CA92.1'],'NSPrivacyAccessedAPICategorySystemBootTime':['35F9.1'],'NSPrivacyAccessedAPICategoryDiskSpace':['E174.1','85F4.1']},reasons
+# 66 · G: our C++ (AudioDSP, StemsDSP) calls fstat on packs, takes and stems in the app's container (C617.1).
+assert reasons=={'NSPrivacyAccessedAPICategoryUserDefaults':['CA92.1'],'NSPrivacyAccessedAPICategorySystemBootTime':['35F9.1'],'NSPrivacyAccessedAPICategoryDiskSpace':['E174.1','85F4.1'],'NSPrivacyAccessedAPICategoryFileTimestamp':['C617.1']},reasons
 assert source['ITSAppUsesNonExemptEncryption'] is False
 # 66: a window per song on iPad (December 2026 guidelines report; HIG Windows). Still one kernel and one session
 # (61, D8): one window at a time holds the studio and the others show their song (App/Tablet/TabletWindows.swift).
@@ -59,7 +65,8 @@ assert not offenders,'Apple AI (Speech/FoundationModels) in app sources: '+', '.
 # network after the room's own explainer, notifications on the first "Minimize" of a separation. Nothing is asked at
 # launch, on the first screen or in What's New, so the files that run then never call a permission API.
 asks=re.compile(r'requestRecordPermission|\.requestAuthorization\(|AVCaptureDevice\.requestAccess|PHPhotoLibrary\.request|CLLocationManager\(|NWBrowser\(|NWListener\(|NetServiceBrowser\(|CBCentralManager\(|registerForRemoteNotifications')
-launch_files=['App/LaGrillaApp.swift','App/AppStartView.swift','Features/GettingStartedView.swift','Features/WhatsNewView.swift']
+# 66 · K: the first run (playing loop, its card, TipKit) is the first screen now.
+launch_files=['App/LaGrillaApp.swift','App/AppStartView.swift','Features/GettingStartedView.swift','Features/WhatsNewView.swift','App/FirstRun.swift','Features/FirstRunViews.swift','App/StudioTips.swift']
 askers=[name for name in launch_files if (ROOT/name).exists() and asks.search((ROOT/name).read_text(errors='replace'))]
 assert not askers,'A permission is asked at launch, on the first screen or in What\'s New: '+', '.join(askers)
 # 60 · Voice 2.0: our own recognizer (SpeechDSP: whisper.cpp and ggml on the CPU, MIT). CoreML stays banned:
@@ -114,4 +121,4 @@ if a.app:
  assert not (a.app/'Extensions').exists() and not (a.app/'PlugIns').exists(),'No extension is embedded while GRILLA_ASSET_PACKS is off'
  bundled=[str(f.relative_to(a.app)) for f in a.app.rglob('*') if model_file.search(f.name)]
  assert not bundled,'The IPA never bundles a speech or CoreML model: '+', '.join(bundled)
-print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, three required-reason API categories, the optional AI data types, sound packs from {pack_url} with Apple-hosted packs off, no permission asked at launch, and no Apple AI (Speech, FoundationModels, CoreML; speech is our SpeechDSP with downloaded models)'+(', archived binary/resources verified' if a.app else ''))
+print(f'Release audit passed: {version} ({build}), iOS {minimum} minimum, EN/RU store limits, encryption declaration, four required-reason API categories, the optional AI data types, sound packs from {pack_url} with Apple-hosted packs off, no permission asked at launch, and no Apple AI (Speech, FoundationModels, CoreML; speech is our SpeechDSP with downloaded models)'+(', archived binary/resources verified' if a.app else ''))

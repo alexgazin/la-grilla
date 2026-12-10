@@ -7,6 +7,8 @@ import MusicDomain
     @Environment(\.scenePhase) private var phase
     init(){
         LaunchClock.mark();InterfacePreferences.prepareForTesting();StudioInstruments.register()
+        // 66 · K: TipKit is configured once, and another app's music at launch is noted before the audio session is set.
+        StudioOnboarding.prepare()
         // 59: UI tests that tried a tester link leave Claude as they found it: nothing stored, so the
         // route falls back to its default (the server only with `--builtin-claude`, else My Claude key).
         // Here, before the scene exists: XCTest opens a link by launching the app again with the same

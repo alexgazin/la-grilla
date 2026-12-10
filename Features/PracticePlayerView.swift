@@ -231,8 +231,8 @@ struct PracticePlayerView: View {
             .safeAreaBar(edge: .bottom) { playBar }
             .navigationTitle(StemsCopy.text("Practice")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(StemsCopy.text("Done")) { close() }.accessibilityIdentifier("practice.done")
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCloseButton(id: "practice.close") { close() }
                 }
             }
         }

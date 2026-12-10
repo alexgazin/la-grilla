@@ -10,8 +10,8 @@ struct TeacherView: View {
             TeacherPanel(session: session)
                 .navigationTitle("Harmony teacher").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { session.endHarmonyPreview(); session.sheet = nil }.accessibilityIdentifier("teacher.done")
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetCloseButton(id: "teacher.close") { session.endHarmonyPreview(); session.sheet = nil }
                     }
                 }
         }

@@ -313,6 +313,8 @@ struct SettingsView: View {
         SwiftUI.Section{
             TextField(RoomCopy.text("Musician"),text:Binding(get:{session.room.displayName},set:{value in session.room.displayName=String(value.prefix(40))})).accessibilityIdentifier("settings.room.name")
         }header:{Text(verbatim:RoomCopy.text("Name in rooms"))}footer:{Text(verbatim:RoomCopy.text("Only this room: devices connect directly, with no internet or accounts. Only participants get the notes, edits and sounds. The connection is encrypted with a key from the code."))}
+        // 66 · G: blocked people, Unblock and Report (Guideline 1.2).
+        SharedContentSettingsSection(session:session)
         Section("About La Grilla"){
             Button("Getting started"){session.sheet = .gettingStarted}.accessibilityIdentifier("settings.help")
             // U11: the demo song and the five-step tour, again.
@@ -327,7 +329,7 @@ struct SettingsView: View {
             Text("Projects and recordings stay on your iPhone. Portable project exports include their original voice recordings.").font(.caption).foregroundStyle(.secondary)
         }
 
-    }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}
+    }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){SheetCloseButton(id: "settings.close"){session.sheet=nil}}}
         // 60: "Check latency" (route alert) and Jam's route badge open Settings on the latency lab.
         .modifier(LatencyLabEntry(session:session,open:$latencyLabOpen))
         // 58-LG QA: opened from the header's tempo and key, Settings starts at the project's tempo
@@ -398,6 +400,8 @@ struct SettingsView: View {
 }
 struct BassView: View {
     @Bindable var session: Session
+    /// 66 · The song as the sheet found it, for Cancel.
+    @State private var opened: Project?
     var enabled:Bool{session.project.tracks.contains(where:{$0.role == .bass})}
     private var editingLocked:Bool{session.performance.contextActive || session.recording || session.armed}
     private var bassEnabled:Binding<Bool>{Binding(get:{enabled},set:{on in
@@ -423,7 +427,10 @@ struct BassView: View {
             Picker("Register",selection:Binding(get:{session.project.bassOctave},set:{v in session.edit{try MusicalEditing.setBassRegister(v,in:&$0)}})){Text("Low").tag(-1);Text("Natural").tag(0);Text("High").tag(1)}
             HStack{Text("Gate");Slider(value:Binding(get:{session.project.bassGate},set:{v in session.edit{$0.bassGate=v}}),in:0.1...1).accessibilityLabel("Bass gate");Text("\(Int(session.project.bassGate*100))%").monospacedDigit()}
         }.disabled(editingLocked)}
-    }.tint(.bass).navigationTitle("Bass").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}
+    }.tint(.bass).navigationTitle("Bass")
+        // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the bass back as the sheet found it, Done (trailing) keeps it.
+        .toolbar{SheetEditButtons(session:session,opened:opened,prefix:"bass",close:{session.sheet=nil})}
+        .rememberingOpenedSong(session,in:$opened)}
         // 66 · HIG Sheets: opens at medium (progressive disclosure) and pulls up to large; the shell adds the grabber.
         .presentationDetents([.medium,.large])}
 }
@@ -588,7 +595,8 @@ struct SectionsView: View {
             .background(Color.ink)
             .navigationTitle("Song sections")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil } } }
+            // 66 · HIG Sheets: every change is one step of the sheet's own Undo, so one Close on the leading side.
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "sections.close") { session.sheet = nil } } }
         }
         .sheet(isPresented: $adding) {
             if remainingBars > 0 {

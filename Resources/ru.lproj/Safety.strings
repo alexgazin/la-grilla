@@ -1,0 +1,45 @@
+/* 66 · Safety: report and block where La Grilla shows what other people made (remix links, the room nearby), and
+   Settings › Shared songs and rooms (App Review Guideline 1.2). Group G owns the table. */
+
+/* Report sheet */
+"Report" = "Пожаловаться";
+"Report…" = "Пожаловаться…";
+"Cancel" = "Отмена";
+"Send" = "Отправить";
+"What you're reporting" = "На что жалоба";
+"Reason" = "Причина";
+"Offensive or hateful" = "Оскорбления или ненависть";
+"Harassment or threats" = "Травля или угрозы";
+"Sexual content" = "Сексуальный контент";
+"Someone else's work without permission" = "Чужая работа без разрешения";
+"Something else" = "Другое";
+"What happened (optional)" = "Что случилось (необязательно)";
+"The support page is public, so don't add private details." = "Страница поддержки открыта всем, поэтому не пишите личных данных.";
+"Also block %@ on this iPhone" = "Ещё заблокировать %@ на этом iPhone";
+"Send opens La Grilla's support page with the reason, the names and title you see here and your note. Recordings, projects and links are never included. We read every report and answer there." = "«Отправить» откроет страницу поддержки La Grilla: в жалобе будут причина, имена и название, которые вы видите здесь, и ваш комментарий. Записи, проекты и ссылки туда не попадают. Мы читаем каждую жалобу и отвечаем там же.";
+"Open the support page" = "Открыть страницу поддержки";
+"Thanks. Finish sending on the support page." = "Спасибо. Завершите отправку на странице поддержки.";
+"Song “%@” shared by %@" = "Песня «%@» от %@";
+"Song “%@”" = "Песня «%@»";
+"%@ in the room nearby" = "%@ в комнате рядом";
+"A Claude answer in %@" = "Ответ Claude в разделе %@";
+"Something in La Grilla, such as a Claude answer or a shared song" = "Что-то в La Grilla, например ответ Claude или чужая песня";
+
+/* Remix link (Export) */
+"Report or block" = "Пожаловаться или заблокировать";
+"Block %@" = "Заблокировать %@";
+"Blocked %@ on this iPhone" = "Заблокировано на этом iPhone: %@";
+"You blocked %@. Their remix links don't open." = "Вы заблокировали %@. Ссылки на ремиксы от этого человека не открываются.";
+"Unblock" = "Разблокировать";
+"You blocked %@ on this iPhone, so their remix links don't open. Unblock them in Settings › Shared songs and rooms." = "Вы заблокировали %@ на этом iPhone, поэтому ссылки на ремиксы от этого человека не открываются. Разблокировать можно в Настройках › Чужие песни и комнаты.";
+
+/* The room nearby */
+"Options for %@" = "Действия: %@";
+"Leave and block %@" = "Выйти и заблокировать %@";
+
+/* Settings › Shared songs and rooms */
+"Shared songs and rooms" = "Чужие песни и комнаты";
+"No one is blocked." = "Заблокированных нет.";
+"Unblock %@" = "Разблокировать %@";
+"Report a problem" = "Сообщить о проблеме";
+"Remix links from people you block don't open, and they can't join your rooms. Blocking goes by the name they use and stays on this iPhone; there are no accounts. Names and words in songs from other people are filtered for strong language." = "Ссылки на ремиксы от заблокированных людей не открываются, а в ваши комнаты эти люди не попадут. Блокировка идёт по имени, которое человек указал, и хранится только на этом iPhone: аккаунтов нет. Грубые слова в именах и текстах чужих песен скрываются.";

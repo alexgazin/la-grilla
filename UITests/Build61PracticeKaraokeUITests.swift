@@ -90,7 +90,7 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         tap(app, "practice.play")
         XCTAssertTrue(eventually(5) { app.buttons["practice.play"].label.contains("Stop") }, "the loop plays")
         tap(app, "practice.play")
-        tap(app, "practice.done")
+        tap(app, "practice.close")
         XCTAssertTrue(any(app, "studio.tempo").waitForExistence(timeout: 10))
         XCTAssertEqual(any(app, "studio.tempo").label, tempo, "practice never changes the song's tempo")
     }
@@ -107,9 +107,9 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         XCTAssertTrue(eventually(5) { any(app, "practice.mine.bass").isSelected }, "the bass chip is chosen")
         tap(app, "practice.mine-level.0")
         XCTAssertTrue(eventually(5) { any(app, "practice.mine-level.0").isSelected }, "the bass is off while practising")
-        tap(app, "practice.done")
+        tap(app, "practice.close")
         openStemsPanel(app)
-        XCTAssertEqual(any(app, "stem-mix.mute.bass").value as? String, "Off", "practice muted a copy: after Done the song's bass is as it was")
+        XCTAssertEqual(any(app, "stem-mix.mute.bass").value as? String, "Off", "practice muted a copy: after Close the song's bass is as it was")
     }
 
     // MARK: 3 · A file without separating
@@ -127,7 +127,7 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         tap(app, "practice.play")
         XCTAssertTrue(eventually(5) { app.buttons["practice.play"].label.contains("Stop") })
         tap(app, "practice.play")
-        tap(app, "practice.done")
+        tap(app, "practice.close")
     }
 
     // MARK: 4 · Karaoke without lyrics
@@ -157,7 +157,7 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         tap(app, "karaoke.play")
         XCTAssertTrue(any(app, "karaoke.line").waitForExistence(timeout: 5))
         tap(app, "karaoke.play")
-        tap(app, "karaoke.done")
+        tap(app, "karaoke.close")
     }
 
     // MARK: 6 · Chords from a stem
@@ -194,6 +194,6 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
             changed = line.label != before && !line.label.isEmpty
         }
         XCTAssertTrue(changed, "the line changes at once under Reduce Motion")
-        tap(app, "karaoke.done")
+        tap(app, "karaoke.close")
     }
 }

@@ -764,6 +764,8 @@ private struct SynthEditorView: View {
     /// 61 · I: in the iPad inspector column the panel closes itself (`luzPanel`); elsewhere `dismiss`.
     @Environment(\.luzPanelClose) private var panelClose
     @State private var patch = SynthPatch()
+    /// 66 · The song as the sheet found it, for Cancel.
+    @State private var opened: Project?
     private var index: Int? { session.project.tracks.firstIndex { $0.id == trackID } }
     private var track: Track? { index.map { session.project.tracks[$0] } }
 
@@ -817,7 +819,9 @@ private struct SynthEditorView: View {
             }
             .navigationTitle(track?.displayName ?? "")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { if let panelClose { panelClose() } else { dismiss() } } } }
+            // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the sound back as the sheet found it, Done keeps it.
+            .toolbar { SheetEditButtons(session: session, opened: opened, prefix: "synth", close: { if let panelClose { panelClose() } else { dismiss() } }) }
+            .rememberingOpenedSong(session, in: $opened)
         }
         .onAppear { if let synth = track?.synth { patch = synth } }
         .onDisappear { session.midi.learning = nil; if let index { session.audio.previewSynth(track: index, session.project.tracks[index].synth) } }

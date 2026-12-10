@@ -162,7 +162,7 @@ final class Build57AIUITests: XCTestCase {
         shoot("57ai-melody-preview")
         sheetReveal(apply, anchor: "melody.scope", in: app)
         apply.tap()
-        XCTAssertTrue(eventually { !app.buttons["melody.done"].exists }, "Keep closes the writer")
+        XCTAssertTrue(eventually { !app.buttons["melody.close"].exists }, "Keep closes the writer")
         XCTAssertTrue(eventually { app.buttons["grid.mute.3"].exists }, "The melody is a new track")
         undo(app)
         XCTAssertTrue(eventually { !self.canUndo(app) }, "One Undo takes the whole melody back")
@@ -193,7 +193,7 @@ final class Build57AIUITests: XCTestCase {
         shoot("57ai-variants")
         sheetReveal(apply, anchor: "variants.part", in: app)
         apply.tap()
-        XCTAssertTrue(eventually { !app.buttons["variants.done"].exists }, "Keep closes the sheet")
+        XCTAssertTrue(eventually { !app.buttons["variants.close"].exists }, "Keep closes the sheet")
         undo(app)
         XCTAssertTrue(eventually { !self.canUndo(app) }, "One Undo brings the part back")
     }
@@ -213,7 +213,7 @@ final class Build57AIUITests: XCTestCase {
         shoot("57ai-continue")
         sheetReveal(apply, anchor: "continue.scope", in: app)
         apply.tap()
-        XCTAssertTrue(eventually { !app.buttons["continue.done"].exists })
+        XCTAssertTrue(eventually { !app.buttons["continue.close"].exists })
         XCTAssertTrue(eventually { self.sectionCount(app) > 1 }, "New parts after the song: \(sectionCount(app))")
         undo(app)
         XCTAssertTrue(eventually { self.sectionCount(app) == 1 }, "One Undo removes them all")
@@ -250,7 +250,7 @@ final class Build57AIUITests: XCTestCase {
         shoot("57ai-bar-edit")
         sheetReveal(apply, anchor: "edit.scope", in: app)
         apply.tap()
-        XCTAssertTrue(eventually { !app.buttons["edit.done"].exists }, "Apply closes the sheet")
+        XCTAssertTrue(eventually { !app.buttons["edit.close"].exists }, "Apply closes the sheet")
         undo(app)
         XCTAssertTrue(eventually { !self.canUndo(app) }, "One Undo brings the bar back")
     }
@@ -309,7 +309,7 @@ final class Build57AIUITests: XCTestCase {
         sheetReveal(use, anchor: "rhyme.line.0", in: app)
         use.tap()
         XCTAssertTrue(eventually { second.label.contains("quiet streets") }, "The line is replaced: \(second.label)")
-        app.buttons["rhyme.done"].tap()
+        app.buttons["rhyme.close"].tap()
         XCTAssertTrue(eventually { self.text(lyrics).contains("We dance along the quiet streets") }, "The Lyrics sheet has the new line: \(text(lyrics))")
         XCTAssertTrue(text(lyrics).hasPrefix("I walk alone on empty streets"), "The first line stays")
     }
@@ -342,7 +342,7 @@ final class Build57AIUITests: XCTestCase {
         if suggestion.exists {
             sheetReveal(suggestion, anchor: "explain.summary", in: app)
             suggestion.tap()
-            app.buttons["explain.done"].tap()
+            app.buttons["explain.close"].tap()
             XCTAssertTrue(eventually { self.canUndo(app) }, "A suggestion is applied as one Undo")
         }
     }
@@ -368,7 +368,7 @@ final class Build57AIUITests: XCTestCase {
         shoot("57ai-doctor")
         apply.tap()
         XCTAssertTrue(eventually { !apply.exists }, "Nothing is ticked after applying")
-        app.buttons["doctor.done"].tap()
+        app.buttons["doctor.close"].tap()
         XCTAssertTrue(eventually { self.sectionCount(app) == 2 }, "The calm outro is a new part: \(sectionCount(app))")
         undo(app)
         XCTAssertTrue(eventually { self.sectionCount(app) == 1 && !self.canUndo(app) }, "One Undo takes the fix back")
@@ -394,8 +394,8 @@ final class Build57AIUITests: XCTestCase {
         sheetReveal(apply, anchor: "mixwords.say", in: app)
         apply.tap()
         XCTAssertTrue(eventually { !change.exists }, "Applied: the list clears")
-        app.buttons["mixwords.done"].tap()
-        XCTAssertTrue(eventually { !app.buttons["mixwords.done"].exists })
+        app.buttons["mixwords.close"].tap()
+        XCTAssertTrue(eventually { !app.buttons["mixwords.close"].exists })
         undo(app)
         XCTAssertTrue(eventually { !self.canUndo(app) }, "The mix change was one Undo")
     }
@@ -435,7 +435,7 @@ final class Build57AIUITests: XCTestCase {
         let save = app.buttons["publish.save"]
         sheetReveal(save, anchor: "publish.description", in: app)
         save.tap()
-        XCTAssertTrue(eventually { !app.buttons["publish.done"].exists }, "Save closes the sheet")
+        XCTAssertTrue(eventually { !app.buttons["publish.close"].exists }, "Save closes the sheet")
         // The song's name is plain text in the portrait header (a button in landscape).
         let named = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Open Hands"))
         XCTAssertTrue(eventually { named.count > 0 }, "The song is renamed")
@@ -517,7 +517,7 @@ final class Build57AIUITests: XCTestCase {
         shoot("57ai-band-sheet")
 
         pdf.tap()
-        XCTAssertTrue(eventually { !app.buttons["bandsheet.done"].exists }, "Sharing closes the band sheet")
+        XCTAssertTrue(eventually { !app.buttons["bandsheet.close"].exists }, "Sharing closes the band sheet")
         let share = app.otherElements["ActivityListView"]
         XCTAssertTrue(share.waitForExistence(timeout: 20) || app.buttons["Copy"].exists || app.buttons["Save to Files"].exists || app.staticTexts["Save to Files"].exists,
                       "The PDF goes to the share sheet")
@@ -547,7 +547,7 @@ final class Build57AIUITests: XCTestCase {
         XCTAssertTrue(any(app, "ai.cost").label.contains("On this iPhone"))
         sheetReveal(apply, anchor: "melody.scope", in: app)
         apply.tap()
-        XCTAssertTrue(eventually { !app.buttons["melody.done"].exists })
+        XCTAssertTrue(eventually { !app.buttons["melody.close"].exists })
         XCTAssertTrue(eventually { self.canUndo(app) }, "The melody from this iPhone is applied")
     }
 }

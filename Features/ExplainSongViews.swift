@@ -35,7 +35,7 @@ struct ExplainSongView: View {
             }
             .background(Color.ink)
             .navigationTitle("Explain my song").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("explain.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "explain.close") { close() } } }
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))

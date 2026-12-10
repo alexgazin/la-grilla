@@ -200,7 +200,7 @@ final class VoicePCMSink:@unchecked Sendable {
         scheduleDuration: (@MainActor () -> Double?)? = nil
     ) async {
         guard !isCapturing,state != .analyzing else{return};stopOriginal();state = .preparing;plannedDuration=0;waitingSeconds=0;elapsed=0;level=0;error=nil;trace=VoiceLiveTrace.Snapshot();keptSeconds=0;generation+=1;let attempt=generation
-        let permission=await AVAudioApplication.requestRecordPermission()
+        let permission=await MicrophoneAccess.request() // 66 · K: after the one-button primer, the first time
         guard attempt==generation else{return}
         guard permission else{error=NSLocalizedString("Microphone access was denied. You can still write notes in Piano roll.",comment:"");state=result==nil ? .idle:.ready;return}
         do {

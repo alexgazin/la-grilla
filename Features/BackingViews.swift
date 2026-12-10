@@ -41,15 +41,16 @@ struct BackingSheet: View {
                 }.padding(16)
             }
             .navigationTitle("Backing").navigationBarTitleDisplayMode(.inline)
+            // 66 · HIG Sheets: a nonmodal tool over the Grid (the song stays editable behind it) where every tap is
+            // heard at once and is one Undo, so nothing waits for a confirmation: one Close on the leading side.
+            // Undo and Listen are symbols, one group on the trailing side.
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "backing.close") { session.sheet = nil } }
+                ToolbarItem(placement: .topBarTrailing) {
                     Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward") }
                         .disabled(!session.history.canUndo).accessibilityLabel("Undo").accessibilityIdentifier("backing.undo")
                 }
                 ToolbarItem(placement: .topBarTrailing) { listenButton }
-                // 58: Listen and Done are two glass groups; Done keeps its identifier for UI tests.
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("backing.done") }
             }
         }
         .modifier(SheetMessageAlert(session: session))
