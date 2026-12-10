@@ -48,6 +48,12 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     /// 61 · Notes for instruments the library plays with a stand-in (English keys of
     /// `WholeSong.strings`, as `SongFormBrief.skipped` holds its wishes).
     public var standIns: [String]?
+    /// 65 · The genre of a description that wants no beat and names none of the builder's grooves
+    /// («тихий эмбиент без ударных: живой хэндпан и бансури»: acoustic). The builder then plays it as
+    /// the offline composer and Whole Song do (`RulesBackingComposer.defaults(for:)`): the genre's
+    /// texture on the bar instead of house stabs, a held bass on the genre's recorded bass (not the
+    /// synth preset). Nil plays the style's groove. Absent in older recipes.
+    public var beatlessGenre: BeatPreset.Genre?
     public init() {}
 
     /// 61 · The stand-in notes in the app's language ("No bansuri in the library — the concert flute plays").
@@ -64,8 +70,21 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         }
         if !InstrumentRequest.wantsRhythm(prompt) { drums = false }
         else if wanted != nil || styled { drums = nil }
+        beatlessGenre = Self.beatlessGenre(prompt, drums: drums, styled: styled)
         return wanted != nil
     }
+
+    /// 65 · The genre a description that wants no beat and names no groove points to (`beatlessGenre`).
+    static func beatlessGenre(_ prompt: String, drums: Bool?, styled: Bool) -> BeatPreset.Genre? {
+        drums == false && !styled ? RulesBackingComposer.genre(for: prompt) : nil
+    }
+
+    /// The builder's groove a description names ("lo-fi": hip-hop), or nil.
+    static func groove(in text: String) -> SketchStyle? {
+        let lower = text.lowercased()
+        return grooves.first { $0.words.contains(where: lower.contains) }?.style
+    }
+    static let grooves: [(style: SketchStyle, words: [String])] = [(.hipHop,["chillhop","chill-hop","чиллхоп","чилл-хоп","hip-hop","hip hop","хип-хоп","хип хоп","хипхоп","lo-fi","lofi","лофай","лоу-фай","boom bap","boom-bap","бум-бэп","west coast","west-coast","g-funk","вест-кост","джи-фанк"]),(.jazz,["jazz","джаз","swing","свинг"]),(.house,["house","хаус","four on the floor","прямая бочка"])]
 
     public mutating func usePreset(_ style: SketchStyle) {
         self.style = style
@@ -192,12 +211,12 @@ public struct TrackBrief: Codable, Equatable, Sendable {
                   let range = Range(match.range(at:1),in:input) else { return nil }
             return String(input[range])
         }
-        let rhythms: [(SketchStyle,[String])] = [(.hipHop,["chillhop","chill-hop","чиллхоп","чилл-хоп","hip-hop","hip hop","хип-хоп","хип хоп","хипхоп","lo-fi","lofi","лофай","лоу-фай","boom bap","boom-bap","бум-бэп","west coast","west-coast","g-funk","вест-кост","джи-фанк"]),(.jazz,["jazz","джаз","swing","свинг"]),(.house,["house","хаус","four on the floor","прямая бочка"])]
         var styled = false
-        if let style = rhythms.first(where:{ $0.1.contains(where:text.contains) })?.0 { result.usePreset(style); matched = true; styled = true }
+        if let style = Self.groove(in: text) { result.usePreset(style); matched = true; styled = true }
+        // 65: quiet, ambient and meditative words are calm («тихий эмбиент»), not the 120 BPM default.
         let moods: [(words:[String],tempo:Int,minor:Bool)] = [
             (["ночн","night","тёмн","темн","dark","мрачн"],96,true),
-            (["спокойн","мягк","chill","calm","relaxed","dreamy","мечтат"],82,true),
+            (["спокойн","мягк","chill","calm","relaxed","dreamy","мечтат","тихий","тихая","тихое","тихую","quiet","ambient","эмбиент","медитат","meditat"],82,true),
             (["бодр","энергич","энергичн","energetic","upbeat","bright","светл"],128,false)]
         if let mood = moods.first(where: { $0.words.contains(where:text.contains) }) {
             result.minor = mood.minor; result.tempo = mood.tempo; result.chordText = ""; matched = true
@@ -211,13 +230,14 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             guard let value=Int(token),[4,8,16].contains(value) else { throw TrackBriefError.invalidLength }
             result.bars=value; matched=true
         }
-        let keyPattern = #"(?:^|[\s,;:])([a-g](?:[#♯b♭])?|до|ре|ми|фа|соль|ля|си)[\s-]*(?:(?:natural|натуральный)\s+)?(?:minor|major|минор|мажор)\b"#
+        // 65: a key word in any case: «в до миноре» is C minor (the bare «минор\b» missed it: C major).
+        let keyPattern = #"(?:^|[\s,;:])([a-g](?:[#♯b♭])?|до|ре|ми|фа|соль|ля|си)[\s-]*(?:(?:natural|натуральный)\s+)?(?:minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную)?\b"#
         if let note=group(keyPattern,in:text) {
             let aliases=["до":"C","ре":"D","ми":"E","фа":"F","соль":"G","ля":"A","си":"B"]
             result.root=try Chord.parse(aliases[note] ?? note).root
             result.chordText=""; matched=true
         }
-        if let mode=group(#"\b(minor|major|минор|мажор)\b"#,in:text) {
+        if let mode=group(#"\b(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную)?\b"#,in:text) {
             result.minor=["minor","минор"].contains(mode);result.chordText="";matched=true
         }
         if result.style == .hipHop && ["jazz","jazzy","джаз"].contains(where: text.contains) {

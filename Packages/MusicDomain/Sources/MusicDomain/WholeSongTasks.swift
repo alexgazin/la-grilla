@@ -277,8 +277,10 @@ public enum WholeSongPrompt {
     public static func rulesPlan(_ brief: WholeSongBrief, fixture: Bool) -> WholeSongPlan {
         let genre = genre(brief)
         let variation = fixture ? 0 : max(0, brief.variation)
-        let minor = brief.mood?.minor ?? minorGenres.contains(genre)
-        let root = minor ? [9, 2, 4][variation % 3] : [0, 7, 5][variation % 3]
+        // 65: a key the musician spells («подложка в до миноре», "in D minor") wins over the variation's.
+        let spelled = SongFormBrief.spelledKey(brief.text)
+        let minor = spelled?.minor ?? brief.mood?.minor ?? minorGenres.contains(genre)
+        let root = spelled?.root ?? (minor ? [9, 2, 4][variation % 3] : [0, 7, 5][variation % 3])
         var tempo = BeatPreset.presets(genre).first?.bpm ?? 100
         switch brief.mood { case .calm?, .sad?, .dreamy?: tempo -= 6; case .energetic?: tempo += 6; default: break }
         tempo = min(180, max(60, tempo))
