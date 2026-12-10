@@ -423,7 +423,9 @@ struct BassView: View {
             Picker("Register",selection:Binding(get:{session.project.bassOctave},set:{v in session.edit{try MusicalEditing.setBassRegister(v,in:&$0)}})){Text("Low").tag(-1);Text("Natural").tag(0);Text("High").tag(1)}
             HStack{Text("Gate");Slider(value:Binding(get:{session.project.bassGate},set:{v in session.edit{$0.bassGate=v}}),in:0.1...1).accessibilityLabel("Bass gate");Text("\(Int(session.project.bassGate*100))%").monospacedDigit()}
         }.disabled(editingLocked)}
-    }.tint(.bass).navigationTitle("Bass").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}.presentationDetents([.medium])}
+    }.tint(.bass).navigationTitle("Bass").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}
+        // 66 · HIG Sheets: opens at medium (progressive disclosure) and pulls up to large; the shell adds the grabber.
+        .presentationDetents([.medium,.large])}
 }
 
 /// One host owns the whole 64×48 touch surface, including the displayed thumb.

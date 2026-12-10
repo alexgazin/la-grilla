@@ -28,20 +28,21 @@ struct RoomStrip: View {
     /// Landscape iPhone and the largest type sizes: only the badges and the status symbol.
     private var compact: Bool { verticalSize == .compact || typeSize.isAccessibilitySize }
 
+    /// 66: secondary words and glyphs are hierarchical on the strip's glass (Clear and Tinted), not fixed muted ink.
     private func content(_ room: RoomController) -> some View {
         HStack(spacing: StudioMetrics.tight) {
             ParticipantStack(participants: room.participants)
             if compact {
-                Image(systemName: symbol(room)).font(.footnote).foregroundStyle(Color.muted)
+                Image(systemName: symbol(room)).font(.footnote).foregroundStyle(.secondary)
                 if typeSize.isAccessibilitySize { Text(verbatim: String(room.participants.count)).font(.footnote.weight(.semibold)) }
             } else {
                 Text(verbatim: room.roomTitle).font(.subheadline.weight(.semibold)).lineLimit(1).layoutPriority(0)
                 Text(verbatim: room.status)
-                    .font(.caption).foregroundStyle(Color.muted).lineLimit(1).layoutPriority(1)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1)
                     .contentTransition(.interpolate)
             }
             Spacer(minLength: 0)
-            Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Color.muted)
+            Image(systemName: "chevron.down").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
         }
         .padding(.horizontal, StudioMetrics.compact)
         .padding(.vertical, 6)

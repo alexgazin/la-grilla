@@ -40,6 +40,12 @@ extension Color {
     static let harmony = adaptive(0xE5BE69, 0x795000, contrastDark: 0xF7D58B, contrastLight: 0x624000)
     static let bass = adaptive(0x85D6C3, 0x00675A, contrastDark: 0x9FE8D7, contrastLight: 0x005044)
     static let record = adaptive(0xFF858D, 0xAA2D3D, contrastDark: 0xFFA9AF, contrastLight: 0x8F1C2C)
+    /// 66 · The loop's own reserved accent (guidelines report, December 2026): azure by night, navy by day. Amber
+    /// stays harmony's, lime is Play and the playhead, coral is recording. Chosen for the largest colour distance
+    /// from every Luz accent and from text under protan, deutan and tritan simulation (CIEDE2000 ≥ 10); the nearest
+    /// is lavender (drums), which it also differs from in lightness. Use it for the loop region, the loop chip and
+    /// the loop switch when on, never for a track.
+    static let loop = adaptive(0x4F9BFF, 0x143666, contrastDark: 0x63A6FF, contrastLight: 0x0A2448)
     // Physical piano keys retain their familiar polarity in either app appearance.
     static let keyboardIvory = adaptive(0xF2F0E7, 0xF2F0E7, contrastDark: 0xFFFFFF, contrastLight: 0xFFFFFF)
     static let keyboardGraphite = adaptive(0x171C23, 0x171C23, contrastDark: 0x050609, contrastLight: 0x050609)
@@ -97,8 +103,10 @@ struct IconButton: View {
     let symbol: String
     let label: LocalizedStringKey
     var color: Color = .primary
-    /// Luz toggle: when set, on = mint glyph on a 12 % mint circle, plus an accessibility value.
+    /// Luz toggle: when set, on = `onColor` glyph on a 12 % circle of it, plus an accessibility value.
     var isOn: Bool? = nil
+    /// 66 · The colour of a switch that is on: lime by default, `Color.loop` for the loop.
+    var onColor: Color = .mint
     /// 58-LG: inside a glass group the grey press plate is left out. The group's glass is not
     /// interactive: interactive glass takes the touch and the buttons inside never fire.
     var onGlass = false
@@ -109,10 +117,10 @@ struct IconButton: View {
             Image(systemName: symbol)
                 .font(StudioTypography.icon)
                 .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(isOn == true ? Color.mint : color)
+                .foregroundStyle(isOn == true ? onColor : color)
                 .contentTransition(.symbolEffect(.replace))
                 .frame(minWidth: StudioMetrics.hitTarget, minHeight: StudioMetrics.hitTarget)
-                .background { if isOn == true { Circle().fill(Color.mint.opacity(0.12)) } }
+                .background { if isOn == true { Circle().fill(onColor.opacity(0.12)) } }
                 .contentShape(Rectangle())
         }
         .buttonStyle(StudioQuietButtonStyle(radius: StudioMetrics.hitTarget / 2, plate: !onGlass))
@@ -148,7 +156,10 @@ struct CapsuleLabel: View {
     }
 }
 
-/// Section label: small, tracked capitals in muted ink, read by VoiceOver as a heading.
+/// Section label in sentence case ("Recent edits"), semibold footnote in muted ink that grows with Dynamic Type,
+/// read by VoiceOver as a heading. 66: no capitals (iOS 26 section headers and the December 2026 guidelines report);
+/// the text is shown as written. Keys from before build 66 are spelled in capitals ("RECENT EDITS"); both catalogs
+/// give them sentence-case values, so new keys are simply written in sentence case.
 struct SmallHeading: View {
     private let label: Text
 
@@ -158,9 +169,7 @@ struct SmallHeading: View {
 
     var body: some View {
         label
-            .font(StudioTypography.detail.weight(.semibold))
-            .tracking(0.55)
-            .textCase(.uppercase)
+            .font(.footnote.weight(.semibold))
             .foregroundStyle(Color.muted)
             .accessibilityAddTraits(.isHeader)
     }
@@ -593,9 +602,11 @@ struct StudioQuietButtonStyle: ButtonStyle {
 // 58-LG (docs/plan/BUILD58_LIQUID_GLASS.md §2–§3а). Glass is the floating control layer only:
 // the studio header and console, the Grid's bottom panels, the toast, sheet action bars.
 // Content stays matte graphite and instruments stay opaque. Only `.regular` glass is used;
-// lime tints the one primary action of a screen, with an ink label. Reduce Transparency and
-// Increase Contrast adapt every glass effect on their own; Reduce Motion snaps the glass
-// springs to their end (`Luz.Motion.glass`). Jam and Perform set `luzSolidChrome`.
+// lime tints the one primary action of a screen, with an ink label. Increase Contrast adapts every
+// glass effect on its own; Reduce Motion snaps the glass springs to their end (`Luz.Motion.glass`).
+// Jam and Perform set `luzSolidChrome`. 66: with Reduce Transparency on, the app's own glass shapes
+// (`luzGlass`) take their solid twin too, so custom content on them reads at any Clear/Tinted setting
+// (system glass buttons and bars keep adapting on their own). Text on glass uses hierarchical styles.
 
 extension EnvironmentValues {
     /// Jam and Perform: the chrome is solid, without glass or blur (real-time rule).
@@ -612,14 +623,17 @@ enum LuzGlass {
     }
 }
 
-/// One glass shape, or its solid twin under `luzSolidChrome`. Call it after the appearance
-/// modifiers of the view it backs.
+/// One glass shape, or its solid twin under `luzSolidChrome` or Reduce Transparency. Call it after the
+/// appearance modifiers of the view it backs.
 struct LuzGlassSurface<S: Shape>: ViewModifier {
-    @Environment(\.luzSolidChrome) private var solid
+    @Environment(\.luzSolidChrome) private var solidChrome
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     let shape: S
     var interactive = false
     var prominent = false
+
+    private var solid: Bool { solidChrome || reduceTransparency }
 
     @ViewBuilder func body(content: Content) -> some View {
         if solid {
