@@ -395,7 +395,9 @@ public enum ClaudeBacking {
                 // Drums you played or programmed stay; only empty parts and template beats change.
                 if BackingEditor.hasHandMadeDrums(result, sectionID: section.id) {
                     repairs.append(String(format: NSLocalizedString("%@: your own drums were kept.", comment: "AI repair"), section.name))
-                } else if result.tracks[1].locked != true, var groove = grooves {
+                } else if result.tracks[1].locked != true, var groove = grooves, !BeatPreset.live.contains(where: { $0.id == preset.id }) {
+                    // 67: a beat drummers played (`BeatPreset.live`) plays its own notes; the library
+                    // groove of the same feel would put a programmed pattern in its place.
                     rhythmTitle = try groove.place(preset, part: part, section: section, in: &result)
                     grooves = groove
                 } else if result.tracks[1].locked != true {

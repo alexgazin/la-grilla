@@ -752,13 +752,16 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
 
     /// The ready beat closest to the tempo that suits the profile (`variation` walks the others);
     /// nil when the profile leaves the beat to the genre.
-    public func rhythm(bpm: Double, variation: Int = 0) -> BeatPreset? {
+    /// 67: `like` is a beat being replaced: with no beat of the profile's genre, the feel picks only
+    /// among the beats of `like`'s genre (a chillout beat never turns into punk because the plan
+    /// said "straight 16ths"); none there keeps `like` (nil).
+    public func rhythm(bpm: Double, variation: Int = 0, like: BeatPreset? = nil) -> BeatPreset? {
         guard shapesBeat else { return nil }
         var pool = curatedBeats.compactMap(BeatPreset.preset)
         if pool.isEmpty {
             let all = BeatPreset.library.filter(fits)
             let own = all.filter { $0.genre == genre }
-            pool = own.isEmpty ? (feel == nil ? [] : all) : own
+            pool = !own.isEmpty ? own : feel == nil ? [] : like.map { like in all.filter { $0.genre == like.genre } } ?? all
         }
         guard !pool.isEmpty else { return nil }
         let order = Dictionary(uniqueKeysWithValues: pool.enumerated().map { ($0.element.id, $0.offset) })
@@ -849,7 +852,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         var part = part
         var changed = false
         if part.rhythm != "none", let preset = BeatPreset.preset(part.rhythm), !fits(preset),
-           let better = rhythm(bpm: bpm, variation: index), better.id != preset.id {
+           let better = rhythm(bpm: bpm, variation: index, like: preset), better.id != preset.id {
             part.rhythm = better.id
             changed = true
         }

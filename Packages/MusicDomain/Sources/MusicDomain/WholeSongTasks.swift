@@ -351,7 +351,7 @@ public enum WholeSongPrompt {
             // 66: the profile's harmonic rhythm, beat (where the form's drums play), techniques, density and feel.
             if let profile {
                 chords = profile.slowed(chords)
-                if !beatless, item.drums, let styled = profile.rhythm(bpm: Double(tempo), variation: beatVariation) { beat = styled }
+                if !beatless, item.drums, let styled = profile.rhythm(bpm: Double(tempo), variation: beatVariation, like: beat) { beat = styled }
                 partTexture = profile.texture(partTexture, calm: rule == .bridge || edge, chordsInstrument: instruments.chords)
                 partBass = profile.bass(partBass, calm: rule == .bridge)
                 if form == nil { partEnergy = profile.energy(partEnergy) }

@@ -44,18 +44,29 @@ public struct HookPlan: Codable, Equatable, Sendable {
     /// The hook's notes in ticks from its start, inside its bars; nil when fewer than two notes read.
     func events() -> [NoteEvent]? {
         let length = max(1, min(2, bars)) * barTicks
-        var result: [NoteEvent] = []
+        // Tokens as written: "A2:0:0.5"; a note without a length ("G4:0", seen in answers) lasts to the
+        // next start, at most a beat; rests ("r:3.5") only mark time.
+        var read: [(pitch: Int?, tick: Int, beats: Double?)] = []
         for token in notes.split(whereSeparator: { $0 == " " || $0 == "," }).prefix(64) {
             let fields = token.split(separator: ":")
-            guard fields.count == 3, let pitch = Self.pitch(String(fields[0])),
-                  let start = Double(fields[1]), let beats = Double(fields[2]), start >= 0, beats > 0 else { continue }
+            guard fields.count == 2 || fields.count == 3, let start = Double(fields[1]), start >= 0 else { continue }
             let tick = Int((start * Double(ppq)).rounded())
             guard tick < length else { continue }
-            let duration = max(ppq / 8, min(length - tick, Int((beats * Double(ppq)).rounded())))
-            // Notes on the beat lead, the ones between lean back.
-            result.append(NoteEvent(tick: tick, duration: duration, pitch: pitch, velocity: tick % ppq == 0 ? 102 : 86))
+            let beats = fields.count == 3 ? Double(fields[2]).flatMap { $0 > 0 ? $0 : nil } : nil
+            if fields.count == 3, beats == nil { continue }
+            read.append((Self.pitch(String(fields[0])), tick, beats))
         }
-        return result.count >= 2 ? result.sorted { $0.tick < $1.tick } : nil
+        read.sort { $0.tick < $1.tick }
+        var result: [NoteEvent] = []
+        for (n, item) in read.enumerated() {
+            guard let pitch = item.pitch else { continue }
+            let next = read.dropFirst(n + 1).first { $0.tick > item.tick }?.tick ?? length
+            let written = item.beats.map { Int(($0 * Double(ppq)).rounded()) } ?? min(ppq, next - item.tick)
+            let duration = max(ppq / 8, min(length - item.tick, written))
+            // Notes on the beat lead, the ones between lean back.
+            result.append(NoteEvent(tick: item.tick, duration: duration, pitch: pitch, velocity: item.tick % ppq == 0 ? 102 : 86))
+        }
+        return result.count >= 2 ? result : nil
     }
 
     /// Plays the hook in its parts on the bass or the lead track (each part gets its own pattern, so

@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import MusicDomain
 
@@ -87,6 +88,22 @@ import Testing
         // Nonsense notes play the composer's own bass, and say nothing breaks.
         plan.hook?.notes = "zz:1:1"
         #expect(throws: Never.self) { try ClaudeBacking.candidate(plan, brief: brief, project: project) }
+        let loose = HookPlan(track: "lead", bars: 2, notes: "G4:0 C5:0.75 r:1.5 E5:2:1", parts: []).events() ?? []
+        #expect(loose.map(\.pitch) == [67, 72, 76] && loose[1].duration == Int(0.75 * Double(ppq)), "Lengths read from the next start; rests skipped")
         #expect(HookPlan.pitch("C#3") == 49 && HookPlan.pitch("Bb1") == 34 && HookPlan.pitch("H2") == nil)
+    }
+
+    /// Andrey's chillout on the real Claude: the plan's profile said "straight 16ths" while its verse
+    /// played a downtempo beat, and the aligner swapped in a punk beat. A swap stays in the beat's genre.
+    @Test func aStyleFeelNeverTurnsAChilloutBeatIntoPunk() throws {
+        let profileJSON = #"{"density":"sparse","family":"","feel":"straight16","harmonicRhythm":"slow","kit":"lofi","space":"hall","substitutions":[],"voices":[]}"#
+        let partJSON = #"{"bars":8,"bass":"held","chords":[{"beats":8,"symbol":"Ebm9"}],"energy":"normal","feel":"loose","name":"Verse 1","rhythm":"acoustic-downtempo","strumHand":"normal","texture":"arpeggio"}"#
+        let plan = try JSONDecoder().decode(StyleProfilePlan.self, from: Data(profileJSON.utf8))
+        let part = try JSONDecoder().decode(BackingPlan.Part.self, from: Data(partJSON.utf8))
+        var repairs: [String] = []
+        let style = try #require(MusicStyleProfile.resolve(words: "космический чиллаут с лёгким битом", plan: plan, repairs: &repairs))
+        let original = try #require(BeatPreset.preset("acoustic-downtempo"))
+        let beat = try #require(BeatPreset.preset(style.aligned(part, index: 0, bpm: 84, chordsInstrument: nil).part.rhythm))
+        #expect(beat.genre == original.genre, "Got \(beat.id)")
     }
 }
