@@ -230,7 +230,8 @@ struct Build65FormTests {
         #expect(memory.recent?.count == 1, "The same song applied again replaces its fingerprint")
         for variation in 1...8 { memory.observe(try Self.song("pop", variation: variation)) }
         #expect(memory.recent?.count == StyleMemoryProfile.recentLimit)
-        #expect(memory.recent(similarTo: "house").isEmpty, "Only pop songs are left")
+        // 67: a request also hears the last two songs of any style (a chillout after a rapcore).
+        #expect(memory.recent(similarTo: "house") == Array(memory.recent!.suffix(2)), "Only pop songs are left: the last two of any style")
         #expect(memory.recent(similarTo: "dance pop").count == 4)
         #expect(!(memory.summary ?? "").contains("song forms"), "Forms stay out of the request line")
         #expect(memory.top(.form).count > 0, "They stay on the Your style screen")
@@ -251,8 +252,8 @@ struct Build65FormTests {
         let system = (body["system"] as! [[String: Any]]).compactMap { $0["text"] as? String }.joined()
         #expect(!system.contains("Recent songs") && !system.contains("Form idea"))
         let text = ((body["messages"] as? [[String: Any]])?.first?["content"] as? [[String: Any]])?.first?["text"] as? String ?? ""
-        #expect(text.contains("Form idea for this song") && text.contains("Recent songs for a similar request: " + recent[0].line))
-        #expect(text.contains("at least two of form, tempo, key, progression, groove and lead"))
+        #expect(text.contains("Form idea for this song") && text.contains("Recent songs (for a similar request, and the last ones of any style): " + recent[0].line))
+        #expect(text.contains("another key and another progression") && text.contains("another opening"))
         // A kept form gets neither line.
         let kept = try BackingTask.content(.init(brief: BackingBrief(style: "house", form: .keep), project: project, language: "en"))
         if case .text(let line) = kept.first { #expect(!line.contains("Form idea") && !line.contains("Recent songs")) }

@@ -86,7 +86,11 @@ public struct StyleMemoryProfile: Codable, Equatable, Sendable {
         if let profile = MusicStyleProfile.resolve(words: words) {
             families.formUnion(profile.curatedBeats.compactMap(BeatPreset.preset).map { StyleHarmony.family(for: $0.genre).rawValue })
         }
-        return Array((recent ?? []).filter { families.isEmpty ? $0.family.isEmpty : families.contains($0.family) }.suffix(4))
+        let similar = (recent ?? []).filter { families.isEmpty ? $0.family.isEmpty : families.contains($0.family) }.suffix(4)
+        // 67: and the last two songs of any style, so a chillout after a rapcore does not repeat it.
+        var list = Array(similar)
+        for song in (recent ?? []).suffix(2) where !list.contains(song) { list.append(song) }
+        return Array(list.suffix(5))
     }
 
     /// Learns the style words of a request ("handpan", "лофи"…).

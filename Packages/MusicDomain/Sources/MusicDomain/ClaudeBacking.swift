@@ -149,6 +149,20 @@ public enum ClaudeBacking {
         ])
     }
 
+    /// 67 · A key to suggest for a new song: from the request and the variation, not one the recent
+    /// songs played.
+    static func freshKey(_ brief: BackingBrief) -> String {
+        let used = Set(brief.recent.map(\.key))
+        let minor = (StyleHarmony.family(for: brief.style + " " + brief.mood)?.usualMinor) ?? true
+        let seed = StyleHarmony.seed(brief.style + " " + brief.mood) &+ UInt64(max(0, brief.variation)) &* 7919 &+ UInt64(brief.recent.count) &* 104_729
+        for step in 0..<12 {
+            let root = roots[Int((seed &+ UInt64(step) &* 5) % 12)]
+            let name = root + (minor ? " minor" : " major")
+            if !used.contains(name) { return name }
+        }
+        return roots[Int(seed % 12)] + (minor ? " minor" : " major")
+    }
+
     /// The musician's request with the current song, as the user turn. Lyrics, audio and the
     /// project's name are never sent.
     public static func userMessage(_ brief: BackingBrief, project: Project) -> String {
@@ -157,7 +171,15 @@ public enum ClaudeBacking {
         lines.append("Style: " + (brief.style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "your choice" : String(brief.style.prefix(120))))
         if !brief.mood.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines.append("Wishes: " + String(brief.mood.prefix(300))) }
         if InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood) { lines.append("No drums: rhythm none in every part.") }
-        lines.append(brief.keepKeyAndTempo ? "Keep the key \(key) and the tempo \(Int(project.bpm.rounded())) BPM." : "Current key \(key), tempo \(Int(project.bpm.rounded())) BPM; you may change them.")
+        if brief.keepKeyAndTempo {
+            lines.append("Keep the key \(key) and the tempo \(Int(project.bpm.rounded())) BPM.")
+        } else if brief.form == .free {
+            // 67: a new song's key was the project's placeholder, and plans kept it (every song in C).
+            lines.append("The song's \(key) and \(Int(project.bpm.rounded())) BPM are placeholders: choose the key and tempo the request suits. "
+                         + "Unless the words name a key, prefer \(freshKey(brief)) or another key none of the recent songs used.")
+        } else {
+            lines.append("Current key \(key), tempo \(Int(project.bpm.rounded())) BPM; you may change them.")
+        }
         if let scale = project.scale, let kind = ScaleCatalog.kind(scale.kind) {
             let notes = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
             lines.append("Scale: \(roots[project.keyRoot]) \(kind.name) (\(scale.kind)); use only chords made of these notes: \(notes)\(project.instrumentPitches != nil ? " (a handpan: every note must be playable)" : "").")
@@ -313,7 +335,8 @@ public enum ClaudeBacking {
         // song's piano and the classic bass under every style; the musician's words win.
         let words = brief.style + " " + brief.mood
         let lineup = StyleBand.lineup(words: words, plan: plan.instruments, project: result,
-                                      lead: !brief.addsLead ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style)
+                                      lead: !brief.addsLead ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style,
+                                      variation: UInt64(max(0, brief.variation)) &+ UInt64(brief.recent.count))
         // 64: the drums' kit as asked (the plan's, the request's words, the style's or genre's kit);
         // nil leaves it to each beat.
         let kitWish = RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)
@@ -446,6 +469,14 @@ public enum ClaudeBacking {
         // 61: an instrument the library plays with a stand-in says so ("No bansuri in the library — …").
         for note in InstrumentRequest.standInNotes(in: brief.style + " " + brief.mood, project: result) where !repairs.contains(note) {
             repairs.append(note)
+        }
+        // 67 · The backing's new drums played the way human drummers play its style (`LiveGroove`).
+        let oldPatterns = Set(project.patterns.map(\.id))
+        let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
+            ?? RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
+        if let genre, let drummers = LiveGroove.style(words: words, genre: genre) {
+            LiveGroove.perform(&result, style: drummers, seed: StyleHarmony.seed(words) &+ UInt64(max(0, brief.variation)),
+                               only: Set(result.patterns.map(\.id)).subtracting(oldPatterns))
         }
         result.removeUnusedPatterns()
         try result.validate()

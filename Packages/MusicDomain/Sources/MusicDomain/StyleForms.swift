@@ -654,8 +654,13 @@ public enum StyleForms {
     /// form, tempo, key, progression, groove and lead." Nil without recent songs.
     public static func avoidLine(_ recent: [GenerationFingerprint]) -> String? {
         guard !recent.isEmpty else { return nil }
-        let songs = recent.suffix(3).map(\.line).joined(separator: " | ")
-        return "Recent songs for a similar request: " + songs + ". Make this one differ from each in at least two of form, tempo, key, progression, groove and lead."
+        // 67 · Andrey: after a rapcore, a space chillout opened on the same keys sound, key and chords.
+        // The list holds the last songs of any style too, and the key, the progression and the
+        // opening must change, not only the tempo.
+        let songs = recent.suffix(4).map(\.line).joined(separator: " | ")
+        return "Recent songs (for a similar request, and the last ones of any style): " + songs
+            + ". Make this one clearly new: another key and another progression than each of them, another opening (not their first "
+            + "chords on the same sound), and another chord sound where the style allows; also change at least one of form, tempo, groove and lead."
     }
 }
 
@@ -678,6 +683,8 @@ public struct GenerationFingerprint: Codable, Equatable, Hashable, Sendable {
     public var groove: String
     /// The melody track's sound ("trumpet", a synth's name), "" without one.
     public var lead: String
+    /// 67: the chord track's sound ("rhodes", a synth's name); nil in older memories.
+    public var keys: String?
 
     public init(family: String, form: String, tempo: Int, key: String, progression: String, groove: String, lead: String) {
         self.family = family; self.form = form; self.tempo = tempo; self.key = key; self.progression = progression; self.groove = groove; self.lead = lead
@@ -696,6 +703,8 @@ public struct GenerationFingerprint: Codable, Equatable, Hashable, Sendable {
         let lead = melody.map { track in track.studioSound ?? track.synth.flatMap { patch in SynthPatch.presets.first { $0.patch == patch }?.name } ?? "melody" } ?? ""
         self.init(family: family, form: StyleForms.signature(project.sections.map { ($0.name, $0.length / barTicks) }), tempo: Int(project.bpm.rounded()), key: key,
                   progression: Self.degrees(chords, keyRoot: project.keyRoot), groove: groove, lead: lead)
+        let harmony = project.tracks.first { $0.role == .harmony }
+        keys = harmony.map { track in track.studioSound ?? track.instrumentSample?.name ?? track.synth.flatMap { patch in SynthPatch.presets.first { $0.patch == patch }?.name } ?? "keys" }
     }
 
     /// Chords as degrees of the key, one pass of a repeating loop, repeats merged, at most eight
@@ -723,6 +732,7 @@ public struct GenerationFingerprint: Codable, Equatable, Hashable, Sendable {
     /// For a prompt: "form i4 v8 c8 o4, 92 BPM, A minor, chords i-VI-III-VII, groove lofi-dusty, lead rhodes".
     public var line: String {
         "form \(form), \(tempo) BPM, \(key), chords \(progression), groove \(groove)" + (lead.isEmpty ? "" : ", lead \(lead)")
+            + (keys.map { ", chords on \($0)" } ?? "")
     }
 }
 

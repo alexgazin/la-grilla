@@ -59,11 +59,12 @@ public enum LiveGroove {
     }
 
     /// Plays every drum pattern of the project's drum tracks the drummers' way.
-    public static func perform(_ project: inout Project, style: String, seed: UInt64) {
+    /// `only`: the patterns to play (a backing's new ones); nil plays every drum pattern.
+    public static func perform(_ project: inout Project, style: String, seed: UInt64, only: Set<UUID>? = nil) {
         guard let lanes = table[style] else { return }
         let drumPatterns = Set(project.tracks.filter { $0.role == .drums }.flatMap { $0.clips.map(\.patternID) })
         let step = ppq / 4
-        for index in project.patterns.indices where drumPatterns.contains(project.patterns[index].id) {
+        for index in project.patterns.indices where drumPatterns.contains(project.patterns[index].id) && only.map({ $0.contains(project.patterns[index].id) }) != false {
             var pattern = project.patterns[index]
             guard !pattern.drums.isEmpty else { continue }
             let dice = FeelDice(base: seed ^ (UInt64(index) &* 0x9e37_79b9_7f4a_7c15))
