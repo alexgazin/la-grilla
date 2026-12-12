@@ -35,6 +35,10 @@ public enum SongPlanTask: ClaudeTask {
     - chords: the beats of a part add up to bars × 4, or a shorter loop that repeats evenly. The style's own \
     progressions as in HARMONY, one for the verses, another for the choruses, a new one for a bridge. Stay mostly in \
     the key.
+    - Variety (every song is new): unless the musician names or keeps a key, choose one that suits the style and \
+    the instruments, not C major or A minor by habit; open on an idea of the song's own (a riff, a drum pickup, a held \
+    pad, a bass figure, a break), not the style's usual first chords; avoid the most worn four-chord loops unless \
+    the style is built on one.
     - rhythm: a ready beat id from RHYTHMS (one family for the song), or none.
     - players: from PLAYERS; choruses play harder than verses; vocalSpace gentle or strong in sung parts.
     - feel from FEEL; strumHand matters only with the strum texture (answer normal elsewhere).

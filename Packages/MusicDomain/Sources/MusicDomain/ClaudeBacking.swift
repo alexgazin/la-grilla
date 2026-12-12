@@ -97,6 +97,10 @@ public enum ClaudeBacking {
     - Respect the key, tempo, parts and chords the musician keeps: copy kept chords exactly.
     - Harmony as in HARMONY: the style's own progressions, a different one for verse, chorus and bridge. Stay \
     mostly in the key or scale; borrowed chords are fine when they serve the mood.
+    - Variety (every backing is new): unless the musician names or keeps a key, choose one that suits the style and \
+    the instruments, not C major or A minor by habit; open on an idea of the song's own (a riff, a drum pickup, a held \
+    pad, a bass figure, a break), not the style's usual first chords; avoid the most worn four-chord loops unless \
+    the style is built on one.
     - Give the song a shape: intros and outros calm, choruses denser than verses, a bridge contrasts.
     - Choose one rhythm family for the song; parts may switch beats within the style.
     - Prefer textures and basses that suit the style (handpan or ambient: handpan, pad, arpeggio, ostinato; funk: \
