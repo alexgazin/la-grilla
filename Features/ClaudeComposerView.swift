@@ -87,7 +87,10 @@ struct ClaudeComposerView: View {
             guard !started else { return }
             started = true
             locked = BackingBrief.lockingWrittenChords(session.project)
-            keepKeyAndTempo = session.project.patterns.contains { !$0.chords.isEmpty }
+            // 67 · Andrey: every new song kept the first one's key and tempo (the project had chords, so
+            // "Keep key and tempo" started on, and Claude was told to keep C major at 120 BPM). A new song
+            // described in words chooses its own; the toggle still keeps them when the musician wants.
+            keepKeyAndTempo = initialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && session.project.patterns.contains { !$0.chords.isEmpty }
             startFromWords()
             if hasOwnMusic, form == .free { form = .keep }
         }
