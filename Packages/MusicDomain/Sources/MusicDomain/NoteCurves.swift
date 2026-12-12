@@ -75,12 +75,13 @@ public extension Project {
     /// 65: a note at least this long swells.
     static let swellSeconds = 0.9
 
-    /// 65: the swell of a long held note: in at −3 dB, up to +0.5 dB at half its length (at most
-    /// 3 s in), easing to −2 dB at its end (at most 8 s).
+    /// 65: the swell of a long held note: in at −2 dB, up to +1 dB at half its length (at most
+    /// 3 s in), easing to −1 dB at its end (at most 8 s). 67: centred on 0 dB on average (it was
+    /// −3 / +0.5 / −2, about 1 LU quieter than the same notes without realism).
     static func swell(seconds: Double) -> [LGCurvePoint] {
         let length = min(8, seconds), peak = min(3, length / 2)
-        return [LGCurvePoint(seconds: 0, cents: 0, gainDB: -3), LGCurvePoint(seconds: Float(peak), cents: 0, gainDB: 0.5),
-                LGCurvePoint(seconds: Float(length), cents: 0, gainDB: -2)]
+        return [LGCurvePoint(seconds: 0, cents: 0, gainDB: -2), LGCurvePoint(seconds: Float(peak), cents: 0, gainDB: 1),
+                LGCurvePoint(seconds: Float(length), cents: 0, gainDB: -1)]
     }
 
     /// Stages the note curves for the music snapshot `revision` (count 0 clears them, which is

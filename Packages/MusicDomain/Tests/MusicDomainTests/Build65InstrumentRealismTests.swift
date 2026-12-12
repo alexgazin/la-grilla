@@ -204,7 +204,7 @@ struct Build65InstrumentRealismTests {
         let table = flute.kernelNoteCurves(notes)
         #expect(table.curves.count == 1, "only the long note swells")
         let points = table.points[Int(table.curves[0].first)..<Int(table.curves[0].first + table.curves[0].count)]
-        #expect(points.first?.gainDB == -3 && points.contains { $0.gainDB > 0 } && points.allSatisfy { $0.cents == 0 })
+        #expect(points.first?.gainDB == -2 && points.contains { $0.gainDB > 0 } && points.allSatisfy { $0.cents == 0 })
         flute.tracks[index].instrumentRealism = nil
         #expect(flute.kernelNoteCurves(notes).curves.isEmpty, "an older song sends no curves")
         let kernel = try #require(lg_create(48_000))
