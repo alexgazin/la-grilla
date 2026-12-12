@@ -43,6 +43,12 @@ public enum SoundSources {
         SoundSourceCredit(collection: "jrhodes3d", title: "jRhodes3d", author: "Jeff Learman", license: "CC BY 4.0",
                           licenseURL: "https://creativecommons.org/licenses/by/4.0/", link: "https://github.com/sfzinstruments/jlearman.jRhodes3d",
                           line: SourceCredit.jRhodesCredit),
+        // 67: not a recording but the feel of generated drums (`LiveGroove`), read from its MIDI.
+        SoundSourceCredit(collection: "groove-midi", title: "Groove MIDI Dataset", author: "Google LLC (Magenta)", license: "CC BY 4.0",
+                          licenseURL: "https://creativecommons.org/licenses/by/4.0/", link: "https://magenta.tensorflow.org/datasets/groove",
+                          line: "Drum feel: timing and accents learned from the Groove MIDI Dataset by Google LLC (Magenta) — "
+                              + "https://magenta.tensorflow.org/datasets/groove — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). "
+                              + "Summarised into per-style timing and accent tables."),
     ]
 
     /// The CC0 and public-domain collections, thanked by name (no credit is required), keyed by the

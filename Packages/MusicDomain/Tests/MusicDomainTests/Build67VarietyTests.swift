@@ -57,4 +57,17 @@ import Testing
             #expect(bands.count >= 3, "\(prompt): \(bands)")
         }
     }
+
+    @Test func draftDrumsArePlayedLikeADrummer() throws {
+        for prompt in ["грустный лоу-фай хип-хоп", "латиноамериканский фанк, энергично", "рэпкор с тяжёлыми гитарами"] {
+            let project = try Self.draft(prompt, seed: 1)
+            let drumPatterns = Set(project.tracks.filter { $0.role == .drums }.flatMap { $0.clips.map(\.patternID) })
+            let hits = project.patterns.filter { drumPatterns.contains($0.id) }.flatMap(\.drums)
+            #expect(!hits.isEmpty, "\(prompt)")
+            let offGrid = hits.filter { $0.tick % (ppq / 4) != 0 }.count
+            #expect(Double(offGrid) > Double(hits.count) * 0.5, "\(prompt): \(offGrid) of \(hits.count) hits leave the grid")
+            #expect(Set(hits.map(\.velocity)).count >= 8, "\(prompt): accents, not one level")
+        }
+        #expect(LiveGroove.style(words: "deep house", genre: .house) == nil, "Machine styles stay on the grid")
+    }
 }

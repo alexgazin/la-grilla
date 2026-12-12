@@ -33,7 +33,7 @@ struct Build65SoundSourcesTests {
             let parts = entry.source.collection.split(separator: "+").map(String.init)
             #expect(parts.allSatisfy(SoundSources.isThanked), "\(entry.id): \(entry.source.collection) is not thanked")
         }
-        #expect(SoundSources.attributions.map(\.collection) == ["accurate-salamander", "jrhodes3d"])
+        #expect(SoundSources.attributions.map(\.collection) == ["accurate-salamander", "jrhodes3d", "groove-midi"], "67: the drum feel's dataset too")
         #expect(SoundSources.thanksNames.contains("Versilian Studios") && SoundSources.thanksNames.contains("jSteelDrum"))
     }
 

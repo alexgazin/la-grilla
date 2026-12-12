@@ -113,6 +113,10 @@ public struct PreparedTrackDraft: Sendable {
         // 65: the bass and the lead are heard (a stand-in synth where nothing else plays) at the
         // generated-song levels.
         AudibleArrangement.finish(&project)
+        // 67 · The drums played the way human drummers play the style (`LiveGroove`), not on the grid.
+        if let drummers = LiveGroove.style(words: sourcePrompt, genre: genre) {
+            LiveGroove.perform(&project, style: drummers, seed: UInt64(brief.seed) &+ StyleHarmony.seed(sourcePrompt))
+        }
         // 65 · "Guide vocal (sketch voice)": a topline the guide singer sings in front of the band, on the
         // "oo" choir pad until its phrases are rendered (and in exports, which leave the guide singer out).
         if brief.vocal == true { VocalTopline.add(to: &project, seed: UInt64(brief.seed), sound: try? VocalTopline.choirPad().asset) }
