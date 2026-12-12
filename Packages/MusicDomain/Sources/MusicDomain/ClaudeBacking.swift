@@ -81,6 +81,9 @@ public struct BackingPlan: Codable, Equatable, Sendable {
     /// harmonic rhythm, substitutions, techniques). Required in the schema; optional here so plans
     /// written before 66 still read.
     public var styleProfile: StyleProfilePlan? = nil
+    /// 67 · The song's own riff or hook, written note for note (`HookPlan`). Optional so plans
+    /// written before 67 (fixtures, the offline composer) still read.
+    public var hook: HookPlan? = nil
 }
 
 public enum ClaudeBacking {
@@ -101,6 +104,11 @@ public enum ClaudeBacking {
     the instruments, not C major or A minor by habit; open on an idea of the song's own (a riff, a drum pickup, a held \
     pad, a bass figure, a break), not the style's usual first chords; avoid the most worn four-chord loops unless \
     the style is built on one.
+    - hook: write the song's own idea note for note, a bass riff (track bass) or a lead hook (track lead) of 1 or 2 \
+    bars that people would hum: notes of the key that fit the chords of the parts it plays in (or ride over every \
+    chord of a loop), a rhythm of its own with rests and syncopation, 4 to 16 notes, in the style's register (bass \
+    E1–G3, lead G3–C6). parts: where it plays, usually the intro and the choruses (it opens the song). none only \
+    when the musician wants no riff or the style has no lines (a pad drone).
     - Give the song a shape: intros and outros calm, choruses denser than verses, a bridge contrasts.
     - Choose one rhythm family for the song; parts may switch beats within the style.
     - Prefer textures and basses that suit the style (handpan or ambient: handpan, pad, arpeggio, ostinato; funk: \
@@ -146,6 +154,7 @@ public enum ClaudeBacking {
             "explanation": Schema.string("One or two sentences in the musician's language"),
             "instruments": instruments,
             "styleProfile": StyleProfilePlan.schema,
+            "hook": HookPlan.schema,
         ])
     }
 
@@ -469,6 +478,12 @@ public enum ClaudeBacking {
         // 61: an instrument the library plays with a stand-in says so ("No bansuri in the library — …").
         for note in InstrumentRequest.standInNotes(in: brief.style + " " + brief.mood, project: result) where !repairs.contains(note) {
             repairs.append(note)
+        }
+        // 67 · The song's own riff, as Claude wrote it, in the parts it names (form free only: a kept
+        // song keeps its lines).
+        if brief.form != .keep, let hook = plan.hook {
+            let written = Set(targets.filter { result.sections.indices.contains($0) }.map { result.sections[$0].id }).subtracting(brief.lockedSections)
+            HookPlan.apply(hook, to: &result, sections: written, repairs: &repairs)
         }
         // 67 · The backing's new drums played the way human drummers play its style (`LiveGroove`).
         let oldPatterns = Set(project.patterns.map(\.id))

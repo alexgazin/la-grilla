@@ -70,4 +70,23 @@ import Testing
         }
         #expect(LiveGroove.style(words: "deep house", genre: .house) == nil, "Machine styles stay on the grid")
     }
+
+    @Test func claudesRiffPlaysInTheIntroAndChorusesItNames() throws {
+        let project = Project.demo()
+        let brief = BackingBrief(style: "funk", form: .free)
+        var plan = RulesBackingComposer.plan(brief, project: project)
+        let first = plan.sections[0].name
+        plan.hook = HookPlan(track: "bass", bars: 2, notes: "E2:0:0.5 E2:0.75:0.25 G2:1.5:0.5 A2:2:1 B2:3.5:0.5 D3:4:0.5 E3:5:1 D3:6.5:0.5", parts: [first])
+        let result = try ClaudeBacking.candidate(plan, brief: brief, project: project).project
+        let bass = try #require(result.tracks.first { $0.role == .bass })
+        let section = try #require(result.sections.first { $0.name == first })
+        let clip = try #require(bass.clips.first { $0.start == section.start })
+        let notes = try #require(result.patterns.first { $0.id == clip.patternID }?.notes)
+        #expect(notes.count >= 8 && notes.first?.pitch == 40 && notes.first?.tick == 0, "\(notes.prefix(3).map(\.pitch))")
+        #expect(notes.contains { $0.tick == 2 * barTicks && $0.pitch == 40 }, "It repeats every two bars")
+        // Nonsense notes play the composer's own bass, and say nothing breaks.
+        plan.hook?.notes = "zz:1:1"
+        #expect(throws: Never.self) { try ClaudeBacking.candidate(plan, brief: brief, project: project) }
+        #expect(HookPlan.pitch("C#3") == 49 && HookPlan.pitch("Bb1") == 34 && HookPlan.pitch("H2") == nil)
+    }
 }
