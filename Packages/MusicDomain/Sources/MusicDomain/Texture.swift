@@ -118,6 +118,7 @@ public extension TextureSpec {
         case "rock-ballad": TextureSpec(space: .hall, send: 0.24, width: 0.75, voicing: .spread, bed: .strings, arc: .strong)
         case "cinematic": TextureSpec(space: .hall, send: 0.32, width: 0.85, voicing: .spread, bed: .strings, arc: .strong)
         case "classical": TextureSpec(space: .hall, send: 0.30, width: 0.7, voicing: .spread, chorusDoubling: false)
+        case "chillout": TextureSpec(space: .hall, send: 0.30, width: 0.8, voicing: .spread, bed: .pad)
         case "ambient": TextureSpec(space: .hall, send: 0.34, width: 0.85, voicing: .cluster, bed: .pad, chorusDoubling: false)
         case "tango": TextureSpec(space: .room, send: 0.20, width: 0.6, voicing: .spread, arc: .strong)
         case "celtic": TextureSpec(space: .hall, send: 0.22, width: 0.6, voicing: .spread)

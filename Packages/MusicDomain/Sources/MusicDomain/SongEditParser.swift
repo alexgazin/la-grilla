@@ -1101,7 +1101,7 @@ enum InstrumentWords {
         (["электропиан", "rhodes", "родес"], "rhodes"), (["рояль", "рояле", "роялем", "роялю", "рояля"], "grand-steinway"),
         (["пианино", "фортепиан", "piano"], "piano-v2"), (["клавесин", "harpsichord"], "harpsichord"),
         (["орган", "organ"], "organ-drawbar"), (["аккордеон", "accordion", "баян"], "accordion"), (["гармошк", "harmonica"], "harmonica"),
-        (["электрогитар"], "electric-clean"), (["нейлон", "nylon"], "nylon-guitar-v2"), (["гитар", "guitar"], "steel-guitar"),
+        (["дисторш", "овердрайв", "distortion", "overdrive"], "electric-overdrive"), (["электрогитар"], "electric-clean"), (["нейлон", "nylon"], "nylon-guitar-v2"), (["гитар", "guitar"], "steel-guitar"),
         (["банджо", "banjo"], "banjo"), (["укулеле", "ukulele"], "ukulele"), (["арф", "harp"], "concert-harp"),
         (["маримб", "marimba"], "concert-marimba"), (["вибрафон", "vibraphone", "vibes"], "vibes"), (["ксилофон", "xylophone"], "xylophone"),
         (["глокеншпил", "glockenspiel", "колокольчик", "челест", "celesta"], "glockenspiel"), (["колокол", "bells"], "tubular-bells"),
@@ -1112,6 +1112,9 @@ enum InstrumentWords {
 
     /// Two-word names; an empty second stem means the first word alone.
     static let phrases: [(String, String, String)] = [
+        ("heavy", "guitar", "electric-overdrive"), ("distorted", "guitar", "electric-overdrive"), ("rock", "guitar", "electric-overdrive"),
+        ("тяжёл", "гитар", "electric-overdrive"), ("тяжел", "гитар", "electric-overdrive"), ("перегруженн", "гитар", "electric-overdrive"),
+        ("рок", "гитар", "electric-overdrive"),
         ("electric", "piano", "rhodes"), ("электро", "пиан", "rhodes"), ("electric", "guitar", "electric-clean"), ("church", "organ", "organ-church"), ("upright", "piano", "upright-piano"),
         ("церковн", "орган", "organ-church"), ("double", "bass", "upright-pizz"), ("upright", "bass", "upright-pizz"), ("bass", "guitar", "bass-finger"),
         ("бас-гитар", "", "bass-finger"), ("french", "horn", "french-horn"), ("grand", "piano", "grand-steinway"), ("acoustic", "guitar", "steel-guitar"),

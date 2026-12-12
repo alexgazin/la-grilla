@@ -89,12 +89,26 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         drums == false && !styled ? RulesBackingComposer.genre(for: prompt) : nil
     }
 
+    /// 67 · A key for a draft whose words name none: every root, keys guitars and voices like first.
+    static func variedRoot(_ pick: UInt64, minor: Bool) -> Int {
+        let roots = minor ? [9, 4, 2, 7, 0, 11, 5, 6, 1, 3, 10, 8] : [0, 7, 2, 5, 9, 4, 10, 3, 11, 8, 6, 1]
+        return roots[Int((pick >> 7) % UInt64(roots.count))]
+    }
+
+    /// 67 · The style's tempo, moved up to about ±8% by the variation (inside the style's range).
+    static func variedTempo(_ tempo: Int, pick: UInt64, range: ClosedRange<Int>?) -> Int {
+        let steps = [-8, -5, -3, 0, 2, 4, 6, 8]
+        let moved = tempo + tempo * steps[Int((pick >> 17) % UInt64(steps.count))] / 100
+        let bounded = range.map { min($0.upperBound, max($0.lowerBound, moved)) } ?? moved
+        return min(240, max(40, bounded))
+    }
+
     /// The builder's groove a description names ("lo-fi": hip-hop), or nil.
     static func groove(in text: String) -> SketchStyle? {
         let lower = text.lowercased()
         return grooves.first { $0.words.contains(where: lower.contains) }?.style
     }
-    static let grooves: [(style: SketchStyle, words: [String])] = [(.hipHop,["chillhop","chill-hop","чиллхоп","чилл-хоп","hip-hop","hip hop","хип-хоп","хип хоп","хипхоп","lo-fi","lofi","лофай","лоу-фай","boom bap","boom-bap","бум-бэп","west coast","west-coast","g-funk","вест-кост","джи-фанк"]),(.jazz,["jazz","джаз","swing","свинг"]),(.house,["house","хаус","four on the floor","прямая бочка"])]
+    static let grooves: [(style: SketchStyle, words: [String])] = [(.hipHop,["chillhop","chill-hop","чиллхоп","чилл-хоп","hip-hop","hip hop","хип-хоп","хип хоп","хипхоп","lo-fi","lofi","лофай","лоу-фай","boom bap","boom-bap","бум-бэп","west coast","west-coast","g-funk","вест-кост","джи-фанк","рэпкор","рэп-кор","rapcore","rap-core","рэп-рок","rap rock","rap-rock","ню-метал","nu metal","nu-metal"]),(.jazz,["jazz","джаз","swing","свинг"]),(.house,["house","хаус","four on the floor","прямая бочка"])]
 
     public mutating func usePreset(_ style: SketchStyle) {
         self.style = style
@@ -205,15 +219,18 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     }
 
     /// Only route requests for new music here. Project edits keep their normal review and Undo.
-    public static func offlineCreationRequest(_ prompt: String) throws -> Self? {
+    /// `seed`: the variation a new idea starts on (67: the app draws one, so typing the same idea twice
+    /// does not open on the same key and tempo).
+    public static func offlineCreationRequest(_ prompt: String, seed: UInt32 = 1) throws -> Self? {
+        var base = Self(); base.seed = seed
         let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if SongFormBrief.recognizes(prompt) { return try Self().suggesting(prompt) }
+        if SongFormBrief.recognizes(prompt) { return try base.suggesting(prompt) }
         guard text.count <= 2000,
               text.range(of: #"^(?:create|make|generate|compose|создай|сделай|сгенерируй|сочини)\s+"#, options: .regularExpression) != nil,
               text.range(of: #"^\S+\s+(?:(?:a|an|the|new|новый|новую)\s+)*(?:song form|section|chorus|verse|bridge|intro|track named|форму|секци[яию]|припев|куплет|бридж|вступление)\b"#, options: .regularExpression) == nil,
               text.range(of: #"\b(?:beat|groove|song|track|instrumental|hip[ -]?hop|jazz|house|boom[ -]bap|бит|грув|трек|инструментал|хип[ -]?хоп|джаз|хаус|бум[ -]бэп)\b"#, options: .regularExpression) != nil
         else { return nil }
-        do { return try Self().suggesting(prompt) }
+        do { return try base.suggesting(prompt) }
         catch TrackBriefError.unknownIdea { return nil }
     }
 
@@ -236,18 +253,26 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         // ("modern British jazz") plays its groove (London jazz: the jazz style, straight drums).
         result.styleProfile = MusicStyleProfile.resolve(words: prompt)
         if !styled, let groove = result.styleProfile?.sketchStyle { result.usePreset(groove); matched = true; styled = true }
+        // 67: "a light beat" with no groove word plays the hip-hop groove (downtempo), not "try describing a rhythm".
+        if !styled, text.range(of: #"(?:^|[^а-яё])бит(?:а|ом|ы|ов|ик)?(?:$|[^а-яё])|\bbeats?\b"#, options: .regularExpression) != nil,
+           text.range(of: #"без\s+бит|no\s+beat"#, options: .regularExpression) == nil {
+            result.usePreset(.hipHop); matched = true; styled = true
+        }
         var keyed = false
         // 65: quiet, ambient and meditative words are calm («тихий эмбиент»), not the 120 BPM default.
         let moods: [(words:[String],tempo:Int,minor:Bool)] = [
             (["ночн","night","тёмн","темн","dark","мрачн"],96,true),
-            (["спокойн","мягк","chill","calm","relaxed","dreamy","мечтат","тихий","тихая","тихое","тихую","quiet","ambient","эмбиент","медитат","meditat"],82,true),
+            (["спокойн","мягк","chill","calm","relaxed","dreamy","мечтат","тихий","тихая","тихое","тихую","quiet","ambient","эмбиент","медитат","meditat","чилл","чилаут","космич","space","downtempo","даунтемп","lounge","лаунж"],82,true),
             (["бодр","энергич","энергичн","energetic","upbeat","bright","светл"],128,false)]
+        var moody = false
         if let mood = moods.first(where: { $0.words.contains(where:text.contains) }) {
+            moody = true
             result.minor = mood.minor; result.tempo = mood.tempo; result.chordText = ""; matched = true
         }
+        var tempoGiven = false
         if let token = group(#"(\d+)\s*(?:bpm|бпм|ударов|уд/мин)"#,in:text) ?? group(#"(?:темп|tempo|bpm|бпм)\s*[:=]?\s*(\d+)"#,in:text) {
             guard let value=Int(token),(40...240).contains(value) else { throw TrackBriefError.invalidTempo }
-            result.tempo=value; matched=true
+            result.tempo=value; matched=true; tempoGiven = true
         } else if let range = result.styleProfile?.tempoRange, !range.contains(result.tempo) {
             // 66: the style's tempo range (London jazz 84–118 BPM).
             result.tempo = min(range.upperBound, max(range.lowerBound, result.tempo)); matched = true
@@ -266,6 +291,17 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         }
         if let mode=group(#"\b(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную)?\b"#,in:text) {
             result.minor=["minor","минор"].contains(mode);result.chordText="";matched=true; keyed = true
+        }
+        // 67 · Andrey on build 65: every rapcore, chillout or lo-fi draft opened in the same key at the same
+        // tempo (the style's preset: C, Cm, Dm), so the old intro was recognisable by the third second.
+        // With no key, tempo or chords in the words, they follow the description and the variation number;
+        // the chords below are all written in the new key.
+        let writesChords = group(#"(?:аккорды|chords)\s*[:=]\s*([^;\n.!?]+)"#, in: prompt) != nil
+        // Only for a new idea (a style or a mood): "add a sax" keeps the key the musician picked.
+        if styled || moody, !writesChords, styled || result.chordText.isEmpty {
+            let pick = StyleHarmony.seed(prompt) &+ UInt64(result.seed) &* 0x9E37_79B9
+            if !keyed { result.root = Self.variedRoot(pick, minor: result.minor) }
+            if !tempoGiven { result.tempo = Self.variedTempo(result.tempo, pick: pick, range: result.styleProfile?.tempoRange) }
         }
         var harmonyStyle: SketchStyle? = styled && !result.chordText.isEmpty ? result.style : nil
         if result.style == .hipHop && ["jazz","jazzy","джаз"].contains(where: text.contains) {

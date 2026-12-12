@@ -429,7 +429,7 @@ struct AssistantView:View {
         if case .claudeEdit(let bars)=route,claude.editOnThisIPhone(input,project:snapshot,bars:bars)==nil{return}
         if SongEditParser.intent(input,project:snapshot) == .edit{reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot);return}
         if case .claudeMix=route,MixWordsTask.offlinePlan(.init(text:input,project:snapshot,language:ClaudeRunner.language)) != nil{claude.mix(input,project:snapshot);return}
-        if case .composer=route,let brief=try? TrackBrief.offlineCreationRequest(input){session.openTrackBuilder(idea:input,suggestion:brief);return}
+        if case .composer=route,let brief=try? TrackBrief.offlineCreationRequest(input,seed:.random(in:1...9_999)){session.openTrackBuilder(idea:input,suggestion:brief);return}
         proposeLocally(nil,snapshot:snapshot,scope:scope)
     }
     private func transpose(_ semitones:Int,snapshot:Project){
@@ -440,7 +440,8 @@ struct AssistantView:View {
         }catch{self.error=error.localizedDescription}
     }
     private func openOfflineBuilder(){
-        do{session.openTrackBuilder(idea:input,suggestion:try TrackBrief().suggesting(input))}
+        do{var fresh=TrackBrief(); fresh.seed = .random(in:1...9_999)
+            session.openTrackBuilder(idea:input,suggestion:try fresh.suggesting(input))}
         catch{self.error=error.localizedDescription}
     }
     private func askClaudeToEdit(_ bars:ClosedRange<Int>,snapshot:Project,scope:UUID){

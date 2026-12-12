@@ -85,7 +85,7 @@ public enum StyleBand {
          Band("blues", chords: [i("electric-clean"), i("organ-drawbar")], bass: [i("bass-finger"), i("upright-pizz")], lead: [i("harmonica")], kit: "kit-studio", genre: .rock)),
         (["gospel", "госпел*"],
          Band("gospel", chords: [i("organ-drawbar")], bass: [i("bass-flatwound"), i("bass-finger")], lead: [i("grand-steinway")], kit: "kit-studio", genre: .rnb)),
-        (["punk*", "панк*", "metal", "heavy metal", "metalcore", "метал", "металл", "grunge", "гранж*", "hard rock", "хард рок"],
+        (["rapcore", "рэпкор*", "rap rock", "рэп рок", "nu metal", "ню метал*", "punk*", "панк*", "metal", "heavy metal", "metalcore", "метал", "металл", "grunge", "гранж*", "hard rock", "хард рок"],
          Band("punk", chords: [i("electric-overdrive")], bass: [i("bass-vintage"), i("bass-finger")], kit: "kit-rock", genre: .rock)),
         (["indie", "инди"],
          Band("indie", chords: [i("electric-clean")], bass: [i("bass-finger")], lead: [i("glockenspiel")], kit: "kit-studio", genre: .pop)),
@@ -93,6 +93,9 @@ public enum StyleBand {
          Band("ballad", chords: [i("grand-steinway"), i("piano-v2")], bass: [i("bass-finger"), i("upright-pizz")], lead: [i("strings-ensemble"), i("violins")], kit: "kit-brushes")),
         (["ambient", "эмбиент*", "амбиент*", "meditat*", "медитац*", "new age", "drone"],
          Band("ambient", chords: [i("strings-ensemble"), pad], bass: [i("upright-pizz"), i("upright-arco")], lead: [i("hand-chimes"), i("vibes")])),
+        // 67: Andrey's "space chillout with a light beat": a soft electric band, not the lo-fi trio.
+        (["chillout", "chill out", "чиллаут*", "чилаут*", "downtempo", "даунтемп*", "lounge", "лаунж*", "космическ*", "space"],
+         Band("chillout", chords: [i("rhodes"), pad], bass: [i("bass-finger"), synthBass], lead: [i("vibes"), softLead], genre: .lofi)),
         (["cinematic", "кинематограф*", "film score", "soundtrack*", "саундтрек*", "epic", "эпическ*", "orchestral", "оркестров*", "trailer"],
          Band("cinematic", chords: [i("strings-ensemble")], bass: [i("cellos"), i("contrabass")], lead: [i("french-horn"), i("trumpet")], kit: "kit-orchestral", genre: .rock, yields: true)),
         (["classical", "классическ* музык*", "chamber", "камерн*", "baroque", "барокко", "string quartet", "квартет*"],
