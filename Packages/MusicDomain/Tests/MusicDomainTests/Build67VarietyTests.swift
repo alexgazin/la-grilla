@@ -46,4 +46,15 @@ import Testing
         let edited = try picked.suggesting("add a saxophone")
         #expect(edited.root == 5 && edited.chordText == "F Bb C F", "An instrument wish keeps the musician's key")
     }
+
+    @Test func newVariationsChangeTheBand() throws {
+        for prompt in ["грустный лоу-фай хип-хоп", "латиноамериканский фанк, энергично", "лондонский джаз, духовые, ханг"] {
+            var bands = Set<String>()
+            for seed: UInt32 in 1...6 {
+                let project = try Self.draft(prompt, seed: seed)
+                bands.insert(project.tracks.map { $0.studioSound ?? $0.instrumentSample?.name ?? ($0.synth != nil ? "synth" : "-") }.joined(separator: ","))
+            }
+            #expect(bands.count >= 3, "\(prompt): \(bands)")
+        }
+    }
 }

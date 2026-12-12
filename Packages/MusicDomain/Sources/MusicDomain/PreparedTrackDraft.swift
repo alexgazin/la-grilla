@@ -85,7 +85,8 @@ public struct PreparedTrackDraft: Sendable {
         // 65: the style the description names plays its band on the tracks it leaves alone (lo-fi:
         // Rhodes keys and an upright bass), and its lead on the lead the builder wrote; the drums
         // stay with the recorded kit below.
-        let lineup = StyleBand.lineup(words: sourcePrompt, plan: wanted, project: project, lead: .existingTrack, profile: brief.styleProfile)
+        let lineup = StyleBand.lineup(words: sourcePrompt, plan: wanted, project: project, lead: .existingTrack, profile: brief.styleProfile,
+                                        variation: UInt64(brief.seed &- 1) &+ (brief.seed > 1 ? StyleHarmony.seed(sourcePrompt) : 0))
         var band = lineup.instruments
         band.drums = wanted?.drums
         var notes: [String] = []
