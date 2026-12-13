@@ -7,7 +7,7 @@
   "scripts": {
     "deploy": "wrangler deploy",
     "dev": "wrangler dev",
-    "test": "node --test test/policy.test.js test/node.test.js",
+    "test": "node --test test/policy.test.js test/node.test.js test/fal.test.js",
     "start": "node src/node.js"
   },
   "dependencies": {

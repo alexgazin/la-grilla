@@ -115,6 +115,8 @@ import Observation
     enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks, wholeSong, loops
         // 61 · Stems, karaoke and chords from a stem (groups T, P), the room nearby and its panel (group J).
         case stems, stemMix, karaoke, stemNotes, room, roomPanel
+        // 70 · The studio version (ACE-Step 1.5 through the La Grilla server).
+        case studioTake
         var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
@@ -1967,6 +1969,26 @@ import Observation
             audio.insertTake(record.id,samples:samples,rate:48000)
             sync();await save()
             showToast("Bounced to an audio track")
+            return saveError==nil
+        } catch { message=error.localizedDescription;return false }
+    }
+
+    /// 70 · "Keep" on a studio version: the file becomes the song's "Studio version" track (replacing an
+    /// earlier one) and the other tracks are muted, as one undoable edit.
+    @discardableResult func keepStudioTake(_ file:TakeFileInfo,projectID:UUID) async -> Bool {
+        guard project.id==projectID,!recording,!armed else { message=AssistantError.stale.localizedDescription; return false }
+        let root=store.root,bpm=project.bpm
+        do {
+            let record=try await Task.detached(priority:.userInitiated){try TakeStore.record(file,origin:.studio,latency:0,bpm:bpm)}.value
+            let url=try await Task.detached(priority:.userInitiated){try TakeStore.stage(file,as:record,root:root,projectID:projectID)}.value
+            guard project.id==projectID else { TakeStore.removeStaged(record,root:root,projectID:projectID); return false }
+            var candidate=project
+            try StudioTake.place(record,name:StudioCopy.text(StudioTake.trackName),in:&candidate)
+            try candidate.validate()
+            try withHistoryTransaction{h,p in try h.apply(&p){$0=candidate}}
+            audio.insertTakeFile(record.id,url:url)
+            sync();await save()
+            showToast(StudioCopy.text("Studio version kept"))
             return saveError==nil
         } catch { message=error.localizedDescription;return false }
     }

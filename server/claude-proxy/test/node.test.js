@@ -25,7 +25,7 @@ test("the Node server answers health, refuses unknown codes and wrong paths", as
   try {
     const health = await fetch("http://127.0.0.1:18087/health");
     assert.equal(health.status, 200);
-    assert.deepEqual(await health.json(), { ok: true, key: false });
+    assert.deepEqual(await health.json(), { ok: true, key: false, studio: false });
     const unknown = await fetch("http://127.0.0.1:18087/v1/messages", { method: "POST", headers: { "x-lagrilla-code": "bad" }, body: "{}" });
     assert.equal(unknown.status, 401);
     const noKey = await fetch("http://127.0.0.1:18087/v1/messages", { method: "POST", headers: { "x-lagrilla-code": "good-code" }, body: "{}" });

@@ -3,11 +3,12 @@
 // API key and calls Claude. The key never leaves the server.
 import Anthropic from "@anthropic-ai/sdk";
 import { checkRequest, countUsage, limits } from "./policy.js";
+import { handleFal, falLimits } from "./fal.js";
 
 const CORS = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "content-type, x-lagrilla-code",
-  "access-control-allow-methods": "POST, OPTIONS",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
 };
 
 function reply(status, body) {
@@ -40,7 +41,7 @@ code{background:#1B1D22;padding:4px 8px;border-radius:6px;color:#F3F5F0}</style>
 <h1>Тестовый доступ к Claude</h1>
 ${safe ? `<p>Нажмите кнопку на iPhone с установленной La Grilla — Claude включится без своего ключа.</p><a class="b" href="${open}">Открыть в La Grilla</a>
 <p>Если кнопка не сработала: Настройки › Claude › «Сервер La Grilla», код доступа <code>${safe}</code>.</p>` : `<p>В ссылке нет кода доступа. Попросите новую ссылку.</p>`}
-<p>Запросы идут через сервер La Grilla и не сохраняются. Звук и голос никогда не отправляются.</p></main></body></html>`;
+<p>Запросы идут через сервер La Grilla и не сохраняются. Звук уходит только по кнопке «Студийная версия» и только после вашего согласия; голос не отправляется.</p></main></body></html>`;
   return new Response(html, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
 }
 
@@ -48,8 +49,23 @@ export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") return reply(200, { ok: true, key: Boolean(env.ANTHROPIC_API_KEY) });
+    if (request.method === "GET" && url.pathname === "/health") return reply(200, { ok: true, key: Boolean(env.ANTHROPIC_API_KEY), studio: Boolean(env.FAL_KEY) });
     if (request.method === "GET" && url.pathname === "/join") return joinPage(url.searchParams.get("code") || "");
+    if (url.pathname.startsWith("/fal/")) {
+      const codes = parseCodes(env.ACCESS_CODES);
+      const code = request.headers.get("x-lagrilla-code") || "";
+      if (!codes.size || !codes.has(code)) return fail(401, "authentication_error", "Unknown access code");
+      const day = new Date().toISOString().slice(0, 10);
+      const studio = falLimits(env);
+      const count = async () => {
+        const total = await countUsage(env.USAGE, "_studio", day, { dailyLimit: studio.globalLimit, imageLimit: Infinity });
+        if (!total.allowed) return fail(429, "rate_limit_error", "Today's studio budget is used up");
+        const quota = await countUsage(env.USAGE, `${code}:studio`, day, { dailyLimit: studio.dailyLimit, imageLimit: Infinity });
+        if (!quota.allowed) return fail(429, "rate_limit_error", `Daily limit of ${quota.limit} studio takes reached`);
+        return null;
+      };
+      return handleFal({ request, url, env, count, reply, fail });
+    }
     if (request.method !== "POST" || url.pathname !== "/v1/messages") return fail(404, "not_found_error", "POST /v1/messages");
 
     // ACCESS_CODES: "code" or "code:dailyLimit", comma-separated. A per-code limit overrides DAILY_LIMIT.

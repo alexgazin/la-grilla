@@ -229,6 +229,7 @@ struct StudioView: View {
         case .stemNotes: StemNotesView(session:session)
         case .room: RoomView(session:session)
         case .roomPanel: RoomPanel(session:session)
+        case .studioTake: StudioTakeView(session:session)
         }
     }
     /// Grid, Jam and Mixer replace each other with a short cross-fade and settle (no blur:
@@ -258,6 +259,8 @@ struct StudioView: View {
         Button("Song as WAV",systemImage:"waveform"){session.finishTake();session.quickExport(.wav)}
         Button("This part as WAV",systemImage:"rectangle.split.3x1"){session.finishTake();session.quickExport(.wav,range:session.section.start..<session.section.start+session.section.length)}
         Button("For Ableton and other DAWs",systemImage:"square.stack.3d.up"){session.finishTake();session.quickExport(.dawproject)}
+        // 70 · The neural network's studio version of the song.
+        Button(StudioCopy.text("Studio version (AI)"),systemImage:"sparkles"){session.presentEditor(.studioTake)}
         Button("More…",systemImage:"ellipsis"){session.finishTake();session.exportTake=nil;session.sheet = .export}
     }
     /// Landscape: the transport and tabs in a column of glass groups on the right.
