@@ -365,6 +365,17 @@ struct ClaudeComposerView: View {
         session.edit { $0 = candidate }
         guard session.message == nil else { return }
         if let first = session.project.sections.first { session.select(first) }
+        // 67: the new song comes out at streaming loudness (`AutoMaster`), measured in the background;
+        // any edit before it finishes keeps the song as it is. Undo takes the master back.
+        if AutoMaster.wants(session.project) {
+            let song = session.project, samples = session.audio.samples, takes = session.audio.takeSource
+            Task { @MainActor [session] in
+                guard let mastering = try? await AutoMaster.mastering(for: song, samples: samples, takes: takes) else { return }
+                var probe = session.project
+                guard AutoMaster.apply(mastering, measured: song, to: &probe) else { return }
+                session.edit { _ = AutoMaster.apply(mastering, measured: song, to: &$0) }
+            }
+        }
         // 66: one Undo, and what changed (bars, chords, parts) when it was worked out.
         if let summary, !summary.isEmpty { session.showChangeSummary(summary.applied) }
         else { session.showToast(NSLocalizedString("Backing applied: one Undo brings the song back", comment: "AI composer")) }
