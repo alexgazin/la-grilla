@@ -84,6 +84,10 @@ public struct BackingPlan: Codable, Equatable, Sendable {
     /// 67 · The song's own riff or hook, written note for note (`HookPlan`). Optional so plans
     /// written before 67 (fixtures, the offline composer) still read.
     public var hook: HookPlan? = nil
+    /// 67 · The parts' own melody and bass lines (`HookPlan`, up to 4 bars) and drum fills
+    /// (`FillPlan`), written note for note. Optional for older plans.
+    public var lines: [HookPlan]? = nil
+    public var fills: [FillPlan]? = nil
 }
 
 public enum ClaudeBacking {
@@ -109,6 +113,15 @@ public enum ClaudeBacking {
     chord of a loop), a rhythm of its own with rests and syncopation, 4 to 16 notes, in the style's register (bass \
     E1–G3, lead G3–C6). parts: where it plays, usually the intro and the choruses (it opens the song). none only \
     when the musician wants no riff or the style has no lines (a pad drone).
+    - lines: the song's other written lines, note for note like the hook, 1 to 4 bars each, at most 6: a melody \
+    for the verse and another for the chorus (track lead) and a bass line of the style for the verse and the chorus \
+    (track bass) where a backing style would only hold roots. Each fits the chords of the parts it names; the chorus \
+    line differs from the verse line in rhythm and range. A line given for a part replaces the hook there. [] when \
+    the musician keeps the song's lines or the style plays no lines.
+    - fills: drum fills the drummer of this style would play into the next part, at most 4, mostly at the end of the \
+    part before a chorus or a bridge: lanes of 8 steps (half a bar) or 16 steps (a bar) of 16ths, e.g. \
+    "snare:....x.x.XxXx2222" with "tomHigh:", "tomMid:", "tomLow:", "kick:", "crash:" lanes; varied from song to \
+    song (toms, snare rolls, a kick-snare unison, a stop with a pickup). [] for parts without drums.
     - Give the song a shape: intros and outros calm, choruses denser than verses, a bridge contrasts.
     - Choose one rhythm family for the song; parts may switch beats within the style.
     - Prefer textures and basses that suit the style (handpan or ambient: handpan, pad, arpeggio, ostinato; funk: \
@@ -155,6 +168,8 @@ public enum ClaudeBacking {
             "instruments": instruments,
             "styleProfile": StyleProfilePlan.schema,
             "hook": HookPlan.schema,
+            "lines": Schema.array(HookPlan.lineSchema, description: "The parts' own melody and bass lines (0 to 6)"),
+            "fills": Schema.array(FillPlan.schema, description: "Drum fills at the ends of parts (0 to 4)"),
         ])
     }
 
@@ -483,9 +498,17 @@ public enum ClaudeBacking {
         }
         // 67 · The song's own riff, as Claude wrote it, in the parts it names (form free only: a kept
         // song keeps its lines).
+        let written = Set(targets.filter { result.sections.indices.contains($0) }.map { result.sections[$0].id }).subtracting(brief.lockedSections)
         if brief.form != .keep, let hook = plan.hook {
-            let written = Set(targets.filter { result.sections.indices.contains($0) }.map { result.sections[$0].id }).subtracting(brief.lockedSections)
             HookPlan.apply(hook, to: &result, sections: written, repairs: &repairs)
+        }
+        // 67 · The parts' own lines and fills, as Claude wrote them (a line for a part replaces the
+        // hook there; the fills end the new beats before LiveGroove plays them).
+        if brief.form != .keep {
+            for line in (plan.lines ?? []).prefix(6) { HookPlan.apply(line, to: &result, sections: written, repairs: &repairs) }
+        }
+        if !noDrums {
+            for fill in (plan.fills ?? []).prefix(4) { FillPlan.apply(fill, to: &result, sections: written) }
         }
         // 67 · The backing's new drums played the way human drummers play its style (`LiveGroove`).
         let oldPatterns = Set(project.patterns.map(\.id))

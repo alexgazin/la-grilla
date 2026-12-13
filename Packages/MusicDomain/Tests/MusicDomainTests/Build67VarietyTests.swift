@@ -106,4 +106,27 @@ import Testing
         let beat = try #require(BeatPreset.preset(style.aligned(part, index: 0, bpm: 84, chordsInstrument: nil).part.rhythm))
         #expect(beat.genre == original.genre, "Got \(beat.id)")
     }
+
+    /// Point 3 of the plan for Andrey: Claude writes the parts' own lines (up to 4 bars) and the
+    /// drummer's fills, so two songs of one style no longer share the library's bass and turns.
+    @Test func claudesLinesAndFillsPlayWhereItWroteThem() throws {
+        let project = Project.demo()
+        let brief = BackingBrief(style: "funk", form: .free)
+        var plan = RulesBackingComposer.plan(brief, project: project)
+        let drummed = try #require(plan.sections.dropLast().first { $0.rhythm != "none" && $0.bars >= 8 })
+        plan.lines = [HookPlan(track: "bass", bars: 4, notes: "A1:0:0.5 C2:1:0.5 D2:2:1 E2:4:0.5 G2:5.5:0.5 A2:8:1 G2:12:2", parts: [drummed.name])]
+        plan.fills = [FillPlan(part: drummed.name, lanes: ["snare:x.x.xxXX", "tomHigh:....x...", "tomLow:......Xx"])]
+        let result = try ClaudeBacking.candidate(plan, brief: brief, project: project).project
+        let section = try #require(result.sections.first { $0.name == drummed.name })
+        let bass = try #require(result.tracks.first { $0.role == .bass })
+        let line = try #require(bass.clips.first { $0.start == section.start }.flatMap { clip in result.patterns.first { $0.id == clip.patternID }?.notes })
+        #expect(line.first?.pitch == 33 && line.contains { $0.tick == 4 * barTicks && $0.pitch == 33 }, "The 4-bar line repeats: \(line.prefix(4).map(\.pitch))")
+        let drums = try #require(result.tracks.first { $0.role == .drums })
+        let hits = try #require(drums.clips.first { $0.start == section.start }.flatMap { clip in result.patterns.first { $0.id == clip.patternID }?.drums })
+        let window = section.length - barTicks / 2
+        #expect(hits.contains { $0.pad == 8 && $0.tick >= window - 60 } && hits.contains { $0.pad == 6 && $0.tick >= window - 60 }, "The toms end the part")
+        #expect(result.sections.first { $0.name == drummed.name }?.transition?.fill == nil, "The ready-made fill gives way to Claude's")
+        #expect(FillPlan(part: "x", lanes: ["snare:..x"]).hits() == nil && FillPlan(part: "x", lanes: ["bongo:xxxxxxxx"]).hits() == nil)
+    }
 }
+

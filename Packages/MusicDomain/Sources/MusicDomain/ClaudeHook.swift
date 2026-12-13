@@ -21,6 +21,14 @@ public struct HookPlan: Codable, Equatable, Sendable {
         self.track = track; self.bars = bars; self.notes = notes; self.parts = parts
     }
 
+    /// 67 · The parts' own lines (`BackingPlan.lines`): up to 4 bars each.
+    static let lineSchema = Schema.object([
+        "track": Schema.oneOf(["bass", "lead"]),
+        "bars": Schema.int("1 to 4"),
+        "notes": Schema.string("Space-separated note:startBeat:lengthBeats over the line's bars, e.g. \"E4:0:1 G4:1.5:0.5 A4:2:1.5\""),
+        "parts": Schema.array(Schema.string("A part name from sections")),
+    ], description: "A melody or bass line written note for note for the parts it names")
+
     static let schema = Schema.object([
         "track": Schema.oneOf(["bass", "lead", "none"]),
         "bars": Schema.int(),
@@ -43,11 +51,11 @@ public struct HookPlan: Codable, Equatable, Sendable {
 
     /// The hook's notes in ticks from its start, inside its bars; nil when fewer than two notes read.
     func events() -> [NoteEvent]? {
-        let length = max(1, min(2, bars)) * barTicks
+        let length = max(1, min(4, bars)) * barTicks
         // Tokens as written: "A2:0:0.5"; a note without a length ("G4:0", seen in answers) lasts to the
         // next start, at most a beat; rests ("r:3.5") only mark time.
         var read: [(pitch: Int?, tick: Int, beats: Double?)] = []
-        for token in notes.split(whereSeparator: { $0 == " " || $0 == "," }).prefix(64) {
+        for token in notes.split(whereSeparator: { $0 == " " || $0 == "," }).prefix(96) {
             let fields = token.split(separator: ":")
             guard fields.count == 2 || fields.count == 3, let start = Double(fields[1]), start >= 0 else { continue }
             let tick = Int((start * Double(ppq)).rounded())
@@ -85,20 +93,27 @@ public struct HookPlan: Codable, Equatable, Sendable {
         var shift = 0
         while middle + shift < range.lowerBound { shift += 12 }
         while middle + shift > range.upperBound { shift -= 12 }
-        let span = max(1, min(2, hook.bars)) * barTicks
+        let span = max(1, min(4, hook.bars)) * barTicks
         let wanted = hook.parts.map { $0.lowercased().trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         var played = false
         for section in project.sections where allowed?.contains(section.id) != false {
             let name = section.name.lowercased()
             guard wanted.contains(where: { name == $0 || name.hasPrefix($0 + " ") || $0.hasPrefix(name + " ") }) else { continue }
             var notes: [NoteEvent] = []
-            for offset in stride(from: 0, to: section.length, by: span) {
+            let starts = Array(stride(from: 0, to: section.length, by: span))
+            for (turn, offset) in starts.enumerated() {
+                // A player repeating a line answers it a little softer every other time and lets the
+                // part's last note ring, instead of looping the same take.
+                let answer = turn % 2 == 1 ? -8 : 0
                 for event in events where offset + event.tick < section.length {
                     var note = NoteEvent(tick: offset + event.tick, duration: min(event.duration, section.length - offset - event.tick),
-                                         pitch: min(127, max(0, event.pitch + shift)), velocity: event.velocity)
+                                         pitch: min(127, max(0, event.pitch + shift)), velocity: max(30, min(127, event.velocity + answer)))
                     note.duration = max(1, note.duration)
                     notes.append(note)
                 }
+            }
+            if starts.count > 1, let last = notes.indices.last {
+                notes[last].duration = max(notes[last].duration, min(2 * ppq, section.length - notes[last].tick))
             }
             let pattern = Pattern(length: section.length, notes: notes)
             project.patterns.append(pattern)
@@ -108,5 +123,88 @@ public struct HookPlan: Codable, Equatable, Sendable {
             played = true
         }
         return played
+    }
+}
+
+// MARK: - 67 · Claude's drum fills
+
+/// A drum fill Claude writes for the end of a part: lanes of 16th steps over the last half bar (8
+/// steps) or the last bar (16), in the beat notation (X accent, x hit, o ghost, 2–4 a roll, . rest).
+/// It replaces the beat there, so the turns into a chorus or a bridge differ from song to song.
+public struct FillPlan: Codable, Equatable, Sendable {
+    /// The part whose end it plays.
+    public var part: String
+    /// "snare:....x.x.XxXx2222", "tomHigh:........x.x....." …
+    public var lanes: [String]
+
+    public init(part: String, lanes: [String]) { self.part = part; self.lanes = lanes }
+
+    static let pads: [String: Int] = ["kick": 0, "snare": 1, "hat": 2, "openhat": 3, "clap": 4, "rim": 5, "tomlow": 6, "tommid": 7,
+                                      "tomhigh": 8, "crash": 9, "ride": 10, "tambourine": 11, "cowbell": 12, "clave": 13, "shaker": 14, "perc": 15]
+
+    static let schema = Schema.object([
+        "part": Schema.string("A part name from sections"),
+        "lanes": Schema.array(Schema.string("pad:steps with pad one of kick, snare, hat, openHat, clap, rim, tomLow, tomMid, tomHigh, crash, ride, tambourine, cowbell, clave, shaker, perc and 8 or 16 steps of X x o 2 3 4 ."))
+    ], description: "A drum fill at the end of a part")
+
+    /// The fill's hits in ticks from the start of its window, and the window's length; nil when
+    /// nothing reads.
+    func hits() -> (window: Int, hits: [DrumEvent])? {
+        let step = ppq / 4
+        var window = 0
+        var hits: [DrumEvent] = []
+        for lane in lanes.prefix(8) {
+            let fields = lane.split(separator: ":", maxSplits: 1)
+            guard fields.count == 2 else { continue }
+            let key = fields[0].lowercased().filter { $0.isLetter }
+            guard let pad = Self.pads[key] else { continue }
+            let steps = Array(fields[1].filter { !$0.isWhitespace && $0 != "|" })
+            guard steps.count == 8 || steps.count == 16 else { continue }
+            window = max(window, steps.count * step)
+            for (index, mark) in steps.enumerated() {
+                let tick = index * step
+                switch mark {
+                case "X": hits.append(DrumEvent(tick: tick, pad: pad, velocity: 118))
+                case "x": hits.append(DrumEvent(tick: tick, pad: pad, velocity: 96))
+                case "o": hits.append(DrumEvent(tick: tick, pad: pad, velocity: 58))
+                case "2", "3", "4":
+                    let count = Int(String(mark))!
+                    for n in 0..<count { hits.append(DrumEvent(tick: tick + n * step / count, pad: pad, velocity: 72 + 10 * n)) }
+                default: continue
+                }
+            }
+        }
+        guard window > 0, hits.count >= 3 else { return nil }
+        // Lanes shorter than the window line up with its end.
+        return (window, hits.sorted { $0.tick < $1.tick })
+    }
+
+    /// Writes the fill over the end of its part's beat on the drums track (that part gets its own
+    /// pattern); the part's ready-made transition fill gives way, its crash stays. False when the part
+    /// has no programmed beat to end.
+    @discardableResult
+    static func apply(_ fill: FillPlan, to project: inout Project, sections allowed: Set<UUID>?) -> Bool {
+        guard let (window, hits) = fill.hits(),
+              let drums = project.tracks.firstIndex(where: { $0.role == .drums }), project.tracks[drums].locked != true else { return false }
+        let wanted = fill.part.lowercased().trimmingCharacters(in: .whitespaces)
+        guard let index = project.sections.firstIndex(where: { $0.name.lowercased() == wanted && allowed?.contains($0.id) != false }) else { return false }
+        let section = project.sections[index]
+        guard section.length >= window * 2, !BackingEditor.hasHandMadeDrums(project, sectionID: section.id),
+              let clip = project.tracks[drums].clips.first(where: { $0.start == section.start && $0.length == section.length && $0.offset == 0 }),
+              let source = project.patterns.first(where: { $0.id == clip.patternID }), !source.drums.isEmpty else { return false }
+        var pattern = BackingEditor.unrolled(source, to: section.length)
+        let start = section.length - window
+        // The fill takes over the window; a kick on its first step keeps the bar's downbeat feel.
+        pattern.drums.removeAll { $0.tick >= start && !($0.tick == start && $0.pad == 0) }
+        pattern.drums += hits.map { var hit = $0; hit.tick += start; return hit }
+        pattern.drums.sort { $0.tick < $1.tick }
+        BeatMachine.place(pattern, on: drums, section: section, in: &project)
+        if project.sections[index].transition?.fill != nil { project.sections[index].transition?.fill = nil }
+        if index + 1 < project.sections.count {
+            var transition = project.sections[index].transition ?? SectionTransition()
+            transition.crash = true
+            project.sections[index].transition = transition
+        }
+        return true
     }
 }
