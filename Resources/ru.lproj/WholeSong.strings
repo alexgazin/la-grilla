@@ -215,3 +215,4 @@
 "Head" = "Тема";
 "Shout chorus" = "Шаут-хорус";
 "Offline plan in the %@ style, form: %@." = "Офлайн-план в стиле «%@», форма: %@.";
+"%@ comes with its pack; %@ plays until it is downloaded." = "%@ приходит с паком звуков; пока он не скачан, играет %@.";

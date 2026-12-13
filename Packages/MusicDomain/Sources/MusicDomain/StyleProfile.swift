@@ -723,7 +723,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
     public var curatedBeats: [String] {
         switch subFamily {
         case .londonJazz?:
-            feel == .broken ? ["acoustic-downtempo", "dnb-liquid", "garage-2step"]
+            feel == .broken ? ["acoustic-downtempo", "garage-2step"]
                 : ["acoustic-handpan-pulse", "acoustic-cajon-pop", "acoustic-frame-dumtak", "jazz-bossa", "world-desert"]
         case .minimalism?: ["acoustic-shaker-only", "acoustic-handpan-pulse", "acoustic-frame-dumtak"]
         case .spiritualJazz?: ["world-desert", "acoustic-frame-dumtak", "jazz-bossa", "afro-bounce"]
@@ -754,7 +754,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
     /// nil when the profile leaves the beat to the genre.
     /// 67: `like` is a beat being replaced: with no beat of the profile's genre, the feel picks only
     /// among the beats of `like`'s genre (a chillout beat never turns into punk because the plan
-    /// said "straight 16ths"); none there keeps `like` (nil).
+    /// said "straight 16ths"); none there takes a quiet beat with the feel; none at all keeps `like` (nil).
     public func rhythm(bpm: Double, variation: Int = 0, like: BeatPreset? = nil) -> BeatPreset? {
         guard shapesBeat else { return nil }
         var pool = curatedBeats.compactMap(BeatPreset.preset)
@@ -762,6 +762,13 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
             let all = BeatPreset.library.filter(fits)
             let own = all.filter { $0.genre == genre }
             pool = !own.isEmpty ? own : feel == nil ? [] : like.map { like in all.filter { $0.genre == like.genre } } ?? all
+            // 67: none of `like`'s genre has the feel: any beat that has it, but never a loud one
+            // (rock, funk, chiptune) for a quieter beat, so a chillout chorus never plays drum'n'bass
+            // against a half-time feel and never turns into punk.
+            if pool.isEmpty, let like, feel != nil {
+                let loud: Set<BeatPreset.Genre> = [.rock, .funk, .chiptune]
+                pool = loud.contains(like.genre) ? all : all.filter { !loud.contains($0.genre) && !Self.machineGenres.contains($0.genre) || $0.genre == like.genre }
+            }
         }
         guard !pool.isEmpty else { return nil }
         let order = Dictionary(uniqueKeysWithValues: pool.enumerated().map { ($0.element.id, $0.offset) })

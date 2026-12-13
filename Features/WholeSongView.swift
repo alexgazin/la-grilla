@@ -84,6 +84,7 @@ extension WholeSongStrings {
         // 65: the last songs for a similar request (sent to Claude only with style-memory consent).
         let words = [text, genre?.title ?? ""].joined(separator: " ")
         brief.recent = engine == .claude ? StyleMemoryStore.shared.recentForRequests(words) : StyleMemoryStore.shared.recent(for: words)
+        brief.installedPacks = PackManager.shared.instrumentAvailability.playingPacks  // 67
         return brief
     }
 

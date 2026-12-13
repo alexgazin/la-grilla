@@ -32,6 +32,9 @@ public struct BackingBrief: Equatable, Sendable {
     /// 65: the last songs for a similar request (`StyleMemoryProfile.recent(similarTo:)`); a new
     /// form differs from them (`StyleForms`).
     public var recent: [GenerationFingerprint] = []
+    /// 67: the packs installed on this iPhone. A pack-only instrument Claude picks from another
+    /// pack plays a recorded stand-in (`InstrumentCatalog.Entries.standIn`), not its synth fallback.
+    public var installedPacks: Set<String> = []
     public init(style: String = "", mood: String = "", keepKeyAndTempo: Bool = true, form: Form = .keep, lockedSections: Set<UUID> = [], variation: Int = 0, styleSummary: String? = nil) {
         self.style = style; self.mood = mood; self.keepKeyAndTempo = keepKeyAndTempo; self.form = form; self.lockedSections = lockedSections; self.variation = variation; self.styleSummary = styleSummary
     }
@@ -529,9 +532,23 @@ public enum ClaudeBacking {
             LiveLines.perform(&result, style: latinBeat ? "latin" : genre.map { LiveGroove.style(words: words, genre: $0) } ?? "pop",
                               seed: StyleHarmony.seed(words + " lines") &+ UInt64(max(0, brief.variation)), only: linePatterns)
         }
+        // 67 · An instrument whose pack is not on this iPhone would play its synth fallback (the
+        // "Dendy" sound): the closest recorded one plays instead, on every track this answer set.
+        var playing = instruments
+        for index in result.tracks.indices where result.tracks[index].locked != true {
+            let track = result.tracks[index]
+            guard let entry = InstrumentCatalog.entry(track.studioSound), entry.isPackOnly, let pack = entry.full?.packID,
+                  !brief.installedPacks.contains(pack),
+                  project.tracks.first(where: { $0.id == track.id })?.studioSound != track.studioSound,
+                  let standIn = InstrumentCatalog.current.standIn(for: entry) else { continue }
+            result.tracks[index].studioSound = standIn.id
+            for change in playing.indices where playing[change].trackID == track.id { playing[change].id = standIn.id }
+            let note = WholeSongStrings.t("%@ comes with its pack; %@ plays until it is downloaded.", entry.title, standIn.title)
+            if !repairs.contains(note) { repairs.append(note) }
+        }
         result.removeUnusedPatterns()
         try result.validate()
-        return Result(project: result, changes: changes, repairs: repairs, instruments: instruments)
+        return Result(project: result, changes: changes, repairs: repairs, instruments: playing)
     }
 
     // MARK: 59 · Instruments

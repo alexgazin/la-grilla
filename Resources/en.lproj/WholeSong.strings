@@ -215,3 +215,4 @@
 "Head" = "Head";
 "Shout chorus" = "Shout chorus";
 "Offline plan in the %@ style, form: %@." = "Offline plan in the %@ style, form: %@.";
+"%@ comes with its pack; %@ plays until it is downloaded." = "%@ comes with its pack; %@ plays until it is downloaded.";

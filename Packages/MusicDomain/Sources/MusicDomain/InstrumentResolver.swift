@@ -61,6 +61,9 @@ public struct InstrumentAvailability: Equatable, Sendable {
         self.init(installedPacks: installed, streaming: streaming, packStates: states, downloadBytes: downloadBytes)
     }
 
+    /// 67 · The packs whose instruments play now (installed, and the stream engine running).
+    public var playingPacks: Set<String> { streaming ? Set(installedPacks.keys) : [] }
+
     /// No packs: every instrument plays its core version (UI tests, `--pack-source=none`).
     public static let coreOnly = InstrumentAvailability()
 

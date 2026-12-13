@@ -454,6 +454,17 @@ public enum InstrumentCatalog {
             return InstrumentRepair(entry: best, asked: trimmed, repaired: true)
         }
 
+        /// 67 · The recorded instrument that plays for a pack-only one until its pack is downloaded:
+        /// the same family and a shared role, closest by genres and tags, heroes first. Nil when the
+        /// app ships no such recording (the entry's own synth fallback stays).
+        public func standIn(for entry: InstrumentEntry) -> InstrumentEntry? {
+            let genres = Set(entry.genres), tags = Set(entry.tags)
+            let pool = all.filter { $0.id != entry.id && $0.core != nil && !$0.isKit && $0.family == entry.family && !$0.roles.isDisjoint(with: entry.roles) }
+            let scored = pool.map { ($0, Set($0.genres).intersection(genres).count * 2 + Set($0.tags).intersection(tags).count) }
+            guard let top = scored.map(\.1).max() else { return nil }
+            return ranked(scored.filter { $0.1 == top }.map(\.0)).first
+        }
+
         /// The primer line for Claude: `id (English name, family)` for every instrument Claude may pick.
         public var claudeLine: String {
             all.filter(\.claudeVisible).map { "\($0.id) (\($0.title), \($0.family.rawValue))" }.joined(separator: "; ")

@@ -174,6 +174,8 @@ public struct WholeSongBrief: Equatable, Sendable {
     public var sungIdea: SungIdea?
     /// 65: the last songs for a similar request; a new song's form differs from them (`StyleForms`).
     public var recent: [GenerationFingerprint] = []
+    /// 67: the packs that play on this iPhone (`BackingBrief.installedPacks`).
+    public var installedPacks: Set<String> = []
     /// 65 · "Guide vocal (sketch voice)": the guide singer sings the melody in front of the band (`VocalTopline`):
     /// Claude's lyrics draft where there is one, "la" and "loo" elsewhere; by rules, a singable topline. Off by default.
     public var vocal: Bool
@@ -313,6 +315,7 @@ public enum WholeSongBuilder {
         // 65: the band of the style plays the chords and bass; the guide is the song's melody.
         var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free, variation: brief.variation)
         backingBrief.addsLead = false
+        backingBrief.installedPacks = brief.installedPacks
         let candidate = try ClaudeBacking.candidate(backing, brief: backingBrief, project: base)
         repairs += candidate.repairs
         let melodyInstrument = self.melodyInstrument(plan.instruments?.melody, brief: brief, repairs: &repairs)
