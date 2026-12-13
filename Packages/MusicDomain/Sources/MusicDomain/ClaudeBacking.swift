@@ -516,6 +516,9 @@ public enum ClaudeBacking {
         if brief.form != .keep {
             for line in (plan.lines ?? []).prefix(6) { linePatterns.formUnion(HookPlan.place(line, in: &result, sections: written, lead: writesLead, repairs: &repairs)) }
         }
+        // 68 · A guitar on the chords comps like a studio guitarist: real GuitarSet cells on the parts'
+        // chords (`GuitarPhrases`), on their own track, played as recorded (LiveLines leaves them alone).
+        GuitarPhrases.perform(&result, style: words, seed: StyleHarmony.seed(words + " guitar") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)))
         let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
             ?? RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         // 68 · The parts' drums played by a real drummer (`DrumPhrases`): one Groove MIDI Dataset drummer's

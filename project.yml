@@ -50,6 +50,7 @@ targets:
         type: folder
         buildPhase: resources
       # 68: real drummers' phrases (Groove MIDI Dataset, CC BY 4.0), read as Phrases/drums.json.
+      # 68: real guitar comping cells (GuitarSet, CC BY 4.0, scripts/phrases/guitarset.py), read as Phrases/guitar.json.
       - path: Resources/Phrases
         type: folder
         buildPhase: resources

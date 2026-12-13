@@ -26,6 +26,8 @@ enum ThirdPartyNotice {
     static let stemsCredit = StemsModel.credit
     /// 68: the drummers' phrases Claude's songs play (`Resources/Phrases/LICENSE-GMD.txt`, CC BY 4.0).
     static let grooveCredit = "Groove MIDI Dataset, Google LLC, CC BY 4.0, https://magenta.tensorflow.org/datasets/groove"
+    /// 68: the guitar comping of Claude's songs is GuitarSet's players (CC BY 4.0), `GuitarSet-NOTICE.txt`.
+    static let guitarSetCredit = "GuitarSet, Q. Xi, R. Bittner, J. Pauwels, X. Ye, J. P. Bello, NYU MARL, CC BY 4.0, https://guitarset.weebly.com"
 
     /// The bundled notice from its "Basic Pitch" heading on (the file's first lines are a note to
     /// developers); the credit line when the file is missing.
@@ -38,7 +40,8 @@ enum ThirdPartyNotice {
          notice("SignalsmithStretch-NOTICE", heading: "Signalsmith Stretch", fallback: signalsmithCredit),
          notice("SpeechRecognition-NOTICE", heading: "whisper.cpp and ggml", fallback: speechCredit),
          notice("HTDemucs-NOTICE", heading: "Demucs and HTDemucs v4", fallback: stemsCredit),
-         notice("LICENSE-GMD", heading: grooveCredit, fallback: grooveCredit, folder: "Phrases")]
+         notice("LICENSE-GMD", heading: grooveCredit, fallback: grooveCredit, folder: "Phrases"),
+         notice("GuitarSet-NOTICE", heading: "GuitarSet", fallback: guitarSetCredit)]
             .joined(separator: "\n\n" + String(repeating: "=", count: 80) + "\n\n")
     }
 

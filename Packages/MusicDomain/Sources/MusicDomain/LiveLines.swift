@@ -140,7 +140,8 @@ public enum LiveLines {
         let feel = feel(style)
         let perMs = PlaybackFeel.ticks(perMillisecond: project.bpm)
         var bassPatterns = Set<UUID>(), leadPatterns = Set<UUID>()
-        for track in project.tracks where track.locked != true && track.role != .drums && track.role != .harmony {
+        // 68: the GuitarSet comping (`GuitarPhrases`) already plays as its guitarist played it.
+        for track in project.tracks where track.locked != true && track.role != .drums && track.role != .harmony && track.name != GuitarPhrases.trackName {
             for clip in track.clips where only.contains(clip.patternID) {
                 if track.role == .bass || track.name == BeatMachine.bassTrackName || SongEditParser.isBassName(track.name) {
                     bassPatterns.insert(clip.patternID)
