@@ -19,7 +19,9 @@ struct ClaudeComposerView: View {
     @State private var keepKeyAndTempo = true
     @State private var form: BackingBrief.Form = .keep
     @State private var locked: Set<UUID> = []
-    @State private var variation = 0
+    // 67: each composer opens on its own variation, so the band rotation and the suggested key do
+    // not start from the same place every time (style memory may be off or full).
+    @State private var variation = Int.random(in: 0...9_999)
     @State private var phase: Phase = .idle
     @State private var task: Task<Void, Never>?
     @State private var showSetup = false
@@ -367,15 +369,7 @@ struct ClaudeComposerView: View {
         if let first = session.project.sections.first { session.select(first) }
         // 67: the new song comes out at streaming loudness (`AutoMaster`), measured in the background;
         // any edit before it finishes keeps the song as it is. Undo takes the master back.
-        if AutoMaster.wants(session.project) {
-            let song = session.project, samples = session.audio.samples, takes = session.audio.takeSource
-            Task { @MainActor [session] in
-                guard let mastering = try? await AutoMaster.mastering(for: song, samples: samples, takes: takes) else { return }
-                var probe = session.project
-                guard AutoMaster.apply(mastering, measured: song, to: &probe) else { return }
-                session.edit { _ = AutoMaster.apply(mastering, measured: song, to: &$0) }
-            }
-        }
+        session.autoMaster()
         // 66: one Undo, and what changed (bars, chords, parts) when it was worked out.
         if let summary, !summary.isEmpty { session.showChangeSummary(summary.applied) }
         else { session.showToast(NSLocalizedString("Backing applied: one Undo brings the song back", comment: "AI composer")) }
@@ -492,5 +486,20 @@ struct ClaudeSettingsSection: View {
 
     private func spend(_ day: ClaudeLedger.Day) -> String {
         String(format: NSLocalizedString("%d requests · $%.2f", comment: "AI settings"), day.requests, day.dollars)
+    }
+}
+
+extension Session {
+    /// 67 · Masters a song Claude just wrote to streaming loudness (`AutoMaster`), measured in the
+    /// background; any edit before it finishes keeps the song as it is. Undo takes the master back.
+    func autoMaster() {
+        guard AutoMaster.wants(project) else { return }
+        let song = project, samples = audio.samples, takes = audio.takeSource
+        Task { @MainActor [self] in
+            guard let mastering = try? await AutoMaster.mastering(for: song, samples: samples, takes: takes) else { return }
+            var probe = project
+            guard AutoMaster.apply(mastering, measured: song, to: &probe) else { return }
+            edit { _ = AutoMaster.apply(mastering, measured: song, to: &$0) }
+        }
     }
 }

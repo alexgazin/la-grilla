@@ -101,7 +101,7 @@ import Testing
         let lead = try #require(lofi.patterns.first { $0.id == leadID }?.notes)
         let joined = zip(lead, lead.dropFirst()).filter { $1.tick - ($0.tick + $0.duration) < 0 || $1.tick == $0.tick + $0.duration }
         #expect(joined.count >= lead.count / 2, "Legato: notes run into the next one")
-        let bassID = try #require(raw.tracks.first { $0.role == .bass }?.clips.first?.patternID)
+        let bassID = try #require(raw.tracks.first { $0.name == HookPlan.lineTrackName }?.clips.first?.patternID)
         let rawBass = try #require(raw.patterns.first { $0.id == bassID }?.notes)
         let funkBass = try #require(funk.patterns.first { $0.id == bassID }?.notes)
         #expect(funkBass.dropLast().map(\.duration).reduce(0, +) < rawBass.dropLast().map(\.duration).reduce(0, +), "Staccato funk bass")

@@ -1037,6 +1037,7 @@ extension Session {
             message = error.localizedDescription
             return false
         }
+        if !sing { autoMaster() }  // 67: at streaming loudness; a sung song keeps headroom for the voice
         let start = sing ? WholeSongRules.singingStart(draft) : 0
         if let start, project.sections.indices.contains(start) { select(project.sections[start]) }
         return true

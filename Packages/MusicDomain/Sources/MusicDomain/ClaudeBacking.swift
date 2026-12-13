@@ -500,13 +500,15 @@ public enum ClaudeBacking {
         // song keeps its lines).
         let written = Set(targets.filter { result.sections.indices.contains($0) }.map { result.sections[$0].id }).subtracting(brief.lockedSections)
         var linePatterns = Set<UUID>()
+        // A lead line only where the words leave room for one ("only piano", "no melody" keep none).
+        let writesLead = brief.addsLead && !InstrumentRequest.refusesLead(words)
         if brief.form != .keep, let hook = plan.hook {
-            linePatterns.formUnion(HookPlan.place(hook, in: &result, sections: written, repairs: &repairs))
+            linePatterns.formUnion(HookPlan.place(hook, in: &result, sections: written, lead: writesLead, repairs: &repairs))
         }
         // 67 · The parts' own lines and fills, as Claude wrote them (a line for a part replaces the
         // hook there; the fills end the new beats before LiveGroove plays them).
         if brief.form != .keep {
-            for line in (plan.lines ?? []).prefix(6) { linePatterns.formUnion(HookPlan.place(line, in: &result, sections: written, repairs: &repairs)) }
+            for line in (plan.lines ?? []).prefix(6) { linePatterns.formUnion(HookPlan.place(line, in: &result, sections: written, lead: writesLead, repairs: &repairs)) }
         }
         if !noDrums {
             for fill in (plan.fills ?? []).prefix(4) { FillPlan.apply(fill, to: &result, sections: written) }
@@ -515,14 +517,16 @@ public enum ClaudeBacking {
         let oldPatterns = Set(project.patterns.map(\.id))
         let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
             ?? RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
-        if let genre, let drummers = LiveGroove.style(words: words, genre: genre) {
+        // The live latin beats are filed under world music; they play with the latin drummers' timing.
+        let latinBeat = result.sections.contains { $0.backing?.rhythm?.hasPrefix("live-latin") == true }
+        if let genre, let drummers = latinBeat ? "latin" : LiveGroove.style(words: words, genre: genre) {
             LiveGroove.perform(&result, style: drummers, seed: StyleHarmony.seed(words) &+ UInt64(max(0, brief.variation)),
                                only: Set(result.patterns.map(\.id)).subtracting(oldPatterns))
         }
         // 67 · Claude's lines played the way a player of the style leans on them (`LiveLines`); a
         // style the words do not place plays like pop, a machine style stays on the grid.
         if !linePatterns.isEmpty {
-            LiveLines.perform(&result, style: genre.map { LiveGroove.style(words: words, genre: $0) } ?? "pop",
+            LiveLines.perform(&result, style: latinBeat ? "latin" : genre.map { LiveGroove.style(words: words, genre: $0) } ?? "pop",
                               seed: StyleHarmony.seed(words + " lines") &+ UInt64(max(0, brief.variation)), only: linePatterns)
         }
         result.removeUnusedPatterns()

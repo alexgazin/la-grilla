@@ -86,11 +86,17 @@ public struct HookPlan: Codable, Equatable, Sendable {
 
     /// `apply`, returning the patterns it wrote (one per part). 67 · Each repetition of the line is
     /// fitted to the chords sounding under it (`fit`); a locked track keeps what it plays.
-    static func place(_ hook: HookPlan, in project: inout Project, sections allowed: Set<UUID>? = nil, repairs: inout [String]) -> [UUID] {
+    static func place(_ hook: HookPlan, in project: inout Project, sections allowed: Set<UUID>? = nil, lead: Bool = true, repairs: inout [String]) -> [UUID] {
         guard hook.track != "none", let events = hook.events() else { return [] }
-        let role: TrackRole = hook.track == "bass" ? .bass : .melody
-        guard let track = project.tracks.firstIndex(where: { $0.role == role }) else {
-            repairs.append(NSLocalizedString("The song's riff had no track to play on and was left out.", comment: "AI repair"))
+        let isBass = hook.track == "bass"
+        // A lead goes on the first melody that is not a bass line, a guide voice or the musician's
+        // locked track, and only where the words ask for one (`BackingBrief.addsLead`).
+        if !isBass && !lead { return [] }
+        let target: Int?
+        if isBass { target = bassLineTrack(in: &project, repairs: &repairs) }
+        else { target = InstrumentTargets.melodies(project).first { project.tracks[$0].guideVoice == nil } }
+        guard let track = target else {
+            if !isBass { repairs.append(NSLocalizedString("The song's riff had no track to play on and was left out.", comment: "AI repair")) }
             return []
         }
         guard project.tracks[track].locked != true else {
@@ -98,17 +104,14 @@ public struct HookPlan: Codable, Equatable, Sendable {
             return []
         }
         // Into the track's register, by octaves.
-        let range = role == .bass ? 28...55 : 55...86
+        let range = isBass ? 28...55 : 55...86
         let middle = events.map(\.pitch).sorted()[events.count / 2]
         var shift = 0
         while middle + shift < range.lowerBound { shift += 12 }
         while middle + shift > range.upperBound { shift -= 12 }
         let span = max(1, min(4, hook.bars)) * barTicks
-        let wanted = hook.parts.map { $0.lowercased().trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         var placed: [UUID] = []
-        for section in project.sections where allowed?.contains(section.id) != false {
-            let name = section.name.lowercased()
-            guard wanted.contains(where: { name == $0 || name.hasPrefix($0 + " ") || $0.hasPrefix(name + " ") }) else { continue }
+        for section in project.sections where allowed?.contains(section.id) != false && Self.names(hook.parts, section.name) {
             var notes: [NoteEvent] = []
             let starts = Array(stride(from: 0, to: section.length, by: span))
             for (turn, offset) in starts.enumerated() {
@@ -125,15 +128,50 @@ public struct HookPlan: Codable, Equatable, Sendable {
             if starts.count > 1, let last = notes.indices.last {
                 notes[last].duration = max(notes[last].duration, min(2 * ppq, section.length - notes[last].tick))
             }
-            notes = fit(notes, chords: Arrangement.harmony(project, section: section), scale: project.pitchClasses, bass: role == .bass)
+            notes = fit(notes, chords: Arrangement.harmony(project, section: section), scale: project.pitchClasses, bass: isBass)
             let pattern = Pattern(length: section.length, notes: notes)
-            project.patterns.append(pattern)
-            var clips = project.tracks[track].clips.filter { $0.start + $0.length <= section.start || $0.start >= section.start + section.length }
-            clips.append(Clip(patternID: pattern.id, start: section.start, length: section.length))
-            project.tracks[track].clips = clips.sorted { $0.start < $1.start }
+            BeatMachine.place(pattern, on: track, section: section, in: &project)
+            // The derived root bass rests where Claude's bass line plays (it plays no clips of its own).
+            if isBass, let derived = project.tracks.first(where: { $0.role == .bass })?.id {
+                try? BackingEditor.update([section.id], in: &project) { backing in
+                    if !(backing.restingTracks ?? []).contains(derived) { backing.restingTracks = (backing.restingTracks ?? []) + [derived] }
+                }
+            }
             placed.append(pattern.id)
         }
         return placed
+    }
+
+    /// Whether a part name a plan gives names `section` ("Chorus" names "Chorus 2"; "Verse 1" names "Verse 1").
+    static func names(_ wanted: [String], _ section: String) -> Bool {
+        let name = section.lowercased().trimmingCharacters(in: .whitespaces)
+        return wanted.map { $0.lowercased().trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            .contains { name == $0 || name.hasPrefix($0 + " ") || $0.hasPrefix(name + " ") }
+    }
+
+    /// The track a written bass line plays on. The song's bass track derives its notes from the chords
+    /// and plays no clips, so the line goes on a melody track named "Bass line" with the bass's own
+    /// sound (the beat machine's 808 track when the song has one); the derived bass rests under it.
+    static let lineTrackName = "Bass line"
+    static func bassLineTrack(in project: inout Project, repairs: inout [String]) -> Int? {
+        if project.tracks.contains(where: { $0.role == .bass && $0.locked == true }) {
+            // A locked bass keeps playing: the musician chose it.
+            repairs.append(NSLocalizedString("The track for Claude's line is locked, so it keeps what it plays.", comment: "AI repair"))
+            return nil
+        }
+        if let existing = project.tracks.firstIndex(where: { $0.role == .melody && ($0.name == lineTrackName || $0.name == BeatMachine.bassTrackName) }) {
+            return existing
+        }
+        guard let bass = project.tracks.first(where: { $0.role == .bass }), !bass.mute else { return nil }
+        guard project.tracks.count < 8 else {
+            repairs.append(NSLocalizedString("The song has no room for another track, so Claude's bass line was left out.", comment: "AI repair"))
+            return nil
+        }
+        var line = bass
+        line.id = UUID(); line.role = .melody; line.name = lineTrackName; line.clips = []
+        line.locked = nil; line.solo = false
+        project.tracks.append(line)
+        return project.tracks.count - 1
     }
 }
 
@@ -162,8 +200,7 @@ public struct FillPlan: Codable, Equatable, Sendable {
     /// nothing reads.
     func hits() -> (window: Int, hits: [DrumEvent])? {
         let step = ppq / 4
-        var window = 0
-        var hits: [DrumEvent] = []
+        var lanesRead: [(pad: Int, steps: [Character])] = []
         for lane in lanes.prefix(8) {
             let fields = lane.split(separator: ":", maxSplits: 1)
             guard fields.count == 2 else { continue }
@@ -171,22 +208,27 @@ public struct FillPlan: Codable, Equatable, Sendable {
             guard let pad = Self.pads[key] else { continue }
             let steps = Array(fields[1].filter { !$0.isWhitespace && $0 != "|" })
             guard steps.count == 8 || steps.count == 16 else { continue }
-            window = max(window, steps.count * step)
+            lanesRead.append((pad, steps))
+        }
+        let window = (lanesRead.map(\.steps.count).max() ?? 0) * step
+        var hits: [DrumEvent] = []
+        for (pad, steps) in lanesRead {
+            // A half-bar lane in a one-bar fill plays its last half: every lane ends with the part.
+            let start = window - steps.count * step
             for (index, mark) in steps.enumerated() {
-                let tick = index * step
+                let tick = start + index * step
                 switch mark {
                 case "X": hits.append(DrumEvent(tick: tick, pad: pad, velocity: 118))
                 case "x": hits.append(DrumEvent(tick: tick, pad: pad, velocity: 96))
                 case "o": hits.append(DrumEvent(tick: tick, pad: pad, velocity: 58))
                 case "2", "3", "4":
-                    let count = Int(String(mark))!
+                    let count = Int(String(mark)) ?? 2
                     for n in 0..<count { hits.append(DrumEvent(tick: tick + n * step / count, pad: pad, velocity: 72 + 10 * n)) }
                 default: continue
                 }
             }
         }
         guard window > 0, hits.count >= 3 else { return nil }
-        // Lanes shorter than the window line up with its end.
         return (window, hits.sorted { $0.tick < $1.tick })
     }
 
@@ -197,25 +239,40 @@ public struct FillPlan: Codable, Equatable, Sendable {
     static func apply(_ fill: FillPlan, to project: inout Project, sections allowed: Set<UUID>?) -> Bool {
         guard let (window, hits) = fill.hits(),
               let drums = project.tracks.firstIndex(where: { $0.role == .drums }), project.tracks[drums].locked != true else { return false }
-        let wanted = fill.part.lowercased().trimmingCharacters(in: .whitespaces)
-        guard let index = project.sections.firstIndex(where: { $0.name.lowercased() == wanted && allowed?.contains($0.id) != false }) else { return false }
-        let section = project.sections[index]
-        guard section.length >= window * 2, !BackingEditor.hasHandMadeDrums(project, sectionID: section.id),
-              let clip = project.tracks[drums].clips.first(where: { $0.start == section.start && $0.length == section.length && $0.offset == 0 }),
-              let source = project.patterns.first(where: { $0.id == clip.patternID }), !source.drums.isEmpty else { return false }
-        var pattern = BackingEditor.unrolled(source, to: section.length)
-        let start = section.length - window
-        // The fill takes over the window; a kick on its first step keeps the bar's downbeat feel.
-        pattern.drums.removeAll { $0.tick >= start && !($0.tick == start && $0.pad == 0) }
-        pattern.drums += hits.map { var hit = $0; hit.tick += start; return hit }
-        pattern.drums.sort { $0.tick < $1.tick }
-        BeatMachine.place(pattern, on: drums, section: section, in: &project)
-        if project.sections[index].transition?.fill != nil { project.sections[index].transition?.fill = nil }
-        if index + 1 < project.sections.count {
+        var played = false
+        // Every part the name gives ("Verse" ends both verses).
+        for index in project.sections.indices where allowed?.contains(project.sections[index].id) != false && HookPlan.names([fill.part], project.sections[index].name) {
+            let section = project.sections[index]
+            guard section.length >= window * 2, section.backing?.players?.fills?.amount != FillAmount.none,
+                  !BackingEditor.hasHandMadeDrums(project, sectionID: section.id),
+                  let clip = project.tracks[drums].clips.first(where: { $0.start == section.start && $0.length == section.length && $0.offset == 0 }),
+                  let source = project.patterns.first(where: { $0.id == clip.patternID }), !source.drums.isEmpty else { continue }
+            var pattern = BackingEditor.unrolled(source, to: section.length)
+            let start = section.length - window
+            // The fill takes over the window; a kick on its first step keeps the bar's downbeat feel
+            // unless the fill plays its own there.
+            let ownDownbeat = hits.contains { $0.tick == 0 && $0.pad == 0 }
+            pattern.drums.removeAll { $0.tick >= start && !($0.tick == start && $0.pad == 0 && !ownDownbeat) }
+            pattern.drums += hits.map { var hit = $0; hit.id = UUID(); hit.tick += start; return hit }
+            pattern.drums.sort { $0.tick < $1.tick }
+            BeatMachine.place(pattern, on: drums, section: section, in: &project)
             var transition = project.sections[index].transition ?? SectionTransition()
-            transition.crash = true
-            project.sections[index].transition = transition
+            // The ready-made fill, a drum stop and the swell's cymbal roll would cover the written one.
+            transition.fill = nil
+            if transition.stop == .drums || transition.stop == .all { transition.stop = nil }
+            transition.swell = nil
+            // A crash where the next part's drums come in.
+            if index + 1 < project.sections.count {
+                let next = project.sections[index + 1]
+                let drumsNext = project.tracks[drums].clips.contains { clip in
+                    clip.start <= next.start && clip.start + clip.length > next.start
+                        && !(project.patterns.first { $0.id == clip.patternID }?.drums.isEmpty ?? true)
+                }
+                if drumsNext { transition.crash = true }
+            }
+            project.sections[index].transition = transition.stored
+            played = true
         }
-        return true
+        return played
     }
 }
