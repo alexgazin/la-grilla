@@ -521,10 +521,18 @@ extension Session {
         guard AutoMaster.wants(project) else { return }
         let song = project, samples = audio.samples, takes = audio.takeSource
         Task { @MainActor [self] in
-            guard let mastering = try? await AutoMaster.mastering(for: song, samples: samples, takes: takes) else { return }
-            var probe = project
-            guard AutoMaster.apply(mastering, measured: song, to: &probe) else { return }
-            edit { _ = AutoMaster.apply(mastering, measured: song, to: &$0) }
+            // 68: the parts first sit where a mix of the genre puts them (each part measured alone), then the
+            // mixed song is mastered.
+            let moves = (try? await AutoMix.balance(song, samples: samples, takes: takes)) ?? [:]
+            var mixed = song
+            AutoMix.apply(moves, to: &mixed)
+            let mastering = try? await AutoMaster.mastering(for: mixed, samples: samples, takes: takes)
+            guard project.tracks == song.tracks, project.sections == song.sections, project.patterns == song.patterns else { return }
+            guard !moves.isEmpty || mastering != nil else { return }
+            edit {
+                AutoMix.apply(moves, to: &$0)
+                if let mastering { _ = AutoMaster.apply(mastering, measured: mixed, to: &$0) }
+            }
         }
     }
 }

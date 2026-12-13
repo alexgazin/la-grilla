@@ -21,10 +21,11 @@ public struct HookPlan: Codable, Equatable, Sendable {
         self.track = track; self.bars = bars; self.notes = notes; self.parts = parts
     }
 
-    /// 67 · The parts' own lines (`BackingPlan.lines`): up to 4 bars each.
+    /// 67 · The parts' own lines (`BackingPlan.lines`): up to 8 bars each (68: a melody that develops
+    /// over a whole 8-bar phrase, not a 2-bar loop).
     static let lineSchema = Schema.object([
         "track": Schema.oneOf(["bass", "lead"]),
-        "bars": Schema.int("1 to 4"),
+        "bars": Schema.int("1 to 8"),
         "notes": Schema.string("Space-separated note:startBeat:lengthBeats over the line's bars, e.g. \"E4:0:1 G4:1.5:0.5 A4:2:1.5\""),
         "parts": Schema.array(Schema.string("A part name from sections")),
     ], description: "A melody or bass line written note for note for the parts it names")
@@ -51,11 +52,11 @@ public struct HookPlan: Codable, Equatable, Sendable {
 
     /// The hook's notes in ticks from its start, inside its bars; nil when fewer than two notes read.
     func events() -> [NoteEvent]? {
-        let length = max(1, min(4, bars)) * barTicks
+        let length = max(1, min(8, bars)) * barTicks
         // Tokens as written: "A2:0:0.5"; a note without a length ("G4:0", seen in answers) lasts to the
         // next start, at most a beat; rests ("r:3.5") only mark time.
         var read: [(pitch: Int?, tick: Int, beats: Double?)] = []
-        for token in notes.split(whereSeparator: { $0 == " " || $0 == "," }).prefix(96) {
+        for token in notes.split(whereSeparator: { $0 == " " || $0 == "," }).prefix(160) {
             let fields = token.split(separator: ":")
             guard fields.count == 2 || fields.count == 3, let start = Double(fields[1]), start >= 0 else { continue }
             let tick = Int((start * Double(ppq)).rounded())
@@ -109,7 +110,7 @@ public struct HookPlan: Codable, Equatable, Sendable {
         var shift = 0
         while middle + shift < range.lowerBound { shift += 12 }
         while middle + shift > range.upperBound { shift -= 12 }
-        let span = max(1, min(4, hook.bars)) * barTicks
+        let span = max(1, min(8, hook.bars)) * barTicks
         var placed: [UUID] = []
         for section in project.sections where allowed?.contains(section.id) != false && Self.names(hook.parts, section.name) {
             var notes: [NoteEvent] = []

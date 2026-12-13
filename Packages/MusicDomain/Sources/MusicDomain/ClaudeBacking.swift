@@ -87,7 +87,7 @@ public struct BackingPlan: Codable, Equatable, Sendable {
     /// 67 · The song's own riff or hook, written note for note (`HookPlan`). Optional so plans
     /// written before 67 (fixtures, the offline composer) still read.
     public var hook: HookPlan? = nil
-    /// 67 · The parts' own melody and bass lines (`HookPlan`, up to 4 bars) and drum fills
+    /// 67 · The parts' own melody and bass lines (`HookPlan`, up to 8 bars since 68) and drum fills
     /// (`FillPlan`), written note for note. Optional for older plans.
     public var lines: [HookPlan]? = nil
     public var fills: [FillPlan]? = nil
@@ -116,9 +116,13 @@ public enum ClaudeBacking {
     chord of a loop), a rhythm of its own with rests and syncopation, 4 to 16 notes, in the style's register (bass \
     E1–G3, lead G3–C6). parts: where it plays, usually the intro and the choruses (it opens the song). none only \
     when the musician wants no riff or the style has no lines (a pad drone).
-    - lines: the song's other written lines, note for note like the hook, 1 to 4 bars each, at most 6: a melody \
+    - lines: the song's other written lines, note for note like the hook, 1 to 8 bars each, at most 6: a melody \
     for the verse and another for the chorus (track lead) and a bass line of the style for the verse and the chorus \
-    (track bass) where a backing style would only hold roots. Each fits the chords of the parts it names; the chorus \
+    (track bass) where a backing style would only hold roots. Write a lead as a singer or a soloist phrases it, \
+    over 8 bars (4 in a short part): a motif (bars 1–2), its answer (3–4), the motif again changed in pitch or \
+    rhythm (5–6) and a cadence that comes home on a long note (7–8); mostly steps with a few leaps that resolve, \
+    long notes on strong beats, rests to breathe, one high point near the end. Never the same bar four times, \
+    never even runs of eighths like a game tune. Each fits the chords of the parts it names; the chorus \
     line differs from the verse line in rhythm and range. A line given for a part replaces the hook there. [] when \
     the musician keeps the song's lines or the style plays no lines.
     - fills: drum fills the drummer of this style would play into the next part, at most 4, mostly at the end of the \
