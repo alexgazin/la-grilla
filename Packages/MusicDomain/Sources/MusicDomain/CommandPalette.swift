@@ -11,6 +11,8 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     /// 61 · "Any song" (stems), karaoke and the room nearby (design §1.1, §2.1). Their titles live in the Stems and
     /// Room tables (`CommandDescriptor.table`).
     case stems, karaoke, room
+    /// 69 · Backing mode: play live over the song (title in the BackingTrack table).
+    case backingMode
 }
 
 /// What a command needs from the query.
@@ -36,6 +38,7 @@ public struct CommandDescriptor: Sendable, Equatable, Identifiable {
         switch id {
         case .stems, .karaoke: "Stems"
         case .room: "Room"
+        case .backingMode: "BackingTrack"
         default: nil
         }
     }
@@ -96,6 +99,10 @@ public enum CommandCatalog {
               synonyms: ["bass", "бас", "басс", "настройки баса"]),
         .init(id: .perform, title: "Perform", symbol: "music.mic", parameter: nil,
               synonyms: ["perform", "live", "stage", "выступление", "концерт", "сцена", "живое исполнение"]),
+        // 69 · Playing live over a backing track (minus-one, click, setlist).
+        .init(id: .backingMode, title: "Play over a backing track", symbol: "music.note.list", parameter: nil,
+              synonyms: ["backing track", "minus one", "play along", "click track", "setlist", "gig", "in-ear click",
+                         "минусовка", "играть под минус", "играть под минусовку", "сетлист", "клик в ухо", "репетиция", "без мелодии"]),
         .init(id: .settings, title: "Settings", symbol: "gearshape", parameter: nil,
               synonyms: ["settings", "preferences", "настройки", "параметры"]),
         .init(id: .projects, title: "Projects", symbol: "square.stack.3d.up", parameter: nil,

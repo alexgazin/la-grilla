@@ -178,7 +178,7 @@ enum TabletPresentation {
         case .studioMix, .dynamics, .stemMix, .roomPanel, .plugins, .sections, .automation, .audioTracks: .panel
         case .notes, .voice, .practicePlayer, .stemNotes, .master, .harmony, .vj: .page
         case .export, .projects, .settings, .soundPacks, .newProject, .help, .whatsNew: .form
-        case .perform, .karaoke: .fullScreen
+        case .perform, .karaoke, .backingMode: .fullScreen
         default: .sheet
         }
     }

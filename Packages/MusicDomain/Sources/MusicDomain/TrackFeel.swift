@@ -138,7 +138,8 @@ public extension Project {
         let everyTrack = level != FeelLevel.none
         guard everyTrack || playing.contains(where: { $0.studioSound != nil }) else { return [] }
         return playing.map { track in
-            everyTrack || track.studioSound != nil ? TrackFeel.kernelValue(for: track, level: level, seedOrigin: origin) : LGTrackFeel()
+            // 69 · The backing click gets no per-hit spread.
+            track.id == ClickTrack.id ? LGTrackFeel() : everyTrack || track.studioSound != nil ? TrackFeel.kernelValue(for: track, level: level, seedOrigin: origin) : LGTrackFeel()
         }
     }
 

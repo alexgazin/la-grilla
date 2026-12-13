@@ -108,6 +108,12 @@ import Observation
     @ObservationIgnored weak var roomObserver:(any RoomObserver)?
     /// 61 · P: karaoke and practice gains applied to the song in `sync()` (runtime only; nil = none).
     var practiceOverlay:PracticeOverlay?
+    /// 69 · Backing mode: tempo, key, my part, the click and the vamp, applied to a copy of the song in `sync()` like the
+    /// practice overlay (never in the song, its history or a studio export; nil = none), and what it made of the song.
+    var backing:BackingSetup?
+    var backingResolution:BackingResolution?
+    /// 69 · The backing screen's state (setlist, cue, pedal, export) lives as long as the session.
+    @ObservationIgnored lazy var backingTransport=BackingTransport(session:self)
     /// 61 · T: an audio or video file opened from Files, "Open in…" or Share, waiting for "Any song".
     var pendingSongFile:URL?
     /// 61 · J: a room link (`lagrilla://room#…`) waiting for the room screen.
@@ -117,6 +123,8 @@ import Observation
         case stems, stemMix, karaoke, stemNotes, room, roomPanel
         // 70 · The studio version (ACE-Step 1.5 through the La Grilla server).
         case studioTake
+        // 69 · Backing mode: the musician plays live over the song (BackingModeView).
+        case backingMode
         var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
@@ -415,9 +423,18 @@ import Observation
         prepareInstruments(for:drumPlayback ?? project)
         // 61 · P: karaoke and practice gains, on a copy (never in the song, its history or an export), and the loop practice plays.
         // 61 · U: plug-in tracks that are not live play their frozen or built-in sound (PluginInstrumentHost.swift).
-        let playing=pluginPlayback(practiceOverlay.map{overlay in overlay.applied(to:drumPlayback ?? project)} ?? (drumPlayback ?? project))
+        // 69 · Backing mode (when practice is not open): the played copy, the whole song or the vamped part, and the studio
+        // metronome only when the song has no room for the click track.
+        let backingPlay=practiceOverlay == nil ? backing.map{$0.resolve(drumPlayback ?? project)} : nil
+        backingResolution=backingPlay
+        let playing=pluginPlayback(backingPlay?.played ?? practiceOverlay.map{overlay in overlay.applied(to:drumPlayback ?? project)} ?? (drumPlayback ?? project))
         let practiceLoop=practiceOverlay?.loop.flatMap{range in range.upperBound<=playing.length ? range:nil}
-        audio.submit(playing,loop:practiceLoop != nil || loop,range:practiceLoop ?? loopRange);audio.metronome(metronome);syncMIDI()
+        if let backingPlay {
+            let vamp=backingPlay.loop.flatMap{range in range.upperBound<=playing.length ? range:nil}
+            audio.submit(playing,loop:vamp != nil,range:vamp ?? 0..<playing.length);audio.metronome(backing?.click != nil && !backingPlay.clickPlaced);syncMIDI()
+        } else {
+            audio.submit(playing,loop:practiceLoop != nil || loop,range:practiceLoop ?? loopRange);audio.metronome(metronome);syncMIDI()
+        }
         // 54: an undo can bring back a clip whose take was let go; load it again.
         if project.hasAudioTracks || !PluginInstrumentEditing.frozenAssets(project).isEmpty,audioTakesMissing,!loadingTakes{Task{await loadAudioTakes()}}
         if project.masterPlugins != nil || !audio.masterSignature.isEmpty{syncMasterPlugins()}
@@ -680,6 +697,7 @@ import Observation
         case .sections: presentEditor(.sections)
         case .bass: presentEditor(.bass)
         case .perform: sheet = .perform
+        case .backingMode: finishTake();sheet = .backingMode
         case .settings: presentEditor(.settings)
         case .projects: sheet = .projects
         case .newProject: sheet = .newProject
@@ -1407,7 +1425,9 @@ import Observation
             if let id=UUID(uuidString:String(saved[1])),p.sections.contains(where:{$0.id==id}){selectedSection=id}
         }
         restoringWorkspace=false
-        applyListeningDefault();restoreGeneratedLoop();audio.seek(section.start);sync();sheet=nil
+        applyListeningDefault();restoreGeneratedLoop();audio.seek(section.start);sync()
+        // 69 · The next song of a setlist opens under the backing screen, which stays.
+        if sheet != .backingMode{sheet=nil}
         UserDefaults.standard.set(p.id.uuidString,forKey:lastProjectKey)
     }
     @ObservationIgnored private var restoringWorkspace=false

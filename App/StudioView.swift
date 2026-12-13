@@ -155,7 +155,7 @@ struct StudioView: View {
             .scrollContentBackground(.hidden).tint(.mint).presentationDragIndicator(.visible)
             .luzSheet(sheet.luzSheetStyle)
             .modifier(TabletSheetSizing(sheet:sheet)) // 61 · I: .page and .form sizes on iPad (design §4.6); nothing on iPhone
-            .environment(\.luzSolidChrome,sheet == .perform || sheet == .karaoke)
+            .environment(\.luzSolidChrome,sheet == .perform || sheet == .karaoke || sheet == .backingMode)
     }
     @ViewBuilder private func sheetScreen(_ sheet:Session.Sheet)->some View {
         switch sheet {
@@ -230,6 +230,8 @@ struct StudioView: View {
         case .room: RoomView(session:session)
         case .roomPanel: RoomPanel(session:session)
         case .studioTake: StudioTakeView(session:session)
+        // 69 · Backing mode (solid, like Perform).
+        case .backingMode: BackingModeView(session:session)
         }
     }
     /// Grid, Jam and Mixer replace each other with a short cross-fade and settle (no blur:

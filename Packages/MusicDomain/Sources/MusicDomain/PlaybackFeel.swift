@@ -139,7 +139,9 @@ public enum PlaybackFeel {
         let levels = SectionLevels(project)
 
         var groups: [GroupKey: [Int]] = [:]
-        for (index, note) in notes.enumerated() where roles.indices.contains(note.track) {
+        // 69 · The backing click stays on the grid.
+        let click = project.tracks.firstIndex { $0.id == ClickTrack.id }
+        for (index, note) in notes.enumerated() where roles.indices.contains(note.track) && note.track != click {
             let absolute = max(0, note.tick + origin)
             groups[GroupKey(track: note.track, step: absolute / step, pad: note.pad >= 0 ? note.pad : -1), default: []].append(index)
         }

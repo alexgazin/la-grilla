@@ -35,6 +35,8 @@ public enum RoomField: String, Codable, CaseIterable, Sendable {
     case bassOctave, bassGate, license, publishing, midi, masterPlugins, arrangementRecipe, hasComposedEnding
     /// A teacher's beat, a harmony exercise and the "Make your version" credit travel with the song too.
     case assignment, harmonyAssignment, remixOf
+    /// 69 · Backing-mode presets ("Without melody", …) are saved with the song, so the room carries them too.
+    case backingPresets
 }
 
 /// A collection whose order an operation may set.
@@ -376,6 +378,8 @@ public enum RoomDiff {
         "Track.guideVoice",
         // 61
         "Track.instrumentPlugin", "Track.pluginFreeze", "AudioTrack.stem", "AudioAssetRecord.stem", "Project.mastering",
+        // 69 · backing mode
+        "Project.backingPresets",
     ]
 }
 

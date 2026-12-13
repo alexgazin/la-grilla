@@ -433,6 +433,9 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     /// 61 · Mastering 2.0 (group M): target, glue, width, character and the measured make-up gain. Nil = the
     /// classic master (58 glue, master gain, limiter); makes the song schema 18.
     public var mastering:Mastering?
+    /// 69 · Named minus-one setups for playing live over the song (`BackingPreset`). Nil in older files and in songs
+    /// without one (no key is written); an older app ignores the key, so the schema stays.
+    public var backingPresets:[BackingPreset]?
     /// Legacy register for implicit root bass. To change it in an existing project,
     /// use MusicalEditing.setBassRegister: explicit rootBassPitch values are absolute
     /// and must be shifted atomically as well; raw field assignment does not do that.
@@ -488,6 +491,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
             if track.guideVoice != nil,track.role != .melody{throw MusicError.invalidProject}}
         try PluginInstrumentEditing.validate(self)
         try mastering?.validate()
+        // 69 · Backing presets: at most 32, named, unique names.
+        if let presets=backingPresets{guard presets.count<=BackingPreset.limit,Set(presets.map(\.name)).count==presets.count else{throw MusicError.invalidProject};for preset in presets{try preset.validate()}}
         guard sections.allSatisfy({$0.color.map{(0...3).contains($0)} ?? true}),sections.allSatisfy({$0.filterSweep?.isValid ?? true}) else{throw MusicError.invalidProject}
         try midi?.validate(self)
         try masterEQ?.validate()

@@ -63,6 +63,8 @@ public enum ProjectMerge {
         result.masterPlugins = pick(b.masterPlugins, mine.masterPlugins, theirs.masterPlugins, twoWay, &report)
         result.assignment = pick(b.assignment, mine.assignment, theirs.assignment, twoWay, &report)
         result.harmonyAssignment = pick(b.harmonyAssignment, mine.harmonyAssignment, theirs.harmonyAssignment, twoWay, &report)
+        // 69: the minus-one presets merge as one setting.
+        result.backingPresets = pick(b.backingPresets, mine.backingPresets, theirs.backingPresets, twoWay, &report)
         let mergedMarkers = list(base?.markers ?? [], mine.markers ?? [], theirs.markers ?? [], &report, combine: nil)
         result.markers = mergedMarkers.isEmpty && mine.markers == nil ? nil : mergedMarkers
         result.sections = list(base.map(\.sections), mine.sections, theirs.sections, &report, combine: nil)
