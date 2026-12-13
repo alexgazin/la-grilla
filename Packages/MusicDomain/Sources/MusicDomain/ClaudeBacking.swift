@@ -560,6 +560,16 @@ public enum ClaudeBacking {
         var upgrades: [PackUpgrade] = []
         let heavy = ["metal", "металл", "метал", "heavy", "тяжёл", "тяжел", "hard rock", "хард", "рэпкор", "рэп-кор", "rapcore", "nu metal",
                      "ню-метал", "punk", "панк", "grunge", "гранж", "distortion", "дисторшн", "перегруз"].contains { words.lowercased().contains($0) }
+        // 68 · The DI guitar is recorded straight from the pickups, for an amp the app does not have: in a
+        // heavy song (metal, punk, rapcore…) it played clean and thin, so the overdriven guitar plays the
+        // parts it was chosen for.
+        if heavy {
+            for index in result.tracks.indices where result.tracks[index].locked != true && result.tracks[index].studioSound == "electric-di"
+                && project.tracks.first(where: { $0.id == result.tracks[index].id })?.studioSound != "electric-di" {
+                result.tracks[index].studioSound = "electric-overdrive"
+                for change in playing.indices where playing[change].trackID == result.tracks[index].id { playing[change].id = "electric-overdrive" }
+            }
+        }
         for index in result.tracks.indices where result.tracks[index].locked != true {
             let track = result.tracks[index]
             guard let entry = InstrumentCatalog.entry(track.studioSound), entry.isPackOnly, let pack = entry.full?.packID,

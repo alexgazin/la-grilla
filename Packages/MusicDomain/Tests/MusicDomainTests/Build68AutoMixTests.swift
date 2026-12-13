@@ -75,3 +75,32 @@ import Testing
         #expect(events.map(\.tick).max() == 30 * ppq)
     }
 }
+
+extension Build68AutoMixTests {
+    /// The comping guitarist plays the chords where the chord track rests: it sits like the chords,
+    /// not under them like a pad (it went 12–18 dB down as a layer).
+    @Test func theRhythmGuitarSitsLikeTheChords() throws {
+        var song = Self.band()
+        var comp = Track(role: .melody)
+        comp.name = GuitarPhrases.trackName
+        song.tracks.append(comp)
+        let ids = song.tracks.map(\.id)
+        let moves = AutoMix.moves(song, loudness: [ids[0]: -20, ids[4]: -25], genre: .pop)
+        #expect(moves[ids[4]] == nil, "the chords' place in pop is 5 LU under the drums")
+    }
+
+    /// A heavy song never keeps the unamped DI guitar Claude chose: the overdriven one plays it.
+    @Test func metalPlaysTheOverdrivenGuitarNotTheDI() throws {
+        let json = #"""
+        {"title": "Metal", "tempo": 168, "key": {"root": "E", "mode": "minor"}, "explanation": "",
+         "instruments": {"chords": "electric-di", "drums": "kit-rock"},
+         "sections": [{"name": "Verse", "bars": 4, "chords": [{"symbol": "E5", "beats": 8}, {"symbol": "F5", "beats": 8}], "rhythm": "rock-punk", "bass": "rootFifth", "texture": "stabs", "energy": "dense"}]}
+        """#
+        let plan = try JSONDecoder().decode(BackingPlan.self, from: Data(json.utf8))
+        var brief = BackingBrief(style: "metal", keepKeyAndTempo: false, form: .free)
+        brief.installedPacks = Set(InstrumentCatalog.all.compactMap { $0.full?.packID })
+        let result = try ClaudeBacking.candidate(plan, brief: brief, project: .demo())
+        #expect(!result.project.tracks.contains { $0.studioSound == "electric-di" })
+        #expect(result.project.tracks.contains { $0.studioSound == "electric-overdrive" })
+    }
+}

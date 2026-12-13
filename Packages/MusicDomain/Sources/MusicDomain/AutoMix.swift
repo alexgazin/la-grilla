@@ -58,7 +58,10 @@ public enum AutoMix {
     /// part). Locked tracks and tracks already in place keep their faders.
     public static func moves(_ project: Project, loudness: [UUID: Double], genre: BeatPreset.Genre?, locked: Set<UUID> = []) -> [UUID: Double] {
         let table = targets(for: genre)
-        let parts = Dictionary(uniqueKeysWithValues: project.tracks.indices.map { (project.tracks[$0].id, AudibleArrangement.part(of: $0, in: project)) })
+        // The real guitarist's comping (`GuitarPhrases`) plays the chords where the chord track rests.
+        let parts = Dictionary(uniqueKeysWithValues: project.tracks.indices.map { index in
+            (project.tracks[index].id, project.tracks[index].name == GuitarPhrases.trackName ? .chords : AudibleArrangement.part(of: index, in: project))
+        })
         // The reference: the first measured drums, else the chords, else the loudest part.
         let reference: (id: UUID, target: Double)? = {
             for part in [AudibleArrangement.Part.drums, .chords] {
