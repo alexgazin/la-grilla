@@ -575,7 +575,9 @@ public enum BackingRender {
     /// Calmer sections drop ghost notes, fills and in-between hats; denser ones add
     /// sixteenth hats and a crash on the first beat. Notes you wrote stay in the pattern.
     public static func shapeDrums(_ notes: [CompiledNote], project: Project) -> [CompiledNote] {
-        let shaped = project.sections.filter { ($0.backing?.resolvedEnergy ?? .normal) != .normal }
+        // 68: a drummer's phrases (`DrumPhrases`) were chosen calm or full for their part and keep every
+        // ghost note as played.
+        let shaped = project.sections.filter { ($0.backing?.resolvedEnergy ?? .normal) != .normal && !DrumPhrases.plays($0, in: project) }
         guard !shaped.isEmpty, let drumsIndex = project.tracks.firstIndex(where: { $0.role == .drums }) else { return notes }
         var result: [CompiledNote] = []
         result.reserveCapacity(notes.count)

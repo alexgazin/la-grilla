@@ -516,18 +516,30 @@ public enum ClaudeBacking {
         if brief.form != .keep {
             for line in (plan.lines ?? []).prefix(6) { linePatterns.formUnion(HookPlan.place(line, in: &result, sections: written, lead: writesLead, repairs: &repairs)) }
         }
-        if !noDrums {
-            for fill in (plan.fills ?? []).prefix(4) { FillPlan.apply(fill, to: &result, sections: written) }
-        }
-        // 67 · The backing's new drums played the way human drummers play its style (`LiveGroove`).
-        let oldPatterns = Set(project.patterns.map(\.id))
         let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
             ?? RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
+        // 68 · The parts' drums played by a real drummer (`DrumPhrases`): one Groove MIDI Dataset drummer's
+        // own phrases and fills, as recorded, in the parts whose beat is of a band style (rock, punk and
+        // metal, funk, soul and R&B, hip-hop with boom bap, lo-fi and neo-soul, jazz, latin, afro-cuban,
+        // afrobeat, reggae, pop, country, gospel, New Orleans, blues). Machine styles (trap, house,
+        // techno, drum'n'bass, drill, phonk, reggaeton…) and hand drums keep their beats. A part Claude
+        // wrote a fill for ends with Claude's fill (written over the phrases below).
+        var phrasePatterns = Set<UUID>()
+        if !noDrums {
+            let fills = (plan.fills ?? []).prefix(4).filter { $0.hits() != nil }
+            let claudeFills = Set(result.sections.filter { section in written.contains(section.id) && fills.contains { HookPlan.names([$0.part], section.name) } }.map(\.id))
+            phrasePatterns = DrumPhrases.perform(&result, words: words, sections: written, claudeFills: claudeFills,
+                                                 seed: StyleHarmony.seed(words + " drummer") &+ UInt64(max(0, brief.variation)), genre: genre)
+            for fill in fills { FillPlan.apply(fill, to: &result, sections: written) }
+        }
+        // 67 · The backing's other new drums played the way human drummers play its style (`LiveGroove`);
+        // 68: never the drummers' phrases, which are already played (`LiveGroove` leaves them).
+        let oldPatterns = Set(project.patterns.map(\.id))
         // The live latin beats are filed under world music; they play with the latin drummers' timing.
         let latinBeat = result.sections.contains { $0.backing?.rhythm?.hasPrefix("live-latin") == true }
         if let genre, let drummers = latinBeat ? "latin" : LiveGroove.style(words: words, genre: genre) {
             LiveGroove.perform(&result, style: drummers, seed: StyleHarmony.seed(words) &+ UInt64(max(0, brief.variation)),
-                               only: Set(result.patterns.map(\.id)).subtracting(oldPatterns))
+                               only: Set(result.patterns.map(\.id)).subtracting(oldPatterns).subtracting(phrasePatterns))
         }
         // 67 · Claude's lines played the way a player of the style leans on them (`LiveLines`); a
         // style the words do not place plays like pop, a machine style stays on the grid.

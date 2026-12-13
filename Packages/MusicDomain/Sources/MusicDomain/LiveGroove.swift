@@ -66,7 +66,8 @@ public enum LiveGroove {
         let step = ppq / 4
         for index in project.patterns.indices where drumPatterns.contains(project.patterns[index].id) && only.map({ $0.contains(project.patterns[index].id) }) != false {
             var pattern = project.patterns[index]
-            guard !pattern.drums.isEmpty else { continue }
+            // 68: a drummer's own phrases (`DrumPhrases`) are already played; they stay as played.
+            guard !pattern.drums.isEmpty, pattern.template?.hasPrefix(DrumPhrases.templatePrefix) != true else { continue }
             let dice = FeelDice(base: seed ^ (UInt64(index) &* 0x9e37_79b9_7f4a_7c15))
             // The table's velocities, read against each lane's own average: an accent map, not levels.
             let means = lanes.map { cells -> Double in

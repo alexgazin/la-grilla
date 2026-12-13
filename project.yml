@@ -32,7 +32,7 @@ targets:
       - Features
       - AudioRuntime
       - path: Resources
-        excludes: [FactoryInstruments, Instruments, Acknowledgements, Loops, Voice]
+        excludes: [FactoryInstruments, Instruments, Acknowledgements, Loops, Phrases, Voice]
       - path: Resources/FactoryInstruments
         type: folder
         buildPhase: resources
@@ -47,6 +47,10 @@ targets:
         buildPhase: resources
       # 60: the note loops (group R's LoopForge output, CC0), read as Loops/loops.json.
       - path: Resources/Loops
+        type: folder
+        buildPhase: resources
+      # 68: real drummers' phrases (Groove MIDI Dataset, CC BY 4.0), read as Phrases/drums.json.
+      - path: Resources/Phrases
         type: folder
         buildPhase: resources
       # 60 · Voice 2.0 (group G): the guide singer's English lexicon (CMUdict subset, BSD) and its licence.

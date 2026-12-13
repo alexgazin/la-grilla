@@ -85,6 +85,9 @@ if notices.is_dir():resource_refs.append(ref(str(notices.relative_to(ROOT)),'fol
 # 60: the note loops (group R's LoopForge output, CC0), a folder reference read as Loops/loops.json.
 loops=ROOT/'Resources/Loops'
 if loops.is_dir():resource_refs.append(ref(str(loops.relative_to(ROOT)),'folder'))
+# 68: real drummers' phrases (Groove MIDI Dataset, CC BY 4.0), a folder reference read as Phrases/drums.json.
+phrases=ROOT/'Resources/Phrases'
+if phrases.is_dir():resource_refs.append(ref(str(phrases.relative_to(ROOT)),'folder'))
 # 60 · Voice 2.0 (group G): the guide singer's English lexicon (a CMUdict subset) and its licence, read as Voice/….
 voice=ROOT/'Resources/Voice'
 if voice.is_dir():resource_refs.append(ref(str(voice.relative_to(ROOT)),'folder'))

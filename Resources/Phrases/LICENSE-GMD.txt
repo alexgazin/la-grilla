@@ -1,0 +1,13 @@
+drums.json: drum phrases from the Groove MIDI Dataset
+
+Groove MIDI Dataset, Google LLC, CC BY 4.0, https://magenta.tensorflow.org/datasets/groove
+
+The phrases are performances by ten drummers recorded on a Roland TD-11 electronic kit by Google's
+Magenta team (Jon Gillick, Adam Roberts, Jesse Engel, Douglas Eck and David Bamman, "Learning to Groove
+with Inverse Sequence Transformations", ICML 2019). They are licensed under the Creative Commons
+Attribution 4.0 International License: https://creativecommons.org/licenses/by/4.0/
+
+Changes made by La Grilla (scripts/phrases/make_drum_phrases.py): 4/4 takes only; cut into 4- and 8-bar
+beat phrases and 1- and 2-bar fills from a downbeat; the kit's notes mapped to the app's drum pads; doubled
+hits of one stroke merged; times written in beats (ticks at 960 per quarter note) at the listed tempo;
+a selection per style and drummer.
