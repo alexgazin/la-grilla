@@ -80,3 +80,24 @@ UI-тесты (`--uitesting`) встроенный код не видят, кр�
 - Реальный запрос к `claude-haiku-5-5` через код тестировщика вернул ответ.
 - `/join` отдаёт ссылку в приложение и не пропускает HTML в коде.
 - Тесты сервера: `npm test`, 10 из 10.
+
+## 70 · Studio version (fal.ai)
+
+The same `claude` service relays the "Studio version" button to ACE-Step 1.5 on fal.ai. The fal key lives only in the `FAL_KEY` service variable; the app reaches it with the same access code (`x-lagrilla-code`).
+
+| Route | What it does |
+|---|---|
+| `POST /fal/upload` | Returns a signed fal CDN slot (`upload_url`, `file_url`); the app PUTs the rendered song (m4a) there |
+| `POST /fal/studio` | Starts `fal-ai/ace-step-1.5/cover`: `source_audio_url` (fal CDN only), `prompt`, `bpm`, `key_scale`, `cover_strength` 0.2–1, `seed` |
+| `POST /fal/loop` | Starts a 10–30 s instrumental loop (`fal-ai/ace-step-1.5`) |
+| `GET /fal/result/<id>` | `pending` (with queue position), `done` with `audio_url`, or `failed` |
+
+| Variable | What |
+|---|---|
+| `FAL_KEY` | fal.ai key of the owner |
+| `FAL_DAILY_LIMIT` | starts per code per day (30) |
+| `FAL_GLOBAL_DAILY_LIMIT` | starts per day for all codes together (100) |
+
+Cost: $0.0003 per output second, about $0.03–0.05 per 2–3-minute song. Out of balance: 402, the app says "The studio balance is used up". `/health` shows `"studio": true` when the key is set.
+
+The first job after a quiet spell can wait in fal's queue for several minutes (seen: about 10); later ones take 8–16 s. The app keeps polling for up to 15 minutes and shows the queue position.
