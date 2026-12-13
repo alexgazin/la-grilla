@@ -60,7 +60,7 @@ struct Build58ClaudeTests {
         let result = try ClaudeBacking.candidate(Self.plan(parts), brief: BackingBrief(style: "lo-fi", form: .keep), project: project)
         #expect(result.project.feel == .loose, "“groovy” became lo-fi's Loose")
         #expect(result.repairs.contains { $0.contains("groovy") }, "\(result.repairs)")
-        #expect(result.repairs.contains { $0.contains("Chorus") && $0.contains("strum") }, "A hand on a pulse texture is listed")
+        #expect(!result.repairs.contains { $0.contains("Chorus") && $0.contains("strum") }, "67: a hand on a pulse texture is dropped quietly")
         #expect(result.project.sections[1].backing?.strumHand == nil)
         #expect(result.repairs.contains { $0.contains("wobbly") })
         #expect(result.project.sections[2].backing?.strumHand == nil, "An unknown hand plays normally")
