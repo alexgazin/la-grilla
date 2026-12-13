@@ -4020,3 +4020,8 @@
 "Tap again to let the song play on" = "Tap again to let the song play on";
 
 "The instruments Claude chose are downloaded and play now" = "The instruments Claude chose are downloaded and play now";
+
+/* 68 · Claude's lines: repairs */
+"The song's riff had no track to play on and was left out." = "The song's riff had no track to play on and was left out.";
+"The track for Claude's line is locked, so it keeps what it plays." = "The track for Claude's line is locked, so it keeps what it plays.";
+"The song has no room for another track, so Claude's bass line was left out." = "The song has no room for another track, so Claude's bass line was left out.";

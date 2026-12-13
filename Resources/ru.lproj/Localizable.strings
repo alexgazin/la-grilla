@@ -4022,3 +4022,8 @@
 "Tap again to let the song play on" = "Коснитесь ещё раз, чтобы песня играла дальше";
 
 "The instruments Claude chose are downloaded and play now" = "Инструменты, которые выбрал Claude, скачаны и уже играют";
+
+/* 68 · Claude's lines: repairs */
+"The song's riff had no track to play on and was left out." = "Для рифа не нашлось дорожки, его пропустили.";
+"The track for Claude's line is locked, so it keeps what it plays." = "Дорожка для партии Claude заблокирована, поэтому на ней осталось прежнее.";
+"The song has no room for another track, so Claude's bass line was left out." = "В песне нет места для ещё одной дорожки, поэтому басовую партию Claude пропустили.";
