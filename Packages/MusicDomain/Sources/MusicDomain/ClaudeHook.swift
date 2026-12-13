@@ -81,11 +81,21 @@ public struct HookPlan: Codable, Equatable, Sendable {
     /// other parts sharing a pattern keep theirs). False when there is nothing to play it on.
     @discardableResult
     static func apply(_ hook: HookPlan, to project: inout Project, sections allowed: Set<UUID>? = nil, repairs: inout [String]) -> Bool {
-        guard hook.track != "none", let events = hook.events() else { return false }
+        !place(hook, in: &project, sections: allowed, repairs: &repairs).isEmpty
+    }
+
+    /// `apply`, returning the patterns it wrote (one per part). 67 · Each repetition of the line is
+    /// fitted to the chords sounding under it (`fit`); a locked track keeps what it plays.
+    static func place(_ hook: HookPlan, in project: inout Project, sections allowed: Set<UUID>? = nil, repairs: inout [String]) -> [UUID] {
+        guard hook.track != "none", let events = hook.events() else { return [] }
         let role: TrackRole = hook.track == "bass" ? .bass : .melody
         guard let track = project.tracks.firstIndex(where: { $0.role == role }) else {
             repairs.append(NSLocalizedString("The song's riff had no track to play on and was left out.", comment: "AI repair"))
-            return false
+            return []
+        }
+        guard project.tracks[track].locked != true else {
+            repairs.append(NSLocalizedString("The track for Claude's line is locked, so it keeps what it plays.", comment: "AI repair"))
+            return []
         }
         // Into the track's register, by octaves.
         let range = role == .bass ? 28...55 : 55...86
@@ -95,7 +105,7 @@ public struct HookPlan: Codable, Equatable, Sendable {
         while middle + shift > range.upperBound { shift -= 12 }
         let span = max(1, min(4, hook.bars)) * barTicks
         let wanted = hook.parts.map { $0.lowercased().trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-        var played = false
+        var placed: [UUID] = []
         for section in project.sections where allowed?.contains(section.id) != false {
             let name = section.name.lowercased()
             guard wanted.contains(where: { name == $0 || name.hasPrefix($0 + " ") || $0.hasPrefix(name + " ") }) else { continue }
@@ -115,14 +125,15 @@ public struct HookPlan: Codable, Equatable, Sendable {
             if starts.count > 1, let last = notes.indices.last {
                 notes[last].duration = max(notes[last].duration, min(2 * ppq, section.length - notes[last].tick))
             }
+            notes = fit(notes, chords: Arrangement.harmony(project, section: section), scale: project.pitchClasses, bass: role == .bass)
             let pattern = Pattern(length: section.length, notes: notes)
             project.patterns.append(pattern)
             var clips = project.tracks[track].clips.filter { $0.start + $0.length <= section.start || $0.start >= section.start + section.length }
             clips.append(Clip(patternID: pattern.id, start: section.start, length: section.length))
             project.tracks[track].clips = clips.sorted { $0.start < $1.start }
-            played = true
+            placed.append(pattern.id)
         }
-        return played
+        return placed
     }
 }
 

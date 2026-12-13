@@ -499,13 +499,14 @@ public enum ClaudeBacking {
         // 67 · The song's own riff, as Claude wrote it, in the parts it names (form free only: a kept
         // song keeps its lines).
         let written = Set(targets.filter { result.sections.indices.contains($0) }.map { result.sections[$0].id }).subtracting(brief.lockedSections)
+        var linePatterns = Set<UUID>()
         if brief.form != .keep, let hook = plan.hook {
-            HookPlan.apply(hook, to: &result, sections: written, repairs: &repairs)
+            linePatterns.formUnion(HookPlan.place(hook, in: &result, sections: written, repairs: &repairs))
         }
         // 67 · The parts' own lines and fills, as Claude wrote them (a line for a part replaces the
         // hook there; the fills end the new beats before LiveGroove plays them).
         if brief.form != .keep {
-            for line in (plan.lines ?? []).prefix(6) { HookPlan.apply(line, to: &result, sections: written, repairs: &repairs) }
+            for line in (plan.lines ?? []).prefix(6) { linePatterns.formUnion(HookPlan.place(line, in: &result, sections: written, repairs: &repairs)) }
         }
         if !noDrums {
             for fill in (plan.fills ?? []).prefix(4) { FillPlan.apply(fill, to: &result, sections: written) }
@@ -517,6 +518,12 @@ public enum ClaudeBacking {
         if let genre, let drummers = LiveGroove.style(words: words, genre: genre) {
             LiveGroove.perform(&result, style: drummers, seed: StyleHarmony.seed(words) &+ UInt64(max(0, brief.variation)),
                                only: Set(result.patterns.map(\.id)).subtracting(oldPatterns))
+        }
+        // 67 · Claude's lines played the way a player of the style leans on them (`LiveLines`); a
+        // style the words do not place plays like pop, a machine style stays on the grid.
+        if !linePatterns.isEmpty {
+            LiveLines.perform(&result, style: genre.map { LiveGroove.style(words: words, genre: $0) } ?? "pop",
+                              seed: StyleHarmony.seed(words + " lines") &+ UInt64(max(0, brief.variation)), only: linePatterns)
         }
         result.removeUnusedPatterns()
         try result.validate()
