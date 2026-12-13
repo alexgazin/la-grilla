@@ -85,7 +85,7 @@ final class Build60LatencyUITests: XCTestCase {
         shoot("60-latency-saved")
         // Back in Jam the badge shows the measured value.
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.navigationBars["Settings"].buttons["Done"].tap()
+        app.sheetClose("settings").tap()
         XCTAssertTrue(eventually { badge.exists && badge.label.contains("23 ms") }, badge.label)
     }
 

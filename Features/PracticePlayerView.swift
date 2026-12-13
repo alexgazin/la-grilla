@@ -231,8 +231,8 @@ struct PracticePlayerView: View {
             .safeAreaBar(edge: .bottom) { playBar }
             .navigationTitle(StemsCopy.text("Practice")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(StemsCopy.text("Done")) { close() }.accessibilityIdentifier("practice.done")
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCloseButton(id: "practice.close") { close() }
                 }
             }
         }
@@ -739,8 +739,9 @@ struct PracticeFileOverview: View {
     private func loopBand(width: CGFloat) -> some View {
         let total = max(0.5, player.duration)
         let start = CGFloat(player.loopStart / total) * width, end = CGFloat(player.loopEnd / total) * width
-        return Rectangle().fill(Color.mint.opacity(0.16)).frame(width: max(2, end - start)).offset(x: start)
-            .overlay(alignment: .leading) { Rectangle().fill(Color.mint).frame(width: 2).offset(x: start) }
+        // 66: the loop's own accent (`Color.loop`), as on the Grid's ruler and the transport.
+        return Rectangle().fill(Color.loop.opacity(0.16)).frame(width: max(2, end - start)).offset(x: start)
+            .overlay(alignment: .leading) { Rectangle().fill(Color.loop).frame(width: 2).offset(x: start) }
             .allowsHitTesting(false)
     }
 }

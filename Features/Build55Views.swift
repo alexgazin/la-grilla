@@ -97,7 +97,7 @@ struct ArpeggiatorView: View {
                 }
             }
             .navigationTitle("Arpeggiator").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { stop(); session.sheet = nil }.accessibilityIdentifier("arpeggiator.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "arpeggiator.close") { stop(); session.sheet = nil } } }
             .onAppear { if trackID == nil { trackID = session.arpeggiatorTrackID ?? sources.first?.id } }
             .onDisappear { stop() }
         }

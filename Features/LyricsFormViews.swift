@@ -39,11 +39,11 @@ struct LyricsFormView: View {
             }
             .background(Color.ink)
             .navigationTitle("Song form from lyrics").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("lyricsform.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "lyricsform.close") { dismiss() } } }
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { makeOffline() })
         .onAppear { load() }
         .onDisappear { request.cancel(); session.endHarmonyPreview() }
     }

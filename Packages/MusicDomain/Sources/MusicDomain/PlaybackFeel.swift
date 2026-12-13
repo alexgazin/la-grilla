@@ -139,7 +139,9 @@ public enum PlaybackFeel {
         let levels = SectionLevels(project)
 
         var groups: [GroupKey: [Int]] = [:]
-        for (index, note) in notes.enumerated() where roles.indices.contains(note.track) {
+        // 69 · The backing click stays on the grid.
+        let click = project.tracks.firstIndex { $0.id == ClickTrack.id }
+        for (index, note) in notes.enumerated() where roles.indices.contains(note.track) && note.track != click {
             let absolute = max(0, note.tick + origin)
             groups[GroupKey(track: note.track, step: absolute / step, pad: note.pad >= 0 ? note.pad : -1), default: []].append(index)
         }
@@ -189,8 +191,11 @@ public enum PlaybackFeel {
     /// range and rebased. The feel is decided on absolute ticks, so a fragment hears the same push
     /// and pull as the song. A song on the grid takes `Compiler.notes(project, range:)` unchanged.
     public static func performed(_ project: Project, range: Range<Int>) -> [CompiledNote] {
-        guard project.playsWithFeel else { return Compiler.notes(project, range: range) }
-        let whole = apply(Compiler.notes(project), project: project, floor: range.lowerBound, end: project.length)
+        let articulated = PartArticulation.applies(to: project)
+        guard project.playsWithFeel || articulated else { return Compiler.notes(project, range: range) }
+        let felt = apply(Compiler.notes(project), project: project, floor: range.lowerBound, end: project.length)
+        // 65: each realism track's articulation, as live playback plays it.
+        let whole = articulated ? PartArticulation.apply(felt, project: project) : felt
         let cut: [CompiledNote] = whole.compactMap { note in
             let start = max(note.tick, range.lowerBound), end = min(note.tick + note.duration, range.upperBound)
             guard end > start else { return nil }

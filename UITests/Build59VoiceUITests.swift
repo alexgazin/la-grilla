@@ -283,7 +283,7 @@ final class Build59VoiceUITests: XCTestCase {
         app.launchArguments = ["--uitesting", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "--screen", "grid", "--whats-new"]
         app.launch()
-        XCTAssertTrue(app.buttons["whatsnew.done"].waitForExistence(timeout: 30), "What's New opens")
+        XCTAssertTrue(app.buttons["whatsnew.close"].waitForExistence(timeout: 30), "What's New opens")
         XCTAssertTrue(app.staticTexts["Any song, four stems"].exists)
         XCTAssertTrue(app.buttons["whatsnew.try.0"].exists, "Claude keeps Try it")
         XCTAssertFalse(app.buttons["whatsnew.try.5"].exists, "Whole song has no Try it here")
@@ -292,6 +292,6 @@ final class Build59VoiceUITests: XCTestCase {
         for _ in 0..<6 where !tryStems.isHittable { app.swipeUp() }
         shoot("61-whats-new")
         tryStems.tap()
-        XCTAssertTrue(app.buttons["stems.done"].waitForExistence(timeout: 10), "Try it opens the stems home")
+        XCTAssertTrue(app.buttons["stems.close"].waitForExistence(timeout: 10), "Try it opens the stems home")
     }
 }

@@ -55,11 +55,11 @@ struct PhraseBackingView: View {
             // 58: a half-height sheet shows the system glass; the cards inside stay solid.
             .navigationTitle("Backing under my phrase").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("phrase.done") }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "phrase.close") { close() } }
             }
         }
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { run(claude: false) })
         .presentationDetents([.medium, .large], selection: $detent)
         .onAppear(perform: prepare)
         .onChange(of: track) { _, _ in rerun() }

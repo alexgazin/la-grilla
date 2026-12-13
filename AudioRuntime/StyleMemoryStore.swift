@@ -31,6 +31,15 @@ import MusicDomain
         AIConsent.granted().contains(.styleMemory) ? profile.summary : nil
     }
 
+    /// 65: the last songs for a request like `words`, for the rules on this iPhone (nothing when
+    /// learning is off).
+    func recent(for words: String) -> [GenerationFingerprint] { learning ? profile.recent(similarTo: words) : [] }
+
+    /// 65: the same for a Claude request, only when the musician allowed sending the style memory.
+    func recentForRequests(_ words: String) -> [GenerationFingerprint] {
+        AIConsent.granted().contains(.styleMemory) ? recent(for: words) : []
+    }
+
     private func save() {
         guard let url else { return }
         do {

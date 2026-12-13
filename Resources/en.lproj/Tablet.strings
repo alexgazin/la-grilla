@@ -66,3 +66,21 @@
 /* §6 What's New 61 (iPad row) */
 "La Grilla on iPad" = "La Grilla on iPad";
 "A bigger grid, side panels, keyboard and trackpad." = "A bigger grid, side panels, keyboard and trackpad.";
+
+/* 66 · The December 2026 guidelines: the Chords menu (number keys 1–7), a window per song, the sidebar of songs and parts */
+"Chords" = "Chords";
+"Chord on I" = "Chord on I";
+"Chord on II" = "Chord on II";
+"Chord on III" = "Chord on III";
+"Chord on IV" = "Chord on IV";
+"Chord on V" = "Chord on V";
+"Chord on VI" = "Chord on VI";
+"Chord on VII" = "Chord on VII";
+"Open in a new window" = "Open in a new window";
+"Songs and parts" = "Songs and parts";
+"Parts" = "Parts";
+"Songs" = "Songs";
+"All songs…" = "All songs…";
+"The studio is open in another window." = "The studio is open in another window.";
+"Work on it here" = "Work on it here";
+"%lld bars" = "%lld bars";

@@ -272,9 +272,11 @@ struct ClaudeBackingTests {
         #expect(user.contains("keep chords exactly: C 4, Am 4, F 4, G 4"))
         #expect(!user.contains("secret") && !user.contains("First light"), "Lyrics and the project name stay on the device")
         let blocks = body["system"] as? [[String: Any]] ?? []
-        #expect(blocks.count == 2 && blocks.allSatisfy { ($0["cache_control"] as? [String: Any])?["type"] as? String == "ephemeral" }, "Primer and task instructions are cached")
+        // 66: the safety preamble first; it is cached with the primer, whose mark follows it.
+        #expect(blocks.count == 3 && blocks.dropFirst().allSatisfy { ($0["cache_control"] as? [String: Any])?["type"] as? String == "ephemeral" }, "Primer and task instructions are cached")
+        #expect(blocks.first?["text"] as? String == ClaudeSafety.preamble && blocks.first?["cache_control"] == nil)
         let system = blocks.compactMap { $0["text"] as? String }.joined(separator: "\n")
-        #expect(blocks.first?["text"] as? String == ClaudePrimer.text, "The primer is the same for every task")
+        #expect(blocks[1]["text"] as? String == ClaudePrimer.text, "The primer is the same for every task")
         #expect(system.contains("acoustic-frame-dumtak") && system.contains("handpan: ") && system.contains("TASK: ARRANGE A BACKING"))
         let schema = format?["schema"] as? [String: Any]
         let sections = ((schema?["properties"] as? [String: Any])?["sections"] as? [String: Any])?["items"] as? [String: Any]
@@ -348,14 +350,16 @@ struct OfflineComposerAndHintTests {
         let project = Project.demo()
         // 61: a style word brings the beat ("handpan" alone names only an instrument: no drums).
         let plan = RulesBackingComposer.plan(BackingBrief(style: "acoustic handpan", form: .free), project: project)
-        #expect(plan.sections.map(\.name) == ["Intro", "Verse", "Chorus", "Verse", "Chorus", "Outro"])
+        // 65: one of ambient music's forms (`StyleForms`, a handpan is ambient), calm at its start.
+        #expect(StyleForms.templates(.ambient, sub: nil).map(\.signature).contains(StyleForms.signature(plan.sections.map { ($0.name, $0.bars) })), "\(plan.sections.map(\.name))")
         #expect(plan.sections.allSatisfy { BeatPreset.preset($0.rhythm)?.genre == .acoustic })
-        #expect(plan.sections[2].energy == "dense" && plan.sections[0].energy == "calm")
+        #expect(plan.sections[0].energy == "calm" && plan.sections.contains { $0.energy != "calm" })
         #expect(plan.instruments?.chords == "hang")
         let result = try ClaudeBacking.candidate(plan, brief: BackingBrief(style: "acoustic handpan", form: .free), project: project)
         #expect(result.repairs.isEmpty, "\(result.repairs)")
-        #expect(result.project.length == 40 * barTicks)
-        #expect(result.project.sections[1].backing?.texture == .handpan && result.project.sections[1].backing?.bass == .ostinato)
+        #expect(result.project.length == plan.sections.reduce(0) { $0 + $1.bars } * barTicks)
+        let verse = try #require(result.project.sections.first { StyleForms.letter($0.name) == "v" })
+        #expect(verse.backing?.texture == .handpan && verse.backing?.bass == .ostinato)
     }
 
     @Test func anEmptySongSuggestsComposing() {

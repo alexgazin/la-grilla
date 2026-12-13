@@ -36,8 +36,8 @@ final class ScreenshotTests:XCTestCase {
                 if target=="grid"{XCTAssertTrue(app.buttons["notes.open"].isHittable)}
             }
             if customHarmony,!prepareCustomHarmony(app,russian:language=="ru"){continue}
-            if backing,!openGlassSheet(app,opener:app.buttons["backing.open"],done:app.buttons["backing.done"]){continue}
-            if studioMix,!openGlassSheet(app,opener:studioMixOpener(app),done:app.buttons["studio-mix.done"]){continue}
+            if backing,!openGlassSheet(app,opener:app.buttons["backing.open"],close:app.sheetClose("backing")){continue}
+            if studioMix,!openGlassSheet(app,opener:studioMixOpener(app),close:app.sheetClose("studio-mix")){continue}
             if harmonyOptions,!prepareHarmonyOptions(app){continue}
             if arrangementClips,!prepareClipInspector(app){continue}
             if target=="midi",!prepareMIDICapture(app,mapped:false){continue}
@@ -88,7 +88,7 @@ final class ScreenshotTests:XCTestCase {
          app.scrollViews.containing(.button,identifier:"midi.reconnect").firstMatch].first{$0.exists}
     }
     @MainActor private func prepareMIDICapture(_ app:XCUIApplication,mapped:Bool,allowReconnect:Bool=true)->Bool{
-        let status=app.buttons["midi.done"]
+        let status=app.buttons["midi.close"]
         guard status.waitForExistence(timeout:6),let form=midiForm(app)else{XCTFail("The actual MIDI form did not open");return false}
         let ready=NSPredicate{_,_ in self.midiReady(status)}
         if XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:ready,object:status)],timeout:6) != .completed {
@@ -152,12 +152,12 @@ final class ScreenshotTests:XCTestCase {
         XCTFail("Capture controls did not fit the real presented viewport: "+elements.map(\.debugDescription).joined(separator:"; "))
         return false
     }
-    /// 58-LG · Opens a glass sheet from its real control and waits for its Done button (by identifier:
+    /// 58-LG · Opens a glass sheet from its real control and waits for its Close button (66; by identifier:
     /// a glass toolbar may group it with other items).
-    @MainActor private func openGlassSheet(_ app:XCUIApplication,opener:XCUIElement,done:XCUIElement)->Bool {
+    @MainActor private func openGlassSheet(_ app:XCUIApplication,opener:XCUIElement,close:XCUIElement)->Bool {
         guard opener.waitForExistence(timeout:10),opener.isHittable else{XCTFail("The control that opens the glass sheet is unavailable: "+opener.debugDescription);return false}
         opener.tap()
-        guard done.waitForExistence(timeout:10)else{XCTFail("The glass sheet did not open: "+done.debugDescription);return false}
+        guard close.waitForExistence(timeout:10)else{XCTFail("The glass sheet did not open: "+close.debugDescription);return false}
         return true
     }
     /// The Mixer's studio button, or the master menu's item on a short screen.

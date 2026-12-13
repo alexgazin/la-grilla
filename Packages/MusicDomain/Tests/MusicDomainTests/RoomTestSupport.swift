@@ -27,6 +27,8 @@ enum RoomFixtures {
         // 61 · mastering, a plug-in instrument with its frozen sound, a stem lane and a stem record.
         var sixtyOne = try Golden59.audio()
         sixtyOne.mastering = Mastering()
+        // 69 · a backing preset travels with the song.
+        sixtyOne.backingPresets = [BackingPreset(name: "Without melody", setup: BackingSetup(tempoPercent: 90))]
         sixtyOne.tracks[2].instrumentPlugin = Build61ContractTests.plugin()
         var frozen = sixtyOne.audioAssets![0]; frozen.id = UUID(); frozen.origin = .plugin
         sixtyOne.audioAssets!.append(frozen)

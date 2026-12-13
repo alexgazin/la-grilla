@@ -52,7 +52,7 @@ struct CommandPaletteView: View {
             // 58-LG: a medium-detent sheet shows the system glass (Session.Sheet.luzSheetStyle);
             // the rows stay matte graphite on it.
             .navigationTitle("Search actions").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { session.sheet = nil }.accessibilityIdentifier("commands.close") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "commands.close") { session.sheet = nil } } }
         }
         .tint(.mint)
         .onAppear { focused = true }

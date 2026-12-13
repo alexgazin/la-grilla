@@ -100,11 +100,24 @@ public enum ClaudePipeline {
         model == .fast ? "medium" : profile.deeper ? "medium" : "low"
     }
 
-    /// The Messages API request for a task.
-    public static func body<T: ClaudeTask>(_ task: T.Type, input: T.Input, model: ClaudeModelChoice) throws -> Data {
-        var system: [[String: Any]] = []
+    /// A task's system prompt, in order: the safety preamble (66: the same for every task), the
+    /// shared primer when the task uses it, and the task's own instructions. All of it is static,
+    /// so the whole prefix is cached; the preamble rides on the next block's cache mark.
+    public static func system<T: ClaudeTask>(_ task: T.Type) -> [[String: Any]] {
+        var system: [[String: Any]] = [ClaudeSafety.block]
         if T.profile.usesPrimer { system.append(["type": "text", "text": ClaudePrimer.text, "cache_control": ["type": "ephemeral"]]) }
         system.append(["type": "text", "text": T.instructions, "cache_control": ["type": "ephemeral"]])
+        return system
+    }
+
+    /// The system prompt's text, blocks joined in order (what Claude reads first).
+    public static func systemText<T: ClaudeTask>(_ task: T.Type) -> String {
+        system(task).compactMap { $0["text"] as? String }.joined(separator: "\n\n")
+    }
+
+    /// The Messages API request for a task.
+    public static func body<T: ClaudeTask>(_ task: T.Type, input: T.Input, model: ClaudeModelChoice) throws -> Data {
+        let system = system(task)
         var content: [[String: Any]] = []
         for part in try T.content(input) {
             switch part {
@@ -233,6 +246,8 @@ public enum ClaudePrimer {
 
         FEEL (how freely a part is played): none = exactly on the grid; light = slight drift; natural = snare a touch \
         behind, chords roll; loose = wider drift, lazy strum. strumHand (strum texture only): tight|normal|lazy.
+
+        \(MusicStyleProfile.primerSection)
 
         SCALES (semitones above the key root; handpan tunings keep every note playable on the instrument): \(scales)
         When a song has a scale, keep chords and notes inside it.

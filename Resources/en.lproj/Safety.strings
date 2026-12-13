@@ -1,0 +1,46 @@
+/* 66 · Safety: report and block where La Grilla shows what other people made (remix links, the room nearby), and
+   Settings › Shared songs and rooms (App Review Guideline 1.2). Group G owns the table.
+   Keys are the English text (Localizable.strings is frozen since 60). Names and titles are %@: the app formats them. */
+
+/* Report sheet */
+"Report" = "Report";
+"Report…" = "Report…";
+"Cancel" = "Cancel";
+"Send" = "Send";
+"What you're reporting" = "What you're reporting";
+"Reason" = "Reason";
+"Offensive or hateful" = "Offensive or hateful";
+"Harassment or threats" = "Harassment or threats";
+"Sexual content" = "Sexual content";
+"Someone else's work without permission" = "Someone else's work without permission";
+"Something else" = "Something else";
+"What happened (optional)" = "What happened (optional)";
+"The support page is public, so don't add private details." = "The support page is public, so don't add private details.";
+"Also block %@ on this iPhone" = "Also block %@ on this iPhone";
+"Send opens La Grilla's support page with the reason, the names and title you see here and your note. Recordings, projects and links are never included. We read every report and answer there." = "Send opens La Grilla's support page with the reason, the names and title you see here and your note. Recordings, projects and links are never included. We read every report and answer there.";
+"Open the support page" = "Open the support page";
+"Thanks. Finish sending on the support page." = "Thanks. Finish sending on the support page.";
+"Song “%@” shared by %@" = "Song “%@” shared by %@";
+"Song “%@”" = "Song “%@”";
+"%@ in the room nearby" = "%@ in the room nearby";
+"A Claude answer in %@" = "A Claude answer in %@";
+"Something in La Grilla, such as a Claude answer or a shared song" = "Something in La Grilla, such as a Claude answer or a shared song";
+
+/* Remix link (Export) */
+"Report or block" = "Report or block";
+"Block %@" = "Block %@";
+"Blocked %@ on this iPhone" = "Blocked %@ on this iPhone";
+"You blocked %@. Their remix links don't open." = "You blocked %@. Their remix links don't open.";
+"Unblock" = "Unblock";
+"You blocked %@ on this iPhone, so their remix links don't open. Unblock them in Settings › Shared songs and rooms." = "You blocked %@ on this iPhone, so their remix links don't open. Unblock them in Settings › Shared songs and rooms.";
+
+/* The room nearby */
+"Options for %@" = "Options for %@";
+"Leave and block %@" = "Leave and block %@";
+
+/* Settings › Shared songs and rooms */
+"Shared songs and rooms" = "Shared songs and rooms";
+"No one is blocked." = "No one is blocked.";
+"Unblock %@" = "Unblock %@";
+"Report a problem" = "Report a problem";
+"Remix links from people you block don't open, and they can't join your rooms. Blocking goes by the name they use and stays on this iPhone; there are no accounts. Names and words in songs from other people are filtered for strong language." = "Remix links from people you block don't open, and they can't join your rooms. Blocking goes by the name they use and stays on this iPhone; there are no accounts. Names and words in songs from other people are filtered for strong language.";

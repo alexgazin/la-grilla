@@ -72,9 +72,8 @@ struct PersonalDrumKitsView: View {
             .scrollContentBackground(.hidden).background(Color.ink)
             .navigationTitle("My kits").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { action?.cancel(); dismiss() }
-                        .accessibilityIdentifier("pad-kits.close")
+                ToolbarItem(placement: .cancellationAction) {
+                    SheetCloseButton(id: "pad-kits.close") { action?.cancel(); dismiss() }
                 }
             }
             .alert("Delete kit?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),

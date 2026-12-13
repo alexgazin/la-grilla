@@ -132,8 +132,8 @@ final class Build57UITests: XCTestCase {
         apply.tap()
         let claude = app.buttons["restyle.claude"]
         if claude.exists { XCTAssertTrue(claude.isEnabled) }
-        app.buttons["restyle.done"].tap()
-        XCTAssertTrue(eventually { !app.buttons["restyle.done"].exists })
+        app.buttons["restyle.close"].tap()
+        XCTAssertTrue(eventually { !app.buttons["restyle.close"].exists })
         XCTAssertTrue(eventually { app.buttons["Undo"].firstMatch.isEnabled }, "Restyle is one Undo")
         undo(app)
         XCTAssertTrue(eventually { !app.buttons["Undo"].firstMatch.isEnabled }, "One Undo brings the old style back")

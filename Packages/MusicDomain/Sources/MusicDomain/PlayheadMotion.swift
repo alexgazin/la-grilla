@@ -88,6 +88,10 @@ public struct PlayheadFollow: Sendable {
 
     /// The musician scrolled by hand: the bars stay where they put them until `resume`.
     public private(set) var held = false
+    /// 66 · Follow automatically, or leave the bars where they are (Settings › Transport); «К плейхеду» works in both.
+    public var mode = Mode.automatic
+    /// 66 · The bars follow the playhead now: the follow is automatic and no hand holds the bars.
+    public var following: Bool { mode == .automatic && !held }
     /// Where the playhead is kept (a share of the width): the third, or where it was taken.
     public private(set) var anchor = restingAnchor
     /// The next frame with the playhead in view takes it where it is.
@@ -114,7 +118,7 @@ public struct PlayheadFollow: Sendable {
         let maximumOffset = max(0, contentWidth - width)
         let elapsed = lastTime.map { min(0.25, max(0, time - $0)) } ?? 0
         lastTime = time
-        guard !held, width > 0, x.isFinite, offset.isFinite, maximumOffset > 0.5 else { return nil }
+        guard following, width > 0, x.isFinite, offset.isFinite, maximumOffset > 0.5 else { return nil }
         let screen = x - offset
         func clamped(_ value: Double) -> Double { min(maximumOffset, max(0, value)) }
         let visible = screen >= 0 && screen <= width

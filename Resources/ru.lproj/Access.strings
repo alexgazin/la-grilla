@@ -1,0 +1,82 @@
+/* 66 · Accessibility of the editors (VoiceOver, Dynamic Type, step modes, piano-roll folds). Localizable.strings is frozen. */
+
+/* Lists and the grid table */
+"%@ and %@" = "%@ и %@";
+"empty bar" = "пустой такт";
+"Bar %lld, %@: %@" = "Такт %lld, %@: %@";
+"chords" = "аккорды";
+"drums" = "барабаны";
+"bass" = "бас";
+"melody" = "мелодия";
+"rest" = "пауза";
+"muted" = "без звука";
+"audio" = "аудио";
+"no audio" = "без аудио";
+
+/* Chord cells */
+"flat" = "бемоль";
+"sharp" = "диез";
+"degree %@" = "ступень %@";
+"with %@" = "звучат: %@";
+
+/* Piano roll */
+"All" = "Все";
+"Scale" = "Лад";
+"In use" = "Используемые";
+"Earlier by a step" = "Раньше на шаг";
+"Later by a step" = "Позже на шаг";
+"Down a semitone" = "Ниже на полутон";
+"Up a semitone" = "Выше на полутон";
+"Down a step of the key" = "Ниже на ступень лада";
+"Up a step of the key" = "Выше на ступень лада";
+"Down an octave" = "Ниже на октаву";
+"Up an octave" = "Выше на октаву";
+"Duplicate" = "Дублировать";
+"Delete" = "Удалить";
+
+/* Step sequencer */
+"On/Off" = "Вкл./Выкл.";
+"Velocity" = "Сила";
+"Chance" = "Шанс";
+"Repeats" = "Повторы";
+"%@, velocity %lld" = "%@, сила %lld";
+"%@, chance %lld%%" = "%@, шанс %lld%%";
+"%@, once" = "%@, один раз";
+"%@, %lld times" = "%@, повторов: %lld";
+"1/8 triplet" = "1/8 триоль";
+"1/16 triplet" = "1/16 триоль";
+
+/* Levels */
+"%.1f decibels" = "%.1f децибела";
+"centre" = "по центру";
+"%lld left" = "%lld влево";
+"%lld right" = "%lld вправо";
+
+/* Grid and song table */
+"Song" = "Песня";
+"Sections" = "Части";
+"Parts" = "Партии";
+"Chord changes" = "Смены аккордов";
+"Empty bars" = "Пустые такты";
+"Add chord" = "Добавить аккорд";
+"Next chord in the key" = "Следующий аккорд тональности";
+"Previous chord in the key" = "Предыдущий аккорд тональности";
+"Listen" = "Послушать";
+"Move earlier by a beat" = "Раньше на долю";
+"Move later by a beat" = "Позже на долю";
+
+/* Piano roll controls */
+"Rows" = "Строки";
+"%@ at %@" = "%@ на %@";
+
+/* Step values */
+"Tap edits" = "Нажатие меняет";
+"Louder" = "Громче";
+"Softer" = "Тише";
+"More likely" = "Вероятнее";
+"Less likely" = "Реже";
+"More repeats" = "Больше повторов";
+"Fewer repeats" = "Меньше повторов";
+
+/* Knobs */
+"Reset to default" = "Сбросить";

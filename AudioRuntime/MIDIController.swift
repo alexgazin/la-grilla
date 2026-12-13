@@ -52,6 +52,9 @@ private enum MIDICallbacks {
     @ObservationIgnored private var lastConfiguration:MIDISettings?
     @ObservationIgnored var onLearn:((MIDIMapping)->Void)?
     @ObservationIgnored var onControl:((MIDIMapping,Double)->Void)?
+    /// 69 · Backing mode's foot switch: (channel, controller, value) of every controller message, CC 64 included; true
+    /// when it took the message (a learned pedal is not mapped again).
+    @ObservationIgnored var onPedal:((Int,Int,Int)->Bool)?
     @ObservationIgnored private var client=MIDIClientRef()
     @ObservationIgnored private var input=MIDIPortRef()
     @ObservationIgnored private var outputWorker:MIDIOutputWorker?
@@ -306,6 +309,7 @@ private enum MIDICallbacks {
         for event in buffer.prefix(Int(count)) {
             let source=connections.first{$0.value.slot==event.source}?.key
             if event.status==9{lastMessage=String(format:NSLocalizedString("Ch %d · note %d · velocity %d",comment:"MIDI activity"),event.channel+1,event.a,event.b)}
+            if event.status==11,!replaying,let pedal=onPedal,pedal(Int(event.channel),Int(event.a),Int(event.b)){continue}
             guard event.status==11,event.a != 64,event.a<120,let source,!replaying else{continue}
             lastMessage=String(format:NSLocalizedString("Ch %d · CC %d = %d",comment:"MIDI activity"),event.channel+1,event.a,event.b)
             if let learning {

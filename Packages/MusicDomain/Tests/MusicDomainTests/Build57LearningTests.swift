@@ -292,7 +292,9 @@ struct Build57ChordPhotoTests {
         let input = ChordPhotoTask.Input(image: jpeg, project: project, target: .part(project.sections[0].id), language: "en")
         let body = try JSONSerialization.jsonObject(with: ClaudePipeline.body(ChordPhotoTask.self, input: input, model: .best)) as? [String: Any]
         let system = body?["system"] as? [[String: Any]]
-        #expect(system?.count == 2 && system?.allSatisfy { ($0["cache_control"] as? [String: String])?["type"] == "ephemeral" } == true)
+        // 66: the safety preamble first (cached with the primer after it), then primer and instructions.
+        #expect(system?.count == 3 && system?.first?["text"] as? String == ClaudeSafety.preamble)
+        #expect(system?.dropFirst().allSatisfy { ($0["cache_control"] as? [String: String])?["type"] == "ephemeral" } == true)
         let content = ((body?["messages"] as? [[String: Any]])?.last?["content"]) as? [[String: Any]]
         #expect(content?.first?["type"] as? String == "image")
         let source = content?.first?["source"] as? [String: String]

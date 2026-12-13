@@ -137,8 +137,8 @@ final class SoundPickerUITests:XCTestCase {
         XCTAssertTrue(kick.waitForExistence(timeout: 15))
         let image = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         image.name = "Sound28-pocket-kit"; image.lifetime = .keepAlways; add(image)
-        app.buttons["Done"].tap()
-        app.buttons["Cancel"].tap()
+        app.sheetDone("pad-samples").tap()
+        app.navigationBars["Sound"].buttons["Cancel"].tap()
         XCTAssertEqual(entry(app).value as? String, "Custom kit")
         app.buttons["Undo"].tap()
         XCTAssertEqual(entry(app).value as? String, "Classic kit")
@@ -153,7 +153,7 @@ final class SoundPickerUITests:XCTestCase {
         entry(app).tap(); app.buttons["sound.samples"].tap()
         XCTAssertTrue(kick.waitForExistence(timeout: 10))
         if ProcessInfo.processInfo.environment["GRILLA_TEST_SOUNDFONT"] == "1" {
-            app.buttons["Done"].tap()
+            app.sheetDone("pad-samples").tap()
             app.navigationBars["Sound"].buttons["Cancel"].tap()
             verifySeededSoundFont(app)
         }
@@ -377,7 +377,7 @@ final class SoundPickerUITests:XCTestCase {
     }
 
     @MainActor private func closePadSounds(_ app: XCUIApplication) {
-        app.navigationBars["Pad samples"].buttons["Done"].tap()
+        app.sheetDone("pad-samples").tap()
         app.navigationBars["Sound"].buttons["Cancel"].tap()
     }
 

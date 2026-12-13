@@ -211,7 +211,8 @@ public enum MusicalTyping {
 
 /// One command of the iPad menu bar and the ⌘ overlay. `title` is the key in `Tablet.strings`.
 public struct TabletShortcut: Equatable, Sendable, Identifiable {
-    public enum Menu: String, CaseIterable, Sendable { case file, edit, song, track, transport, view, room, help }
+    /// 66: `chords` (number keys 1–7 write the key's chords, as Hookpad's degree keys; December 2026 report).
+    public enum Menu: String, CaseIterable, Sendable { case file, edit, song, chords, track, transport, view, room, help }
 
     public enum Key: Hashable, Sendable {
         case character(Character)
@@ -221,14 +222,32 @@ public struct TabletShortcut: Equatable, Sendable, Identifiable {
     public enum Modifier: String, Hashable, Sendable, CaseIterable { case command, shift, option, control }
 
     public enum Action: String, CaseIterable, Sendable {
-        case newSong, projects, anySong, export, savesOnItsOwn
+        case newSong, newWindow, projects, anySong, export, savesOnItsOwn
         case undo, redo, repeatLast, copyBars, pasteBars, duplicate, deleteClip
         case commands, tempo, mastering
+        case degree1, degree2, degree3, degree4, degree5, degree6, degree7
         case muteSelected, soloSelected, trackSound
         case playStop, drumTake, loop, backToStart, barBack, barForward
-        case grid, jam, mixer, inspector, keyboard, zoomIn, zoomOut, focusSection
+        case grid, jam, mixer, sidebar, inspector, keyboard, zoomIn, zoomOut, focusSection
         case roomPanel, karaoke, practice
         case help
+
+        /// 66: the scale degree (1–7) a number key writes, nil for every other command.
+        public var degree: Int? {
+            switch self {
+            case .degree1: 1
+            case .degree2: 2
+            case .degree3: 3
+            case .degree4: 4
+            case .degree5: 5
+            case .degree6: 6
+            case .degree7: 7
+            default: nil
+            }
+        }
+
+        /// The number key's command for a degree (1–7).
+        public static func degree(_ degree: Int) -> Action? { allCases.first { $0.degree == degree } }
     }
 
     public let action: Action
@@ -270,8 +289,11 @@ public struct TabletShortcut: Equatable, Sendable, Identifiable {
 public enum TabletShortcuts {
     /// Design §4.7, in menu order. Copy and Paste bars take ⌥⌘C and ⌥⌘V: ⌘C and ⌘V stay the system's Copy and
     /// Paste for text. ⌘S is not "Save": the song saves on its own, and ⌘S says so. The keyboard dock is ⇧⌘K.
+    /// 66: ⌥⌘N opens the song in a window of its own (the standard New Window key), ⌃⌘S shows or hides the songs and
+    /// parts sidebar (the standard sidebar key), and the plain number keys 1–7 write the key's chord on that degree.
     public static let all: [TabletShortcut] = [
         .init(.newSong, .file, "New song", .character("n"), [.command]),
+        .init(.newWindow, .file, "Open in a new window", .character("n"), [.command, .option]),
         .init(.projects, .file, "Projects", .character("o"), [.command]),
         .init(.anySong, .file, "Any song (stems)", .character("o"), [.command, .shift]),
         .init(.export, .file, "Export…", .character("e"), [.command]),
@@ -286,6 +308,13 @@ public enum TabletShortcuts {
         .init(.commands, .song, "Commands…", .character("k"), [.command]),
         .init(.tempo, .song, "Tempo…", .character("t"), [.command]),
         .init(.mastering, .song, "Mastering…", .character("m"), [.command, .option]),
+        .init(.degree1, .chords, "Chord on I", .character("1")),
+        .init(.degree2, .chords, "Chord on II", .character("2")),
+        .init(.degree3, .chords, "Chord on III", .character("3")),
+        .init(.degree4, .chords, "Chord on IV", .character("4")),
+        .init(.degree5, .chords, "Chord on V", .character("5")),
+        .init(.degree6, .chords, "Chord on VI", .character("6")),
+        .init(.degree7, .chords, "Chord on VII", .character("7")),
         .init(.muteSelected, .track, "Mute selected", .character("m")),
         .init(.soloSelected, .track, "Solo selected", .character("s")),
         .init(.trackSound, .track, "Track sound…", .character("s"), [.command, .option]),
@@ -298,6 +327,7 @@ public enum TabletShortcuts {
         .init(.grid, .view, "Grid", .character("1"), [.command]),
         .init(.jam, .view, "Jam", .character("2"), [.command]),
         .init(.mixer, .view, "Mixer", .character("3"), [.command]),
+        .init(.sidebar, .view, "Songs and parts", .character("s"), [.command, .control]),
         .init(.inspector, .view, "Inspector", .character("i"), [.command]),
         .init(.keyboard, .view, "Keyboard", .character("k"), [.command, .shift]),
         .init(.zoomIn, .view, "Zoom in", .character("+"), [.command]),

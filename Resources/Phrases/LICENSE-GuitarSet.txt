@@ -1,0 +1,17 @@
+GuitarSet
+=========
+
+The guitar comping cells in guitar.json are derived from the annotations of GuitarSet:
+
+GuitarSet, Q. Xi, R. Bittner, J. Pauwels, X. Ye, J. P. Bello, NYU MARL, CC BY 4.0, https://guitarset.weebly.com
+
+Q. Xi, R. Bittner, J. Pauwels, X. Ye and J. P. Bello, "GuitarSet: A Dataset for Guitar Transcription",
+19th International Society for Music Information Retrieval Conference (ISMIR), Paris, France, 2018.
+Data: https://zenodo.org/records/3371780 (version 1.1.0, annotation.zip).
+
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/
+
+Changes: only the comping excerpts' note, chord and beat annotations were used; they were cut into
+one-chord cells, converted from seconds to musical ticks, given derived velocities (GuitarSet has none)
+and re-expressed relative to each chord's root. No audio from GuitarSet is included.

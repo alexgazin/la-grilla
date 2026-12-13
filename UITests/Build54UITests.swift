@@ -151,7 +151,7 @@ final class Build54UITests: XCTestCase {
         XCTAssertTrue(later.waitForExistence(timeout: 5))
         later.tap()
         XCTAssertTrue(app.staticTexts["Bar 2, beat 1"].waitForExistence(timeout: 5))
-        app.buttons["audio.done"].tap()
+        app.buttons["audio.close"].tap()
         XCTAssertTrue(any(app, "grid.audio-track.0").waitForExistence(timeout: 10), "The audio track shows in Grid")
         XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled)
         shoot("54-audio-lane")
@@ -177,7 +177,7 @@ final class Build54UITests: XCTestCase {
         XCTAssertTrue(delay.waitForExistence(timeout: 5), "Apple's delay is offered")
         delay.tap()
         XCTAssertTrue(any(app, "plugins.master.AUDelay").waitForExistence(timeout: 10), "The effect is after the mix")
-        XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled || app.buttons["plugins.done"].exists)
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled || app.buttons["plugins.close"].exists)
     }
 
     @MainActor func testAnInstrumentPluginBouncesATrackToAudio() {

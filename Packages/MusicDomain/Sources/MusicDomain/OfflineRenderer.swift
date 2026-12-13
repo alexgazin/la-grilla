@@ -99,9 +99,11 @@ public enum OfflineRenderer {
         let solo = project.tracks.contains(where: \.solo) || (project.audioTracks ?? []).contains(where: \.solo)
         // 54: recorded audio tracks play with the song (not in performance replays).
         if performance == nil { guard AudioTrackKernel.submit(project, range: range, kernel: kernel, takes: takes, isolated: isolatedTrack, live: false) else { throw ExportError.renderUnavailable } }
+        // 65: a level-matched track plays its voice's trim above its fader (`voiceTrims`; 0 elsewhere).
+        let trims = project.voiceTrims(samples), gains = project.playingGains(trims: trims)
         for (index, track) in project.tracks.enumerated() {
             let audible = !track.mute && (!solo || track.solo) && (isolatedTrack == nil || isolatedTrack == track.id)
-            lg_mix(kernel, Int32(index), Float(track.gain), Float(track.pan), audible ? 1 : 0)
+            lg_mix(kernel, Int32(index), Float(gains[index]), Float(track.pan), audible ? 1 : 0)
         }
         // Stems retain track gain and pan, but exclude master gain. Mute/solo are honored.
         lg_master(kernel, Float(isolatedTrack == nil ? project.master : 0))
@@ -122,7 +124,7 @@ public enum OfflineRenderer {
         // 60: the audio tracks' live tune and the chord masks it follows, as live playback sends them.
         guard project.applyAudioTune(to: kernel, revision: project.revision, rangeStart: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable }
         project.applySynths(to: kernel)
-        if isolatedTrack == nil { guard project.applyAutomation(to: kernel, rangeStart: performance == nil ? range.lowerBound : 0) else { throw ExportError.renderUnavailable } }
+        if isolatedTrack == nil { guard project.applyAutomation(to: kernel, rangeStart: performance == nil ? range.lowerBound : 0, trims: trims) else { throw ExportError.renderUnavailable } }
         var left = [Float](repeating: 0, count: 4096), right = left
         // Settle the exact same DSP ramps before the first written sample.
         left.withUnsafeMutableBufferPointer { l in right.withUnsafeMutableBufferPointer { r in lg_render(kernel,l.baseAddress,r.baseAddress,Int32(min(4096,settings.sampleRate / 20))) } }

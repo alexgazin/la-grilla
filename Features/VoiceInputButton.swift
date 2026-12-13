@@ -326,7 +326,7 @@ struct HeardCommandRow: View {
     private func row(_ heard: HandsFreeListener.Heard, listener: HandsFreeListener) -> some View {
         HStack(spacing: 8) {
             Text(verbatim: String(format: voiceText("Heard “%@” · %@"), heard.text, heard.result))
-                .font(.footnote).foregroundStyle(Color.studioText).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                .font(.footnote).foregroundStyle(.primary).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading) // 66: hierarchical on glass
                 .accessibilityIdentifier("speech.heard")
             if heard.undoable {
                 fill("Undo", id: "speech.heard.undo") { listener.undoHeard() }

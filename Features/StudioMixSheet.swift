@@ -60,13 +60,15 @@ struct StudioMixSheet: View {
         .task(id: matchKey) { await match() }
     }
 
+    /// 66 · HIG Sheets: every choice here is heard at once and is one step of the sheet's own Undo, so nothing waits
+    /// for a confirmation: one Close on the leading side, Undo on the trailing side.
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItem(placement: .cancellationAction) {
+            SheetCloseButton(id: "studio-mix.close") { session.endHarmonyPreview(); session.sheet = nil }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
             Button { session.endHarmonyPreview(); session.undo() } label: { Image(systemName: "arrow.uturn.backward") }
                 .disabled(!session.history.canUndo).accessibilityLabel("Undo").accessibilityIdentifier("studio-mix.undo")
-        }
-        ToolbarItem(placement: .confirmationAction) {
-            Button("Done") { session.endHarmonyPreview(); session.sheet = nil }.accessibilityIdentifier("studio-mix.done")
         }
     }
 

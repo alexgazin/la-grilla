@@ -30,6 +30,35 @@ struct AIPreviewModel {
             return String(format: NSLocalizedString("Claude · %@ · about $%.3f", comment: "AI cost"), NSLocalizedString(model.title, comment: "AI model"), dollars)
         }
     }
+
+    /// 66 · Who made the preview. Every feature builds its price line with `cost(_:usage:)`, where
+    /// the rules on this iPhone are "On this iPhone · free"; the canned UI-test answer stands for Claude.
+    var origin: AIOrigin { costLine == AICost.free ? .onDevice : .claude }
+}
+
+/// 66 · Claude (Anthropic) or the rules on this iPhone.
+enum AIOrigin: Equatable { case claude, onDevice }
+
+/// 66 · Who made a result, said quietly wherever it is shown: "Claude · Anthropic" (Anthropic's
+/// Usage Policy: people know they are dealing with an AI) or "On this iPhone" (the local planner,
+/// never mistaken for Claude). Text, not a bare sparkle.
+struct AIOriginMark: View {
+    let origin: AIOrigin
+
+    var body: some View {
+        Label {
+            Text(verbatim: origin == .claude ? ClaudeDisclosure.mark : AIStrings.t(ClaudeDisclosure.onDevice))
+        } icon: {
+            Image(systemName: origin == .claude ? "sparkle" : "iphone").accessibilityHidden(true)
+        }
+        .labelStyle(.titleAndIcon)
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Color.muted)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(AIStrings.t(origin == .claude ? ClaudeDisclosure.markSpoken : ClaudeDisclosure.onDeviceSpoken)))
+        .accessibilityIdentifier(origin == .claude ? "ai.mark.claude" : "ai.mark.local")
+    }
 }
 
 /// 57 · What a request costs, said before it is sent: free on this iPhone, or Claude's price.
@@ -63,6 +92,8 @@ enum AICost {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var last: (@MainActor () async throws -> AIPreviewModel)?
     @ObservationIgnored private var lastOnDevice = false
+    /// 66 · When the request started, for the working card's status line.
+    @ObservationIgnored private(set) var startedAt = Date()
 
     var isWorking: Bool { phase == .working }
     var isFailed: Bool { if case .failed = phase { return true }; return false }
@@ -73,6 +104,7 @@ enum AICost {
         last = work
         lastOnDevice = onDevice
         self.onDevice = onDevice
+        startedAt = Date()
         phase = .working
         task = Task { @MainActor in
             do {
@@ -235,21 +267,27 @@ struct AIAgainRow: View {
 
 // MARK: - Working, failed, preview
 
-/// 57 · A request in progress: who works on it, Cancel and, for Claude, the version on this iPhone.
+/// 57 · A request in progress: who works on it, Stop and, for Claude, the version on this iPhone.
+/// 66: who works is marked ("Claude · Anthropic" or "On this iPhone") and the line says what is
+/// being done for this feature ("Claude is rewriting the chosen bars…"), never "Processing…".
 struct AIWorkingCard: View {
     @Bindable var request: AIRequest
     var offline: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            AIOriginMark(origin: request.onDevice ? .onDevice : .claude)
             HStack(spacing: StudioMetrics.compact) {
                 ProgressView()
-                Text(LocalizedStringKey(request.onDevice ? "Working on this iPhone…" : "Claude is thinking…")).font(.subheadline)
+                TimelineView(.periodic(from: request.startedAt, by: 0.5)) { context in
+                    Text(verbatim: AIStrings.t(Self.status(onDevice: request.onDevice, started: request.startedAt, now: context.date)))
+                        .font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                }
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("ai.working")
             HStack {
-                Button("Cancel", role: .cancel) { request.cancel() }
+                Button(role: .cancel) { request.cancel() } label: { Label(AIStrings.t("Stop"), systemImage: "stop.circle") }
                     .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.cancel")
                 Spacer(minLength: StudioMetrics.tight)
                 if let offline, !request.onDevice {
@@ -262,6 +300,15 @@ struct AIWorkingCard: View {
         .padding(StudioMetrics.compact)
         .frame(maxWidth: .infinity, alignment: .leading)
         .modifier(StudioSurface())
+    }
+
+    /// The status key: the Claude task on its way (the runner says which), else the request's own clock.
+    static func status(onDevice: Bool, started: Date, now: Date) -> String {
+        guard !onDevice else { return ClaudeProgress.status(task: nil, elapsed: 0) }
+        if let current = ClaudeActivity.shared.current {
+            return ClaudeProgress.status(task: current.task, elapsed: now.timeIntervalSince(current.started))
+        }
+        return ClaudeProgress.status(task: "", elapsed: now.timeIntervalSince(started))
     }
 }
 
@@ -310,9 +357,16 @@ struct AIResultPanel: View {
     /// 59: more of the review inside the result card, under the change rows (the Assistant's
     /// instrument chips).
     var details: AnyView? = nil
+    /// 66: the bars the request worked on, for the strip of changed bars (nil: the whole song).
+    var scope: ClosedRange<Int>? = nil
     /// 58: the selected variant's lime fill slides to the chip chosen next (plan §3a).
     @Namespace private var chipPuck
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 66: what the selected variant changes, worked out once per variant off the main thread.
+    @State private var change: (variant: UUID, summary: AIChangeSummary)?
+    /// 66: which side of the A/B comparison is playing.
+    @State private var playingSide: ABSide?
+    enum ABSide { case before, after }
 
     var body: some View {
         switch request.phase {
@@ -329,15 +383,37 @@ struct AIResultPanel: View {
             resultCard(preview)
             buttons(preview)
         }
+        .task(id: selectedVariant(preview)?.id) { await workOutChange(preview) }
+        .onDisappear { AIDiffHighlight.shared.clear() }
+    }
+
+    private func selectedVariant(_ preview: AIPreviewModel) -> AIVariant? {
+        preview.variants.indices.contains(request.selected) ? preview.variants[request.selected] : nil
+    }
+
+    /// 66: the selected variant against the song as it is (only while the preview still fits it).
+    private func workOutChange(_ preview: AIPreviewModel) async {
+        guard let variant = selectedVariant(preview), let candidate = variant.candidate, preview.baseRevision == session.project.revision else {
+            change = nil; AIDiffHighlight.shared.clear(); return
+        }
+        if let change, change.variant == variant.id { AIDiffHighlight.shared.show(change.summary.changedBars.map(\.index)); return }
+        let source = session.project, scope = scope
+        let summary = await Task.detached(priority: .userInitiated) { AIChangeSummary(before: source, after: candidate, scope: scope) }.value
+        guard !Task.isCancelled else { return }
+        change = (variant.id, summary)
+        AIDiffHighlight.shared.show(summary.changedBars.map(\.index))
     }
 
     private func resultCard(_ preview: AIPreviewModel) -> some View {
         VStack(alignment: .leading, spacing: StudioMetrics.compact) {
+            // 66: who made it, always (Anthropic Usage Policy; the local planner says so too).
+            AIOriginMark(origin: preview.origin)
             if !preview.explanation.isEmpty {
                 Text(verbatim: preview.explanation).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("ai.explanation")
             }
             if preview.variants.count > 1 { variantChips(preview) }
+            if let change, change.variant == selectedVariant(preview)?.id { AIChangePreview(summary: change.summary) }
             changeRows(preview)
             if let details { details }
             WordsRepairs(repairs: preview.repairs)
@@ -391,14 +467,19 @@ struct AIResultPanel: View {
 
     private func buttons(_ preview: AIPreviewModel) -> some View {
         let variant = preview.variants.indices.contains(request.selected) ? preview.variants[request.selected] : nil
+        let audible = variant?.candidate != nil
         return VStack(spacing: StudioMetrics.tight) {
+            // 66: A/B — the song as it is, then the proposal, over the same bars.
             if slideToApply {
-                if variant?.candidate != nil { listenButton(preview) }
+                if audible { listenRow(preview) }
                 LuzSlideToConfirm(title: applyTitle, identifier: "ai.apply", action: { applyVariant(variant) })
                     .disabled(variant == nil)
+            } else if audible, comparable(preview) {
+                listenRow(preview)
+                applyButton(variant)
             } else {
                 HStack(spacing: StudioMetrics.tight) {
-                    if variant?.candidate != nil { listenButton(preview) }
+                    if audible { listenButton(.after, preview, single: true) }
                     applyButton(variant)
                 }
             }
@@ -413,20 +494,41 @@ struct AIResultPanel: View {
         }
     }
 
-    private func listenButton(_ preview: AIPreviewModel) -> some View {
-        let playing = session.harmonyPreview
-        return Button { toggleListening(preview) } label: {
-            Label(LocalizedStringKey(playing ? "Stop" : "Listen"), systemImage: playing ? "stop.fill" : "play.fill")
+    /// A needs the same bars in the song as it is (a continuation adds bars, so it has only B).
+    private func listenRow(_ preview: AIPreviewModel) -> some View {
+        let comparable = comparable(preview)
+        return HStack(spacing: StudioMetrics.tight) {
+            if comparable { listenButton(.before, preview) }
+            listenButton(.after, preview, single: !comparable)
+        }
+    }
+
+    private func comparable(_ preview: AIPreviewModel) -> Bool {
+        guard let candidate = selectedVariant(preview)?.candidate else { return false }
+        return candidate.length == session.project.length && preview.baseRevision == session.project.revision
+    }
+
+    /// "A · Before" plays the song as it is, "B · After" the proposal ("ai.listen", as before).
+    private func listenButton(_ side: ABSide, _ preview: AIPreviewModel, single: Bool = false) -> some View {
+        let playing = session.harmonyPreview && (playingSide ?? .after) == side
+        let title = playing ? "Stop" : side == .before ? "A · Before" : single ? "Listen" : "B · After"
+        return Button { toggleListening(side, preview) } label: {
+            Label(AIStrings.t(title), systemImage: playing ? "stop.fill" : "play.fill")
                 .glassActionLabel(prominent: false)
         }
         .luzFloatingAction()
-        .accessibilityIdentifier("ai.listen")
+        .accessibilityIdentifier(side == .before ? "ai.listen.a" : "ai.listen")
     }
 
     private func applyVariant(_ variant: AIVariant?) {
         guard let variant else { return }
         session.endHarmonyPreview()
-        if apply(variant) { request.reset() }
+        let summary = change?.variant == variant.id ? change?.summary : nil
+        if apply(variant) {
+            // 66: one Undo, then a short "What changed" (bars, chords, parts), longer than a plain toast.
+            if variant.candidate != nil, let summary, !summary.isEmpty { session.showChangeSummary(summary.applied) }
+            request.reset()
+        }
     }
 
     private func applyButton(_ variant: AIVariant?) -> some View {
@@ -440,18 +542,24 @@ struct AIResultPanel: View {
         withAnimation(reduceMotion ? nil : Luz.Motion.morph) { request.selected = index }
         Luz.Haptics.selection()
         // While one variant plays, choosing another plays that one instead.
-        if session.harmonyPreview { play(preview) }
+        if session.harmonyPreview, playingSide != .before { play(preview) }
     }
 
-    private func toggleListening(_ preview: AIPreviewModel) {
-        if session.harmonyPreview { session.endHarmonyPreview(); return }
-        play(preview)
+    private func toggleListening(_ side: ABSide, _ preview: AIPreviewModel) {
+        if session.harmonyPreview, (playingSide ?? .after) == side { session.endHarmonyPreview(); return }
+        playingSide = side
+        play(preview, original: side == .before)
     }
 
-    /// Plays the selected variant: over its own bars when the screen says which, else from the part being worked on.
-    private func play(_ preview: AIPreviewModel) {
+    /// Plays the selected variant (or, for A, the song as it is now over the same bars): over its
+    /// own bars when the screen says which, else from the part being worked on.
+    private func play(_ preview: AIPreviewModel, original: Bool = false) {
         guard preview.variants.indices.contains(request.selected) else { return }
-        let variant = preview.variants[request.selected]
+        var variant = preview.variants[request.selected]
+        if original {
+            guard variant.candidate != nil else { return }
+            variant = AIVariant(label: "A", candidate: session.project, rows: [])
+        }
         if let listen { listen(variant); return }
         guard let candidate = variant.candidate else { return }
         let target = session.section.id
@@ -511,8 +619,15 @@ struct ChipFlow: Layout {
 // MARK: - Consent
 
 /// 57 · Asks once for a new kind of data (notes, lyrics, a photo, style memory) before it is sent.
+/// 66 · App Store 5.1.2(i): before anything goes, the sheet says who gets it (Claude, an AI by
+/// Anthropic), what is sent and never sent, where it goes (the La Grilla server or Anthropic
+/// directly), how long it is kept and that it trains no model, links both privacy policies and
+/// says how to take it back. Two choices: "Send to Claude" or "Not now — on this iPhone", which
+/// runs the feature's own version here (5.1.1(ii), (iv): declining keeps the app useful).
 struct AIConsentSheet: View {
     let scope: ClaudeDataScope
+    /// The feature has a version on this iPhone: "Not now — on this iPhone" runs it (via `cancel`).
+    var onDevice: Bool = false
     var allow: () -> Void
     var cancel: () -> Void
 
@@ -521,18 +636,10 @@ struct AIConsentSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: StudioMetrics.compact) {
                     Image(systemName: "hand.raised.circle").font(.largeTitle).foregroundStyle(Color.mint).accessibilityHidden(true)
-                    Text("Send this to Claude?").font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
-                    Text("This feature sends the following to Claude, an AI by Anthropic:").font(.subheadline)
-                        .fixedSize(horizontal: false, vertical: true)
-                    ForEach(scope.titles, id: \.self) { title in Label(Self.title(title), systemImage: "arrow.up.circle").font(.footnote) }
-                    // 60 · "Words" (manager D4): what Claude writes, and that your own words go only when you ask.
-                    if scope.contains(.words) {
-                        Text(WholeSongStrings.t("Claude writes a lyrics draft from your description, genre and mood. Your own lyrics go to Claude only when you ask a feature that reads them. The draft is yours to change."))
-                            .font(.footnote).foregroundStyle(Color.studioText).fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("ai.scope.words")
-                    }
-                    Text("Never sent: audio, the project name, your name, contacts or other projects. You can withdraw this in Settings › Claude.")
-                        .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                    Text(AIStrings.t(ClaudeDisclosure.title)).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("ai.consent.title")
+                    AIOriginMark(origin: .claude)
+                    AIConsentFacts(scope: scope)
                 }
                 .padding(StudioMetrics.section)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -541,25 +648,185 @@ struct AIConsentSheet: View {
             .safeAreaBar(edge: .bottom) { buttons }
         }
         .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(false)
     }
 
-    /// A kind's line: 60's lines (Words, the honest lyrics line) from `WholeSong.strings`, the others
-    /// from the main table.
+    /// A kind's line: 60's lines (Words, the honest lyrics line) from `WholeSong.strings`, 66's from
+    /// `AI.strings`, the others from the main table.
     static func title(_ key: String) -> String {
         let missing = "\u{1}"
-        let own = Bundle.main.localizedString(forKey: key, value: missing, table: WholeSongStrings.table)
-        return own == missing ? Bundle.main.localizedString(forKey: key, value: key, table: nil) : own
+        for table in [WholeSongStrings.table, AIStrings.table] {
+            let own = Bundle.main.localizedString(forKey: key, value: missing, table: table)
+            if own != missing { return own }
+        }
+        return Bundle.main.localizedString(forKey: key, value: key, table: nil)
     }
 
     private var buttons: some View {
         VStack(spacing: StudioMetrics.tight) {
-            Button { AIConsent.grant(scope); allow() } label: { Text("Allow and continue").glassActionLabel(prominent: true) }
+            Button { AIConsent.grant(scope); allow() } label: { Text(AIStrings.t(ClaudeDisclosure.send)).glassActionLabel(prominent: true) }
                 .luzFloatingAction(prominent: true).accessibilityIdentifier("ai.scope.allow")
-            Button { cancel() } label: { Text("Not now").glassActionLabel(prominent: false) }
-                .luzFloatingAction().accessibilityIdentifier("ai.scope.later")
+            Button { cancel() } label: {
+                Text(AIStrings.t(onDevice ? ClaudeDisclosure.notNowOnDevice : ClaudeDisclosure.notNow)).glassActionLabel(prominent: false)
+            }
+            .luzFloatingAction().accessibilityIdentifier("ai.scope.later")
         }
         .padding(.horizontal, StudioMetrics.section)
         .padding(.vertical, StudioMetrics.tight)
+    }
+}
+
+/// 66 · The facts of the consent (the sheet and the composer's first screen say the same): what
+/// is sent, what never is, where it goes, retention and training, the two privacy policies and
+/// how to take it back.
+struct AIConsentFacts: View {
+    let scope: ClaudeDataScope
+
+    /// The La Grilla server (test access or an access code) unless the musician's own key is used.
+    private var throughServer: Bool { ClaudeSettings.load().effective.route == .server }
+    private var russian: Bool { Locale.current.language.languageCode?.identifier == "ru" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            Text(AIStrings.t(ClaudeDisclosure.lead)).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: StudioMetrics.micro) {
+                ForEach(Array(ClaudeDisclosure.sent(scope).enumerated()), id: \.offset) { index, key in
+                    Label(AIConsentSheet.title(key), systemImage: "arrow.up.circle").font(.footnote)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("ai.consent.sent.\(index)")
+                }
+            }
+            // 60 · "Words" (manager D4): what Claude writes, and that your own words go only when you ask.
+            if scope.contains(.words) {
+                Text(WholeSongStrings.t("Claude writes a lyrics draft from your description, genre and mood. Your own lyrics go to Claude only when you ask a feature that reads them. The draft is yours to change."))
+                    .font(.footnote).foregroundStyle(Color.studioText).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ai.scope.words")
+            }
+            fact(ClaudeDisclosure.neverSent(scope), symbol: "lock.circle", identifier: "ai.consent.never")
+            fact(ClaudeDisclosure.destination(throughServer: throughServer), symbol: "server.rack", identifier: "ai.consent.where")
+            fact(ClaudeDisclosure.retention(throughServer: throughServer), symbol: "clock.arrow.circlepath", identifier: "ai.consent.retention")
+            fact(ClaudeDisclosure.withdraw, symbol: "arrow.uturn.backward.circle", identifier: "ai.consent.withdraw-note")
+            VStack(alignment: .leading, spacing: StudioMetrics.micro) {
+                Link(AIStrings.t(ClaudeDisclosure.ourPolicy), destination: ClaudeDisclosure.privacyPolicy(russian: russian))
+                    .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.consent.policy")
+                Link(AIStrings.t(ClaudeDisclosure.anthropicPolicy), destination: ClaudeDisclosure.anthropicPrivacy)
+                    .frame(minHeight: StudioMetrics.hitTarget).accessibilityIdentifier("ai.consent.anthropic-policy")
+            }
+            .font(.footnote.weight(.semibold))
+        }
+    }
+
+    private func fact(_ key: String, symbol: String, identifier: String) -> some View {
+        Label(AIStrings.t(key), systemImage: symbol)
+            .font(.footnote).foregroundStyle(Color.studioText).fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+/// 66 · What a proposal changes before Apply: the scope's bars on a strip that wraps, changed bars
+/// outlined, the old chord struck through above the new one; then the lines worked out from the
+/// two songs (the truth beside the answer's own words).
+struct AIChangePreview: View {
+    let summary: AIChangeSummary
+
+    var body: some View {
+        let bars = summary.displayBars()
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            if bars.contains(where: \.changed) {
+                ChipFlow(spacing: 6) {
+                    ForEach(bars) { bar in AIDiffBarCell(bar: bar) }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(Text(AIStrings.t("Changed bars")))
+                .accessibilityIdentifier("ai.diff")
+            }
+            ForEach(Array(summary.lines.prefix(4).enumerated()), id: \.offset) { index, line in
+                Text(verbatim: line).font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ai.diff.line.\(index)")
+            }
+        }
+    }
+}
+
+/// 66 · The bars the proposal on screen changes, for the grid under a half-height sheet: the
+/// musician sees the diff in the song's own bars before Apply. Set while a preview is shown,
+/// cleared when it goes.
+@MainActor @Observable final class AIDiffHighlight {
+    static let shared = AIDiffHighlight()
+    private(set) var bars: [Int] = []
+    func show(_ bars: [Int]) { if self.bars != bars { self.bars = bars } }
+    func clear() { if !bars.isEmpty { bars = [] } }
+
+    struct Run: Hashable { var start: Int; var count: Int }
+
+    /// Consecutive bars as one run.
+    var runs: [Run] {
+        var result: [Run] = []
+        for bar in bars.sorted() {
+            if let last = result.last, last.start + last.count == bar { result[result.count - 1].count += 1 }
+            else { result.append(Run(start: bar, count: 1)) }
+        }
+        return result
+    }
+}
+
+/// 66 · The outlines on the grid's timeline: one lime frame per run of changed bars. Drawn over
+/// the lanes, never in the way of a touch.
+struct AIDiffGridOutline: View {
+    let barWidth: CGFloat
+    let top: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        let runs = AIDiffHighlight.shared.runs
+        ZStack(alignment: .topLeading) {
+            ForEach(runs, id: \.self) { run in
+                let shape = RoundedRectangle(cornerRadius: Luz.Radius.key, style: .continuous)
+                shape.fill(Color.mint.opacity(0.10))
+                    .overlay(shape.strokeBorder(Color.mint, lineWidth: 2))
+                    .frame(width: max(2, CGFloat(run.count) * barWidth - 4), height: max(0, height))
+                    // The lanes start under the 28 pt ruler, as the playhead's line does.
+                    .offset(x: CGFloat(run.start) * barWidth + 2, y: 28 + top)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// 66 · One bar of the strip.
+struct AIDiffBarCell: View {
+    let bar: AIChangeSummary.Bar
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: String(bar.index + 1)).font(.caption2.monospacedDigit()).foregroundStyle(Color.muted)
+            if bar.chordsChanged, !bar.before.isEmpty {
+                Text(verbatim: bar.before.joined(separator: " ")).font(.caption2).strikethrough().foregroundStyle(Color.muted)
+            }
+            Text(verbatim: bar.after.isEmpty ? "—" : bar.after.joined(separator: " "))
+                .font(.caption.weight(bar.changed ? .semibold : .regular))
+                .foregroundStyle(bar.changed ? Color.harmony : Color.muted)
+        }
+        .padding(6)
+        .frame(minWidth: 52, minHeight: StudioMetrics.hitTarget, alignment: .topLeading)
+        .background(shape.fill(Color.raised.opacity(bar.changed ? 1 : 0.45)))
+        .overlay(shape.strokeBorder(bar.changed ? Color.mint : Color.clear, lineWidth: 1.5))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(spoken))
+        .accessibilityValue(Text(AIStrings.t(bar.changed ? "changed" : "unchanged")))
+        .accessibilityIdentifier("ai.diff.bar.\(bar.index)")
+    }
+
+    private var spoken: String {
+        let number = Int64(bar.index + 1)
+        guard bar.changed else { return AIStrings.t("Bar %lld", number) }
+        if bar.chordsChanged {
+            let before = bar.before.isEmpty ? "—" : bar.before.joined(separator: " "), after = bar.after.isEmpty ? "—" : bar.after.joined(separator: " ")
+            return AIStrings.t("Bar %lld: %@ becomes %@", number, before, after)
+        }
+        return AIStrings.t("Bar %lld", number) + ": " + AIStrings.t("changes in %@", bar.parts.map(AIChangeSummary.partName).joined(separator: ", "))
     }
 }
 
@@ -577,11 +844,18 @@ extension View {
 }
 
 extension View {
-    /// Shows the scope consent sheet when a request needs it and reruns the request after "Allow".
-    func aiConsent(_ request: AIRequest) -> some View {
+    /// Shows the scope consent sheet when a request needs it and reruns the request after "Send to
+    /// Claude". 66 · With `offline`, the second button reads "Not now — on this iPhone" and runs the
+    /// feature's own version here, so declining never leaves the musician with nothing.
+    func aiConsent(_ request: AIRequest, offline: (() -> Void)? = nil) -> some View {
         sheet(isPresented: Binding(get: { request.consentNeeded != nil }, set: { if !$0 { request.consentNeeded = nil } })) {
             if let scope = request.consentNeeded {
-                AIConsentSheet(scope: scope, allow: { request.consentNeeded = nil; request.retry() }, cancel: { request.consentNeeded = nil })
+                AIConsentSheet(scope: scope, onDevice: offline != nil,
+                               allow: { request.consentNeeded = nil; request.retry() },
+                               cancel: {
+                                   request.consentNeeded = nil
+                                   if let offline { request.reset(); offline() }
+                               })
             }
         }
     }

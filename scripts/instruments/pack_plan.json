@@ -1,5 +1,5 @@
 {
-  "comment": "Full packs (analyst §2.4: P01–P19, plus P20 Rhodes). Each pack is one uncompressed ustar archive of ≤ ~250 MB with the full version of every listed instrument (every note, layer, round robin and release sample the source has, at the source rate). The ids are recipe ids; piano-v2 and steel-guitar are the build-58 instruments (pack-only recipes).",
+  "comment": "Full packs (analyst §2.4: P01–P19, plus P20 Rhodes). Each pack is one uncompressed ustar archive of ≤ ~250 MB with the full version of every listed instrument (every note, layer, round robin and release sample the source has, at the source rate). The ids are recipe ids; piano-v2 and steel-guitar are the build-58 instruments (pack-only recipes). Build 65: P21-P24 are lossless (`codec` flac: 16-bit FLAC, every zone back to back, pcmSha256 checked at install), stereo where the source is, installable from app build 65 (`minAppBuild`). Entries without `codec` stay AAC. P21 keeps every other one of Accurate-Salamander's 16 velocity layers with tails to 10 s (about 400 MB installed; the 16-layer variant is described in docs/sound/BUILD65_PACKS_DEPLOY.md).",
   "version": 1,
   "packs": [
     {"code": "P01", "id": "steinway-full", "title": {"en": "Concert grand", "ru": "Концертный рояль"}, "instruments": ["grand-steinway"]},
@@ -21,6 +21,10 @@
     {"code": "P17", "id": "kit-rock-full", "title": {"en": "Big rock kit", "ru": "Большая рок-установка"}, "instruments": ["kit-rock"]},
     {"code": "P18", "id": "kit-lofi-full", "title": {"en": "Lo-fi kit", "ru": "Лоу-фай установка"}, "instruments": ["kit-lofi"]},
     {"code": "P19", "id": "textures-full", "title": {"en": "Textures", "ru": "Текстуры"}, "instruments": ["tex-wine-glasses", "tex-ocean-drum", "tex-bowed-vibes", "tex-nepalese-bells", "tex-glock-gliss"]},
-    {"code": "P20", "id": "rhodes-full", "title": {"en": "Rhodes electric piano", "ru": "Электропиано Rhodes"}, "instruments": ["rhodes"]}
+    {"code": "P20", "id": "rhodes-full", "title": {"en": "Rhodes electric piano", "ru": "Электропиано Rhodes"}, "instruments": ["rhodes"]},
+    {"code": "P21", "id": "salamander-grand-full", "title": {"en": "Salamander grand (lossless)", "ru": "Рояль Salamander (без потерь)"}, "instruments": ["grand-salamander"], "codec": "flac", "minAppBuild": 65},
+    {"code": "P22", "id": "black-and-blue-basses-full", "title": {"en": "Five-string basses (lossless)", "ru": "Пятиструнные басы (без потерь)"}, "instruments": ["bass-fivestring", "bass-pick"], "codec": "flac", "minAppBuild": 65},
+    {"code": "P23", "id": "clean-amp-guitar-full", "title": {"en": "Clean amp guitar (lossless)", "ru": "Чистая гитара (без потерь)"}, "instruments": ["electric-clean-amp"], "codec": "flac", "minAppBuild": 65},
+    {"code": "P24", "id": "steel-pan-full", "title": {"en": "Steel pan (lossless)", "ru": "Стил-пэн (без потерь)"}, "instruments": ["steel-pan"], "codec": "flac", "minAppBuild": 65}
   ]
 }

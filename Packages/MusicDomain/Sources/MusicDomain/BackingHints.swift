@@ -110,7 +110,8 @@ public enum RulesBackingComposer {
     public static func role(of name: String) -> Role {
         let text = name.lowercased()
         if text.contains("intro") || text.contains("вступ") { return .intro }
-        if text.contains("chorus") || text.contains("hook") || text.contains("drop") || text.contains("припев") { return .chorus }
+        // 65: a climax (British jazz, film music) is where a chorus would be.
+        if text.contains("chorus") || text.contains("hook") || text.contains("drop") || text.contains("припев") || text.contains("climax") || text.contains("кульминац") { return .chorus }
         if text.contains("bridge") || text.contains("бридж") || text.contains("break") { return .bridge }
         if text.contains("outro") || text.contains("конц") || text.contains("финал") { return .outro }
         return .verse
@@ -150,16 +151,22 @@ public enum RulesBackingComposer {
 
     public static func plan(_ brief: BackingBrief, project: Project) -> BackingPlan {
         let request = brief.style + " " + brief.mood
+        // 66: how the words want the style played (London jazz: straight drums, a handpan ostinato,
+        // a bowed cello on the bass instead of the double bass, modal vamps, a hall); nil plays as before.
+        let profile = MusicStyleProfile.resolve(words: request)
         // 65: a style the genres do not name plays its nearest genre (flamenco: acoustic, reggae:
         // its own band over the studio beats) instead of pop.
-        let genre = genre(for: request) ?? StyleBand.fallbackGenre(for: request) ?? (project.scale?.layout != nil ? .acoustic : .pop)
+        let genre = profile?.genre ?? genre(for: request) ?? StyleBand.fallbackGenre(for: request) ?? (project.scale?.layout != nil ? .acoustic : .pop)
         // 61: the instruments the words name go on the tracks; a request that names only melodic
         // instruments ("handpan and bansuri flute") plays without a beat. 65: so does classical.
         let beat = InstrumentRequest.wantsRhythm(request) && StyleBand.wantsBeat(request)
         let (texture, bass) = defaults(for: genre)
         // 65: the style's own progressions (a blues plays 12-bar verses and choruses), chosen by the
         // request's words; "Try again" moves on to the next one.
-        let family = StyleHarmony.family(request: request, project: project, genre: genre)
+        let family = profile?.harmonyFamily ?? StyleHarmony.family(request: request, project: project, genre: genre)
+        // 65: a new form comes from the style's forms (`StyleForms`), unlike the last songs. 66: shaped
+        // by the style profile (its sub-family's forms, tempo range, techniques and band).
+        if brief.form == .free, StyleForms.enabled { return formPlan(brief, project: project, genre: genre, family: family, beat: beat, profile: profile) }
         let verse = family == .blues ? 12 : 8
         var layout: [(name: String, bars: Int)] = project.sections.map { ($0.name, $0.length / barTicks) }
         if brief.form == .free { layout = [("Intro", 4), ("Verse", verse), ("Chorus", verse), ("Verse", verse), ("Chorus", verse), ("Outro", 4)] }
@@ -168,26 +175,42 @@ public enum RulesBackingComposer {
         // A new song free to change its key takes the style's usual mode in the relative key (a
         // trap in A minor instead of C major, a blues in C major instead of A minor).
         var keyed = project
-        if brief.form == .free, !brief.keepKeyAndTempo, project.scale == nil, let minor = family.usualMinor, minor != project.minor {
+        if brief.form == .free, !brief.keepKeyAndTempo, project.scale == nil, let minor = profile?.prefersMinor ?? family.usualMinor, minor != project.minor {
             keyed.keyRoot = (project.keyRoot + (minor ? 9 : 3)) % 12
             keyed.minor = minor
         }
         let harmony = StyleHarmony.song(family, project: keyed, seed: StyleHarmony.seed(request), variation: brief.variation, verseBars: verseBars)
+        // 66: a new song free to change its tempo takes the style's range (London jazz 84–118 BPM).
+        let free = brief.form == .free && !brief.keepKeyAndTempo
+        let tempo = free ? profile?.tempo(for: project.bpm) ?? Int(project.bpm.rounded()) : Int(project.bpm.rounded())
+        let instruments = profile.map { $0.instruments(in: request) } ?? InstrumentRequest.plan(request)
         let parts = layout.enumerated().map { index, part -> BackingPlan.Part in
             let partRole = role(of: part.name)
             let calm = partRole == .intro || partRole == .outro
-            let chords = harmony.plan(StyleHarmony.kind(of: part.name), bars: part.bars)
-            let preset = beat ? rhythm(for: genre, bpm: project.bpm, variation: brief.variation + (partRole == .chorus ? 1 : 0)) : nil
-            let partTexture = calm && texture != .handpan ? ChordTexture.pad : texture
+            var chords = harmony.plan(StyleHarmony.kind(of: part.name), bars: part.bars)
+            let variation = brief.variation + (partRole == .chorus ? 1 : 0)
+            var preset = beat ? rhythm(for: genre, bpm: Double(tempo), variation: variation) : nil
+            var partTexture = calm && texture != .handpan ? ChordTexture.pad : texture
+            var partBass = calm ? BassStyle.held : bass
+            var partEnergy = energy(partRole), partFeel = feel(for: genre)
+            // 66: the profile's harmonic rhythm, beat, techniques, density and feel.
+            if let profile {
+                chords = profile.slowed(chords)
+                if beat, let styled = profile.rhythm(bpm: Double(tempo), variation: variation) { preset = styled }
+                partTexture = profile.texture(partTexture, calm: calm, chordsInstrument: instruments?.chords)
+                partBass = profile.bass(partBass, calm: calm)
+                partEnergy = profile.energy(partEnergy)
+                partFeel = profile.feelLevel(partFeel)
+            }
             // 58: the genre's feel, and its hand when the part strums.
-            return BackingPlan.Part(name: part.name, bars: part.bars, chords: chords, rhythm: preset?.id ?? "none", bass: (calm ? BassStyle.held : bass).rawValue,
-                                    texture: partTexture.rawValue, energy: energy(partRole).rawValue, feel: feel(for: genre).rawValue,
+            return BackingPlan.Part(name: part.name, bars: part.bars, chords: chords, rhythm: preset?.id ?? "none", bass: partBass.rawValue,
+                                    texture: partTexture.rawValue, energy: partEnergy.rawValue, feel: partFeel.rawValue,
                                     strumHand: partTexture == .strum ? strumHand(for: genre)?.rawValue : nil)
         }
-        return BackingPlan(title: project.name, tempo: Int(project.bpm.rounded()),
+        return BackingPlan(title: project.name, tempo: tempo,
                            key: .init(root: ClaudeBacking.roots[keyed.keyRoot], mode: keyed.minor ? "minor" : "major"), sections: parts,
                            explanation: String(format: NSLocalizedString("Offline plan in the %@ style: calm edges, a denser chorus.", comment: "Offline composer"), NSLocalizedString(genre.title, comment: "Genre")),
-                           instruments: InstrumentRequest.plan(request))
+                           instruments: instruments, styleProfile: MusicStyleProfile.planField(for: request))
     }
 }
 

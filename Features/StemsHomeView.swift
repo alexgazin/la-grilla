@@ -38,7 +38,7 @@ struct StemsHomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(StemsCopy.text("Done")) { session.sheet = nil }.accessibilityIdentifier("stems.done")
+                    SheetCloseButton(id: "stems.close") { session.sheet = nil }
                 }
             }
             .navigationDestination(isPresented: $showSong) { songPage }

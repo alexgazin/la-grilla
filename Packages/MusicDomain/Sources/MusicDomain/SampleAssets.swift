@@ -385,6 +385,10 @@ public extension Project {
         guard let entry = InstrumentCatalog.entry(id), entry.fits(tracks[index].role) else { throw MusicError.invalidProject }
         tracks[index].studioSound = entry.id
         tracks[index].synth = nil
+        // 65: an instrument the musician picks from now on plays with realism (off under UI tests);
+        // the generators' picks play with it through `levelMatched`, and songs saved before keep
+        // their sound.
+        if chosen, Build59Launch.current.genreInstruments { tracks[index].instrumentRealism = true }
     }
 
     /// 59 · Puts a recorded kit on the drum track. Pads with the musician's own samples stay theirs

@@ -1,5 +1,5 @@
 {
-  "comment": "Pinned sample collections. Each one is fetched outside the repository into $LG_SOUND_SOURCES/<id>@<commit12>/ (default /home/user/sound-sources). Only CC0-1.0 or public-domain collections may feed the core or a pack; the one exception is jrhodes3d (samples CC-BY-4.0 for redistribution in the app, music made with it CC0), which needs the credit line in the app. `licenceMarker` must occur in `licenceFile` at the pinned commit, or the fetch refuses the collection.",
+  "comment": "Pinned sample collections. Each one is fetched outside the repository into $LG_SOUND_SOURCES/<id>@<commit12>/ (default /home/user/sound-sources). Owner's rule (build 65): CC0-1.0, public domain (the Unlicense counts as CC0) or CC BY (3.0/4.0) only; never NC, SA, ND or a no-redistribution clause, and packs are never encrypted. CC BY collections (jrhodes3d, accurate-salamander) set creditRequired and their credit line appears in the app (Settings, Sound sources). `licenceMarker` must occur in `licenceFile` at the pinned commit, or the fetch refuses the collection.",
   "sources": [
     {"id": "meta-open-sound", "kind": "git", "url": "https://github.com/facebookincubator/Meta-open-sound", "commit": "514c926efecdb3c7812bf00eedf8e5c8d61dd681",
      "sparse": ["/LICENSE", "/README.md", "/systems/instruments/meta-piano/", "/systems/instruments/meta-nylon-guitar/", "/systems/instruments/meta-steel-guitar/"],
@@ -68,6 +68,18 @@
     {"id": "freepats-bass-yr", "kind": "git", "url": "https://github.com/freepats/electric-bass-YR", "commit": "8dcb7ea9116f417273ef8c030d15e7b3aa654301",
      "licence": "CC0-1.0", "licenceFile": "LICENSE.txt", "licenceMarker": "CC0 1.0 Universal", "credit": "FreePats Yamaha RBX electric bass, CC0 1.0", "homepage": "https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html"},
     {"id": "freepats-drawbar-organ", "kind": "archive", "url": "https://freepats.zenvoid.org/Organ/DrawbarOrganEmulation/DrawbarOrganEmulation-SFZ-20190712.tar.xz", "commit": "20190712",
-     "licence": "CC0-1.0", "licenceFile": "*", "licenceMarker": "CC0", "credit": "FreePats Drawbar Organ Emulation (setBfree render), CC0 1.0", "homepage": "https://freepats.zenvoid.org/Organ/electric-organ.html"}
+     "licence": "CC0-1.0", "licenceFile": "*", "licenceMarker": "CC0", "credit": "FreePats Drawbar Organ Emulation (setBfree render), CC0 1.0", "homepage": "https://freepats.zenvoid.org/Organ/electric-organ.html"},
+    {"id": "accurate-salamander", "kind": "archive", "url": "https://archive.org/download/httpswww.ir.isas.jaxa.jpcyamauchaccuratesalamander/AccurateSalamanderGrandPianoV6.2e_48khz24bit_flac.zip", "commit": "v6.2e",
+     "sha1": "c071457844d47a780367f16cc6f7e0197bf3a062",
+     "licence": "CC-BY-3.0", "licenceFile": "*", "licenceMarker": "CC-by (same licence as the original version) http://creativecommons.org/licenses/by/3.0/", "creditRequired": true,
+     "credit": "Grand piano: Accurate-Salamander Grand Piano by Chisato Yamauchi, based on Salamander Grand Piano by Alexander Holm — https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/ — CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Samples were edited and converted.",
+     "homepage": "https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/"},
+    {"id": "karoryfer-black-and-blue", "kind": "git", "url": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses", "commit": "6e7d674cdb41be7a54dbccb15472401ad01099b9",
+     "sparse": ["/Programs/", "/Samples/darkblack/reg/", "/Samples/darkblack/rel/", "/Samples/babyblue/reg/", "/Black_And_Blue_Basses_user_guide.pdf"],
+     "licence": "CC0-1.0", "licenceFile": "Black_And_Blue_Basses_user_guide.pdf", "licenceMarker": "This is free and open-source, with a CC 0 license.",
+     "credit": "Black And Blue Basses by Karoryfer Samples, CC0 1.0", "homepage": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses"},
+    {"id": "jsteeldrum", "kind": "git", "url": "https://github.com/sfzinstruments/jlearman.SteelDrum", "commit": "dc15a36ad69a43b0d240fcbd0cc78fbc61b2b47e",
+     "licence": "Unlicense", "licenceFile": "LICENSE", "licenceMarker": "This is free and unencumbered software released into the public domain.",
+     "credit": "jSteelDrum by Jeff Learman, Unlicense (public domain)", "homepage": "https://github.com/sfzinstruments/jlearman.SteelDrum"}
   ]
 }

@@ -17,7 +17,8 @@ final class AssistantCompositionTests:XCTestCase {
     @MainActor func testFullSongReviewAppliesAsOneUndoOnCommandFallback(){
         let app=launch()
         let review=app.descendants(matching:.any)["assistant.form-review"].firstMatch
-        reveal(review,in:app);XCTAssertTrue(app.staticTexts["PROPOSED FORM"].exists)
+        // 66: section headings are sentence case (SmallHeading no longer capitalises).
+        reveal(review,in:app);XCTAssertTrue(app.staticTexts["Proposed form"].exists)
         let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png");shot.name="OriginalVision-assistant-song-review";shot.lifetime = .keepAlways;add(shot)
         let apply=app.buttons["assistant.apply"];reveal(apply,in:app);apply.tap()
         let tempo=app.staticTexts["studio.tempo"];XCTAssertTrue(tempo.waitForExistence(timeout:5));XCTAssertEqual(tempo.label,"108 BPM")

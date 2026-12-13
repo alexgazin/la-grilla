@@ -348,10 +348,11 @@ private final class InputResources:@unchecked Sendable {
             // the session still chooses the real hardware route and its rate.
             // 60 · Listening only (speech): A2DP and no HFP, so the headphones keep playing the song.
             try session.setCategory(.playAndRecord,mode:.measurement,options:listenOnly ? [.defaultToSpeaker,.allowBluetoothA2DP]:[.defaultToSpeaker,.allowBluetooth,.allowBluetoothA2DP])
-            // Luz: keep interface haptics while the microphone records.
-            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             stage="activate-recording-session"
             try session.setActive(true)
+            // 66 · Haptics and system sounds play during the take only through an external input; on the built-in
+            // microphone they stay silent (they were allowed for every take and the Taptic Engine was in it).
+            MicrophoneHaptics.refresh()
             stage="inspect-recording-route"
             // Input access can initialize I/O. Reject a genuinely absent route
             // before asking AVAudioEngine to create its input node.

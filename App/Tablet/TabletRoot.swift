@@ -26,9 +26,11 @@ private struct TabletPadRoot<Phone: View>: View {
             let width = Double(proxy.size.width)
             let layout = TabletLayout.decide(idiom: .pad, width: width, height: Double(proxy.size.height))
             shell(layout, width: width)
-                .onChange(of: layout, initial: true) { _, value in TabletState.shared.layout = value }
+                .onChange(of: layout, initial: true) { _, value in TabletState.shared.set(\.layout, value) }
         }
-        .onChange(of: session.sheet != nil, initial: true) { _, open in TabletState.shared.sheetOpen = open }
+        .onChange(of: session.sheet != nil, initial: true) { _, open in TabletState.shared.set(\.sheetOpen, open) }
+        // 66: the number keys write chords in the Grid only; the menu bar rests them elsewhere.
+        .onChange(of: session.tab, initial: true) { _, tab in TabletState.shared.set(\.workspace, tab) }
     }
 
     @ViewBuilder private func shell(_ layout: TabletLayout, width: Double) -> some View {
@@ -60,6 +62,11 @@ struct TabletRequests: Equatable, Sendable {
     var zoomOut = 0
     var deleteClip = 0
     var trackSound = 0
+    /// 66: a number key (1–7): `chord` counts the presses, `chordDegree` is the last degree pressed.
+    var chord = 0
+    var chordDegree = 1
+    /// 66: ⌃⌘S, the sidebar of songs and parts.
+    var sidebar = 0
 }
 
 extension EnvironmentValues {
@@ -68,6 +75,8 @@ extension EnvironmentValues {
 }
 
 /// The state the menu bar shares with the shell. An `ObservableObject`, so the scene's `Commands` refresh with it.
+/// 66: every change of it rebuilds the menu bar, so the shell writes only real changes (`set`), and the menu bar's
+/// requests live apart (`TabletRequestCenter`): a key press never rebuilds the menus it came from.
 @MainActor final class TabletState: ObservableObject {
     static let shared = TabletState()
     private static let dockKey = "tablet.keyboardDock"
@@ -78,6 +87,8 @@ extension EnvironmentValues {
     @Published var sheetOpen = false
     /// "Play from the keyboard" (`jam.qwerty`): the letter keys play the dock, so S and F are notes, not commands.
     @Published var musicalTyping = false
+    /// 66: the workspace on screen (`Session.tab`: 0 Grid, 1 Jam, 2 Mixer); the number keys write chords in the Grid.
+    @Published var workspace = 0
     /// The keyboard dock under the canvas (⇧⌘K), remembered on this iPad.
     @Published var keyboardDock = UserDefaults.standard.bool(forKey: TabletState.dockKey) {
         didSet {
@@ -85,6 +96,17 @@ extension EnvironmentValues {
             if !keyboardDock { musicalTyping = false }
         }
     }
+
+    /// Writes a value only when it changes (`@Published` publishes every write, and each one rebuilds the menus).
+    func set<Value: Equatable>(_ key: ReferenceWritableKeyPath<TabletState, Value>, _ value: Value) {
+        if self[keyPath: key] != value { self[keyPath: key] = value }
+    }
+}
+
+/// 66 · The menu bar's requests to the tablet shell (⌘I, ⌘+ and ⌘−, ⌫, ⌥⌘S, the number keys, ⌃⌘S). Only the shell
+/// observes them; the menu bar does not, so carrying out a command never rebuilds the menus.
+@MainActor final class TabletRequestCenter: ObservableObject {
+    static let shared = TabletRequestCenter()
     @Published private(set) var requests = TabletRequests()
 
     func request(_ change: (inout TabletRequests) -> Void) { change(&requests) }

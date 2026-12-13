@@ -100,7 +100,7 @@ final class DrumLayersUITests: XCTestCase {
         shot.name = "Stage1-recently-deleted"; shot.lifetime = .keepAlways; add(shot)
         restore.tap()
         XCTAssertTrue(app.staticTexts["trash.empty"].waitForExistence(timeout: 5))
-        app.buttons["trash.done"].tap()
+        app.buttons["trash.close"].tap()
         let take = app.staticTexts["Take 1"]
         for _ in 0..<10 where !take.exists { app.scrollViews.firstMatch.swipeUp() }
         XCTAssertTrue(take.waitForExistence(timeout: 5), "The take is back with its hits")

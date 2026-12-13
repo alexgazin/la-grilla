@@ -134,6 +134,9 @@ final class Build61iPadUITests: XCTestCase {
     @MainActor func testFloatingBarsDoNotCover() throws {
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             let app = try launch("notes-mixer", orientation: orientation)
+            // 66: the console is up before the launch fixture has switched to the Mixer; ⌘1 waits for it, or a ⌘1
+            // that lands first changes nothing and the fixture then leaves the Mixer on screen.
+            XCTAssertTrue(app.buttons["mixer.mute.0"].waitForExistence(timeout: 10), "the fixture opens the Mixer")
             app.typeKey("1", modifierFlags: .command)
             XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected })
             let timeline = any(app, "grid.timeline")

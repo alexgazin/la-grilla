@@ -24,6 +24,10 @@ enum ThirdPartyNotice {
     /// 61 · Stems (group T): the model card, honest about the training data the authors did not disclose (manager
     /// decision); group S's `HTDemucs-NOTICE.txt` carries the Demucs MIT licence (no demucs.cpp code is used).
     static let stemsCredit = StemsModel.credit
+    /// 68: the drummers' phrases Claude's songs play (`Resources/Phrases/LICENSE-GMD.txt`, CC BY 4.0).
+    static let grooveCredit = "Groove MIDI Dataset, Google LLC, CC BY 4.0, https://magenta.tensorflow.org/datasets/groove"
+    /// 68: the guitar comping of Claude's songs is GuitarSet's players (CC BY 4.0), `GuitarSet-NOTICE.txt`.
+    static let guitarSetCredit = "GuitarSet, Q. Xi, R. Bittner, J. Pauwels, X. Ye, J. P. Bello, NYU MARL, CC BY 4.0, https://guitarset.weebly.com"
 
     /// The bundled notice from its "Basic Pitch" heading on (the file's first lines are a note to
     /// developers); the credit line when the file is missing.
@@ -35,13 +39,15 @@ enum ThirdPartyNotice {
          notice("WORLD-NOTICE", heading: "WORLD", fallback: worldCredit),
          notice("SignalsmithStretch-NOTICE", heading: "Signalsmith Stretch", fallback: signalsmithCredit),
          notice("SpeechRecognition-NOTICE", heading: "whisper.cpp and ggml", fallback: speechCredit),
-         notice("HTDemucs-NOTICE", heading: "Demucs and HTDemucs v4", fallback: stemsCredit)]
+         notice("HTDemucs-NOTICE", heading: "Demucs and HTDemucs v4", fallback: stemsCredit),
+         notice("LICENSE-GMD", heading: grooveCredit, fallback: grooveCredit, folder: "Phrases"),
+         notice("GuitarSet-NOTICE", heading: "GuitarSet", fallback: guitarSetCredit)]
             .joined(separator: "\n\n" + String(repeating: "=", count: 80) + "\n\n")
     }
 
     /// A bundled notice from the line `heading` on, or `fallback` when the file is missing.
-    static func notice(_ name: String, heading: String, fallback: String) -> String {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "txt", subdirectory: "Acknowledgements"),
+    static func notice(_ name: String, heading: String, fallback: String, folder: String = "Acknowledgements") -> String {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "txt", subdirectory: folder),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return fallback }
         guard let start = text.range(of: "\n" + heading + "\n") else { return text }
         return String(text[text.index(after: start.lowerBound)...])

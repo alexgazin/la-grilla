@@ -26,7 +26,8 @@ struct PadTouchSurface:UIViewRepresentable {
     var onHeld:((Set<Int>)->Void)?
     var trace=false
     var velocityFromTouch=false
-    /// I93: a light tap on accepted hits, after the sound is queued (never before it).
+    /// I93: a light tap on accepted hits, after the sound is queued (never before it). 66: only while Luz plays
+    /// haptics (Settings › Haptics on, the built-in microphone not recording).
     var haptics=false
     private lazy var feedback=UIImpactFeedbackGenerator(style:.light)
     private var contacts:[ObjectIdentifier:Int]=[:]
@@ -43,7 +44,9 @@ struct PadTouchSurface:UIViewRepresentable {
             let item=PadAccessibilityElement(accessibilityContainer:self)
             item.owner=self;item.pad=pad;item.accessibilityIdentifier="jam.pad.\(pad)"
             item.accessibilityLabel=NSLocalizedString(MusicDomain.Compiler.padNames[pad],comment:"Drum pad")
-            item.accessibilityTraits = .button
+            // 66 · J: VoiceOver users play the pads directly (direct touch), without speech over the hits.
+            item.accessibilityTraits = [.button, .allowsDirectInteraction]
+            item.accessibilityDirectTouchOptions = .silentOnTouch
             return item
         }
         accessibilityElements=elements
@@ -62,7 +65,7 @@ struct PadTouchSurface:UIViewRepresentable {
         contacts[id]=pad
         // Enqueue the sound before publishing visual/accessibility changes.
         let velocity=velocityFromTouch ? PadVelocity.fromTouch(force:Double(touch.force),maximumForce:Double(touch.maximumPossibleForce),radius:Double(touch.majorRadius)):nil
-        if onHit?(pad,touch.timestamp,velocity)==true{accepted[pad]+=1;acceptedAt[pad]=ProcessInfo.processInfo.systemUptime;if haptics{feedback.impactOccurred(intensity:CGFloat(velocity ?? 100)/127)}}
+        if onHit?(pad,touch.timestamp,velocity)==true{accepted[pad]+=1;acceptedAt[pad]=ProcessInfo.processInfo.systemUptime;if haptics && Luz.Haptics.plays{feedback.impactOccurred(intensity:CGFloat(velocity ?? 100)/127)}}
         publishHeld()
     }
     func end(_ touches:Set<UITouch>){for touch in touches{if let pad=contacts.removeValue(forKey:ObjectIdentifier(touch)){releasedAt[pad]=touch.timestamp}};publishHeld()}

@@ -1,6 +1,6 @@
 # Библиотека звуков La Grilla (сборка 59)
 
-Ядро записанных инструментов внутри IPA и полные паки по запросу. Всё — CC0 (общественное достояние), кроме сэмплов jRhodes3d (CC BY 4.0 на распространение сэмплов в приложении; музыка, сделанная с ними, — CC0). Документ собран из рецептов `scripts/instruments/recipes/`, таблиц `Resources/Instruments/core/*.json`, `manifest.json` и `packs.json`.
+Ядро записанных инструментов внутри IPA и полные паки по запросу. Всё — CC0 (общественное достояние), кроме сэмплов jRhodes3d (CC BY 4.0 на распространение сэмплов в приложении) и, с 65, Accurate-Salamander (CC BY 3.0); у CC BY в приложении указан автор. Лицензии относятся к самим сэмплам; музыка, которую делает человек, — его собственная, приложение не назначает ей лицензию. Документ собран из рецептов `scripts/instruments/recipes/`, таблиц `Resources/Instruments/core/*.json`, `manifest.json` и `packs.json`.
 
 ## Коротко
 
@@ -225,6 +225,26 @@
 | P18 | `kit-lofi-full` | `kit-lofi-full-v1.tar` | 6.9 | 41 | kit-lofi | `632affbe70d8f9ec6f7cb3e5aaca00b74d0ce8887dfc727b518416531a13b346` |
 | P19 | `textures-full` | `textures-full-v1.tar` | 5.6 | 32 | tex-wine-glasses, tex-ocean-drum, tex-bowed-vibes, tex-nepalese-bells, tex-glock-gliss | `04dc79052498ddfdd67a273184516c30b767f62c49d1af3984b234b1f55e81e1` |
 | P20 | `rhodes-full` | `rhodes-full-v1.tar` | 26.3 | 158 | rhodes | `c4e85451747ecef47efa432e0bc64e519367a2ed2be8bcc38e9277af6714cd6d` |
+| P21 | `salamander-grand-full` | `salamander-grand-full-v1.tar` | 57.3 | 420 | grand-salamander | `e6b504a142a5284d1d0af6ea2fc80f649ab1804832e0fda30ae103c0735c64e3` |
+| P22 | `black-and-blue-basses-full` | `black-and-blue-basses-full-v1.tar` | 74.4 | 524 | bass-fivestring, bass-pick | `0f4efbcf97e1041c0e3f2a198f2892bc0e956b48f7e351d8fcda8803d32efaf3` |
+| P23 | `clean-amp-guitar-full` | `clean-amp-guitar-full-v1.tar` | 31.3 | 220 | electric-clean-amp | `440242cf6949336d7ef083e6af49c67a22f798e8120b3e146af2864d1271f7df` |
+| P24 | `steel-pan-full` | `steel-pan-full-v1.tar` | 22.6 | 122 | steel-pan | `a49c9d2ce931a6f08b0619532137296cdd7e663aab3b42d0e798017d959bb4fc` |
+
+### Сборка 65: стерео без потерь (P21–P24)
+
+Четыре новых пака — FLAC 16 бит на частоте источника, стерео там, где источник стерео; `minAppBuild` 65, поэтому сборки 59–64 их не ставят. Формат пака прежний: путь FLAC (`lg_pack_decode`, dr_flac) есть в приложении со сборки 59. Для FLAC в `pack.json` и таблице зон есть `pcmSha256`: sha256 всех зон в порядке таблицы (Int16 LE, чередование каналов). Установщик сверяет его с кэшем `.lgs3`, который написал декодер. Зоны подгоняются под пределы ядра до склейки, поток без праймера и без пауз. Это **новые id**: старые инструменты и паки не тронуты, сохранённые песни играют то же, что и раньше. Новый звук выбирается в браузере.
+
+| id | Было (ближайший) | Стало | Слои × RR | Зон (релизы) | Ноты | Стерео side/mid | Загрузка / на iPhone, МБ |
+|---|---|---|---|---|---|---|---|
+| `grand-salamander` | `grand-steinway`: AAC 256k стерео 44,1k, 3 × 1, 193 зоны, −4,0 дБ, 51 / 310 | FLAC стерео 48k, каждый второй из 16 слоёв источника, хвосты до 10 с | 8 × 1 | 309 (69) | 30, через малую терцию | −2,5 дБ | 57 / 420 |
+| `bass-fivestring` | `bass-finger`: AAC 128k моно 44,1k, 4 × 4, 208 зон, 13 нот, 20 / 110 | FLAC моно 44,1k (источник моно, DI) | 4 × 4 | 840 (168) | каждый полутон 23–64 | моно | 42 / 307 |
+| `bass-pick` | `bass-vintage`: AAC 128k моно, 5 × 3, 255 зон, 17 нот | FLAC моно 44,1k | 2 × 8 | 492 | 41 | моно | 32 / 217 |
+| `electric-clean-amp` | `electric-clean`: AAC 128k моно 44,1k, 4 × 5, 221 зона, 19 нот | FLAC стерео 48k | 2 × 4 | 120 | 19 (сетка 2–4 полутона, как в источнике) | −8,9 дБ | 31 / 220 |
+| `steel-pan` | не было (синоним `concert-marimba`) | FLAC стерео 44,1k | 5 × 6 | 402 | 24 (60–83) | −10,8 дБ | 23 / 122 |
+
+Замеры — `scripts/instruments/probe_packs.py` (установка и рендер через ядро на Linux: `Tools/InstrumentLab/pack_probe.cpp`). Пока ядро сводит стерео-зону в среднее L и R; ширину (side) включит группа ядра (`lg_track_realism`, width > 0).
+
+Не пересобраны: `piano-v2`, `steel-guitar`, `nylon-guitar-v2` (WAV-релизы Meta Open Sound не скачались: прокси отказал в списке релизов GitHub), `electric-overdrive` (уже стерео 48k, все слои и RR источника), струнные, медь, саксофоны, флейта, кларнет, малеты (уже стерео AAC со всеми слоями VSCO 2 CE / VCSL; выигрыш был бы только в кодеке и хвостах).
 
 ### Только в паках
 
@@ -249,6 +269,11 @@
 | `kalimba-tanzania` | Калимба (Танзания) (Tanzanian kalimba) | VCSL | P11 | 1 × 2 | 24 |
 | `nyunga-nyunga` | Ньюнга-ньюнга (Nyunga nyunga) | VCSL | P11 | 1 × 2 | 19 |
 | `psaltery-bowed` | Смычковый псалтерий (Bowed psaltery) | VCSL | P11 | 1 × 1 | 11 |
+| `grand-salamander` | Рояль Salamander (Salamander grand) | Accurate-Salamander | P21 | 8 × 1 | 309 |
+| `bass-fivestring` | 5-струнный бас (пальцы) (5-string finger bass) | Karoryfer black and blue | P22 | 4 × 4 | 840 |
+| `bass-pick` | Бас медиатором (Pick bass) | Karoryfer black and blue | P22 | 2 × 8 | 492 |
+| `electric-clean-amp` | Чистая гитара (усилитель) (Clean amp guitar) | FreePats guitar clean | P23 | 2 × 4 | 120 |
+| `steel-pan` | Стил-пэн (Steel pan) | jSteelDrum | P24 | 5 × 6 | 402 |
 
 **Контейнер для установщика (группа P).** Один пак — один несжатый POSIX ustar `.tar` с плоскими именами (только `LICENSES/` — подпапка). Первым идёт `pack.json`: `id`, `code`, `version`, `title {en, ru}`, `minAppBuild` (59), `instruments` (`id`, `file`, `zonesFile`, `rate`, `channels`, `layers`, `roundRobin`, `zones`, `releaseZones`, `installBytes`, `downloadBytes`), `files` (`path`, `bytes`, `sha256` каждого файла), `licences`, `credits`, `downloadBytes`, `installBytes`. Метаданные tar фиксированы (mtime 0, uid/gid 0), поэтому пересборка даёт тот же sha256. Разбор: 512-байтовые заголовки ustar, имя — байты 0…99 (+ префикс 345…499), размер — восьмеричный в 124…135, тип `0`; данные выровнены по 512. Порядок проверки: sha256 всего файла из `packs.json` → разбор → sha256 каждого файла из `pack.json` → декодирование AAC в Int16-кэш `.lgs3` по таблице зон (та же схема, что в ядре; `channels` 2 — стерео).
 
@@ -263,17 +288,20 @@
 | [FreePats accordion](https://freepats.zenvoid.org/Organ/accordion.html) | CC0-1.0 | `d70d16456fd9` | 38 | 5 | `accordion` |
 | [FreePats bass yr](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-bass.html) | CC0-1.0 | `8dcb7ea9116f` | 29 | 6 | скачана, не используется |
 | [FreePats drawbar organ](https://freepats.zenvoid.org/Organ/electric-organ.html) | CC0-1.0 | `20190712` | 18 | 7 | `organ-drawbar` |
-| [FreePats guitar clean](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) | CC0-1.0 | `192cf0d9bf2c` | 140 | 133 | скачана, не используется |
+| [FreePats guitar clean](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) | CC0-1.0 | `192cf0d9bf2c` | 140 | 133 | `electric-clean-amp` |
 | [FreePats guitar direct](https://freepats.zenvoid.org/ElectricGuitar/clean-electric-guitar.html) | CC0-1.0 | `4c1d54601836` | 126 | 330 | `electric-di` |
 | [FreePats guitar dist](https://freepats.zenvoid.org/ElectricGuitar/distorted-electric-guitar.html) | CC0-1.0 | `bbae17f0ad16` | 126 | 315 | `electric-overdrive` |
 | [FreePats hang](https://freepats.zenvoid.org/ChromaticPercussion/hang.html) | CC0-1.0 | `fdeca2ec981a` | 55 | 14 | `hang` |
 | [FreePats honky tonk](https://freepats.zenvoid.org/Piano/honky-tonk-piano.html) | CC0-1.0 | `9707673c65d8` | 106 | 41 | `honky-tonk` |
 | [FreePats ukulele](https://freepats.zenvoid.org/GuitarFamily/ukulele.html) | CC0-1.0 | `86d345f6f7b7` | 18 | 3 | `ukulele` |
 | [ganjo](https://github.com/sfzinstruments/ganjo) | CC0-1.0 | `ccff5cd5cd3b` | 66 | 26 | `banjo` |
+| [Accurate-Salamander v6.2e](https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/) (48 kHz, 24 бит, FLAC) | CC-BY-3.0 | `v6.2e` | 717 | 795 | `grand-salamander` |
+| [jSteelDrum](https://github.com/sfzinstruments/jlearman.SteelDrum) | Unlicense | `dc15a36ad69a` | 378 | 43 | `steel-pan` |
 | [jRhodes3d](https://github.com/sfzinstruments/jlearman.jRhodes3d) | CC-BY-4.0 | `4508215a0ec6` | 219 | 97 | `rhodes` |
 | [Karoryfer bear sax](https://shop.karoryfer.com/pages/free-bear-sax) | CC0-1.0 | `7abb3c652525` | 831 | 145 | `sax-baritone` |
 | [Karoryfer big rusty](https://karoryfer-samples.myshopify.com/pages/free-big-rusty-drums) | CC0-1.0 | `f07ce00df34a` | 4872 | 731 | `kit-rock` |
 | [Karoryfer bigcat cello](https://shop.karoryfer.com/pages/free-karoryfer-x-bigcat-cello) | CC0-1.0 | `6fd75fbfc1db` | 535 | 145 | `cello-solo` |
+| [Karoryfer black and blue](https://github.com/sfzinstruments/karoryfer.black-and-blue-basses) | CC0-1.0 | `6e7d674cdb41` | 1397 | 804 | `bass-fivestring`, `bass-pick` |
 | [Karoryfer black and green](https://shop.karoryfer.com/pages/free-black-and-green-guitars) | CC0-1.0 | `b3b3249d37dc` | 1884 | 581 | `electric-muted`, `hollowbody-guitar` |
 | [Karoryfer emilyguitar](https://shop.karoryfer.com/pages/free-emilyguitar) | CC0-1.0 | `b4920dc662fd` | 331 | 126 | `electric-clean` |
 | [Karoryfer fashionbass](https://shop.karoryfer.com/pages/free-fashionbass) | CC0-1.0 | `0703973b300a` | 432 | 345 | `bass-vintage` |
@@ -292,13 +320,16 @@
 | [virtuosity drums](https://github.com/sfzinstruments/virtuosity_drums) | CC0-1.0 | `9f04cf9a7345` | 5358 | 1489 | `kit-studio` |
 | [VSCO 2 CE](https://versilian-studios.com/vsco-community/) | CC0-1.0 | `440300901dfe` | 3187 | 3238 | `bassoon`, `brass-section`, `cellos`, `clarinet`, `concert-flute`, `contrabass` и ещё 16 |
 
+Сборка 65 (правило владельца: CC0, Unlicense и public domain считаются CC0, CC BY — с указанием автора в приложении; никогда NC, SA и «без распространения»; паки без шифрования и DRM). Проверено по тексту на закреплённой версии: Accurate-Salamander — `README.txt`: «CC-by (same licence as the original version) http://creativecommons.org/licenses/by/3.0/», `README.orig.txt` (Salamander, Alexander Holm): «CC-by http://creativecommons.org/licenses/by/3.0/» (в метаданных archive.org указано 4.0 — берём текст файлов, 3.0); sha1 архива совпал. Black And Blue — файла `LICENSE` в репозитории нет, лицензия только в PDF-руководстве (стр. 1): «This is free and open-source, with a CC 0 license.»; в пак идёт текстовая выдержка. jSteelDrum — `LICENSE` с полным текстом Unlicense.
+
 Проверено по `LICENSE` (аналитик просил отдельно): Big Rusty, Gogodze Phu I и II, Growlybass, Swagbass, Black And Green, Bigcat Cello — во всех на закреплённом коммите полный текст CC0 1.0 Universal. Фрагмент `LICENSE` jRhodes3d: «To distribute the samples themselves, such as in an application … the jRhodes samples are licensed under CC BY 4.0 … License for musicians using this to make music: CC0».
 
 **Не взято:**
 
 - **Freesound (дождь, винил).** API отвечает 401 без ключа, оригиналы — только после входа; проверить лицензию каждого файла без ключа нельзя. Вместо них в текстурах — VCSL/VSCO (бубенцы, флексатон, глиссандо глокеншпиля). Ключ API Freesound можно добавить позже: рецепт `kind: archive` уже поддерживает файл-за-файлом с sha256.
 - **Бас медиатором FreePats (Yamaha RBX).** Записано только 13 нот (E1–E2): честный диапазон вышел бы 28–42. Вместо него — Swagbass (Karoryfer, CC0) как `bass-flatwound`.
-- **Ситар из Discord GM** (нет формального отказа от прав), Iowa MIS, SM Drums, Splendid Grand, Salamander, Oculus Audio Pack (CC BY) — по решению менеджера и аналитику.
+- **Ситар из Discord GM** (нет формального отказа от прав), Iowa MIS, SM Drums, Splendid Grand, Oculus Audio Pack (CC BY) — по решению менеджера и аналитику. Salamander в сборке 65 взят как Accurate-Salamander (CC BY 3.0, автор указан в приложении).
+- **WAV-релизы Meta Open Sound** (пиано, нейлон, сталь; CC0) — в сборке 65 не скачаны: прокси отказал в списке релизов GitHub. `piano-v2`, `steel-guitar`, `nylon-guitar-v2` остались прежними.
 - **Frankensnare** скачан и проверен (CC0), но в ядро и паки не вошёл: малые барабаны уже есть в Big Rusty и VCSL.
 
 ## Благодарности (строка для экрана «Благодарности»)
@@ -307,11 +338,17 @@
 
 > Rhodes samples from jRhodes3d by Jeff Learman — https://github.com/sfzinstruments/jlearman.jRhodes3d (CC BY 4.0)
 
-По-русски: «Сэмплы Rhodes — jRhodes3d, автор Jeff Learman, https://github.com/sfzinstruments/jlearman.jRhodes3d (CC BY 4.0)». Остальные коллекции — CC0, указывать автора не обязательно; строка вежливости: «Звуки: VCSL и VSCO 2 CE (Versilian Studios), Karoryfer Samples, Virtuosity Drums, FreePats, Meta Open Sound, ganjo (itsclipping) — CC0». В каталоге у jRhodes `creditRequired: true`.
+По-русски: «Сэмплы Rhodes — jRhodes3d, автор Jeff Learman, https://github.com/sfzinstruments/jlearman.jRhodes3d (CC BY 4.0)».
+
+Сборка 65, обязательная строка (условие CC BY 3.0; дословно, как в отчёте о библиотеках):
+
+> Grand piano: Accurate-Salamander Grand Piano by Chisato Yamauchi, based on Salamander Grand Piano by Alexander Holm — https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/ — CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Samples were edited and converted.
+
+Обе строки показываются в «Настройки › О La Grilla» (`InstrumentCatalog.acknowledgements`) и на экране «Источники звуков» (`SoundSources`, `SoundSourcesView`): у каждой CC BY-коллекции — название, автор, лицензия со ссылкой, сайт и строка; ниже благодарность CC0-коллекциям (Versilian Studios, Karoryfer Samples, Virtuosity Drums, FreePats, Meta Open Sound, jSteelDrum, ganjo). Слова экрана — в `Instruments.strings` (EN/RU, генерирует `catalog.py`). Остальные коллекции — CC0, указывать автора не обязательно; строка вежливости: «Звуки: VCSL и VSCO 2 CE (Versilian Studios), Karoryfer Samples, Virtuosity Drums, FreePats, Meta Open Sound, ganjo (itsclipping) — CC0». В каталоге у jRhodes `creditRequired: true`.
 
 ## Что осталось синтезом
 
-Записей под CC0 нет — играют синтез и модальные модели 55–58, без подделок под запись: **хор** (формантный пэд `choir-pad`), **стил-пэн**, **челеста**, **эрху**, **уд**, **сопрано-сакс** (`soprano-sax` — прежний синтез-голос). Позже — свои записи с передачей прав.
+Записей под CC0 нет — играют синтез и модальные модели 55–58, без подделок под запись: **хор** (формантный пэд `choir-pad`), **стил-пэн** (с 65 есть запись — пак P24, jSteelDrum), **челеста**, **эрху**, **уд**, **сопрано-сакс** (`soprano-sax` — прежний синтез-голос). Позже — свои записи с передачей прав.
 
 ## Пересборка
 

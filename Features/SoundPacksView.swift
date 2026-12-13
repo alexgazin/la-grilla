@@ -30,7 +30,7 @@ struct SoundPacksView: View {
         if sheetRoot {
             NavigationStack {
                 screen.toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil }.accessibilityIdentifier("packs.done") }
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "packs.close") { session.sheet = nil } }
                 }
             }
             .tint(.mint)

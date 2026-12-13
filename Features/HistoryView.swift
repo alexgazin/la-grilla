@@ -137,7 +137,7 @@ struct HistoryView: View {
             .accessibilityIdentifier("history.scroll")
             .background(Color.ink)
             .navigationTitle("Edit history").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { stopListening(); session.sheet = nil }.accessibilityIdentifier("history.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "history.close") { stopListening(); session.sheet = nil } } }
         }
         .tint(.mint)
         .onDisappear { stopListening() }

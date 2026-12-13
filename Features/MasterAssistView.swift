@@ -29,7 +29,7 @@ struct MasterAssistView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") { model.stop(session); session.sheet = nil }
+                    SheetCloseButton(id: "master.close") { model.stop(session); session.sheet = nil }
                 }
             }
         }

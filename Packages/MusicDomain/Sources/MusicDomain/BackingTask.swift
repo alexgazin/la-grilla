@@ -17,7 +17,10 @@ public enum BackingTask: ClaudeTask {
 
     public static func content(_ input: Input) throws -> [ClaudeContent] {
         let header = ClaudePipeline.header(task: "arrange a backing", language: input.language, variation: input.brief.variation)
-        return [.text(header + "\n" + ClaudeBacking.userMessage(input.brief, project: input.project))]
+        // 65: a new form's idea and what to change from the last songs, in the user turn (the
+        // system blocks stay the same and cached).
+        let form = StyleForms.promptLines(input.brief, project: input.project)
+        return [.text(([header, ClaudeBacking.userMessage(input.brief, project: input.project)] + form).joined(separator: "\n"))]
     }
 
     public static func offlinePlan(_ input: Input) -> BackingPlan? { RulesBackingComposer.plan(input.brief, project: input.project) }

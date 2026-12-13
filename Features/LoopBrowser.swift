@@ -97,8 +97,8 @@ struct LoopsSheet: View {
         NavigationStack {
             LoopsView(session: session)
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { session.endHarmonyPreview(); session.sheet = nil }.accessibilityIdentifier("loops.done")
+                    ToolbarItem(placement: .cancellationAction) {
+                        SheetCloseButton(id: "loops.close") { session.endHarmonyPreview(); session.sheet = nil }
                     }
                 }
         }

@@ -47,8 +47,10 @@ struct StemNotesView: View {
             .navigationTitle(StemsCopy.text("Chords and notes"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // 66 · HIG Sheets: Cancel stops a running analysis; otherwise nothing is pending and the sheet has one Close.
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(StemsCopy.text(working ? "Cancel" : "Done")) { if working { cancel() } else { session.sheet = nil } }
+                    if working { Button(StemsCopy.text("Cancel")) { cancel() }.accessibilityIdentifier("stem-notes.cancel") }
+                    else { SheetCloseButton(id: "stem-notes.close") { session.sheet = nil } }
                 }
             }
             .safeAreaBar(edge: .bottom) { if !kinds.isEmpty { bottomBar } }

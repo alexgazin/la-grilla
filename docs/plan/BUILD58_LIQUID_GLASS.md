@@ -36,7 +36,7 @@
 | `safeAreaBar(edge:alignment:spacing:content:)` | iOS 26.0, перегрузки для `VerticalEdge` и `HorizontalEdge`; работает как `safeAreaInset` и продлевает scroll edge effect под свою панель | вместо `safeAreaInset` у всех плавающих панелей |
 | `backgroundExtensionEffect()` | зеркалит и размывает вид в безопасные зоны; Apple советует применять с осторожностью и в одном экземпляре | только обложка What's New |
 | `ConcentricRectangle` | `init(corners:isUniform:)`, `.concentric(minimum:)` | форма капсулы вкладок |
-| `ButtonRole.close` / `.confirm` | iOS 26.0, глиф вместо текста | не вводим: UI-тесты ищут «Done» и «Cancel» |
+| `ButtonRole.close` / `.confirm` | iOS 26.0, глиф вместо текста | 66: `.close` — у «Закрыть» слева на шторках без подтверждения (`SheetCloseButton`, тесты ищут `<шторка>.close`); `.confirm` не вводим, «Готово» остаётся словом |
 
 **Шторки.**
 - На iOS 26 шторка частичной высоты по умолчанию стоит с отступом и стеклянным фоном. На полной высоте фон плавно становится непрозрачным.
@@ -518,7 +518,7 @@ GlassEffectContainer(spacing: LuzGlass.spacing) {
    - Где кнопка стала стеклянной — `.firstMatch`: система уже дублирует действия алертов (`RouteWarningUITests.swift:16`).
 3. Тулбары: 161 запрос `navigationBars`/`toolbars`.
    - Заголовки не меняются.
-   - После `ToolbarSpacer` и групп элемент может оказаться внутри группы — искать по идентификатору (`backing.done`, `studio-mix.done`), а не по позиции.
+   - После `ToolbarSpacer` и групп элемент может оказаться внутри группы — искать по идентификатору (`backing.close`, `studio-mix.close` с 66), а не по позиции.
    - На 375 pt проверить, что элементы не уходят в меню переполнения.
 4. `studio.one-hand-bar` (`InterfaceWaveUITests.swift:116`) и `StudioTests.testLandscapeKeepsPadsAndTransportReachable` (`:181`) — проверка колонки `safeAreaBar(edge: .trailing)`.
 5. Сегменты: идентификаторы `<id>.N` и `.isSelected`, например `Build57AIUITests.swift:144`.

@@ -42,7 +42,8 @@ public enum ClaudeComposerRequest {
             "model": model.rawValue,
             "max_tokens": maxTokens,
             // The long, stable instructions are cached: repeat requests read them at a tenth of the price.
-            "system": [["type": "text", "text": system, "cache_control": ["type": "ephemeral"]]],
+            // 66: the safety preamble first, as in every task's request.
+            "system": [ClaudeSafety.block, ["type": "text", "text": system, "cache_control": ["type": "ephemeral"]]],
             "messages": [["role": "user", "content": user]],
             "output_config": ["effort": model.effort, "format": ["type": "json_schema", "schema": schema]],
         ]

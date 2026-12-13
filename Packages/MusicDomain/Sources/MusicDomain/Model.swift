@@ -110,7 +110,9 @@ public struct Chord: Codable, Equatable, Sendable {
     public var symbol: String {
         let rootName=ChordWriting.name(rootSpelling,for:root) ?? Self.roots[(root % 12 + 12) % 12]
         let suffix:String
-        if let customIntervals{suffix="{"+customIntervals.map(String.init).joined(separator:",")+"}"}else{suffix=quality.rawValue}
+        // 67: the power chord (root, fifth, octave) is written the way guitarists write it: "E5".
+        if customIntervals==Self.powerChord{suffix="5"}
+        else if let customIntervals{suffix="{"+customIntervals.map(String.init).joined(separator:",")+"}"}else{suffix=quality.rawValue}
         let bassName=slashBass.map{"/"+(ChordWriting.name(slashBassSpelling,for:$0) ?? Self.roots[($0%12+12)%12])} ?? ""
         return rootName+suffix+bassName
     }
@@ -150,6 +152,8 @@ public struct Chord: Codable, Equatable, Sendable {
         if let slashBass{var bass=48+slashBass+12*(octave ?? 0);while bass>=(result.min() ?? 60){bass-=12};result.append(bass)}
         return result.sorted()
     }
+    /// 67 · Root, fifth and octave: the rock and metal "5" chord.
+    public static let powerChord=[0,7,12]
     public static func validIntervals(_ values:[Int])->Bool {
         (2...8).contains(values.count) && values.first==0 && values.allSatisfy{(0...48).contains($0)} && zip(values,values.dropFirst()).allSatisfy{$0.0<$0.1}
     }
@@ -209,6 +213,10 @@ public struct Chord: Codable, Equatable, Sendable {
             let chord=Chord(root:root,slashBass:bass,customIntervals:formula,rootSpelling:rootWriting,slashBassSpelling:bassWriting);try chord.validate();return chord
         }
         suffix=suffix.filter{!$0.isWhitespace}
+        // 67: "E5" / "E5/G" / "Epower": the power chord of rock and metal.
+        if suffix=="5" || suffix.lowercased()=="power" {
+            let chord=Chord(root:root,slashBass:bass,customIntervals:Self.powerChord,rootSpelling:rootWriting,slashBassSpelling:bassWriting);try chord.validate();return chord
+        }
         if suffix.contains("(") || suffix.contains(")") {
             guard suffix.filter({$0=="("}).count==1,suffix.filter({$0==")"}).count==1,suffix.last==")",let opening=suffix.firstIndex(of:"(") else{throw MusicError.invalidChord}
             let prefix=String(suffix[..<opening]),inside=String(suffix[suffix.index(after:opening)..<suffix.index(before:suffix.endIndex)])
@@ -343,6 +351,16 @@ public struct Track: Codable, Equatable, Identifiable, Sendable {
     /// 61 · "Keep the plugin's sound in the song": the rendered audio and the stamp it was rendered from (group U).
     /// Nil = not frozen; makes the song 18.
     public var pluginFreeze: FrozenSound?
+    /// 65: the track's voice plays at a recording's loudness (`VoiceLevel`), so its fader means the same
+    /// whatever plays it: a recording, a synth or the built-in voice. Set on the tracks a generator voices;
+    /// nil in older songs and on tracks the musician adds = every voice at its own level, as before.
+    public var levelMatched: Bool?
+    /// 65: the track's catalog instrument plays with the 65 realism (`InstrumentRealism`): key spread,
+    /// ensemble, a neighbour's take on repeated notes, the hand on a ringing string, more velocity
+    /// tone, slurs and the player's articulation (`PartArticulation`). Set when the musician picks an
+    /// instrument for the track from 65 on (a generator's pick plays with realism through
+    /// `levelMatched`); nil in older songs, which sound as before.
+    public var instrumentRealism: Bool?
     public init(role: TrackRole) { self.role = role }
     public func isPadMuted(_ pad: Int) -> Bool { mutedPads?.contains(pad) == true }
 }
@@ -415,6 +433,9 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     /// 61 · Mastering 2.0 (group M): target, glue, width, character and the measured make-up gain. Nil = the
     /// classic master (58 glue, master gain, limiter); makes the song schema 18.
     public var mastering:Mastering?
+    /// 69 · Named minus-one setups for playing live over the song (`BackingPreset`). Nil in older files and in songs
+    /// without one (no key is written); an older app ignores the key, so the schema stays.
+    public var backingPresets:[BackingPreset]?
     /// Legacy register for implicit root bass. To change it in an existing project,
     /// use MusicalEditing.setBassRegister: explicit rootBassPitch values are absolute
     /// and must be shifted atomically as well; raw field assignment does not do that.
@@ -470,6 +491,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
             if track.guideVoice != nil,track.role != .melody{throw MusicError.invalidProject}}
         try PluginInstrumentEditing.validate(self)
         try mastering?.validate()
+        // 69 · Backing presets: at most 32, named, unique names.
+        if let presets=backingPresets{guard presets.count<=BackingPreset.limit,Set(presets.map(\.name)).count==presets.count else{throw MusicError.invalidProject};for preset in presets{try preset.validate()}}
         guard sections.allSatisfy({$0.color.map{(0...3).contains($0)} ?? true}),sections.allSatisfy({$0.filterSweep?.isValid ?? true}) else{throw MusicError.invalidProject}
         try midi?.validate(self)
         try masterEQ?.validate()
@@ -635,6 +658,8 @@ public enum Quantize: Int, CaseIterable, Sendable { case off = 0, eighth = 480, 
 }
 public struct History: Sendable {
     private var past: [Project] = []; private var future: [Project] = []
+    /// 66 · Edits committed to this history (a coalesced mixer move counts once), for the system's Undo.
+    public private(set) var commits = 0
     /// One bounded value/COW certificate, obtained only by full validation.
     /// Never reduce this to a revision/ID pair: callers can mutate values directly.
     private var fullyValidatedProject:Project?
@@ -663,7 +688,7 @@ public struct History: Sendable {
         commit(candidate,replacing:&project,coalescing:coalescing)
     }
     private mutating func commit(_ candidate:Project,replacing project:inout Project,coalescing:Bool) {
-        if !coalescing || past.isEmpty { past.append(project) }
+        if !coalescing || past.isEmpty { past.append(project); commits += 1 }
         if past.count>80{past.removeFirst()}
         future.removeAll();project=candidate;fullyValidatedProject=candidate
     }

@@ -116,8 +116,8 @@ struct SongEditCorpusTests {
             brief.hipHopFeel == .westCoast && song.bpm == 94 && song.keyRoot == 7 && song.minor && song.length == 8 * barTicks
         },
         SongCase(id: "N5", language: "RU", text: "Сделай ночной лоу-фай бит на 4 такта",
-                 expected: "Lo-fi hip-hop, night mood: minor, 96 BPM, 4 bars") { brief, song in
-            brief.style == .hipHop && song.minor && song.bpm == 96 && song.length == 4 * barTicks
+                 expected: "Lo-fi hip-hop, night mood: minor, about 96 BPM (67: varied), 4 bars") { brief, song in
+            brief.style == .hipHop && song.minor && (88...104).contains(song.bpm) && song.length == 4 * barTicks
         },
         SongCase(id: "N6", language: "EN", text: "Make a jazz track, 4 bars, chords: Fmaj7 Em7 Am7 D9",
                  expected: "Written chords win over the jazz default progression") { brief, song in

@@ -35,11 +35,11 @@ struct ExplainSongView: View {
             }
             .background(Color.ink)
             .navigationTitle("Explain my song").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("explain.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "explain.close") { close() } } }
         }
         .tint(.mint)
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { explainHere() })
         .onAppear { if plan == nil { explainHere() } }
         // The level always applies: Claude's answer was for the other level, so the explanation
         // on this iPhone takes its place (asking Claude again uses the new level).

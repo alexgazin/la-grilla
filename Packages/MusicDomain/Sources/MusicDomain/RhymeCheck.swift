@@ -228,6 +228,7 @@ public enum RhymeTask: ClaudeTask {
     - lines: up to 4 new lines for the stanza that end with a rhyme of the word, in the stanza's style, each close \
     to the given number of syllables. note: a few words on why the line works.
     - Write only new text. Do not repeat the stanza's lines.
+    - The words follow SAFETY: any feeling (sadness, anger, heartbreak) is fine, harm is never praised.
     """
 
     public static var schema: JSONValue {

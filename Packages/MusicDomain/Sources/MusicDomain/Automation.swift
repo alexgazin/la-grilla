@@ -167,11 +167,15 @@ public enum AutomationEditing {
 
 public extension Project {
     /// I37: every track's lanes to the kernel (rebased to an exported range); missing lanes clear.
-    func applyTrackAutomation(to kernel: OpaquePointer, rangeStart: Int = 0) {
+    /// 65: a level lane plays `trims[index]` dB above its line, as the fader does (`voiceTrims`).
+    func applyTrackAutomation(to kernel: OpaquePointer, rangeStart: Int = 0, trims: [Double] = []) {
         for index in 0..<masterBus {
             for parameter in AutomationLane.Parameter.allCases {
                 let lane = index < tracks.count ? tracks[index].automation?.first { $0.parameter == parameter } : nil
-                let points = lane?.kernelPoints(rangeStart: rangeStart) ?? []
+                var points = lane?.kernelPoints(rangeStart: rangeStart) ?? []
+                if parameter == .level, index < trims.count, trims[index] != 0 {
+                    for point in points.indices { points[point].value = Float(VoiceLevel.playing(Double(points[point].value), trim: trims[index])) }
+                }
                 _ = points.withUnsafeBufferPointer { lg_track_automation(kernel, Int32(index), parameter.kernelIndex, $0.baseAddress, Int32($0.count)) }
             }
         }

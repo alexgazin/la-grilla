@@ -84,7 +84,7 @@ final class Build56UITests: XCTestCase {
     }
 
     @MainActor private func closeBacking(_ app: XCUIApplication) {
-        let done = app.buttons["backing.done"]
+        let done = app.buttons["backing.close"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
         XCTAssertTrue(eventually { !app.buttons["backing.page.0"].exists }, "The backing sheet closes")

@@ -51,7 +51,7 @@ struct LyricsView: View {
             }
             .background(Color.ink)
             .navigationTitle("Lyrics").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { session.sheet = nil }.accessibilityIdentifier("lyrics.close") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "lyrics.close") { session.sheet = nil } } }
         }
         .tint(.mint)
         .onAppear { if loadedSection != session.section.id { text = session.section.lyrics ?? ""; loadedSection = session.section.id } }

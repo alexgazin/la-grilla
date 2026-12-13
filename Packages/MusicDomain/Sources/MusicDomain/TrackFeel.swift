@@ -107,6 +107,8 @@ public enum TrackFeel {
         value.sameNoteFadeMs = sameNoteFadeMs
         value.velocityCurve = studio ? studioCurve : curve
         value.velocityTone = track.role == .drums || studio ? 0.5 : track.role == .bass ? 0.8 : 1
+        // 65: a realism track whose bank has one or two velocity layers darkens its soft notes more.
+        if studio, let tone = InstrumentRealism.velocityTone(for: track) { value.velocityTone = tone }
         value.pitchCents = pitchCents * scale
         value.gainDB = gainDB * scale
         value.toneSpread = toneSpread * scale
@@ -136,7 +138,8 @@ public extension Project {
         let everyTrack = level != FeelLevel.none
         guard everyTrack || playing.contains(where: { $0.studioSound != nil }) else { return [] }
         return playing.map { track in
-            everyTrack || track.studioSound != nil ? TrackFeel.kernelValue(for: track, level: level, seedOrigin: origin) : LGTrackFeel()
+            // 69 · The backing click gets no per-hit spread.
+            track.id == ClickTrack.id ? LGTrackFeel() : everyTrack || track.studioSound != nil ? TrackFeel.kernelValue(for: track, level: level, seedOrigin: origin) : LGTrackFeel()
         }
     }
 

@@ -443,7 +443,8 @@ private final class FixtureFeed: @unchecked Sendable {
         let launch = Build60Launch.current
         let fixture = launch.uiTesting ? launch.micFixture : nil
         if fixture == nil {
-            let permission = await AVAudioApplication.requestRecordPermission()
+            // 66 · K: asked at the first recording, after the one-button primer (MicrophonePrimer.swift).
+            let permission = await MicrophoneAccess.request()
             guard attempt == generation else { return }
             guard permission else { error = NSLocalizedString("Microphone access was denied. Turn it on in Settings › Privacy › Microphone to record.", comment: "Audio take"); return }
         }

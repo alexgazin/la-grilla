@@ -85,7 +85,7 @@ public enum StyleBand {
          Band("blues", chords: [i("electric-clean"), i("organ-drawbar")], bass: [i("bass-finger"), i("upright-pizz")], lead: [i("harmonica")], kit: "kit-studio", genre: .rock)),
         (["gospel", "госпел*"],
          Band("gospel", chords: [i("organ-drawbar")], bass: [i("bass-flatwound"), i("bass-finger")], lead: [i("grand-steinway")], kit: "kit-studio", genre: .rnb)),
-        (["punk*", "панк*", "metal", "heavy metal", "metalcore", "метал", "металл", "grunge", "гранж*", "hard rock", "хард рок"],
+        (["rapcore", "рэпкор*", "rap rock", "рэп рок", "nu metal", "ню метал*", "punk*", "панк*", "metal", "heavy metal", "metalcore", "метал", "металл", "grunge", "гранж*", "hard rock", "хард рок"],
          Band("punk", chords: [i("electric-overdrive")], bass: [i("bass-vintage"), i("bass-finger")], kit: "kit-rock", genre: .rock)),
         (["indie", "инди"],
          Band("indie", chords: [i("electric-clean")], bass: [i("bass-finger")], lead: [i("glockenspiel")], kit: "kit-studio", genre: .pop)),
@@ -93,6 +93,9 @@ public enum StyleBand {
          Band("ballad", chords: [i("grand-steinway"), i("piano-v2")], bass: [i("bass-finger"), i("upright-pizz")], lead: [i("strings-ensemble"), i("violins")], kit: "kit-brushes")),
         (["ambient", "эмбиент*", "амбиент*", "meditat*", "медитац*", "new age", "drone"],
          Band("ambient", chords: [i("strings-ensemble"), pad], bass: [i("upright-pizz"), i("upright-arco")], lead: [i("hand-chimes"), i("vibes")])),
+        // 67: Andrey's "space chillout with a light beat": a soft electric band, not the lo-fi trio.
+        (["chillout", "chill out", "чиллаут*", "чилаут*", "downtempo", "даунтемп*", "lounge", "лаунж*", "космическ*", "space"],
+         Band("chillout", chords: [i("rhodes"), pad], bass: [i("bass-finger"), synthBass], lead: [i("vibes"), softLead], genre: .lofi)),
         (["cinematic", "кинематограф*", "film score", "soundtrack*", "саундтрек*", "epic", "эпическ*", "orchestral", "оркестров*", "trailer"],
          Band("cinematic", chords: [i("strings-ensemble")], bass: [i("cellos"), i("contrabass")], lead: [i("french-horn"), i("trumpet")], kit: "kit-orchestral", genre: .rock, yields: true)),
         (["classical", "классическ* музык*", "chamber", "камерн*", "baroque", "барокко", "string quartet", "квартет*"],
@@ -109,24 +112,25 @@ public enum StyleBand {
         case .trap: return Band(id, chords: [pad], bass: [synthBass], lead: [i("glockenspiel")])
         case .drill: return Band(id, chords: [i("strings-spiccato"), pad], bass: [synthBass])
         case .phonk: return Band(id, chords: [pluck], bass: [synthBass])
-        case .boomBap: return Band(id, chords: [i("rhodes")], bass: [i("upright-pizz"), i("bass-finger")])
+        case .boomBap: return Band(id, chords: [i("rhodes"), i("piano-v2"), i("electric-muted")], bass: [i("upright-pizz"), i("bass-finger")])
         case .westCoast: return Band(id, chords: [i("rhodes")], bass: [synthBass], lead: [softLead])
-        case .lofi: return Band(id, chords: [i("rhodes")], bass: [i("upright-pizz")], lead: [i("vibes"), i("electric-clean")])
-        case .rnb: return Band(id, chords: [i("rhodes")], bass: [i("bass-flatwound"), i("bass-finger")])
-        case .pop: return Band(id, chords: [i("piano-v2")], bass: [i("bass-finger")])
+        case .lofi: return Band(id, chords: [i("rhodes"), i("electric-clean"), i("upright-piano")], bass: [i("upright-pizz"), i("bass-flatwound"), i("bass-finger")],
+                              lead: [i("vibes"), i("electric-clean"), i("kalimba")])
+        case .rnb: return Band(id, chords: [i("rhodes"), i("electric-clean"), i("piano-v2")], bass: [i("bass-flatwound"), i("bass-finger")])
+        case .pop: return Band(id, chords: [i("piano-v2"), i("steel-guitar"), i("electric-clean")], bass: [i("bass-finger"), synthBass])
         case .house: return Band(id, chords: [i("grand-steinway"), i("piano-v2")], bass: [synthBass])
         case .techno: return Band(id, chords: [pad], bass: [synthBass], lead: [pluck])
         case .garage: return Band(id, chords: [i("organ-drawbar")], bass: [synthBass])
         case .dnb, .bass: return Band(id, chords: [pad], bass: [synthBass])
         case .reggaeton, .jersey, .electro: return Band(id, chords: [pluck], bass: [synthBass])
         case .afro: return Band(id, chords: [i("electric-clean")], bass: [i("bass-finger")], lead: [i("kalimba")])
-        case .funk: return Band(id, chords: [i("electric-muted")], bass: [i("bass-vintage")], lead: [i("brass-section")])
-        case .rock: return Band(id, chords: [i("electric-overdrive")], bass: [i("bass-vintage")], lead: [i("electric-clean")])
+        case .funk: return Band(id, chords: [i("electric-muted"), i("rhodes"), i("organ-drawbar")], bass: [i("bass-vintage"), i("bass-finger")], lead: [i("brass-section"), i("sax-tenor")])
+        case .rock: return Band(id, chords: [i("electric-overdrive")], bass: [i("bass-vintage"), i("bass-finger")], lead: [i("electric-clean"), i("organ-drawbar")])
         case .synthwave: return Band(id, chords: [pad], bass: [synthBass], lead: [softLead])
         case .chiptune: return Band(id, chords: [pluck], bass: [synthBass], lead: [softLead])
-        case .jazz: return Band(id, chords: [i("grand-steinway"), i("piano-v2")], bass: [i("upright-pizz")], lead: [i("sax-tenor")])
+        case .jazz: return Band(id, chords: [i("grand-steinway"), i("rhodes"), i("archtop-guitar")], bass: [i("upright-pizz"), i("contrabass")], lead: [i("sax-tenor"), i("trumpet"), i("vibes")])
         case .world: return Band(id, chords: [i("dan-tranh"), i("kalimba")], bass: [i("upright-pizz")], lead: [i("concert-flute")])
-        case .acoustic: return Band(id, chords: [i("steel-guitar"), i("nylon-guitar-v2")], bass: [i("upright-pizz")])
+        case .acoustic: return Band(id, chords: [i("steel-guitar"), i("nylon-guitar-v2"), i("upright-piano")], bass: [i("upright-pizz"), i("bass-finger")])
         }
     }
 
@@ -227,16 +231,22 @@ public enum StyleBand {
     /// refuses nothing of it. The lead is filled only where `lead` allows and the plan chose no
     /// instruments of its own (an answer that picks a band and leaves the melody "" wants no lead).
     /// A handpan scale keeps its chords instrument; "keep my sounds" and "only …" fill nothing.
-    public static func lineup(words: String, plan: BackingPlan.Instruments?, project: Project, lead: LeadPlace) -> Lineup {
-        let named = InstrumentRequest.plan(words) ?? BackingPlan.Instruments()
+    /// 66: with a style profile, a substitute plays the replaced instrument's role whatever the plan
+    /// picks ("cello instead of double bass": the cello on the bass, no double bass anywhere), a
+    /// sub-family plays its own band (London jazz: grand piano, arco bass, tenor sax), an acoustic
+    /// profile plays no synths and the profile's kit comes before the band's.
+    public static func lineup(words: String, plan: BackingPlan.Instruments?, project: Project, lead: LeadPlace, profile: MusicStyleProfile? = nil,
+                              variation: UInt64 = 0) -> Lineup {
+        let named = profile.map { $0.instruments(in: words) ?? BackingPlan.Instruments() } ?? InstrumentRequest.plan(words) ?? BackingPlan.Instruments()
         let only = InstrumentRequest.namesOnly(words)
         let refused = InstrumentRequest.refused(words)
         let wantsBass = InstrumentRequest.mentionsBass(words)
         let refusesBass = InstrumentRequest.refusesBass(words) || (only && named.bass == nil && !wantsBass)
         let refusesDrums = InstrumentRequest.refusesRhythm(words) || (only && !InstrumentRequest.wantsRhythm(words))
-        let band = enabled ? Self.band(for: words) : nil
+        let band = enabled ? profile?.subFamily?.band ?? Self.band(for: words) : nil
         var lineup = Lineup(instruments: BackingPlan.Instruments(), only: only, refusesBass: refusesBass, refusesDrums: refusesDrums, band: band)
         func isRefused(_ id: String) -> Bool {
+            if profile?.replaces(id) == true { return true }
             guard let entry = InstrumentCatalog.entry(id) else { return false }
             return refused.contains { InstrumentRequest.covers($0, entry) }
         }
@@ -244,8 +254,17 @@ public enum StyleBand {
             let trimmed = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return trimmed.isEmpty || trimmed.lowercased() == "none" || isRefused(trimmed) ? nil : trimmed
         }
+        // 66: a substitute plays its role, and only that one.
+        let roles: [MusicStyleProfile.Role] = [.chords, .bass, .lead, .drums]
+        let pinned: [String?] = roles.map { profile?.substitution(for: $0)?.instrument }
+        func swapped(_ id: String?, at place: Int) -> String? {
+            guard let id, let profile else { return id }
+            return profile.substitutions.contains { $0.role != roles[place] && MusicStyleProfile.same($0.instrument, id) } ? nil : id
+        }
         // The plan's picks, and what the musician's words name, per role (chords, bass, melody, drums).
-        let picks: [String?] = [plan?.chords, plan?.bass, plan?.melody, plan?.drums].map(value)
+        let picks: [String?] = [plan?.chords, plan?.bass, plan?.melody, plan?.drums].map(value).enumerated().map { place, pick in
+            pinned[place] ?? swapped(pick, at: place)
+        }
         let asked: [String?] = [named.chords, named.bass, named.melody, named.drums]
         let chose = zip(picks, asked).contains { pick, word in pick != nil && pick != word }
         let fills = band != nil && !only && !InstrumentRequest.keepsSounds(words)
@@ -254,11 +273,24 @@ public enum StyleBand {
             return project.tracks[index].locked != true && project.tracks[index].instrumentSample == nil
         }
         func pick(_ sounds: [Sound], role: TrackRole) -> Sound? {
-            sounds.first { sound in
+            // 66: an acoustic profile plays recorded instruments only; an electronic one a synth bass first.
+            var sounds = sounds
+            if profile?.isAcoustic == true {
+                let fallback: [Sound] = switch role { case .harmony: [i("grand-steinway"), i("piano-v2")]; case .bass: [i("upright-pizz")]; default: [] }
+                sounds = sounds.filter { if case .synth = $0 { false } else { true } } + fallback
+            } else if profile?.isElectronic == true, role == .bass, !sounds.isEmpty {
+                sounds = [synthBass] + sounds
+            }
+            let usable = sounds.filter { sound in
                 guard playable(sound, role: role) else { return false }
                 guard case .instrument(let id) = sound else { return true }
                 return !isRefused(id)
             }
+            // 67 · Andrey: "the same keys sound in every draft". A new variation plays the style's next
+            // sound (variation 0: the first, as before); each role turns at its own pace.
+            guard !usable.isEmpty else { return nil }
+            let pace: UInt64 = role == .harmony ? 1 : role == .bass ? 2 : 3
+            return usable[Int((variation / pace) % UInt64(usable.count))]
         }
         func fill(_ role: TrackRole, _ sounds: [Sound], allowed: Bool, into slot: WritableKeyPath<BackingPlan.Instruments, String?>, at place: Int) {
             if let chosen = picks[place] ?? asked[place] { lineup.instruments[keyPath: slot] = chosen; return }
@@ -283,7 +315,9 @@ public enum StyleBand {
         if lead != .elsewhere { fill(.melody, band?.lead ?? [], allowed: leadAllowed, into: \.melody, at: 2) }
         if !refusesDrums {
             if let chosen = picks[3] ?? asked[3] { lineup.instruments.drums = chosen }
-            else if fills, free(.drums), let kit = band?.kit, available(kit, role: .drums), !isRefused(kit) { lineup.instruments.drums = kit }
+            else if fills || (profile?.kitID != nil && !only && !InstrumentRequest.keepsSounds(words)), free(.drums), let kit = profile?.kitID ?? band?.kit, available(kit, role: .drums), !isRefused(kit) {
+                lineup.instruments.drums = kit
+            }
         }
         return lineup
     }

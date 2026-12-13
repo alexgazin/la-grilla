@@ -17,7 +17,7 @@ final class Build59PacksUITests: XCTestCase {
         if let fixture { arguments.append("--pack-fixture=" + fixture) }
         app.launchArguments = arguments
         app.launch()
-        XCTAssertTrue(app.buttons["packs.done"].waitForExistence(timeout: 30), "The sound packs sheet opens")
+        XCTAssertTrue(app.buttons["packs.close"].waitForExistence(timeout: 30), "The sound packs sheet opens")
         return app
     }
 

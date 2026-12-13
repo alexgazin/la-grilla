@@ -122,6 +122,27 @@ def encode_aac(raw: Path, target: Path, rate: int, channels: int, bitrate: str) 
     return max(0, -int(packets[0].strip(","))) if packets else 0
 
 
+def encode_flac(raw: Path, target: Path, rate: int, channels: int) -> None:
+    """s16le → 16-bit FLAC (65: lossless packs). No metadata, bit-exact flags; the kernel decodes it at install
+    (PackDecode.cpp lg_pack_decode, dr_flac) and the PCM must hash to the table's pcmSha256 exactly."""
+    subprocess.check_call(["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "s16le", "-ar", str(rate), "-ac", str(channels),
+                           "-i", str(raw), "-c:a", "flac", "-sample_fmt", "s16", "-compression_level", "8", "-map_metadata", "-1",
+                           "-fflags", "+bitexact", "-flags:a", "+bitexact", str(target)])
+
+
+def flac_pcm_sha256(source: Path) -> tuple[str, int]:
+    """SHA-256 and byte count of a FLAC's s16le PCM as stored (no resampling or remixing), streamed from ffmpeg
+    without a temporary file: the lossless round-trip check."""
+    digest, count = hashlib.sha256(), 0
+    with subprocess.Popen(["ffmpeg", "-v", "error", "-nostdin", "-i", str(source), "-f", "s16le", "-"], stdout=subprocess.PIPE) as proc:
+        for block in iter(lambda: proc.stdout.read(1 << 20), b""):
+            digest.update(block)
+            count += len(block)
+    if proc.returncode:
+        raise subprocess.CalledProcessError(proc.returncode, "ffmpeg")
+    return digest.hexdigest(), count
+
+
 def decode_m4a(source: Path, target: Path, rate: int, channels: int) -> None:
     """ffmpeg honours the edit list (drops the priming), as AudioToolbox does on the iPhone."""
     subprocess.check_call(["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(source), "-f", "s16le", "-ac", str(channels),

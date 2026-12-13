@@ -601,8 +601,9 @@ struct VoiceGuideSheet: View {
                 Button("Reset my sounds", role: .destructive) { resetSounds(); dismiss() }.frame(minHeight: 44)
             }
             .navigationTitle("Recording guide").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "voice.guide.close") { dismiss() } } }
         }
-        .presentationDetents([.medium])
+        // 66 · HIG Sheets: medium for a glance, large to read it all.
+        .presentationDetents([.medium, .large])
     }
 }

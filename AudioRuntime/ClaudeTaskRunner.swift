@@ -7,7 +7,19 @@ enum AIConsent {
     static let key = "ai.claude.consent.v2"
     static let legacyKey = "ai.claude.consent.v1"
 
+    /// 66 · UI tests of the consent sheet: `--ai-fixture-consent` starts with nothing allowed and makes
+    /// canned answers ask for consent like real requests (other UI tests keep skipping it).
+    static var fixtureAsks: Bool { ProcessInfo.processInfo.arguments.contains("--ai-fixture-consent") }
+    /// Cleared once per launch under `--ai-fixture-consent` (thread-safe lazy initialisation).
+    private static let fixtureFresh: Bool = {
+        guard fixtureAsks else { return false }
+        UserDefaults.standard.set(0, forKey: key)
+        UserDefaults.standard.set(false, forKey: legacyKey)
+        return true
+    }()
+
     static func granted(_ defaults: UserDefaults = .standard) -> ClaudeDataScope {
+        _ = fixtureFresh
         if defaults.object(forKey: key) != nil { return ClaudeDataScope(rawValue: defaults.integer(forKey: key)) }
         return defaults.bool(forKey: legacyKey) ? .music : []
     }
@@ -16,8 +28,32 @@ enum AIConsent {
         if scope.contains(.music) { defaults.set(true, forKey: legacyKey) }
     }
     static func withdraw(_ defaults: UserDefaults = .standard) {
+        _ = fixtureFresh
         defaults.set(0, forKey: key)
         defaults.set(false, forKey: legacyKey)
+    }
+}
+
+/// 66 · The Claude task on its way now, so the working card can say what Claude is doing for this
+/// feature ("Claude is rewriting the chosen bars…") instead of "Processing…". Set by the runner
+/// around the network request only; read by the card's timeline.
+final class ClaudeActivity: @unchecked Sendable {
+    static let shared = ClaudeActivity()
+    struct Current: Sendable { let task: String; let started: Date; let token: UUID }
+    private let lock = NSLock()
+    private var value: Current?
+
+    var current: Current? {
+        lock.lock(); defer { lock.unlock() }
+        return value
+    }
+    func begin(_ task: String) -> UUID {
+        let token = UUID()
+        lock.lock(); value = Current(task: task, started: Date(), token: token); lock.unlock()
+        return token
+    }
+    func end(_ token: UUID) {
+        lock.lock(); if value?.token == token { value = nil }; lock.unlock()
     }
 }
 
@@ -94,6 +130,12 @@ enum ClaudeRunner {
     /// `canned`: answer from the task's fixture plan instead of the network (default: `--ai-fixture`;
     /// "Whole song" also takes `--claude-fixture` and 59's `--claude-stub`, `WholeSongClaude.fixture`).
     static func run<T: ClaudeTask>(_ task: T.Type, input: T.Input, settings: ClaudeSettings, defaults: UserDefaults = .standard, canned: Bool = fixture) async throws -> ClaudeOutcome<T.Output> {
+        // 66: nothing goes to Claude before the musician allowed this kind of data (5.1.2(i)); the
+        // consent UI tests ask the same of canned answers.
+        if canned && AIConsent.fixtureAsks {
+            let missing = T.profile.scopes.subtracting(AIConsent.granted(defaults))
+            guard missing.isEmpty else { throw ClaudeTaskError.consent(missing.rawValue) }
+        }
         if canned {
             if let failure = fixtureFailure {
                 switch failure {
@@ -114,6 +156,8 @@ enum ClaudeRunner {
         if settings.effective.route == .direct, cap > 0, ClaudeLedger.today(defaults).dollars >= cap { throw ClaudeTaskError.dailyCap }
         let model = ClaudePipeline.model(for: T.profile, chosen: settings.model, everyTask: defaults.bool(forKey: everyTaskKey))
         let body = try ClaudePipeline.body(T.self, input: input, model: model)
+        let activity = ClaudeActivity.shared.begin(T.profile.id)
+        defer { ClaudeActivity.shared.end(activity) }
         let data: Data
         do { data = try await ClaudeTransport.send(body, settings: settings) }
         catch ClaudeConnectionError.overloaded {

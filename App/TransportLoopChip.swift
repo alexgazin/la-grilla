@@ -32,14 +32,15 @@ struct TransportLoopChip: View {
 
     private func row(_ span: SongLoop.Span) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "repeat").font(.footnote.weight(.semibold)).foregroundStyle(Color.mint)
+            // 66: the loop's own accent (`Color.loop`); words on the glass are hierarchical, so they read on Clear and Tinted.
+            Image(systemName: "repeat").font(.footnote.weight(.semibold)).foregroundStyle(Color.loop)
             HStack(spacing: 4) {
-                Text(verbatim: title(span)).foregroundStyle(Color.studioText).lineLimit(1)
+                Text(verbatim: title(span)).foregroundStyle(.primary).lineLimit(1)
                 Text(verbatim: "· " + span.bars).foregroundStyle(.secondary).monospacedDigit().fixedSize()
             }
             .font(.footnote.weight(.medium))
             .frame(maxWidth: .infinity, alignment: .leading)
-            Text("Play on").font(.footnote.weight(.semibold)).foregroundStyle(Color.studioText).lineLimit(1).fixedSize()
+            Text("Play on").font(.footnote.weight(.semibold)).foregroundStyle(.primary).lineLimit(1).fixedSize()
                 .padding(.horizontal, 12).frame(minHeight: 36)
                 .background(Color.studioText.opacity(0.10), in: Capsule())
         }

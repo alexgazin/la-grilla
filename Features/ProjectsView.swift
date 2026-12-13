@@ -89,7 +89,7 @@ struct ProjectsView: View {
         if session.entries.isEmpty{LuzEmptyState(symbol:"music.note.list",title:"Start with chords or a beat.",action:("New project",{session.sheet = .newProject}))}
         if session.entries.count>1{Button{session.exportAllProjects()}label:{Label("Export all projects (.zip)",systemImage:"archivebox").frame(maxWidth:.infinity,minHeight:44)}.buttonStyle(StudioQuietButtonStyle()).disabled(session.exportInProgress).accessibilityIdentifier("project.export-all")}
         if !deleted.isEmpty{RecentlyDeletedList(items:deleted){id in Task{await session.restoreDeleted(id);deleted=await session.store.recentlyDeleted()}}}
-    }.animation(Luz.Motion.snap,value:query).padding(22)}.background{LuzBackdrop()}.navigationTitle("La Grilla").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}
+    }.animation(Luz.Motion.snap,value:query).padding(22)}.background{LuzBackdrop()}.navigationTitle("La Grilla").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){SheetCloseButton(id: "projects.close"){session.sheet=nil}}}}
     .disabled(openingExample).interactiveDismissDisabled(openingExample)
     .task{await session.refreshLibrary();deleted=await session.store.recentlyDeleted();guard !Task.isCancelled else{return};await session.save()}
     .fileImporter(isPresented:$showImport,allowedContentTypes:[UTType(exportedAs:"com.alexgazin.grillapack",conformingTo:.zip),.zip,.midi],allowsMultipleSelection:false){result in

@@ -42,7 +42,7 @@ struct VersionsView: View {
             .accessibilityIdentifier("versions.scroll")
             .background(Color.ink)
             .navigationTitle("Song versions").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { stopListening(); session.sheet = nil }.accessibilityIdentifier("versions.done") } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "versions.close") { stopListening(); session.sheet = nil } } }
         }
         .tint(.mint)
         .task { await reload() }

@@ -255,7 +255,12 @@ def from_folder(collection_root: Path, spec: dict) -> list[Region]:
         pitched = not pad_map and "pad" not in spec and "sequentialFrom" not in spec and spec.get("pitched", True)
         out.append(Region(file=relative, pitch=pitch, layer=layer, layer_name=layer_token, rr=max(0, rr), kind=kind,
                           lokey=pitch, hikey=pitch, pitched=pitched, articulation=groups.get("art") or ""))
-    stretch_layers(out)
+    if spec.get("releaseLayers") and out and all(r.kind == 1 for r in out):
+        # 65: a folder of release samples recorded at several dynamics keeps them as layers (stretched over
+        # their own count); without the key they fold into one layer as before.
+        stretch_layers(out, most=max(len({r.layer for r in out if r.pitch == p}) for p in {r.pitch for r in out}))
+    else:
+        stretch_layers(out)
     # Renumber RR densely per (pitch, layer, kind) so variants are 0, 1, 2… as the kernel expects.
     groups_by_slot: dict[tuple, list[Region]] = {}
     for region in out:
@@ -299,6 +304,9 @@ def load(collection_root: Path, spec: dict) -> list[Region]:
         regions = [r for r in regions if lo <= r.pitch <= hi]
     if "maxLayer" in spec:
         regions = [r for r in regions if r.layer <= int(spec["maxLayer"])]
+    if "gainDB" in spec:   # 65: a level the source's own program applies (Accurate-Salamander plays its release samples at −21 dB)
+        for region in regions:
+            region.volume += float(spec["gainDB"])
     if spec.get("detectPitch"):
         for region in regions:
             region.extra["detectPitch"] = True

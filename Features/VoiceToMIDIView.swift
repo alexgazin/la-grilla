@@ -64,6 +64,10 @@ struct VoiceToMIDIView:View {
     @State private var sungNotes:[NoteEvent]?
     @State private var tidied:VoiceTidyResult?
     @State private var tidyWorking=false
+    /// 66 · The kind of data the tidy-up needs before it is first sent (App Store 5.1.2(i)).
+    @State private var tidyConsent:ClaudeDataScope?
+    /// 66 · The tidy-up on its way, for Stop.
+    @State private var tidyTask:Task<Void,Never>?
     @State private var claudePlaying:ABCompare.Side?
     enum ListenSource:Hashable{case voice,midi,beat}
 
@@ -610,6 +614,8 @@ extension VoiceToMIDIView {
     @ViewBuilder var claudePanel:some View {
         if let tidied {
             VStack(alignment:.leading,spacing:10){
+                // 66: who made this version, always.
+                AIOriginMark(origin:.claude)
                 Text(verbatim:String(format:NSLocalizedString("Claude removed %lld stray notes, evened the rhythm of %lld and kept the vibrato.",comment:"Voice Claude"),tidied.removed,tidied.evened)).font(.subheadline)
                 ABCompare(playing:claudePlaying,a:"A · As sung",b:"B · After Claude",audition:{side in auditionTidy(side)},stop:{claudePlaying=nil;session.endHarmonyPreview()},identifiers:("voice.claude.a","voice.claude.b","voice.claude.stop"))
                 HStack{
@@ -623,7 +629,16 @@ extension VoiceToMIDIView {
             VStack(alignment:.leading,spacing:4){
                 Button{tidyUp()}label:{HStack{if tidyWorking{ProgressView()};Label("Tidy up with Claude",systemImage:"sparkles")}.frame(maxWidth:.infinity,minHeight:44)}
                     .buttonStyle(StudioQuietButtonStyle()).disabled(!claudeReady || notes.isEmpty || draftLocked || tidyWorking).accessibilityIdentifier("voice.claude.tidy")
-                Text(verbatim:claudeReady ? claudeCaption:NSLocalizedString("Needs a Claude key in Settings",comment:"Voice Claude")).font(.caption).foregroundStyle(Color.muted)
+                if tidyWorking {
+                    // 66: what Claude is doing for this task, and Stop.
+                    HStack{
+                        Text(verbatim:AIStrings.t(ClaudeProgress.lines[VoiceTidyTask.profile.id] ?? ClaudeProgress.fallbackLine)).font(.caption).foregroundStyle(Color.muted)
+                        Spacer()
+                        Button(role:.cancel){stopTidy()}label:{Label(AIStrings.t("Stop"),systemImage:"stop.circle")}.frame(minHeight:44).accessibilityIdentifier("voice.claude.stop-request")
+                    }
+                } else {
+                    Text(verbatim:claudeReady ? claudeCaption:NSLocalizedString("Needs a Claude key in Settings",comment:"Voice Claude")).font(.caption).foregroundStyle(Color.muted)
+                }
             }
         }
     }
@@ -726,8 +741,13 @@ extension VoiceToMIDIView {
             .onReceive(Timer.publish(every:0.1,on:.main,in:.common).autoconnect()){_ in capture.pollOriginal()}
             .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.interruptionNotification).receive(on:RunLoop.main)){note in interrupted(note)}
             .onChange(of:phase){_,value in if value == .background{capture.stop();capture.stopOriginal();session.endHarmonyPreview()}}
-            .onDisappear{capture.discard();session.endHarmonyPreview();restoreAudio()}
+            .onDisappear{capture.discard();session.endHarmonyPreview();restoreAudio();tidyTask?.cancel()}
             .task{await loadFixture()}
+            // 66 · App Store 5.1.2(i): what the tidy-up sends (only the notes), where, and the policies, before it goes.
+            // There is no tidy-up on this iPhone: "Not now" keeps the notes as sung.
+            .sheet(isPresented:Binding(get:{tidyConsent != nil},set:{if !$0{tidyConsent=nil}})){
+                if let scope=tidyConsent{AIConsentSheet(scope:scope,allow:{tidyConsent=nil;tidyUp()},cancel:{tidyConsent=nil})}
+            }
     }
 
     /// UI tests only: the build-58 draft fixture or a named synthetic take, never the microphone.
@@ -1020,18 +1040,27 @@ extension VoiceToMIDIView {
         guard claudeReady,!notes.isEmpty,let context else{return}
         let input=VoiceTidyTask.Input(notes:notes,bpm:context.captureBPM,keyName:session.project.scaleName,length:noteLimit,language:ClaudeRunner.language,revision:session.project.revision)
         tidyWorking=true
-        Task{
+        tidyTask?.cancel()
+        tidyTask=Task{
             do {
                 let output:VoiceTidyResult
                 if Build59Launch.current.claudeStub {
                     let data=try ClaudePipeline.envelope(VoiceTidyTask.fixturePlan(input))
                     output=try ClaudePipeline.decode(VoiceTidyTask.self,data:data,input:input).0.output
                 }else{output=try await ClaudeRunner.run(VoiceTidyTask.self,input:input,settings:ClaudeSettings.load()).result.output}
+                try Task.checkCancellation()
                 sungNotes=notes;tidied=output
-            }catch{self.error=error.localizedDescription}
-            tidyWorking=false
+            }catch is CancellationError {
+            }catch{
+                // 66: a kind of data not allowed yet asks first (the sheet), never only an error line.
+                if let scope=(error as? ClaudeTaskError)?.missingScope{tidyConsent=scope}
+                else if !Task.isCancelled{self.error=error.localizedDescription}
+            }
+            tidyWorking=false;tidyTask=nil
         }
     }
+    /// 66 · Stop: the notes stay as sung.
+    func stopTidy(){tidyTask?.cancel();tidyTask=nil;tidyWorking=false}
     func keepTidy(){if let tidied{notes=tidied.notes;selected=notes.first?.id};tidied=nil;sungNotes=nil;claudePlaying=nil;session.endHarmonyPreview()}
     func revertTidy(){if let sungNotes{notes=sungNotes};tidied=nil;self.sungNotes=nil;claudePlaying=nil;session.endHarmonyPreview()}
     func auditionTidy(_ side:ABCompare.Side){

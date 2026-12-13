@@ -75,7 +75,7 @@ struct ChordEditor: View {
                 VStack(spacing:6){SpeechStatus(session:session,entry:.chord,showsPrivacy:false).padding(.horizontal,22)
                 HStack(spacing:12){SpeechTalkButton(session:session,entry:.chord){heard in if let symbol=session.speech.chordHeard(heard,current:text){text=symbol;parse();audition()}}.luzFloatingAction().buttonBorderShape(.circle);chordActions}.padding(.horizontal,22).padding(.vertical,8)}
             }
-            .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){close()}}
+            .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{if panelClose==nil{ToolbarItem(placement:.cancellationAction){Button("Cancel"){close()}}} // 66: the column has its own close
                 if storedChord{ToolbarItem(placement:.primaryAction){moreMenu}}}}
         .onAppear{chord=selection.chord;text=chord.symbol;duration=selection.duration;family=chord.quality.family;formulaText=chord.effectiveIntervals.map(String.init).joined(separator:", ")}
     }
@@ -176,6 +176,10 @@ struct SettingsView: View {
     @State private var latencyLabOpen=false
     private var advanced:Bool{showMore || (FeatureLevel(rawValue:featureLevel) ?? .full) == .full}
     @AppStorage("studio.hapticBeats") private var hapticBeats=false
+    /// 66 · Every haptic in the app (guidelines report: haptics are optional); on by default.
+    @AppStorage(Luz.Haptics.preferenceKey) private var haptics=true
+    /// 66 · The Grid's bars follow the playhead while the song plays (off: they stay; «К плейхеду» brings them).
+    @AppStorage(TransportPreferences.followKey) private var followPlayhead=true
     @AppStorage("studio.voiceCountIn") private var voiceCountIn=false
     @AppStorage("studio.hitCaptions") private var hitCaptions=false
     @AppStorage("studio.gridContrast") private var gridContrast=false
@@ -239,7 +243,11 @@ struct SettingsView: View {
             }
             Text("Names and degrees change the display, not the sound. Auto keeps the chord spelling you entered and otherwise follows the key. Minor degrees use the natural minor scale.").font(.caption).foregroundStyle(.secondary)
         }
-        Section("Transport"){Toggle("Loop",isOn:Binding(get:{session.loop},set:{session.setLoop(enabled:$0)}));Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0)})){ForEach(session.loopLengthOptions,id:\.self){n in Text("\(n) bars").tag(n)}}}
+        Section{
+            Toggle("Loop",isOn:Binding(get:{session.loop},set:{session.setLoop(enabled:$0)}));Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0)})){ForEach(session.loopLengthOptions,id:\.self){n in Text("\(n) bars").tag(n)}}
+            // 66 · Follow the playhead automatically, or keep the bars where you put them.
+            Toggle(isOn:$followPlayhead){Text(TransportText.string("Follow the playhead"))}.accessibilityIdentifier("settings.follow-playhead")
+        }header:{Text("Transport")}footer:{Text(TransportText.string("Off, the bars stay where you put them while the song plays; Catch playhead brings them to it."))}
         // 60 · Voice 2.0 (group G): Settings › Voice, in simple and full mode.
         Section{NavigationLink{VoiceSettingsView(session:session)}label:{Label{Text("Voice",tableName:"Voice")}icon:{Image(systemName:"waveform")}}.accessibilityIdentifier("settings.voice")}
         // U60: simple mode keeps MIDI, timing and backup behind "Show more".
@@ -263,7 +271,14 @@ struct SettingsView: View {
             Toggle("Show time in minutes and seconds",isOn:$showSeconds).accessibilityIdentifier("settings.show-seconds")
             Toggle("Suggest the next step",isOn:Binding(get:{!nextStepOff},set:{nextStepOff = !$0})).accessibilityIdentifier("settings.next-step")
             // U41 · U43 · U57 · U59
-            Toggle("Feel the beat (haptics on every beat)",isOn:$hapticBeats).accessibilityIdentifier("settings.haptic-beats")
+            // 66 · One switch for every haptic; none plays while the built-in microphone records.
+            Toggle(isOn:$haptics){
+                VStack(alignment:.leading,spacing:2){
+                    Text(TransportText.string("Haptics"))
+                    Text(TransportText.string("Short taps that match what you see. Silent while the built-in microphone records.")).font(.caption).foregroundStyle(.secondary)
+                }
+            }.accessibilityIdentifier("settings.haptics")
+            Toggle("Feel the beat (haptics on every beat)",isOn:$hapticBeats).accessibilityIdentifier("settings.haptic-beats").disabled(!haptics)
             Toggle("Count in out loud before a take",isOn:$voiceCountIn).accessibilityIdentifier("settings.voice-count-in")
             Toggle("Show what plays as captions",isOn:$hitCaptions).accessibilityIdentifier("settings.hit-captions")
             Toggle("High-contrast grid",isOn:$gridContrast).accessibilityIdentifier("settings.grid-contrast")
@@ -313,6 +328,8 @@ struct SettingsView: View {
         SwiftUI.Section{
             TextField(RoomCopy.text("Musician"),text:Binding(get:{session.room.displayName},set:{value in session.room.displayName=String(value.prefix(40))})).accessibilityIdentifier("settings.room.name")
         }header:{Text(verbatim:RoomCopy.text("Name in rooms"))}footer:{Text(verbatim:RoomCopy.text("Only this room: devices connect directly, with no internet or accounts. Only participants get the notes, edits and sounds. The connection is encrypted with a key from the code."))}
+        // 66 · G: blocked people, Unblock and Report (Guideline 1.2).
+        SharedContentSettingsSection(session:session)
         Section("About La Grilla"){
             Button("Getting started"){session.sheet = .gettingStarted}.accessibilityIdentifier("settings.help")
             // U11: the demo song and the five-step tour, again.
@@ -327,7 +344,7 @@ struct SettingsView: View {
             Text("Projects and recordings stay on your iPhone. Portable project exports include their original voice recordings.").font(.caption).foregroundStyle(.secondary)
         }
 
-    }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}
+    }.navigationTitle("Settings").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){SheetCloseButton(id: "settings.close"){session.sheet=nil}}}
         // 60: "Check latency" (route alert) and Jam's route badge open Settings on the latency lab.
         .modifier(LatencyLabEntry(session:session,open:$latencyLabOpen))
         // 58-LG QA: opened from the header's tempo and key, Settings starts at the project's tempo
@@ -398,6 +415,8 @@ struct SettingsView: View {
 }
 struct BassView: View {
     @Bindable var session: Session
+    /// 66 · The song as the sheet found it, for Cancel.
+    @State private var opened: Project?
     var enabled:Bool{session.project.tracks.contains(where:{$0.role == .bass})}
     private var editingLocked:Bool{session.performance.contextActive || session.recording || session.armed}
     private var bassEnabled:Binding<Bool>{Binding(get:{enabled},set:{on in
@@ -423,7 +442,12 @@ struct BassView: View {
             Picker("Register",selection:Binding(get:{session.project.bassOctave},set:{v in session.edit{try MusicalEditing.setBassRegister(v,in:&$0)}})){Text("Low").tag(-1);Text("Natural").tag(0);Text("High").tag(1)}
             HStack{Text("Gate");Slider(value:Binding(get:{session.project.bassGate},set:{v in session.edit{$0.bassGate=v}}),in:0.1...1).accessibilityLabel("Bass gate");Text("\(Int(session.project.bassGate*100))%").monospacedDigit()}
         }.disabled(editingLocked)}
-    }.tint(.bass).navigationTitle("Bass").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){session.sheet=nil}}}}.presentationDetents([.medium])}
+    }.tint(.bass).navigationTitle("Bass")
+        // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the bass back as the sheet found it, Done (trailing) keeps it.
+        .toolbar{SheetEditButtons(session:session,opened:opened,prefix:"bass",close:{session.sheet=nil})}
+        .rememberingOpenedSong(session,in:$opened)}
+        // 66 · HIG Sheets: opens at medium (progressive disclosure) and pulls up to large; the shell adds the grabber.
+        .presentationDetents([.medium,.large])}
 }
 
 /// One host owns the whole 64×48 touch surface, including the displayed thumb.
@@ -586,7 +610,8 @@ struct SectionsView: View {
             .background(Color.ink)
             .navigationTitle("Song sections")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { session.sheet = nil } } }
+            // 66 · HIG Sheets: every change is one step of the sheet's own Undo, so one Close on the leading side.
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "sections.close") { session.sheet = nil } } }
         }
         .sheet(isPresented: $adding) {
             if remainingBars > 0 {

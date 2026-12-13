@@ -117,7 +117,7 @@ struct MelodicSamplerView: View {
     private func startRecording() {
         error = nil
         Task {
-            guard await AVAudioApplication.requestRecordPermission() else {
+            guard await MicrophoneAccess.request() else { // 66 · K: after the one-button primer, the first time
                 error = NSLocalizedString("Recording a sound needs the microphone. Allow it for La Grilla in Settings.", comment: "Sampler"); return
             }
             guard session.ensureAudio() else { error = session.audio.error; return }

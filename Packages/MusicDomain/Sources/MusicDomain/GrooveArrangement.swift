@@ -2,7 +2,7 @@ import Foundation
 
 /// Arrange generated harmony into playable sections with independent rhythm and bass variations.
 enum GrooveArrangement {
-    static func make(from project: Project, chords: [Chord], brief: TrackBrief) throws -> Project {
+    static func make(from project: Project, chords: [Chord], brief: TrackBrief, prompt: String = "") throws -> Project {
         guard chords.count == brief.bars, (0..<brief.bars).contains(brief.introBars) else {
             throw SketchError.invalidPlan
         }
@@ -29,16 +29,35 @@ enum GrooveArrangement {
         let calm = brief.beatlessGenre.map { RulesBackingComposer.defaults(for: $0).texture }
         let drumSeed = brief.seed &+ brief.drumVariation
         let bassSeed = brief.seed &+ brief.bassVariation
+        // 66: the style profile (its groove reaches the drums through `GrooveSpec.trackBuilder`): the
+        // keys' texture for a chords technique (a handpan picking its ostinato), the bass's and lead's
+        // techniques (a bowed cello, sax long tones).
+        let profile = brief.styleProfile
+        let keysTexture: ChordTexture? = profile.flatMap { style in
+            style.technique(for: .chords) == nil ? nil : style.texture(.sustain, calm: false, chordsInstrument: brief.instruments?.chords)
+        }
+        let bassTechnique = profile?.technique(for: .bass), leadTechnique = profile?.technique(for: .lead)
+        let density = profile?.density ?? .medium
         var previousVoicing: [Int] = []
+        // 65: the drums play a groove of the library in the description's feel (`GrooveLibrary`):
+        // the first part lighter (an intro without the backbeat), the hook opened up, seeded by the
+        // brief's variation and drum variation; a fill and crash lead into the hook.
+        let grooves = GrooveLibrary.enabled && brief.drums != false
+        let roles: [GrooveSpec.Role] = [brief.introBars > 0 ? .intro : .verse, .chorus]
         for (part, range) in [(0, 0..<split), (1, split..<brief.bars)] {
             let length = range.count * barTicks
             let sectionName = part == 0 ? (brief.introBars > 0 ? "Intro" : "Verse") : "Hook"
             var section = Section(name: NSLocalizedString(sectionName, comment: "Generated section"),
                                   start: range.lowerBound * barTicks, length: length)
             if let calm { section.backing = SectionBacking(texture: calm == .sustain ? nil : calm, energy: part == 0 ? .calm : nil).stored }
+            else if let keysTexture {
+                section.backing = SectionBacking(texture: keysTexture == .sustain ? nil : keysTexture, energy: density == .sparse && part == 0 ? .calm : nil).stored
+            }
             song.sections.append(section)
             var keys = Pattern(length: length), beat = Pattern(length: length)
             var low = Pattern(length: length), tune = Pattern(length: length)
+            let groove = grooves ? GrooveLibrary.groove(GrooveSpec.trackBuilder(brief, prompt: prompt, role: roles[part]), bars: range.count) : nil
+            if let groove { beat.template = groove.template }
             for bar in range {
                 let at = (bar - range.lowerBound) * barTicks
                 let end = brief.endBreak && bar == brief.bars - 1 ? barTicks / 2 : barTicks
@@ -49,29 +68,35 @@ enum GrooveArrangement {
                 previousVoicing = chord.notes
                 let nextChord = chords[(bar + 1) % chords.count]
                 // 61: a description that wants no drums ("handpan and bansuri flute") leaves them out.
-                if brief.drums != false {
+                if let groove {
+                    beat.drums += groove.events.filter { $0.tick >= at && $0.tick < at + barTicks && $0.tick - at + 120 <= end }
+                } else if brief.drums != false {
                     beat.drums += percussion(style: brief.style, feel: brief.hipHopFeel, seed: drumSeed, bar: bar, lift: part == 1)
                         .filter { $0.tick + 120 <= end }
                         .map { DrumEvent(tick: at + $0.tick, pad: $0.pad, velocity: $0.velocity) }
                 }
                 if calm != nil {
                     low.notes?.append(NoteEvent(tick: at, duration: min(end, 2*ppq), pitch: 36+(chord.slashBass ?? chord.root), velocity: 74))
+                } else if let bassTechnique, let line = Self.styledBass(chord, next: nextChord, technique: bassTechnique, density: density, seed: bassSeed,
+                                                                         bar: bar, lift: part == 1, end: end, at: at) {
+                    low.notes?.append(contentsOf: line)
                 } else {
                     low.notes?.append(contentsOf: bassLine(chord, next: nextChord, style: brief.style, feel: brief.hipHopFeel, seed: bassSeed,
                                                            bar: bar, lift: part == 1, end: end, at: at))
                 }
-                if bar >= brief.introBars, calm != nil {
+                let phrase = leadTechnique == .longTones
+                    ? Self.longTones(chord, seed: brief.seed, bar: bar, lift: part == 1, sparse: density == .sparse, end: end, at: at)
+                    : melody(chord, style: brief.style, seed: brief.seed, bar: bar, lift: part == 1, end: end, at: at)
+                if bar >= brief.introBars, calm != nil || keysTexture != nil {
                     keys.chords.append(ChordEvent(tick: at + brief.keysOffset, duration: end - brief.keysOffset, chord: chord))
-                    tune.notes?.append(contentsOf: melody(chord, style: brief.style, seed: brief.seed,
-                                                         bar: bar, lift: part == 1, end: end, at: at))
+                    tune.notes?.append(contentsOf: phrase)
                 } else if bar >= brief.introBars {
                     let stab = (brief.style == .house ? ppq / 2 : 0) + brief.keysOffset
                     keys.chords.append(ChordEvent(tick: at + stab, duration: min(end-stab, part == 1 ? 2*ppq : 3*ppq), chord: chord))
                     if part == 1 && end == barTicks {
                         keys.chords.append(ChordEvent(tick: at + 5*ppq/2 + brief.keysOffset, duration: ppq, chord: chord))
                     }
-                    tune.notes?.append(contentsOf: melody(chord, style: brief.style, seed: brief.seed,
-                                                         bar: bar, lift: part == 1, end: end, at: at))
+                    tune.notes?.append(contentsOf: phrase)
                 }
             }
             for (index, pattern) in [keys, beat, low, tune].enumerated() {
@@ -79,6 +104,12 @@ enum GrooveArrangement {
                 song.patterns.append(pattern)
                 song.tracks[index].clips.append(Clip(patternID: pattern.id, start: section.start, length: length))
             }
+        }
+        // 65: the style's transitions first (`StyleForms`), then the groove's where none was chosen. From
+        // the recipe alone (its style and profile), so a reopened recipe plays the same transitions.
+        if StyleForms.enabled { StyleForms.addTransitions(&song, words: brief.style.title, profile: brief.styleProfile) }
+        if grooves {
+            GrooveLibrary.ensureTransitions(in: &song, feel: GrooveSpec.trackBuilder(brief, prompt: prompt).feel, seed: UInt64(drumSeed), roles: roles)
         }
         try song.validate()
         return song
@@ -161,7 +192,7 @@ enum GrooveArrangement {
 }
 
 extension GrooveArrangement {
-    static func make(form: SongFormBrief, brief: TrackBrief, name: String) throws -> Project {
+    static func make(form: SongFormBrief, brief: TrackBrief, name: String, prompt: String = "") throws -> Project {
         try form.validate()
         var song = Project(name: name, bars: form.totalBars)
         song.bpm = Double(brief.tempo)
@@ -177,12 +208,19 @@ extension GrooveArrangement {
         song.tracks[3].gain = -11
 
         var patternsByPart: [[Pattern]] = []
-        for part in form.parts {
+        // 65: each part's drums are a groove of the library (`GrooveLibrary`), its role read from
+        // the part's name; a relaxed part plays it calm.
+        let grooves = GrooveLibrary.enabled && brief.drums != false
+        for (index, part) in form.parts.enumerated() {
             let cycle = try part.chords()
             let length = part.bars * barTicks
             var keys = Pattern(length: length), drums = Pattern(length: length)
             var low = Pattern(length: length), lead = Pattern(length: length)
             var previous: [Int] = []
+            var spec = GrooveSpec.trackBuilder(brief, prompt: prompt, role: GrooveSpec.Role(section: form.title(index)))
+            if part.relaxed { spec.energy = min(spec.energy, 0.35); spec.density = min(spec.density, 0.35) }
+            let groove = grooves ? GrooveLibrary.groove(spec, bars: part.bars) : nil
+            if let groove { drums.template = groove.template }
             for bar in 0..<part.bars {
                 let at = bar * barTicks
                 var chord = cycle[bar * cycle.count / part.bars]
@@ -191,11 +229,18 @@ extension GrooveArrangement {
                 keys.chords.append(ChordEvent(tick: at + brief.keysOffset, duration: min(barTicks - brief.keysOffset, part.relaxed ? barTicks : 2*ppq), chord: chord))
                 let drumSeed = brief.seed &+ brief.drumVariation
                 // 61: no drums when the description wants none.
-                let hits = brief.drums == false ? [] : percussion(style: brief.style, feel: brief.hipHopFeel, seed: drumSeed, bar: bar, lift: !part.relaxed)
+                let hits = brief.drums == false ? [] : groove.map { groove in
+                    groove.events.filter { $0.tick >= at && $0.tick < at + barTicks }.map { DrumEvent(tick: $0.tick - at, pad: $0.pad, velocity: $0.velocity) }
+                } ?? percussion(style: brief.style, feel: brief.hipHopFeel, seed: drumSeed, bar: bar, lift: !part.relaxed)
                 for hit in hits {
                     if form.offbeatHats && [2,3,10].contains(hit.pad) { continue }
-                    if part.relaxed && hit.velocity < 64 { continue }
-                    drums.drums.append(DrumEvent(tick: at+hit.tick, pad: hit.pad, velocity: part.relaxed ? hit.velocity*2/3 : hit.velocity))
+                    // A musician's form on four on the floor («прямая бочка») keeps a straight kick: the
+                    // groove's phrase turns keep their ghost notes, never a pushed kick.
+                    if groove != nil && spec.feel == .fourOnTheFloor && hit.pad == 0 && hit.tick % ppq != 0 { continue }
+                    if part.relaxed && hit.velocity < 64 && groove == nil { continue }
+                    var event = DrumEvent(tick: at+hit.tick, pad: hit.pad, velocity: part.relaxed && groove == nil ? hit.velocity*2/3 : hit.velocity)
+                    event.ratchet = groove == nil ? nil : groove?.events.first { $0.tick == at + hit.tick && $0.pad == hit.pad }?.ratchet
+                    drums.drums.append(event)
                 }
                 if form.offbeatHats && brief.drums != false {
                     for beat in 0..<4 {
@@ -228,6 +273,12 @@ extension GrooveArrangement {
                 song.tracks[track].clips.append(Clip(patternID: pattern.id, start: tick, length: length))
             }
             tick += length
+        }
+        // 65: the style's transitions first (`StyleForms`), then the groove's where none was chosen. From
+        // the recipe alone (its style and profile), so a reopened recipe plays the same transitions.
+        if StyleForms.enabled { StyleForms.addTransitions(&song, words: brief.style.title, profile: brief.styleProfile) }
+        if grooves {
+            GrooveLibrary.ensureTransitions(in: &song, feel: GrooveSpec.trackBuilder(brief, prompt: prompt).feel, seed: UInt64(brief.seed &+ brief.drumVariation))
         }
         try song.validate()
         return song

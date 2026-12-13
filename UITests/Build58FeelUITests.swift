@@ -60,7 +60,7 @@ final class Build58FeelUITests: XCTestCase {
     }
 
     @MainActor private func closeBacking(_ app: XCUIApplication) {
-        let done = app.buttons["backing.done"]
+        let done = app.buttons["backing.close"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
         XCTAssertTrue(eventually { !app.buttons["backing.page.0"].exists }, "The backing sheet closes")
@@ -242,8 +242,8 @@ final class Build58FeelUITests: XCTestCase {
         reveal(apply, in: app)
         XCTAssertTrue(apply.waitForExistence(timeout: 10))
         apply.tap()
-        app.buttons["restyle.done"].tap()
-        XCTAssertTrue(eventually { !app.buttons["restyle.done"].exists })
+        app.buttons["restyle.close"].tap()
+        XCTAssertTrue(eventually { !app.buttons["restyle.close"].exists })
         tool(app, "settings.open")
         let link = app.buttons["ai.style-memory"]
         reveal(link, in: app)

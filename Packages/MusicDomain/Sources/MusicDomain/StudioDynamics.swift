@@ -125,9 +125,9 @@ public extension Project {
         }.prefix(32).map { $0 }
     }
     @discardableResult
-    func applyAutomation(to kernel: OpaquePointer, rangeStart: Int = 0) -> Bool {
+    func applyAutomation(to kernel: OpaquePointer, rangeStart: Int = 0, trims: [Double] = []) -> Bool {
         let ramps = filterRamps(rangeStart: rangeStart)
-        applyTrackAutomation(to: kernel, rangeStart: rangeStart)
+        applyTrackAutomation(to: kernel, rangeStart: rangeStart, trims: trims)
         return ramps.withUnsafeBufferPointer { lg_filter_automation(kernel, $0.baseAddress, Int32($0.count)) } != 0
     }
 }

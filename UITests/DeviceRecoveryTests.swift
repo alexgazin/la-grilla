@@ -227,8 +227,10 @@ final class DeviceRecoveryTests: XCTestCase {
         let before = app.staticTexts["assistant.harmony.before.0.0"]
         revealJazzControl(before, identifier: "assistant.harmony.before.0.0", type: .staticText, in: app)
         let reviewed = try jazzPhase(app)
-        XCTAssertTrue(reviewed.hasText("LOCAL"))
-        XCTAssertFalse(reviewed.hasText("CLAUDE"))
+        // 66: the engine label is sentence case ("On this iPhone" or "Claude"), read by its identifier
+        // because "Claude" is also the sheet's title.
+        XCTAssertEqual(reviewed.element("assistant.engine", type: .staticText)?.label, "On this iPhone")
+        XCTAssertNotEqual(reviewed.element("assistant.engine", type: .staticText)?.label, "Claude")
         XCTAssertNil(reviewed.element("assistant.claude-connect", type: .other), "An exact command needs no Claude")
         revealJazzControl(before, identifier: "assistant.harmony.before.0.0", type: .staticText, in: app)
         let proposed = try jazzPhase(app)

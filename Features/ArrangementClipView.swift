@@ -70,6 +70,8 @@ struct ArrangementClipInspector: View {
     let editContents: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var grid=barTicks
+    /// 66 · The song as the sheet found it, for Cancel.
+    @State private var opened:Project?
     private var track: Track? {session.project.tracks.first{$0.id==selection.trackID}}
     private var clip: Clip? {track?.clips.first{$0.id==selection.clipID}}
     private var pattern: Pattern? {guard let clip else{return nil};return session.project.patterns.first{$0.id==clip.patternID}}
@@ -138,7 +140,9 @@ struct ArrangementClipInspector: View {
                 } else {Text("This clip or section no longer exists.")}
             }.tint(track.map{Color.track($0)} ?? .mint)
                 .navigationTitle("Clip settings").navigationBarTitleDisplayMode(.inline)
-                .toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){dismiss()}}}
+                // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the clip back as the sheet found it, Done keeps it.
+                .toolbar{SheetEditButtons(session:session,opened:opened,prefix:"clip",close:{dismiss()})}
+                .rememberingOpenedSong(session,in:$opened)
         }.onAppear{if let clip,clip.start%barTicks != 0 || clip.length%barTicks != 0{grid=clip.start%ppq==0 && clip.length%ppq==0 ? ppq:240}}
     }
 }

@@ -55,11 +55,11 @@ struct PartVariantsView: View {
             // 58: a half-height sheet shows the system glass; the cards inside stay solid.
             .navigationTitle("New variants").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("variants.done") }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "variants.close") { close() } }
             }
         }
         .modifier(SheetMessageAlert(session: session))
-        .aiConsent(request)
+        .aiConsent(request, offline: { run(claude: false) })
         .presentationDetents([.medium, .large], selection: $detent)
         .onAppear {
             if let id = partID, let target = project.sections.first(where: { $0.id == id }), target.id != session.section.id { session.select(target) }

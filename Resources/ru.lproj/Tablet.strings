@@ -66,3 +66,21 @@
 /* §6 What's New 61 (iPad row) */
 "La Grilla on iPad" = "La Grilla на iPad";
 "A bigger grid, side panels, keyboard and trackpad." = "Большая сетка, панели сбоку, клавиатура и трекпад.";
+
+/* 66 · Гайдлайны декабря 2026: меню «Аккорды» (цифры 1–7), окно на песню, боковая панель песен и частей */
+"Chords" = "Аккорды";
+"Chord on I" = "Аккорд на I";
+"Chord on II" = "Аккорд на II";
+"Chord on III" = "Аккорд на III";
+"Chord on IV" = "Аккорд на IV";
+"Chord on V" = "Аккорд на V";
+"Chord on VI" = "Аккорд на VI";
+"Chord on VII" = "Аккорд на VII";
+"Open in a new window" = "Открыть в новом окне";
+"Songs and parts" = "Песни и части";
+"Parts" = "Части";
+"Songs" = "Песни";
+"All songs…" = "Все песни…";
+"The studio is open in another window." = "Студия открыта в другом окне.";
+"Work on it here" = "Работать здесь";
+"%lld bars" = "Тактов: %lld";

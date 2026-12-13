@@ -60,7 +60,7 @@ struct Build65SoundRequestTests {
     func theTrackBuilderPlaysTheGenresTextureOverAHeldRecordedBass(_ text: String) throws {
         let brief = try TrackBrief().suggesting(text)
         #expect(brief.drums == false && brief.beatlessGenre == .acoustic)
-        if text.hasPrefix("тихий") || text.hasPrefix("quiet") { #expect(brief.tempo == 82, "Quiet and ambient are calm") }
+        if text.hasPrefix("тихий") || text.hasPrefix("quiet") { #expect((75...89).contains(brief.tempo), "Quiet and ambient are calm (67: about 82, varied)") }
         let input = TrackBriefTask.Input(text: text, language: "en")
         let offline = try TrackBriefTask.result(try #require(TrackBriefTask.offlinePlan(input)), input: input).output
         // Claude's answer always names a groove; with no beat and no groove in the words it still plays the genre's way.
@@ -85,7 +85,8 @@ struct Build65SoundRequestTests {
         let house = try TrackBrief().suggesting("house without drums, flute")
         #expect(house.drums == false && house.beatlessGenre == nil, "House stabs, as asked")
         let project = try PreparedTrackDraft.make(brief: house, name: "House", factoryDirectory: nil).project
-        #expect(project.sections.allSatisfy { $0.backing == nil } && project.tracks[2].studioSound == nil)
+        // No texture, bass style or energy of a part (65 · R: a part may carry the style's voicing).
+        #expect(project.sections.allSatisfy { $0.backing?.isClassic ?? true } && project.tracks[2].studioSound == nil)
         let beat = try TrackBrief().suggesting("handpan and a beat")
         #expect(beat.drums == nil && beat.beatlessGenre == nil)
         // An older recipe has no genre and plays as it did.

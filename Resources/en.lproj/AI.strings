@@ -1,0 +1,89 @@
+/* 66 · AI surfaces and AI compliance (engineer F): the consent sheet, the "Claude · Anthropic" and
+   "On this iPhone" marks, the working statuses, A/B, the changed bars and "What changed".
+   Keys are read with AIStrings.t (MusicDomain/ClaudeDisclosure.swift). */
+
+/* Marks */
+"Made with Claude, an AI model by Anthropic" = "Made with Claude, an AI model by Anthropic";
+"On this iPhone" = "On this iPhone";
+"Made on this iPhone, without Claude" = "Made on this iPhone, without Claude";
+
+/* Consent (App Store 5.1.2(i)) */
+"Send to Claude" = "Send to Claude";
+"Not now — on this iPhone" = "Not now — on this iPhone";
+"Not now" = "Not now";
+"Send to Claude?" = "Send to Claude?";
+"Claude is an AI model made by Anthropic. Before anything is sent, here is what this feature shares:" = "Claude is an AI model made by Anthropic. Before anything is sent, here is what this feature shares:";
+"The words of your request, when you write one" = "The words of your request, when you write one";
+"Never sent: audio or voice recordings, the project name, your name, contacts or other projects." = "Never sent: audio or voice recordings, the project name, your name, contacts or other projects.";
+"Never sent: audio or voice recordings, your lyrics, the project name, your name, contacts or other projects." = "Never sent: audio or voice recordings, your lyrics, the project name, your name, contacts or other projects.";
+"Where: to Anthropic over HTTPS, through the La Grilla server." = "Where: to Anthropic over HTTPS, through the La Grilla server.";
+"Where: straight to Anthropic over HTTPS, with your own key." = "Where: straight to Anthropic over HTTPS, with your own key.";
+"The La Grilla server passes requests on and counts them; it does not store them. Anthropic deletes API requests within 30 days (longer only to enforce its usage policy or the law) and does not train its models on them." = "The La Grilla server passes requests on and counts them; it does not store them. Anthropic deletes API requests within 30 days (longer only to enforce its usage policy or the law) and does not train its models on them.";
+"Anthropic deletes API requests within 30 days (longer only to enforce its usage policy or the law) and does not train its models on them." = "Anthropic deletes API requests within 30 days (longer only to enforce its usage policy or the law) and does not train its models on them.";
+"You can take this back at any time in Settings › Claude. Without it, the versions on this iPhone keep working, and nothing you pay for depends on it." = "You can take this back at any time in Settings › Claude. Without it, the versions on this iPhone keep working, and nothing you pay for depends on it.";
+"Privacy policies" = "Privacy policies";
+"La Grilla privacy policy" = "La Grilla privacy policy";
+"Anthropic privacy policy" = "Anthropic privacy policy";
+
+/* Settings › Claude */
+"What Claude may receive" = "What Claude may receive";
+"Claude is an AI model made by Anthropic. Each kind is asked for before it is first sent. Switch one off to stop sending it; the versions on this iPhone keep working." = "Claude is an AI model made by Anthropic. Each kind is asked for before it is first sent. Switch one off to stop sending it; the versions on this iPhone keep working.";
+
+/* Working statuses (never "Processing…") */
+"Sending to Claude (Anthropic)…" = "Sending to Claude (Anthropic)…";
+"Still working: long answers take up to a minute. Stop at any time." = "Still working: long answers take up to a minute. Stop at any time.";
+"Claude is working on your request…" = "Claude is working on your request…";
+"Working on this iPhone…" = "Working on this iPhone…";
+"Claude is rewriting the chosen bars…" = "Claude is rewriting the chosen bars…";
+"Claude is planning the backing, part by part…" = "Claude is planning the backing, part by part…";
+"Claude is adjusting the mix…" = "Claude is adjusting the mix…";
+"Claude is writing melody variants…" = "Claude is writing melody variants…";
+"Claude is writing a backing for your phrase…" = "Claude is writing a backing for your phrase…";
+"Claude is writing new versions of the part…" = "Claude is writing new versions of the part…";
+"Claude is writing new versions of the melody…" = "Claude is writing new versions of the melody…";
+"Claude is continuing your idea…" = "Claude is continuing your idea…";
+"Claude is fitting the lyrics to the parts…" = "Claude is fitting the lyrics to the parts…";
+"Claude is looking for rhymes…" = "Claude is looking for rhymes…";
+"Claude is reading the harmony of the song…" = "Claude is reading the harmony of the song…";
+"Claude is checking the arrangement…" = "Claude is checking the arrangement…";
+"Claude is checking your progression…" = "Claude is checking your progression…";
+"Claude is writing titles and a description…" = "Claude is writing titles and a description…";
+"Claude is writing titles and a description from the lyrics…" = "Claude is writing titles and a description from the lyrics…";
+"Claude is reading the chords in the photo…" = "Claude is reading the chords in the photo…";
+"Claude is writing notes for the band…" = "Claude is writing notes for the band…";
+"Claude is reading your description…" = "Claude is reading your description…";
+"Claude is tidying the sung notes…" = "Claude is tidying the sung notes…";
+"Claude is planning the form and the chords…" = "Claude is planning the form and the chords…";
+"Claude is writing the guide melody…" = "Claude is writing the guide melody…";
+"Claude is drafting the words…" = "Claude is drafting the words…";
+"Stop" = "Stop";
+
+/* A/B */
+"A · Before" = "A · Before";
+"B · After" = "B · After";
+"Listen" = "Listen";
+
+/* Changed bars and "What changed" */
+"Changed bars" = "Changed bars";
+"changed" = "changed";
+"unchanged" = "unchanged";
+"Bar %lld: %@ becomes %@" = "Bar %lld: %@ becomes %@";
+"Tempo %@ → %@ BPM" = "Tempo %@ → %@ BPM";
+"Key %@ → %@" = "Key %@ → %@";
+"The form becomes %@" = "The form becomes %@";
+"Bar %lld" = "Bar %lld";
+"Bars %lld–%lld" = "Bars %lld–%lld";
+"changes in %@" = "changes in %@";
+"And %lld more bars" = "And %lld more bars";
+"The sound or the mix changes" = "The sound or the mix changes";
+"Nothing you can hear changes" = "Nothing you can hear changes";
+"Applied. One Undo brings it back." = "Applied. One Undo brings it back.";
+"What changed: %@. One Undo brings it back." = "What changed: %@. One Undo brings it back.";
+"chords" = "chords";
+"drums" = "drums";
+"bass" = "bass";
+"melody" = "melody";
+
+/* Settings › Claude and the access link: neutral words for the built-in connection (Guideline 2.2). */
+"Claude connected · built-in access" = "Claude connected · built-in access";
+"Claude connected · access code" = "Claude connected · access code";

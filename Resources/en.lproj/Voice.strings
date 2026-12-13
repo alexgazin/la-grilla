@@ -196,3 +196,9 @@
 "Maximum" = "Maximum";
 "Best Russian dictation · slower · iPhones with 6 GB" = "Best Russian dictation · slower · iPhones with 6 GB";
 "Maximum model · %@ on iPhone" = "Maximum model · %@ on iPhone";
+
+/* 65 · Guide vocal (sketch voice): hear a generated song with a voice (our formant synth, said plainly) */
+"Guide vocal (sketch voice)" = "Guide vocal (sketch voice)";
+"Guide vocal" = "Guide vocal";
+"A synthesized guide voice sings a melody on “la” and “loo” over the track: our own synth on the iPhone, not a real singer and not AI. A sketch to hear the song with a voice." = "A synthesized guide voice sings a melody on “la” and “loo” over the track: our own synth on the iPhone, not a real singer and not AI. A sketch to hear the song with a voice.";
+"A synthesized guide voice sings the melody in front of the band: the lyrics draft when Claude writes one, otherwise “la” and “loo”. Our own synth, not a real singer and not AI." = "A synthesized guide voice sings the melody in front of the band: the lyrics draft when Claude writes one, otherwise “la” and “loo”. Our own synth, not a real singer and not AI.";

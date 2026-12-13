@@ -282,6 +282,10 @@ import AudioDSP
     /// per-hit spread, seeded by the track id (`TrackFeel.identity`): with a fresh `UUID()` every run
     /// was a different mix (rock measured −1.47 to −1.56 dBTP across runs), so the ids are pinned as
     /// in the 58 goldens. The export's true-peak ceiling (`TruePeakCeiling`) guarantees the rest.
+    ///
+    /// 65: a quick track's synths and built-in voice play at a recording's loudness (`VoiceLevel`,
+    /// 6–16 dB under their own). Pushed, the acoustic one (the quietest beat) now peaks at −2.9 dBFS,
+    /// under the limiter; the other pushed tracks still reach it, the rock one on the 16-bit path.
     @Test func studioExportsStayUnderMinusOneDBTP() async throws {
         let mix = StudioMix(room: .spacious, glue: true)
         // The handpan song's chorus (dense, with its hall: the convolution is slow in debug builds).
@@ -309,7 +313,7 @@ import AudioDSP
             let channels = try LoudnessMeter.readWAV(url).channels
             let peak = LoudnessMeter.truePeakDBTP(channels: channels)
             #expect(peak <= -1.0, "\(name): true peak \(peak) dBTP")
-            if name.hasPrefix("pushed") {
+            if name.hasPrefix("pushed"), !name.hasSuffix("acoustic") {
                 let sample = LoudnessMeter.measure(channels: channels, rate: settings.sampleRate).samplePeakDBFS
                 #expect(sample > Double(StudioMix.limiterCeilingDB) - 0.1, "\(name) reaches the limiter (\(sample) dBFS)")
             }

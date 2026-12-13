@@ -186,6 +186,7 @@ import UIKit
         assets.song = song
         host.onEvent = { [weak self] event in MainActor.assumeIsolated { self?.hostEvent(event) } }
         self.host = host
+        refuseBlocked()
         role = .host
         preRoom = song
         roomName = displayName; songName = song.name
@@ -216,6 +217,26 @@ import UIKit
     func admit(_ id: Int) { host?.admit(id); joinRequests = host?.requests ?? [] }
     func decline(_ id: Int) { host?.decline(id); joinRequests = host?.requests ?? [] }
     func remove(_ participant: RoomParticipant) { host?.remove(participant.id) }
+    /// 66 · Names blocked on this iPhone (Settings › Shared songs and rooms) are declined without asking the host.
+    func refuseBlocked() {
+        // Read live, so an Unblock in Settings counts in a room that is already open.
+        host?.refuses = { [weak self] name in MainActor.assumeIsolated { self?.session.blockedPeople.contains(name) ?? false } }
+        let blocked = session.blockedPeople
+        for request in joinRequests where blocked.contains(request.name) { decline(request.id) }
+    }
+    /// 66 · "Block": the host removes the guest and declines that name from now on, here and in later rooms.
+    func block(_ participant: RoomParticipant) {
+        session.blockedPeople.block(participant.name)
+        refuseBlocked()
+        remove(participant)
+    }
+    /// 66 · A guest's "Leave and block": leaves, and that host's rooms no longer show under Nearby.
+    func leaveAndBlockHost() {
+        session.blockedPeople.block(hostDisplayName)
+        leave()
+    }
+    /// 66 · Nearby rooms without the ones whose host is blocked.
+    var visibleNearby: [NearbyRoom] { nearby.filter { !session.blockedPeople.contains($0.advert.hostName) } }
     /// A fresh one-time QR code (the last one may have been used).
     func refreshLink() { link = host?.makeLink() }
     func setHostOnlyTransport(_ on: Bool) { host?.update { $0.hostOnlyTransport = on } }

@@ -49,6 +49,8 @@ public:
     }
     void releaseRepeat(){repeatWanted=false;}
     bool repeating()const{return repeatWanted;}
+    // 65 · How much of the repeat is heard (0…1): lg_track_realism mutes the tracks' side under it.
+    float repeatAmount()const{return repeatMix;}
     int historyFrames()const{return available;}
     void processBuses(float *buses,bool running){
         if(!running)repeatWanted=false;

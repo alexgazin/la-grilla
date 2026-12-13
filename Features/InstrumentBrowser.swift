@@ -1704,5 +1704,50 @@ struct LibraryCreditRows: View {
             .accessibilityIdentifier("settings.credits.signalsmith")
         NavigationLink { ThirdPartyNoticeView() } label: { Text("Open-source notices") }
             .accessibilityIdentifier("settings.notices")
+        // 65: who recorded the instruments (every CC BY author, then the CC0 collections), RU and EN.
+        NavigationLink { SoundSourcesView() } label: { Text("Sound sources", tableName: "Instruments") }
+            .accessibilityIdentifier("settings.sound-sources")
+    }
+}
+
+/// 65 · Settings › About › Sound sources (`SoundSources`): each CC BY collection with its title, author,
+/// licence and link, and the line its licence asks for; then the CC0 and public-domain collections, thanked
+/// by name. Titles, names and links are proper nouns (verbatim); the screen's words are in Instruments.strings.
+struct SoundSourcesView: View {
+    var body: some View {
+        Form {
+            Section {
+                ForEach(SoundSources.attributions) { credit in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: credit.title).font(.headline)
+                        Text(verbatim: credit.author).font(.subheadline)
+                        if let deed = URL(string: credit.licenseURL) {
+                            Link(destination: deed) { Text(verbatim: credit.license) }.font(.subheadline)
+                        }
+                        if let site = URL(string: credit.link) {
+                            Link(destination: site) { Text(verbatim: credit.link) }.font(.caption)
+                        }
+                        Text(verbatim: credit.line).font(.caption).foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 2)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("settings.sound-sources.\(credit.collection)")
+                }
+            } header: {
+                Text("Credits", tableName: "Instruments")
+            } footer: {
+                Text("These recordings are shared under Creative Commons Attribution licences, which ask the app to credit their authors.",
+                     tableName: "Instruments")
+            }
+            Section {
+                Text(String(format: NSLocalizedString("Sounds: %@ — CC0 / public domain.", tableName: "Instruments", comment: "Sound sources thanks"),
+                            SoundSources.thanksNames))
+                    .font(.subheadline)
+                    .accessibilityIdentifier("settings.sound-sources.thanks")
+            } header: {
+                Text("Thanks", tableName: "Instruments")
+            }
+        }
+        .navigationTitle(Text("Sound sources", tableName: "Instruments"))
     }
 }

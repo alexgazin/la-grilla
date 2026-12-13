@@ -76,7 +76,7 @@ final class Build61RoomUITests: XCTestCase {
         XCTAssertTrue(alert.label.contains("Bot wants to join · code"))
         alert.buttons["Let in"].tap()
         XCTAssertTrue(any(app, "room.participant.1").waitForExistence(timeout: 10))
-        tap("room-panel.done", in: app)
+        tap("room-panel.close", in: app)
         let strip = any(app, "room.strip")
         XCTAssertTrue(strip.waitForExistence(timeout: 10))
         XCTAssertTrue(strip.label.contains("2 participants"))
@@ -101,7 +101,7 @@ final class Build61RoomUITests: XCTestCase {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
         alert.buttons["Let in"].tap()
-        tap("room-panel.done", in: app)
+        tap("room-panel.close", in: app)
         XCTAssertTrue(any(app, "room.tempo-changed").waitForExistence(timeout: 10), "Bot: 96 BPM")
         XCTAssertTrue(eventually { app.staticTexts["studio.tempo"].label == "96 BPM" })
     }

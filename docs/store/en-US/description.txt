@@ -1,7 +1,7 @@
 Turn a small musical idea into a song on your iPhone.
 
 COMPOSE WITH CLAUDE
-Claude, an AI by Anthropic, is your co-author. Describe a track, a melody or a backing in words (“compose a lo-fi track: verse and chorus”, “make the chorus sadder”), listen to the result and apply it in one step, with one Undo to bring the song back. Connect your own Claude key or a server in Settings; only the musical data you allow is sent, never audio.
+Claude, an AI by Anthropic, is your co-author. Describe a track, a melody or a backing in words (“compose a lo-fi track: verse and chorus”, “make the chorus sadder”), listen to the result and apply it in one step, with one Undo to bring the song back. It works through the La Grilla server with a daily limit, or with your own Claude key. Nothing is sent until you allow it: only the musical data you choose, never audio.
 
 WRITE YOUR HARMONY
 Arrange chords into sections. Explore 65 chord types, custom interval formulas, voicings and reharmonization. Compare the original with a proposal, then apply the changes you choose.
@@ -30,4 +30,4 @@ Use compatible USB or Bluetooth MIDI controllers, choose a MIDI destination and 
 WORK ON YOUR IPHONE
 Projects, recordings and audio stay on your device. No account, ads or analytics SDK. The Assistant understands Russian and English commands for tempo, key, chord progressions, transposition, full song forms and jazz harmony on the device, free and without a network.
 
-Designed for iPhone, with light and dark appearances and English and Russian interfaces. Up to 8 tracks, 16 sections and 128 bars per song. Voice conversion is monophonic and benefits from a quiet room and headphones; always review the result. MIDI exports contain musical events; external instruments determine their own sound.
+For iPhone and iPad, with light and dark appearances and English and Russian interfaces. Up to 8 tracks, 16 sections and 256 bars per song. Voice conversion is monophonic and benefits from a quiet room and headphones; always review the result. MIDI exports contain musical events; external instruments determine their own sound.

@@ -31,7 +31,7 @@ final class IdeasBatchUITests: XCTestCase {
         let row = app.buttons["markers.row.0"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue(row.label.contains("vocals here"), row.label)
-        app.navigationBars["Markers"].buttons["Done"].tap()
+        app.sheetClose("markers").tap()
         app.buttons["Undo"].tap()
         run("markers", in: app)
         XCTAssertFalse(app.buttons["markers.row.0"].waitForExistence(timeout: 2), "One Undo removes the marker")

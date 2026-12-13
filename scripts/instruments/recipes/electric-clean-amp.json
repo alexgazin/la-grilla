@@ -1,0 +1,67 @@
+{
+ "id": "electric-clean-amp",
+ "kind": "melodic",
+ "family": "guitar",
+ "tier": "standard",
+ "names": {
+  "en": "Clean amp guitar",
+  "ru": "Чистая гитара (усилитель)"
+ },
+ "tags": {
+  "en": [
+   "guitar",
+   "electric",
+   "clean",
+   "amp",
+   "stereo",
+   "funk",
+   "indie"
+  ],
+  "ru": [
+   "электрогитара",
+   "чистый звук",
+   "усилитель",
+   "стерео"
+  ]
+ },
+ "genres": [
+  "pop",
+  "funk",
+  "rnb",
+  "rock",
+  "acoustic"
+ ],
+ "gmProgram": 27,
+ "range": [
+  36,
+  88
+ ],
+ "comfortable": [
+  40,
+  76
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "full",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.25
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P23",
+ "parse": {
+  "type": "sfz",
+  "collection": "freepats-guitar-clean",
+  "program": "EGuitarFSBS-clean bridge 20260807.sfz"
+ },
+ "full": {
+  "maxSeconds": 12.0,
+  "autoTune": true
+ },
+ "packOnly": true,
+ "notes": "FreePats FSBS Electric Guitar Clean (CC0): a Fender-type guitar, bridge pickup, through an amplifier and effects rack, stereo 48 kHz. 2 dynamic layers x 4 round robins on a 2-4 semitone grid; measured tuning (full.autoTune)."
+}

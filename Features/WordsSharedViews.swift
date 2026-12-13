@@ -72,12 +72,16 @@ struct WordsRepairs: View {
     }
 }
 
-/// Where a result came from and what it cost.
+/// Where a result came from and what it cost. 66: with the quiet mark of who made it
+/// ("Claude · Anthropic" or "On this iPhone").
 struct WordsCostLine: View {
     let text: String
     var body: some View {
         if !text.isEmpty {
-            Text(verbatim: text).font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
+            VStack(alignment: .leading, spacing: StudioMetrics.micro) {
+                AIOriginMark(origin: text == AICost.free ? .onDevice : .claude)
+                Text(verbatim: text).font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("ai.cost")
+            }
         }
     }
 }
