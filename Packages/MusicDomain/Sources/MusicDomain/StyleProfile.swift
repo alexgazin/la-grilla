@@ -729,7 +729,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         case .spiritualJazz?: ["world-desert", "acoustic-frame-dumtak", "jazz-bossa", "afro-bounce"]
         case .nordicJazz?: ["acoustic-ballad-brushes", "acoustic-shaker-only", "acoustic-handpan-pulse"]
         case .brokenBeat?: ["garage-2step", "acoustic-downtempo", "dnb-liquid"]
-        case .neoSoul?: ["rnb-neo", "lofi-study", "boombap-jazzy"]
+        case .neoSoul?: ["rnb-neo", "boombap-dusty", "lofi-study", "boombap-jazzy"]
         case .cinematic?, nil: []
         }
     }

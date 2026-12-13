@@ -110,7 +110,9 @@ public struct Chord: Codable, Equatable, Sendable {
     public var symbol: String {
         let rootName=ChordWriting.name(rootSpelling,for:root) ?? Self.roots[(root % 12 + 12) % 12]
         let suffix:String
-        if let customIntervals{suffix="{"+customIntervals.map(String.init).joined(separator:",")+"}"}else{suffix=quality.rawValue}
+        // 67: the power chord (root, fifth, octave) is written the way guitarists write it: "E5".
+        if customIntervals==Self.powerChord{suffix="5"}
+        else if let customIntervals{suffix="{"+customIntervals.map(String.init).joined(separator:",")+"}"}else{suffix=quality.rawValue}
         let bassName=slashBass.map{"/"+(ChordWriting.name(slashBassSpelling,for:$0) ?? Self.roots[($0%12+12)%12])} ?? ""
         return rootName+suffix+bassName
     }
@@ -150,6 +152,8 @@ public struct Chord: Codable, Equatable, Sendable {
         if let slashBass{var bass=48+slashBass+12*(octave ?? 0);while bass>=(result.min() ?? 60){bass-=12};result.append(bass)}
         return result.sorted()
     }
+    /// 67 · Root, fifth and octave: the rock and metal "5" chord.
+    public static let powerChord=[0,7,12]
     public static func validIntervals(_ values:[Int])->Bool {
         (2...8).contains(values.count) && values.first==0 && values.allSatisfy{(0...48).contains($0)} && zip(values,values.dropFirst()).allSatisfy{$0.0<$0.1}
     }
@@ -209,6 +213,10 @@ public struct Chord: Codable, Equatable, Sendable {
             let chord=Chord(root:root,slashBass:bass,customIntervals:formula,rootSpelling:rootWriting,slashBassSpelling:bassWriting);try chord.validate();return chord
         }
         suffix=suffix.filter{!$0.isWhitespace}
+        // 67: "E5" / "E5/G" / "Epower": the power chord of rock and metal.
+        if suffix=="5" || suffix.lowercased()=="power" {
+            let chord=Chord(root:root,slashBass:bass,customIntervals:Self.powerChord,rootSpelling:rootWriting,slashBassSpelling:bassWriting);try chord.validate();return chord
+        }
         if suffix.contains("(") || suffix.contains(")") {
             guard suffix.filter({$0=="("}).count==1,suffix.filter({$0==")"}).count==1,suffix.last==")",let opening=suffix.firstIndex(of:"(") else{throw MusicError.invalidChord}
             let prefix=String(suffix[..<opening]),inside=String(suffix[suffix.index(after:opening)..<suffix.index(before:suffix.endIndex)])

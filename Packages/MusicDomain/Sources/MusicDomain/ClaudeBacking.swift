@@ -535,12 +535,14 @@ public enum ClaudeBacking {
         // 67 · An instrument whose pack is not on this iPhone would play its synth fallback (the
         // "Dendy" sound): the closest recorded one plays instead, on every track this answer set.
         var playing = instruments
+        let heavy = ["metal", "металл", "метал", "heavy", "тяжёл", "тяжел", "hard rock", "хард", "рэпкор", "рэп-кор", "rapcore", "nu metal",
+                     "ню-метал", "punk", "панк", "grunge", "гранж", "distortion", "дисторшн", "перегруз"].contains { words.lowercased().contains($0) }
         for index in result.tracks.indices where result.tracks[index].locked != true {
             let track = result.tracks[index]
             guard let entry = InstrumentCatalog.entry(track.studioSound), entry.isPackOnly, let pack = entry.full?.packID,
                   !brief.installedPacks.contains(pack),
                   project.tracks.first(where: { $0.id == track.id })?.studioSound != track.studioSound,
-                  let standIn = InstrumentCatalog.current.standIn(for: entry) else { continue }
+                  let standIn = InstrumentCatalog.current.standIn(for: entry, prefer: heavy && entry.family == .guitar ? ["distortion", "overdrive"] : []) else { continue }
             result.tracks[index].studioSound = standIn.id
             for change in playing.indices where playing[change].trackID == track.id { playing[change].id = standIn.id }
             let note = WholeSongStrings.t("%@ comes with its pack; %@ plays until it is downloaded.", entry.title, standIn.title)
@@ -624,10 +626,9 @@ public enum ClaudeBacking {
     /// dropped and listed. Normal is stored as nil.
     static func strumHand(_ part: BackingPlan.Part, texture: ChordTexture, section: String, repairs: inout [String]) -> StrumHand? {
         guard let raw = part.strumHand else { return nil }
-        guard texture == .strum else {
-            repairs.append(String(format: NSLocalizedString("%@: the strumming hand is only for the strum texture and was left out.", comment: "AI repair"), section))
-            return nil
-        }
+        // 67: Claude fills the hand for every part; off the strum texture it is simply not used (no
+        // note: it listed the same line for every part and hid the notes that matter).
+        guard texture == .strum else { return nil }
         guard let hand = StrumHand(rawValue: raw) else {
             repairs.append(String(format: NSLocalizedString("%@: the strumming hand “%@” is unknown; the hand plays normally.", comment: "AI repair"), section, raw))
             return nil

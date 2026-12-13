@@ -75,4 +75,33 @@ import Testing
             if let style, style.subFamily == .londonJazz { #expect(!style.curatedBeats.contains("dnb-liquid"), "\(words)") }
         }
     }
+
+    @Test func powerChordsAreUnderstood() throws {
+        for symbol in ["E5", "D5", "F#5", "Bb5/D", "Epower"] {
+            let chord = try Chord.parse(symbol)
+            #expect(chord.effectiveIntervals == [0, 7, 12], "\(symbol)")
+        }
+        #expect(try Chord.parse("E5").symbol == "E5")
+        #expect(try Chord.parse(Chord.parse("A5").symbol) == Chord.parse("A5"), "The symbol reads back")
+    }
+
+    @Test func aMetalSongsDIGuitarStandsInWithDistortion() throws {
+        let json = #"""
+        {"title": "Metal", "tempo": 168, "key": {"root": "E", "mode": "minor"}, "explanation": "",
+         "instruments": {"chords": "electric-di", "drums": "kit-rock"},
+         "sections": [{"name": "Verse", "bars": 4, "chords": [{"symbol": "E5", "beats": 8}, {"symbol": "F5", "beats": 8}], "rhythm": "rock-punk", "bass": "rootFifth", "texture": "stabs", "energy": "dense", "strumHand": "tight"}]}
+        """#
+        let plan = try JSONDecoder().decode(BackingPlan.self, from: Data(json.utf8))
+        let result = try ClaudeBacking.candidate(plan, brief: BackingBrief(style: "металл, тяжёлый и быстрый", keepKeyAndTempo: false, form: .free), project: .demo())
+        let chords = try #require(result.project.tracks.first { $0.role == .harmony }?.studioSound)
+        #expect(InstrumentCatalog.entry(chords)?.tags.contains("distortion") == true, "\(chords)")
+        #expect(!result.repairs.contains { $0.contains("not understood") }, "\(result.repairs)")
+        #expect(!result.repairs.contains { $0.contains("strumming hand") }, "No note for a hand the texture does not use")
+    }
+
+    @Test func aDillaSongKeepsItsDustyBoomBap() throws {
+        var notes: [String] = []
+        let style = try #require(MusicStyleProfile.resolve(words: "бит в духе J Dilla и MF Doom", plan: nil, repairs: &notes))
+        #expect(style.fits(try #require(BeatPreset.preset("boombap-dusty"))))
+    }
 }
