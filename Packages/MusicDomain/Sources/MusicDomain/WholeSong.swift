@@ -227,6 +227,8 @@ public struct WholeSongDraft: Sendable {
     /// 61 · The catalog instrument the plan asked for the melody ("concert-flute"): the guide plays
     /// it instead of the choir pad. Nil keeps the guide sound.
     public var melodyInstrument: String? = nil
+    /// 68 · Tracks on a recorded stand-in until the chosen instrument's pack plays (`PackUpgrade`).
+    public var upgrades: [PackUpgrade] = []
 
     /// The first part of each singing role (≤ 4 roles, ≤ 32 bars), the parts the guide melody is
     /// written for; the locked role is left out (its notes are the musician's).
@@ -342,9 +344,11 @@ public enum WholeSongBuilder {
             repairs.append(WholeSongStrings.t("Your melody has no %@ here, so it goes to the first sung part.", role))
         }
         try project.validate()
-        return WholeSongDraft(project: project, title: base.name, genre: brief.resolvedGenre ?? project.studioGenre, roles: parts.map(\.role), sings: sings,
-                              vocalRange: range, guideSound: guide, repairs: MelodyWriting.unique(repairs),
-                              explanation: String(plan.explanation.prefix(400)), lockedRole: lockedRole, melodyInstrument: melodyInstrument)
+        var draft = WholeSongDraft(project: project, title: base.name, genre: brief.resolvedGenre ?? project.studioGenre, roles: parts.map(\.role), sings: sings,
+                                   vocalRange: range, guideSound: guide, repairs: MelodyWriting.unique(repairs),
+                                   explanation: String(plan.explanation.prefix(400)), lockedRole: lockedRole, melodyInstrument: melodyInstrument)
+        draft.upgrades = candidate.upgrades
+        return draft
     }
 
     /// 61 · The plan's melody instrument checked against the catalog (a kit is no melody): an id

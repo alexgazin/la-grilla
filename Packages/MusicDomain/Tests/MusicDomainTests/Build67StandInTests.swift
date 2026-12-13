@@ -104,4 +104,31 @@ import Testing
         let style = try #require(MusicStyleProfile.resolve(words: "бит в духе J Dilla и MF Doom", plan: nil, repairs: &notes))
         #expect(style.fits(try #require(BeatPreset.preset("boombap-dusty"))))
     }
+
+    @Test func theChosenInstrumentComesBackOnceItsPackPlays() throws {
+        let brief = BackingBrief(style: "рэпкор с тяжёлыми гитарами", keepKeyAndTempo: false, form: .free)
+        let result = try ClaudeBacking.candidate(try Self.plan(bass: "bass-pick"), brief: brief, project: .demo())
+        let pack = try #require(InstrumentCatalog.entry("bass-pick")?.full?.packID)
+        #expect(result.upgrades.contains { $0.wanted == "bass-pick" && $0.packID == pack })
+        var song = result.project
+        #expect(PackUpgrade.apply(result.upgrades, playing: [], to: &song).isEmpty, "Nothing changes before the pack plays")
+        #expect(PackUpgrade.apply(result.upgrades, playing: [pack], to: &song).count >= 1)
+        #expect(Self.bassSound(song) == "bass-pick")
+
+        var edited = result.project
+        let index = try #require(edited.tracks.firstIndex { $0.role == .bass })
+        edited.tracks[index].studioSound = "bass-flatwound"
+        _ = PackUpgrade.apply(result.upgrades, playing: [pack], to: &edited)
+        #expect(Self.bassSound(edited) == "bass-flatwound", "The musician's own change stays")
+        try song.validate()
+    }
+
+    @Test func aCopiedSongUpgradesByItsStandIn() throws {
+        let result = try ClaudeBacking.candidate(try Self.plan(bass: "bass-pick"), brief: BackingBrief(style: "rock", keepKeyAndTempo: false, form: .free), project: .demo())
+        var copy = result.project
+        for index in copy.tracks.indices { copy.tracks[index].id = UUID() }
+        let pack = try #require(InstrumentCatalog.entry("bass-pick")?.full?.packID)
+        _ = PackUpgrade.apply(result.upgrades, playing: [pack], to: &copy)
+        #expect(Self.bassSound(copy) == "bass-pick")
+    }
 }

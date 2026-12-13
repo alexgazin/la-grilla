@@ -268,7 +268,7 @@ struct ClaudeComposerView: View {
                     Label(AIStrings.t(playingB ? "Stop" : result.project.length == session.project.length ? "B · After" : "Listen"), systemImage: playingB ? "stop.fill" : "play.fill")
                 }
                 .accessibilityIdentifier("ai.listen")
-                Button { apply(result.project, base: base) } label: { Label("Apply to the song", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44) }
+                Button { apply(result.project, upgrades: result.upgrades, base: base) } label: { Label("Apply to the song", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.apply")
                 Button { variation += 1; session.endHarmonyPreview(); compose() } label: { Label("Try again", systemImage: "arrow.clockwise") }.accessibilityIdentifier("ai.again")
                 Button("Change the request") { session.endHarmonyPreview(); phase = .idle }
@@ -360,7 +360,7 @@ struct ClaudeComposerView: View {
         session.previewAssistant(candidate, wholeSong: true, sectionID: first.id)
     }
 
-    private func apply(_ candidate: Project, base: Int) {
+    private func apply(_ candidate: Project, upgrades: [PackUpgrade] = [], base: Int) {
         session.endHarmonyPreview()
         guard session.project.revision == base else {
             phase = .failed(NSLocalizedString("The song changed while Claude was writing. Compose again.", comment: "AI composer")); return
@@ -372,6 +372,7 @@ struct ClaudeComposerView: View {
         // 67: the new song comes out at streaming loudness (`AutoMaster`), measured in the background;
         // any edit before it finishes keeps the song as it is. Undo takes the master back.
         session.autoMaster()
+        session.upgradeWhenDownloaded(upgrades)
         // 66: one Undo, and what changed (bars, chords, parts) when it was worked out.
         if let summary, !summary.isEmpty { session.showChangeSummary(summary.applied) }
         else { session.showToast(NSLocalizedString("Backing applied: one Undo brings the song back", comment: "AI composer")) }
@@ -492,6 +493,28 @@ struct ClaudeSettingsSection: View {
 }
 
 extension Session {
+    /// 68 · The packs of the instruments Claude chose download now; each track that plays a recorded
+    /// stand-in meanwhile gets its chosen instrument back once the pack plays (one Undo step, and only
+    /// where the musician has not changed the track). Checked for up to half an hour.
+    func upgradeWhenDownloaded(_ upgrades: [PackUpgrade]) {
+        guard !upgrades.isEmpty else { return }
+        PackManager.shared.download(Array(Set(upgrades.map(\.packID))).sorted())
+        Task { @MainActor [self] in
+            var pending = upgrades
+            for _ in 0..<360 where !pending.isEmpty {
+                try? await Task.sleep(for: .seconds(5))
+                let playing = PackManager.shared.instrumentAvailability.playingPacks
+                let ready = pending.filter { playing.contains($0.packID) }
+                guard !ready.isEmpty else { continue }
+                pending.removeAll { playing.contains($0.packID) }
+                var probe = project
+                guard !PackUpgrade.apply(ready, playing: playing, to: &probe).isEmpty else { continue }
+                edit { _ = PackUpgrade.apply(ready, playing: playing, to: &$0) }
+                showToast(NSLocalizedString("The instruments Claude chose are downloaded and play now", comment: "AI composer"))
+            }
+        }
+    }
+
     /// 67 · Masters a song Claude just wrote to streaming loudness (`AutoMaster`), measured in the
     /// background; any edit before it finishes keeps the song as it is. Undo takes the master back.
     func autoMaster() {

@@ -301,6 +301,9 @@ public enum ClaudeBacking {
         public var repairs: [String]
         /// 59: the instruments the plan chose, one per track.
         public var instruments: [InstrumentChange] = []
+        /// 68: tracks that play a recorded stand-in until the chosen instrument's pack is installed
+        /// (the app downloads it and then puts the chosen instrument back, `PackUpgrade.apply`).
+        public var upgrades: [PackUpgrade] = []
     }
 
     /// The song with the plan applied. Chords the musician keeps are never replaced, whatever
@@ -535,6 +538,7 @@ public enum ClaudeBacking {
         // 67 · An instrument whose pack is not on this iPhone would play its synth fallback (the
         // "Dendy" sound): the closest recorded one plays instead, on every track this answer set.
         var playing = instruments
+        var upgrades: [PackUpgrade] = []
         let heavy = ["metal", "металл", "метал", "heavy", "тяжёл", "тяжел", "hard rock", "хард", "рэпкор", "рэп-кор", "rapcore", "nu metal",
                      "ню-метал", "punk", "панк", "grunge", "гранж", "distortion", "дисторшн", "перегруз"].contains { words.lowercased().contains($0) }
         for index in result.tracks.indices where result.tracks[index].locked != true {
@@ -544,13 +548,14 @@ public enum ClaudeBacking {
                   project.tracks.first(where: { $0.id == track.id })?.studioSound != track.studioSound,
                   let standIn = InstrumentCatalog.current.standIn(for: entry, prefer: heavy && entry.family == .guitar ? ["distortion", "overdrive"] : []) else { continue }
             result.tracks[index].studioSound = standIn.id
+            upgrades.append(PackUpgrade(trackID: track.id, standIn: standIn.id, wanted: entry.id, packID: pack))
             for change in playing.indices where playing[change].trackID == track.id { playing[change].id = standIn.id }
             let note = WholeSongStrings.t("%@ comes with its pack; %@ plays until it is downloaded.", entry.title, standIn.title)
             if !repairs.contains(note) { repairs.append(note) }
         }
         result.removeUnusedPatterns()
         try result.validate()
-        return Result(project: result, changes: changes, repairs: repairs, instruments: playing)
+        return Result(project: result, changes: changes, repairs: repairs, instruments: playing, upgrades: upgrades)
     }
 
     // MARK: 59 · Instruments
@@ -726,5 +731,37 @@ public enum InstrumentTargets {
     /// Every nameable track as (id, index), chords first.
     static func roleNames(_ project: Project) -> [(String, Int)] {
         project.tracks.indices.compactMap { index in actionID(of: index, in: project).map { ($0, index) } }
+    }
+}
+
+/// 68 · A track that plays a recorded stand-in (`standIn`) until the pack of the instrument Claude
+/// chose (`wanted`) is installed. The app downloads the pack and then calls `apply`.
+public struct PackUpgrade: Codable, Equatable, Hashable, Sendable {
+    public var trackID: UUID
+    public var standIn: String
+    public var wanted: String
+    public var packID: String
+    public init(trackID: UUID, standIn: String, wanted: String, packID: String) {
+        self.trackID = trackID; self.standIn = standIn; self.wanted = wanted; self.packID = packID
+    }
+
+    /// Puts the chosen instruments back on the tracks whose packs now play, where the track still
+    /// plays the stand-in and is not locked (a musician's own change stays). Returns the upgrades done.
+    @discardableResult
+    public static func apply(_ upgrades: [PackUpgrade], playing packs: Set<String>, to project: inout Project) -> [PackUpgrade] {
+        var done: [PackUpgrade] = []
+        for upgrade in upgrades where packs.contains(upgrade.packID) {
+            // The track by id; a song copied into a new project (Whole song) has new ids, so there
+            // every track still on the stand-in takes the chosen instrument.
+            let byID = project.tracks.indices.filter { project.tracks[$0].id == upgrade.trackID }
+            let indices = byID.isEmpty ? project.tracks.indices.filter { project.tracks[$0].studioSound == upgrade.standIn } : byID
+            var changed = false
+            for index in indices where project.tracks[index].studioSound == upgrade.standIn && project.tracks[index].locked != true {
+                project.tracks[index].studioSound = upgrade.wanted
+                changed = true
+            }
+            if changed { done.append(upgrade) }
+        }
+        return done
     }
 }
