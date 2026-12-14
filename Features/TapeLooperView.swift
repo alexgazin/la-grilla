@@ -256,6 +256,8 @@ struct TapeRingView: View {
                      with: .radialGradient(glow, center: center, startRadius: wave * 0.6, endRadius: outer))
         // The tape itself: a thin ring and the waveform round it.
         context.stroke(circle(center, wave), with: .color(TapePalette.tape.opacity(0.18)), lineWidth: 1)
+        // The band the tape runs in, so the heads read as crossing a strip of tape.
+        context.stroke(circle(center, wave + side * 0.02), with: .color(TapePalette.tape.opacity(0.05)), lineWidth: side * 0.14)
         let bins = model.waveform
         let count = bins.count
         if count > 0 {
@@ -290,6 +292,16 @@ struct TapeRingView: View {
                 let p = point(center, lane, back)
                 context.fill(Path(ellipseIn: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2)),
                              with: .color(color.opacity(0.5 - Double(step) * 0.07)))
+            }
+            // The head as a slit across the tape, with ghosts of where it just was.
+            for ghost in 0...3 {
+                let back = angle + direction * tail * Double(ghost) / 3 * 2 * .pi / 4
+                var slit = Path()
+                slit.move(to: point(center, wave - side * 0.075, back))
+                slit.addLine(to: point(center, lane + side * 0.012, back))
+                let strength = ghost == 0 ? 1.0 : 0.38 - 0.1 * Double(ghost)
+                context.stroke(slit, with: .color(color.opacity(strength)),
+                               style: StrokeStyle(lineWidth: ghost == 0 ? max(2, side * 0.007) : max(1.2, side * 0.004), lineCap: .round))
             }
             let p = point(center, lane, angle)
             let pulse = 1 + 0.12 * sin(time * 6 + Double(index))
