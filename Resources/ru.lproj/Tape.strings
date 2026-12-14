@@ -146,7 +146,7 @@
 "Anywhere" = "Где угодно";
 "Ask" = "Спросить";
 "Ask Claude" = "Спросить Claude";
-"Back and forth" = "Туда и обратно, по кругу";
+"Back and forth" = "По кругу";
 "Back onto the tape" = "Обратно на ленту";
 "Back to how it was" = "Вернуть как было";
 "Back to the standard pedals" = "Вернуть стандартные педали";
@@ -309,3 +309,4 @@
 "on time" = "вовремя";
 "stays" = "на месте";
 "they meet again every %d beats" = "встречаются каждые %d долей";
+"Space bar" = "Пробел";

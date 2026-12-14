@@ -25,6 +25,13 @@ enum TapeTime {
 
 /// Names of the keys that Bluetooth page turners and keyboards send, as the pedal map stores them.
 enum TapeKeys {
+    /// A pedal or key as the user reads it ("Пробел", "MIDI CC 64").
+    static func title(_ input: TapePedalInput) -> String {
+        if case .key("space") = input.normalized { return TapeCopy.text("Space bar") }
+        if case .key = input { return TapeCopy.text(input.title) }
+        return input.title
+    }
+
     static func name(_ press: KeyPress) -> String? {
         switch press.key {
         case .space: return "space"
@@ -604,7 +611,7 @@ struct TapePedalSheet: View {
     }
 
     private func row(_ action: TapePedalAction, _ gesture: TapePedalGesture) -> some View {
-        let bound = model.pedalMap.bindings.filter { $0.action == action && $0.gesture == gesture }.map { TapeCopy.text($0.input.title) }
+        let bound = model.pedalMap.bindings.filter { $0.action == action && $0.gesture == gesture }.map { TapeKeys.title($0.input) }
         let listening = model.learning == TapePedalLearn(action: action, gesture: gesture)
         return Button { model.startLearning(action, gesture: gesture); focused = true } label: {
             HStack {

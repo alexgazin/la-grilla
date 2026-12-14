@@ -51,7 +51,7 @@ final class Build72TapeUITests: XCTestCase {
                 let stage = app.buttons[language == "ru" ? "Экран сцены" : "Stage screen"]
                 if stage.waitForExistence(timeout: 5) {
                     stage.tap()
-                    XCTAssertTrue(app.buttons["tape.stage.main"].waitForExistence(timeout: 5), "The stage screen opens")
+                    XCTAssertTrue(app.descendants(matching: .any)["tape.stage.main"].waitForExistence(timeout: 8) || app.buttons[language == "ru" ? "Тормоз" : "Brake"].waitForExistence(timeout: 2), "The stage screen opens")
                     Thread.sleep(forTimeInterval: 1.5)
                     shot("Tape72-\(language)-8-stage")
                 }

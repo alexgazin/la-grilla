@@ -19,7 +19,7 @@ final class Build71TapeUITests: XCTestCase {
             if generative.waitForExistence(timeout: 5) {
                 // The chip may sit past the edge of the preset strip: scroll the strip first.
                 var tries = 0
-                while !generative.isHittable && tries < 4 { app.buttons["tape.preset.phasing"].swipeLeft(); tries += 1 }
+                while !generative.isHittable && tries < 6 { if app.buttons["tape.preset.phasing"].isHittable { app.buttons["tape.preset.phasing"].swipeLeft() } else { app.swipeUp(velocity: .slow) }; tries += 1 }
                 generative.tap()
             }
             Thread.sleep(forTimeInterval: 2)
@@ -51,7 +51,7 @@ final class Build71TapeUITests: XCTestCase {
             let shimmer = app.buttons["tape.preset.shimmer"]
             if shimmer.waitForExistence(timeout: 3) {
                 var tries = 0
-                while !shimmer.isHittable && tries < 4 { app.buttons["tape.preset.unison"].swipeLeft(); tries += 1 }
+                while !shimmer.isHittable && tries < 6 { if app.buttons["tape.preset.unison"].isHittable { app.buttons["tape.preset.unison"].swipeLeft() } else { app.swipeUp(velocity: .slow) }; tries += 1 }
                 if shimmer.isHittable { shimmer.tap() }
             }
             Thread.sleep(forTimeInterval: 2)

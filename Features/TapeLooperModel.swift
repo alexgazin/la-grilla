@@ -768,7 +768,7 @@ struct TapePerformance: Sendable {
     private func finishLearning(_ input: TapePedalInput) {
         learning = nil
         persistPedals()
-        notice = TapeCopy.format("Pedal set: %@.", input.title)
+        notice = TapeCopy.format("Pedal set: %@.", TapeKeys.title(input))
         Luz.Haptics.selection()
     }
     func resetPedals() { pedalMap.reset(); persistPedals() }
