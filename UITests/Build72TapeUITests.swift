@@ -30,7 +30,7 @@ final class Build72TapeUITests: XCTestCase {
             shot("Tape72-\(language)-4-slow")
             reveal(app, "tape.sync")
             shot("Tape72-\(language)-5-timing")
-            reveal(app, "tape.backing")
+            reveal(app, "tape.calibrate")
             shot("Tape72-\(language)-6-latency")
             for _ in 0..<12 { app.swipeDown() }
             let more = app.buttons["tape.more"]
@@ -65,8 +65,8 @@ final class Build72TapeUITests: XCTestCase {
         let element = app.descendants(matching: .any)[id]
         var tries = 0
         let screen = app.windows.firstMatch.frame.insetBy(dx: 0, dy: 80)
-        while !(element.exists && screen.intersects(element.frame) && element.frame.minY < screen.maxY - 60) && tries < 10 {
-            app.swipeUp(velocity: .slow); tries += 1
+        while !(element.exists && screen.intersects(element.frame) && element.frame.minY < screen.maxY - 60) && tries < 24 {
+            app.swipeUp(); tries += 1
         }
         Thread.sleep(forTimeInterval: 1)
     }
