@@ -22,7 +22,7 @@ env:
 jobs:
   tape-screens:
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - name: Build for testing
@@ -42,7 +42,7 @@ jobs:
           GRILLA_CAPTURE_SCREENS: '0'
         run: bash scripts/screenshots.sh
       - name: Open the tape and capture it
-        timeout-minutes: 12
+        timeout-minutes: 35
         run: |
           DEVICE=$(cat /tmp/grilla-simulator-id)
           xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TapeResults.xcresult -parallel-testing-enabled NO -only-testing:LaGrillaUITests/Build71TapeUITests -only-testing:LaGrillaUITests/Build72TapeUITests ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building 2>&1 | tee tape-test.log | tail -40

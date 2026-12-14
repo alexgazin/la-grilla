@@ -64,7 +64,10 @@ final class Build72TapeUITests: XCTestCase {
     @MainActor private func reveal(_ app: XCUIApplication, _ id: String) {
         let element = app.descendants(matching: .any)[id]
         var tries = 0
-        while !(element.exists && element.isHittable) && tries < 14 { app.swipeUp(velocity: .slow); tries += 1 }
+        let screen = app.windows.firstMatch.frame.insetBy(dx: 0, dy: 80)
+        while !(element.exists && screen.intersects(element.frame) && element.frame.minY < screen.maxY - 60) && tries < 10 {
+            app.swipeUp(velocity: .slow); tries += 1
+        }
         Thread.sleep(forTimeInterval: 1)
     }
 
