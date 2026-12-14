@@ -1,4 +1,4 @@
-name: Tape loop screens (build 71)
+name: Tape loop screens (builds 71–72)
 # 71 · «Лента»: builds the app for the simulator, opens the tape screen with the demo phrase and keeps its
 # screenshots (RU and EN) as an artifact. Run by hand; it never publishes anything.
 on:
@@ -6,10 +6,10 @@ on:
   push:
     branches: [claude/andrey-65-179688429011488]
     paths:
-      - 'Features/TapeLooperView.swift'
-      - 'AudioRuntime/TapeEngine.swift'
-      - 'Packages/MusicDomain/Sources/MusicDomain/TapeLooper.swift'
-      - 'UITests/Build71TapeUITests.swift'
+      - 'Features/TapeLooper*.swift'
+      - 'AudioRuntime/Tape*.swift'
+      - 'Packages/MusicDomain/Sources/MusicDomain/Tape*.swift'
+      - 'UITests/Build7*TapeUITests.swift'
       - 'Resources/*/Tape.strings'
       - '.github/workflows/tape-screens.yml'
 permissions:
@@ -45,7 +45,7 @@ jobs:
         timeout-minutes: 12
         run: |
           DEVICE=$(cat /tmp/grilla-simulator-id)
-          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TapeResults.xcresult -parallel-testing-enabled NO -only-testing:LaGrillaUITests/Build71TapeUITests ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building 2>&1 | tee tape-test.log | tail -40
+          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TapeResults.xcresult -parallel-testing-enabled NO -only-testing:LaGrillaUITests/Build71TapeUITests -only-testing:LaGrillaUITests/Build72TapeUITests ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building 2>&1 | tee tape-test.log | tail -40
       - name: Export the screenshots
         if: always()
         timeout-minutes: 3

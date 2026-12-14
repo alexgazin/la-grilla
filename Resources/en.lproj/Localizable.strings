@@ -4025,3 +4025,10 @@
 "The song's riff had no track to play on and was left out." = "The song's riff had no track to play on and was left out.";
 "The track for Claude's line is locked, so it keeps what it plays." = "The track for Claude's line is locked, so it keeps what it plays.";
 "The song has no room for another track, so Claude's bass line was left out." = "The song has no room for another track, so Claude's bass line was left out.";
+
+/* 72 · Claude for the tape: repair notes. */
+"A change for head %d was left out: the tape has 4 heads." = "A change for head %d was left out: the tape has 4 heads.";
+"An unknown character “%@” was left out." = "An unknown character “%@” was left out.";
+"Head %d: %+d semitones became %+d to stay in key." = "Head %d: %+d semitones became %+d to stay in key.";
+"Some knobs were moved into their range." = "Some knobs were moved into their range.";
+"no tape change" = "no tape change";

@@ -107,6 +107,8 @@ import MusicDomain
         if ClaudeSettings.acceptAccessLink(url){session.showToast(AIStrings.t("Claude connected · access code"));return}
         // 61 · J: a room link (lagrilla://room#…, the host's QR code) joins that room; checked before the remix scheme.
         if RoomProtocol.isRoomLink(url){Task{await session.openRoomLink(url)};return}
+        // 72: a tape preset link (lagrilla://tape?p=…) opens «Лента» with that preset.
+        if session.openTapeLink(url){return}
         // 54: a remix link (lagrilla://remix#… or the remix page) opens as a new project with credit.
         if url.scheme?.lowercased()==RemixLink.scheme || RemixLink.payload(from:url) != nil{Task{await session.openRemix(url)}}
         // 61 · T: an audio or video file from Files, "Open in…" or Share goes to "Any song".

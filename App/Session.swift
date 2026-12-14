@@ -2019,6 +2019,16 @@ import Observation
     // MARK: 71 · «Лента»
 
     /// The tape screen: the studio's transport stops (the tape has its own graph and the microphone).
+    /// 72: a preset from a shared link waits here until the tape screen takes it.
+    var pendingTapePreset:(name:String,settings:TapeSettings)?
+    /// 72: a lagrilla://tape?p=… link opens the tape with that preset.
+    func openTapeLink(_ url:URL)->Bool {
+        guard let shared=TapePresetCode.parse(url) else { return false }
+        pendingTapePreset=(shared.name,shared.settings)
+        if sheet == .tapeLooper { sheet=nil;Task{@MainActor in try? await Task.sleep(for:.milliseconds(350));self.openTapeLooper()} } else { openTapeLooper() }
+        return true
+    }
+
     func openTapeLooper() {
         finishTake()
         if audio.playing{audio.stop()}
@@ -2027,20 +2037,68 @@ import Observation
 
     /// A print of the tape (a loop rendered for some bars, or a captured performance) on a new stereo track.
     @discardableResult func keepTapeTake(_ file:TakeFileInfo,projectID:UUID,name:String) async -> Bool {
-        guard project.id==projectID,!recording,!armed else { message=AssistantError.stale.localizedDescription; return false }
+        await keepTapeTakes([(file,name)],projectID:projectID,at:0)
+    }
+
+    /// 72: several prints at once (one per head as stems, or the whole performance at the bar it started), each on its
+    /// own stereo track, in one step of the edit history.
+    @discardableResult func keepTapeTakes(_ files:[(TakeFileInfo,String)],projectID:UUID,at tick:Int) async -> Bool {
+        guard project.id==projectID,!recording,!armed,!files.isEmpty else { message=AssistantError.stale.localizedDescription; return false }
         let root=store.root,bpm=project.bpm
+        var staged:[(AudioAssetRecord,URL,String)]=[]
         do {
-            let record=try await Task.detached(priority:.userInitiated){try TakeStore.record(file,origin:.tape,latency:0,bpm:bpm)}.value
-            let url=try await Task.detached(priority:.userInitiated){try TakeStore.stage(file,as:record,root:root,projectID:projectID)}.value
-            guard project.id==projectID else { TakeStore.removeStaged(record,root:root,projectID:projectID); return false }
+            for (file,name) in files {
+                let record=try await Task.detached(priority:.userInitiated){try TakeStore.record(file,origin:.tape,latency:0,bpm:bpm)}.value
+                let url=try await Task.detached(priority:.userInitiated){try TakeStore.stage(file,as:record,root:root,projectID:projectID)}.value
+                staged.append((record,url,name))
+            }
+            guard project.id==projectID else { for (record,_,_) in staged{TakeStore.removeStaged(record,root:root,projectID:projectID)}; return false }
             var candidate=project
-            try TapeTake.place(record,name:name,at:0,in:&candidate)
+            for (record,_,name) in staged { try TapeTake.place(record,name:name,at:max(0,tick),in:&candidate) }
             try candidate.validate()
             try withHistoryTransaction{h,p in try h.apply(&p){$0=candidate}}
-            audio.insertTakeFile(record.id,url:url)
+            for (record,url,_) in staged { audio.insertTakeFile(record.id,url:url) }
             sync();await save()
             return saveError==nil
-        } catch { message=error.localizedDescription;return false }
+        } catch {
+            for (record,_,_) in staged{TakeStore.removeStaged(record,root:root,projectID:projectID)}
+            message=error.localizedDescription;return false
+        }
+    }
+
+    /// 72: where a take of this song lives on disk (to put it on the tape).
+    func tapeSourceURL(_ assetID:UUID)->URL? {
+        guard let record=project.audioAssets?.first(where:{$0.id==assetID}) else { return nil }
+        let url=TakeStore.assetURL(record,root:store.root,projectID:project.id)
+        return FileManager.default.fileExists(atPath:url.path) ? url : nil
+    }
+
+    /// 72: the song's mix from the part on screen (up to `maximumSeconds`) to play under the tapes.
+    func renderTapeBacking(maximumSeconds:Double) async throws -> (url:URL,startTick:Int) {
+        let snapshot=project
+        let start=selectedSection.flatMap{id in snapshot.sections.first{$0.id==id}}?.start ?? 0
+        let ticks=Int((maximumSeconds*snapshot.bpm/60*Double(ppq)).rounded(.down))
+        let end=min(snapshot.length,start+max(barTicks,ticks))
+        guard end>start else { throw MusicError.invalidProject }
+        let url=FileManager.default.temporaryDirectory.appendingPathComponent("tape-song-\(UUID().uuidString).wav")
+        let sources=TuneRenderQueue.shared.takeSource(wrapping:audio.takeSource)
+        let samples=await exportInstruments(for:snapshot,samples:audio.samples)
+        defer{finishExportInstruments()}
+        _ = try await OfflineRenderer.render(snapshot,to:url,settings:WAVSettings(sampleRate:48_000,bitDepth:24,tailSeconds:0,dither:false),range:start..<end,samples:samples,takes:sources)
+        return (url,start)
+    }
+
+    /// 72: one MIDI track through its instrument, `bars` long from the part on screen, to put on the tape.
+    func renderTapeSource(track:UUID,bars:Int) async throws -> URL {
+        let snapshot=project
+        let start=selectedSection.flatMap{id in snapshot.sections.first{$0.id==id}}?.start ?? 0
+        let end=min(snapshot.length,start+max(1,bars)*barTicks)
+        guard end>start else { throw MusicError.invalidProject }
+        let url=FileManager.default.temporaryDirectory.appendingPathComponent("tape-track-\(UUID().uuidString).wav")
+        let samples=await exportInstruments(for:snapshot,samples:audio.samples)
+        defer{finishExportInstruments()}
+        _ = try await OfflineRenderer.render(snapshot,to:url,settings:WAVSettings(sampleRate:48_000,bitDepth:24,tailSeconds:0,dither:false),range:start..<end,isolatedTrack:track,samples:samples)
+        return url
     }
 
     // MARK: 54 · Harmony course and assignments

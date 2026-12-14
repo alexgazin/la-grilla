@@ -30,313 +30,6 @@ enum TapePalette {
                                            startPoint: .top, endPoint: .bottom)
 }
 
-/// A preset the musician saved.
-struct TapeUserPreset: Codable, Identifiable, Equatable {
-    var id = UUID()
-    var name: String
-    var settings: TapeSettings
-}
-
-@MainActor @Observable final class TapeLooperModel {
-    unowned let session: Session
-    let engine = TapeEngine()
-    var settings: TapeSettings { didSet { if settings != oldValue { push() } } }
-    var selectedHead = 0
-    var presetName: String?
-    // Scenes and the morph between them.
-    var sceneA: TapeSettings?
-    var sceneB: TapeSettings?
-    var morph = 0.0 { didSet { if let a = sceneA, let b = sceneB { settings = TapeSettings.blend(a, b, morph) } } }
-    // Readouts (30 times a second).
-    private(set) var mode: TapeLooper.Mode = .empty
-    private(set) var loopSeconds = 0.0
-    private(set) var recordFraction = 0.0
-    private(set) var recordedSeconds = 0.0
-    private(set) var positions: [Double] = [0, 0, 0, 0]
-    private(set) var waveform: [Float] = Array(repeating: 0, count: 180)
-    private(set) var inputLevel: Float = 0
-    private(set) var outputLevel: Float = 0
-    private(set) var canUndo = false
-    private(set) var braking = false
-    // Recording the performance.
-    private(set) var capturing = false
-    private(set) var captureSeconds = 0.0
-    var pendingCapture: (left: [Float], right: [Float])?
-    // Keeping in the song.
-    var printBars = 8
-    private(set) var working = false
-    var error: String?
-    var notice: String?
-    var microphone = false
-    var inputGain = 1.0 { didSet { engine.looper.setInputGain(inputGain) } }
-    var userPresets: [TapeUserPreset] = []
-    var importing = false
-    var naming = false
-    var newPresetName = ""
-    @ObservationIgnored private var timer: Task<Void, Never>?
-    @ObservationIgnored private var surpriseSeed = UInt64(Date().timeIntervalSince1970)
-    private static let lastKey = "tape.settings.v1", presetsKey = "tape.presets.v1"
-
-    init(session: Session) {
-        self.session = session
-        let saved = UserDefaults.standard.data(forKey: Self.lastKey).flatMap { try? JSONDecoder().decode(TapeSettings.self, from: $0) }
-        settings = saved ?? TapePreset.phasing.settings
-        presetName = saved == nil ? TapePreset.phasing.title : nil
-        userPresets = (UserDefaults.standard.data(forKey: Self.presetsKey).flatMap { try? JSONDecoder().decode([TapeUserPreset].self, from: $0) }) ?? []
-    }
-
-    var bpm: Double { session.project.bpm }
-    var loopFrames: Int? { settings.loopFrames(bpm: bpm, rate: TapeEngine.rate) }
-    var hasLoop: Bool { loopSeconds > 0 }
-
-    // MARK: Lifecycle
-
-    func begin() async {
-        push()
-        let arguments = ProcessInfo.processInfo.arguments
-        let demo = arguments.contains("--tape-demo")
-        var allowed = false
-        if !demo { allowed = await MicrophoneAccess.request() }
-        do { try engine.start(microphone: allowed) } catch { self.error = error.localizedDescription }
-        microphone = engine.microphone
-        if demo { loadDemo() }
-        timer = Task { [weak self] in
-            while !Task.isCancelled {
-                self?.refresh()
-                try? await Task.sleep(for: .milliseconds(33))
-            }
-        }
-    }
-
-    func end() {
-        timer?.cancel(); timer = nil
-        if engine.looper.isCapturing { engine.looper.stopCapture() }
-        engine.shutdown(restoring: session.audio)
-        save()
-    }
-
-    private func push() {
-        engine.looper.apply(settings)
-        engine.looper.setLength(frames: loopFrames)
-    }
-
-    private func save() {
-        if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Self.lastKey) }
-    }
-
-    private func refresh() {
-        let looper = engine.looper
-        mode = looper.currentMode
-        loopSeconds = looper.loopSeconds
-        recordFraction = looper.recordFraction
-        recordedSeconds = looper.recordedSeconds
-        positions = looper.headPositions()
-        canUndo = looper.canUndo
-        braking = looper.braking
-        let peaks = looper.takePeaks()
-        inputLevel = max(peaks.input, inputLevel * 0.82)
-        outputLevel = max(peaks.output, outputLevel * 0.85)
-        if mode == .recording || mode == .overdubbing || waveformStale { waveform = looper.waveform(bins: 180); waveformStale = false }
-        if capturing {
-            captureSeconds = looper.capturedSeconds
-            if looper.captureFull { stopCapture() }
-        }
-    }
-    @ObservationIgnored private var waveformStale = true
-
-    // MARK: The big button (as a loop pedal)
-
-    func mainAction() {
-        let looper = engine.looper
-        Luz.Haptics.selection()
-        switch mode {
-        case .empty:
-            guard microphone else { error = TapeCopy.text("Allow the microphone in Settings to record, or load the demo phrase."); return }
-            settings.autoStart ? looper.arm() : looper.record()
-        case .armed: looper.stop()
-        case .recording: looper.play(); waveformStale = true
-        case .playing, .stopped:
-            guard microphone else { playStop(); return }
-            looper.overdub()
-        case .overdubbing: looper.play(); waveformStale = true
-        }
-    }
-
-    func playStop() { mode == .playing || mode == .overdubbing ? engine.looper.stop() : engine.looper.play() }
-    func undoLayer() { engine.looper.undoLayer(); waveformStale = true }
-    func restart() { engine.looper.restart() }
-    func clear() { engine.looper.clear(); waveformStale = true; pendingCapture = nil }
-    func brake(_ on: Bool) { engine.looper.setBrake(on); if on { Luz.Haptics.selection() } }
-
-    func loadDemo() {
-        engine.looper.load(TapeDemo.phrase(rate: TapeEngine.rate, bpm: bpm, bars: max(1, min(4, settings.bars == 0 ? 2 : settings.bars))))
-        waveformStale = true
-        notice = TapeCopy.text("Demo phrase: a handpan in D Kurd.")
-    }
-
-    func load(_ url: URL) {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        do {
-            let samples = try Self.decode(url, seconds: 44)
-            engine.looper.load(samples)
-            waveformStale = true
-            notice = TapeCopy.format("%@ is on the tape.", url.deletingPathExtension().lastPathComponent)
-        } catch { self.error = TapeCopy.text("This file could not be read as audio.") }
-    }
-
-    /// Any audio file as mono 48 kHz, up to `seconds`.
-    nonisolated static func decode(_ url: URL, seconds: Double) throws -> [Float] {
-        let file = try AVAudioFile(forReading: url)
-        guard let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: TapeEngine.rate, channels: 1, interleaved: false),
-              let converter = AVAudioConverter(from: file.processingFormat, to: mono) else { throw TapeEngineError.input }
-        var out: [Float] = []
-        let limit = Int(seconds * TapeEngine.rate)
-        var finished = false
-        while !finished && out.count < limit {
-            guard let buffer = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: 8_192) else { break }
-            var failure: NSError?
-            let status = converter.convert(to: buffer, error: &failure) { count, state in
-                guard let input = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: count),
-                      (try? file.read(into: input, frameCount: count)) != nil, input.frameLength > 0 else { state.pointee = .endOfStream; return nil }
-                state.pointee = .haveData
-                return input
-            }
-            if status == .error || failure != nil { throw TapeEngineError.input }
-            if let data = buffer.floatChannelData, buffer.frameLength > 0 { out.append(contentsOf: UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength))) }
-            finished = status == .endOfStream || buffer.frameLength == 0
-        }
-        guard out.count > Int(TapeEngine.rate * 0.1) else { throw TapeEngineError.input }
-        // Peaks to about −3 dB, so a quiet file still drives the heads.
-        let peak = out.map(abs).max() ?? 1
-        if peak > 0.001 { let gain = min(8, 0.7 / peak); out = out.map { $0 * gain } }
-        return Array(out.prefix(limit))
-    }
-
-    // MARK: Presets, scenes, surprise
-
-    func apply(_ preset: TapePreset) {
-        var next = preset.settings
-        next.bars = settings.bars; next.autoStart = settings.autoStart; next.threshold = settings.threshold; next.monitor = settings.monitor
-        sceneA = nil; sceneB = nil
-        withAnimation(.snappy) { settings = next }
-        presetName = preset.title
-        Luz.Haptics.selection()
-    }
-
-    func apply(_ preset: TapeUserPreset) {
-        sceneA = nil; sceneB = nil
-        withAnimation(.snappy) { settings = preset.settings }
-        presetName = preset.name
-    }
-
-    func surprise() {
-        surpriseSeed &+= 0x9E37
-        sceneA = nil; sceneB = nil
-        withAnimation(.snappy) { settings = settings.surprise(seed: surpriseSeed) }
-        presetName = TapeCopy.text("Surprise")
-        Luz.Haptics.selection()
-    }
-
-    func savePreset() {
-        let name = newPresetName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-        userPresets.insert(TapeUserPreset(name: String(name.prefix(40)), settings: settings), at: 0)
-        userPresets = Array(userPresets.prefix(24))
-        persistPresets()
-        presetName = name; newPresetName = ""
-        notice = TapeCopy.text("Preset saved.")
-    }
-
-    func delete(_ preset: TapeUserPreset) { userPresets.removeAll { $0.id == preset.id }; persistPresets() }
-    private func persistPresets() { if let data = try? JSONEncoder().encode(userPresets) { UserDefaults.standard.set(data, forKey: Self.presetsKey) } }
-
-    func storeScene(_ b: Bool) {
-        if b { sceneB = settings } else { sceneA = settings }
-        Luz.Haptics.selection()
-        if sceneA != nil, sceneB != nil { morph = b ? 1 : 0 }
-    }
-
-    // MARK: Heads
-
-    func binding<T>(_ key: WritableKeyPath<TapeHead, T>, head: Int? = nil) -> Binding<T> {
-        let index = head ?? selectedHead
-        return Binding(get: { self.settings.heads[index][keyPath: key] },
-                       set: { self.settings.heads[index][keyPath: key] = $0; self.presetName = nil })
-    }
-
-    func global<T>(_ key: WritableKeyPath<TapeSettings, T>) -> Binding<T> {
-        Binding(get: { self.settings[keyPath: key] }, set: { self.settings[keyPath: key] = $0; self.presetName = nil })
-    }
-
-    func toggle(head index: Int) { settings.heads[index].on.toggle(); Luz.Haptics.selection() }
-
-    // MARK: Keeping it in the song
-
-    func startCapture() {
-        guard hasLoop else { return }
-        engine.looper.beginCapture(seconds: TapeTake.maximumSeconds)
-        capturing = true; captureSeconds = 0; pendingCapture = nil
-        Luz.Haptics.selection()
-    }
-
-    func stopCapture() {
-        guard capturing else { return }
-        engine.looper.stopCapture()
-        capturing = false
-        Task {
-            // The audio thread finishes the buffer it was writing.
-            try? await Task.sleep(for: .milliseconds(80))
-            let take = engine.looper.captured()
-            engine.looper.releaseCapture()
-            pendingCapture = take.left.count > Int(TapeEngine.rate * 0.5) ? take : nil
-        }
-    }
-
-    func keepCapture() async {
-        guard let take = pendingCapture else { return }
-        if await keep(left: take.left, right: take.right) { pendingCapture = nil }
-    }
-
-    func printLoop() async {
-        let samples = engine.looper.loopSamples()
-        guard !samples.isEmpty else { return }
-        working = true
-        let settings = self.settings
-        let frames = TapeTake.frames(bars: printBars, bpm: bpm, rate: TapeEngine.rate)
-        let printed = await Task.detached(priority: .userInitiated) {
-            TapeLooper.render(samples, settings: settings, rate: TapeEngine.rate, frames: frames)
-        }.value
-        working = false
-        _ = await keep(left: printed.left, right: printed.right)
-    }
-
-    private func keep(left: [Float], right: [Float]) async -> Bool {
-        working = true
-        defer { working = false }
-        let projectID = session.project.id
-        do {
-            let file = try await Task.detached(priority: .userInitiated) { try Self.write(left: left, right: right) }.value
-            let name = presetName.map { TapeCopy.format("Tape · %@", TapeCopy.text($0)) } ?? TapeCopy.text(TapeTake.trackName)
-            let kept = await session.keepTapeTake(file, projectID: projectID, name: name)
-            if kept { notice = TapeCopy.text("On its own track in the song. It plays in backing mode too.") }
-            return kept
-        } catch { self.error = error.localizedDescription; return false }
-    }
-
-    nonisolated static func write(left: [Float], right: [Float]) throws -> TakeFileInfo {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("tape-\(UUID().uuidString).caf")
-        let count = min(left.count, right.count)
-        let writer = try CAFInt24Writer(url: url, rate: Int(TapeEngine.rate), channels: 2, maximumFrames: Int64(count) + 1)
-        try left.withUnsafeBufferPointer { l in
-            try right.withUnsafeBufferPointer { r in
-                try writer.append(planar: [l.baseAddress!, r.baseAddress!], count: count)
-            }
-        }
-        return try writer.finish()
-    }
-}
-
 // MARK: - The screen
 
 struct TapeLooperView: View {
@@ -372,28 +65,29 @@ private struct TapeLooperContent: View {
     @Bindable var model: TapeLooperModel
     let close: () -> Void
 
+    @FocusState private var focused: Bool
+    @State private var sources = false
+    @State private var pedals = false
+
     var body: some View {
-        ScrollView {
-            VStack(spacing: 18) {
-                TapeHeader(model: model, close: close)
-                TapeRingView(model: model)
-                    .frame(maxWidth: 420)
-                    .padding(.horizontal, 8)
-                TapeTransport(model: model)
-                if let notice = model.notice { TapeNotice(text: notice) { model.notice = nil } }
-                TapePresetStrip(model: model)
-                TapeHeadsPanel(model: model)
-                TapeScenesPanel(model: model)
-                TapeGlobalPanel(model: model)
-                TapeKeepPanel(model: model)
-                Text(verbatim: TapeCopy.text("Everything happens on this phone: the sound never leaves it."))
-                    .font(.caption).foregroundStyle(TapePalette.dim).multilineTextAlignment(.center).padding(.bottom, 24)
+        ZStack {
+            if model.stage {
+                TapeStageView(model: model)
+                    .transition(.opacity)
+            } else {
+                scroll
             }
-            .padding(.horizontal, 16)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
         }
-        .scrollIndicators(.hidden)
+        // 72: Bluetooth page-turner pedals type keys; the screen listens for them all the time.
+        .focusable()
+        .focusEffectDisabled()
+        .focused($focused)
+        .onKeyPress(phases: [.down, .up]) { press in
+            guard press.phase != .repeat, let name = TapeKeys.name(press) else { return .ignored }
+            return model.keyPress(name, down: press.phase == .down) ? .handled : .ignored
+        }
+        .onAppear { focused = true }
+        .animation(.easeInOut(duration: 0.3), value: model.stage)
         .alert(TapeCopy.text("Tape"), isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) { model.error = nil }
         } message: { Text(verbatim: model.error ?? "") }
@@ -405,6 +99,37 @@ private struct TapeLooperContent: View {
         .fileImporter(isPresented: $model.importing, allowedContentTypes: [.audio]) { result in
             if case .success(let url) = result { model.load(url) }
         }
+        .sheet(isPresented: $sources) { TapeSourcesSheet(model: model) }
+        .sheet(isPresented: $pedals) { TapePedalSheet(model: model) }
+    }
+
+    private var scroll: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                TapeHeader(model: model, close: close, sources: $sources, pedals: $pedals)
+                TapeDeckStrip(model: model)
+                TapeRingView(model: model)
+                    .frame(maxWidth: 420)
+                    .padding(.horizontal, 8)
+                TapeTransport(model: model)
+                if let notice = model.notice { TapeNotice(text: notice) { model.notice = nil } }
+                if model.tempoChanged { TapeTempoCard(model: model) }
+                TapeClaudePanel(model: model)
+                TapePresetStrip(model: model)
+                TapeHeadsPanel(model: model)
+                TapeScenesPanel(model: model)
+                TapeAutoPanel(model: model)
+                TapeGlobalPanel(model: model)
+                TapeTimingPanel(model: model)
+                TapeKeepPanel(model: model)
+                Text(verbatim: TapeCopy.text("Everything happens on this phone: the sound never leaves it."))
+                    .font(.caption).foregroundStyle(TapePalette.dim).multilineTextAlignment(.center).padding(.bottom, 24)
+            }
+            .padding(.horizontal, 16)
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.hidden)
     }
 }
 
@@ -413,6 +138,8 @@ private struct TapeLooperContent: View {
 private struct TapeHeader: View {
     @Bindable var model: TapeLooperModel
     let close: () -> Void
+    @Binding var sources: Bool
+    @Binding var pedals: Bool
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -430,8 +157,17 @@ private struct TapeHeader: View {
             Menu {
                 Button(TapeCopy.text("Load the demo phrase"), systemImage: "sparkles") { model.loadDemo() }
                 Button(TapeCopy.text("Load a phrase from Files"), systemImage: "folder") { model.importing = true }
+                Button(TapeCopy.text("A track of this song"), systemImage: "square.stack.3d.down.right") { sources = true }
+                Divider()
+                Button(TapeCopy.text("Stage screen"), systemImage: "theatermasks") { model.stage = true }
+                Button(TapeCopy.text("Pedals and keys"), systemImage: "pedal.accelerator") { pedals = true }
+                Button(TapeCopy.text("Two reels (record all the time)"), systemImage: "infinity") { model.startEcho() }
                 Divider()
                 Button(TapeCopy.text("Save as preset"), systemImage: "square.and.arrow.down") { model.naming = true }
+                ShareLink(item: model.shareLink, subject: Text(verbatim: TapeCopy.text("A tape preset for La Grilla")),
+                          message: Text(verbatim: TapeCopy.text("Open this link on an iPhone with La Grilla to hear this tape."))) {
+                    Label(TapeCopy.text("Share the preset as a link"), systemImage: "link")
+                }
                 Button(TapeCopy.text("Heads back to the start"), systemImage: "backward.end") { model.restart() }
                 Button(TapeCopy.text("Erase the tape"), systemImage: "trash", role: .destructive) { model.clear() }
             } label: {
@@ -443,8 +179,9 @@ private struct TapeHeader: View {
     }
 
     private var subtitle: String {
-        let length = model.settings.bars == 0 ? TapeCopy.text("free length") : TapeCopy.format("%d bars", model.settings.bars)
-        return TapeCopy.format("4 heads · %@ · %d BPM", length, Int(model.bpm.rounded()))
+        let length = TapeLength.text(model.settings)
+        let tapes = model.deck.tapes.count > 1 ? TapeCopy.format("%d tapes", model.deck.tapes.count) + " · " : ""
+        return tapes + TapeCopy.format("4 heads · %@ · %d BPM", length, Int(model.bpm.rounded()))
     }
 }
 
@@ -618,18 +355,20 @@ private struct TapeMainButton: View {
         case .playing: model.microphone ? "plus.circle" : "stop.fill"
         case .stopped: model.microphone ? "plus.circle" : "play.fill"
         case .overdubbing: "checkmark"
+        case .counting: "metronome"
         }
     }
     private var fill: Color {
         switch model.mode {
-        case .empty, .armed, .recording, .overdubbing: TapePalette.record
+        case .empty, .armed, .recording, .overdubbing, .counting: TapePalette.record
         case .playing, .stopped: Color(red: 0.25, green: 0.23, blue: 0.27)
         }
     }
     private var glow: Color { model.mode == .playing || model.mode == .stopped ? .clear : TapePalette.record }
     private var title: String {
         switch model.mode {
-        case .empty: TapeCopy.text(model.settings.autoStart ? "Arm" : "Record")
+        case .empty: TapeCopy.text(model.settings.autoStart && model.settings.countIn == 0 && !model.settings.sync ? "Arm" : "Record")
+        case .counting: TapeCopy.text(model.settings.countIn > 0 ? "Count-in…" : "On the next bar…")
         case .armed: TapeCopy.text("Play the first note")
         case .recording: TapeCopy.text("Close the loop")
         case .playing: TapeCopy.text(model.microphone ? "Add a layer" : "Stop")
@@ -639,7 +378,8 @@ private struct TapeMainButton: View {
     }
     private var detail: String {
         switch model.mode {
-        case .empty: model.settings.bars == 0 ? TapeCopy.text("free length") : TapeCopy.format("%d bars", model.settings.bars)
+        case .empty: TapeLength.text(model.settings)
+        case .counting: String(format: "%.1f s", model.secondsToStart)
         case .armed: TapeCopy.text("listening…")
         case .recording: String(format: "%.1f s", model.recordedSeconds)
         case .playing, .overdubbing, .stopped: String(format: "%.1f s", model.loopSeconds)
@@ -676,9 +416,10 @@ private struct TapeTransport: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.brake(!model.braking) }
             .accessibilityIdentifier("tape.brake")
-            TapeRoundButton(symbol: model.capturing ? "stop.circle.fill" : "record.circle", title: model.capturing ? String(format: "%.0f s", model.captureSeconds) : TapeCopy.text("Record it"),
-                            enabled: model.hasLoop, tint: TapePalette.record, id: "tape.capture") {
-                model.capturing ? model.stopCapture() : model.startCapture()
+            TapeRoundButton(symbol: model.recording ? "stop.circle.fill" : "record.circle",
+                            title: model.recording ? TapeTime.text(model.recordingSeconds) : TapeCopy.text("Record it"),
+                            enabled: model.anyLoop || model.microphone, tint: TapePalette.record, id: "tape.capture") {
+                if model.recording { Task { await model.stopRecording() } } else { model.startRecording() }
             }
         }
         .frame(maxWidth: .infinity)
@@ -734,6 +475,10 @@ private struct TapePresetStrip: View {
                         chip(title: TapeCopy.text(preset.title), symbol: preset.symbol, selected: model.presetName == preset.title) { model.apply(preset) }
                             .accessibilityIdentifier("tape.preset.\(preset.rawValue)")
                             .accessibilityHint(TapeCopy.text(preset.detail))
+                    }
+                    ForEach(TapeArtistPresets.handpan) { preset in
+                        chip(title: TapeCopy.text(preset.name), symbol: "circle.hexagongrid", selected: model.presetName == preset.name) { model.apply(preset) }
+                            .accessibilityIdentifier("tape.artist.\(preset.name)")
                     }
                     ForEach(model.userPresets) { preset in
                         chip(title: preset.name, symbol: "person.crop.circle", selected: model.presetName == preset.name) { model.apply(preset) }
@@ -806,7 +551,7 @@ private struct TapeHeadsPanel: View {
                     }
                     ScrollView(.horizontal) {
                         HStack(spacing: 6) {
-                            ForEach(steps, id: \.self) { step in
+                            ForEach(model.snapToKey ? steps.filter { model.safeIntervals.contains($0) } : steps, id: \.self) { step in
                                 let selected = model.settings.heads[index].semitones == step
                                 Button { model.settings.heads[index].semitones = step; model.presetName = nil } label: {
                                     Text(verbatim: step > 0 ? "+\(step)" : "\(step)")
@@ -833,6 +578,7 @@ private struct TapeHeadsPanel: View {
                 TapeSlider(title: TapeCopy.text("Pan"), value: model.binding(\.pan), range: -1...1, color: color, center: true) { panText($0) }
                 TapeSlider(title: TapeCopy.text("Filter"), value: model.binding(\.filter), range: -1...1, color: color, center: true) { filterText($0) }
                 TapeSlider(title: TapeCopy.text("Space send"), value: model.binding(\.space), range: 0...1, color: color) { String(format: "%.0f%%", $0 * 100) }
+                TapeHeadExtras(model: model, index: index, color: color)
             }
             .padding(16)
             .background(TapePalette.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
@@ -1056,7 +802,7 @@ private struct TapeGlobalPanel: View {
 
     private var lengthNote: String {
         if model.hasLoop { return TapeCopy.format("The loop is %.1f s. Erase the tape to change its length.", model.loopSeconds) }
-        guard let frames = model.loopFrames else { return TapeCopy.text("The loop is as long as you play: tap again to close it.") }
+        guard let frames = model.loopFrames(model.settings) else { return TapeCopy.text("The loop is as long as you play: tap again to close it.") }
         return TapeCopy.format("%.1f s at the song's %d BPM.", min(45, Double(frames) / TapeEngine.rate), Int(model.bpm.rounded()))
     }
 }
@@ -1162,26 +908,24 @@ private struct TapeKeepPanel: View {
                 .disabled(!model.hasLoop || model.working)
                 .accessibilityIdentifier("tape.print")
                 Divider().overlay(Color.white.opacity(0.08))
+                Toggle(isOn: $model.printStems) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: TapeCopy.text("One track per head")).foregroundStyle(TapePalette.ink)
+                        Text(verbatim: TapeCopy.text("Stems: each head that is on gets its own track, so you can mix them later.")).font(.caption).foregroundStyle(TapePalette.dim)
+                    }
+                }
+                .tint(TapePalette.tape)
+                .accessibilityIdentifier("tape.stems")
+                Divider().overlay(Color.white.opacity(0.08))
                 HStack(spacing: 10) {
                     Image(systemName: "record.circle").font(.title2).foregroundStyle(TapePalette.record)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: TapeCopy.text("Record the performance")).font(.headline).foregroundStyle(TapePalette.ink)
-                        Text(verbatim: TapeCopy.text("Tap «Record it» above, play with the knobs, the brake and the scenes, tap again. Up to three minutes.")).font(.caption).foregroundStyle(TapePalette.dim)
+                        Text(verbatim: TapeCopy.text("Tap «Record it» above and play: everything you hear goes to a file, up to 30 minutes. Then keep it in the song or make a video.")).font(.caption).foregroundStyle(TapePalette.dim)
                     }
                 }
-                if model.pendingCapture != nil {
-                    HStack(spacing: 10) {
-                        Button(role: .destructive) { model.pendingCapture = nil } label: {
-                            Label { Text(verbatim: TapeCopy.text("Discard")) } icon: { Image(systemName: "trash") }.frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glass)
-                        Button { Task { await model.keepCapture() } } label: {
-                            Label { Text(verbatim: TapeCopy.text("Add to the song")) } icon: { Image(systemName: "plus") }.frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.glassProminent).tint(TapePalette.record)
-                        .disabled(model.working)
-                        .accessibilityIdentifier("tape.keep-capture")
-                    }
+                if let take = model.performance {
+                    TapePerformanceCard(model: model, take: take)
                 }
                 if model.working { ProgressView().tint(TapePalette.tape).frame(maxWidth: .infinity) }
             }

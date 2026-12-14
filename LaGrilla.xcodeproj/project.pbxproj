@@ -1477,6 +1477,26 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "656F18A512ACE64852ACF310";
 		};
+		"8F14437080311A8F7AE2EB0E" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Features/TapeLooperModel.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"7F3BE2FACFBF0CD955FBBD38" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8F14437080311A8F7AE2EB0E";
+		};
+		"8ADE4FA48ADE8E8870CEC9AB" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Features/TapeLooperPanels.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"D4D9F3A1F3A854D44160EBF6" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8ADE4FA48ADE8E8870CEC9AB";
+		};
 		"338918677F3E9BE5B67B6FBE" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -1785,6 +1805,8 @@
 				"D451F3729A38EFD4688EF85F",
 				"02947924990D7E63CC6F1428",
 				"656F18A512ACE64852ACF310",
+				"8F14437080311A8F7AE2EB0E",
+				"8ADE4FA48ADE8E8870CEC9AB",
 				"338918677F3E9BE5B67B6FBE",
 				"845BC9CB68A7842A0C99150B",
 				"E57A8DE4EA3F44E346C3AD74",
@@ -2338,6 +2360,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "4C46488E1F46C3036ED0FFF3";
 		};
+		"77252BE501A161191F1FF4A8" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "AudioRuntime/TapeVideoExporter.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"00BDFEB5FA34591EAE00DAE3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "77252BE501A161191F1FF4A8";
+		};
 		"FCCA5BA4314A84D66008C8AB" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -2494,6 +2526,7 @@
 				"786AA5126293119359C078F3",
 				"DE37561E577D18BBEAA674C9",
 				"4C46488E1F46C3036ED0FFF3",
+				"77252BE501A161191F1FF4A8",
 				"FCCA5BA4314A84D66008C8AB",
 				"4B45A4D93B9B6DC520F7D189",
 				"82D5FD00419C7C08D94DB2A1",
@@ -2758,6 +2791,12 @@
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
 			"path" = "UITests/Build71TapeUITests.swift";
+			"sourceTree" = "SOURCE_ROOT";
+		};
+		"72DE40BE9490334478B026D2" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "UITests/Build72TapeUITests.swift";
 			"sourceTree" = "SOURCE_ROOT";
 		};
 		"FBA7C91466F791AA69EC0500" = {
@@ -3027,6 +3066,7 @@
 				"378BE2419EE7897E01F8108F",
 				"1DA7AEA56DFD76951DBFF073",
 				"A245C9406F6F6C4ABB478334",
+				"72DE40BE9490334478B026D2",
 				"FBA7C91466F791AA69EC0500",
 				"EC11CC277B38E7141A590858",
 				"A7AD5FD069493392923E73CB",
@@ -3929,7 +3969,7 @@
 				"GENERATE_INFOPLIST_FILE" = "NO";
 				"INFOPLIST_FILE" = "App/Info.plist";
 				"MARKETING_VERSION" = "1.0.0";
-				"CURRENT_PROJECT_VERSION" = "71";
+				"CURRENT_PROJECT_VERSION" = "72";
 				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
 				"INFOPLIST_KEY_CFBundleDisplayName" = "La Grilla";
 				"INFOPLIST_KEY_LSApplicationCategoryType" = "public.app-category.music";
@@ -3965,7 +4005,7 @@
 				"GENERATE_INFOPLIST_FILE" = "NO";
 				"INFOPLIST_FILE" = "App/Info.plist";
 				"MARKETING_VERSION" = "1.0.0";
-				"CURRENT_PROJECT_VERSION" = "71";
+				"CURRENT_PROJECT_VERSION" = "72";
 				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
 				"INFOPLIST_KEY_CFBundleDisplayName" = "La Grilla";
 				"INFOPLIST_KEY_LSApplicationCategoryType" = "public.app-category.music";
@@ -4135,6 +4175,8 @@
 				"AC5E9957B1A1F05541F2F982",
 				"D9E1386C500D2181046667D2",
 				"25532A2FE69DBDB03A4AF927",
+				"7F3BE2FACFBF0CD955FBBD38",
+				"D4D9F3A1F3A854D44160EBF6",
 				"F65E60592071A11888D9AABE",
 				"70F70D39DDD1C9B2E8CAF9BE",
 				"AA8F34992D9DBD881A9DAB3D",
@@ -4207,6 +4249,7 @@
 				"9F6487BA3D106EE8354E58A8",
 				"99F99E4CE0ACB9E9A969FC30",
 				"6FA741233D43AB24965E8EDA",
+				"00BDFEB5FA34591EAE00DAE3",
 				"EA2DCBAE3DFAE771D2E6C742",
 				"36C43DC8876B244582747790",
 				"CC6666E75A294F7DCF883EB1",
@@ -4641,6 +4684,10 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "A245C9406F6F6C4ABB478334";
 		};
+		"DB02E06AD7E9750768F6570B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "72DE40BE9490334478B026D2";
+		};
 		"01F051F5C5B737487D3476F4" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "FBA7C91466F791AA69EC0500";
@@ -4894,6 +4941,7 @@
 				"DE31EBD884A8C1CABCC57279",
 				"E4BB208F251426777CD18992",
 				"47FD8C2B1A4006086AE04FB2",
+				"DB02E06AD7E9750768F6570B",
 				"01F051F5C5B737487D3476F4",
 				"CFBCB4CE9422545C53E155D9",
 				"901C5302D31816C536B4C41D",

@@ -13,6 +13,35 @@ import Synchronization
 // Pure DSP on Float buffers: the app runs `process` on the audio thread, the tests run it here. The main thread talks
 // to it through a small command queue and plain knob storage; nothing allocates while it plays.
 
+/// 72: what a head does to its sound on the way out.
+public enum TapeCharacter: String, Codable, CaseIterable, Sendable, Identifiable {
+    /// As recorded.
+    case clean
+    /// Tape saturation: thicker, rounder peaks.
+    case warm
+    /// Fewer bits and a lower sample rate: a broken sampler.
+    case crush
+    /// A cloud of short grains from random places inside the window.
+    case grains
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .clean: "Clean"
+        case .warm: "Warm"
+        case .crush: "Crushed"
+        case .grains: "Grains"
+        }
+    }
+    public var symbol: String {
+        switch self {
+        case .clean: "waveform"
+        case .warm: "flame"
+        case .crush: "square.grid.3x3"
+        case .grains: "aqi.medium"
+        }
+    }
+}
+
 public struct TapeHead: Codable, Equatable, Sendable {
     public var on = true
     /// Window inside the loop, as fractions of it.
@@ -28,11 +57,49 @@ public struct TapeHead: Codable, Equatable, Sendable {
     public var filter = 0.0
     /// How much of the head goes to the space (0…1).
     public var space = 0.3
+    /// 72: the head's character and how much of it (0…1).
+    public var character = TapeCharacter.clean
+    public var amount = 0.5
+    /// 72: how much of the head is written back onto the tape at the record head (0…0.9): a tape echo that repeats
+    /// and changes with every pass.
+    public var feed = 0.0
+    /// 72: the head starts this many sixteenth notes late (0…15), on the loop's beat grid.
+    public var nudge = 0
+    /// 72: every this many passes of the loop the head moves one more sixteenth later (0 = never, 1…16): phasing in
+    /// steps, the way "Clapping Music" moves.
+    public var walk = 0
 
     public init(on: Bool = true, start: Double = 0, length: Double = 1, semitones: Int = 0, cents: Double = 0,
-                reverse: Bool = false, pan: Double = 0, level: Double = 0.8, filter: Double = 0, space: Double = 0.3) {
+                reverse: Bool = false, pan: Double = 0, level: Double = 0.8, filter: Double = 0, space: Double = 0.3,
+                character: TapeCharacter = .clean, amount: Double = 0.5, feed: Double = 0, nudge: Int = 0, walk: Int = 0) {
         self.on = on; self.start = start; self.length = length; self.semitones = semitones; self.cents = cents
         self.reverse = reverse; self.pan = pan; self.level = level; self.filter = filter; self.space = space
+        self.character = character; self.amount = amount; self.feed = feed; self.nudge = nudge; self.walk = walk
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case on, start, length, semitones, cents, reverse, pan, level, filter, space, character, amount, feed, nudge, walk
+    }
+    /// Heads saved by build 71 miss the 72 knobs: they keep their defaults.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = TapeHead()
+        on = try c.decodeIfPresent(Bool.self, forKey: .on) ?? d.on
+        start = try c.decodeIfPresent(Double.self, forKey: .start) ?? d.start
+        length = try c.decodeIfPresent(Double.self, forKey: .length) ?? d.length
+        semitones = try c.decodeIfPresent(Int.self, forKey: .semitones) ?? d.semitones
+        cents = try c.decodeIfPresent(Double.self, forKey: .cents) ?? d.cents
+        reverse = try c.decodeIfPresent(Bool.self, forKey: .reverse) ?? d.reverse
+        pan = try c.decodeIfPresent(Double.self, forKey: .pan) ?? d.pan
+        level = try c.decodeIfPresent(Double.self, forKey: .level) ?? d.level
+        filter = try c.decodeIfPresent(Double.self, forKey: .filter) ?? d.filter
+        space = try c.decodeIfPresent(Double.self, forKey: .space) ?? d.space
+        character = (try? c.decodeIfPresent(TapeCharacter.self, forKey: .character)) ?? d.character
+        amount = try c.decodeIfPresent(Double.self, forKey: .amount) ?? d.amount
+        feed = try c.decodeIfPresent(Double.self, forKey: .feed) ?? d.feed
+        nudge = try c.decodeIfPresent(Int.self, forKey: .nudge) ?? d.nudge
+        walk = try c.decodeIfPresent(Int.self, forKey: .walk) ?? d.walk
+        self = clamped()
     }
 
     /// Playback rate: 2^(semitones/12 + cents/1200).
@@ -48,6 +115,10 @@ public struct TapeHead: Codable, Equatable, Sendable {
         head.level = min(1, max(0, level.isFinite ? level : 0))
         head.filter = min(1, max(-1, filter.isFinite ? filter : 0))
         head.space = min(1, max(0, space.isFinite ? space : 0))
+        head.amount = min(1, max(0, amount.isFinite ? amount : 0.5))
+        head.feed = min(0.9, max(0, feed.isFinite ? feed : 0))
+        head.nudge = min(15, max(0, nudge))
+        head.walk = min(16, max(0, walk))
         return head
     }
 
@@ -94,19 +165,41 @@ public struct TapeSettings: Codable, Equatable, Sendable {
     public var threshold = 0.04
     /// Arm instead of recording at once: the first note starts the tape (both hands stay on the instrument).
     public var autoStart = true
+    /// 72: loop length in beats (1…32); overrides `bars` when above 0, so two tapes can run 3 against 4 or 5 against 7.
+    public var beats = 0
+    /// 72: while the loop plays, every pass keeps this much less of the old sound (0 = forever, 1 = gone in a few
+    /// passes): the loop slowly forgets, as Fripp and Eno's tape delays did.
+    public var decay = 0.0
+    /// 72: octaves rising inside the space (0…1): the space itself shimmers.
+    public var shimmer = 0.0
+    /// 72: sound on sound stops by itself after one pass.
+    public var onePass = false
+    /// 72: where a free loop is allowed to end: anywhere, on a beat, or on a bar of the song's tempo.
+    public var closeOn = TapeClose.free
+    /// 72: bars of clicks before recording starts (0…2).
+    public var countIn = 0
+    /// 72: how loud the click is while recording (0 = off).
+    public var click = 0.0
+    /// 72: the first pass waits for the next bar of the song (or of the first tape).
+    public var sync = false
 
     public static let headCount = 4
 
     public init(heads: [TapeHead] = Array(repeating: TapeHead(), count: TapeSettings.headCount), inertia: Double = 0.6,
                 feedback: Double = 0.75, monitor: Double = 0, bars: Int = 2, drift: Double = 0, wow: Double = 0,
-                age: Double = 0, space: Double = 0.35, varispeed: Double = 0, threshold: Double = 0.04, autoStart: Bool = true) {
+                age: Double = 0, space: Double = 0.35, varispeed: Double = 0, threshold: Double = 0.04, autoStart: Bool = true,
+                beats: Int = 0, decay: Double = 0, shimmer: Double = 0, onePass: Bool = false, closeOn: TapeClose = .free,
+                countIn: Int = 0, click: Double = 0, sync: Bool = false) {
         self.heads = heads; self.inertia = inertia; self.feedback = feedback; self.monitor = monitor; self.bars = bars
         self.drift = drift; self.wow = wow; self.age = age; self.space = space; self.varispeed = varispeed
         self.threshold = threshold; self.autoStart = autoStart
+        self.beats = beats; self.decay = decay; self.shimmer = shimmer; self.onePass = onePass; self.closeOn = closeOn
+        self.countIn = countIn; self.click = click; self.sync = sync
     }
 
     private enum CodingKeys: String, CodingKey {
         case heads, inertia, feedback, monitor, bars, drift, wow, age, space, varispeed, threshold, autoStart
+        case beats, decay, shimmer, onePass, closeOn, countIn, click, sync
     }
     /// Older saved presets miss newer knobs: they keep their defaults.
     public init(from decoder: Decoder) throws {
@@ -124,6 +217,14 @@ public struct TapeSettings: Codable, Equatable, Sendable {
         varispeed = try c.decodeIfPresent(Double.self, forKey: .varispeed) ?? d.varispeed
         threshold = try c.decodeIfPresent(Double.self, forKey: .threshold) ?? d.threshold
         autoStart = try c.decodeIfPresent(Bool.self, forKey: .autoStart) ?? d.autoStart
+        beats = try c.decodeIfPresent(Int.self, forKey: .beats) ?? d.beats
+        decay = try c.decodeIfPresent(Double.self, forKey: .decay) ?? d.decay
+        shimmer = try c.decodeIfPresent(Double.self, forKey: .shimmer) ?? d.shimmer
+        onePass = try c.decodeIfPresent(Bool.self, forKey: .onePass) ?? d.onePass
+        closeOn = (try? c.decodeIfPresent(TapeClose.self, forKey: .closeOn)) ?? d.closeOn
+        countIn = try c.decodeIfPresent(Int.self, forKey: .countIn) ?? d.countIn
+        click = try c.decodeIfPresent(Double.self, forKey: .click) ?? d.click
+        sync = try c.decodeIfPresent(Bool.self, forKey: .sync) ?? d.sync
         self = clamped()
     }
 
@@ -143,13 +244,29 @@ public struct TapeSettings: Codable, Equatable, Sendable {
         settings.space = unit(space)
         settings.varispeed = min(12, max(-12, varispeed.isFinite ? varispeed : 0))
         settings.threshold = min(0.5, max(0.005, threshold.isFinite ? threshold : 0.04))
+        settings.beats = min(32, max(0, beats))
+        settings.decay = unit(decay)
+        settings.shimmer = unit(shimmer)
+        settings.countIn = min(2, max(0, countIn))
+        settings.click = unit(click)
         return settings
     }
 
-    /// Frames of a loop of `bars` 4/4 bars at `bpm` (nil for a free loop).
+    /// 72: beats in one pass of the loop (`beats`, else 4 per bar), nil for a free loop.
+    public var loopBeats: Int? { beats > 0 ? beats : bars > 0 ? bars * 4 : nil }
+
+    /// Frames of a loop of `bars` 4/4 bars (or `beats` beats) at `bpm` (nil for a free loop).
     public func loopFrames(bpm: Double, rate: Double) -> Int? {
-        guard bars > 0, bpm.isFinite, bpm > 0 else { return nil }
-        return Int((Double(bars) * 4 * 60 / bpm * rate).rounded())
+        guard let beats = loopBeats, bpm.isFinite, bpm > 0 else { return nil }
+        return Int((Double(beats) * 60 / bpm * rate).rounded())
+    }
+
+    /// 72: the same tape with only head `index` sounding (a stem of that head). The space stays, so the stem sounds
+    /// as it did in the mix.
+    public func solo(head index: Int) -> TapeSettings {
+        var result = clamped()
+        for i in result.heads.indices where i != index { result.heads[i].on = false; result.heads[i].level = 0 }
+        return result
     }
 
     /// The way from scene A (t = 0) to scene B (t = 1): knobs glide, pitch moves through the steps between, switches
@@ -166,13 +283,15 @@ public struct TapeSettings: Codable, Equatable, Sendable {
             let pitch = mix(Double(x.semitones) + x.cents / 100, Double(y.semitones) + y.cents / 100)
             head.semitones = Int(pitch.rounded()); head.cents = (pitch - pitch.rounded()) * 100
             head.pan = mix(x.pan, y.pan); head.filter = mix(x.filter, y.filter); head.space = mix(x.space, y.space)
+            head.amount = mix(x.amount, y.amount); head.feed = mix(x.feed, y.feed)
             return head.clamped()
         }
         result.inertia = mix(a.inertia, b.inertia); result.feedback = mix(a.feedback, b.feedback)
         result.monitor = mix(a.monitor, b.monitor); result.drift = mix(a.drift, b.drift); result.wow = mix(a.wow, b.wow)
         result.age = mix(a.age, b.age); result.space = mix(a.space, b.space); result.varispeed = mix(a.varispeed, b.varispeed)
         result.threshold = mix(a.threshold, b.threshold)
-        result.bars = a.bars
+        result.decay = mix(a.decay, b.decay); result.shimmer = mix(a.shimmer, b.shimmer); result.click = mix(a.click, b.click)
+        result.bars = a.bars; result.beats = a.beats
         return result.clamped()
     }
 
@@ -225,9 +344,89 @@ public struct TapeRandom: RandomNumberGenerator, Sendable {
     public mutating func unit() -> Double { Double(next() >> 11) / Double(1 << 53) }
 }
 
+/// 72: where a free loop may end when recording stops.
+public enum TapeClose: String, Codable, CaseIterable, Sendable, Identifiable {
+    case free, beat, bar
+    public var id: String { rawValue }
+    public var title: String {
+        switch self {
+        case .free: "Anywhere"
+        case .beat: "On a beat"
+        case .bar: "On a bar"
+        }
+    }
+    /// `frames` rounded to the nearest beat or bar (never below one of them); free leaves it as it is.
+    public func round(_ frames: Int, beatFrames: Double) -> Int {
+        guard self != .free, beatFrames.isFinite, beatFrames >= 1 else { return frames }
+        let unit = self == .bar ? beatFrames * 4 : beatFrames
+        let count = max(1, (Double(frames) / unit).rounded())
+        return Int((count * unit).rounded())
+    }
+}
+
+/// 72 · Up to three tapes at once, each with its own length (3 against 4, 5 against 7) and its own four heads.
+/// The selected tape is the one the big button, the scenes and the knobs work on.
+public struct TapeDeck: Codable, Equatable, Sendable {
+    public static let maximumTapes = 3
+    public var tapes: [TapeSettings]
+    public var levels: [Double]
+    public var muted: [Bool]
+    public var selected = 0
+
+    public init(tapes: [TapeSettings] = [TapeSettings()], levels: [Double]? = nil, muted: [Bool]? = nil, selected: Int = 0) {
+        self.tapes = tapes; self.levels = levels ?? tapes.map { _ in 1 }; self.muted = muted ?? tapes.map { _ in false }
+        self.selected = selected
+    }
+
+    public func clamped() -> TapeDeck {
+        var deck = self
+        deck.tapes = Array(tapes.prefix(Self.maximumTapes)).map { $0.clamped() }
+        if deck.tapes.isEmpty { deck.tapes = [TapeSettings()] }
+        deck.levels = deck.tapes.indices.map { i in i < levels.count && levels[i].isFinite ? min(1.5, max(0, levels[i])) : 1 }
+        deck.muted = deck.tapes.indices.map { i in i < muted.count ? muted[i] : false }
+        deck.selected = min(deck.tapes.count - 1, max(0, selected))
+        return deck
+    }
+
+    public var current: TapeSettings {
+        get { tapes[min(tapes.count - 1, max(0, selected))] }
+        set { tapes[min(tapes.count - 1, max(0, selected))] = newValue.clamped() }
+    }
+
+    /// A new tape that plays against the others: an uneven length (3, 5 or 7 beats … ) so the patterns cross.
+    public mutating func addTape() {
+        guard tapes.count < Self.maximumTapes else { return }
+        var tape = TapePreset.unison.settings
+        tape.beats = tapes.count == 1 ? 3 : 5
+        tape.bars = 0
+        tape.sync = true
+        tapes.append(tape); levels.append(0.9); muted.append(false)
+        selected = tapes.count - 1
+    }
+
+    public mutating func removeTape(_ index: Int) {
+        guard tapes.count > 1, tapes.indices.contains(index) else { return }
+        tapes.remove(at: index); levels.remove(at: index); muted.remove(at: index)
+        selected = min(selected, tapes.count - 1)
+    }
+
+    /// How the lengths line up: the least common multiple of the tapes' beats (nil if a tape is free).
+    public var cycleBeats: Int? {
+        var result = 1
+        for tape in tapes {
+            guard let beats = tape.loopBeats else { return nil }
+            func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+            result = result / gcd(result, beats) * beats
+        }
+        return result
+    }
+}
+
 /// Ready-made starting points; every one can be changed knob by knob.
 public enum TapePreset: String, CaseIterable, Codable, Sendable, Identifiable {
     case unison, phasing, eno, octaves, reverseCloud, generative, shimmer, brokenTape
+    /// 72
+    case fripp, disintegration, clapping, grainCloud, tapeEcho
     public var id: String { rawValue }
     public var title: String {
         switch self {
@@ -239,6 +438,11 @@ public enum TapePreset: String, CaseIterable, Codable, Sendable, Identifiable {
         case .generative: "Generative"
         case .shimmer: "Shimmer"
         case .brokenTape: "Old cassette"
+        case .fripp: "Two reels"
+        case .disintegration: "Disintegration"
+        case .clapping: "Step phasing"
+        case .grainCloud: "Grain cloud"
+        case .tapeEcho: "Tape echo"
         }
     }
     public var symbol: String {
@@ -251,6 +455,11 @@ public enum TapePreset: String, CaseIterable, Codable, Sendable, Identifiable {
         case .generative: "leaf"
         case .shimmer: "sparkles"
         case .brokenTape: "recordingtape"
+        case .fripp: "infinity"
+        case .disintegration: "aqi.low"
+        case .clapping: "hands.clap"
+        case .grainCloud: "aqi.medium"
+        case .tapeEcho: "dot.radiowaves.right"
         }
     }
     public var detail: String {
@@ -263,6 +472,11 @@ public enum TapePreset: String, CaseIterable, Codable, Sendable, Identifiable {
         case .generative: "Four heads that wander in pitch and pan by themselves."
         case .shimmer: "Octaves and fifths above, deep in the space: a halo over the phrase."
         case .brokenTape: "A worn cassette: wobble, hiss, warmth, an octave below underneath."
+        case .fripp: "Play on and on: every pass layers onto the last and slowly fades, like two tape machines side by side."
+        case .disintegration: "The loop wears away a little on every pass: warmer, quieter, crumbling."
+        case .clapping: "The same phrase twice; the second one moves a sixteenth later every few passes until they meet again."
+        case .grainCloud: "Heads break the phrase into small grains from random places: a cloud instead of a line."
+        case .tapeEcho: "Heads behind the record head feed back onto the tape: echoes that repeat and darken."
         }
     }
     public var settings: TapeSettings {
@@ -301,6 +515,31 @@ public enum TapePreset: String, CaseIterable, Codable, Sendable, Identifiable {
                                         TapeHead(start: 0.3, length: 0.4, cents: -15, reverse: true, pan: 0.6, level: 0.4, filter: -0.3),
                                         TapeHead(on: false)],
                                 inertia: 3, feedback: 0.8, drift: 0.3, wow: 0.7, age: 0.75, space: 0.3)
+        case .fripp:
+            return TapeSettings(heads: [TapeHead(pan: -0.5, level: 0.75, space: 0.35), TapeHead(start: 0, length: 1, cents: -3, pan: 0.5, level: 0.6, filter: -0.15, space: 0.45),
+                                        TapeHead(on: false), TapeHead(on: false)],
+                                inertia: 1, feedback: 0.92, bars: 0, space: 0.4, autoStart: false, beats: 0, decay: 0.12, onePass: false)
+        case .disintegration:
+            return TapeSettings(heads: [TapeHead(level: 0.8, filter: -0.2, space: 0.35, character: .warm, amount: 0.4),
+                                        TapeHead(semitones: -12, pan: -0.4, level: 0.35, filter: -0.5, space: 0.5),
+                                        TapeHead(start: 0.4, length: 0.3, pan: 0.6, level: 0.3, filter: -0.3, space: 0.7, character: .crush, amount: 0.35),
+                                        TapeHead(on: false)],
+                                inertia: 2, feedback: 0.85, bars: 4, wow: 0.35, age: 0.6, space: 0.5, decay: 0.18)
+        case .clapping:
+            return TapeSettings(heads: [TapeHead(pan: -0.6, level: 0.8, space: 0.15), TapeHead(pan: 0.6, level: 0.8, space: 0.15, walk: 4),
+                                        TapeHead(on: false), TapeHead(on: false)], inertia: 0, space: 0.2)
+        case .grainCloud:
+            return TapeSettings(heads: [TapeHead(level: 0.55, space: 0.3),
+                                        TapeHead(start: 0.1, length: 0.6, pan: -0.8, level: 0.45, space: 0.7, character: .grains, amount: 0.6),
+                                        TapeHead(start: 0.3, length: 0.5, semitones: 12, pan: 0.8, level: 0.3, filter: 0.2, space: 0.8, character: .grains, amount: 0.8),
+                                        TapeHead(start: 0, length: 0.8, semitones: -12, level: 0.35, filter: -0.4, space: 0.6, character: .grains, amount: 0.3)],
+                                inertia: 2, feedback: 0.85, drift: 0.4, space: 0.6, shimmer: 0.2)
+        case .tapeEcho:
+            return TapeSettings(heads: [TapeHead(level: 0.8, space: 0.2),
+                                        TapeHead(start: 0, length: 1, pan: -0.5, level: 0.45, filter: -0.2, space: 0.3, feed: 0.45, nudge: 3),
+                                        TapeHead(start: 0, length: 1, pan: 0.5, level: 0.35, filter: -0.35, space: 0.4, character: .warm, amount: 0.5, feed: 0.3, nudge: 6),
+                                        TapeHead(on: false)],
+                                inertia: 0.8, feedback: 0.8, wow: 0.25, age: 0.3, space: 0.3)
         }
     }
 }
@@ -335,22 +574,122 @@ public enum TapeDemo {
     }
 }
 
-/// The running tape. One instance per screen; `process` runs on the audio thread, everything else on the main
-/// thread. The tape and its spare buffers are allocated once; commands go through a lock-free queue.
+/// 72 · The song's beat grid while the tape screen is open: a bar counter every tape can wait for (sync, count-in), the
+/// click, and where in the song a capture started. One per engine; the audio thread moves it once per buffer, after
+/// every tape has played that buffer. With no song playing under the tapes, the first tape to start recording sets
+/// bar 1 at its first note.
+public final class TapeClock: @unchecked Sendable {
+    public let rate: Double
+    private let beatBits = Atomic<UInt64>(0.5.bitPattern)
+    private let beatsPerBarValue = Atomic<Int>(4)
+    private let positionValue = Atomic<Int>(0)
+    private let lockedValue = Atomic<Bool>(false)
+    private let clickBits = Atomic<UInt32>(Float(0).bitPattern)
+    // Audio thread.
+    private var position = 0
+    private var clickPhase = -1
+    private var clickAccent = false
+
+    public init(rate: Double = 48_000, bpm: Double = 120) {
+        self.rate = rate
+        setTempo(bpm)
+    }
+
+    // MARK: Main thread
+
+    public func setTempo(_ bpm: Double, beatsPerBar: Int = 4) {
+        let safe = bpm.isFinite && bpm >= 20 ? min(400, bpm) : 120
+        beatBits.store((60 / safe * rate).bitPattern, ordering: .relaxed)
+        beatsPerBarValue.store(min(12, max(1, beatsPerBar)), ordering: .relaxed)
+    }
+    public var beatFrames: Double { Double(bitPattern: beatBits.load(ordering: .relaxed)) }
+    public var barFrames: Double { beatFrames * Double(beatsPerBarValue.load(ordering: .relaxed)) }
+    public var bpm: Double { 60 * rate / beatFrames }
+    /// How loud the click is (0…1).
+    public func setClick(_ level: Double) { clickBits.store(Float(min(1, max(0, level.isFinite ? level : 0))).bitPattern, ordering: .relaxed) }
+    /// Frames since bar 1 (as of the last buffer).
+    public var framesFromStart: Int { positionValue.load(ordering: .relaxed) }
+    /// Bars since bar 1, as a fraction (0 = the first downbeat).
+    public var bars: Double { Double(framesFromStart) / barFrames }
+    /// True while something keeps the grid (the song under the tapes, or a tape that plays).
+    public var isLocked: Bool { lockedValue.load(ordering: .relaxed) }
+
+    // MARK: Audio thread
+
+    /// The grid is kept by the song or by a playing tape (set by the engine once per buffer).
+    public func setLocked(_ locked: Bool) { lockedValue.store(locked, ordering: .relaxed) }
+    public var locked: Bool { lockedValue.load(ordering: .relaxed) }
+    /// Bar 1 starts `frame` frames into the buffer now playing.
+    public func align(at frame: Int) { position = -frame; positionValue.store(position, ordering: .relaxed) }
+    /// Puts the grid at a place in the song (the backing song starts there).
+    public func seek(frames: Int) { position = frames; positionValue.store(position, ordering: .relaxed) }
+    /// Frames from `frame` in this buffer to the next downbeat of every `beats` beats (0 when it is right there).
+    public func framesToNext(beats: Int, from frame: Int = 0) -> Int {
+        let unit = beatFrames * Double(max(1, beats))
+        let now = Double(position + frame)
+        var next = (now / unit).rounded(.up) * unit
+        if next - now < 0.5 { next = now }
+        return max(0, Int((next - now).rounded()))
+    }
+    public var beatsPerBar: Int { beatsPerBarValue.load(ordering: .relaxed) }
+
+    /// Adds the click (when `active`) and moves the grid on by `frames`.
+    public func advance(left: UnsafeMutablePointer<Float>?, right: UnsafeMutablePointer<Float>?, frames: Int, active: Bool) {
+        let level = Float(bitPattern: clickBits.load(ordering: .relaxed))
+        if active, level > 0, let left, let right {
+            let beat = beatFrames, perBar = beatsPerBar
+            let length = Int(rate * 0.025)
+            for frame in 0..<frames {
+                let at = Double(position + frame)
+                if at >= 0 {
+                    let inBeat = at.truncatingRemainder(dividingBy: beat)
+                    if inBeat < 1 {
+                        clickPhase = 0
+                        clickAccent = Int(at / beat) % perBar == 0
+                    }
+                }
+                if clickPhase >= 0 {
+                    let t = Double(clickPhase) / rate
+                    let pitch = clickAccent ? 1_760.0 : 1_320.0
+                    let value = Float(sin(2 * .pi * pitch * t) * exp(-t * 180)) * level * (clickAccent ? 0.5 : 0.32)
+                    left[frame] += value; right[frame] += value
+                    clickPhase += 1
+                    if clickPhase >= length { clickPhase = -1 }
+                }
+            }
+        } else {
+            clickPhase = -1
+        }
+        position += frames
+        positionValue.store(position, ordering: .relaxed)
+    }
+}
+
+/// The running tape. One instance per tape on screen; `process` runs on the audio thread, everything else on the main
+/// thread. The tape and its spare buffers (stereo) are allocated once; commands go through a lock-free queue.
 public final class TapeLooper: @unchecked Sendable {
-    public enum Mode: Int, Sendable { case empty, armed, recording, playing, overdubbing, stopped }
-    enum Command: Int { case record = 1, arm, play, stop, clear, overdub, undo, load, restart }
+    /// 72 adds `counting`: waiting for the bar (sync) or clicking the count-in before the first pass.
+    public enum Mode: Int, Sendable { case empty, armed, recording, playing, overdubbing, stopped, counting }
+    enum Command: Int { case record = 1, arm, play, stop, clear, overdub, undo, load, restart, echo }
 
     public let rate: Double
     public let capacity: Int
     public static let headCount = TapeSettings.headCount
+    /// The song's grid, when there is one (the app's engine); offline renders have none.
+    public let clock: TapeClock?
+    /// The first tape sets bar 1 when nothing else keeps the grid.
+    public let leadsClock: Bool
     private var tape: UnsafeMutablePointer<Float>
+    private var tapeR: UnsafeMutablePointer<Float>
     private var spare: UnsafeMutablePointer<Float>
+    private var spareR: UnsafeMutablePointer<Float>
     private let undo: UnsafeMutablePointer<Float>
+    private let undoR: UnsafeMutablePointer<Float>
     private let knobs: UnsafeMutablePointer<Knobs>
     private let heads: UnsafeMutablePointer<HeadState>
     private let global: UnsafeMutablePointer<Globals>
     private let preroll: UnsafeMutablePointer<Float>
+    private let prerollR: UnsafeMutablePointer<Float>
     private let prerollFrames: Int
     private var prerollIndex = 0
     // Commands: a single-producer, single-consumer ring.
@@ -360,6 +699,7 @@ public final class TapeLooper: @unchecked Sendable {
     private static let commandSlots = 32
     private let loadFrames = Atomic<Int>(0)
     private let fixedFrames = Atomic<Int>(0)
+    private let latencyFrames = Atomic<Int>(0)
 
     // Readouts for the screen (written by the audio thread).
     private let modeValue = Atomic<Int>(Mode.empty.rawValue)
@@ -368,6 +708,8 @@ public final class TapeLooper: @unchecked Sendable {
     private let canUndoValue = Atomic<Bool>(false)
     private let inputPeakBits = Atomic<UInt32>(0)
     private let outputPeakBits = Atomic<UInt32>(0)
+    private let pendingValue = Atomic<Int>(0)
+    private let passValue = Atomic<Int>(0)
     private let positions: UnsafeMutablePointer<Double>
 
     // Capture of what comes out (the performance), allocated on demand.
@@ -382,6 +724,10 @@ public final class TapeLooper: @unchecked Sendable {
     private var loopFrames = 0
     private var writeFrame = 0
     private var undoStart = 0, undoCount = 0, undoValid = false
+    private var overdubFrames = 0
+    private var pendingFrames = 0
+    private var passes = 0
+    private var countedIn = false
     private var counter = 0
     private var random = TapeRandom(seed: 0x7A9E)
     private var globalSpeed = 1.0
@@ -393,38 +739,48 @@ public final class TapeLooper: @unchecked Sendable {
         var on = false
         var start = 0.0, length = 1.0, speed = 1.0, reverse = false
         var pan = 0.0, level = 0.0, filter = 0.0, space = 0.0
+        var character = TapeCharacter.clean, amount = 0.5, feed = 0.0, nudge = 0, walk = 0
     }
     struct HeadState {
         var speed = 1.0, offset = 0.0, gain = 0.0
         var low: Float = 0, highPrev: Float = 0, highOut: Float = 0
+        var lowR: Float = 0, highPrevR: Float = 0, highOutR: Float = 0
         var driftCents = 0.0, driftPan = 0.0, driftVelocity = 0.0
+        var holdL: Float = 0, holdR: Float = 0, holdCount = 0
+        var grainA = 0.0, grainB = 0.0, grainPhase = 0.0
+        var steps = 0
     }
     struct Globals {
         var inertia = 0.6, feedback = 0.75, monitor = 0.0, drift = 0.0, wow = 0.0, age = 0.0, space = 0.35
         var varispeed = 0.0, threshold = 0.04, brake = false, input = 1.0
+        var decay = 0.0, shimmer = 0.0, onePass = false, closeOn = TapeClose.free, countIn = 0, sync = false, beats = 0
     }
 
-    public init(rate: Double = 48_000, maximumSeconds: Double = 45) {
+    public init(rate: Double = 48_000, maximumSeconds: Double = 45, clock: TapeClock? = nil, leadsClock: Bool = false) {
         self.rate = rate
+        self.clock = clock
+        self.leadsClock = leadsClock
         capacity = max(Int(rate * 0.2), Int(rate * maximumSeconds))
         func buffer(_ count: Int) -> UnsafeMutablePointer<Float> {
             let pointer = UnsafeMutablePointer<Float>.allocate(capacity: count); pointer.initialize(repeating: 0, count: count); return pointer
         }
-        tape = buffer(capacity); spare = buffer(capacity); undo = buffer(capacity)
+        tape = buffer(capacity); tapeR = buffer(capacity); spare = buffer(capacity); spareR = buffer(capacity)
+        undo = buffer(capacity); undoR = buffer(capacity)
         knobs = .allocate(capacity: Self.headCount); knobs.initialize(repeating: Knobs(), count: Self.headCount)
         heads = .allocate(capacity: Self.headCount); heads.initialize(repeating: HeadState(), count: Self.headCount)
         positions = .allocate(capacity: Self.headCount); positions.initialize(repeating: 0, count: Self.headCount)
         global = .allocate(capacity: 1); global.initialize(to: Globals())
         prerollFrames = max(16, Int(rate * 0.012))
-        preroll = buffer(prerollFrames)
+        preroll = buffer(prerollFrames); prerollR = buffer(prerollFrames)
         commands = .allocate(capacity: Self.commandSlots); commands.initialize(repeating: 0, count: Self.commandSlots)
         reverb = TapeSpace(rate: rate)
         apply(TapePreset.unison.settings)
     }
 
     deinit {
-        tape.deallocate(); spare.deallocate(); undo.deallocate(); knobs.deallocate(); heads.deallocate()
-        positions.deallocate(); global.deallocate(); preroll.deallocate(); commands.deallocate()
+        tape.deallocate(); tapeR.deallocate(); spare.deallocate(); spareR.deallocate(); undo.deallocate(); undoR.deallocate()
+        knobs.deallocate(); heads.deallocate()
+        positions.deallocate(); global.deallocate(); preroll.deallocate(); prerollR.deallocate(); commands.deallocate()
         captureLeft?.deallocate(); captureRight?.deallocate()
     }
 
@@ -436,11 +792,15 @@ public final class TapeLooper: @unchecked Sendable {
         let brake = global.pointee.brake, input = global.pointee.input
         global.pointee = Globals(inertia: settings.inertia, feedback: settings.feedback, monitor: settings.monitor, drift: settings.drift,
                                  wow: settings.wow, age: settings.age, space: settings.space, varispeed: settings.varispeed,
-                                 threshold: settings.threshold, brake: brake, input: input)
+                                 threshold: settings.threshold, brake: brake, input: input,
+                                 decay: settings.decay, shimmer: settings.shimmer, onePass: settings.onePass, closeOn: settings.closeOn,
+                                 countIn: settings.countIn, sync: settings.sync, beats: settings.loopBeats ?? 0)
         for index in 0..<Self.headCount {
             let head = settings.heads[index]
             knobs[index] = Knobs(on: head.on, start: head.start, length: head.length, speed: head.speed, reverse: head.reverse,
-                                 pan: head.pan, level: head.on ? head.level : 0, filter: head.filter, space: head.space)
+                                 pan: head.pan, level: head.on ? head.level : 0, filter: head.filter, space: head.space,
+                                 character: head.character, amount: head.amount, feed: head.on ? head.feed : 0,
+                                 nudge: head.nudge, walk: head.walk)
         }
     }
 
@@ -449,11 +809,16 @@ public final class TapeLooper: @unchecked Sendable {
     public var braking: Bool { global.pointee.brake }
     /// Input gain (0…4).
     public func setInputGain(_ gain: Double) { global.pointee.input = min(4, max(0, gain.isFinite ? gain : 1)) }
+    /// 72: the round trip from the speaker to the microphone: sound on sound is written this much earlier, so a new
+    /// layer lands on the beat it was played to.
+    public func setLatency(frames: Int) { latencyFrames.store(min(Int(rate * 0.5), max(0, frames)), ordering: .relaxed) }
+    public var latency: Int { latencyFrames.load(ordering: .relaxed) }
 
     /// A loop of fixed length (bars of the song) or nil for a free one.
     public func setLength(frames: Int?) { fixedFrames.store(frames.map { min(capacity, max(Int(rate * 0.1), $0)) } ?? 0, ordering: .relaxed) }
 
-    /// Record now: the first pass from silence, or sound on sound over a loop that exists.
+    /// Record now: the first pass from silence (after the count-in or at the next bar when asked), or sound on sound
+    /// over a loop that exists.
     public func record() { send(.record) }
     /// Wait for the first sound, then record the first pass.
     public func arm() { send(.arm) }
@@ -467,14 +832,23 @@ public final class TapeLooper: @unchecked Sendable {
     public func undoLayer() { send(.undo) }
     /// Every head back to the start of its window.
     public func restart() { send(.restart) }
+    /// 72 · Two reels: an empty loop of the set length (6 s when free) that records all the time, every pass layered
+    /// on the one before and fading with `feedback` and `decay`.
+    public func echo() { send(.echo) }
 
-    /// A phrase from elsewhere (a file, the demo) becomes the tape; it plays at once. Call it at most once per audio
-    /// buffer (the screen loads on a tap).
-    public func load(_ samples: [Float]) {
-        let count = min(capacity, samples.count)
+    /// A phrase from elsewhere (a file, the demo, a track) becomes the tape; it plays at once. Call it at most once per
+    /// audio buffer (the screen loads on a tap).
+    public func load(_ samples: [Float]) { load(left: samples, right: samples) }
+    public func load(left: [Float], right: [Float]) {
+        let count = min(capacity, left.count, right.isEmpty ? left.count : right.count)
         guard count > Int(rate * 0.05) else { return }
-        // The spare buffer becomes the audio thread's only with the swap the command below asks for.
-        samples.withUnsafeBufferPointer { source in spare.update(from: source.baseAddress!, count: count) }
+        // The spare buffers become the audio thread's only with the swap the command below asks for.
+        left.withUnsafeBufferPointer { source in spare.update(from: source.baseAddress!, count: count) }
+        if right.count >= count {
+            right.withUnsafeBufferPointer { source in spareR.update(from: source.baseAddress!, count: count) }
+        } else {
+            spareR.update(from: spare, count: count)
+        }
         loadFrames.store(count, ordering: .releasing)
         send(.load)
     }
@@ -490,6 +864,10 @@ public final class TapeLooper: @unchecked Sendable {
     public var currentLoopFrames: Int { loopValue.load(ordering: .relaxed) }
     public var loopSeconds: Double { Double(currentLoopFrames) / rate }
     public var canUndo: Bool { canUndoValue.load(ordering: .relaxed) }
+    /// 72: seconds until recording starts (count-in or the next bar); 0 when not counting.
+    public var secondsToStart: Double { Double(pendingValue.load(ordering: .relaxed)) / rate }
+    /// 72: passes of the loop since it started playing.
+    public var passCount: Int { passValue.load(ordering: .relaxed) }
     /// Where the record head is: a fraction of the loop (or of the planned length while the first pass records).
     public var recordFraction: Double {
         let write = Double(writeValue.load(ordering: .relaxed))
@@ -522,15 +900,22 @@ public final class TapeLooper: @unchecked Sendable {
             guard from < to else { return 0 }
             var peak: Float = 0
             var i = from
-            while i < to { peak = max(peak, abs(tape[i])); i += stride }
+            while i < to { peak = max(peak, max(abs(tape[i]), abs(tapeR[i]))); i += stride }
             return min(1, peak)
         }
     }
 
-    /// The loop as recorded (for printing it or keeping it as a new tape).
+    /// The loop as recorded, folded to mono (for printing it or keeping it as a new tape).
     public func loopSamples() -> [Float] {
         let count = currentLoopFrames
-        return count > 0 ? Array(UnsafeBufferPointer(start: tape, count: count)) : []
+        guard count > 0 else { return [] }
+        return (0..<count).map { (tape[$0] + tapeR[$0]) * 0.5 }
+    }
+    /// 72: the loop as recorded, both channels.
+    public func loopStereo() -> (left: [Float], right: [Float]) {
+        let count = currentLoopFrames
+        guard count > 0 else { return ([], []) }
+        return (Array(UnsafeBufferPointer(start: tape, count: count)), Array(UnsafeBufferPointer(start: tapeR, count: count)))
     }
 
     /// Starts writing what comes out (up to `seconds`); `endCapture` hands it over.
@@ -559,11 +944,14 @@ public final class TapeLooper: @unchecked Sendable {
         capturedFrames.store(0, ordering: .relaxed)
     }
 
-    /// The tape with these knobs, rendered offline for `frames` (a printed loop). Runs on any thread.
+    /// The tape with these knobs, rendered offline for `frames` (a printed loop or one head's stem). Runs on any thread.
     public static func render(_ samples: [Float], settings: TapeSettings, rate: Double, frames: Int) -> (left: [Float], right: [Float]) {
-        let looper = TapeLooper(rate: rate, maximumSeconds: max(0.3, Double(samples.count) / rate + 0.1))
+        render(left: samples, right: samples, settings: settings, rate: rate, frames: frames)
+    }
+    public static func render(left source: [Float], right sourceRight: [Float], settings: TapeSettings, rate: Double, frames: Int) -> (left: [Float], right: [Float]) {
+        let looper = TapeLooper(rate: rate, maximumSeconds: max(0.3, Double(source.count) / rate + 0.1))
         looper.apply(settings)
-        looper.load(samples)
+        looper.load(left: source, right: sourceRight)
         let total = max(0, frames)
         var left = [Float](repeating: 0, count: total), right = [Float](repeating: 0, count: total)
         let block = 512
@@ -582,6 +970,9 @@ public final class TapeLooper: @unchecked Sendable {
 
     // MARK: Audio thread
 
+    /// The mode as the audio thread sees it (for the engine's click and grid).
+    public var audioMode: Mode { mode }
+
     private func drainCommands() {
         var read = commandRead.load(ordering: .relaxed)
         let write = commandWrite.load(ordering: .acquiring)
@@ -596,66 +987,128 @@ public final class TapeLooper: @unchecked Sendable {
     private func perform(_ command: Command) {
         switch command {
         case .record, .overdub:
-            if loopFrames == 0 { startFirstPass(prerolled: false) } else { beginOverdub() }
+            if loopFrames == 0 {
+                if mode == .counting { mode = .empty; pendingFrames = 0 } else { beginFirstPass() }
+            } else { beginOverdub() }
         case .arm:
-            if loopFrames == 0 { mode = .armed; prerollIndex = 0; preroll.update(repeating: 0, count: prerollFrames) }
-            else { beginOverdub() }
+            if loopFrames == 0 {
+                mode = .armed; prerollIndex = 0
+                preroll.update(repeating: 0, count: prerollFrames); prerollR.update(repeating: 0, count: prerollFrames)
+            } else { beginOverdub() }
         case .play:
             switch mode {
             case .recording: closeFirstPass()
-            case .armed: mode = loopFrames > 0 ? .playing : .empty
+            case .armed, .counting: mode = loopFrames > 0 ? .playing : .empty; pendingFrames = 0
             case .overdubbing: mode = .playing
             case .stopped: resetHeads(); writeFrame = 0; mode = .playing
             case .empty, .playing: if loopFrames > 0 { mode = .playing }
             }
         case .stop:
             if mode == .recording { closeFirstPass() }
+            pendingFrames = 0
             mode = loopFrames > 0 ? .stopped : .empty
         case .clear:
-            mode = .empty; loopFrames = 0; writeFrame = 0; undoValid = false; undoCount = 0
-            tape.update(repeating: 0, count: capacity)
+            mode = .empty; loopFrames = 0; writeFrame = 0; undoValid = false; undoCount = 0; pendingFrames = 0; passes = 0; countedIn = false
+            tape.update(repeating: 0, count: capacity); tapeR.update(repeating: 0, count: capacity)
             resetHeads(); reverb.clear()
         case .undo:
             guard undoValid, loopFrames > 0 else { break }
-            for i in 0..<undoCount { let at = (undoStart + i) % loopFrames; tape[at] = undo[at] }
+            for i in 0..<undoCount {
+                let at = (undoStart + i) % loopFrames
+                tape[at] = undo[at]; tapeR[at] = undoR[at]
+            }
             undoValid = false; undoCount = 0
             if mode == .overdubbing { mode = .playing }
         case .load:
             let count = loadFrames.load(ordering: .acquiring)
             guard count > 0 else { break }
-            swap(&tape, &spare)
-            loopFrames = count; writeFrame = 0; undoValid = false; undoCount = 0
+            swap(&tape, &spare); swap(&tapeR, &spareR)
+            loopFrames = count; writeFrame = 0; undoValid = false; undoCount = 0; passes = 0
             resetHeads()
             mode = .playing
         case .restart:
             resetHeads(); writeFrame = 0
+        case .echo:
+            if loopFrames == 0 {
+                let fixed = fixedFrames.load(ordering: .relaxed)
+                loopFrames = min(capacity, fixed > 0 ? fixed : Int(rate * 6))
+                tape.update(repeating: 0, count: capacity); tapeR.update(repeating: 0, count: capacity)
+                writeFrame = 0; passes = 0
+                resetHeads()
+                if leadsClock, let clock, !clock.locked { clock.align(at: 0) }
+            }
+            undoValid = false; undoCount = 0
+            overdubFrames = Int.min / 2
+            mode = .overdubbing
         }
         publish()
     }
 
-    private func startFirstPass(prerolled: Bool) {
-        tape.update(repeating: 0, count: capacity)
+    /// The first pass: at once, or after the count-in / at the next bar of the song's grid.
+    private func beginFirstPass() {
+        let g = global.pointee
+        guard let clock, g.countIn > 0 || (g.sync && clock.locked) else { startFirstPass(prerolled: false); return }
+        var delay: Int
+        if g.countIn > 0 {
+            if clock.locked {
+                delay = clock.framesToNext(beats: clock.beatsPerBar) + Int((Double(g.countIn) * clock.barFrames).rounded())
+            } else {
+                // Nothing keeps the grid yet: bar 1 of the count-in starts now.
+                clock.align(at: 0)
+                countedIn = true
+                delay = Int((Double(g.countIn) * clock.barFrames).rounded())
+            }
+        } else {
+            delay = clock.framesToNext(beats: clock.beatsPerBar)
+        }
+        // The microphone hears the downbeat this much later.
+        delay += latencyFrames.load(ordering: .relaxed)
+        if delay <= 0 { startFirstPass(prerolled: false); countedIn = false; return }
+        pendingFrames = delay
+        mode = .counting
+    }
+
+    private func startFirstPass(prerolled: Bool, at frame: Int = 0) {
+        // The first tape sets bar 1 at its first note when nothing keeps the grid (and no count-in set it already).
+        if leadsClock, let clock, !clock.locked, !countedIn { clock.align(at: frame) }
+        countedIn = false
+        tape.update(repeating: 0, count: capacity); tapeR.update(repeating: 0, count: capacity)
         writeFrame = 0
         if prerolled {
             // The few milliseconds before the trigger, so the attack is not cut.
-            for i in 0..<prerollFrames { tape[i] = preroll[(prerollIndex + i) % prerollFrames] }
+            for i in 0..<prerollFrames {
+                tape[i] = preroll[(prerollIndex + i) % prerollFrames]; tapeR[i] = prerollR[(prerollIndex + i) % prerollFrames]
+            }
             writeFrame = prerollFrames
         }
-        undoValid = false; undoCount = 0
+        undoValid = false; undoCount = 0; passes = 0
         mode = .recording
     }
 
     private func beginOverdub() {
         guard loopFrames > 0 else { return }
-        if mode != .overdubbing { undoStart = writeFrame; undoCount = 0; undoValid = true }
-        if mode == .stopped { resetHeads(); writeFrame = 0; undoStart = 0 }
+        if mode == .stopped { resetHeads(); writeFrame = 0 }
+        if mode != .overdubbing {
+            let latency = latencyFrames.load(ordering: .relaxed) % loopFrames
+            undoStart = (writeFrame - latency + loopFrames) % loopFrames; undoCount = 0; undoValid = true
+        }
+        overdubFrames = 0
         mode = .overdubbing
     }
 
     private func closeFirstPass() {
         let fixed = fixedFrames.load(ordering: .relaxed)
-        loopFrames = fixed > 0 ? fixed : max(Int(rate * 0.1), min(writeFrame, capacity))
+        var length = fixed > 0 ? fixed : max(Int(rate * 0.1), min(writeFrame, capacity))
+        if fixed == 0, let clock, global.pointee.closeOn != .free {
+            length = min(capacity, global.pointee.closeOn.round(length, beatFrames: clock.beatFrames))
+            if length > writeFrame {
+                // The loop ends a little after the last note: the rest of the beat is silence.
+                for i in writeFrame..<length { tape[i] = 0; tapeR[i] = 0 }
+            }
+        }
+        loopFrames = length
         writeFrame = 0
+        passes = 0
         resetHeads()
         mode = .playing
     }
@@ -668,6 +1121,9 @@ public final class TapeLooper: @unchecked Sendable {
             heads[index].offset = k.reverse ? max(0, min(loop, k.length * loop) - 1) : 0
             heads[index].gain = 0
             heads[index].low = 0; heads[index].highPrev = 0; heads[index].highOut = 0
+            heads[index].lowR = 0; heads[index].highPrevR = 0; heads[index].highOutR = 0
+            heads[index].steps = 0
+            heads[index].grainA = 0; heads[index].grainB = 0; heads[index].grainPhase = 0
             positions[index] = k.start
         }
         globalSpeed = global.pointee.brake ? 0 : pow(2, global.pointee.varispeed / 12)
@@ -678,10 +1134,31 @@ public final class TapeLooper: @unchecked Sendable {
         loopValue.store(loopFrames, ordering: .relaxed)
         writeValue.store(writeFrame, ordering: .relaxed)
         canUndoValue.store(undoValid && undoCount > 0, ordering: .relaxed)
+        pendingValue.store(mode == .counting ? pendingFrames : 0, ordering: .relaxed)
+        passValue.store(passes, ordering: .relaxed)
+    }
+
+    @inline(__always) private func read(_ buffer: UnsafeMutablePointer<Float>, _ at: Double) -> Float {
+        let loop = loopFrames
+        var position = at.truncatingRemainder(dividingBy: Double(loop))
+        if position < 0 { position += Double(loop) }
+        let index0 = min(loop - 1, Int(position)), fraction = Float(position - Double(index0))
+        let index1 = index0 + 1 < loop ? index0 + 1 : 0
+        return buffer[index0] + (buffer[index1] - buffer[index0]) * fraction
+    }
+
+    @inline(__always) private static func soft(_ value: Float) -> Float {
+        abs(value) < 0.9 ? value : (value > 0 ? 0.9 + 0.1 * tanhf((value - 0.9) * 10) : -0.9 - 0.1 * tanhf((-value - 0.9) * 10))
     }
 
     /// Mono input in (nil = silence), stereo out. Writes the buffers (does not add to them).
     public func process(input: UnsafePointer<Float>?, left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>, frames: Int) {
+        process(input: input, inputRight: nil, left: left, right: right, frames: frames)
+    }
+
+    /// 72: stereo input (`inputRight` nil = the same as the left), stereo out.
+    public func process(input: UnsafePointer<Float>?, inputRight: UnsafePointer<Float>?, left: UnsafeMutablePointer<Float>,
+                        right: UnsafeMutablePointer<Float>, frames: Int) {
         drainCommands()
         let g = global.pointee
         let monitor = Float(g.monitor), feedback = Float(g.feedback), gain = Float(g.input)
@@ -694,35 +1171,54 @@ public final class TapeLooper: @unchecked Sendable {
         let wowRate = 2 * Double.pi * 0.55 / rate, flutterRate = 2 * Double.pi * 6.3 / rate
         let ageCoefficient = Float(1 - g.age * 0.78), drive = Float(1 + g.age * 2.2), hiss = Float(g.age * 0.0025)
         let spaceLevel = Float(g.space)
+        let keep = Float(1 - g.decay * 0.4)
         let fixed = fixedFrames.load(ordering: .relaxed)
+        let latency = latencyFrames.load(ordering: .relaxed)
         let capture = capturing.load(ordering: .acquiring)
         var captured = capture ? capturedFrames.load(ordering: .relaxed) : 0
         var inputPeak: Float = 0, outputPeak: Float = 0
+        reverb.shimmer = Float(g.shimmer)
+        // Sixteenths of the loop (for nudge and walk): its beats, else the song's beat, else a bar of the loop.
+        let loopBeats = g.beats
         for frame in 0..<frames {
-            let sample = (input?[frame] ?? 0) * gain
-            inputPeak = max(inputPeak, abs(sample))
-            var outL = sample * monitor, outR = sample * monitor
+            let sampleL = (input?[frame] ?? 0) * gain
+            let sampleR = (inputRight?[frame] ?? input?[frame] ?? 0) * gain
+            inputPeak = max(inputPeak, max(abs(sampleL), abs(sampleR)))
+            var outL = sampleL * monitor, outR = sampleR * monitor
+            var wrapped = false
             switch mode {
+            case .counting:
+                pendingFrames -= 1
+                if pendingFrames <= 0 { startFirstPass(prerolled: false, at: frame) }
             case .armed:
-                if abs(sample) >= threshold {
-                    startFirstPass(prerolled: true)
-                    tape[writeFrame] = sample; writeFrame += 1
+                if max(abs(sampleL), abs(sampleR)) >= threshold {
+                    startFirstPass(prerolled: true, at: frame)
+                    tape[writeFrame] = sampleL; tapeR[writeFrame] = sampleR; writeFrame += 1
                 } else {
-                    preroll[prerollIndex] = sample; prerollIndex = (prerollIndex + 1) % prerollFrames
+                    preroll[prerollIndex] = sampleL; prerollR[prerollIndex] = sampleR
+                    prerollIndex = (prerollIndex + 1) % prerollFrames
                 }
             case .recording:
-                if writeFrame < capacity { tape[writeFrame] = sample; writeFrame += 1 }
+                if writeFrame < capacity { tape[writeFrame] = sampleL; tapeR[writeFrame] = sampleR; writeFrame += 1 }
                 if (fixed > 0 && writeFrame >= fixed) || writeFrame >= capacity { closeFirstPass() }
             case .overdubbing:
-                if undoValid && undoCount < loopFrames { undo[writeFrame] = tape[writeFrame]; undoCount += 1 }
-                tape[writeFrame] = tape[writeFrame] * feedback + sample
-                writeFrame = (writeFrame + 1) % loopFrames
+                // What the microphone hears now was played `latency` frames ago: it goes there.
+                let at = (writeFrame - latency % loopFrames + loopFrames) % loopFrames
+                if undoValid && undoCount < loopFrames { undo[at] = tape[at]; undoR[at] = tapeR[at]; undoCount += 1 }
+                tape[at] = Self.soft(tape[at] * feedback * keep + sampleL); tapeR[at] = Self.soft(tapeR[at] * feedback * keep + sampleR)
+                writeFrame += 1
+                if writeFrame >= loopFrames { writeFrame = 0; wrapped = true }
+                overdubFrames += 1
+                if g.onePass, overdubFrames >= loopFrames { mode = .playing }
             case .playing:
-                writeFrame = (writeFrame + 1) % max(1, loopFrames)
+                if keep < 1 { tape[writeFrame] *= keep; tapeR[writeFrame] *= keep }
+                writeFrame += 1
+                if writeFrame >= max(1, loopFrames) { writeFrame = 0; wrapped = true }
             case .empty, .stopped:
                 break
             }
-            var send: Float = 0
+            if wrapped { passes += 1 }
+            var sendL: Float = 0, sendR: Float = 0
             if mode == .playing || mode == .overdubbing, loopFrames > 0 {
                 globalSpeed += (tapeTarget - globalSpeed) * (g.brake || globalSpeed < tapeTarget * 0.9 ? brakeGlide : glide)
                 var wobble = 1.0
@@ -735,10 +1231,18 @@ public final class TapeLooper: @unchecked Sendable {
                 // A tape that slows also fades, as a stopping reel does.
                 let motion = Float(min(1, abs(globalSpeed) * 3))
                 let loop = Double(loopFrames)
+                let sixteenth = loopBeats > 0 ? loop / Double(loopBeats * 4) : (clock.map { $0.beatFrames / 4 } ?? loop / 16)
+                let sixteenthsInLoop = max(1, Int((loop / sixteenth).rounded()))
                 let tick = counter & 255 == 0
+                var feedL: Float = 0, feedR: Float = 0
                 for index in 0..<Self.headCount {
                     let k = knobs[index]
                     var head = heads[index]
+                    if wrapped, k.walk > 0, passes % k.walk == 0 {
+                        // One sixteenth later; the head fades in again so the jump does not click.
+                        head.steps = (head.steps + 1) % sixteenthsInLoop
+                        head.gain = 0
+                    }
                     head.gain += (k.level - head.gain) * levelGlide
                     if head.gain < 0.00002 && k.level == 0 { heads[index] = head; continue }
                     if g.drift > 0, tick {
@@ -753,42 +1257,88 @@ public final class TapeLooper: @unchecked Sendable {
                     let length = max(64, min(loop, k.length * loop))
                     var offset = head.offset.truncatingRemainder(dividingBy: length)
                     if offset < 0 { offset += length }
-                    let at = (start + offset).truncatingRemainder(dividingBy: loop)
-                    let index0 = min(loopFrames - 1, Int(at)), fraction = Float(at - Double(index0))
-                    let index1 = index0 + 1 < loopFrames ? index0 + 1 : 0
-                    var value = tape[index0] + (tape[index1] - tape[index0]) * fraction
-                    // A short fade where the window jumps, so the seam does not click.
-                    let fromEdge = min(offset, length - offset)
-                    if fromEdge < edge { value *= Float(fromEdge / edge) }
+                    let late = Double(k.nudge + head.steps) * sixteenth
+                    let at = start + offset - late
+                    var valueL: Float, valueR: Float
+                    if k.character == .grains {
+                        // Two overlapping grains, each from a random place in the window, with a Hann envelope.
+                        let grainSeconds = 0.03 + (1 - k.amount) * 0.22
+                        head.grainPhase += 1 / (grainSeconds * rate)
+                        if head.grainPhase >= 1 {
+                            head.grainPhase -= 1
+                            head.grainA = random.unit() * length
+                        }
+                        let phaseB = head.grainPhase < 0.5 ? head.grainPhase + 0.5 : head.grainPhase - 0.5
+                        if abs(phaseB) < 1 / (grainSeconds * rate) { head.grainB = random.unit() * length }
+                        let moving = head.speed * globalSpeed * (k.reverse ? -1 : 1)
+                        head.grainA += moving; head.grainB += moving
+                        let envA = Float(0.5 - 0.5 * cos(2 * .pi * head.grainPhase))
+                        let envB = Float(0.5 - 0.5 * cos(2 * .pi * phaseB))
+                        valueL = read(tape, start + head.grainA) * envA + read(tape, start + head.grainB) * envB
+                        valueR = read(tapeR, start + head.grainA) * envA + read(tapeR, start + head.grainB) * envB
+                    } else {
+                        valueL = read(tape, at); valueR = read(tapeR, at)
+                        // A short fade where the window jumps, so the seam does not click.
+                        let fromEdge = min(offset, length - offset)
+                        if fromEdge < edge { let fade = Float(fromEdge / edge); valueL *= fade; valueR *= fade }
+                    }
                     if k.filter < -0.01 {
                         let coefficient = Float(pow(1 + k.filter, 3) * 0.97 + 0.03)
-                        head.low += (value - head.low) * coefficient
-                        value = head.low
+                        head.low += (valueL - head.low) * coefficient; head.lowR += (valueR - head.lowR) * coefficient
+                        valueL = head.low; valueR = head.lowR
                     } else if k.filter > 0.01 {
                         let coefficient = Float(1 - pow(k.filter, 2) * 0.96)
-                        head.highOut = coefficient * (head.highOut + value - head.highPrev)
-                        head.highPrev = value
-                        value = head.highOut
+                        head.highOut = coefficient * (head.highOut + valueL - head.highPrev); head.highPrev = valueL
+                        head.highOutR = coefficient * (head.highOutR + valueR - head.highPrevR); head.highPrevR = valueR
+                        valueL = head.highOut; valueR = head.highOutR
                     } else {
-                        head.low = value; head.highPrev = value; head.highOut = 0
+                        head.low = valueL; head.highPrev = valueL; head.highOut = 0
+                        head.lowR = valueR; head.highPrevR = valueR; head.highOutR = 0
                     }
-                    value *= Float(head.gain) * motion
+                    switch k.character {
+                    case .warm:
+                        let k1 = Float(1 + k.amount * 5), makeUp = Float(1 + k.amount * 0.6)
+                        valueL = tanhf(valueL * k1) / k1 * makeUp; valueR = tanhf(valueR * k1) / k1 * makeUp
+                    case .crush:
+                        let hold = 1 + Int(k.amount * 14)
+                        if head.holdCount <= 0 { head.holdL = valueL; head.holdR = valueR; head.holdCount = hold }
+                        head.holdCount -= 1
+                        let steps = Float(pow(2, 12 - k.amount * 9))
+                        valueL = (head.holdL * steps).rounded() / steps; valueR = (head.holdR * steps).rounded() / steps
+                    case .clean, .grains:
+                        break
+                    }
+                    let level = Float(head.gain) * motion
+                    valueL *= level; valueR *= level
+                    // Equal-power pan of the middle; what differs between the channels (a stereo recording) stays.
                     let pan = max(-1, min(1, k.pan + head.driftPan))
                     let angle = (pan + 1) * .pi / 4
-                    outL += value * Float(cos(angle))
-                    outR += value * Float(sin(angle))
-                    send += value * Float(k.space)
+                    let middle = (valueL + valueR) * 0.5, side = (valueL - valueR) * 0.5
+                    let l = middle * Float(cos(angle)) + side * 0.7071
+                    let r = middle * Float(sin(angle)) - side * 0.7071
+                    outL += l; outR += r
+                    sendL += l * Float(k.space); sendR += r * Float(k.space)
+                    if k.feed > 0 { feedL += l * Float(k.feed); feedR += r * Float(k.feed) }
                     offset += head.speed * globalSpeed * wobble * (k.reverse ? -1 : 1)
                     offset = offset.truncatingRemainder(dividingBy: length)
                     if offset < 0 { offset += length }
                     head.offset = offset
                     heads[index] = head
-                    if tick { positions[index] = (start + offset).truncatingRemainder(dividingBy: loop) / loop }
+                    if tick {
+                        var shown = (start + offset - late).truncatingRemainder(dividingBy: loop)
+                        if shown < 0 { shown += loop }
+                        positions[index] = shown / loop
+                    }
+                }
+                if feedL != 0 || feedR != 0 {
+                    // The heads that feed the tape write behind the record head: a tape echo that repeats every pass.
+                    let at = writeFrame
+                    tape[at] = Self.soft(tape[at] + feedL); tapeR[at] = Self.soft(tapeR[at] + feedR)
                 }
             }
             counter &+= 1
             if spaceLevel > 0 {
-                let wet = reverb.process(send)
+                let wet = reverb.process((sendL + sendR) * 0.5)
                 outL += wet.left * spaceLevel; outR += wet.right * spaceLevel
             }
             if g.age > 0 {
@@ -814,7 +1364,8 @@ public final class TapeLooper: @unchecked Sendable {
 }
 
 /// The space: a small stereo reverb of four damped delay lines mixed by a Hadamard matrix (a feedback delay network).
-/// Allocated once; `process` never allocates.
+/// 72: `shimmer` feeds the reverb's tail back an octave up, so the space rises. Allocated once; `process` never
+/// allocates.
 final class TapeSpace: @unchecked Sendable {
     private let a: UnsafeMutablePointer<Float>, b: UnsafeMutablePointer<Float>, c: UnsafeMutablePointer<Float>, d: UnsafeMutablePointer<Float>
     private let la: Int, lb: Int, lc: Int, ld: Int
@@ -822,6 +1373,9 @@ final class TapeSpace: @unchecked Sendable {
     private var da: Float = 0, db: Float = 0, dc: Float = 0, dd: Float = 0
     private let decay: Float = 0.86
     private let damping: Float = 0.4
+    var shimmer: Float = 0
+    private let octave: TapeOctaver
+    private var lastWet: Float = 0
 
     init(rate: Double) {
         let scale = rate / 48_000
@@ -831,25 +1385,67 @@ final class TapeSpace: @unchecked Sendable {
             let pointer = UnsafeMutablePointer<Float>.allocate(capacity: count); pointer.initialize(repeating: 0, count: count); return pointer
         }
         a = line(la); b = line(lb); c = line(lc); d = line(ld)
+        octave = TapeOctaver(rate: rate)
     }
     deinit { a.deallocate(); b.deallocate(); c.deallocate(); d.deallocate() }
 
     func clear() {
         a.update(repeating: 0, count: la); b.update(repeating: 0, count: lb); c.update(repeating: 0, count: lc); d.update(repeating: 0, count: ld)
-        da = 0; db = 0; dc = 0; dd = 0
+        da = 0; db = 0; dc = 0; dd = 0; lastWet = 0; octave.clear()
     }
 
     @inline(__always) func process(_ input: Float) -> (left: Float, right: Float) {
         let ya = a[ia], yb = b[ib], yc = c[ic], yd = d[id]
         da += (ya - da) * damping; db += (yb - db) * damping; dc += (yc - dc) * damping; dd += (yd - dd) * damping
-        let feed = input * 0.3, k = 0.5 * decay
+        var feed = input * 0.3
+        if shimmer > 0 { feed += octave.process(lastWet) * shimmer * 0.55 }
+        let k = 0.5 * decay
         a[ia] = feed + (da + db + dc + dd) * k
         b[ib] = feed + (da - db + dc - dd) * k
         c[ic] = feed + (da + db - dc - dd) * k
         d[id] = feed + (da - db - dc + dd) * k
         ia = ia + 1 < la ? ia + 1 : 0; ib = ib + 1 < lb ? ib + 1 : 0
         ic = ic + 1 < lc ? ic + 1 : 0; id = id + 1 < ld ? id + 1 : 0
-        return ((ya + yc) * 0.6, (yb + yd) * 0.6)
+        let left = (ya + yc) * 0.6, right = (yb + yd) * 0.6
+        lastWet = (left + right) * 0.5
+        return (left, right)
+    }
+}
+
+/// 72 · An octave up for the shimmer: two read taps run through a short delay line at twice the speed, crossfaded so
+/// the jumps are not heard.
+final class TapeOctaver: @unchecked Sendable {
+    private let line: UnsafeMutablePointer<Float>
+    private let size: Int
+    private let window: Double
+    private var write = 0
+    private var phase = 0.0
+
+    init(rate: Double) {
+        size = 1 << 13
+        window = min(Double(size - 4), rate * 0.06)
+        line = .allocate(capacity: size); line.initialize(repeating: 0, count: size)
+    }
+    deinit { line.deallocate() }
+    func clear() { line.update(repeating: 0, count: size); phase = 0 }
+
+    @inline(__always) func process(_ input: Float) -> Float {
+        line[write] = input
+        // The delay shrinks by one frame per frame: the taps read at twice the speed.
+        phase += 1 / window
+        if phase >= 1 { phase -= 1 }
+        let phaseB = phase < 0.5 ? phase + 0.5 : phase - 0.5
+        func tap(_ p: Double) -> Float {
+            let delay = (1 - p) * window + 2
+            var at = Double(write) - delay
+            if at < 0 { at += Double(size) }
+            let i0 = Int(at) & (size - 1), i1 = (i0 + 1) & (size - 1)
+            let f = Float(at - Double(Int(at)))
+            return line[i0] + (line[i1] - line[i0]) * f
+        }
+        let gainA = Float(sin(.pi * phase)), gainB = Float(sin(.pi * phaseB))
+        write = (write + 1) & (size - 1)
+        return tap(phase) * gainA * gainA + tap(phaseB) * gainB * gainB
     }
 }
 
