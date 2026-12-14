@@ -850,7 +850,7 @@ struct GridView: View {
                 if !showsRootBassLane {
                     Button("+ Add root bass") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
                 }
-                Button("Harmony lab"){session.presentEditor(.harmony)};Button("Piano roll"){session.openNotes()};Button("Claude: compose in words",systemImage:"sparkles"){session.presentEditor(.assistant)}.accessibilityIdentifier("assistant.open");Button("Voice to MIDI"){session.presentEditor(.voice)};Button("Perform"){session.sheet = .perform};Button(BackingCopy.text("Play over a backing track")){session.finishTake();session.sheet = .backingMode};Button("MIDI devices"){session.presentEditor(.midiDevices)}
+                Button("Harmony lab"){session.presentEditor(.harmony)};Button("Piano roll"){session.openNotes()};Button("Claude: compose in words",systemImage:"sparkles"){session.presentEditor(.assistant)}.accessibilityIdentifier("assistant.open");Button("Voice to MIDI"){session.presentEditor(.voice)};Button("Perform"){session.sheet = .perform};Button(BackingCopy.text("Play over a backing track")){session.finishTake();session.sheet = .backingMode};Button(TapeCopy.text("Tape loop"),systemImage:"recordingtape"){session.openTapeLooper()}.accessibilityIdentifier("tape.open.menu");Button("MIDI devices"){session.presentEditor(.midiDevices)}
                 // 57: the same AI tools as the compact menu, so large type misses none of them.
                 Button("Restyle"){session.presentEditor(.restyle)}.accessibilityIdentifier("tools.restyle")
                 Button("Add transitions"){session.run(.transitions)}.accessibilityIdentifier("tools.transitions")
@@ -901,6 +901,7 @@ struct GridView: View {
                     Button("Perform",systemImage:"waveform.path"){session.finishTake();session.sheet = .perform}.accessibilityIdentifier("perform.open")
                     // 69 · Backing mode: play live over the song (minus-one, click, setlist).
                     Button{session.finishTake();session.sheet = .backingMode}label:{Label{Text(verbatim:BackingCopy.text("Play over a backing track"))}icon:{Image(systemName:"music.note.list")}}.accessibilityIdentifier("backing.open")
+                    Button{session.openTapeLooper()}label:{Label{Text(verbatim:TapeCopy.text("Tape loop"))}icon:{Image(systemName:"recordingtape")}}.accessibilityIdentifier("tape.open")
                     Button("MIDI devices",systemImage:"pianokeys"){session.presentEditor(.midiDevices)}.accessibilityIdentifier("midi.open")
                     Divider()
                     Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")

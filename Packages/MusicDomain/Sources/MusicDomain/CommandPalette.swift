@@ -13,6 +13,8 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     case stems, karaoke, room
     /// 69 · Backing mode: play live over the song (title in the BackingTrack table).
     case backingMode
+    /// 71 · «Лента»: the four-head tape loop (title in the Tape table).
+    case tapeLooper
 }
 
 /// What a command needs from the query.
@@ -39,6 +41,7 @@ public struct CommandDescriptor: Sendable, Equatable, Identifiable {
         case .stems, .karaoke: "Stems"
         case .room: "Room"
         case .backingMode: "BackingTrack"
+        case .tapeLooper: "Tape"
         default: nil
         }
     }
@@ -103,6 +106,10 @@ public enum CommandCatalog {
         .init(id: .backingMode, title: "Play over a backing track", symbol: "music.note.list", parameter: nil,
               synonyms: ["backing track", "minus one", "play along", "click track", "setlist", "gig", "in-ear click",
                          "минусовка", "играть под минус", "играть под минусовку", "сетлист", "клик в ухо", "репетиция", "без мелодии"]),
+        // 71 · The tape loop with four heads (Reich, Eno, ambient).
+        .init(id: .tapeLooper, title: "Tape loop", symbol: "recordingtape", parameter: nil,
+              synonyms: ["tape", "looper", "loop pedal", "tape loop", "phasing", "ambient", "reich", "eno", "four heads",
+                         "лента", "лупер", "петля", "луп", "плёнка", "пленка", "фейзинг", "эмбиент", "головки", "магнитофон"]),
         .init(id: .settings, title: "Settings", symbol: "gearshape", parameter: nil,
               synonyms: ["settings", "preferences", "настройки", "параметры"]),
         .init(id: .projects, title: "Projects", symbol: "square.stack.3d.up", parameter: nil,

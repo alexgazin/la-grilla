@@ -125,6 +125,8 @@ import Observation
         case studioTake
         // 69 · Backing mode: the musician plays live over the song (BackingModeView).
         case backingMode
+        // 71 · «Лента»: the four-head tape loop (TapeLooperView).
+        case tapeLooper
         var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
@@ -698,6 +700,7 @@ import Observation
         case .bass: presentEditor(.bass)
         case .perform: sheet = .perform
         case .backingMode: finishTake();sheet = .backingMode
+        case .tapeLooper: openTapeLooper()
         case .settings: presentEditor(.settings)
         case .projects: sheet = .projects
         case .newProject: sheet = .newProject
@@ -2009,6 +2012,33 @@ import Observation
             audio.insertTakeFile(record.id,url:url)
             sync();await save()
             showToast(StudioCopy.text("Studio version kept"))
+            return saveError==nil
+        } catch { message=error.localizedDescription;return false }
+    }
+
+    // MARK: 71 · «Лента»
+
+    /// The tape screen: the studio's transport stops (the tape has its own graph and the microphone).
+    func openTapeLooper() {
+        finishTake()
+        if audio.playing{audio.stop()}
+        sheet = .tapeLooper
+    }
+
+    /// A print of the tape (a loop rendered for some bars, or a captured performance) on a new stereo track.
+    @discardableResult func keepTapeTake(_ file:TakeFileInfo,projectID:UUID,name:String) async -> Bool {
+        guard project.id==projectID,!recording,!armed else { message=AssistantError.stale.localizedDescription; return false }
+        let root=store.root,bpm=project.bpm
+        do {
+            let record=try await Task.detached(priority:.userInitiated){try TakeStore.record(file,origin:.tape,latency:0,bpm:bpm)}.value
+            let url=try await Task.detached(priority:.userInitiated){try TakeStore.stage(file,as:record,root:root,projectID:projectID)}.value
+            guard project.id==projectID else { TakeStore.removeStaged(record,root:root,projectID:projectID); return false }
+            var candidate=project
+            try TapeTake.place(record,name:name,at:0,in:&candidate)
+            try candidate.validate()
+            try withHistoryTransaction{h,p in try h.apply(&p){$0=candidate}}
+            audio.insertTakeFile(record.id,url:url)
+            sync();await save()
             return saveError==nil
         } catch { message=error.localizedDescription;return false }
     }
