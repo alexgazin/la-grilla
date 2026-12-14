@@ -156,7 +156,7 @@ struct TapeUserPreset: Codable, Identifiable, Equatable {
         case .armed: looper.stop()
         case .recording: looper.play(); waveformStale = true
         case .playing, .stopped:
-            guard microphone else { looper.play(); return }
+            guard microphone else { playStop(); return }
             looper.overdub()
         case .overdubbing: looper.play(); waveformStale = true
         }
@@ -615,7 +615,8 @@ private struct TapeMainButton: View {
         case .empty: "record.circle"
         case .armed: "ear"
         case .recording: "repeat"
-        case .playing, .stopped: model.microphone ? "plus.circle" : "play.fill"
+        case .playing: model.microphone ? "plus.circle" : "stop.fill"
+        case .stopped: model.microphone ? "plus.circle" : "play.fill"
         case .overdubbing: "checkmark"
         }
     }
@@ -631,7 +632,8 @@ private struct TapeMainButton: View {
         case .empty: TapeCopy.text(model.settings.autoStart ? "Arm" : "Record")
         case .armed: TapeCopy.text("Play the first note")
         case .recording: TapeCopy.text("Close the loop")
-        case .playing, .stopped: TapeCopy.text(model.microphone ? "Add a layer" : "Play")
+        case .playing: TapeCopy.text(model.microphone ? "Add a layer" : "Stop")
+        case .stopped: TapeCopy.text(model.microphone ? "Add a layer" : "Play")
         case .overdubbing: TapeCopy.text("Keep the layer")
         }
     }
@@ -987,7 +989,7 @@ private struct TapeScenesPanel: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Text(verbatim: name).font(.title3.weight(.bold))
-                Text(verbatim: TapeCopy.text(stored ? "stored" : "store")).font(.caption2)
+                Image(systemName: stored ? "checkmark.circle.fill" : "plus.circle").font(.caption)
             }
             .frame(width: 58, height: 58)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(stored ? color.opacity(0.3) : TapePalette.well))
@@ -996,6 +998,7 @@ private struct TapeScenesPanel: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(TapeCopy.format("Scene %@", name))
+        .accessibilityValue(TapeCopy.text(stored ? "stored" : "store"))
         .accessibilityIdentifier("tape.scene.\(name)")
     }
 }
@@ -1014,7 +1017,7 @@ private struct TapeGlobalPanel: View {
                     Text(verbatim: TapeCopy.text("Loop length")).font(.subheadline).foregroundStyle(TapePalette.ink)
                     Picker(TapeCopy.text("Loop length"), selection: model.global(\.bars)) {
                         ForEach(barChoices, id: \.self) { bars in
-                            Text(verbatim: bars == 0 ? TapeCopy.text("Free") : "\(bars)").tag(bars)
+                            Text(verbatim: bars == 0 ? "∞" : "\(bars)").tag(bars)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -1142,10 +1145,13 @@ private struct TapeKeepPanel: View {
                         Text(verbatim: TapeCopy.text("The four heads as they are now, for as many bars as you choose, on a new track.")).font(.caption).foregroundStyle(TapePalette.dim)
                     }
                 }
-                Picker(TapeCopy.text("Bars"), selection: $model.printBars) {
-                    ForEach(TapeTake.printBars, id: \.self) { Text(verbatim: TapeCopy.format("%d bars", $0)).tag($0) }
+                HStack(spacing: 10) {
+                    Text(verbatim: TapeCopy.text("Bars")).font(.subheadline).foregroundStyle(TapePalette.dim)
+                    Picker(TapeCopy.text("Bars"), selection: $model.printBars) {
+                        ForEach(TapeTake.printBars, id: \.self) { Text(verbatim: "\($0)").tag($0) }
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
                 Button {
                     Task { await model.printLoop() }
                 } label: {

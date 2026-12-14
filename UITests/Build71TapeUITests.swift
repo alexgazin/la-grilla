@@ -16,7 +16,12 @@ final class Build71TapeUITests: XCTestCase {
             Thread.sleep(forTimeInterval: 2.5)
             shot("Tape-\(language)-1-ring")
             let generative = app.buttons["tape.preset.generative"]
-            if generative.waitForExistence(timeout: 5) { generative.tap() }
+            if generative.waitForExistence(timeout: 5) {
+                // The chip may sit past the edge of the preset strip: scroll the strip first.
+                var tries = 0
+                while !generative.isHittable && tries < 4 { app.buttons["tape.preset.phasing"].swipeLeft(); tries += 1 }
+                generative.tap()
+            }
             Thread.sleep(forTimeInterval: 2)
             shot("Tape-\(language)-2-generative")
             app.swipeUp()
@@ -44,7 +49,11 @@ final class Build71TapeUITests: XCTestCase {
             shot("Tape-\(language)-6-keep")
             app.swipeDown(); app.swipeDown(); app.swipeDown(); app.swipeDown(); app.swipeDown()
             let shimmer = app.buttons["tape.preset.shimmer"]
-            if shimmer.waitForExistence(timeout: 3), shimmer.isHittable { shimmer.tap() }
+            if shimmer.waitForExistence(timeout: 3) {
+                var tries = 0
+                while !shimmer.isHittable && tries < 4 { app.buttons["tape.preset.unison"].swipeLeft(); tries += 1 }
+                if shimmer.isHittable { shimmer.tap() }
+            }
             Thread.sleep(forTimeInterval: 2)
             shot("Tape-\(language)-7-shimmer")
             XCTAssertTrue(main.exists)
