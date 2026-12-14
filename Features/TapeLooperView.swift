@@ -66,6 +66,7 @@ private struct TapeLooperContent: View {
     let close: () -> Void
 
     @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var sources = false
     @State private var pedals = false
 
@@ -87,7 +88,7 @@ private struct TapeLooperContent: View {
             return model.keyPress(name, down: press.phase == .down) ? .handled : .ignored
         }
         .onAppear { focused = true }
-        .animation(.easeInOut(duration: 0.3), value: model.stage)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.stage)
         .alert(TapeCopy.text("Tape"), isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK", role: .cancel) { model.error = nil }
         } message: { Text(verbatim: model.error ?? "") }
@@ -144,12 +145,12 @@ private struct TapeHeader: View {
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
             Button(action: close) {
-                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 40, height: 40)
+                Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44)
             }
             .buttonStyle(.glass).accessibilityLabel(TapeCopy.text("Close")).accessibilityIdentifier("tape.close")
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: TapeCopy.text("Tape")).font(.title2.weight(.bold)).foregroundStyle(TapePalette.ink)
-                Text(verbatim: subtitle).font(.caption.monospacedDigit()).foregroundStyle(TapePalette.dim).lineLimit(1)
+                Text(verbatim: subtitle).font(.caption.monospacedDigit()).foregroundStyle(TapePalette.dim).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             TapeMeter(level: model.inputLevel, color: model.microphone ? TapePalette.heads[2] : TapePalette.dim, symbol: model.microphone ? "mic.fill" : "mic.slash")
@@ -171,7 +172,7 @@ private struct TapeHeader: View {
                 Button(TapeCopy.text("Heads back to the start"), systemImage: "backward.end") { model.restart() }
                 Button(TapeCopy.text("Erase the tape"), systemImage: "trash", role: .destructive) { model.clear() }
             } label: {
-                Image(systemName: "ellipsis").font(.body.weight(.semibold)).frame(width: 40, height: 40)
+                Image(systemName: "ellipsis").font(.body.weight(.semibold)).frame(width: 44, height: 44)
             }
             .buttonStyle(.glass).accessibilityLabel(TapeCopy.text("More")).accessibilityIdentifier("tape.more")
         }
@@ -556,7 +557,7 @@ private struct TapeHeadsPanel: View {
                                 Button { model.settings.heads[index].semitones = step; model.presetName = nil } label: {
                                     Text(verbatim: step > 0 ? "+\(step)" : "\(step)")
                                         .font(.footnote.monospacedDigit().weight(selected ? .bold : .regular))
-                                        .frame(minWidth: 38).padding(.vertical, 8)
+                                        .frame(minWidth: 44, minHeight: 44)
                                         .background(Capsule().fill(selected ? color.opacity(0.3) : TapePalette.well))
                                         .overlay(Capsule().stroke(selected ? color : .clear, lineWidth: 1))
                                         .foregroundStyle(selected ? TapePalette.ink : TapePalette.dim)

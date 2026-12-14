@@ -111,10 +111,11 @@ private struct TapeChoice<Value: Hashable>: View {
                         Button { selection = value; Luz.Haptics.selection() } label: {
                             Text(verbatim: label(value))
                                 .font(.footnote.weight(selected ? .bold : .regular))
-                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .padding(.horizontal, 14).frame(minWidth: 44, minHeight: 44)
                                 .background(Capsule().fill(selected ? color.opacity(0.3) : TapePalette.well))
                                 .overlay(Capsule().stroke(selected ? color : .clear, lineWidth: 1))
                                 .foregroundStyle(selected ? TapePalette.ink : TapePalette.dim)
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -174,13 +175,20 @@ struct TapeDeckStrip: View {
                                 Image(systemName: "plus").font(.headline)
                                 Text(verbatim: TapeCopy.text("Add a tape")).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
                             }
-                            .frame(maxWidth: .infinity, minHeight: 70)
+                            .frame(maxWidth: .infinity, minHeight: 76)
                             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(TapePalette.tape.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
                             .foregroundStyle(TapePalette.tape)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("tape.add-tape")
                     }
+                }
+                if model.deck.tapes.count > 1 {
+                    TapeLine(title: TapeCopy.format("Tape %d level", model.deck.selected + 1),
+                             value: Binding(get: { model.deck.levels[model.deck.selected] }, set: { model.deck.levels[model.deck.selected] = $0 }),
+                             range: 0...1, text: percent)
+                        .padding(12)
+                        .background(TapePalette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
             }
         }
@@ -200,12 +208,10 @@ struct TapeDeckStrip: View {
                     if muted { Image(systemName: "speaker.slash.fill").font(.caption2) }
                 }
                 Text(verbatim: TapeLength.text(tape)).font(.caption2).foregroundStyle(TapePalette.dim).lineLimit(1)
-                Slider(value: Binding(get: { model.deck.levels[index] }, set: { model.deck.levels[index] = $0 }), in: 0...1)
-                    .tint(TapePalette.tape).controlSize(.mini)
-                    .accessibilityLabel(TapeCopy.format("Tape %d level", index + 1))
+                Text(verbatim: percent(model.deck.levels[index])).font(.caption.monospacedDigit()).foregroundStyle(TapePalette.dim)
             }
             .padding(8)
-            .frame(maxWidth: .infinity, minHeight: 70, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 76, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(selected ? TapePalette.tape.opacity(0.18) : TapePalette.card))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(selected ? TapePalette.tape : .clear, lineWidth: 1.2))
             .foregroundStyle(selected ? TapePalette.ink : TapePalette.dim)
@@ -491,9 +497,10 @@ struct TapeClaudePanel: View {
                     ForEach(quick, id: \.self) { phrase in
                         Button { Task { await model.askClaude(TapeCopy.text(phrase)) } } label: {
                             Text(verbatim: TapeCopy.text(phrase)).font(.footnote)
-                                .padding(.horizontal, 12).padding(.vertical, 8)
+                                .padding(.horizontal, 14).frame(minHeight: 44)
                                 .background(Capsule().fill(TapePalette.well))
                                 .foregroundStyle(TapePalette.dim)
+                                .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
                         .disabled(model.claudeWorking)
@@ -611,7 +618,8 @@ struct TapePedalSheet: View {
     }
 
     private func row(_ action: TapePedalAction, _ gesture: TapePedalGesture) -> some View {
-        let bound = model.pedalMap.bindings.filter { $0.action == action && $0.gesture == gesture }.map { TapeKeys.title($0.input) }
+        let all = model.pedalMap.bindings.filter { $0.action == action && $0.gesture == gesture }.map { TapeKeys.title($0.input) }
+        let bound = all.count > 1 ? [all[0] + " " + TapeCopy.format("+%d", all.count - 1)] : all
         let listening = model.learning == TapePedalLearn(action: action, gesture: gesture)
         return Button { model.startLearning(action, gesture: gesture); focused = true } label: {
             HStack {
@@ -633,6 +641,7 @@ struct TapePedalSheet: View {
 /// A full screen for the stage: huge buttons, nothing to touch by mistake, the screen never sleeps.
 struct TapeStageView: View {
     @Bindable var model: TapeLooperModel
+    @ScaledMetric(relativeTo: .largeTitle) private var mainFont: CGFloat = 44
 
     var body: some View {
         ZStack {
@@ -660,7 +669,7 @@ struct TapeStageView: View {
                     ZStack {
                         Circle().fill(modeColor.opacity(0.22))
                         Circle().stroke(modeColor, lineWidth: 6)
-                        Text(verbatim: mainTitle).font(.system(size: 44, weight: .heavy)).foregroundStyle(TapePalette.ink)
+                        Text(verbatim: mainTitle).font(.system(size: mainFont, weight: .heavy)).foregroundStyle(TapePalette.ink)
                             .minimumScaleFactor(0.5).padding(24)
                     }
                     .frame(maxWidth: 420, maxHeight: 420)
