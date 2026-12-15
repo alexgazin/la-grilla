@@ -61,6 +61,9 @@ public struct BackingPlan: Codable, Equatable, Sendable {
         public var feel: String?
         /// 58: tight|normal|lazy, used only with the strum texture.
         public var strumHand: String?
+        /// 74: the chord instrument this part plays when it differs from the song's (a catalog id); "" or nil = the
+        /// song's. Required in the schema; optional here so plans written before 74 still read.
+        public var instrument: String? = nil
     }
     /// 59: catalog ids Claude picked for the song's roles ("strings-section", "brush-kit"…). Plain
     /// strings, repaired through `InstrumentCatalog.search` within the family; unknown ones are
@@ -135,6 +138,8 @@ public enum ClaudeBacking {
     syncopated, offbeat; house: pulse or offbeat with octaves; ballads: broken or held with held or rootFifth).
     - feel: from the FEEL list for every part (electronic styles light or none, bands natural, lo-fi, jazz and \
     acoustic loose); strumHand matters only with the strum texture.
+    - a part's instrument: "" unless the chord instrument must change between parts (an intro on one instrument, the \
+    band after it); then an id from INSTRUMENTS, the instruments the musician names first.
     - instruments: ids from INSTRUMENTS for the chords, bass and melody tracks and a drumKit or percussion id for \
     drums: choose the band that plays the style (bossa nova: nylon guitar, upright bass, flute, hand percussion; \
     rock: electric guitar, bass guitar, rock kit; jazz trio: piano, upright bass, brushes), not the piano for every \
@@ -160,6 +165,7 @@ public enum ClaudeBacking {
             "energy": Schema.oneOf(SectionEnergy.allCases.map(\.rawValue)),
             "feel": Schema.oneOf(FeelLevel.allCases.map(\.rawValue), description: "How freely the part is played; none is exactly on the grid"),
             "strumHand": Schema.oneOf(StrumHand.allCases.map(\.rawValue), description: "The strumming hand; only the strum texture uses it"),
+            "instrument": Schema.string("An id from INSTRUMENTS for the chords of this part when it differs from the song's chord instrument, or \"\""),
         ])
         // 59: plain strings, not a 100-value enum, to keep the schema small; the app checks them
         // against the catalog and repairs or drops unknown ids.
@@ -363,6 +369,7 @@ public enum ClaudeBacking {
             }
         }
         var changes: [Change] = []
+        var partInstruments: [PartInstruments.Wish] = []
         var feels: [(id: UUID, feel: FeelLevel)] = []
         // 65: the band the style asks for fills the tracks the plan leaves "" (bossa nova: nylon
         // guitar, upright bass, a flute line, hand percussion), so a backing is no longer the new
@@ -403,6 +410,10 @@ public enum ClaudeBacking {
             let locked = result.tracks[0].locked == true
             let keep = (brief.form == .keep && brief.lockedSections.contains(section.id) && !existing.isEmpty) || locked
             if locked && index == targets.first { repairs.append(NSLocalizedString("The chords track is locked, so the chords stay as they are.", comment: "AI repair")) }
+            // 74: the chord instrument this part plays when it is not the song's (a free or appended form only).
+            if brief.form != .keep, !locked, let asked = part.instrument, !asked.trimmingCharacters(in: .whitespaces).isEmpty {
+                partInstruments.append(.init(sectionID: section.id, asked: asked))
+            }
             if !keep {
                 var slots: [BackingEditor.ChordSlot] = []
                 for step in part.chords.prefix(64) {
@@ -495,6 +506,8 @@ public enum ClaudeBacking {
                         form: brief.form, addsLead: brief.addsLead, spec: style?.textureSpec(TextureSpec.preset(words: words), words: words))
         // 65: a bed the texture added rests where the form rests a new lead.
         if StyleForms.enabled { StyleForms.restAdded(&result, brief: brief, since: dressed) }
+        // 74: a part's own chord instrument (a handpan intro, then the band) on a track of its own.
+        PartInstruments.perform(&result, wishes: partInstruments, repairs: &repairs)
         // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
         // heard (a stand-in synth where nothing else would play; an upright bass chosen here gets its
         // phone lift). The tracks whose sound this backing chose (added, an instrument, the band's
