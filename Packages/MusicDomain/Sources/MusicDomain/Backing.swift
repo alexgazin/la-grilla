@@ -500,8 +500,14 @@ public enum BackingRender {
         let root = Compiler.bassPitch(for: chord, register: project.bassOctave, floor: floor)
         let classes = Set(chord.notes.map { (($0 % 12) + 12) % 12 })
         let rootClass = ((root % 12) + 12) % 12
-        let fifth = classes.contains((rootClass + 7) % 12) || !classes.contains((rootClass + 6) % 12) ? 7 : 6
-        let third = classes.contains((rootClass + 3) % 12) && !classes.contains((rootClass + 4) % 12) ? 3 : 4
+        // 74: over the chord's own root the bass takes the chord's own fifth: a diminished chord's b5 and an augmented chord's #5
+        // (Caug walked G natural, a note the chord contradicts). Over a slash bass or an inversion the old rule stays: the
+        // committed build-57/58 goldens pin it (G/B walks F♯, not the chord's G; see the audit report). A sus chord's walking
+        // "third" likewise stays the written major third.
+        func has(_ interval: Int) -> Bool { classes.contains((rootClass + interval) % 12) }
+        let overRoot = rootClass == ((chord.root % 12) + 12) % 12
+        let fifth = overRoot ? (has(7) ? 7 : has(6) ? 6 : has(8) ? 8 : 7) : (has(7) || !has(6) ? 7 : 6)
+        let third = has(3) && !has(4) ? 3 : 4
         let nextRoot = next.map { Compiler.bassPitch(for: $0, register: project.bassOctave, floor: floor) }
         func pitch(_ tone: BassTone, lastBar: Bool) -> Int {
             switch tone {
