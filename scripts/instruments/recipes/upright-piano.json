@@ -54,7 +54,26 @@
   "root": "Chordophones/Zithers/Upright Piano, Knight/Sustains",
   "include": "\\.wav$",
   "pattern": "Player_vl(?P<layer>\\d)_rr(?P<rr>\\d)_(?P<note>[A-G]#?-?\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "Player_vl1_rr1_A0.wav": 5.6,
+   "Player_vl2_rr1_A0.wav": 6.0,
+   "Player_vl1_rr1_C#1.wav": 10.8,
+   "Player_vl2_rr1_C#1.wav": 9.4,
+   "Player_vl1_rr1_D#1.wav": 5.0,
+   "Player_vl1_rr1_G1.wav": 4.7,
+   "Player_vl1_rr1_A1.wav": 6.2,
+   "Player_vl2_rr1_A1.wav": 4.8,
+   "Player_vl1_rr1_D#2.wav": -9.6,
+   "Player_vl2_rr1_D#2.wav": -9.8,
+   "Player_vl1_rr1_D#3.wav": -5.0,
+   "Player_vl2_rr1_D#3.wav": -5.9,
+   "Player_vl2_rr1_G3.wav": -4.4,
+   "Player_vl1_rr1_C#4.wav": -4.3,
+   "Player_vl2_rr1_C#4.wav": -6.5,
+   "Player_vl2_rr1_G4.wav": -2.2,
+   "Player_vl2_rr1_G5.wav": -9.8
+  }
  },
  "core": {
   "step": 3,

@@ -50,7 +50,25 @@
  "parse": {
   "type": "sfz",
   "collection": "karoryfer-fashionbass",
-  "program": "fashionbass_clean.sfz"
+  "program": "fashionbass_clean.sfz",
+  "fileTune": {
+   "f1_pp_rr1.wav": 13.2,
+   "ab1_pp_rr1.wav": 7.2,
+   "b1_pp_rr1.wav": -4.9,
+   "b1_mf_rr1.wav": -8.5,
+   "d2_mf_rr1.wav": -8.1,
+   "f2_mf_rr1.wav": -8.2,
+   "ab2_mf_rr1.wav": -4.3,
+   "ab2_ff_rr1.wav": -4.7,
+   "b2_mf_rr1.wav": -4.2,
+   "b2_ff_rr1.wav": -5.6,
+   "f3_mf_rr1.wav": -4.5,
+   "f3_ff_rr1.wav": -6.8,
+   "f4_pp_rr1.wav": 4.1,
+   "a4_pp_rr1.wav": 6.0,
+   "a4_mf_rr1.wav": 7.4,
+   "a4_ff_rr1.wav": 6.0
+  }
  },
  "core": {
   "step": 3,
