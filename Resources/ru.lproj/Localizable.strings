@@ -4034,3 +4034,5 @@
 "Head %d: %+d semitones became %+d to stay in key." = "Головка %d: %+d полутонов стало %+d, чтобы остаться в тональности.";
 "Some knobs were moved into their range." = "Некоторые ручки возвращены в допустимый диапазон.";
 "no tape change" = "лента не изменилась";
+"Chords · %@" = "Аккорды · %@";
+"The song has no room for another track, so %@ is not played." = "В песне нет места для ещё одной дорожки, поэтому «%@» не играет.";

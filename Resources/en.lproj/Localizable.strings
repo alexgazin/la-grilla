@@ -4032,3 +4032,5 @@
 "Head %d: %+d semitones became %+d to stay in key." = "Head %d: %+d semitones became %+d to stay in key.";
 "Some knobs were moved into their range." = "Some knobs were moved into their range.";
 "no tape change" = "no tape change";
+"Chords · %@" = "Chords · %@";
+"The song has no room for another track, so %@ is not played." = "The song has no room for another track, so %@ is not played.";
