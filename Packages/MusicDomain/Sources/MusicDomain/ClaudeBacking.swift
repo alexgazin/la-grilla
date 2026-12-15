@@ -537,7 +537,8 @@ public enum ClaudeBacking {
         // chords (`GuitarPhrases`), on their own track, played as recorded (LiveLines leaves them alone).
         GuitarPhrases.perform(&result, style: words, seed: StyleHarmony.seed(words + " guitar") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)))
         // 73 · A distorted guitar plays power chords and palm-muted chugs, not full chords (`DistortedGuitar`).
-        DistortedGuitar.perform(&result, seed: StyleHarmony.seed(words + " distortion") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)))
+        DistortedGuitar.perform(&result, seed: StyleHarmony.seed(words + " distortion") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)),
+                                sampled: DistortedGuitar.sampledPowerChords(installed: brief.installedPacks))
         // 73 · The intro the words ask for plays on the instrument they name, the band resting in it.
         if let intro { IntroLead.perform(&result, request: intro, only: Set(changes.map(\.sectionID))) }
         let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre

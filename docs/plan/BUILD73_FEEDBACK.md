@@ -36,8 +36,24 @@ audio engine is already streaming, so a song written before the first playback n
 pack-only instrument. (The hang and the overdriven guitar ship in the app, so this did not cause Andrey's notes; it
 helps the pack-only ones such as the steel pan or the Salamander grand.)
 
+## 74 · Recorded power chords (the "not done" of 73)
+A distorted guitar played by the overdrive guitar's samples through three-note chords is still a synthetic riff. Build 74
+adds real power-chord recordings: Carbonthief's *Seven String Guitar* (Renoise forum; `LICENSE.txt`: "CC0, Public
+Domain"), an Ibanez 7-string played as sustained and palm-muted power chords, one recording per semitone from B0 to G2.
+- Pipeline (`scripts/instruments/`): `sources.json` gets the archive (sha256-pinned; a new `licenceUrl` key downloads the
+  author's separate licence file into the collection so the marker check sees it); `audio.decode` and `regions` gain a
+  per-spec ffmpeg `filter`; the recordings are clean, so a noise gate, a high-gain amp (tanh clipping) and a cabinet voicing
+  are baked in when the pack is built. Two pack-only instruments, `electric-power-open` and `electric-power-palm` (one note
+  plays the whole chord), in a new pack `P25 power-guitar-full` (2.8 MB, `minAppBuild` 74). Claude does not pick them
+  (`claudeVisible: false`): `DistortedGuitar` does.
+- `DistortedGuitar.perform(sampled:)`: with the pack installed the riff is one root note per hit, open hits on "Rhythm
+  guitar" (`electric-power-open`) and muted chugs on "Rhythm guitar · palm" (`electric-power-palm`); without it, as in 73.
+- Server: the pack and a `packs.json` that is the live catalog plus the new pack were uploaded with
+  `upload_packs.py --keep-remote` (the 28 other entries are untouched; the local `/home/user/sound-packs/packs.json` is
+  older than the server's and must not be uploaded).
+- Credit: Carbonthief is thanked by name on Settings › About › Sound sources.
+- Per-part chord instruments in the plan: see the next section when it lands.
+
 ## Not done
-- Per-part instruments in the plan itself (the schema still has one instrument per track); `IntroLead` covers the case
-  musicians ask for, an instrument for the opening part.
-- Real recorded palm-mute and power-chord samples: the riff is written with note lengths and velocities, played by the
-  overdrive guitar's own samples.
+- Per-part instruments in the plan itself (the schema still has one instrument per track) unless the 74 section says
+  otherwise; `IntroLead` covers the case musicians ask for, an instrument for the opening part.

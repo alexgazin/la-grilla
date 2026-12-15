@@ -59,6 +59,10 @@
 "instrument.electric-muted.tags" = "электрогитара, глушёная, стаккато, фанк";
 "instrument.electric-overdrive" = "Гитара с перегрузом";
 "instrument.electric-overdrive.tags" = "электрогитара, перегруз, дисторшн, рок";
+"instrument.electric-power-open" = "Гитара: квинты, открытые";
+"instrument.electric-power-open.tags" = "электрогитара, дисторшн, квинты, рифф, рок, метал";
+"instrument.electric-power-palm" = "Гитара: квинты, приглушённые";
+"instrument.electric-power-palm.tags" = "электрогитара, дисторшн, квинты, глушение, рифф, рок, метал";
 "instrument.fm-piano-tx81z" = "FM-пиано (TX81Z)";
 "instrument.fm-piano-tx81z.tags" = "fm-пиано, 80-е, электропиано";
 "instrument.folk-harp" = "Кельтская арфа";

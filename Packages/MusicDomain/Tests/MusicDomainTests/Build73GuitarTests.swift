@@ -183,4 +183,60 @@ struct Build73GuitarTests {
         #expect(result.project.tracks.first { $0.role == .harmony }?.studioSound == "electric-overdrive")
         #expect(result.upgrades.allSatisfy { $0.wanted != "electric-overdrive" })
     }
+    // MARK: The power-chord recordings (Carbonthief, CC0)
+
+    @Test func theRecordingsAreCatalogInstrumentsOfTheirOwnPack() throws {
+        let open = try #require(InstrumentCatalog.entry(DistortedGuitar.powerOpen))
+        let palm = try #require(InstrumentCatalog.entry(DistortedGuitar.powerPalm))
+        #expect(open.isPackOnly && palm.isPackOnly, "They come with their pack")
+        #expect(open.full?.packID == "power-guitar-full" && palm.full?.packID == "power-guitar-full")
+        #expect(open.range.contains(28) && open.range.contains(43) && palm.range.contains(39))
+        #expect(open.source.license == "CC0-1.0" && open.source.collection == "carbonthief-7string")
+        #expect(!open.claudeVisible && !palm.claudeVisible, "Claude does not pick them: the riff player does")
+        #expect(DistortedGuitar.sampledPowerChords(installed: ["power-guitar-full"]))
+        #expect(!DistortedGuitar.sampledPowerChords(installed: []) && !DistortedGuitar.sampledPowerChords(installed: ["electric-guitars-full"]))
+    }
+
+    @Test func withTheRecordingsEachHitIsOneNoteAndMutedHitsHaveATrackOfTheirOwn() throws {
+        var project = try Self.song(energy: .normal, name: "Verse")
+        let written = DistortedGuitar.perform(&project, sampled: true)
+        #expect(written == [project.sections[0].id])
+        let open = try #require(Self.rhythm(project))
+        let palm = try #require(project.tracks.firstIndex { $0.name == DistortedGuitar.palmTrackName })
+        #expect(project.tracks[open].studioSound == DistortedGuitar.powerOpen && project.tracks[palm].studioSound == DistortedGuitar.powerPalm)
+        let section = project.sections[0]
+        let opens = Build68GuitarPhrasesTests.notes(project, track: open, section: section)
+        let mutes = Build68GuitarPhrasesTests.notes(project, track: palm, section: section)
+        #expect(!opens.isEmpty && !mutes.isEmpty, "A verse chugs between its open hits")
+        #expect((opens + mutes).allSatisfy { (28...39).contains($0.pitch) }, "Roots in the recordings' range: \((opens + mutes).map(\.pitch))")
+        #expect(Dictionary(grouping: opens, by: \.tick).values.allSatisfy { $0.count == 1 }, "One note plays the whole chord")
+        #expect(opens.map(\.tick).allSatisfy { tick in !mutes.contains { $0.tick == tick } }, "A hit is either open or muted")
+        // The roots follow the chords A minor, F, C, G.
+        for (bar, root) in [9, 5, 0, 7].enumerated() {
+            let inBar = (opens + mutes).filter { $0.tick / barTicks == bar }
+            #expect(inBar.allSatisfy { $0.pitch % 12 == root }, "Bar \(bar + 1): \(inBar.map(\.pitch))")
+        }
+        #expect(project.sections[0].backing?.restingTracks?.contains(project.tracks[0].id) == true)
+        try project.validate()
+    }
+
+    @Test func aSongWithRoomForOnlyOneMoreTrackIsLeftAlone() throws {
+        var project = try Self.song()
+        while project.tracks.count < 7 { project.tracks.append(Track(role: .melody)) }
+        let before = project
+        #expect(DistortedGuitar.perform(&project, sampled: true).isEmpty)
+        #expect(project == before)
+    }
+
+    @Test func claudeBackingUsesTheRecordingsOnlyWhenThePackIsInstalled() throws {
+        var brief = BackingBrief(style: "rock", keepKeyAndTempo: false, form: .free)
+        let without = try ClaudeBacking.candidate(try Build67StandInTests.plan(bass: "bass-finger"), brief: brief, project: .demo())
+        #expect(without.project.tracks.allSatisfy { $0.studioSound != DistortedGuitar.powerOpen }, "Three-note power chords on the overdrive")
+        brief.installedPacks = ["power-guitar-full"]
+        let with = try ClaudeBacking.candidate(try Build67StandInTests.plan(bass: "bass-finger"), brief: brief, project: .demo())
+        #expect(with.project.tracks.contains { $0.studioSound == DistortedGuitar.powerOpen })
+        #expect(with.project.tracks.contains { $0.studioSound == DistortedGuitar.powerPalm })
+        #expect(with.project.tracks.first { $0.role == .harmony }?.studioSound == "electric-overdrive", "The chord track keeps the overdrive and rests")
+        #expect(with.upgrades.isEmpty || with.upgrades.allSatisfy { $0.wanted != DistortedGuitar.powerOpen })
+    }
 }

@@ -310,6 +310,9 @@ def load(collection_root: Path, spec: dict) -> list[Region]:
     if spec.get("detectPitch"):
         for region in regions:
             region.extra["detectPitch"] = True
+    if spec.get("filter"):   # 73: an ffmpeg -af chain applied to this spec's source files when they are decoded
+        for region in regions:
+            region.extra["filter"] = spec["filter"]
     if "padMap" in spec:   # SFZ kits: GM key → pad
         mapping = {int(k): v for k, v in spec["padMap"].items()}
         kept = []

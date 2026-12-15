@@ -277,7 +277,8 @@ def _prep_zone(work: Path, index: int, region, recipe: dict, seconds: float, rat
     if region.extra.get("stack"):
         audio.decode_stack(sources.source_dir(source), region.extra["stack"], raw, rate, channels, max_seconds=window + 0.5)
     else:
-        audio.decode(path, raw, rate, channels, start=region.offset, end=region.end, max_seconds=window + 0.5)
+        audio.decode(path, raw, rate, channels, start=region.offset, end=region.end, max_seconds=window + 0.5,
+                     af=region.extra.get("filter"))
     args = [f"max={seconds:.3f}", f"fade={recipe.get('fadeMs', 30)}", f"pitch={1 if region.pitched else 0}"]
     if loop_mode:
         args += ["mode=sustain", f"minLoop={recipe.get('minLoop', 0.35)}", f"maxLoop={recipe.get('maxLoop', 2.5)}",

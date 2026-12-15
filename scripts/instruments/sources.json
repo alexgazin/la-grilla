@@ -80,6 +80,13 @@
      "credit": "Black And Blue Basses by Karoryfer Samples, CC0 1.0", "homepage": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses"},
     {"id": "jsteeldrum", "kind": "git", "url": "https://github.com/sfzinstruments/jlearman.SteelDrum", "commit": "dc15a36ad69a43b0d240fcbd0cc78fbc61b2b47e",
      "licence": "Unlicense", "licenceFile": "LICENSE", "licenceMarker": "This is free and unencumbered software released into the public domain.",
-     "credit": "jSteelDrum by Jeff Learman, Unlicense (public domain)", "homepage": "https://github.com/sfzinstruments/jlearman.SteelDrum"}
+     "credit": "jSteelDrum by Jeff Learman, Unlicense (public domain)", "homepage": "https://github.com/sfzinstruments/jlearman.SteelDrum"},
+    {"id": "carbonthief-7string", "kind": "archive",
+     "url": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/Guitar%20by%20Carbonthief.xrni",
+     "commit": "2014-08-30", "sha256": "e43523eaf874b1aabafb6f40d7d2b21aa7634df356e314a9ceeeb2e6d3570b8e",
+     "licence": "CC0-1.0", "licenceUrl": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/LICENSE.txt",
+     "licenceFile": "LICENSE-source.txt", "licenceMarker": "CC0, Public Domain",
+     "credit": "Carbonthief, Seven String Guitar (an Ibanez 7-string: sustained and palm-muted power chords), CC0 1.0 / public domain; an amplifier and a cabinet were added to the clean samples",
+     "homepage": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html"}
   ]
 }

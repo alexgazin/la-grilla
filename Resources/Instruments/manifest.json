@@ -23,9 +23,9 @@
   "instruments": 66,
   "kits": 8,
   "textures": 10,
-  "packOnly": 22,
+  "packOnly": 24,
   "coreBytes": 42082935,
-  "previewBytes": 3379363,
+  "previewBytes": 3447695,
   "ramBytes": 202408232
  },
  "instruments": {
@@ -15356,6 +15356,28 @@
     "file": "previews/electric-di.m4a",
     "bytes": 33637,
     "sha256": "408f41856750e33752179985ae6f466f9d4e4c5e461e93e75d0f4e6c9fa11e2c"
+   }
+  },
+  "electric-power-open": {
+   "pack": "P25",
+   "collections": [
+    "carbonthief-7string"
+   ],
+   "preview": {
+    "file": "previews/electric-power-open.m4a",
+    "bytes": 33699,
+    "sha256": "b56fe888f25766390068e59c0b39277a081c5812896475e6187d8344bef2a790"
+   }
+  },
+  "electric-power-palm": {
+   "pack": "P25",
+   "collections": [
+    "carbonthief-7string"
+   ],
+   "preview": {
+    "file": "previews/electric-power-palm.m4a",
+    "bytes": 34633,
+    "sha256": "2ce44d11ef3facc1b1cb0ffe1ea9f7e77858326d6d32c0078cce424003bf4f0f"
    }
   },
   "fm-piano-tx81z": {
