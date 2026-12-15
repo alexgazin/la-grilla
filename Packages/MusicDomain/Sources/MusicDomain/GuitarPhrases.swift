@@ -133,7 +133,9 @@ public enum GuitarPhrases {
         guard !library.cells.isEmpty, let style = style(words: words),
               let harmony = project.tracks.firstIndex(where: { $0.role == .harmony }), project.tracks[harmony].locked != true,
               project.tracks[harmony].instrumentPlugin == nil,
-              let entry = InstrumentCatalog.entry(project.tracks[harmony].studioSound), entry.family == .guitar else { return [] }
+              let entry = InstrumentCatalog.entry(project.tracks[harmony].studioSound), entry.family == .guitar,
+              // 73: a distorted guitar plays power chords and chugs (`DistortedGuitar`), not a clean comping.
+              !DistortedGuitar.sounds.contains(entry.id) else { return [] }
         let pool = library.cells.indices.filter { library.cells[$0].style == style }
         guard !pool.isEmpty else { return [] }
         let harmonyID = project.tracks[harmony].id

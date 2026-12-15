@@ -368,7 +368,20 @@ public enum ClaudeBacking {
         // guitar, upright bass, a flute line, hand percussion), so a backing is no longer the new
         // song's piano and the classic bass under every style; the musician's words win.
         let words = brief.style + " " + brief.mood
-        let lineup = StyleBand.lineup(words: words, plan: plan.instruments, project: result,
+        // 73 · "Start with a handpan, then a rock band": that instrument plays the intro (`IntroLead`) and no other part,
+        // so the band is read without it and the plan's pick of it for the whole song is left out.
+        let intro = brief.form == .keep ? nil : IntroLead.parse(words)
+        var lineupPlan = plan.instruments
+        if let intro, var picks = lineupPlan {
+            func same(_ value: String?, _ role: TrackRole) -> Bool {
+                guard let value, !value.isEmpty else { return false }
+                return InstrumentCatalog.repair(value, role: role)?.entry.id == intro.id
+            }
+            if same(picks.chords, .harmony) { picks.chords = "" }
+            if same(picks.melody, .melody) { picks.melody = "" }
+            lineupPlan = picks
+        }
+        let lineup = StyleBand.lineup(words: intro.map { IntroLead.removing($0, from: words) } ?? words, plan: lineupPlan, project: result,
                                       lead: !brief.addsLead ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style,
                                       variation: UInt64(max(0, brief.variation)) &+ UInt64(brief.recent.count))
         // 64: the drums' kit as asked (the plan's, the request's words, the style's or genre's kit);
@@ -523,6 +536,10 @@ public enum ClaudeBacking {
         // 68 · A guitar on the chords comps like a studio guitarist: real GuitarSet cells on the parts'
         // chords (`GuitarPhrases`), on their own track, played as recorded (LiveLines leaves them alone).
         GuitarPhrases.perform(&result, style: words, seed: StyleHarmony.seed(words + " guitar") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)))
+        // 73 · A distorted guitar plays power chords and palm-muted chugs, not full chords (`DistortedGuitar`).
+        DistortedGuitar.perform(&result, seed: StyleHarmony.seed(words + " distortion") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)))
+        // 73 · The intro the words ask for plays on the instrument they name, the band resting in it.
+        if let intro { IntroLead.perform(&result, request: intro, only: Set(changes.map(\.sectionID))) }
         let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
             ?? RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         // 68 · The parts' drums played by a real drummer (`DrumPhrases`): one Groove MIDI Dataset drummer's

@@ -56,7 +56,7 @@ if all((ROOT/f'Resources/{lang}.lproj/Instruments.strings').exists() for lang in
  for f,lang in zip(instrument_localized,['en','ru']):objects[f]['name']=lang
  resource_refs.append(obj('instrument_strings','PBXVariantGroup',children=instrument_localized,name='Instruments.strings',sourceTree='<group>'))
 # 60: each build-60 feature has its own table (owned by one group), so Localizable.strings stays frozen.
-# 61: Stems (T), Room (J), Plugins (U), Tablet (I) and Master (M). 66: Safety (G, report and block), Access (J, accessibility of the editors), AI (F, consent and disclosure) and Transport (I, loop, playhead, mixer, haptics). 69: BackingTrack (backing mode). 70: Studio (the studio version). 71: Tape (the tape loop).
+# 61: Stems (T), Room (J), Plugins (U), Tablet (I) and Master (M). 66: Safety (G, report and block), Access (J, accessibility of the editors), AI (F, consent and disclosure) and Transport (I, loop, playhead, mixer, haptics). 69: BackingTrack (backing mode). 70: Studio (the studio version). 71: Tape (the tape loop). 73: dynamics, distortion and packs (musician feedback).
 for table in ['Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops','Stems','Room','Plugins','Tablet','Master','Safety','Access','AI','Transport','BackingTrack','Studio','Tape']:
  if all((ROOT/f'Resources/{lang}.lproj/{table}.strings').exists() for lang in ['en','ru']):
   table_localized=[ref('Resources/'+lang+f'.lproj/{table}.strings','text.plist.strings') for lang in ['en','ru']]
@@ -113,7 +113,7 @@ productgroup=obj('products','PBXGroup',children=product_refs,name='Products',sou
 rootgroup=obj('rootgroup','PBXGroup',children=groups+[productgroup],sourceTree='<group>')
 app_id=ident('target:LaGrilla');test_id=ident('target:LaGrillaUITests');demo_id=ident('target:LaGrillaDemoTests')
 def phase(key,isa,files):return obj('phase:'+key,isa,buildActionMask=2147483647,files=files,runOnlyForDeploymentPostprocessing=0)
-appsettings=dict(base,PRODUCT_BUNDLE_IDENTIFIER='com.alexgazin.LaGrilla',PRODUCT_NAME='$(TARGET_NAME)',GENERATE_INFOPLIST_FILE='NO',INFOPLIST_FILE='App/Info.plist',MARKETING_VERSION='1.0.0',CURRENT_PROJECT_VERSION='72',ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon',INFOPLIST_KEY_CFBundleDisplayName='La Grilla',INFOPLIST_KEY_LSApplicationCategoryType='public.app-category.music',INFOPLIST_KEY_UIApplicationSceneManifest_Generation='YES',INFOPLIST_KEY_UISupportedInterfaceOrientations='UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight')
+appsettings=dict(base,PRODUCT_BUNDLE_IDENTIFIER='com.alexgazin.LaGrilla',PRODUCT_NAME='$(TARGET_NAME)',GENERATE_INFOPLIST_FILE='NO',INFOPLIST_FILE='App/Info.plist',MARKETING_VERSION='1.0.0',CURRENT_PROJECT_VERSION='73',ASSETCATALOG_COMPILER_APPICON_NAME='AppIcon',INFOPLIST_KEY_CFBundleDisplayName='La Grilla',INFOPLIST_KEY_LSApplicationCategoryType='public.app-category.music',INFOPLIST_KEY_UIApplicationSceneManifest_Generation='YES',INFOPLIST_KEY_UISupportedInterfaceOrientations='UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight')
 if launch.exists():appsettings['INFOPLIST_KEY_UILaunchStoryboardName']='LaunchScreen'
 # 59: the pack server fills Info.plist GrillaPackBaseURL; the asset-pack switch is visible to code.
 appsettings.update(GRILLA_ASSET_PACKS='YES' if ASSET_PACKS else 'NO',GRILLA_PACK_BASE_URL=PACK_BASE_URL)

@@ -114,7 +114,7 @@ public struct MusicCompilationCache:Sendable {
         let identities=project.tracks.map(\.id),tempo=articulated ? project.bpm:0
         if let performed,performed.compilation==compileCount,performed.loopStart==loopStart,performed.tracks==identities,
            performed.kinds==kinds,performed.tempo==tempo{return performed.notes}
-        let felt=PlaybackFeel.apply(compiled,project:project,floor:loopStart,end:project.length)
+        let felt=PhraseDynamics.apply(PlaybackFeel.apply(compiled,project:project,floor:loopStart,end:project.length),project:project)
         let result=articulated ? PartArticulation.apply(felt,project:project):felt
         performed=Performed(compilation:compileCount,loopStart:loopStart,tracks:identities,kinds:kinds,tempo:tempo,notes:result)
         return result

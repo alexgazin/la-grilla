@@ -85,7 +85,11 @@ public enum StyleBand {
          Band("blues", chords: [i("electric-clean"), i("organ-drawbar")], bass: [i("bass-finger"), i("upright-pizz")], lead: [i("harmonica")], kit: "kit-studio", genre: .rock)),
         (["gospel", "госпел*"],
          Band("gospel", chords: [i("organ-drawbar")], bass: [i("bass-flatwound"), i("bass-finger")], lead: [i("grand-steinway")], kit: "kit-studio", genre: .rnb)),
-        (["rapcore", "рэпкор*", "rap rock", "рэп рок", "nu metal", "ню метал*", "punk*", "панк*", "metal", "heavy metal", "metalcore", "метал", "металл", "grunge", "гранж*", "hard rock", "хард рок"],
+        (["rapcore", "рэпкор*", "rap rock", "рэп рок", "nu metal", "ню метал*", "punk*", "панк*", "metal", "heavy metal", "metalcore", "метал", "металл", "grunge", "гранж*", "hard rock", "хард рок",
+          // 73 · Andrey: "in the spirit of Kasabian, Limp Bizkit, Linkin Park and Static-X" is a distorted-guitar band.
+          "alternative rock", "alt rock", "альтернатив* рок*", "post grunge", "industrial rock", "индастриал*", "тяжел* рок*",
+          "kasabian", "касабиан*", "limp bizkit", "лимп бизкит*", "linkin park", "линкин парк*", "static x", "статик икс*",
+          "korn", "слипкнот*", "slipknot", "system of a down", "rage against the machine", "deftones", "evanescence"],
          Band("punk", chords: [i("electric-overdrive")], bass: [i("bass-vintage"), i("bass-finger")], kit: "kit-rock", genre: .rock)),
         (["indie", "инди"],
          Band("indie", chords: [i("electric-clean")], bass: [i("bass-finger")], lead: [i("glockenspiel")], kit: "kit-studio", genre: .pop)),

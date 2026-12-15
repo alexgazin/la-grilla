@@ -58,7 +58,7 @@ struct ClaudeComposerView: View {
         // 65: the last songs for a similar request, so a new form differs from them (kept on this iPhone).
         brief.recent = StyleMemoryStore.shared.recent(for: styleText + " " + mood)
         // 67: a pack that is not on this iPhone gets a recorded stand-in, never a synth fallback.
-        brief.installedPacks = PackManager.shared.instrumentAvailability.playingPacks
+        brief.installedPacks = PackManager.shared.installedPackIDs  // 73: installed, not only playing
         return brief
     }
     /// 65: Claude reads the last songs' fingerprints only with consent to send the style memory.
