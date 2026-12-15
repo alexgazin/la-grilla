@@ -49,6 +49,18 @@ public enum MusicalNotation {
         return (prefersFlats(keyRoot: root, minor: minor) ? flats:sharps)[pitch]
     }
 
+    /// 74 · The name of a chord's root (or slash bass) a lead sheet would write in this key. Notes of the key's scale keep
+    /// their letters (`pitchClassName`); a chord on any other note is a borrowed or secondary chord and is written the
+    /// way musicians write it: ♭II ♭III ♭VI ♭VII in major and ♭II in minor with flats (B♭ and E♭ in C, not A♯ and D♯),
+    /// the raised degrees (♯IV, and in minor the major III, ♯VI and the leading tone) with sharps (G♯°7 in D minor, F♯ in C).
+    public static func chordRootName(_ pitchClass: Int, keyRoot: Int, minor: Bool, spelling: PitchSpelling = .automatic) -> String {
+        guard spelling == .automatic else { return pitchClassName(pitchClass, keyRoot: keyRoot, minor: minor, spelling: spelling) }
+        let pitch = pc(pitchClass), relative = pc(pitch - pc(keyRoot))
+        if (minor ? minorScale : majorScale).contains(relative) { return pitchClassName(pitch, keyRoot: keyRoot, minor: minor) }
+        let useFlats = minor ? relative == 1 : [1, 3, 8, 10].contains(relative)
+        return (useFlats ? flats : sharps)[pitch]
+    }
+
     public static func noteName(_ midiPitch: Int, keyRoot: Int, minor: Bool, spelling: PitchSpelling = .automatic) -> String {
         if spelling == .solfege {
             let written = noteName(midiPitch, keyRoot: keyRoot, minor: minor, spelling: .automatic)
@@ -69,14 +81,14 @@ public enum MusicalNotation {
         let suffix = chord.customIntervals.map { "{" + $0.map(String.init).joined(separator:",") + "}" } ?? chord.quality.rawValue
         let bassName = chord.slashBass.map { pitch in
             let written=spelling == .automatic ? ChordWriting.name(chord.slashBassSpelling,for:pitch):nil
-            return "/"+(written ?? pitchClassName(pitch,keyRoot:keyRoot,minor:minor,spelling:spelling))
-        } ?? (chord.bassPitchClass != chord.root ? "/"+pitchClassName(chord.bassPitchClass,keyRoot:keyRoot,minor:minor,spelling:spelling) : "")
+            return "/"+(written ?? chordRootName(pitch,keyRoot:keyRoot,minor:minor,spelling:spelling))
+        } ?? (chord.bassPitchClass != chord.root ? "/"+chordRootName(chord.bassPitchClass,keyRoot:keyRoot,minor:minor,spelling:spelling) : "")
         return root + suffix + bassName
     }
 
     public static func rootName(_ chord:Chord,keyRoot:Int,minor:Bool,spelling:PitchSpelling = .automatic)->String {
         let written=spelling == .automatic ? ChordWriting.name(chord.rootSpelling,for:chord.root):nil
-        return written ?? pitchClassName(chord.root,keyRoot:keyRoot,minor:minor,spelling:spelling)
+        return written ?? chordRootName(chord.root,keyRoot:keyRoot,minor:minor,spelling:spelling)
     }
 
     /// Spell chord tones by their interval/letter, rather than treating a minor

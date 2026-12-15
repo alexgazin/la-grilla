@@ -151,6 +151,8 @@ public enum GuitarShapes {
             guard sounding.count == 6 - low.offset else { return }
             let lowPitch = tuning[low.offset] + (low.element ?? 0)
             guard lowPitch % 12 == bass, (lowest...highestBass).contains(lowPitch) else { return }
+            // 74: the lowest string must also be the lowest sound (an open D under an E♭ on the A string made E♭maj9 a D bass).
+            guard sounding.allSatisfy({ tuning[$0.offset] + ($0.element ?? 0) >= lowPitch }) else { return }
             let classes = Set(sounding.map { (tuning[$0.offset] + ($0.element ?? 0)) % 12 })
             guard required.isSubset(of: classes) else { return }
             let fretted = sounding.compactMap(\.element).filter { $0 > 0 }
