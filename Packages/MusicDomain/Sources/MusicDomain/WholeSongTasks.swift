@@ -326,7 +326,7 @@ public enum WholeSongPrompt {
         // 61: the instruments the description names go on the tracks (the melody on the guide), and
         // naming only melodic ones with no genre chip ("handpan and bansuri flute") leaves out the beat.
         let beatless = brief.genre == nil && (!InstrumentRequest.wantsRhythm(brief.text) || !StyleBand.wantsBeat(brief.text))
-        let instruments = InstrumentRequest.filled(profile.map { $0.instruments(in: brief.text) } ?? InstrumentRequest.plan(brief.text))
+        let instruments = InstrumentRequest.filled((profile.map { $0.instruments(in: brief.text) } ?? InstrumentRequest.plan(brief.text)).map { StyleBand.resolvingBareGuitar($0, words: brief.text) })
         // 65: a new song's form comes from the style's forms (`StyleForms`), unlike the last songs
         // for a similar request; the fixture, and a song around the musician's own melody, keep the
         // six 8-bar parts they always had. 66: the style profile's sub-family, energy and density.

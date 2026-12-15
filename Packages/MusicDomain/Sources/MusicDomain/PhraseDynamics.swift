@@ -49,6 +49,7 @@ public enum PhraseDynamics {
         let dice = project.tracks.map { FeelDice(track: $0.id) }
         let click = project.tracks.firstIndex { $0.id == ClickTrack.id }
         var result = notes
+        let lines = lineShapes(notes, project: project, origin: origin)
         for index in notes.indices {
             let note = notes[index]
             guard roles.indices.contains(note.track), note.track != click else { continue }
@@ -58,10 +59,60 @@ public enum PhraseDynamics {
             guard scale > 0 else { continue }
             let role = PlaybackFeel.role(of: note, track: roles[note.track])
             let shape = shape(role: role, pad: note.pad, tick: absolute, part: part, dice: dice[note.track])
-            var velocity = Double(note.velocity)
+            var velocity = Double(note.velocity) + (lines[index] ?? 0) * min(1.3, scale)
             if shape.ghost < 1 { velocity *= 1 - (1 - shape.ghost) * min(1, scale) }
             velocity += max(-Double(reach), min(Double(reach), shape.total * scale))
             result[index].velocity = min(127, max(1, Int(velocity.rounded())))
+        }
+        return result
+    }
+
+    // MARK: The line of a melody
+
+    /// Tracks whose notes are a riff or a comping, not a line a singer or a soloist phrases.
+    static func isRiffTrack(_ track: Track) -> Bool {
+        track.name == GuitarPhrases.trackName || track.name == DistortedGuitar.palmTrackName || track.name == IntroLead.trackName
+            || track.name?.hasPrefix("Chords ·") == true
+    }
+
+    /// How a player shapes a line: each phrase (notes with less than a beat between them) swells to a peak and falls back,
+    /// starts a little firmer and ends softer, leans on long notes and on a leap upwards, and the higher notes of the phrase
+    /// are a little louder. In velocity steps before the depth; the note index → steps.
+    static func lineShapes(_ notes: [CompiledNote], project: Project, origin: Int) -> [Int: Double] {
+        var result: [Int: Double] = [:]
+        let roles = project.tracks.map(\.role)
+        for track in project.tracks.indices where roles[track] == .melody && !isRiffTrack(project.tracks[track]) {
+            let indices = notes.indices.filter { notes[$0].track == track && notes[$0].pad < 0 }
+                .sorted { notes[$0].tick == notes[$1].tick ? notes[$0].pitch < notes[$1].pitch : notes[$0].tick < notes[$1].tick }
+            guard indices.count >= 3 else { continue }
+            // Phrases: a gap of a beat or more ends one. A chord (notes on one tick) counts as one position.
+            var phrases: [[Int]] = [[]]
+            var lastEnd = Int.min
+            for index in indices {
+                if let last = phrases[phrases.count - 1].last, notes[index].tick - lastEnd >= ppq, notes[last].tick != notes[index].tick { phrases.append([]) }
+                phrases[phrases.count - 1].append(index)
+                lastEnd = max(lastEnd == Int.min ? 0 : lastEnd, notes[index].tick + notes[index].duration)
+            }
+            for phrase in phrases where phrase.count >= 3 {
+                let pitches = phrase.map { notes[$0].pitch }
+                let low = pitches.min() ?? 0, high = pitches.max() ?? 0
+                var previous: Int?
+                for (position, index) in phrase.enumerated() {
+                    let t = Double(position) / Double(phrase.count - 1)
+                    var step = 6 * sin(Double.pi * t) - 3
+                    if position == 0 { step += 2 }
+                    if position == phrase.count - 1 { step -= 3 }
+                    let duration = notes[index].duration
+                    if duration >= 2 * ppq { step += 5 } else if duration >= ppq { step += 3 }
+                    if let previous {
+                        let leap = notes[index].pitch - previous
+                        if leap >= 5 { step += 3 } else if leap <= -5 { step -= 1 }
+                    }
+                    if high > low { step += Double(notes[index].pitch - low) / Double(high - low) * 4 - 2 }
+                    result[index] = max(-12, min(12, step))
+                    previous = notes[index].pitch
+                }
+            }
         }
         return result
     }

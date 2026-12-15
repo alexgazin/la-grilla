@@ -179,6 +179,25 @@ public enum StyleBand {
         }
     }
 
+    /// 73 · "Rock anthem with big guitars": the bare word "guitar" reads as the steel-string acoustic, which then beat the
+    /// rock band's overdriven guitar. A bare "guitar" follows the style's own guitar (the rock band's overdrive, the
+    /// indie band's clean guitar); only a word that says which guitar (acoustic, steel, nylon, classical, folk,
+    /// flamenco…) keeps the acoustic. Songs of no style keep the acoustic, as before.
+    public static func resolvingBareGuitar(_ instruments: BackingPlan.Instruments, words: String) -> BackingPlan.Instruments {
+        var result = instruments
+        guard result.chords == "steel-guitar", !namesAcousticGuitar(words), let first = band(for: words)?.chords.first,
+              case .instrument(let id) = first, InstrumentCatalog.entry(id)?.family == .guitar else { return instruments }
+        result.chords = id
+        return result
+    }
+
+    /// 73 · Whether the words say which guitar they mean, the acoustic one: «акустическая», "steel", "nylon", "classical", "folk"…
+    static func namesAcousticGuitar(_ words: String) -> Bool {
+        let text = words.lowercased()
+        return ["acoustic", "акустич", "steel", "стальн", "nylon", "нейлон", "classical", "классич", "folk", "фолк", "spanish", "испанск",
+                "flamenco", "фламенко", "bossa", "босса", "country", "кантри", "unplugged", "campfire", "у костра", "бард"].contains { text.contains($0) }
+    }
+
     /// 65 · The genre the offline composers play for a style the genres do not name (flamenco: the
     /// acoustic beats, folk: acoustic, gospel: R&B); nil otherwise.
     public static func fallbackGenre(for text: String) -> BeatPreset.Genre? { enabled ? style(text)?.genre : nil }
@@ -241,13 +260,14 @@ public enum StyleBand {
     /// profile plays no synths and the profile's kit comes before the band's.
     public static func lineup(words: String, plan: BackingPlan.Instruments?, project: Project, lead: LeadPlace, profile: MusicStyleProfile? = nil,
                               variation: UInt64 = 0) -> Lineup {
-        let named = profile.map { $0.instruments(in: words) ?? BackingPlan.Instruments() } ?? InstrumentRequest.plan(words) ?? BackingPlan.Instruments()
+        var named = profile.map { $0.instruments(in: words) ?? BackingPlan.Instruments() } ?? InstrumentRequest.plan(words) ?? BackingPlan.Instruments()
         let only = InstrumentRequest.namesOnly(words)
         let refused = InstrumentRequest.refused(words)
         let wantsBass = InstrumentRequest.mentionsBass(words)
         let refusesBass = InstrumentRequest.refusesBass(words) || (only && named.bass == nil && !wantsBass)
         let refusesDrums = InstrumentRequest.refusesRhythm(words) || (only && !InstrumentRequest.wantsRhythm(words))
         let band = enabled ? profile?.subFamily?.band ?? Self.band(for: words) : nil
+        named = resolvingBareGuitar(named, words: words)
         var lineup = Lineup(instruments: BackingPlan.Instruments(), only: only, refusesBass: refusesBass, refusesDrums: refusesDrums, band: band)
         func isRefused(_ id: String) -> Bool {
             if profile?.replaces(id) == true { return true }

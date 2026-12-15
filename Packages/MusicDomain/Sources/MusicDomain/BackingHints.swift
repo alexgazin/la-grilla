@@ -12,8 +12,12 @@ public enum RulesBackingComposer {
     public static func genre(for style: String) -> BeatPreset.Genre? {
         let words = genreWords(style)
         guard !words.isEmpty else { return nil }
-        for entry in styleWords where (entry.names + entry.sounds).contains(where: { includes(words, key: $0) }) { return entry.genre }
-        return titleGenre(words)
+        // 73 · A style word beats an instrument word: «рок с гитарами» and "rock anthem with big guitars" are rock, not
+        // acoustic (the bare word "guitar" is an acoustic sign only when no style is named).
+        for entry in styleWords where entry.names.contains(where: { includes(words, key: $0) }) { return entry.genre }
+        if let title = titleGenre(words) { return title }
+        for entry in styleWords where entry.sounds.contains(where: { includes(words, key: $0) }) { return entry.genre }
+        return nil
     }
 
     /// 61 · The genre a text names by a style word alone ("lo-fi", «джаз», "ambient"), not by an

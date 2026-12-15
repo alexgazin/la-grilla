@@ -12,7 +12,7 @@ import Testing
     static func plan(_ instruments: [String?]) throws -> BackingPlan {
         let chords = ["Dm", "F", "Bb"]
         let parts = instruments.enumerated().map { part("Part \($0.offset + 1)", chords[$0.offset % 3], instrument: $0.element) }
-        let json = #"{"title": "T", "tempo": 95, "key": {"root": "D", "mode": "minor"}, "explanation": "", "instruments": {"chords": "electric-overdrive"}, "sections": [\#(parts.joined(separator: ","))]}"#
+        let json = #"{"title": "T", "tempo": 95, "key": {"root": "D", "mode": "minor"}, "explanation": "", "instruments": {"chords": "piano-v2"}, "sections": [\#(parts.joined(separator: ","))]}"#
         return try JSONDecoder().decode(BackingPlan.self, from: Data(json.utf8))
     }
 
@@ -31,7 +31,7 @@ import Testing
         let result = try Self.build(["hang", "", ""])
         let project = result.project
         let chords = try #require(project.tracks.firstIndex { $0.role == .harmony })
-        #expect(project.tracks[chords].studioSound == "electric-overdrive")
+        #expect(project.tracks[chords].studioSound == "piano-v2")
         let extra = try #require(project.tracks.firstIndex { $0.studioSound == "hang" })
         #expect(project.tracks[extra].role == .melody && (project.tracks[extra].name ?? "").hasPrefix("Chords"))
         #expect(!Self.notes(project, track: extra, section: 0).isEmpty)
@@ -67,7 +67,7 @@ import Testing
         #expect(without.project.tracks.map(\.name) == empty.project.tracks.map(\.name))
         #expect(Compiler.notes(without.project) == Compiler.notes(empty.project))
         // The song's own chord instrument as an override adds no track either.
-        let same = try Self.build(["electric-overdrive", "", ""])
+        let same = try Self.build(["piano-v2", "", ""])
         #expect(same.project.tracks.count == without.project.tracks.count)
     }
 

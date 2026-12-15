@@ -239,4 +239,18 @@ struct Build73GuitarTests {
         #expect(with.project.tracks.first { $0.role == .harmony }?.studioSound == "electric-overdrive", "The chord track keeps the overdrive and rests")
         #expect(with.upgrades.isEmpty || with.upgrades.allSatisfy { $0.wanted != DistortedGuitar.powerOpen })
     }
+    @Test(arguments: ["rock anthem with big guitars", "рок с мощными гитарами", "punk with guitars and drums", "hard rock, loud guitars"])
+    func aBareGuitarInARockRequestIsTheStylesElectricGuitar(_ words: String) throws {
+        let run = try WholeSongPipeline.run(WholeSongBrief(text: words, language: .english), mode: .rules, defaults: SoundDefaults())
+        let project = try #require(run.draft).project
+        let chords = project.tracks.first { $0.role == .harmony }?.studioSound
+        let guitars = project.tracks.compactMap(\.studioSound).filter { InstrumentCatalog.entry($0)?.family == .guitar }
+        #expect(guitars.contains("electric-overdrive") && chords != "steel-guitar", "\(words): chords \(chords ?? "-"), guitars \(guitars)")
+    }
+
+    @Test(arguments: ["acoustic guitar rock", "rock with a nylon guitar", "folk with guitars", "рок с акустической гитарой", "flamenco guitar"])
+    func aWordThatSaysWhichGuitarKeepsIt(_ words: String) {
+        #expect(StyleBand.namesAcousticGuitar(words), "\(words)")
+        #expect(!StyleBand.namesAcousticGuitar("rock anthem with big guitars") && !StyleBand.namesAcousticGuitar("тяжёлый рок с дисторшном"))
+    }
 }

@@ -195,7 +195,7 @@ public enum TrackBriefTask: ClaudeTask {
     /// instrument it replaces plays nowhere.
     static func instruments(_ answer: BackingPlan.Instruments?, text: String, profile: MusicStyleProfile? = nil, into brief: inout TrackBrief,
                             repairs: inout [String]) {
-        let local = profile.map { $0.instruments(in: text) } ?? InstrumentRequest.plan(text)
+        let local = (profile.map { $0.instruments(in: text) } ?? InstrumentRequest.plan(text)).map { StyleBand.resolvingBareGuitar($0, words: text) }
         var wanted = BackingPlan.Instruments()
         let slots: [(TrackRole, String?, String?, WritableKeyPath<BackingPlan.Instruments, String?>)] = [
             (.harmony, answer?.chords, local?.chords, \.chords), (.bass, answer?.bass, local?.bass, \.bass),

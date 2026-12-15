@@ -152,4 +152,58 @@ struct Build73DynamicsTests {
         let feelOnly = PlaybackFeel.apply(Compiler.notes(project), project: project, end: project.length)
         #expect(exported.map(\.velocity) != feelOnly.map(\.velocity), "The shape is on top of the feel")
     }
+    // MARK: The line of a melody
+
+    @Test func aMelodyPhraseSwellsAndFallsAndLeansOnLongNotesAndLeaps() throws {
+        let project = try PlaybackFeelTests.band(feel: .natural)
+        let melody = try #require(project.tracks.firstIndex { $0.role == .melody })
+        // One phrase of seven eighths, a rest of a bar, then a second phrase.
+        let pitches = [72, 74, 76, 79, 77, 76, 74]
+        var notes = pitches.enumerated().map { Self.note($0.offset * (ppq / 2), track: melody, pitch: $0.element, velocity: 90) }
+        notes[3].duration = ppq   // a long note
+        var second: [CompiledNote] = pitches.enumerated().map { Self.note(2 * barTicks + $0.offset * (ppq / 2), track: melody, pitch: $0.element, velocity: 90) }
+        second[3].duration = ppq
+        notes += second
+        let lines = PhraseDynamics.lineShapes(notes, project: project, origin: 0)
+        #expect(lines.count == 14, "Both phrases are shaped")
+        let first = (0..<7).map { lines[$0] ?? 0 }
+        #expect(first[3] > first[0] && first[3] > first[6], "The peak is in the middle: \(first)")
+        #expect(first[6] < first[5], "The phrase ends softer: \(first)")
+        #expect(first[3] - first[2] >= 3, "The long note after a leap up leans in: \(first)")
+        #expect(first.allSatisfy { abs($0) <= 12 })
+        // The second phrase is shaped like the first.
+        let secondShape: [Double] = (7..<14).map { lines[$0] ?? 0 }
+        for offset in 0..<7 {
+            let difference: Double = abs(secondShape[offset] - first[offset])
+            #expect(difference < 0.01, "Position \(offset): \(secondShape[offset]) against \(first[offset])")
+        }
+    }
+
+    @Test func aRiffTrackIsNotPhrasedLikeAMelody() throws {
+        var project = try PlaybackFeelTests.band(feel: .natural)
+        try project.addMelody(name: GuitarPhrases.trackName)
+        let riff = project.tracks.count - 1
+        let notes = (0..<8).map { Self.note($0 * (ppq / 2), track: riff, pitch: 40 + $0 % 3 * 7, velocity: 90) }
+        #expect(PhraseDynamics.lineShapes(notes, project: project, origin: 0).isEmpty)
+        var named = project
+        named.tracks[riff].name = "Lead guitar"
+        #expect(!PhraseDynamics.lineShapes(notes, project: named, origin: 0).isEmpty, "A lead line is phrased")
+    }
+
+    @Test func aMelodyKeepsMoreRangeThanBefore() throws {
+        let project = try PlaybackFeelTests.band(feel: .natural)
+        let melody = try #require(project.tracks.firstIndex { $0.role == .melody })
+        var notes: [CompiledNote] = []
+        for position in 0..<24 {
+            let tick: Int = position * (ppq / 2) + (position / 8) * ppq
+            let pitch: Int = 70 + (position * 5) % 9
+            notes.append(Self.note(tick, track: melody, pitch: pitch, velocity: 100))
+        }
+        let shaped: [Double] = PhraseDynamics.apply(notes, project: project).map { Double($0.velocity) }
+        let mean: Double = shaped.reduce(0, +) / Double(shaped.count)
+        var squares = 0.0
+        for value in shaped { squares += (value - mean) * (value - mean) }
+        let deviation: Double = (squares / Double(shaped.count)).squareRoot()
+        #expect(deviation >= 4, "A melody of one velocity is shaped into a line: σ \(deviation)")
+    }
 }
