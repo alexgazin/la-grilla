@@ -43,6 +43,8 @@ public enum SongPlanTask: ClaudeTask {
     - players: from PLAYERS; choruses play harder than verses; vocalSpace gentle or strong in sung parts.
     - feel from FEEL; strumHand matters only with the strum texture (answer normal elsewhere).
     - tempo 50–220 BPM; key root and major or minor; scale "" unless the musician asks for a mode or a handpan.
+    - a part's instrument: "" unless the chord instrument must change between parts (an intro on one instrument, the \
+    band after it); then an id from INSTRUMENTS, the instruments the musician names first.
     - instruments: ids from INSTRUMENTS for the chords, bass and melody and a drumKit or percussion id for drums: the \
     band that plays the style (bossa nova: nylon guitar, upright bass, flute; rock: electric guitar, bass guitar), the \
     instruments the musician names first; "" keeps the style's own sound.
@@ -70,6 +72,7 @@ public enum SongPlanTask: ClaudeTask {
             "energy": Schema.oneOf(SectionEnergy.allCases.map(\.rawValue)),
             "feel": Schema.oneOf(FeelLevel.allCases.map(\.rawValue)),
             "strumHand": Schema.oneOf(StrumHand.allCases.map(\.rawValue)),
+            "instrument": Schema.string("An id from INSTRUMENTS for the chords of this part when it differs from the song's chord instrument, or \"\""),
             "players": players,
             "sings": Schema.bool("True when the voice sings in this part"),
         ])
@@ -367,7 +370,7 @@ public enum WholeSongPrompt {
             return WholeSongPlan.Part(name: item.name, role: item.role, bars: item.bars, chords: chords, rhythm: beat?.id ?? "none",
                                       bass: partBass.rawValue, texture: partTexture.rawValue, energy: partEnergy.rawValue, feel: partFeel.rawValue,
                                       strumHand: partTexture == .strum ? (RulesBackingComposer.strumHand(for: genre) ?? .normal).rawValue : StrumHand.normal.rawValue,
-                                      players: players, sings: sings)
+                                      instrument: "", players: players, sings: sings)
         }
         let explanation = fixture ? "Fixture: a whole song in \(genre.title)."
             : form.map { WholeSongStrings.t("A %@ song by rules on this iPhone, form: %@.", NSLocalizedString(genre.title, comment: "Genre"), $0.parts.map { StyleForms.localizedName($0.name) }.joined(separator: " → ")) }
