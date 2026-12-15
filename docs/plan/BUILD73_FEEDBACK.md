@@ -57,3 +57,18 @@ Domain"), an Ibanez 7-string played as sustained and palm-muted power chords, on
 ## Not done
 - Per-part instruments in the plan itself (the schema still has one instrument per track) unless the 74 section says
   otherwise; `IntroLead` covers the case musicians ask for, an instrument for the opening part.
+
+## Build 74 · Tuning of the real instruments
+
+An independent harmonic-comb pitch estimator (separate from the pipeline's YIN) was run over all 1637 melodic zones of the shipped core banks.
+Where it and YIN agree, the per-file offset is written into the recipe as a `fileTune` table (cents by file name) and baked into the zone `tuneCents`.
+
+Measured on 19 retuned banks (zones where both estimators agree; residual = measured offset + `tuneCents`):
+
+- median residual under 1 cent for 17 of 19 banks (banjo 40 → 0, accordion 7 → 0, xylophone 3.2 → 0.2, honky-tonk 6.2 → 0.6, strings-spiccato 5 → 0.7);
+- zones off by more than 10 cents: 98 → 75 of 648 (the rest are zones the two estimators disagree on; they are left alone, not guessed).
+
+Full packs re-tabled and uploaded as new versions (audio untouched): pianos v3, keys v3, electric-guitars v5, basses v6, strings v3, brass v2, woodwinds v3, mallets v2, world v4.
+Not re-tabled: nylon-guitar-v2 and rhodes (several regions share a source file, so `retable` cannot map them; their cores are tuned, their full packs keep library tuning), grand-steinway (no zone needed a correction).
+
+What this does not claim: these are measurements, not a listening test. Zones with very weak or inharmonic partials (tubular bells, didgeridoo, timpani, electric-muted) are not reliably measurable.
