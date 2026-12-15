@@ -144,6 +144,7 @@ struct Build73GuitarTests {
     @Test(arguments: [
         "in the spirit of Kasabian and Limp Bizkit", "Linkin Park style, heavy", "Static-X industrial", "alternative rock with big riffs",
         "в духе Linkin Park и Limp Bizkit", "альтернативный рок", "тяжёлый рок", "Korn and Slipknot", "System of a Down", "Rage Against the Machine",
+        "like the Scorpions", "в стиле Скорпионс", "AC/DC riffs", "Metallica", "Nirvana", "Guns N' Roses", "Deep Purple", "Rammstein",
     ])
     func rockBandsNamedByArtistPlayADistortedGuitar(_ words: String) throws {
         let band = try #require(StyleBand.band(for: words), "\(words)")

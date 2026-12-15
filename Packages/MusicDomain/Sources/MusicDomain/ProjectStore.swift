@@ -16,7 +16,7 @@ public struct ProjectSummary: Equatable, Sendable, Identifiable {
     /// U33: the song's sections in order, for the preview in the project list.
     public var sections: [SectionPreview] = []
     public var length: Int { bars * barTicks }
-    public var keyName: String { Chord.roots[keyRoot] + " " + NSLocalizedString(minor ? "minor" : "major", comment: "Key mode") }
+    public var keyName: String { MusicalNotation.keyTonic(keyRoot, minor: minor) + " " + NSLocalizedString(minor ? "minor" : "major", comment: "Key mode") }
 }
 
 /// U33 · One block of the form strip shown on a project card.

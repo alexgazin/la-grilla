@@ -570,8 +570,11 @@ def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
     by_source: dict[tuple, list] = {}
     for region in regions:
         by_source.setdefault((region.extra["collection"], region.file), []).append(region)
-    if any(len(found) > 1 for found in by_source.values()):
-        raise ValueError(f"{recipe['id']}: several regions share a source file; retable maps zones by file")
+    # A source file may serve several layers or round robins. Tuning, the one thing a retable restates from the file,
+    # belongs to the file, so regions sharing one must agree on it; a zone then follows the region of its own layer.
+    for found in by_source.values():
+        if len({round(float(r.tune), 2) for r in found}) > 1:
+            raise ValueError(f"{recipe['id']}: regions sharing {found[0].file} are tuned differently; retable maps zones by file")
     layers = sorted({r.layer for r in regions})
     tops = full.get("tops") or pick.tops_for(min(8, len(layers)))
     if len(tops) != len(layers):
@@ -585,7 +588,7 @@ def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
         if not found:
             dropped.append(z.get("source"))
             continue
-        region = found[0]
+        region = next((r for r in found if top_of.get(r.layer) == z["velocityTop"]), found[0])
         moved += region.pitch != z["pitch"]
         source = known[region.extra["collection"]]
         tune = core.auto_tune(region, core.source_cents(source, region), recipe) if full.get("autoTune") else region.tune

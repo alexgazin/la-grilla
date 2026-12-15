@@ -328,7 +328,11 @@ public enum ClaudeBacking {
             let tempo = min(220, max(50, style?.tempo(claude: plan.tempo, repairs: &repairs) ?? plan.tempo))
             if tempo != plan.tempo { repairs.append(String(format: NSLocalizedString("Tempo %d BPM was moved into 50–220.", comment: "AI repair"), plan.tempo)) }
             result.bpm = Double(tempo)
-            if let root = roots.firstIndex(of: plan.key.root) { result.keyRoot = root; result.minor = plan.key.mode == "minor" }
+            // Any spelling of the key (D♭, G#, Db, “E flat”) is read, not only the schema's twelve names.
+            if let root = roots.firstIndex(of: plan.key.root) ?? ChordPhotoTask.pitchClass(plan.key.root) {
+                result.keyRoot = root
+                result.minor = plan.key.mode == "minor"
+            }
         }
         var parts = Array(plan.sections.prefix(maxParts))
         if plan.sections.count > maxParts { repairs.append(String(format: NSLocalizedString("Only the first %d parts were used.", comment: "AI repair"), maxParts)) }

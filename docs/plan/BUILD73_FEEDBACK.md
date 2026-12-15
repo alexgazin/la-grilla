@@ -72,3 +72,12 @@ Full packs re-tabled and uploaded as new versions (audio untouched): pianos v3, 
 Not re-tabled: nylon-guitar-v2 and rhodes (several regions share a source file, so `retable` cannot map them; their cores are tuned, their full packs keep library tuning), grand-steinway (no zone needed a correction).
 
 What this does not claim: these are measurements, not a listening test. Zones with very weak or inharmonic partials (tubular bells, didgeridoo, timpani, electric-muted) are not reliably measurable.
+
+### Build 74 · tails closed
+
+- The plan's key is read in any spelling (D♭, G#, "Gb"); an unreadable one keeps the song's key.
+- The bass takes the chord's own fifth measured from the chord root (G/B walks G, not F♯); a sus chord's walking "third" is its 4th or 2nd. Build 57/58 goldens regenerated for it.
+- Key label, MIDI key signature and chord spelling agree in all 24 keys (D♭ major: five flats; G♯ minor: five sharps).
+- `retable` handles source files shared by several layers when their tuning agrees; nylon-guitar-v2 (29 files retuned) is published as acoustic-guitars-full v2. Rhodes needed no zone change.
+- The shipped note loops (`Resources/Loops/loops.json`) were regenerated: they had drifted from the generator on main, so `LoopLibraryTests.theGeneratorWritesTheSameBytes` failed on macOS CI. 218 loops changed, 235 ids moved (dedupe numbering); LoopForge `verify` and `render` pass.
+- Hard-rock and metal references (Scorpions, AC/DC, Metallica, Nirvana, Guns N' Roses, Deep Purple, Rammstein…) now read as the distorted-guitar band.

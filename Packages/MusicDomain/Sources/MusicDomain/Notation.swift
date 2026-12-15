@@ -14,6 +14,8 @@ public enum MusicalNotation {
     private static let minorTonics = ["C","C♯","D","E♭","E","F","F♯","G","G♯","A","B♭","B"]
     private static let majorFifths = [0,-5,2,-3,4,-1,6,1,-4,3,-2,5]
     private static let minorFifths = [-3,4,-1,-6,1,-4,3,-2,5,0,-5,2]
+    /// The key's tonic as the app writes it everywhere else (D♭ major, G♯ minor), for labels and exports.
+    public static func keyTonic(_ keyRoot: Int, minor: Bool) -> String { (minor ? minorTonics : majorTonics)[pc(keyRoot)] }
     private static let letters = ["C","D","E","F","G","A","B"]
     private static let naturalPitches = [0,2,4,5,7,9,11]
     private static let majorScale = [0,2,4,5,7,9,11]

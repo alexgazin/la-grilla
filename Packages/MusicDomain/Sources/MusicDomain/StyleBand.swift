@@ -89,7 +89,11 @@ public enum StyleBand {
           // 73 · Andrey: "in the spirit of Kasabian, Limp Bizkit, Linkin Park and Static-X" is a distorted-guitar band.
           "alternative rock", "alt rock", "альтернатив* рок*", "post grunge", "industrial rock", "индастриал*", "тяжел* рок*",
           "kasabian", "касабиан*", "limp bizkit", "лимп бизкит*", "linkin park", "линкин парк*", "static x", "статик икс*",
-          "korn", "слипкнот*", "slipknot", "system of a down", "rage against the machine", "deftones", "evanescence"],
+          "korn", "слипкнот*", "slipknot", "system of a down", "rage against the machine", "deftones", "evanescence",
+          // 74 · the classic hard-rock and metal names a musician types as a reference (Scorpions, AC/DC, Metallica, Nirvana…).
+          "scorpions", "скорпионс*", "скорпионз*", "ac dc", "acdc", "metallica", "металлик*", "nirvana", "нирван*", "guns n roses", "guns and roses",
+          "ганс н роузес", "deep purple", "дип перпл", "led zeppelin", "лед зеппелин*", "black sabbath", "iron maiden", "айрон мэйден*",
+          "motorhead", "pantera", "megadeth", "rammstein", "рамштайн*", "foo fighters", "green day", "the offspring", "metal ballad", "рок баллад*"],
          Band("punk", chords: [i("electric-overdrive")], bass: [i("bass-vintage"), i("bass-finger")], kit: "kit-rock", genre: .rock)),
         (["indie", "инди"],
          Band("indie", chords: [i("electric-clean")], bass: [i("bass-finger")], lead: [i("glockenspiel")], kit: "kit-studio", genre: .pop)),

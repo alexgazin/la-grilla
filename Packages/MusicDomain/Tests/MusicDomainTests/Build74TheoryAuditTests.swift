@@ -84,10 +84,10 @@ private enum Ref {
     ]
     static let majorOffsets = [0, 2, 4, 5, 7, 9, 11]
     static let minorOffsets = [0, 2, 3, 5, 7, 8, 10]
-    /// MIDI key-signature byte (sharps positive) of each key under the name the song shows (`Project.keyName`): C♯ major has
-    /// seven sharps and A♭ minor seven flats. (The chords of those two keys are written D♭ and G♯ instead; see the audit report.)
-    static let majorSignature = [0, 7, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5]
-    static let minorSignature = [-3, 4, -1, -6, 1, -4, 3, -2, -7, 0, -5, 2]
+    /// MIDI key-signature byte (sharps positive) of each key under the name the song shows (`Project.keyName`): D♭ major has
+    /// five flats and G♯ minor five sharps, the spelling the chords and notes of those keys are written in.
+    static let majorSignature = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5]
+    static let minorSignature = [-3, 4, -1, -6, 1, -4, 3, -2, 5, 0, -5, 2]
 
     /// Pitch class → the conventional chord-root spelling in a key: the key's own letters, then
     /// borrowed chords written with flats (♭II ♭III ♭VI ♭VII, the minor key's ♭II) and raised ones with sharps.
@@ -941,7 +941,7 @@ extension Build74TheoryAuditTests {
         #expect(bad.isEmpty, "\(bad.count): \(bad.prefix(8))")
     }
 
-    @Test func theKeyNameAndItsTonicChordAgreeExceptInTheTwoSevenAccidentalKeys() {
+    @Test func theKeyNameAndItsTonicChordAgreeInAllTwentyFourKeys() {
         var mismatches: [String] = []
         for key in 0..<12 {
             for minor in [false, true] {
@@ -953,8 +953,6 @@ extension Build74TheoryAuditTests {
                 if written != tonic + (minor ? "m" : "") { mismatches.append("\(minor ? "minor" : "major") \(key): \(project.keyName) vs chords in \(written)") }
             }
         }
-        // The label says C♯ major / A♭ minor (seven accidentals, as the committed MIDI test pins) while the chords and notes of
-        // those keys are written D♭ major and G♯ minor (five). Recorded here so a later change has to update this line.
-        #expect(mismatches == ["major 1: C♯ major vs chords in D♭", "minor 8: A♭ minor vs chords in G♯m"], "\(mismatches)")
+        #expect(mismatches.isEmpty, "\(mismatches)")
     }
 }

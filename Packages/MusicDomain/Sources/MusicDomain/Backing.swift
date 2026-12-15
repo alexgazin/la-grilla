@@ -500,14 +500,16 @@ public enum BackingRender {
         let root = Compiler.bassPitch(for: chord, register: project.bassOctave, floor: floor)
         let classes = Set(chord.notes.map { (($0 % 12) + 12) % 12 })
         let rootClass = ((root % 12) + 12) % 12
-        // 74: over the chord's own root the bass takes the chord's own fifth: a diminished chord's b5 and an augmented chord's #5
-        // (Caug walked G natural, a note the chord contradicts). Over a slash bass or an inversion the old rule stays: the
-        // committed build-57/58 goldens pin it (G/B walks F♯, not the chord's G; see the audit report). A sus chord's walking
-        // "third" likewise stays the written major third.
+        // 74: the bass takes the chord's own fifth (a diminished chord's b5, an augmented chord's #5), measured from the
+        // chord's root, so a slash bass such as G/B walks the G (a minor third above the B), not an F♯ the chord does not hold.
+        // A suspended chord's walking "third" is its own 4th or 2nd, not a major third that the chord leaves out.
         func has(_ interval: Int) -> Bool { classes.contains((rootClass + interval) % 12) }
-        let overRoot = rootClass == ((chord.root % 12) + 12) % 12
-        let fifth = overRoot ? (has(7) ? 7 : has(6) ? 6 : has(8) ? 8 : 7) : (has(7) || !has(6) ? 7 : 6)
-        let third = has(3) && !has(4) ? 3 : 4
+        let chordRootClass = ((chord.root % 12) + 12) % 12
+        func hasAboveChordRoot(_ interval: Int) -> Bool { classes.contains((chordRootClass + interval) % 12) }
+        let fifthAbove = hasAboveChordRoot(7) ? 7 : hasAboveChordRoot(6) ? 6 : hasAboveChordRoot(8) ? 8 : 7
+        let fifth = ((chordRootClass + fifthAbove) - rootClass + 12) % 12
+        let hasThird = has(3) || has(4)
+        let third = has(3) && !has(4) ? 3 : (!hasThird && has(5) ? 5 : (!hasThird && has(2) ? 2 : 4))
         let nextRoot = next.map { Compiler.bassPitch(for: $0, register: project.bassOctave, floor: floor) }
         func pitch(_ tone: BassTone, lastBar: Bool) -> Int {
             switch tone {

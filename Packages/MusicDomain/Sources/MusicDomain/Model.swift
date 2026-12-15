@@ -449,7 +449,7 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     /// and must be shifted atomically as well; raw field assignment does not do that.
     public var bassOctave = 0; public var bassGate = 0.9; public var master: Double = -3
     public var length: Int { sections.reduce(0) { total, section in let (sum, overflow) = total.addingReportingOverflow(section.length); return overflow ? Int.max : sum } }
-    public var keyName: String { Chord.roots[keyRoot] + " " + NSLocalizedString(minor ? "minor":"major",comment:"Key mode") }
+    public var keyName: String { MusicalNotation.keyTonic(keyRoot, minor: minor) + " " + NSLocalizedString(minor ? "minor":"major",comment:"Key mode") }
     public init(name: String = "Untitled", bars: Int = 4) {
         self.name = name; let length = bars * barTicks
         let harmony = Pattern(length: length); let drums = Pattern(length: length)
