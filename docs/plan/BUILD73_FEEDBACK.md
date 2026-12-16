@@ -81,3 +81,15 @@ What this does not claim: these are measurements, not a listening test. Zones wi
 - `retable` handles source files shared by several layers when their tuning agrees; nylon-guitar-v2 (29 files retuned) is published as acoustic-guitars-full v2. Rhodes needed no zone change.
 - The shipped note loops (`Resources/Loops/loops.json`) were regenerated: they had drifted from the generator on main, so `LoopLibraryTests.theGeneratorWritesTheSameBytes` failed on macOS CI. 218 loops changed, 235 ids moved (dedupe numbering); LoopForge `verify` and `render` pass.
 - Hard-rock and metal references (Scorpions, AC/DC, Metallica, Nirvana, Guns N' Roses, Deep Purple, Rammstein…) now read as the distorted-guitar band.
+
+## Build 74 · two more reports from the musician
+
+**«Подложка под хэндпан без мелодии»: a solo still came, and live drums instead of a chillhop beat**
+- Cause: the refusal was read in only two places and its vocabulary was narrow; Claude was never told; its hook, lines, bass hook and melody instrument were applied anyway; a bed needed a melody to exist; chillhop/lo-fi always got a recorded live drummer.
+- Now: the detector reads «лид-мелодии», «без соло», «без баса и мелодии», «мелодии не нужно», «только аккорды», "chords only", "no solos"; `BackingBrief.accompanimentOnly` (switch in the composer: «Только аккорды, бит и тихий фон») holds back hook, lines and the melody instrument; Claude is told in the request; a soft bed plays under the chords; a chillhop / lo-fi / drum machine request keeps the library's programmed beat (live drums, a drummer, neo-soul and boom bap keep the live feel).
+- Not done: the whole-song ("Песня целиком") path always writes a guide melody by design; it has no chords-only mode yet.
+
+**«Снова гитара в третий раз, однотипные паттерны»**
+- Causes found: the first tap never rotated (variation 0, memory not passed), the composer never recorded what it made, band tables offered 1–3 chord sounds (guitar first in about 29% of bands), `DistortedGuitar` ignored its seed (4 riffs), `IntroLead` had one arpeggio, textures and bass figures were fixed, Claude's prompt examples were guitar-heavy.
+- Now: `Variety` (seeded weighted pick that avoids what the last songs used), fingerprints with bass, kit, texture, intro, guitar player and drummer (12 songs kept, 8 read), memory recorded when a song is applied (in memory only when learning is off), random start variation, band lineup / kit / guitar player / drummer step aside from recent choices, wider and split style bands (hard rock, metal, nu-metal, grunge, alt rock, ska-punk, metal ballad; new styles), 8–9 guitar riff figures per kind with fills, 14 intro orders × 3 rates × 3 articulations, seeded rhythm and bass figure variants, a request naming no style falls to a broad band by seed, prompt examples spread over families.
+- Measured by tests, not by ear: ten songs in a row for pop, folk, rock, lo-fi, funk and bossa never open on one chord sound more than seven times and keep turning the bass and the groove.
