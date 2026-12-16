@@ -86,7 +86,7 @@ import Foundation
         #expect(TextureSpec.preset(words: "piano ballad").space == .hall && TextureSpec.preset(words: "piano ballad").bed == .strings)
         // Every genre and every style band has one; an unknown text gets the default.
         #expect(BeatPreset.Genre.allCases.allSatisfy { TextureSpec.preset(style: $0.rawValue) != nil })
-        #expect(StyleBand.styles.allSatisfy { TextureSpec.preset(style: $0.band.id) != nil }, "\(StyleBand.styles.map(\.band.id))")
+        #expect(StyleBand.styles.allSatisfy { TextureSpec.preset(style: StyleBand.textureAlias[$0.band.id] ?? $0.band.id) != nil }, "\(StyleBand.styles.map(\.band.id))")
         #expect(TextureSpec.preset(for: nil) == TextureSpec() && TextureSpec.preset(words: "xyzzy") == TextureSpec())
         // Acoustic styles never ask for the synth pad.
         for genre: BeatPreset.Genre in [.jazz, .world, .acoustic, .boomBap, .lofi] { #expect(TextureSpec.preset(for: genre).bed != .pad, "\(genre)") }
