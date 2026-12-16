@@ -9,7 +9,9 @@ import Foundation
 //
 // Like `GuitarPhrases` it writes its notes on the "Rhythm guitar" track (a copy of the chord track's sound) and
 // rests the chord track in those parts, so the chords as written, the derived bass and every editor keep working.
-// Deterministic: the same song and seed play the same riff.
+// 74 · Each part draws its riff from a bank of rhythm figures by (seed, part, kind, energy); bars repeat or change, a fill
+// turns the phrase around, and the accents are humanised. Seed 0 plays the original riffs. Deterministic: the same song and
+// seed play the same riff.
 public enum DistortedGuitar {
     /// The catalog ids that play a distorted guitar.
     public static let sounds: Set<String> = ["electric-overdrive"]
@@ -20,10 +22,26 @@ public enum DistortedGuitar {
         return harmony.studioSound.map { sounds.contains($0) } ?? false
     }
 
-    /// A riff pattern: a hit's sixteenth in the bar, its length in sixteenths, and whether it rings (open) or is palm-muted.
-    struct Hit: Equatable { var slot: Int; var length: Double; var open: Bool }
+    /// A riff pattern: a hit's sixteenth in the bar, its length in sixteenths, whether it rings (open) or is palm-muted,
+    /// and which tone it plays: 0 the power chord (root and fifth, the octave too when open), 1 the fifth alone, 2 the
+    /// octave alone. Nothing but the chord's root, its fifth and its octave is ever played, so every hit stays in the key.
+    struct Hit: Equatable { var slot: Int; var length: Double; var open: Bool; var degree = 0 }
 
-    enum Riff: Equatable {
+    /// A figure written as words: "0o2 2m1 4m1f 6m1u" is a hit on sixteenth 0 (open, 2 long), a muted one on 2 (1 long), a
+    /// muted fifth on 4 (`f`) and a muted octave on 6 (`u`).
+    static func figure(_ text: String) -> [Hit] {
+        text.split(separator: " ").compactMap { token -> Hit? in
+            var chars = Array(token)
+            var degree = 0
+            if chars.last == "f" { degree = 1; chars.removeLast() } else if chars.last == "u" { degree = 2; chars.removeLast() }
+            let word = String(chars)
+            guard let split = word.firstIndex(where: { $0 == "o" || $0 == "m" }), let slot = Int(word[..<split]),
+                  let length = Double(word[word.index(after: split)...]) else { return nil }
+            return Hit(slot: slot, length: length, open: word[split] == "o", degree: degree)
+        }
+    }
+
+    enum Riff: Equatable, CaseIterable {
         /// Palm-muted eighths with an open hit on beats 1 and 3.
         case chug
         /// Open power chords on the beats and the pushes before them (a chorus).
@@ -33,23 +51,66 @@ public enum DistortedGuitar {
         /// A half-bar of chugs and a half-bar of rings (the lift before a chorus).
         case lift
 
-        var hits: [Hit] {
-            switch self {
-            case .chug:
-                [Hit(slot: 0, length: 2, open: true), Hit(slot: 2, length: 1, open: false), Hit(slot: 4, length: 1, open: false),
-                 Hit(slot: 6, length: 1, open: false), Hit(slot: 8, length: 2, open: true), Hit(slot: 10, length: 1, open: false),
-                 Hit(slot: 12, length: 1, open: false), Hit(slot: 14, length: 1, open: false)]
-            case .drive:
-                [Hit(slot: 0, length: 3.6, open: true), Hit(slot: 4, length: 3.6, open: true), Hit(slot: 8, length: 1.8, open: true),
-                 Hit(slot: 10, length: 1.8, open: true), Hit(slot: 12, length: 3.6, open: true)]
-            case .sustain:
-                [Hit(slot: 0, length: 7.6, open: true), Hit(slot: 8, length: 7.6, open: true)]
-            case .lift:
-                [Hit(slot: 0, length: 2, open: true), Hit(slot: 2, length: 1, open: false), Hit(slot: 4, length: 1, open: false),
-                 Hit(slot: 6, length: 1, open: false), Hit(slot: 8, length: 1.8, open: true), Hit(slot: 10, length: 1.8, open: true),
-                 Hit(slot: 12, length: 3.6, open: true)]
-            }
-        }
+        /// The bank of rhythm figures of this kind; the first is the one every earlier build played.
+        var figures: [[Hit]] { Self.bank[self] ?? [] }
+
+        var hits: [Hit] { figures[0] }
+
+        private static let bank: [Riff: [[Hit]]] = [
+            // eighth chug (the original), 16th chug with ghost rests, gallop, syncopated 3+3+2, off-beat stabs, octave
+            // bounce, pedal-point chug with a lift on beat 4, half-time heavy hits, a 16th run
+            .chug: [
+                "0o2 2m1 4m1 6m1 8o2 10m1 12m1 14m1",
+                "0o2 2m1 3m1 4m1 6m1 8o2 10m1 11m1 12m1 14m1 15m1",
+                "0o2 2m1 3m1 4m1 6m1 7m1 8o2 10m1 11m1 12m1 14m1 15m1",
+                "0o2 3m1 6o1.8 8o2 11m1 14o1.8",
+                "0o2 2m1 4m1 6o1.8 8o2 10m1 12m1 14o1.8",
+                "0o2 2m1 4m1u 6m1 8o2 10m1 12m1u 14m1",
+                "0o2 2m1 4m1 6m1 8o2 10m1 11m1 12o3.6",
+                "0o3 4m1 6m1 8o3 12m1 14m1",
+                "0o2 2m1 4m1 6m1 7m1 8o2 10m1 12m1 13m1 14m1",
+            ].map(figure),
+            .drive: [
+                "0o3.6 4o3.6 8o1.8 10o1.8 12o3.6",
+                "0o3.6 6o1.8 8o3.6 14o1.8",
+                "0o3 3o1.8 6o1.8 8o3 11o1.8 14o1.8",
+                "0o3.6 4o1.8 6m1 7m1 8o3.6 12o1.8 14m1 15m1",
+                "0o7.6 8o3.6 12o3.6",
+                "0o3.6 4o1.8 6m1u 8o3.6 12o1.8 14m1u",
+                "0o3.6 6o1.8 8o1.8 10o1.8 12o3.6",
+                "0o1.8 2m1 4o1.8 6m1 8o1.8 10m1 12o1.8 14m1",
+                "0o3.6 4o3.6 8o3.6 12o1.8 14o1.8",
+            ].map(figure),
+            .sustain: [
+                "0o7.6 8o7.6",
+                "0o15.6",
+                "0o3.6 4o3.6 8o7.6",
+                "0o5.6 6o1.8 8o7.6",
+                "0o7.6 8o3.6 12o3.6",
+                "0o3.6 4m1 6m1 8o7.6",
+                "0o7.6 8o5.6 14m1",
+                "0o11.6 12o3.6",
+                "0o7.6 8o3.6 12o3.6f",
+            ].map(figure),
+            .lift: [
+                "0o2 2m1 4m1 6m1 8o1.8 10o1.8 12o3.6",
+                "0o2 2m1 3m1 4m1 6m1 8o1.8 10o1.8 12o3.6",
+                "0o3.6 4m1 6m1 8o1.8 10o1.8 12o1.8 14o1.8",
+                "0o2 2m1 4m1 6m1 8m1 9m1 10m1 11m1 12o3.6",
+                "0o2 3m1 6m1 8o1.8 11o1.8 12o3.6",
+                "0o3.6 6m1 8o1.8 10m1 12o3.6",
+                "0o2 2m1 4m1u 6m1 8o1.8 10o1.8 12o3.6",
+                "0o7.6 8m1 10m1 12o3.6",
+            ].map(figure),
+        ]
+
+        /// The fills that replace a bar every fourth or eighth bar (a turnaround).
+        static let fills: [[Hit]] = [
+            "0o2 2m1 4m1 6m1 8o2 10m1 11m1 12m1 13m1 14m1 15m1",
+            "0o3.6 4o3.6 8o1.8 10o1.8 12o1.8 14o1.8",
+            "0o3.6 4m1 6m1 8o1.8 10o1.8 12o3.6",
+            "0o2 2m1 4m1 6m1 8m1 9m1 10m1 11m1 12o3.6",
+        ].map(figure)
     }
 
     /// The riff a part plays: its energy and what kind of part it is decide.
@@ -62,22 +123,74 @@ public enum DistortedGuitar {
         }
     }
 
+    /// A stable mix of numbers (no `Hashable`, which differs from run to run).
+    static func mix(_ values: UInt64...) -> UInt64 {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        for value in values {
+            hash ^= value &+ 0x9e37_79b9_7f4a_7c15
+            hash = (hash ^ (hash >> 29)) &* 0xbf58_476d_1ce4_e5b9
+            hash = (hash ^ (hash >> 32)) &* 0x94d0_49bb_1331_11eb
+        }
+        return hash ^ (hash >> 31)
+    }
+
+    /// What one part plays: the figure, an alternative figure for the bars that change, which bars those are, and the
+    /// fill every fourth or eighth bar. `Plan.legacy` is what every earlier build played.
+    struct Plan: Equatable {
+        var main: [Hit]
+        var alt: [Hit]
+        /// For the bars of a four-bar phrase: true plays `alt`.
+        var layout: [Bool] = [false, false, false, false]
+        var fill: [Hit]? = nil
+        var fillEvery = 4
+        /// Zero: the original fixed velocities; otherwise the seed of the humanising.
+        var humanise: UInt64 = 0
+
+        static func legacy(_ riff: Riff) -> Plan { Plan(main: riff.hits, alt: riff.hits) }
+
+        /// The plan of part `index` of a song: every choice depends on the seed, the part, its kind and its energy.
+        /// Seed 0 keeps the original riff.
+        static func make(seed: UInt64, part index: Int, kind: StyleHarmony.PartKind, energy: SectionEnergy, riff: Riff) -> Plan {
+            guard seed != 0 else { return .legacy(riff) }
+            let kindCode: UInt64 = switch kind { case .intro: 1; case .verse: 2; case .prechorus: 3; case .chorus: 4; case .bridge: 5; case .outro: 6 }
+            let energyCode: UInt64 = switch energy { case .calm: 0; case .normal: 1; case .dense: 2 }
+            let base = mix(seed, UInt64(index), kindCode, energyCode)
+            let figures = riff.figures
+            let first = Int(base % UInt64(figures.count))
+            let second = (first + 1 + Int(mix(base, 1) % UInt64(figures.count - 1))) % figures.count
+            let layouts: [[Bool]] = [[false, false, false, false], [false, false, false, true], [false, true, false, true],
+                                     [false, false, true, false], [false, true, false, false]]
+            var plan = Plan(main: figures[first], alt: figures[second], layout: layouts[Int(mix(base, 2) % UInt64(layouts.count))])
+            if riff != .sustain, mix(base, 3) % 4 != 0 { plan.fill = Riff.fills[Int(mix(base, 4) % UInt64(Riff.fills.count))] }
+            plan.fillEvery = mix(base, 5) % 2 == 0 ? 4 : 8
+            plan.humanise = mix(base, 6) | 1
+            return plan
+        }
+
+        /// The figure of a bar of the part (bars counted from the part's start).
+        func figure(bar: Int) -> [Hit] {
+            if let fill, bar > 0, bar % fillEvery == fillEvery - 1 { return fill }
+            return layout[bar % layout.count] ? alt : main
+        }
+    }
+
     /// One hit of a riff in ticks: its start, its length, whether it rings and its velocity.
-    struct Played: Equatable { var tick: Int; var length: Int; var open: Bool; var velocity: Int }
+    struct Played: Equatable { var tick: Int; var length: Int; var open: Bool; var velocity: Int; var degree = 0 }
 
     /// The hits of a riff over one chord of a part, inside [start, end). The chord's first hit is always open, so a
     /// chord that changes mid-bar rings in at once.
-    static func hits(from start: Int, to end: Int, riff: Riff) -> [Played] {
+    static func hits(from start: Int, to end: Int, riff: Riff, plan: Plan? = nil) -> [Played] {
+        let plan = plan ?? .legacy(riff)
         let step = barTicks / 16
-        var hits: [(tick: Int, length: Double, open: Bool)] = []
+        var hits: [(tick: Int, length: Double, open: Bool, degree: Int)] = []
         let firstBar = start / barTicks, lastBar = (end - 1) / barTicks
         for barIndex in firstBar...max(firstBar, lastBar) {
-            for hit in riff.hits {
+            for hit in plan.figure(bar: barIndex) {
                 let tick = barIndex * barTicks + hit.slot * step
-                if tick >= start && tick < end { hits.append((tick, hit.length, hit.open)) }
+                if tick >= start && tick < end { hits.append((tick, hit.length, hit.open, hit.degree)) }
             }
         }
-        if hits.first.map({ $0.tick > start }) ?? true { hits.insert((start, 3, true), at: 0) } else if let first = hits.first, !first.open { hits[0].open = true }
+        if hits.first.map({ $0.tick > start }) ?? true { hits.insert((start, 3, true, 0), at: 0) } else if let first = hits.first, !first.open || first.degree != 0 { hits[0].open = true; hits[0].degree = 0 }
         var result: [Played] = []
         for (index, hit) in hits.enumerated() {
             let next = index + 1 < hits.count ? hits[index + 1].tick : end
@@ -85,21 +198,29 @@ public enum DistortedGuitar {
             // A ringing chord lets go a hair before the next hit; a muted one is short and dry.
             let length = max(1, min(wanted, next - hit.tick - (hit.open ? step / 8 : 0), end - hit.tick))
             let accent = hit.tick % barTicks == 0
-            result.append(Played(tick: hit.tick, length: length, open: hit.open, velocity: hit.open ? (accent ? 108 : 100) : 82))
+            var velocity = hit.open ? (accent ? 108 : 100) : 82
+            // Humanised but bounded: a few steps either way, so the level of the track stays where it was.
+            if plan.humanise != 0 { velocity += Int(mix(plan.humanise, UInt64(hit.tick)) % 9) - 4 }
+            result.append(Played(tick: hit.tick, length: length, open: hit.open, velocity: velocity, degree: hit.degree))
         }
         return result
     }
 
     /// The riff in ticks for one chord of a part: the notes the guitar plays inside [start, end), as three-note power
     /// chords (root, fifth, octave) on a guitar that plays one string at a time.
-    static func notes(for chord: Chord, from start: Int, to end: Int, riff: Riff) -> [NoteEvent] {
+    static func notes(for chord: Chord, from start: Int, to end: Int, riff: Riff, plan: Plan? = nil) -> [NoteEvent] {
         // The root low on the neck: E2 (40) up to D#3 (51).
         let root = 40 + ((chord.root - 40) % 12 + 12) % 12
         let pitches = Chord.powerChord.map { root + $0 }
         var result: [NoteEvent] = []
-        for hit in hits(from: start, to: end, riff: riff) {
+        for hit in hits(from: start, to: end, riff: riff, plan: plan) {
             // A muted chug plays the root and the fifth only: the octave rings only when the chord opens.
-            let chosen = hit.open ? pitches : Array(pitches.prefix(2))
+            let chosen: [Int]
+            switch hit.degree {
+            case 1: chosen = [pitches[1]]
+            case 2: chosen = [pitches[2]]
+            default: chosen = hit.open ? pitches : Array(pitches.prefix(2))
+            }
             for pitch in chosen { result.append(NoteEvent(tick: hit.tick, duration: hit.length, pitch: pitch, velocity: hit.velocity)) }
         }
         return result
@@ -107,12 +228,13 @@ public enum DistortedGuitar {
 
     /// The riff for the power-chord samples (`electric-power-open`, `electric-power-palm`): each recording is the whole
     /// power chord, so a hit is the root alone, low on the neck (E1 up to D#2, where the recordings are), and the open and
-    /// the muted hits go to different instruments.
-    static func sampledNotes(for chord: Chord, from start: Int, to end: Int, riff: Riff) -> (open: [NoteEvent], muted: [NoteEvent]) {
+    /// the muted hits go to different instruments. A fifth is played where the recordings reach it; the octave stays on the root.
+    static func sampledNotes(for chord: Chord, from start: Int, to end: Int, riff: Riff, plan: Plan? = nil) -> (open: [NoteEvent], muted: [NoteEvent]) {
         let root = 28 + ((chord.root - 28) % 12 + 12) % 12
         var open: [NoteEvent] = [], muted: [NoteEvent] = []
-        for hit in hits(from: start, to: end, riff: riff) {
-            let note = NoteEvent(tick: hit.tick, duration: hit.length, pitch: root, velocity: hit.velocity)
+        for hit in hits(from: start, to: end, riff: riff, plan: plan) {
+            let pitch = hit.degree == 1 && root + 7 <= 39 ? root + 7 : root
+            let note = NoteEvent(tick: hit.tick, duration: hit.length, pitch: pitch, velocity: hit.velocity)
             if hit.open { open.append(note) } else { muted.append(note) }
         }
         return (open, muted)
@@ -171,20 +293,22 @@ public enum DistortedGuitar {
         }
         project.removeUnusedPatterns()
         var written: [UUID] = []
-        for section in sections {
+        for (partIndex, section) in project.sections.enumerated() where sections.contains(where: { $0.id == section.id }) {
             guard project.patterns.count < 126 else { break }
             let chords = Arrangement.harmony(project, section: section).filter { $0.duration > 0 }
             guard !chords.isEmpty else { continue }
             let kind = StyleHarmony.kind(of: section.name)
-            let riff = Self.riff(kind: kind, energy: section.backing?.resolvedEnergy ?? .normal)
+            let energy = section.backing?.resolvedEnergy ?? .normal
+            let riff = Self.riff(kind: kind, energy: energy)
+            let plan = Plan.make(seed: seed, part: partIndex, kind: kind, energy: energy, riff: riff)
             var events: [NoteEvent] = [], mutedEvents: [NoteEvent] = []
             for event in chords {
                 let end = min(section.length, event.tick + event.duration)
                 if sampled {
-                    let split = sampledNotes(for: event.chord, from: event.tick, to: end, riff: riff)
+                    let split = sampledNotes(for: event.chord, from: event.tick, to: end, riff: riff, plan: plan)
                     events += split.open; mutedEvents += split.muted
                 } else {
-                    events += notes(for: event.chord, from: event.tick, to: end, riff: riff)
+                    events += notes(for: event.chord, from: event.tick, to: end, riff: riff, plan: plan)
                 }
             }
             guard !events.isEmpty || !mutedEvents.isEmpty else { continue }

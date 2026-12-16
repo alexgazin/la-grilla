@@ -7,7 +7,7 @@ import Foundation
 // sound or, when it took the chord track, played under the whole song. Now a request that opens with an instrument
 // ("start with a handpan, then a rock band", «начни с хэндпана») gives that instrument the intro, played as an
 // arpeggio over the intro's chords on a track of its own, while the other tracks rest in the intro and come in after
-// it. The words are read by the app, so the intro does not depend on what Claude happens to choose.
+// it. (74: the figure comes from a seeded bank of orders, rates and articulations that suits the instrument's family.) The words are read by the app, so the intro does not depend on what Claude happens to choose.
 public enum IntroLead {
     /// An instrument the request opens with.
     public struct Request: Equatable, Sendable {
@@ -60,9 +60,90 @@ public enum IntroLead {
         return words.enumerated().filter { !named.contains($0.offset) }.map(\.element).joined(separator: " ")
     }
 
+    // MARK: 74 · a bank of arpeggio figures
+
+    /// One sounding cell of an order: the tone indices that sound together (a chord's tones from the low one up), how many
+    /// slots of the rate it lasts, and whether the tones roll (stagger) rather than sound at once.
+    struct Cell: Equatable {
+        var tones: [Int]; var span = 1; var roll = false
+        init(_ tones: [Int], span: Int = 1, roll: Bool = false) { self.tones = tones; self.span = span; self.roll = roll }
+    }
+
+    /// The order the chord's tones are played in (the tone indices are clamped to the chord's tones).
+    enum Order: Int, CaseIterable, Sendable {
+        case up, down, upDown, skip, broken, pedal, ostinato34, thumbBass, rolled, sparse, melodic, wave, alternating, padHold
+
+        var cycle: [Cell] {
+            func line(_ indices: [Int]) -> [Cell] { indices.map { Cell([$0]) } }
+            switch self {
+            case .up: return line([0, 1, 2, 3])
+            case .down: return line([3, 2, 1, 0])
+            case .upDown: return line([0, 1, 2, 3, 2, 1])
+            case .skip: return line([0, 2, 1, 3, 2, 4])
+            case .broken: return line([0, 3, 1, 3, 2, 3])
+            case .pedal: return line([0, 1, 0, 2, 0, 3, 0, 2])
+            case .ostinato34: return line([0, 2, 3])
+            case .thumbBass: return line([0, 3, 2, 3, 1, 3, 2, 3])
+            case .rolled: return [Cell([0, 1, 2, 3], span: 4, roll: true), Cell([1, 2, 3], span: 4, roll: true)]
+            case .sparse: return [Cell([0], span: 4), Cell([2], span: 4), Cell([3], span: 4), Cell([1], span: 4)]
+            case .melodic: return [Cell([2], span: 2), Cell([3], span: 1), Cell([4], span: 1), Cell([3], span: 2), Cell([1], span: 2)]
+            case .wave: return line([0, 1, 2, 3, 4, 3, 2, 1])
+            case .alternating: return [Cell([0]), Cell([1, 2, 3]), Cell([0]), Cell([1, 2, 3])]
+            case .padHold: return [Cell([0, 1, 2], span: 8), Cell([1, 2, 3], span: 8)]
+            }
+        }
+    }
+
+    /// How fast the figure moves: a slot is a quarter, an eighth or a sixteenth.
+    enum Rate: Int, CaseIterable, Sendable {
+        case quarter, eighth, sixteenth
+        var ticks: Int { switch self { case .quarter: ppq; case .eighth: ppq / 2; case .sixteenth: ppq / 4 } }
+    }
+
+    /// How the notes are joined.
+    enum Articulation: Int, CaseIterable, Sendable { case legato, detached, accented }
+
+    /// An order, a rate and an articulation: one figure of the bank.
+    struct Style: Equatable, Sendable {
+        var order: Order, rate: Rate, articulation: Articulation
+        /// The figure every earlier build played.
+        static let legacy = Style(order: .upDown, rate: .eighth, articulation: .legato)
+        /// A family's loudness offset: pads and bowed strings sit softer, plucked and struck sounds stand out.
+        var loudness = 0
+    }
+
+    /// The figure of an instrument at a tempo: a pure function of the seed. Seed 0 is the original arpeggio.
+    static func style(seed: UInt64, family: InstrumentFamily?, bpm: Double) -> Style {
+        guard seed != 0, let family else { return .legacy }
+        let orders: [Order], rates: [Rate], arts: [Articulation]
+        var loudness = 0
+        switch family {
+        case .woodwinds, .brass:   // a slow melodic line of chord tones
+            orders = [.melodic, .sparse, .up, .down, .melodic, .upDown, .skip, .wave, .broken]; rates = [.quarter, .eighth]; arts = [.legato, .legato, .detached]; loudness = -4
+        case .strings, .voices:
+            orders = [.melodic, .sparse, .padHold, .rolled, .melodic, .down, .up, .wave, .skip]; rates = [.quarter, .eighth]; arts = [.legato, .legato, .detached]; loudness = -6
+        case .guitar:   // fingerpicking
+            orders = [.thumbBass, .pedal, .broken, .alternating, .ostinato34, .upDown, .rolled, .thumbBass]; rates = [.eighth, .eighth, .sixteenth, .quarter]; arts = [.detached, .legato, .accented]
+        case .keys:
+            orders = [.upDown, .broken, .pedal, .alternating, .rolled, .padHold, .ostinato34, .skip, .wave]; rates = [.eighth, .quarter, .sixteenth]; arts = [.legato, .detached, .accented]; loudness = -2
+        case .synth:
+            orders = [.padHold, .up, .pedal, .wave, .rolled, .ostinato34, .sparse, .upDown]; rates = [.eighth, .quarter, .sixteenth]; arts = [.legato, .legato, .detached]; loudness = -4
+        default:   // handpan, kalimba, harp, marimba and the rest of the plucked and struck sounds arpeggiate
+            orders = [.up, .down, .upDown, .skip, .broken, .pedal, .ostinato34, .wave, .rolled, .sparse, .thumbBass, .alternating]
+            rates = [.eighth, .quarter, .sixteenth]; arts = [.legato, .detached, .accented]
+        }
+        // A sixteenth needs room: only at a slow tempo. A fast one keeps to eighths and quarters.
+        let allowed = rates.filter { $0 != .sixteenth || bpm <= 96 }
+        let familyCode = UInt64(family.rawValue.utf8.reduce(0) { Int($0) &* 31 &+ Int($1) } & 0xffff)
+        let base = DistortedGuitar.mix(seed, familyCode)
+        return Style(order: orders[Int(DistortedGuitar.mix(base, 1) % UInt64(orders.count))],
+                     rate: allowed[Int(DistortedGuitar.mix(base, 2) % UInt64(allowed.count))],
+                     articulation: arts[Int(DistortedGuitar.mix(base, 3) % UInt64(arts.count))], loudness: loudness)
+    }
+
     /// The arpeggio the intro instrument plays over one chord, in ticks from the part's start.
-    static func arpeggio(_ chord: Chord, from start: Int, to end: Int, range: ClosedRange<Int>) -> [NoteEvent] {
-        let eighth = ppq / 2
+    static func arpeggio(_ chord: Chord, from start: Int, to end: Int, range: ClosedRange<Int>, style: Style = .legacy) -> [NoteEvent] {
+        let slot = style.rate.ticks
         // The chord's tones from a root near the middle of the instrument, up to two octaves.
         var base = 48 + ((chord.root - 48) % 12 + 12) % 12
         while base < range.lowerBound { base += 12 }
@@ -71,16 +152,40 @@ public enum IntroLead {
         tones += tones.map { $0 + 12 }
         tones = tones.filter { range.contains($0) }.sorted()
         guard tones.count >= 3 else { return [] }
-        // Up through four tones and back down: 1 2 3 4 3 2, a soft ring on each.
-        let order = [0, 1, 2, 3, 2, 1].map { min($0, tones.count - 1) }
+        let cycle = style.order.cycle
+        let (accentLow, accentHigh): (Int, Int)
+        switch style.articulation {
+        case .legato: (accentLow, accentHigh) = (78, 64)
+        case .detached: (accentLow, accentHigh) = (82, 68)
+        case .accented: (accentLow, accentHigh) = (96, 66)
+        }
         var notes: [NoteEvent] = []
         var tick = start, position = 0
         while tick < end {
-            let accent = (tick % barTicks) % (2 * ppq) == 0
-            let length = max(1, min(Int(Double(eighth) * 1.8), end - tick))
-            notes.append(NoteEvent(tick: tick, duration: length, pitch: tones[order[position % order.count]], velocity: accent ? 78 : 64))
-            tick += eighth
+            let cell = cycle[position % cycle.count]
+            let accent = style.order == .ostinato34 ? position % cycle.count == 0 : (tick % barTicks) % (2 * ppq) == 0
+            let span = cell.span
+            let factor: Double = switch style.articulation {
+            case .legato: span == 1 ? 1.8 : 1.0
+            case .detached: 0.5
+            case .accented: 0.9
+            }
+            let length = max(1, min(Int(Double(slot * span) * factor), end - tick))
+            let velocity = max(1, min(127, (accent ? accentLow : accentHigh) + style.loudness))
+            for (offset, index) in cell.tones.enumerated() {
+                let stagger = cell.roll ? min(slot / 4, 70) * offset : 0
+                let at = tick + stagger
+                guard at < end else { continue }
+                notes.append(NoteEvent(tick: at, duration: max(1, min(length - stagger, end - at)), pitch: tones[min(index, tones.count - 1)], velocity: velocity))
+            }
+            tick += slot * span
             position += 1
+        }
+        // A pitch never sounds twice at once: a note lets go where the same pitch comes again.
+        for index in notes.indices {
+            if let next = notes[(index + 1)...].filter({ $0.pitch == notes[index].pitch && $0.tick > notes[index].tick }).map(\.tick).min() {
+                notes[index].duration = max(1, min(notes[index].duration, next - notes[index].tick))
+            }
         }
         return notes
     }
@@ -88,7 +193,7 @@ public enum IntroLead {
     /// Plays the intro on the requested instrument. Returns true when it did. The first part named like an intro (else the
     /// first part) is the intro; `only` limits it to the parts this backing wrote; the other tracks rest in it.
     @discardableResult
-    public static func perform(_ project: inout Project, request: Request, only: Set<UUID>? = nil) -> Bool {
+    public static func perform(_ project: inout Project, request: Request, only: Set<UUID>? = nil, seed: UInt64 = 0) -> Bool {
         guard let entry = InstrumentCatalog.entry(request.id), !entry.isKit, project.tracks.count < 8,
               let harmony = project.tracks.firstIndex(where: { $0.role == .harmony }) else { return false }
         guard let sectionIndex = project.sections.firstIndex(where: { StyleHarmony.kind(of: $0.name) == .intro })
@@ -98,9 +203,10 @@ public enum IntroLead {
         let chords = Arrangement.harmony(project, section: section).filter { $0.duration > 0 }
         guard !chords.isEmpty else { return false }
         let range = entry.comfortable ?? entry.range
+        let style = style(seed: seed, family: entry.family, bpm: project.bpm)
         var events: [NoteEvent] = []
         for event in chords {
-            events += arpeggio(event.chord, from: event.tick, to: min(section.length, event.tick + event.duration), range: range)
+            events += arpeggio(event.chord, from: event.tick, to: min(section.length, event.tick + event.duration), range: range, style: style)
         }
         guard !events.isEmpty else { return false }
         // A track of its own, in the sound of the request (a copy of the chord track, as the guitar's riff is).
