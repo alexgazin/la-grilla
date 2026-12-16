@@ -4036,3 +4036,5 @@
 "no tape change" = "лента не изменилась";
 "Chords · %@" = "Аккорды · %@";
 "The song has no room for another track, so %@ is not played." = "В песне нет места для ещё одной дорожки, поэтому «%@» не играет.";
+"Chords, beat and quiet background only" = "Только аккорды, бит и тихий фон";
+"No melody, solo or lead is written: Claude plays only the chords, a beat and a soft background." = "Мелодия, соло и лид не пишутся: только аккорды, бит и тихий фон.";

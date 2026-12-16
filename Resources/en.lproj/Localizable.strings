@@ -4034,3 +4034,5 @@
 "no tape change" = "no tape change";
 "Chords · %@" = "Chords · %@";
 "The song has no room for another track, so %@ is not played." = "The song has no room for another track, so %@ is not played.";
+"Chords, beat and quiet background only" = "Chords, beat and quiet background only";
+"No melody, solo or lead is written: Claude plays only the chords, a beat and a soft background." = "No melody, solo or lead is written: Claude plays only the chords, a beat and a soft background.";

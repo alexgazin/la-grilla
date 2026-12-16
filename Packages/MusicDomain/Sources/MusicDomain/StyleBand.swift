@@ -329,7 +329,7 @@ public enum StyleBand {
             }
         }
         let melodyTrack = InstrumentTargets.track(for: .melody, in: project)
-        let leadAllowed = fills && !chose && !InstrumentRequest.refusesLead(words) && {
+        let leadAllowed = fills && !chose && !InstrumentRequest.asksAccompanimentOnly(words) && {
             switch lead {
             case .none, .elsewhere: false
             case .newTrack: melodyTrack == nil && project.tracks.count < 8
@@ -447,15 +447,48 @@ extension InstrumentRequest {
         }
     }
 
-    /// "no melody", «без мелодии», "no lead": the style's lead is left out.
+    /// "no melody", «без мелодии», "no lead", "no solos", «без лид-мелодии», «без баса и мелодии», «мелодии не нужно»:
+    /// the style's lead is left out. (74: the hyphen splits a token, "and" carries a bare negation on to the next
+    /// melody word, a melody word may also be refused after it, and a solo is a lead.)
     static func refusesLead(_ text: String) -> Bool {
-        let list = words(text)
+        let list = words(text).flatMap { word -> [String] in
+            word.contains("-") && word.count > 1 ? word.split(separator: "-").map(String.init) : [word]
+        }
+        let stems = ["melod", "мелоди", "lead", "солист", "solo", "соло", "сольн", "riff", "риф", "topline", "топлайн"]
+        let moreNegations: Set<String> = ["никакой", "никакого", "никакую", "никаких", "никакие", "нет", "нету"]
+        let afterWords: Set<String> = ["не", "not", "no"]
         return list.indices.contains { index in
             let word = list[index]
-            let lead = ["melod", "мелоди", "lead", "солист"].contains { word.hasPrefix($0) } || word == "лид"
-            return lead && negated(list, at: index)
+            let lead = stems.contains { word.hasPrefix($0) } || word == "лид"
+            guard lead else { return false }
+            if negated(list, at: index) { return true }
+            if index > 0, moreNegations.contains(list[index - 1]) { return true }
+            // «без баса и мелодии», "no drums and melody": a bare negation carries on to a melody word ("no drums and
+            // a lead guitar" still wants the guitar: only "and" right before the word carries it).
+            if index > 1, ["and", "и", "или", "or", "nor"].contains(list[index - 1]), !word.hasPrefix("lead"), !word.hasPrefix("лид"),
+               !(index + 1 < list.count && names(list, at: index + 1)), negated(list, at: index - 2) { return true }
+            // «мелодии не нужно», "the melody is not needed", "melody: no".
+            if word.hasPrefix("melod") || word.hasPrefix("мелоди") || word.hasPrefix("solo") || word.hasPrefix("соло") {
+                let rest = list.dropFirst(index + 1).prefix(3)
+                if rest.contains(where: { afterWords.contains($0) }), !rest.contains(where: { breaks.contains($0) && $0 != "не" }) { return true }
+            }
+            return false
         }
     }
+
+    /// 74 · "chords only", «только аккорды», "just chords and a beat", "accompaniment only": nothing on top of the chords,
+    /// the beat and the quiet bed.
+    static func asksChordsOnly(_ text: String) -> Bool {
+        let lower = text.lowercased().replacingOccurrences(of: "ё", with: "е")
+        let phrases = ["chords only", "only chords", "only the chords", "just chords", "just the chords", "chords and a beat", "chords and beat",
+                       "accompaniment only", "only accompaniment", "only the accompaniment", "backing only", "only a backing", "only harmony",
+                       "only the harmony", "no melody", "без мелоди",
+                       "только аккорд", "одни аккорды", "лишь аккорд", "только гармони", "только подложк", "только аккомпанемент", "только фон"]
+        return phrases.contains { lower.contains($0) }
+    }
+
+    /// 74 · Accompaniment only: no lead, no melody, no solo, no riff on top (the words refuse one or ask for chords only).
+    static func asksAccompanimentOnly(_ text: String) -> Bool { refusesLead(text) || asksChordsOnly(text) }
 
     /// "keep my sounds", «оставь инструменты», "the same instruments": no track changes its sound
     /// unless the plan or the words name one.

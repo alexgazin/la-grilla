@@ -99,6 +99,19 @@ public struct DrumPhrases: Equatable, Sendable {
 
     // MARK: Styles
 
+    /// 74 · Whether the words ask for a programmed (sampled, machine) beat of a hip-hop family style and not for live
+    /// drums: chillhop, lo-fi, a drum machine, an MPC (boom bap keeps its recorded drummer). "Live drums", a drummer, neo-soul and J Dilla keep the
+    /// live feel. Only the words decide; the genre alone does not take the live drummer away.
+    public static func keepsProgrammedBeat(words: String, genre: BeatPreset.Genre?) -> Bool {
+        let text = words.lowercased().replacingOccurrences(of: "ё", with: "е")
+        func has(_ keys: [String]) -> Bool { keys.contains { text.contains($0) } }
+        if has(["live drum", "живые барабан", "живых барабан", "живыми барабан", "живым барабан", "живого барабан", "живыми ударн", "живые ударн", "живой барабан", "живых ударн", "live band", "real drum", "drummer",
+                "барабанщик", "acoustic drum", "акустические барабан", "акустических барабан"]) { return false }
+        if has(["neo-soul", "neo soul", "neosoul", "dilla", "нео-соул", "неосоул", "дилл"]) { return false }
+        return has(["chillhop", "chill hop", "chill-hop", "чиллхоп", "чилл хоп", "чил хоп", "lo-fi", "lofi", "lo fi", "лоу-фай", "лоуфай", "лофай", "ло-фай",
+                    "drum machine", "драм-машин", "драм машин", "mpc", "sampled beat", "семпл"])
+    }
+
     /// The phrase styles a part plays, the first preferred (its beats and its drummer), the others when it
     /// has too few phrases or no fills; nil leaves the part's drums alone. `genre` is the part's beat's.
     public static func styles(words: String, genre: BeatPreset.Genre?, rhythm: String? = nil) -> [String]? {
@@ -112,6 +125,9 @@ public struct DrumPhrases: Equatable, Sendable {
         func has(_ keys: [String]) -> Bool { keys.contains { text.contains($0) } }
         let band = StyleBand.band(for: words)?.id
         if band == "edm" { return nil }
+        // 74 · "A chillhop beat" / "lo-fi beat" / "boom bap" / "drum machine": the programmed beat of the library (its swing,
+        // its dusty kit), not a live drummer's phrases, unless the words ask for live drums.
+        if keepsProgrammedBeat(words: words, genre: genre) { return nil }
         if has(["afro-cuban", "afrocuban", "afro cuban", "cuban", "salsa", "mambo", "songo", "rumba", "афрокуб", "кубин", "сальс", "мамбо"]) { return ["afrocuban", "latin"] }
         if ["latin", "bossa", "tango", "flamenco"].contains(band) || has(["samba", "bossa", "latin", "самб", "босс", "латин"]) { return ["latin", "afrocuban"] }
         if has(["new orleans", "second line", "nola", "zydeco", "новый орлеан", "нового орлеана"]) { return ["neworleans", "funk"] }
