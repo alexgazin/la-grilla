@@ -100,7 +100,8 @@ public extension TextureSpec {
     /// cannot win all of it back (side/mid 3.6 dB narrower on a jazz song). The hall goes where its
     /// long tail matters (modern jazz, minimalism, ballads, film, classical, ambient), with lifted sends.
     static func preset(style id: String) -> TextureSpec? {
-        switch id {
+        // 74: a band split out of an older one (hard rock, metal, nu-metal, grunge… from punk) is dressed like it.
+        switch StyleBand.textureAlias[id] ?? id {
         // Jazz: drop-2 keys in the classic room; the modern and British sound in fourths in a hall, with a bed.
         case "jazz": TextureSpec(space: .room, send: 0.26, width: 0.6, voicing: .drop2, chorusDoubling: false)
         case "jazz-trio": TextureSpec(space: .hall, send: 0.26, width: 0.55, voicing: .drop2, chorusDoubling: false)

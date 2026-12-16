@@ -406,7 +406,8 @@ public enum ClaudeBacking {
         }
         let lineup = StyleBand.lineup(words: intro.map { IntroLead.removing($0, from: words) } ?? words, plan: lineupPlan, project: result,
                                       lead: !brief.addsLead || accompanimentOnly ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style,
-                                      variation: UInt64(max(0, brief.variation)) &+ UInt64(min(4, brief.recent.count)), recent: brief.recent)
+                                      variation: UInt64(max(0, brief.variation)) &+ UInt64(min(4, brief.recent.count)), recent: brief.recent,
+                                      unnamedBand: brief.form == .free)
         // 64: the drums' kit as asked (the plan's, the request's words, the style's or genre's kit);
         // nil leaves it to each beat.
         let kitWish = RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)
@@ -570,7 +571,7 @@ public enum ClaudeBacking {
         DistortedGuitar.perform(&result, seed: StyleHarmony.seed(words + " distortion") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)),
                                 sampled: DistortedGuitar.sampledPowerChords(installed: brief.installedPacks))
         // 73 · The intro the words ask for plays on the instrument they name, the band resting in it.
-        if let intro { IntroLead.perform(&result, request: intro, only: Set(changes.map(\.sectionID))) }
+        if let intro { IntroLead.perform(&result, request: intro, only: Set(changes.map(\.sectionID)), seed: StyleHarmony.seed(words + " intro") &+ UInt64(max(0, brief.variation))) }
         let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
             ?? RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         // 68 · The parts' drums played by a real drummer (`DrumPhrases`): one Groove MIDI Dataset drummer's

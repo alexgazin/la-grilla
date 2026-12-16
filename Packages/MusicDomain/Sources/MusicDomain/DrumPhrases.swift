@@ -123,7 +123,7 @@ public struct DrumPhrases: Equatable, Sendable {
         }
         let text = words.lowercased()
         func has(_ keys: [String]) -> Bool { keys.contains { text.contains($0) } }
-        let band = StyleBand.band(for: words)?.id
+        let band = StyleBand.band(for: words).map { StyleBand.drumAlias[$0.id] ?? $0.id }
         if band == "edm" { return nil }
         // 74 · "A chillhop beat" / "lo-fi beat" / "boom bap" / "drum machine": the programmed beat of the library (its swing,
         // its dusty kit), not a live drummer's phrases, unless the words ask for live drums.

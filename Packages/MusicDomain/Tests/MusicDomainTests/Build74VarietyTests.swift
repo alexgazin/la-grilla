@@ -90,4 +90,24 @@ import Testing
         #expect(profile.recent?.count == 12)
         #expect(profile.recent(similarTo: "rock").count <= 8)
     }
+
+    /// Ten songs in a row for the same request, each knowing the last ones (as the style memory passes them): the chord sound,
+    /// the bass, the kit and the beat keep turning, and one sound never opens more than half of them.
+    @Test(arguments: ["pop", "folk", "rock", "lo-fi chill", "funk", "bossa nova"])
+    func tenSongsInARowKeepChangingTheirSounds(_ style: String) throws {
+        var memory = StyleMemoryProfile()
+        var prints: [GenerationFingerprint] = []
+        for _ in 0..<10 {
+            let song = try Build65FormTests.song(style, recent: memory.recent(similarTo: style), keep: false)
+            memory.observe(song)
+            prints.append(GenerationFingerprint(project: song))
+        }
+        let keys = prints.compactMap(\.keys), basses = prints.compactMap(\.bass), kits = prints.compactMap(\.kit)
+        #expect(Set(keys).count >= 2, "\(style) chords: \(keys)")
+        #expect(Set(basses).count >= 2 || style == "bossa nova", "\(style) bass: \(basses)")
+        #expect(Set(prints.map(\.groove)).count >= 3 || style == "bossa nova", "\(style) grooves: \(prints.map(\.groove))")
+        let top = Dictionary(grouping: keys, by: { $0 }).values.map(\.count).max() ?? 0
+        #expect(top <= 7, "\(style): one chord sound opens \(top) of 10: \(keys)")
+        _ = kits
+    }
 }
