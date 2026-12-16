@@ -46,8 +46,9 @@ public enum SongPlanTask: ClaudeTask {
     - a part's instrument: "" unless the chord instrument must change between parts (an intro on one instrument, the \
     band after it); then an id from INSTRUMENTS, the instruments the musician names first.
     - instruments: ids from INSTRUMENTS for the chords, bass and melody and a drumKit or percussion id for drums: the \
-    band that plays the style (bossa nova: nylon guitar, upright bass, flute; rock: electric guitar, bass guitar), the \
-    instruments the musician names first; "" keeps the style's own sound.
+    band that plays the style (bossa nova: nylon guitar, upright bass, flute; ambient: pad or strings; funk: rhodes, \
+    slap bass; folk: banjo or kalimba; rock: electric guitar, bass guitar), a different band each time (not a guitar \
+    for every style), the instruments the musician names first; "" keeps the style's own sound.
     - styleProfile: as in STYLE PROFILE; the parts follow its feel and voices, a substitution's instrument plays the \
     replaced one's part.
     - vocal: the singer's comfortable range as note names, at least an octave between E3 and D6 (low A3, high E5 for \
@@ -316,7 +317,7 @@ public enum WholeSongPrompt {
         // backing composer moves it (`StyleForms.formPlan`); a tempo the words spell stays as spelled.
         if !fixture, StyleForms.enabled, profile?.tempo == nil, MusicStyleProfile.spelledTempo(brief.text) == nil, let last = brief.recent.last, abs(last.tempo - tempo) < 3 {
             let range = profile?.tempoRange, shifts = [6, -6, 9, -9], start = tempo
-            let pick = StyleForms.pick(StyleHarmony.seed(words), variation + brief.recent.count)
+            let pick = StyleForms.pick(StyleHarmony.seed(words), variation + min(4, brief.recent.count))
             tempo = (0..<4).map { min(180, max(60, start + shifts[(pick + $0) % 4])) }.first { range?.contains($0) ?? true } ?? min(180, max(60, start + shifts[pick % 4]))
         }
         var keyed = Project(name: "", bars: 1)
@@ -331,7 +332,7 @@ public enum WholeSongPrompt {
         // for a similar request; the fixture, and a song around the musician's own melody, keep the
         // six 8-bar parts they always had. 66: the style profile's sub-family, energy and density.
         let form = !fixture && StyleForms.enabled && brief.lockedMelody == nil
-            ? StyleForms.plan(StyleForms.Request(words: words, family: family, variation: variation, avoid: brief.recent, sung: true)) : nil
+            ? StyleForms.plan(StyleForms.Request(words: words, family: family, variation: variation, avoid: Array(brief.recent.suffix(4)), sung: true)) : nil
         let layout: [(name: String, role: String, bars: Int, energy: SectionEnergy?, drums: Bool)] = form?.parts.map {
             ($0.name, StyleForms.role($0), $0.bars, $0.energy, $0.layers.contains(.drums))
         } ?? [

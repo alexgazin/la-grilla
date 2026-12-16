@@ -321,6 +321,7 @@ public enum WholeSongBuilder {
         var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free, variation: brief.variation)
         backingBrief.addsLead = false
         backingBrief.installedPacks = brief.installedPacks
+        backingBrief.recent = brief.recent  // 74: the band's sounds differ from the last songs' (`Variety`)
         let candidate = try ClaudeBacking.candidate(backing, brief: backingBrief, project: base)
         repairs += candidate.repairs
         let melodyInstrument = self.melodyInstrument(plan.instruments?.melody, brief: brief, repairs: &repairs)

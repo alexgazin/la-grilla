@@ -376,6 +376,8 @@ struct ClaudeComposerView: View {
         let summary = change
         session.edit { $0 = candidate }
         guard session.message == nil else { return }
+        // 74: the next song for a similar request differs from this one (`Variety`).
+        StyleMemoryStore.shared.recordGenerated(session.project)
         if let first = session.project.sections.first { session.select(first) }
         // 67: the new song comes out at streaming loudness (`AutoMaster`), measured in the background;
         // any edit before it finishes keeps the song as it is. Undo takes the master back.

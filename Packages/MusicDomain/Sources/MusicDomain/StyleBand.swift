@@ -263,7 +263,7 @@ public enum StyleBand {
     /// sub-family plays its own band (London jazz: grand piano, arco bass, tenor sax), an acoustic
     /// profile plays no synths and the profile's kit comes before the band's.
     public static func lineup(words: String, plan: BackingPlan.Instruments?, project: Project, lead: LeadPlace, profile: MusicStyleProfile? = nil,
-                              variation: UInt64 = 0) -> Lineup {
+                              variation: UInt64 = 0, recent: [GenerationFingerprint] = []) -> Lineup {
         var named = profile.map { $0.instruments(in: words) ?? BackingPlan.Instruments() } ?? InstrumentRequest.plan(words) ?? BackingPlan.Instruments()
         let only = InstrumentRequest.namesOnly(words)
         let refused = InstrumentRequest.refused(words)
@@ -318,6 +318,14 @@ public enum StyleBand {
             // sound (variation 0: the first, as before); each role turns at its own pace.
             guard !usable.isEmpty else { return nil }
             let pace: UInt64 = role == .harmony ? 1 : role == .bass ? 2 : 3
+            // 74 · The last songs' sounds in this role weigh less (`Variety`), so a third song in a style does not open on the
+            // same instrument again; with no recent songs the legacy rotation is kept.
+            let slot: Variety.Slot = role == .harmony ? .chords : role == .bass ? .bass : .lead
+            let used = Variety.recentValues(slot, in: recent)
+            if !used.isEmpty {
+                let soundName: (Sound) -> String = { if case .instrument(let id) = $0 { id } else if case .synth(let name) = $0 { name } else { "" } }
+                if let chosen = Variety.pick(usable, slot: slot, seed: variation &+ UInt64(usable.count), recent: used, strict: role == .harmony, name: soundName) { return chosen }
+            }
             return usable[Int((variation / pace) % UInt64(usable.count))]
         }
         func fill(_ role: TrackRole, _ sounds: [Sound], allowed: Bool, into slot: WritableKeyPath<BackingPlan.Instruments, String?>, at place: Int) {

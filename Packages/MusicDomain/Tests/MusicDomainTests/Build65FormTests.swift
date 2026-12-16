@@ -228,11 +228,11 @@ struct Build65FormTests {
         var edited = house; edited.bpm += 1
         memory.observe(edited)
         #expect(memory.recent?.count == 1, "The same song applied again replaces its fingerprint")
-        for variation in 1...8 { memory.observe(try Self.song("pop", variation: variation)) }
+        for variation in 1...14 { memory.observe(try Self.song("pop", variation: variation)) }
         #expect(memory.recent?.count == StyleMemoryProfile.recentLimit)
         // 67: a request also hears the last two songs of any style (a chillout after a rapcore).
         #expect(memory.recent(similarTo: "house") == Array(memory.recent!.suffix(2)), "Only pop songs are left: the last two of any style")
-        #expect(memory.recent(similarTo: "dance pop").count == 4)
+        #expect(memory.recent(similarTo: "dance pop").count == 6)  // 74: six of the family
         #expect(!(memory.summary ?? "").contains("song forms"), "Forms stay out of the request line")
         #expect(memory.top(.form).count > 0, "They stay on the Your style screen")
         let saved = try JSONEncoder().encode(memory)

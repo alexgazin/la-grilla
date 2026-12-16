@@ -145,8 +145,10 @@ public enum ClaudeBacking {
     band after it); then an id from INSTRUMENTS, the instruments the musician names first.
     - instruments: ids from INSTRUMENTS for the chords, bass and melody tracks and a drumKit or percussion id for \
     drums: choose the band that plays the style (bossa nova: nylon guitar, upright bass, flute, hand percussion; \
-    rock: electric guitar, bass guitar, rock kit; jazz trio: piano, upright bass, brushes), not the piano for every \
-    style. The instruments the musician names come first; "only piano" or "no drums" leave the others out. "" \
+    jazz trio: piano, upright bass, brushes; ambient: a pad or strings, a soft bass; funk: rhodes or clavinet, slap \
+    bass; folk: banjo, steel guitar or kalimba, upright bass; lo-fi: rhodes, a mellow bass; rock: electric guitar, \
+    bass guitar, rock kit), a different band each time: not the piano and not a guitar for every style, and not the \
+    instruments of the recent songs. The instruments the musician names come first; "only piano" or "no drums" leave the others out. "" \
     keeps a track's sound (a melody "" adds no lead line); electronic styles may answer "" to keep their synths and \
     drum machines.
     - styleProfile: as in STYLE PROFILE; the parts follow it (its feel picks the rhythms, its voices the textures and basses), and a substitution's instrument goes on the replaced instrument's track.
@@ -192,9 +194,9 @@ public enum ClaudeBacking {
     /// 67 · A key to suggest for a new song: from the request and the variation, not one the recent
     /// songs played.
     static func freshKey(_ brief: BackingBrief) -> String {
-        let used = Set(brief.recent.map(\.key))
+        let used = Set(brief.recent.suffix(4).map(\.key))  // 74: the form planner's window stays four; sounds read all (`Variety`)
         let minor = (StyleHarmony.family(for: brief.style + " " + brief.mood)?.usualMinor) ?? true
-        let seed = StyleHarmony.seed(brief.style + " " + brief.mood) &+ UInt64(max(0, brief.variation)) &* 7919 &+ UInt64(brief.recent.count) &* 104_729
+        let seed = StyleHarmony.seed(brief.style + " " + brief.mood) &+ UInt64(max(0, brief.variation)) &* 7919 &+ UInt64(min(4, brief.recent.count)) &* 104_729
         for step in 0..<12 {
             let root = roots[Int((seed &+ UInt64(step) &* 5) % 12)]
             let name = root + (minor ? " minor" : " major")
@@ -404,7 +406,7 @@ public enum ClaudeBacking {
         }
         let lineup = StyleBand.lineup(words: intro.map { IntroLead.removing($0, from: words) } ?? words, plan: lineupPlan, project: result,
                                       lead: !brief.addsLead || accompanimentOnly ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style,
-                                      variation: UInt64(max(0, brief.variation)) &+ UInt64(brief.recent.count))
+                                      variation: UInt64(max(0, brief.variation)) &+ UInt64(min(4, brief.recent.count)), recent: brief.recent)
         // 64: the drums' kit as asked (the plan's, the request's words, the style's or genre's kit);
         // nil leaves it to each beat.
         let kitWish = RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)
@@ -562,7 +564,8 @@ public enum ClaudeBacking {
         }
         // 68 · A guitar on the chords comps like a studio guitarist: real GuitarSet cells on the parts'
         // chords (`GuitarPhrases`), on their own track, played as recorded (LiveLines leaves them alone).
-        GuitarPhrases.perform(&result, style: words, seed: StyleHarmony.seed(words + " guitar") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)))
+        GuitarPhrases.perform(&result, style: words, seed: StyleHarmony.seed(words + " guitar") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)),
+                              recentPlayers: Variety.recentValues(.guitarPlayer, in: brief.recent))
         // 73 · A distorted guitar plays power chords and palm-muted chugs, not full chords (`DistortedGuitar`).
         DistortedGuitar.perform(&result, seed: StyleHarmony.seed(words + " distortion") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)),
                                 sampled: DistortedGuitar.sampledPowerChords(installed: brief.installedPacks))
@@ -581,7 +584,8 @@ public enum ClaudeBacking {
             let fills = (plan.fills ?? []).prefix(4).filter { $0.hits() != nil }
             let claudeFills = Set(result.sections.filter { section in written.contains(section.id) && fills.contains { HookPlan.names([$0.part], section.name) } }.map(\.id))
             phrasePatterns = DrumPhrases.perform(&result, words: words, sections: written, claudeFills: claudeFills,
-                                                 seed: StyleHarmony.seed(words + " drummer") &+ UInt64(max(0, brief.variation)), genre: genre)
+                                                 seed: StyleHarmony.seed(words + " drummer") &+ UInt64(max(0, brief.variation)), genre: genre,
+                                                 recentDrummers: Variety.recentValues(.drummer, in: brief.recent))
             for fill in fills { FillPlan.apply(fill, to: &result, sections: written) }
         }
         // 67 · The backing's other new drums played the way human drummers play its style (`LiveGroove`);
