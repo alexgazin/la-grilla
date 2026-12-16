@@ -70,18 +70,30 @@ public enum RulesBackingComposer {
         return false
     }
 
-    /// Texture and bass that suit a genre.
-    public static func defaults(for genre: BeatPreset.Genre) -> (texture: ChordTexture, bass: BassStyle) {
+    /// Texture and bass that suit a genre. 74: with a seed, one of the genre's pairs (`pairs(for:)`);
+    /// seed 0 is the classic pair every earlier build chose.
+    public static func defaults(for genre: BeatPreset.Genre, seed: UInt64 = 0) -> (texture: ChordTexture, bass: BassStyle) {
+        let list = pairs(for: genre)
+        guard seed != 0 else { return list[0] }
+        var state = seed ^ (UInt64(BeatPreset.Genre.allCases.firstIndex(of: genre) ?? 0) &+ 1) &* 0x9e37_79b9_7f4a_7c15
+        return list[Int(FeelDice.splitMix(&state) % UInt64(list.count))]
+    }
+
+    /// 74 · Three or four texture and bass pairs that suit a genre, the classic pair first.
+    public static func pairs(for genre: BeatPreset.Genre) -> [(texture: ChordTexture, bass: BassStyle)] {
         switch genre {
-        case .acoustic: (.handpan, .ostinato)
-        case .lofi, .trap, .drill, .phonk: (.pad, .held)
-        case .pop, .rock: (genre == .rock ? .strum : .pulse, .eighths)
-        case .house, .techno, .garage, .electro: (.offbeat, .octaves)
-        case .jazz: (.broken, .walking)
-        case .funk, .reggaeton, .afro, .jersey: (.offbeat, .syncopated)
-        case .rnb, .boomBap, .westCoast: (.broken, .syncopated)
-        case .synthwave, .chiptune, .world: (.arpeggio, genre == .world ? .ostinato : .eighths)
-        case .dnb, .bass: (.pad, .rootFifth)
+        case .acoustic: [(.handpan, .ostinato), (.broken, .rootFifth), (.strum, .eighths), (.arpeggio, .rootFifth)]
+        case .lofi: [(.pad, .held), (.broken, .syncopated), (.arpeggio, .held), (.pad, .rootFifth)]
+        case .trap, .drill, .phonk: [(.pad, .held), (.arpeggio, .held), (.pad, .syncopated), (.broken, .held)]
+        case .pop: [(.pulse, .eighths), (.arpeggio, .eighths), (.strum, .rootFifth), (.broken, .syncopated)]
+        case .rock: [(.strum, .eighths), (.pulse, .eighths), (.strum, .rootFifth), (.pulse, .octaves)]
+        case .house, .techno, .garage, .electro: [(.offbeat, .octaves), (.pulse, .octaves), (.arpeggio, .eighths), (.offbeat, .eighths)]
+        case .jazz: [(.broken, .walking), (.arpeggio, .walking), (.offbeat, .walking), (.broken, .syncopated)]
+        case .funk, .reggaeton, .afro, .jersey: [(.offbeat, .syncopated), (.pulse, .syncopated), (.strum, .syncopated), (.broken, .syncopated)]
+        case .rnb, .boomBap, .westCoast: [(.broken, .syncopated), (.pad, .syncopated), (.arpeggio, .syncopated), (.broken, .rootFifth)]
+        case .synthwave, .chiptune: [(.arpeggio, .eighths), (.pulse, .eighths), (.pad, .octaves), (.offbeat, .eighths)]
+        case .world: [(.arpeggio, .ostinato), (.handpan, .ostinato), (.broken, .ostinato), (.strum, .rootFifth)]
+        case .dnb, .bass: [(.pad, .rootFifth), (.offbeat, .rootFifth), (.pad, .held), (.arpeggio, .rootFifth)]
         }
     }
 
@@ -160,7 +172,8 @@ public enum RulesBackingComposer {
         // 61: the instruments the words name go on the tracks; a request that names only melodic
         // instruments ("handpan and bansuri flute") plays without a beat. 65: so does classical.
         let beat = InstrumentRequest.wantsRhythm(request) && StyleBand.wantsBeat(request)
-        let (texture, bass) = defaults(for: genre)
+        // 74: "Try again" (variation > 0) moves on to another texture and bass pair of the genre.
+        let (texture, bass) = defaults(for: genre, seed: brief.variation == 0 ? 0 : StyleHarmony.seed(request) &+ UInt64(brief.variation))
         // 65: the style's own progressions (a blues plays 12-bar verses and choruses), chosen by the
         // request's words; "Try again" moves on to the next one.
         let family = profile?.harmonyFamily ?? StyleHarmony.family(request: request, project: project, genre: genre)
