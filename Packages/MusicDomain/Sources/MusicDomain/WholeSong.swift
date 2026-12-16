@@ -30,6 +30,9 @@ public struct WholeSongPlan: Codable, Equatable, Sendable {
         public var energy: String
         public var feel: String?
         public var strumHand: String?
+        /// 74 · The chord instrument this part plays when it differs from the song's (a catalog id); "" or nil =
+        /// the song's. Required in the schema; optional here so plans written before 74 still read.
+        public var instrument: String? = nil
         public var players: Players?
         public var sings: Bool
     }
@@ -318,6 +321,7 @@ public enum WholeSongBuilder {
         var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free, variation: brief.variation)
         backingBrief.addsLead = false
         backingBrief.installedPacks = brief.installedPacks
+        backingBrief.recent = brief.recent  // 74: the band's sounds differ from the last songs' (`Variety`)
         let candidate = try ClaudeBacking.candidate(backing, brief: backingBrief, project: base)
         repairs += candidate.repairs
         let melodyInstrument = self.melodyInstrument(plan.instruments?.melody, brief: brief, repairs: &repairs)
@@ -373,7 +377,8 @@ public enum WholeSongBuilder {
     /// hand; it only matters for the strum texture, so elsewhere it is dropped without a repair.
     static func backingPart(_ part: WholeSongPlan.Part) -> BackingPlan.Part {
         BackingPlan.Part(name: part.name, bars: part.bars, chords: part.chords, rhythm: part.rhythm, bass: part.bass, texture: part.texture,
-                         energy: part.energy, feel: part.feel, strumHand: part.texture == ChordTexture.strum.rawValue ? part.strumHand : nil)
+                         energy: part.energy, feel: part.feel, strumHand: part.texture == ChordTexture.strum.rawValue ? part.strumHand : nil,
+                         instrument: part.instrument)
     }
 
     static func roleName(_ role: RulesBackingComposer.Role) -> String {

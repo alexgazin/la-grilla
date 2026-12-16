@@ -61,6 +61,8 @@ public enum SoundSources {
         ("Meta Open Sound", ["meta-"]),
         ("jSteelDrum (Jeff Learman, Unlicense)", ["jsteeldrum"]),
         ("ganjo", ["ganjo"]),
+        // 74: the seven-string guitar's power chords (CC0, a public-domain dedication), through a baked amp and cabinet.
+        ("Carbonthief (Seven String Guitar)", ["carbonthief-"]),
     ]
 
     /// The names of `thanks`, joined for the screen's "Sounds: %@ — CC0 / public domain." line.

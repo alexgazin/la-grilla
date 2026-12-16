@@ -49,7 +49,23 @@
  "parse": {
   "type": "sfz",
   "collection": "karoryfer-meatbass",
-  "program": "Programs/arco_looped_basic_map.sfz"
+  "program": "Programs/arco_looped_basic_map.sfz",
+  "fileTune": {
+   "eb1_vl1_down.wav": 16.8,
+   "eb1_vl3_down.wav": 16.7,
+   "gb1_vl3_down.wav": -5.5,
+   "a1_vl1_down.wav": -11.3,
+   "c2_vl1_down.wav": -4.5,
+   "c2_vl3_down.wav": -13.2,
+   "eb2_vl1_down.wav": 2.8,
+   "gb2_vl3_down.wav": -4.0,
+   "c3_vl1_down.wav": -4.9,
+   "eb3_vl3_down.wav": 6.8,
+   "c4_vl1_down.wav": -100.0,
+   "c4_vl3_down.wav": -99.0,
+   "eb4_vl1_down.wav": -5.4,
+   "eb4_vl3_down.wav": 11.3
+  }
  },
  "core": {
   "step": 3,

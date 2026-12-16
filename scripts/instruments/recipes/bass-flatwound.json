@@ -55,7 +55,33 @@
  "parse": {
   "type": "sfz",
   "collection": "karoryfer-swagbass",
-  "program": "swagbass_clean.sfz"
+  "program": "swagbass_clean.sfz",
+  "fileTune": {
+   "eb2_p_rr4.wav": 7.0,
+   "eb2_f_rr4.wav": -6.0,
+   "eb2_fff_rr4.wav": -19.8,
+   "a2_p_rr4.wav": -5.6,
+   "a2_f_rr4.wav": -10.2,
+   "c3_p_rr4.wav": -6.2,
+   "c3_f_rr4.wav": -12.0,
+   "eb3_p_rr4.wav": -7.1,
+   "eb3_f_rr4.wav": -11.4,
+   "eb3_fff_rr4.wav": -12.7,
+   "gb3_fff_rr4.wav": -1.0,
+   "a3_p_rr4.wav": -5.7,
+   "a3_f_rr4.wav": -9.4,
+   "a3_fff_rr4.wav": -11.1,
+   "c4_f_rr4.wav": -5.5,
+   "c4_fff_rr4.wav": -7.8,
+   "eb4_p_rr4.wav": -5.4,
+   "eb4_f_rr4.wav": -7.0,
+   "eb4_fff_rr4.wav": -8.3,
+   "gb4_f_rr4.wav": -6.4,
+   "gb4_fff_rr4.wav": -5.5,
+   "a4_f_rr4.wav": -5.8,
+   "a4_fff_rr4.wav": -5.0,
+   "a5_fff_rr4.wav": -6.5
+  }
  },
  "core": {
   "step": 3,

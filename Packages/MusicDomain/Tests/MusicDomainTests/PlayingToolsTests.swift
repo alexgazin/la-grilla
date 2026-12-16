@@ -28,14 +28,19 @@ struct PlayingToolsTests {
     }
 
     @Test func tapTempoAndOnsetTempo() {
-        let taps = (0..<8).map { Double($0) * 0.5 + ($0 % 2 == 0 ? 0.01 : -0.012) }
-        #expect(abs((TempoEstimator.fromTaps(taps) ?? 0) - 120) <= 1)
+        let taps: [Double] = (0..<8).map { (index: Int) -> Double in
+            let jitter: Double = index % 2 == 0 ? 0.01 : -0.012
+            return Double(index) * 0.5 + jitter
+        }
+        let tapped: Double = TempoEstimator.fromTaps(taps) ?? 0
+        #expect(abs(tapped - 120) <= 1)
         #expect(TempoEstimator.fromTaps([0, 0.5]) == nil)
         // A 92 BPM beat with kicks, snares and hats.
         let beat = 60.0 / 92
         var onsets: [Double] = []
         for bar in 0..<4 { for step in 0..<8 { onsets.append(Double(bar * 4) * beat + Double(step) * beat / 2) } }
-        #expect(abs((TempoEstimator.fromOnsets(onsets) ?? 0) - 92) <= 1.5)
+        let detected: Double = TempoEstimator.fromOnsets(onsets) ?? 0
+        #expect(abs(detected - 92) <= 1.5)
     }
 
     @Test func latencyCalibrationRejectsOutliersAndCompensates() {

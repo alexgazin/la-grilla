@@ -168,6 +168,11 @@ final class PackManager: PackAvailabilityProviding, InstrumentPackActions {
     var packStates: [String: PackState] { Dictionary(catalog.map { ($0.id, machine.state(of: $0.id)) }, uniquingKeysWith: { first, _ in first }) }
     var packDownloadBytes: [String: Int64] { Dictionary(catalog.map { ($0.id, $0.downloadBytes) }, uniquingKeysWith: { first, _ in first }) }
     var streamsFromDisk: Bool { streaming }
+    /// 73 · The packs on this iPhone, whether or not the audio engine has started streaming yet. A song written
+    /// before the first playback must still pick the pack's own instrument (the handpan, the overdriven guitar);
+    /// `playingPacks` is empty until the engine runs, and every pack-only instrument then got a recorded stand-in
+    /// (a piano for the handpan) that only an upgrade after playback could put right.
+    var installedPackIDs: Set<String> { Set(instrumentAvailability.installedPacks.keys) }
     var instrumentAvailability: InstrumentAvailability { machine.instrumentAvailability(for: catalog, streaming: streaming) }
     func packState(_ id: String) -> PackState { machine.state(of: id) }
     func packFraction(_ id: String) -> Double { machine.fraction(of: id) }

@@ -59,6 +59,10 @@
 "instrument.electric-muted.tags" = "guitar, electric, muted, staccato, palm mute, funk";
 "instrument.electric-overdrive" = "Overdrive guitar";
 "instrument.electric-overdrive.tags" = "guitar, electric, distortion, overdrive, rock";
+"instrument.electric-power-open" = "Power chords, open";
+"instrument.electric-power-open.tags" = "guitar, electric, distortion, power chord, riff, rock, metal";
+"instrument.electric-power-palm" = "Power chords, palm-muted";
+"instrument.electric-power-palm.tags" = "guitar, electric, distortion, power chord, palm mute, chug, riff, rock, metal";
 "instrument.fm-piano-tx81z" = "FM piano (TX81Z)";
 "instrument.fm-piano-tx81z.tags" = "fm piano, tx81z, dx, 80s, electric piano";
 "instrument.folk-harp" = "Folk harp";

@@ -54,7 +54,13 @@
  "parse": {
   "type": "sfz",
   "collection": "karoryfer-black-and-green",
-  "program": "Programs/05-green_staccato.sfz"
+  "program": "Programs/05-green_staccato.sfz",
+  "fileTune": {
+   "staccato_f3_rr1.wav": 43.0,
+   "staccato_f5_rr1.wav": -4.3,
+   "staccato_f6_rr1.wav": 8.1,
+   "staccato_b6_rr1.wav": 6.0
+  }
  },
  "core": {
   "step": 3,

@@ -14,6 +14,20 @@
       "listingSha256": "e67894cf1ec2adcc6a78e0b8381de18a9c1df1b28eaf8ebd7e9103fe01266a88",
       "archiveSha256": "7c74a05dd43b21233a7e55d18a5c7c1d51001c84fb8d42e43aa011e9c9ff6694"
     },
+    "carbonthief-7string": {
+      "url": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/Guitar%20by%20Carbonthief.xrni",
+      "commit": "2014-08-30",
+      "licence": "CC0-1.0",
+      "licenceEvidence": {
+        "file": "LICENSE-source.txt",
+        "sha256": "1f6cd109e1be5e8a69378035e3075226814d3ed3e47abb8d634247741ba475f6",
+        "marker": "CC0, Public Domain"
+      },
+      "fileCount": 98,
+      "bytes": 43853534,
+      "listingSha256": "91a5283782e90021ce58fc0a9f8b785839a4352561ca98e570818c6ad475e0cd",
+      "archiveSha256": "e43523eaf874b1aabafb6f40d7d2b21aa7634df356e314a9ceeeb2e6d3570b8e"
+    },
     "freepats-accordion": {
       "url": "https://github.com/freepats/button-accordion-HN",
       "commit": "d70d16456fd99305d1c24c612b205ab38846eb0f",

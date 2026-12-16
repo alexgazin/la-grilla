@@ -1681,11 +1681,55 @@
    "credits": [
     "jSteelDrum by Jeff Learman, Unlicense (public domain)"
    ]
+  },
+  {
+   "id": "power-guitar-full",
+   "code": "P25",
+   "version": 1,
+   "title": {
+    "en": "Power-chord guitar (distorted)",
+    "ru": "Гитара с квинтами (дисторшн)"
+   },
+   "file": "power-guitar-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/power-guitar-full-v1.tar",
+   "bytes": 2816000,
+   "sha256": "b8a9be4526f70f97e79f7ded26d2cb2a91453cc3727d76a9c043639ef0a885ec",
+   "manifestSha256": "5f42a3d56a861a91869de03b4dec1f5cbf96dda1d6ab4b8a4de05a53c1d88996",
+   "installBytes": 15197350,
+   "minAppBuild": 74,
+   "instruments": [
+    {
+     "id": "electric-power-open",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 21,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 11113200
+    },
+    {
+     "id": "electric-power-palm",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 21,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 44100,
+     "installBytes": 4084150
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Carbonthief, Seven String Guitar (an Ibanez 7-string: sustained and palm-muted power chords), CC0 1.0 / public domain; an amplifier and a cabinet were added to the clean samples"
+   ]
   }
  ],
  "totals": {
-  "packs": 24,
-  "bytes": 1294796800,
-  "installBytes": 7575302124
+  "packs": 25,
+  "bytes": 1297612800,
+  "installBytes": 7590499474
  }
 }

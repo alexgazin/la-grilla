@@ -1,0 +1,95 @@
+# Build 73 · Musician feedback on generated songs
+
+Andrey's notes on songs Claude writes (December 2026), and what build 73 does about each. All of it is deterministic
+domain code with tests (`Build73DynamicsTests`, `Build73GuitarTests`, `Build73IntroTests`).
+
+## 1. "The drums are a flat grid; the piano plays every note equally loud" → `PhraseDynamics`
+`PlaybackFeel` moved notes in time and drifted every hit a few velocity steps. Nothing gave the loudness a shape.
+`PhraseDynamics` (applied after the feel, before the articulation, on every audio path: live playback and every export)
+adds, scaled by the part's feel (light 0.6, natural 1, loose 1.3; on the grid nothing changes):
+- the metre: kick on the downbeat, backbeat snare leaning in, ghost snares at 62 %, hats on the beat louder than the
+  off-beat eighths and odd sixteenths; keys, bass and melody follow the beat;
+- the phrase: a four-bar arc from the start of each part;
+- the breath: a slow per-track wander that crosses bar lines;
+- the edge of a part: the last bar swells into a louder next part, falls before a quieter one; a crash on the first
+  beat of a part lands hard.
+It never changes the number of notes, their time or their length. The build-58 goldens were regenerated on Linux
+(`GRILLA_WRITE_GOLDENS58=1`; only the linux hashes are stored, other platforms check the loudness envelope).
+
+## 2. "Guitar with distortion is hard to recognise" → `DistortedGuitar`
+GuitarSet's clean comping (and a strum of full chords) played through an overdrive turned to mud. A distorted guitar now
+plays power chords (root, fifth, octave, low on the neck) with palm-muted chugs between open hits, a driving riff in a
+chorus, a lift before it and ringing chords in an intro or a calm part, on a "Rhythm guitar" track while the chord track
+rests (the same shape as `GuitarPhrases`). `GuitarPhrases` leaves the overdrive to it. `StyleBand` also reads artists and
+styles Andrey named (Kasabian, Limp Bizkit, Linkin Park, Static-X, Korn, Slipknot, alternative rock, industrial…) as a
+distorted-guitar band.
+
+## 3. "The prompt says start with a handpan, the piano plays" → `IntroLead`
+A song has one sound per track for the whole song, so an instrument asked for only at the start had no place. A request
+that opens with an instrument («начни с хэндпана», "start with a handpan, then a rock band", "handpan intro") now gives
+that instrument the intro: an arpeggio over the intro's chords on an "Intro" track, the band resting in it. The words are
+read by the app, so it does not depend on what Claude picks; the instrument is taken out of the band's words so it does
+not also take the chord track for the whole song.
+
+Also: generated songs now count the packs that are **installed** (`PackManager.installedPackIDs`), not only those the
+audio engine is already streaming, so a song written before the first playback no longer gets a recorded stand-in for a
+pack-only instrument. (The hang and the overdriven guitar ship in the app, so this did not cause Andrey's notes; it
+helps the pack-only ones such as the steel pan or the Salamander grand.)
+
+## 74 · Recorded power chords (the "not done" of 73)
+A distorted guitar played by the overdrive guitar's samples through three-note chords is still a synthetic riff. Build 74
+adds real power-chord recordings: Carbonthief's *Seven String Guitar* (Renoise forum; `LICENSE.txt`: "CC0, Public
+Domain"), an Ibanez 7-string played as sustained and palm-muted power chords, one recording per semitone from B0 to G2.
+- Pipeline (`scripts/instruments/`): `sources.json` gets the archive (sha256-pinned; a new `licenceUrl` key downloads the
+  author's separate licence file into the collection so the marker check sees it); `audio.decode` and `regions` gain a
+  per-spec ffmpeg `filter`; the recordings are clean, so a noise gate, a high-gain amp (tanh clipping) and a cabinet voicing
+  are baked in when the pack is built. Two pack-only instruments, `electric-power-open` and `electric-power-palm` (one note
+  plays the whole chord), in a new pack `P25 power-guitar-full` (2.8 MB, `minAppBuild` 74). Claude does not pick them
+  (`claudeVisible: false`): `DistortedGuitar` does.
+- `DistortedGuitar.perform(sampled:)`: with the pack installed the riff is one root note per hit, open hits on "Rhythm
+  guitar" (`electric-power-open`) and muted chugs on "Rhythm guitar · palm" (`electric-power-palm`); without it, as in 73.
+- Server: the pack and a `packs.json` that is the live catalog plus the new pack were uploaded with
+  `upload_packs.py --keep-remote` (the 28 other entries are untouched; the local `/home/user/sound-packs/packs.json` is
+  older than the server's and must not be uploaded).
+- Credit: Carbonthief is thanked by name on Settings › About › Sound sources.
+- Per-part chord instruments in the plan: see the next section when it lands.
+
+## Not done
+- Per-part instruments in the plan itself (the schema still has one instrument per track) unless the 74 section says
+  otherwise; `IntroLead` covers the case musicians ask for, an instrument for the opening part.
+
+## Build 74 · Tuning of the real instruments
+
+An independent harmonic-comb pitch estimator (separate from the pipeline's YIN) was run over all 1637 melodic zones of the shipped core banks.
+Where it and YIN agree, the per-file offset is written into the recipe as a `fileTune` table (cents by file name) and baked into the zone `tuneCents`.
+
+Measured on 19 retuned banks (zones where both estimators agree; residual = measured offset + `tuneCents`):
+
+- median residual under 1 cent for 17 of 19 banks (banjo 40 → 0, accordion 7 → 0, xylophone 3.2 → 0.2, honky-tonk 6.2 → 0.6, strings-spiccato 5 → 0.7);
+- zones off by more than 10 cents: 98 → 75 of 648 (the rest are zones the two estimators disagree on; they are left alone, not guessed).
+
+Full packs re-tabled and uploaded as new versions (audio untouched): pianos v3, keys v3, electric-guitars v5, basses v6, strings v3, brass v2, woodwinds v3, mallets v2, world v4.
+Not re-tabled: nylon-guitar-v2 and rhodes (several regions share a source file, so `retable` cannot map them; their cores are tuned, their full packs keep library tuning), grand-steinway (no zone needed a correction).
+
+What this does not claim: these are measurements, not a listening test. Zones with very weak or inharmonic partials (tubular bells, didgeridoo, timpani, electric-muted) are not reliably measurable.
+
+### Build 74 · tails closed
+
+- The plan's key is read in any spelling (D♭, G#, "Gb"); an unreadable one keeps the song's key.
+- The bass takes the chord's own fifth measured from the chord root (G/B walks G, not F♯); a sus chord's walking "third" is its 4th or 2nd. Build 57/58 goldens regenerated for it.
+- Key label, MIDI key signature and chord spelling agree in all 24 keys (D♭ major: five flats; G♯ minor: five sharps).
+- `retable` handles source files shared by several layers when their tuning agrees; nylon-guitar-v2 (29 files retuned) is published as acoustic-guitars-full v2. Rhodes needed no zone change.
+- The shipped note loops (`Resources/Loops/loops.json`) were regenerated: they had drifted from the generator on main, so `LoopLibraryTests.theGeneratorWritesTheSameBytes` failed on macOS CI. 218 loops changed, 235 ids moved (dedupe numbering); LoopForge `verify` and `render` pass.
+- Hard-rock and metal references (Scorpions, AC/DC, Metallica, Nirvana, Guns N' Roses, Deep Purple, Rammstein…) now read as the distorted-guitar band.
+
+## Build 74 · two more reports from the musician
+
+**«Подложка под хэндпан без мелодии»: a solo still came, and live drums instead of a chillhop beat**
+- Cause: the refusal was read in only two places and its vocabulary was narrow; Claude was never told; its hook, lines, bass hook and melody instrument were applied anyway; a bed needed a melody to exist; chillhop/lo-fi always got a recorded live drummer.
+- Now: the detector reads «лид-мелодии», «без соло», «без баса и мелодии», «мелодии не нужно», «только аккорды», "chords only", "no solos"; `BackingBrief.accompanimentOnly` (switch in the composer: «Только аккорды, бит и тихий фон») holds back hook, lines and the melody instrument; Claude is told in the request; a soft bed plays under the chords; a chillhop / lo-fi / drum machine request keeps the library's programmed beat (live drums, a drummer, neo-soul and boom bap keep the live feel).
+- Not done: the whole-song ("Песня целиком") path always writes a guide melody by design; it has no chords-only mode yet.
+
+**«Снова гитара в третий раз, однотипные паттерны»**
+- Causes found: the first tap never rotated (variation 0, memory not passed), the composer never recorded what it made, band tables offered 1–3 chord sounds (guitar first in about 29% of bands), `DistortedGuitar` ignored its seed (4 riffs), `IntroLead` had one arpeggio, textures and bass figures were fixed, Claude's prompt examples were guitar-heavy.
+- Now: `Variety` (seeded weighted pick that avoids what the last songs used), fingerprints with bass, kit, texture, intro, guitar player and drummer (12 songs kept, 8 read), memory recorded when a song is applied (in memory only when learning is off), random start variation, band lineup / kit / guitar player / drummer step aside from recent choices, wider and split style bands (hard rock, metal, nu-metal, grunge, alt rock, ska-punk, metal ballad; new styles), 8–9 guitar riff figures per kind with fills, 14 intro orders × 3 rates × 3 articulations, seeded rhythm and bass figure variants, a request naming no style falls to a broad band by seed, prompt examples spread over families.
+- Measured by tests, not by ear: ten songs in a row for pop, folk, rock, lo-fi, funk and bossa never open on one chord sound more than seven times and keep turning the bass and the groove.

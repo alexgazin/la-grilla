@@ -29,6 +29,9 @@ public struct BackingBrief: Equatable, Sendable {
     /// 65: a new form may get the style's lead or counter-line on a new melody track (`StyleBand`);
     /// false where the caller writes the melody and its instrument (the whole song's guide).
     public var addsLead = true
+    /// 74: chords, a beat and a quiet background only: no lead, melody, solo or riff on top, whatever Claude's plan writes.
+    /// Set by the musician (a switch) or read from the words ("no melody", "chords only", «только аккорды»).
+    public var accompanimentOnly = false
     /// 65: the last songs for a similar request (`StyleMemoryProfile.recent(similarTo:)`); a new
     /// form differs from them (`StyleForms`).
     public var recent: [GenerationFingerprint] = []
@@ -61,6 +64,9 @@ public struct BackingPlan: Codable, Equatable, Sendable {
         public var feel: String?
         /// 58: tight|normal|lazy, used only with the strum texture.
         public var strumHand: String?
+        /// 74: the chord instrument this part plays when it differs from the song's (a catalog id); "" or nil = the
+        /// song's. Required in the schema; optional here so plans written before 74 still read.
+        public var instrument: String? = nil
     }
     /// 59: catalog ids Claude picked for the song's roles ("strings-section", "brush-kit"…). Plain
     /// strings, repaired through `InstrumentCatalog.search` within the family; unknown ones are
@@ -115,7 +121,7 @@ public enum ClaudeBacking {
     bars that people would hum: notes of the key that fit the chords of the parts it plays in (or ride over every \
     chord of a loop), a rhythm of its own with rests and syncopation, 4 to 16 notes, in the style's register (bass \
     E1–G3, lead G3–C6). parts: where it plays, usually the intro and the choruses (it opens the song). none only \
-    when the musician wants no riff or the style has no lines (a pad drone).
+    when the musician wants no riff or the style has no lines (a pad drone). A refusal of melody, lead or solo, or chords only, means hook none, lines [] and no melody instrument.
     - lines: the song's other written lines, note for note like the hook, 1 to 8 bars each, at most 6: a melody \
     for the verse and another for the chorus (track lead) and a bass line of the style for the verse and the chorus \
     (track bass) where a backing style would only hold roots. Write a lead as a singer or a soloist phrases it, \
@@ -135,10 +141,14 @@ public enum ClaudeBacking {
     syncopated, offbeat; house: pulse or offbeat with octaves; ballads: broken or held with held or rootFifth).
     - feel: from the FEEL list for every part (electronic styles light or none, bands natural, lo-fi, jazz and \
     acoustic loose); strumHand matters only with the strum texture.
+    - a part's instrument: "" unless the chord instrument must change between parts (an intro on one instrument, the \
+    band after it); then an id from INSTRUMENTS, the instruments the musician names first.
     - instruments: ids from INSTRUMENTS for the chords, bass and melody tracks and a drumKit or percussion id for \
     drums: choose the band that plays the style (bossa nova: nylon guitar, upright bass, flute, hand percussion; \
-    rock: electric guitar, bass guitar, rock kit; jazz trio: piano, upright bass, brushes), not the piano for every \
-    style. The instruments the musician names come first; "only piano" or "no drums" leave the others out. "" \
+    jazz trio: piano, upright bass, brushes; ambient: a pad or strings, a soft bass; funk: rhodes or clavinet, slap \
+    bass; folk: banjo, steel guitar or kalimba, upright bass; lo-fi: rhodes, a mellow bass; rock: electric guitar, \
+    bass guitar, rock kit), a different band each time: not the piano and not a guitar for every style, and not the \
+    instruments of the recent songs. The instruments the musician names come first; "only piano" or "no drums" leave the others out. "" \
     keeps a track's sound (a melody "" adds no lead line); electronic styles may answer "" to keep their synths and \
     drum machines.
     - styleProfile: as in STYLE PROFILE; the parts follow it (its feel picks the rhythms, its voices the textures and basses), and a substitution's instrument goes on the replaced instrument's track.
@@ -160,6 +170,7 @@ public enum ClaudeBacking {
             "energy": Schema.oneOf(SectionEnergy.allCases.map(\.rawValue)),
             "feel": Schema.oneOf(FeelLevel.allCases.map(\.rawValue), description: "How freely the part is played; none is exactly on the grid"),
             "strumHand": Schema.oneOf(StrumHand.allCases.map(\.rawValue), description: "The strumming hand; only the strum texture uses it"),
+            "instrument": Schema.string("An id from INSTRUMENTS for the chords of this part when it differs from the song's chord instrument, or \"\""),
         ])
         // 59: plain strings, not a 100-value enum, to keep the schema small; the app checks them
         // against the catalog and repairs or drops unknown ids.
@@ -183,9 +194,9 @@ public enum ClaudeBacking {
     /// 67 · A key to suggest for a new song: from the request and the variation, not one the recent
     /// songs played.
     static func freshKey(_ brief: BackingBrief) -> String {
-        let used = Set(brief.recent.map(\.key))
+        let used = Set(brief.recent.suffix(4).map(\.key))  // 74: the form planner's window stays four; sounds read all (`Variety`)
         let minor = (StyleHarmony.family(for: brief.style + " " + brief.mood)?.usualMinor) ?? true
-        let seed = StyleHarmony.seed(brief.style + " " + brief.mood) &+ UInt64(max(0, brief.variation)) &* 7919 &+ UInt64(brief.recent.count) &* 104_729
+        let seed = StyleHarmony.seed(brief.style + " " + brief.mood) &+ UInt64(max(0, brief.variation)) &* 7919 &+ UInt64(min(4, brief.recent.count)) &* 104_729
         for step in 0..<12 {
             let root = roots[Int((seed &+ UInt64(step) &* 5) % 12)]
             let name = root + (minor ? " minor" : " major")
@@ -199,6 +210,10 @@ public enum ClaudeBacking {
     public static func userMessage(_ brief: BackingBrief, project: Project) -> String {
         var lines: [String] = []
         let key = roots[project.keyRoot] + (project.minor ? " minor" : " major")
+        // 74 · Said before the wishes, which are cut at 300 characters: nothing may hide it.
+        if brief.accompanimentOnly || InstrumentRequest.asksAccompanimentOnly(brief.style + " " + brief.mood) {
+            lines.append("Accompaniment only: no melody, no solo, no lead, no riff. hook none, lines [], instruments.melody \"\", bass plain roots. Write the chords, a beat and a quiet background (a pad or soft texture) only.")
+        }
         lines.append("Style: " + (brief.style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "your choice" : String(brief.style.prefix(120))))
         if !brief.mood.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines.append("Wishes: " + String(brief.mood.prefix(300))) }
         if InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood) { lines.append("No drums: rhythm none in every part.") }
@@ -322,7 +337,11 @@ public enum ClaudeBacking {
             let tempo = min(220, max(50, style?.tempo(claude: plan.tempo, repairs: &repairs) ?? plan.tempo))
             if tempo != plan.tempo { repairs.append(String(format: NSLocalizedString("Tempo %d BPM was moved into 50–220.", comment: "AI repair"), plan.tempo)) }
             result.bpm = Double(tempo)
-            if let root = roots.firstIndex(of: plan.key.root) { result.keyRoot = root; result.minor = plan.key.mode == "minor" }
+            // Any spelling of the key (D♭, G#, Db, “E flat”) is read, not only the schema's twelve names.
+            if let root = roots.firstIndex(of: plan.key.root) ?? ChordPhotoTask.pitchClass(plan.key.root) {
+                result.keyRoot = root
+                result.minor = plan.key.mode == "minor"
+            }
         }
         var parts = Array(plan.sections.prefix(maxParts))
         if plan.sections.count > maxParts { repairs.append(String(format: NSLocalizedString("Only the first %d parts were used.", comment: "AI repair"), maxParts)) }
@@ -363,14 +382,32 @@ public enum ClaudeBacking {
             }
         }
         var changes: [Change] = []
+        var partInstruments: [PartInstruments.Wish] = []
         var feels: [(id: UUID, feel: FeelLevel)] = []
         // 65: the band the style asks for fills the tracks the plan leaves "" (bossa nova: nylon
         // guitar, upright bass, a flute line, hand percussion), so a backing is no longer the new
         // song's piano and the classic bass under every style; the musician's words win.
         let words = brief.style + " " + brief.mood
-        let lineup = StyleBand.lineup(words: words, plan: plan.instruments, project: result,
-                                      lead: !brief.addsLead ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style,
-                                      variation: UInt64(max(0, brief.variation)) &+ UInt64(brief.recent.count))
+        // 74 · Accompaniment only: the chords, a beat and a quiet bed. Nothing on top of them is written, whatever the plan says.
+        let accompanimentOnly = brief.accompanimentOnly || InstrumentRequest.asksAccompanimentOnly(words)
+        // 73 · "Start with a handpan, then a rock band": that instrument plays the intro (`IntroLead`) and no other part,
+        // so the band is read without it and the plan's pick of it for the whole song is left out.
+        let intro = brief.form == .keep ? nil : IntroLead.parse(words)
+        var lineupPlan = plan.instruments
+        if accompanimentOnly, var picks = lineupPlan { picks.melody = ""; lineupPlan = picks }
+        if let intro, var picks = lineupPlan {
+            func same(_ value: String?, _ role: TrackRole) -> Bool {
+                guard let value, !value.isEmpty else { return false }
+                return InstrumentCatalog.repair(value, role: role)?.entry.id == intro.id
+            }
+            if same(picks.chords, .harmony) { picks.chords = "" }
+            if same(picks.melody, .melody) { picks.melody = "" }
+            lineupPlan = picks
+        }
+        let lineup = StyleBand.lineup(words: intro.map { IntroLead.removing($0, from: words) } ?? words, plan: lineupPlan, project: result,
+                                      lead: !brief.addsLead || accompanimentOnly ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style,
+                                      variation: UInt64(max(0, brief.variation)) &+ UInt64(min(4, brief.recent.count)), recent: brief.recent,
+                                      unnamedBand: brief.form == .free)
         // 64: the drums' kit as asked (the plan's, the request's words, the style's or genre's kit);
         // nil leaves it to each beat.
         let kitWish = RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)
@@ -390,6 +427,10 @@ public enum ClaudeBacking {
             let locked = result.tracks[0].locked == true
             let keep = (brief.form == .keep && brief.lockedSections.contains(section.id) && !existing.isEmpty) || locked
             if locked && index == targets.first { repairs.append(NSLocalizedString("The chords track is locked, so the chords stay as they are.", comment: "AI repair")) }
+            // 74: the chord instrument this part plays when it is not the song's (a free or appended form only).
+            if brief.form != .keep, !locked, let asked = part.instrument, !asked.trimmingCharacters(in: .whitespaces).isEmpty {
+                partInstruments.append(.init(sectionID: section.id, asked: asked))
+            }
             if !keep {
                 var slots: [BackingEditor.ChordSlot] = []
                 for step in part.chords.prefix(64) {
@@ -479,9 +520,11 @@ public enum ClaudeBacking {
         // horn voices, chorus octaves, the arc and, for a new form, pans and the room. 66: shaped by
         // the style profile (`MusicStyleProfile.textureSpec`).
         Texture.arrange(&result, words: words, before: project, written: changes.map(\.sectionID), kept: Set(changes.filter(\.keptChords).map(\.sectionID)),
-                        form: brief.form, addsLead: brief.addsLead, spec: style?.textureSpec(TextureSpec.preset(words: words), words: words))
+                        form: brief.form, addsLead: brief.addsLead, accompanimentOnly: accompanimentOnly, spec: style?.textureSpec(TextureSpec.preset(words: words), words: words))
         // 65: a bed the texture added rests where the form rests a new lead.
         if StyleForms.enabled { StyleForms.restAdded(&result, brief: brief, since: dressed) }
+        // 74: a part's own chord instrument (a handpan intro, then the band) on a track of its own.
+        PartInstruments.perform(&result, wishes: partInstruments, repairs: &repairs)
         // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
         // heard (a stand-in synth where nothing else would play; an upright bass chosen here gets its
         // phone lift). The tracks whose sound this backing chose (added, an instrument, the band's
@@ -511,18 +554,24 @@ public enum ClaudeBacking {
         let written = Set(targets.filter { result.sections.indices.contains($0) }.map { result.sections[$0].id }).subtracting(brief.lockedSections)
         var linePatterns = Set<UUID>()
         // A lead line only where the words leave room for one ("only piano", "no melody" keep none).
-        let writesLead = brief.addsLead && !InstrumentRequest.refusesLead(words)
-        if brief.form != .keep, let hook = plan.hook {
+        let writesLead = brief.addsLead && !accompanimentOnly
+        if brief.form != .keep, !accompanimentOnly, let hook = plan.hook {
             linePatterns.formUnion(HookPlan.place(hook, in: &result, sections: written, lead: writesLead, repairs: &repairs))
         }
         // 67 · The parts' own lines and fills, as Claude wrote them (a line for a part replaces the
         // hook there; the fills end the new beats before LiveGroove plays them).
         if brief.form != .keep {
-            for line in (plan.lines ?? []).prefix(6) { linePatterns.formUnion(HookPlan.place(line, in: &result, sections: written, lead: writesLead, repairs: &repairs)) }
+            for line in (accompanimentOnly ? [] : (plan.lines ?? [])).prefix(6) { linePatterns.formUnion(HookPlan.place(line, in: &result, sections: written, lead: writesLead, repairs: &repairs)) }
         }
         // 68 · A guitar on the chords comps like a studio guitarist: real GuitarSet cells on the parts'
         // chords (`GuitarPhrases`), on their own track, played as recorded (LiveLines leaves them alone).
-        GuitarPhrases.perform(&result, style: words, seed: StyleHarmony.seed(words + " guitar") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)))
+        GuitarPhrases.perform(&result, style: words, seed: StyleHarmony.seed(words + " guitar") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)),
+                              recentPlayers: Variety.recentValues(.guitarPlayer, in: brief.recent))
+        // 73 · A distorted guitar plays power chords and palm-muted chugs, not full chords (`DistortedGuitar`).
+        DistortedGuitar.perform(&result, seed: StyleHarmony.seed(words + " distortion") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)),
+                                sampled: DistortedGuitar.sampledPowerChords(installed: brief.installedPacks))
+        // 73 · The intro the words ask for plays on the instrument they name, the band resting in it.
+        if let intro { IntroLead.perform(&result, request: intro, only: Set(changes.map(\.sectionID)), seed: StyleHarmony.seed(words + " intro") &+ UInt64(max(0, brief.variation))) }
         let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
             ?? RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         // 68 · The parts' drums played by a real drummer (`DrumPhrases`): one Groove MIDI Dataset drummer's
@@ -536,7 +585,8 @@ public enum ClaudeBacking {
             let fills = (plan.fills ?? []).prefix(4).filter { $0.hits() != nil }
             let claudeFills = Set(result.sections.filter { section in written.contains(section.id) && fills.contains { HookPlan.names([$0.part], section.name) } }.map(\.id))
             phrasePatterns = DrumPhrases.perform(&result, words: words, sections: written, claudeFills: claudeFills,
-                                                 seed: StyleHarmony.seed(words + " drummer") &+ UInt64(max(0, brief.variation)), genre: genre)
+                                                 seed: StyleHarmony.seed(words + " drummer") &+ UInt64(max(0, brief.variation)), genre: genre,
+                                                 recentDrummers: Variety.recentValues(.drummer, in: brief.recent))
             for fill in fills { FillPlan.apply(fill, to: &result, sections: written) }
         }
         // 67 · The backing's other new drums played the way human drummers play its style (`LiveGroove`);
@@ -544,7 +594,9 @@ public enum ClaudeBacking {
         let oldPatterns = Set(project.patterns.map(\.id))
         // The live latin beats are filed under world music; they play with the latin drummers' timing.
         let latinBeat = result.sections.contains { $0.backing?.rhythm?.hasPrefix("live-latin") == true }
-        if let genre, let drummers = latinBeat ? "latin" : LiveGroove.style(words: words, genre: genre) {
+        // 74 · A programmed beat the words ask for (chillhop, lo-fi, boom bap, a drum machine) stays on its own swing.
+        let programmedBeat = !latinBeat && DrumPhrases.keepsProgrammedBeat(words: words, genre: genre)
+        if let genre, !programmedBeat, let drummers = latinBeat ? "latin" : LiveGroove.style(words: words, genre: genre) {
             LiveGroove.perform(&result, style: drummers, seed: StyleHarmony.seed(words) &+ UInt64(max(0, brief.variation)),
                                only: Set(result.patterns.map(\.id)).subtracting(oldPatterns).subtracting(phrasePatterns))
         }
@@ -738,7 +790,7 @@ public enum InstrumentTargets {
     public static func melodies(_ project: Project) -> [Int] {
         project.tracks.indices.filter { index in
             let track = project.tracks[index]
-            return track.role == .melody && track.name != BeatMachine.bassTrackName && !SongEditParser.isBassName(track.name)
+            return track.role == .melody && track.name != BeatMachine.bassTrackName && !SongEditParser.isBassName(track.name) && !Texture.isBed(track)
         }
     }
 

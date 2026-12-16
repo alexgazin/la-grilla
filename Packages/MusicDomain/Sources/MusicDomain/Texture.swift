@@ -100,7 +100,8 @@ public extension TextureSpec {
     /// cannot win all of it back (side/mid 3.6 dB narrower on a jazz song). The hall goes where its
     /// long tail matters (modern jazz, minimalism, ballads, film, classical, ambient), with lifted sends.
     static func preset(style id: String) -> TextureSpec? {
-        switch id {
+        // 74: a band split out of an older one (hard rock, metal, nu-metal, grunge… from punk) is dressed like it.
+        switch StyleBand.textureAlias[id] ?? id {
         // Jazz: drop-2 keys in the classic room; the modern and British sound in fourths in a hall, with a bed.
         case "jazz": TextureSpec(space: .room, send: 0.26, width: 0.6, voicing: .drop2, chorusDoubling: false)
         case "jazz-trio": TextureSpec(space: .hall, send: 0.26, width: 0.55, voicing: .drop2, chorusDoubling: false)
@@ -189,6 +190,8 @@ public enum Texture {
         public var mix: Bool
         /// A bed track may be added.
         public var bed: Bool
+        /// 74: accompaniment only (chords, a beat and a quiet bed): the bed is added although no melody plays, and softer.
+        public var accompanimentOnly = false
         /// A sung guide: it stays in the middle and is never doubled or harmonized.
         public var vocal: UUID?
         public init(sections: Set<UUID>? = nil, keptChords: Set<UUID> = [], tracks: Set<UUID>? = nil, mix: Bool = true, bed: Bool = true, vocal: UUID? = nil) {
@@ -208,7 +211,7 @@ public enum Texture {
         if rings(project) { spec.space = .room; spec.send = min(spec.send, 0.18) }
         voice(spec, in: &project, scope: scope)
         shapeLead(spec, in: &project, scope: scope)
-        let bed = scope.bed ? addBed(spec, to: &project) : nil
+        let bed = scope.bed ? addBed(spec, to: &project, standalone: scope.accompanimentOnly) : nil
         swell(spec, in: &project, scope: scope)
         place(spec, in: &project, scope: scope, bed: bed)
         room(spec, in: &project, scope: scope)
@@ -221,11 +224,15 @@ public enum Texture {
     /// guide) adds the bed itself, after the melody, so the bed never takes the lead's place.
     /// 66: `spec`, when given, replaces the words' preset (the style profile's texture).
     public static func arrange(_ project: inout Project, words: String, before: Project, written: [UUID], kept: Set<UUID>,
-                               form: BackingBrief.Form, addsLead: Bool, spec: TextureSpec? = nil) {
+                               form: BackingBrief.Form, addsLead: Bool, accompanimentOnly: Bool = false, spec: TextureSpec? = nil) {
         var tracks = AudibleArrangement.added(project, since: before)
         if let chords = project.tracks.first(where: { $0.role == .harmony }), chords.locked != true { tracks.insert(chords.id) }
-        let scope = Scope(sections: Set(written), keptChords: kept, tracks: tracks, mix: form == .free, bed: addsLead)
-        apply(spec ?? TextureSpec.preset(words: words), to: &project, scope: scope)
+        var scope = Scope(sections: Set(written), keptChords: kept, tracks: tracks, mix: form == .free, bed: addsLead || accompanimentOnly)
+        scope.accompanimentOnly = accompanimentOnly
+        var chosen = spec ?? TextureSpec.preset(words: words)
+        // 74: a quiet background is part of what was asked: a style with no bed still gets a soft one.
+        if accompanimentOnly, chosen.bed == .none { chosen.bed = .pad }
+        apply(chosen, to: &project, scope: scope)
     }
 
     // MARK: Parts
@@ -492,8 +499,8 @@ public enum Texture {
     /// softest in the intro and outro, fuller in the chorus, and swelling into it beat by beat. Only
     /// with a lead already in place (the bed never becomes the song's melody) and room for a track.
     @discardableResult
-    static func addBed(_ spec: TextureSpec, to project: inout Project) -> UUID? {
-        guard spec.bed != .none, project.tracks.count < 8, !InstrumentTargets.melodies(project).isEmpty,
+    static func addBed(_ spec: TextureSpec, to project: inout Project, standalone: Bool = false) -> UUID? {
+        guard spec.bed != .none, project.tracks.count < 8, standalone || !InstrumentTargets.melodies(project).isEmpty,
               let sound = bedSound(bed(spec.bed, in: project)), !sustains(project, sound: sound) else { return nil }
         let timeline = ChordTones.timeline(project)
         guard !timeline.isEmpty, project.sections.allSatisfy({ $0.start % barTicks == 0 && $0.length % barTicks == 0 }) else { return nil }
@@ -521,7 +528,7 @@ public enum Texture {
             let voicings = VoiceLeading.voicings(spans.map(\.chord), style: .spread, register: register, scale: scale)
             let role = roles[index]
             let full = spec.chorusDoubling && role == .chorus
-            let base = 50 + offset(role, arc: spec.arc == .flat ? .gentle : spec.arc) + (full ? 4 : 0)
+            let base = 50 + offset(role, arc: spec.arc == .flat ? .gentle : spec.arc) + (full ? 4 : 0) - (standalone ? 8 : 0)
             let build = spec.arc != .flat && roles.indices.contains(index + 1) && roles[index + 1] == .chorus && role != .chorus
             var notes: [NoteEvent] = []
             for (position, span) in spans.enumerated() {

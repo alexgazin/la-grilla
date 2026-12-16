@@ -146,6 +146,9 @@ public struct Chord: Codable, Equatable, Sendable {
         var result = effectiveIntervals.map { base + $0 }
         for i in 0..<inversion {
             result[i] += 12
+            // The named tone must end up lowest: a tone more than an octave above the root (the ninth of a
+            // 6/9 or add9 chord in its last inversion) needs the tones below it lifted past it, not just one octave.
+            while result[i] < result[inversion] {result[i] += 12}
             // Custom formulas may deliberately include octave doublings.
             while result.enumerated().contains(where:{$0.offset != i && $0.element==result[i]}){result[i] += 12}
         }
@@ -235,7 +238,12 @@ public struct Chord: Codable, Equatable, Sendable {
             "69":.sixNine,"6add9":.sixNine,"m69":.minorSixNine,"m6add9":.minorSixNine,
             "sus":.sus4,"7sus":.sevenSus4,"9sus":.nineSus4,"13sus":.thirteenSus4,
             "major":.major,"maj":.major,"minor":.minor,"min":.minor,"min7":.m7,"min9":.m9,"min11":.m11,"min13":.minor13
-            ,"minmaj7":.minorMajor7,"minmaj9":.minorMajor9,"minmaj11":.minorMajor11,"minmaj13":.minorMajor13
+            ,"minmaj7":.minorMajor7,"minmaj9":.minorMajor9,"minmaj11":.minorMajor11,"minmaj13":.minorMajor13,
+            // 74: a capital M is always major. Without these, the case-insensitive fallback below read "CM7b5" as
+            // Cm7b5, "CM7#5" as Cm7#5 and "CM6" as Cm6.
+            "M7b5":.major7Flat5,"M7#5":.augmentedMajor7,"M6":.sixth,"M69":.sixNine,"M6/9":.sixNine,"Madd9":.add9,"Madd11":.add11,"Madd2":.add2,
+            "min6":.m6,"min7b5":.m7b5,"min69":.minorSixNine,"min6/9":.minorSixNine,"minadd9":.minorAdd9,
+            "∆":.maj7,"∆7":.maj7,"△":.maj7,"△7":.maj7
         ]
         guard let quality=Quality(rawValue:suffix) ?? aliases[suffix] ?? Quality.allCases.first(where:{$0.rawValue.lowercased()==suffix.lowercased()}) ?? aliases[suffix.lowercased()] else{throw MusicError.invalidChord}
         let chord=Chord(root:root,quality:quality,slashBass:bass,rootSpelling:rootWriting,slashBassSpelling:bassWriting);try chord.validate();return chord
@@ -441,7 +449,7 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     /// and must be shifted atomically as well; raw field assignment does not do that.
     public var bassOctave = 0; public var bassGate = 0.9; public var master: Double = -3
     public var length: Int { sections.reduce(0) { total, section in let (sum, overflow) = total.addingReportingOverflow(section.length); return overflow ? Int.max : sum } }
-    public var keyName: String { Chord.roots[keyRoot] + " " + NSLocalizedString(minor ? "minor":"major",comment:"Key mode") }
+    public var keyName: String { MusicalNotation.keyTonic(keyRoot, minor: minor) + " " + NSLocalizedString(minor ? "minor":"major",comment:"Key mode") }
     public init(name: String = "Untitled", bars: Int = 4) {
         self.name = name; let length = bars * barTicks
         let harmony = Pattern(length: length); let drums = Pattern(length: length)

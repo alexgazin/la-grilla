@@ -71,7 +71,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     /// 61 · Reads the instruments a description names and whether it wants drums.
     mutating func readInstruments(_ prompt: String, styled: Bool) -> Bool {
         // 66: with the profile's substitutions ("cello instead of double bass": the cello on the bass).
-        let wanted = styleProfile.map { $0.instruments(in: prompt) } ?? InstrumentRequest.plan(prompt)
+        let wanted = (styleProfile.map { $0.instruments(in: prompt) } ?? InstrumentRequest.plan(prompt)).map { StyleBand.resolvingBareGuitar($0, words: prompt) }
         if let wanted {
             instruments = wanted
             let ids = Set([wanted.chords, wanted.bass, wanted.melody, wanted.drums].compactMap { $0 })

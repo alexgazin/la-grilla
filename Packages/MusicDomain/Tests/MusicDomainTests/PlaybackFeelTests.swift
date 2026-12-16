@@ -102,8 +102,10 @@ struct PlaybackFeelTests {
         // Every group on a boundary (song start, part start) only moves later.
         for (before, after) in Self.pairs(compiled, performed) where before.tick == 0 || before.tick == loop { #expect(after.tick >= before.tick) }
         var cache = MusicCompilationCache()
-        #expect(cache.performedNotes(project, loopStart: loop) == performed, "performedNotes is PlaybackFeel over Compiler.notes")
-        #expect(cache.performedNotes(project, loopStart: loop) == performed)
+        // 73: the loudness is then shaped by `PhraseDynamics` (timing is untouched by it).
+        let shaped = PhraseDynamics.apply(performed, project: project)
+        #expect(cache.performedNotes(project, loopStart: loop) == shaped, "performedNotes is PlaybackFeel and PhraseDynamics over Compiler.notes")
+        #expect(cache.performedNotes(project, loopStart: loop) == shaped)
         #expect(cache.compileCount == 1, "The performed notes are kept with the compilation")
     }
 
@@ -174,7 +176,7 @@ struct PlaybackFeelTests {
         #expect(heardLive == heardExport, "Live only: \(heardLive.subtracting(heardExport)); export only: \(heardExport.subtracting(heardLive))")
         #expect(fragment.allSatisfy { $0.tick >= 0 && $0.tick + $0.duration <= range.count })
         // Rebasing the notes first and seeding from `origin` decides the same feel.
-        let rebased = PlaybackFeel.apply(Compiler.notes(project, range: range), project: project, origin: range.lowerBound, end: range.upperBound)
+        let rebased = PhraseDynamics.apply(PlaybackFeel.apply(Compiler.notes(project, range: range), project: project, origin: range.lowerBound, end: range.upperBound), project: project, origin: range.lowerBound)
         #expect(Set(rebased.map { Hit(tick: $0.tick + range.lowerBound, pitch: $0.pitch, velocity: $0.velocity, track: $0.track) }) == heardExport)
         // The whole song exported plays what live playback from the top plays.
         #expect(PlaybackFeel.performed(project, range: 0..<project.length) == cache.performedNotes(project))

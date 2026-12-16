@@ -4027,3 +4027,14 @@
 "The song's riff had no track to play on and was left out." = "Для рифа не нашлось дорожки, его пропустили.";
 "The track for Claude's line is locked, so it keeps what it plays." = "Дорожка для партии Claude заблокирована, поэтому на ней осталось прежнее.";
 "The song has no room for another track, so Claude's bass line was left out." = "В песне нет места для ещё одной дорожки, поэтому басовую партию Claude пропустили.";
+
+/* 72 · Claude for the tape: repair notes. */
+"A change for head %d was left out: the tape has 4 heads." = "Изменение для головки %d пропущено: у ленты 4 головки.";
+"An unknown character “%@” was left out." = "Незнакомый характер «%@» пропущен.";
+"Head %d: %+d semitones became %+d to stay in key." = "Головка %d: %+d полутонов стало %+d, чтобы остаться в тональности.";
+"Some knobs were moved into their range." = "Некоторые ручки возвращены в допустимый диапазон.";
+"no tape change" = "лента не изменилась";
+"Chords · %@" = "Аккорды · %@";
+"The song has no room for another track, so %@ is not played." = "В песне нет места для ещё одной дорожки, поэтому «%@» не играет.";
+"Chords, beat and quiet background only" = "Только аккорды, бит и тихий фон";
+"No melody, solo or lead is written: Claude plays only the chords, a beat and a soft background." = "Мелодия, соло и лид не пишутся: только аккорды, бит и тихий фон.";

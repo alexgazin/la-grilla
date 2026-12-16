@@ -52,7 +52,27 @@
   "type": "sfz",
   "collection": "karoryfer-meatbass",
   "program": "Programs/pizz_basic.sfz",
-  "maxPitch": 59
+  "maxPitch": 59,
+  "fileTune": {
+   "gb1_vl3_rr1.wav": -0.9,
+   "c2_vl1_rr1.wav": 30.4,
+   "c2_vl3_rr1.wav": 5.2,
+   "c2_vl4_rr1.wav": 7.6,
+   "eb2_vl1_rr1.wav": 5.1,
+   "eb2_vl3_rr1.wav": -10.7,
+   "eb2_vl4_rr1.wav": -13.6,
+   "gb2_vl3_rr1.wav": -7.1,
+   "c3_vl4_rr1.wav": -6.1,
+   "eb3_vl1_rr1.wav": 16.6,
+   "eb3_vl3_rr1.wav": 12.5,
+   "eb3_vl4_rr1.wav": 13.3,
+   "gb3_vl1_rr1.wav": 9.6,
+   "a3_vl1_rr1.wav": 5.3,
+   "a3_vl3_rr1.wav": 8.4,
+   "a3_vl4_rr1.wav": 8.3,
+   "c4_vl1_rr1.wav": -79.0,
+   "c4_vl3_rr1.wav": -88.0
+  }
  },
  "core": {
   "step": 3,

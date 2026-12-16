@@ -17,6 +17,8 @@ struct ClaudeComposerView: View {
     @State private var genres: [BeatPreset.Genre] = []
     @State private var mood = ""
     @State private var keepKeyAndTempo = true
+    /// 74: chords, a beat and a quiet background only; no melody, solo or lead is written.
+    @State private var accompanimentOnly = false
     @State private var form: BackingBrief.Form = .keep
     @State private var locked: Set<UUID> = []
     // 67: each composer opens on its own variation, so the band rotation and the suggested key do
@@ -55,10 +57,11 @@ struct ClaudeComposerView: View {
     private var brief: BackingBrief {
         let styleText = (genres.map { $0.title } + [style]).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: ", ")
         var brief = BackingBrief(style: styleText, mood: mood, keepKeyAndTempo: keepKeyAndTempo, form: form, lockedSections: locked, variation: variation)
+        brief.accompanimentOnly = accompanimentOnly
         // 65: the last songs for a similar request, so a new form differs from them (kept on this iPhone).
         brief.recent = StyleMemoryStore.shared.recent(for: styleText + " " + mood)
         // 67: a pack that is not on this iPhone gets a recorded stand-in, never a synth fallback.
-        brief.installedPacks = PackManager.shared.instrumentAvailability.playingPacks
+        brief.installedPacks = PackManager.shared.installedPackIDs  // 73: installed, not only playing
         return brief
     }
     /// 65: Claude reads the last songs' fingerprints only with consent to send the style memory.
@@ -138,7 +141,7 @@ struct ClaudeComposerView: View {
                     Text("Without a connection, the offline composer writes the plan on this iPhone.").font(.caption).foregroundStyle(Color.muted)
                 }
             }
-            Section("Style") {
+            Section {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(BeatPreset.Genre.allCases.reversed()) { genre in
@@ -154,6 +157,11 @@ struct ClaudeComposerView: View {
                 TextField("Mood and wishes (any language)", text: $mood, axis: .vertical).lineLimit(2...4)
                     .onChange(of: mood) { _, text in if text.count > 300 { mood = String(text.prefix(300)) } }
                     .accessibilityIdentifier("ai.mood")
+                Toggle("Chords, beat and quiet background only", isOn: $accompanimentOnly).tint(.mint).accessibilityIdentifier("ai.accompaniment-only")
+            } header: {
+                Text("Style")
+            } footer: {
+                if accompanimentOnly { Text("No melody, solo or lead is written: Claude plays only the chords, a beat and a soft background.") }
             }
             Section {
                 Toggle(String(format: NSLocalizedString("Keep %@ at %d BPM", comment: "AI composer"), session.project.keyName, Int(session.project.bpm.rounded())), isOn: $keepKeyAndTempo).tint(.mint).accessibilityIdentifier("ai.keep-key")
@@ -368,6 +376,8 @@ struct ClaudeComposerView: View {
         let summary = change
         session.edit { $0 = candidate }
         guard session.message == nil else { return }
+        // 74: the next song for a similar request differs from this one (`Variety`).
+        StyleMemoryStore.shared.recordGenerated(session.project)
         if let first = session.project.sections.first { session.select(first) }
         // 67: the new song comes out at streaming loudness (`AutoMaster`), measured in the background;
         // any edit before it finishes keeps the song as it is. Undo takes the master back.

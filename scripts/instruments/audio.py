@@ -56,7 +56,7 @@ def lab(*args) -> dict:
 
 
 def decode(source: Path, target: Path, rate: int, channels: int, start: int = 0, end: int = 0,
-           max_seconds: float | None = None) -> None:
+           max_seconds: float | None = None, af: str | None = None) -> None:
     """Source file → raw s16le at `rate`/`channels`. start/end are frames at the source rate
     (SFZ offset/end); max_seconds limits the decoded length after the start."""
     filters = []
@@ -64,6 +64,8 @@ def decode(source: Path, target: Path, rate: int, channels: int, start: int = 0,
         trim = f"atrim=start_sample={start}" + (f":end_sample={end}" if end else "")
         filters.append(trim)
         filters.append("asetpts=PTS-STARTPTS")
+    if af:   # 73: a recipe's own processing of the source (an amp and a cabinet baked into a clean guitar)
+        filters.append(af)
     cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", str(source)]
     if filters:
         cmd += ["-af", ",".join(filters)]

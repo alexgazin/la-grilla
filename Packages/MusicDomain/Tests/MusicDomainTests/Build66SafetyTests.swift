@@ -12,7 +12,7 @@ struct Build66SafetyTests {
         BackingTask.self, SongPlanTask.self, GuideMelodyTask.self, LyricsDraftTask.self, TrackBriefTask.self, RhymeTask.self,
         TeacherTask.self, BandNotesTask.self, ExplainTask.self, MixWordsTask.self, ContinueTask.self, PublishTask.self,
         PublishLyricsTask.self, DoctorTask.self, MelodyTask.self, BarEditTask.self, VoiceTidyTask.self, LyricsFormTask.self,
-        ChordPhotoTask.self, PhraseBackingTask.self, PartVariantsTask.self, PartMelodyVariantsTask.self,
+        ChordPhotoTask.self, PhraseBackingTask.self, PartVariantsTask.self, PartMelodyVariantsTask.self, TapeTask.self,
     ]
 
     static func name(_ task: any ClaudeTask.Type) -> String { String(describing: task) }

@@ -182,6 +182,16 @@ def licence_text(path: Path) -> str:
     return path.read_text(errors="replace")
 
 
+def _fetch_licence(source: dict, folder: Path) -> None:
+    """73 · An archive whose author keeps the licence beside it, not in it (the Carbonthief guitar on the Renoise
+    forum): `licenceUrl` is downloaded into the collection as LICENSE-source.txt, so the marker check and the stamp
+    see the same text the author published."""
+    target = folder / "LICENSE-source.txt"
+    _download(source["licenceUrl"], target)
+    if target.stat().st_size > 20_000:
+        raise SystemExit(f"{source['id']}: the licence at {source['licenceUrl']} is not a short text")
+
+
 def _licence_evidence(source: dict, folder: Path) -> dict:
     pattern = source["licenceFile"]
     licence_name = re.compile(r"(?i)^(licen[cs]e|copying|readme)")
@@ -237,6 +247,8 @@ def fetch(source: dict, root: Path | None = None) -> dict:
     for path in partial.rglob("*"):
         if path.is_file() and path.stat().st_size < 200 and path.read_bytes().startswith(b"version https://git-lfs"):
             raise SystemExit(f"{source['id']}: {path} is a Git LFS pointer; fetch the LFS objects first")
+    if source.get("licenceUrl"):
+        _fetch_licence(source, partial)
     evidence = _licence_evidence(source, partial)
     files = _listing(partial)
     stamp = {

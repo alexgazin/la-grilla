@@ -90,7 +90,7 @@ struct MusicDomainTests {
     @Test func midiKeySignatureMatchesDisplayedSpelling() throws {
         var p=Project.demo();p.keyRoot=1
         let sharp=Array(try MIDIExporter.data(p))
-        #expect((0...sharp.count-5).contains{Array(sharp[$0..<$0+5])==[255,89,2,7,0]})
+        #expect((0...sharp.count-5).contains{Array(sharp[$0..<$0+5])==[255,89,2,251,0]})
         p.keyRoot=10;p.minor=true
         let flat=Array(try MIDIExporter.data(p))
         #expect((0...flat.count-5).contains{Array(flat[$0..<$0+5])==[255,89,2,251,1]})

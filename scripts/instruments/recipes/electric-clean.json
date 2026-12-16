@@ -52,7 +52,27 @@
  "parse": {
   "type": "sfz",
   "collection": "karoryfer-emilyguitar",
-  "program": "emily_clean.sfz"
+  "program": "emily_clean.sfz",
+  "fileTune": {
+   "e2_mf_rr1.wav": -5.6,
+   "e2_f_rr1.wav": -15.2,
+   "a2_mf_rr1.wav": -7.3,
+   "a2_f_rr1.wav": -10.1,
+   "c3_mf_rr1.wav": -7.4,
+   "c3_f_rr1.wav": -8.9,
+   "a3_mf_rr1.wav": -4.8,
+   "c4_p_rr1.wav": -99.0,
+   "c4_mf_rr1.wav": -100.0,
+   "c4_f_rr1.wav": -100.0,
+   "eb4_mf_rr1.wav": -4.3,
+   "a4_mf_rr1.wav": -5.0,
+   "eb5_p_rr1.wav": -7.9,
+   "eb5_mf_rr1.wav": -9.6,
+   "eb5_f_rr1.wav": 8.3,
+   "a5_p_rr1.wav": -5.9,
+   "a5_mf_rr1.wav": -5.5,
+   "d6_f_rr1.wav": 5.5
+  }
  },
  "core": {
   "step": 3,

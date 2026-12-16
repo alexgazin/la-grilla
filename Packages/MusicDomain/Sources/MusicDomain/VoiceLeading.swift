@@ -194,54 +194,109 @@ public extension VoiceLeading {
         let classes = Set(chord.effectiveIntervals.map { $0 % 12 })
         func has(_ interval: Int) -> Bool { classes.contains(interval) }
         func allowed(_ interval: Int) -> Bool { has(interval) || scale.contains((root + interval) % 12) }
-        let altered: Set<Quality> = [.dim, .aug, .diminished7, .m7b5, .augmented7, .augmentedMajor7]
+        // 74: every chord with a flattened or raised fifth, not only the first six (a 9♭5's cluster played a natural fifth).
+        let altered: Set<Quality> = [.dim, .aug, .diminished7, .m7b5, .augmented7, .augmentedMajor7, .sevenFlat5, .nineFlat5, .nineSharp5,
+                                     .major7Flat5, .minor7Sharp5, .minor9Flat5]
         let plain = chord.customIntervals == nil && !altered.contains(chord.quality) && !has(1) && !(has(3) && has(4))
         let third: Int? = has(4) ? 4 : has(3) ? 3 : has(5) ? 5 : has(2) ? 2 : nil
         let fifth = has(7) ? 7 : has(6) ? 6 : has(8) ? 8 : 7
         let seventh: Int? = has(10) ? 10 : has(11) ? 11 : has(9) && !has(2) ? 9 : nil
         let ninth: Int? = has(2) ? 2 : plain && third != 2 && allowed(2) ? 2 : nil
         guard let third else { return [] }
+        // 74 · What a voicing may never leave out: the third (or suspension), the seventh and every altered or named
+        // extension tone; the fifth too unless the chord has a seventh (or its quality marks it optional). A shape that
+        // lacks one (a 7♭9 voiced as a plain 7, a 9 without its seventh) is dropped, and the style falls back to a shape
+        // built from the chord's own essential tones.
+        let need = essentialTones(chord)
+        func complete(_ shapes: [[Int]]) -> [[Int]] { shapes.filter { need.isSubset(of: Set($0.map { (($0 % 12) + 12) % 12 })) } }
         switch style {
         case .close:
             return []
         case .drop2:
             // Four voices: rootless 3-5-7-9 over a seventh chord, else the triad with its ninth or octave.
             let four = seventh.map { [third, fifth, $0, ninth ?? 0] } ?? [0, third, fifth, ninth ?? 12]
-            return closeRotations(four, third: third).map { close in
-                var notes = close
-                notes[close.count - 2] -= 12
-                return notes.sorted()
+            func dropped(_ tones: [Int]) -> [[Int]] {
+                closeRotations(tones, third: third).map { close in
+                    var notes = close
+                    notes[close.count - 2] -= 12
+                    return notes.sorted()
+                }
             }
+            let usual = complete(dropped(four))
+            if !usual.isEmpty || need.count > 4 { return usual }
+            // The chord's own tones: rootless over a seventh chord, the filler a ninth or the fifth.
+            var tones = need.sorted()
+            if seventh != nil {
+                for filler in [ninth, fifth] where tones.count < 4 { if let filler, !tones.contains(filler % 12) { tones.append(filler % 12) } }
+            } else {
+                tones = [0] + tones
+                for filler in [ninth, fifth] where tones.count < 4 { if let filler, !tones.contains(filler % 12) { tones.append(filler % 12) } }
+            }
+            return complete(dropped(tones))
         case .spread:
             // Root and fifth (or seventh) low with the third an octave up, then the drop-2-and-4 inversions.
             let open = [0, seventh ?? fifth, third + 12, fifth + 12]
             let four = seventh.map { [0, third, fifth, $0] } ?? [0, third, fifth, 12]
-            return [open] + closeRotations(four, third: third).map { close in [close[0] - 12, close[2] - 12, close[1], close[3]].sorted() }
+            func opened(_ tones: [Int]) -> [[Int]] {
+                closeRotations(tones, third: third).map { close in
+                    var notes = close
+                    if notes.count >= 4 { notes[0] -= 12; notes[2] -= 12 }
+                    return notes.sorted()
+                }
+            }
+            let usual = complete([open] + opened(four))
+            if !usual.isEmpty || need.count > 4 { return usual }
+            // Root, the chord's essential tones and, when that is fewer than four voices, its fifth: open like every spread shape.
+            var tones = [0] + need.sorted()
+            if tones.count < 4, !tones.contains(fifth % 12) { tones.append(fifth % 12) }
+            return complete(opened(tones))
         case .quartal:
             if chord.quality == .m7b5 { return [[0, 6, 10, 15], [3, 6, 10, 12]] }
             guard plain else { return shapes(chord, style: .drop2, scale: scale) }
+            let fourths: [[Int]]
             switch (third, seventh) {
             case (3, nil) where allowed(5) && allowed(10), (3, 10?) where allowed(5):
-                return [[5, 10, 15, 19], [0, 5, 10, 15]]                    // So What: 11 b7 b3 5
+                fourths = [[5, 10, 15, 19], [0, 5, 10, 15]]                 // So What: 11 b7 b3 5
             case (4, 10?) where allowed(2) && allowed(9):
-                return [[10, 16, 21, 26], [4, 10, 14, 21]]                  // b7 3 13 9, 3 b7 9 13
+                fourths = [[10, 16, 21, 26], [4, 10, 14, 21]]               // b7 3 13 9, 3 b7 9 13
             case (4, 11?) where allowed(2) && allowed(9):
-                return [[11, 16, 21, 26], [7, 11, 16, 21]]                  // 7 3 6 9, 5 7 3 6
+                fourths = [[11, 16, 21, 26], [7, 11, 16, 21]]               // 7 3 6 9, 5 7 3 6
             case (4, nil) where allowed(2) && allowed(9), (4, 9?) where allowed(2):
-                return [[4, 9, 14, 19], [9, 14, 19, 24]]                    // 3 6 9 5, 6 9 5 1
+                fourths = [[4, 9, 14, 19], [9, 14, 19, 24]]                 // 3 6 9 5, 6 9 5 1
             case (5, _) where allowed(10):
-                return ninth == nil ? [[7, 12, 17, 22]] : [[0, 5, 10, 14], [7, 12, 17, 22]]
+                fourths = ninth == nil ? [[7, 12, 17, 22]] : [[0, 5, 10, 14], [7, 12, 17, 22]]
             case (2, _):
-                return [[0, 7, 14, 19]]
+                fourths = [[0, 7, 14, 19]]
             default:
-                return shapes(chord, style: .drop2, scale: scale)
+                fourths = []
             }
+            // 74: a stack of fourths that lacks a tone the chord is named by (7#11's #11, 13's 13th) is not that chord.
+            let kept = complete(fourths)
+            return kept.isEmpty ? shapes(chord, style: .drop2, scale: scale) : kept
         case .cluster:
             if chord.quality == .m7b5 { return [[3, 6, 10, 12], [0, 6, 10, 15]] }
             guard plain, let ninth else { return shapes(chord, style: .spread, scale: scale) }
-            if third == 5 || third == 2 { return [[0, 5, 7, ninth + 12]] }
-            return [[0, seventh ?? 7, ninth + 12, third + 12], [7, 12, ninth + 12, third + 12]]
+            // A suspension's own tone (the 4th of sus4, the 2nd of sus2) stands in for the third; the other is never added.
+            let clusters: [[Int]]
+            if third == 2 { clusters = [[0, seventh ?? fifth, 12 + ninth, 12 + fifth]] }
+            else if third == 5 { clusters = [[0, 5, fifth, ninth + 12]] }
+            else { clusters = [[0, seventh ?? fifth, ninth + 12, third + 12], [fifth, 12, ninth + 12, third + 12]] }
+            // 74: the second shape of a ninth chord had no seventh at all (a C9 cluster was a Cadd9).
+            let kept = complete(clusters)
+            return kept.isEmpty ? shapes(chord, style: .spread, scale: scale) : kept
         }
+    }
+
+    /// 74 · The tones (semitones above the root, inside an octave) a style voicing must keep: the third or suspension,
+    /// the seventh, every altered tone and the named extension (the quality's `requiredVoicingIntervals`), less the root
+    /// (a rootless voicing is standard) and, when the chord has a seventh or its quality allows it, the perfect fifth.
+    /// Custom formulas keep whatever shapes they get, as before.
+    static func essentialTones(_ chord: Chord) -> Set<Int> {
+        guard chord.customIntervals == nil else { return [] }
+        var need = Set(chord.quality.requiredVoicingIntervals.map { $0 % 12 }).subtracting([0])
+        let classes = Set(chord.quality.intervals.map { $0 % 12 })
+        if classes.contains(10) || classes.contains(11) || chord.quality.optionalVoicingIntervals.contains(7) { need.remove(7) }
+        return need
     }
 
     /// The close-position rotations of a chord's tones (semitones above the root), each rising from

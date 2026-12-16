@@ -44,7 +44,9 @@ extension WholeSongStrings {
     private(set) var listening = false
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var monitor: NWPathMonitor?
-    @ObservationIgnored private var variation = 0
+    // 74: each song opens on a variation of its own (it was 0, so the first tap always gave the style's first sounds);
+    // "Another version" counts on from it.
+    @ObservationIgnored private var variation = Int.random(in: 0...9_999)
 
     init(text: String) {
         self.text = text
@@ -84,7 +86,7 @@ extension WholeSongStrings {
         // 65: the last songs for a similar request (sent to Claude only with style-memory consent).
         let words = [text, genre?.title ?? ""].joined(separator: " ")
         brief.recent = engine == .claude ? StyleMemoryStore.shared.recentForRequests(words) : StyleMemoryStore.shared.recent(for: words)
-        brief.installedPacks = PackManager.shared.instrumentAvailability.playingPacks  // 67
+        brief.installedPacks = PackManager.shared.installedPackIDs  // 67; 73: installed, not only playing
         return brief
     }
 
@@ -1039,6 +1041,7 @@ extension Session {
             return false
         }
         upgradeWhenDownloaded(draft.upgrades)  // 68
+        StyleMemoryStore.shared.recordGenerated(project)  // 74: the next song differs from this one
         if !sing { autoMaster() }  // 67: at streaming loudness; a sung song keeps headroom for the voice
         let start = sing ? WholeSongRules.singingStart(draft) : 0
         if let start, project.sections.indices.contains(start) { select(project.sections[start]) }

@@ -193,7 +193,8 @@ public enum PlaybackFeel {
     public static func performed(_ project: Project, range: Range<Int>) -> [CompiledNote] {
         let articulated = PartArticulation.applies(to: project)
         guard project.playsWithFeel || articulated else { return Compiler.notes(project, range: range) }
-        let felt = apply(Compiler.notes(project), project: project, floor: range.lowerBound, end: project.length)
+        // 73: then the loudness gets its shape (`PhraseDynamics`), the same on every path.
+        let felt = PhraseDynamics.apply(apply(Compiler.notes(project), project: project, floor: range.lowerBound, end: project.length), project: project)
         // 65: each realism track's articulation, as live playback plays it.
         let whole = articulated ? PartArticulation.apply(felt, project: project) : felt
         let cut: [CompiledNote] = whole.compactMap { note in

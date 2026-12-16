@@ -43,9 +43,12 @@ public enum SongPlanTask: ClaudeTask {
     - players: from PLAYERS; choruses play harder than verses; vocalSpace gentle or strong in sung parts.
     - feel from FEEL; strumHand matters only with the strum texture (answer normal elsewhere).
     - tempo 50–220 BPM; key root and major or minor; scale "" unless the musician asks for a mode or a handpan.
+    - a part's instrument: "" unless the chord instrument must change between parts (an intro on one instrument, the \
+    band after it); then an id from INSTRUMENTS, the instruments the musician names first.
     - instruments: ids from INSTRUMENTS for the chords, bass and melody and a drumKit or percussion id for drums: the \
-    band that plays the style (bossa nova: nylon guitar, upright bass, flute; rock: electric guitar, bass guitar), the \
-    instruments the musician names first; "" keeps the style's own sound.
+    band that plays the style (bossa nova: nylon guitar, upright bass, flute; ambient: pad or strings; funk: rhodes, \
+    slap bass; folk: banjo or kalimba; rock: electric guitar, bass guitar), a different band each time (not a guitar \
+    for every style), the instruments the musician names first; "" keeps the style's own sound.
     - styleProfile: as in STYLE PROFILE; the parts follow its feel and voices, a substitution's instrument plays the \
     replaced one's part.
     - vocal: the singer's comfortable range as note names, at least an octave between E3 and D6 (low A3, high E5 for \
@@ -70,6 +73,7 @@ public enum SongPlanTask: ClaudeTask {
             "energy": Schema.oneOf(SectionEnergy.allCases.map(\.rawValue)),
             "feel": Schema.oneOf(FeelLevel.allCases.map(\.rawValue)),
             "strumHand": Schema.oneOf(StrumHand.allCases.map(\.rawValue)),
+            "instrument": Schema.string("An id from INSTRUMENTS for the chords of this part when it differs from the song's chord instrument, or \"\""),
             "players": players,
             "sings": Schema.bool("True when the voice sings in this part"),
         ])
@@ -313,7 +317,7 @@ public enum WholeSongPrompt {
         // backing composer moves it (`StyleForms.formPlan`); a tempo the words spell stays as spelled.
         if !fixture, StyleForms.enabled, profile?.tempo == nil, MusicStyleProfile.spelledTempo(brief.text) == nil, let last = brief.recent.last, abs(last.tempo - tempo) < 3 {
             let range = profile?.tempoRange, shifts = [6, -6, 9, -9], start = tempo
-            let pick = StyleForms.pick(StyleHarmony.seed(words), variation + brief.recent.count)
+            let pick = StyleForms.pick(StyleHarmony.seed(words), variation + min(4, brief.recent.count))
             tempo = (0..<4).map { min(180, max(60, start + shifts[(pick + $0) % 4])) }.first { range?.contains($0) ?? true } ?? min(180, max(60, start + shifts[pick % 4]))
         }
         var keyed = Project(name: "", bars: 1)
@@ -323,12 +327,12 @@ public enum WholeSongPrompt {
         // 61: the instruments the description names go on the tracks (the melody on the guide), and
         // naming only melodic ones with no genre chip ("handpan and bansuri flute") leaves out the beat.
         let beatless = brief.genre == nil && (!InstrumentRequest.wantsRhythm(brief.text) || !StyleBand.wantsBeat(brief.text))
-        let instruments = InstrumentRequest.filled(profile.map { $0.instruments(in: brief.text) } ?? InstrumentRequest.plan(brief.text))
+        let instruments = InstrumentRequest.filled((profile.map { $0.instruments(in: brief.text) } ?? InstrumentRequest.plan(brief.text)).map { StyleBand.resolvingBareGuitar($0, words: brief.text) })
         // 65: a new song's form comes from the style's forms (`StyleForms`), unlike the last songs
         // for a similar request; the fixture, and a song around the musician's own melody, keep the
         // six 8-bar parts they always had. 66: the style profile's sub-family, energy and density.
         let form = !fixture && StyleForms.enabled && brief.lockedMelody == nil
-            ? StyleForms.plan(StyleForms.Request(words: words, family: family, variation: variation, avoid: brief.recent, sung: true)) : nil
+            ? StyleForms.plan(StyleForms.Request(words: words, family: family, variation: variation, avoid: Array(brief.recent.suffix(4)), sung: true)) : nil
         let layout: [(name: String, role: String, bars: Int, energy: SectionEnergy?, drums: Bool)] = form?.parts.map {
             ($0.name, StyleForms.role($0), $0.bars, $0.energy, $0.layers.contains(.drums))
         } ?? [
@@ -367,7 +371,7 @@ public enum WholeSongPrompt {
             return WholeSongPlan.Part(name: item.name, role: item.role, bars: item.bars, chords: chords, rhythm: beat?.id ?? "none",
                                       bass: partBass.rawValue, texture: partTexture.rawValue, energy: partEnergy.rawValue, feel: partFeel.rawValue,
                                       strumHand: partTexture == .strum ? (RulesBackingComposer.strumHand(for: genre) ?? .normal).rawValue : StrumHand.normal.rawValue,
-                                      players: players, sings: sings)
+                                      instrument: "", players: players, sings: sings)
         }
         let explanation = fixture ? "Fixture: a whole song in \(genre.title)."
             : form.map { WholeSongStrings.t("A %@ song by rules on this iPhone, form: %@.", NSLocalizedString(genre.title, comment: "Genre"), $0.parts.map { StyleForms.localizedName($0.name) }.joined(separator: " → ")) }

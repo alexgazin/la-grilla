@@ -190,7 +190,7 @@ enum VideoExporter {
 
     // MARK: Audio + video
 
-    private static func mux(video: URL, audio: AVURLAsset, to url: URL) async throws {
+    static func mux(video: URL, audio: AVURLAsset, to url: URL) async throws {
         let picture = AVURLAsset(url: video)
         let composition = AVMutableComposition()
         guard let videoTrack = try await picture.loadTracks(withMediaType: .video).first,

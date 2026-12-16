@@ -50,7 +50,20 @@
  "parse": {
   "type": "sfz",
   "collection": "ganjo",
-  "program": "ganjo.sfz"
+  "program": "ganjo.sfz",
+  "fileTune": {
+   "Banjo_Common - D#3.wav": -27.0,
+   "Banjo_Common - E3.wav": -43.0,
+   "Banjo_Common - G3.wav": -42.0,
+   "Banjo_Common - A#3.wav": -40.0,
+   "Banjo_Common - C#4.wav": -42.0,
+   "Banjo_Common - E4.wav": -43.0,
+   "Banjo_Common - G4.wav": -55.0,
+   "Banjo_Common - C#5.wav": -40.0,
+   "Banjo_Common - G5.wav": -7.5,
+   "Banjo_Common - A#5.wav": -46.0,
+   "Banjo_Common - B5.wav": -6.9
+  }
  },
  "core": {
   "step": 3,

@@ -629,7 +629,7 @@ public enum StyleForms {
         let words = brief.style + " " + brief.mood
         let genre = RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         let family = Self.family(words, project: project, genre: genre)
-        let form = plan(Request(words: words, family: family, variation: brief.variation, avoid: brief.recent))
+        let form = plan(Request(words: words, family: family, variation: brief.variation, avoid: Array(brief.recent.suffix(4))))
         var lines = ["Form idea for this song (use it or a better one for the request; lengths other than 8 bars are welcome; rhythm none where drums rest): "
                      + form.line + "."]
         if let avoid = avoidLine(brief.recent) { lines.append(avoid) }
@@ -643,7 +643,7 @@ public enum StyleForms {
         let words = [brief.text, brief.genre?.title ?? "", brief.mood?.title ?? ""].joined(separator: " ")
         let family = MusicStyleProfile.resolve(words: [brief.text, brief.genre?.title ?? ""].joined(separator: " "))?.harmonyFamily
             ?? StyleHarmony.family(for: words) ?? brief.resolvedGenre.map(StyleHarmony.family(for:)) ?? .pop
-        let form = plan(Request(words: words, family: family, variation: brief.variation, avoid: brief.recent, sung: true))
+        let form = plan(Request(words: words, family: family, variation: brief.variation, avoid: Array(brief.recent.suffix(4)), sung: true))
         var lines = ["Form idea for this song (use it or a better one; lengths other than 8 bars are welcome; intros, solos, breaks and outros are played, not sung): "
                      + form.line + "."]
         if let avoid = avoidLine(brief.recent) { lines.append(avoid) }
@@ -685,6 +685,16 @@ public struct GenerationFingerprint: Codable, Equatable, Hashable, Sendable {
     public var lead: String
     /// 67: the chord track's sound ("rhodes", a synth's name); nil in older memories.
     public var keys: String?
+    /// 74: what else made the song sound the way it did, so the next one can sound different. All optional: memories
+    /// saved before 74 read as nil. The bass and the drum kit's sounds, the verse's texture and bass style, the sound the
+    /// song opens on (a track named "Intro"), the guitar player's and the drummer's names.
+    public var bass: String?
+    public var kit: String?
+    public var texture: String?
+    public var bassStyle: String?
+    public var intro: String?
+    public var guitarPlayer: String?
+    public var drummer: String?
 
     public init(family: String, form: String, tempo: Int, key: String, progression: String, groove: String, lead: String) {
         self.family = family; self.form = form; self.tempo = tempo; self.key = key; self.progression = progression; self.groove = groove; self.lead = lead
@@ -704,7 +714,32 @@ public struct GenerationFingerprint: Codable, Equatable, Hashable, Sendable {
         self.init(family: family, form: StyleForms.signature(project.sections.map { ($0.name, $0.length / barTicks) }), tempo: Int(project.bpm.rounded()), key: key,
                   progression: Self.degrees(chords, keyRoot: project.keyRoot), groove: groove, lead: lead)
         let harmony = project.tracks.first { $0.role == .harmony }
-        keys = harmony.map { track in track.studioSound ?? track.instrumentSample?.name ?? track.synth.flatMap { patch in SynthPatch.presets.first { $0.patch == patch }?.name } ?? "keys" }
+        func sound(_ track: Track) -> String { track.studioSound ?? track.instrumentSample?.name ?? track.synth.flatMap { patch in SynthPatch.presets.first { $0.patch == patch }?.name } ?? "sound" }
+        keys = harmony.map(sound)
+        bass = project.tracks.first { $0.role == .bass }.map(sound)
+        kit = project.tracks.first { $0.role == .drums }.map(sound)
+        texture = verse?.backing?.resolvedTexture.rawValue
+        bassStyle = verse?.backing?.bass?.rawValue
+        intro = project.tracks.first { $0.name == IntroLead.trackName }.map(sound)
+        guitarPlayer = project.patterns.compactMap { $0.template }.first { $0.hasPrefix(GuitarPhrases.templatePrefix) }
+        drummer = project.patterns.compactMap { $0.template }.first { $0.hasPrefix(DrumPhrases.templatePrefix) }
+    }
+
+    /// 74 · What this song used in a slot of `Variety`; nil when the memory predates the field or the song has none.
+    public func value(for slot: Variety.Slot) -> String? {
+        let text: String? = switch slot {
+        case .chords: keys
+        case .bass: bass
+        case .lead: lead.isEmpty ? nil : lead
+        case .kit: kit
+        case .intro: intro
+        case .texture: texture
+        case .bassStyle: bassStyle
+        case .guitarPlayer: guitarPlayer
+        case .drummer: drummer
+        case .band, .riff, .key: nil
+        }
+        return text?.isEmpty == false ? text : nil
     }
 
     /// Chords as degrees of the key, one pass of a repeating loop, repeats merged, at most eight
@@ -725,8 +760,10 @@ public struct GenerationFingerprint: Codable, Equatable, Hashable, Sendable {
 
     /// How many of form, tempo (3 BPM or more), key, progression, groove and lead differ.
     public func differences(from other: GenerationFingerprint) -> Int {
-        [form != other.form, abs(tempo - other.tempo) >= 3, key != other.key, progression != other.progression, groove != other.groove, lead != other.lead]
-            .filter { $0 }.count
+        var changed = [form != other.form, abs(tempo - other.tempo) >= 3, key != other.key, progression != other.progression, groove != other.groove, lead != other.lead]
+        // 74: the sounds count too, where both songs know them (memories from before 74 do not).
+        for (mine, theirs) in [(keys, other.keys), (bass, other.bass), (kit, other.kit), (intro, other.intro)] { if let mine, let theirs { changed.append(mine != theirs) } }
+        return changed.filter { $0 }.count
     }
 
     /// For a prompt: "form i4 v8 c8 o4, 92 BPM, A minor, chords i-VI-III-VII, groove lofi-dusty, lead rhodes".
@@ -749,7 +786,7 @@ extension RulesBackingComposer {
     static func formPlan(_ brief: BackingBrief, project: Project, genre named: BeatPreset.Genre, family: StyleHarmony.Family, beat: Bool,
                          profile: MusicStyleProfile? = nil) -> BackingPlan {
         let request = brief.style + " " + brief.mood
-        let recent = brief.recent
+        let recent = Array(brief.recent.suffix(4))  // 74: the form's window stays four
         let form = StyleForms.plan(StyleForms.Request(words: request, family: family, variation: brief.variation, avoid: recent))
         // "Acoustic British jazz" is a jazz trio's beat and voicings, not the handpan's.
         let genre = form.shape == .ostinato && named == .acoustic && project.scale?.layout == nil ? BeatPreset.Genre.jazz : named
