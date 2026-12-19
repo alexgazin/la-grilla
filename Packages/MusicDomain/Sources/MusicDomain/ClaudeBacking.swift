@@ -229,6 +229,10 @@ public enum ClaudeBacking {
         if let scale = project.scale, let kind = ScaleCatalog.kind(scale.kind) {
             let notes = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
             lines.append("Scale: \(roots[project.keyRoot]) \(kind.name) (\(scale.kind)); use only chords made of these notes: \(notes)\(project.instrumentPitches != nil ? " (a handpan: every note must be playable)" : "").")
+        } else if let scale = project.scale, scale.kind == "custom" {
+            // 76 · The player's own pan: the notes are exactly the fields they typed in.
+            let notes = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
+            lines.append("Scale: the player's own handpan, ding \(roots[project.keyRoot]); use only chords made of these notes: \(notes) (every note must be playable on that pan).")
         }
         if let usual = brief.styleSummary { lines.append("Musician usually: " + usual) }
         if let now = instrumentsLine(project) { lines.append(now) }

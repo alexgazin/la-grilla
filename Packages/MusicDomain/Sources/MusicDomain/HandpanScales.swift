@@ -12,9 +12,14 @@ public struct PitchSet: Codable, Equatable, Hashable, Sendable {
     public var layout: [Int]?
     /// Octave of the ding (MIDI octave: 3 = the octave of middle C's lower neighbour… D3 = 50).
     public var dingOctave: Int?
+    /// 76 · A player's own pan: its name ("My D Kurd"). Nil for catalog scales and in older files.
+    public var name: String?
+    /// 76 · Underside notes of a pan, in semitones from the ding (any sign). They are not part of the
+    /// song's scale. Nil when the pan has none and in older files.
+    public var under: [Int]?
 
-    public init(kind: String, intervals: [Int], layout: [Int]? = nil, dingOctave: Int? = nil) {
-        self.kind = kind; self.intervals = intervals; self.layout = layout; self.dingOctave = dingOctave
+    public init(kind: String, intervals: [Int], layout: [Int]? = nil, dingOctave: Int? = nil, name: String? = nil, under: [Int]? = nil) {
+        self.kind = kind; self.intervals = intervals; self.layout = layout; self.dingOctave = dingOctave; self.name = name; self.under = under
     }
 
     public func validate() throws {
@@ -25,6 +30,10 @@ public struct PitchSet: Codable, Equatable, Hashable, Sendable {
                   zip(layout, layout.dropFirst()).allSatisfy({ $0 < $1 }), (layout.last ?? 0) <= 36,
                   layout.allSatisfy({ intervals.contains($0 % 12) }) else { throw MusicError.invalidProject }
         } else if dingOctave != nil { throw MusicError.invalidProject }
+        if let name, name.count > 40 { throw MusicError.invalidProject }
+        if let under {
+            guard layout != nil, !under.isEmpty, under.count <= 8, Set(under).count == under.count, under.allSatisfy({ (-24...24).contains($0) }) else { throw MusicError.invalidProject }
+        }
     }
 
     /// True when the scale has a minor third and no major third.
@@ -81,9 +90,19 @@ extension Project {
         let ding = 12 * (octave + 1) + keyRoot
         return layout.map { ding + $0 }
     }
-    /// A readable name: "D Kurd", "A minor".
+    /// 76 · The underside notes of the player's pan as MIDI pitches, lowest first, when it has any.
+    public var undersidePitches: [Int]? {
+        guard let under = scale?.under, let octave = scale?.dingOctave else { return nil }
+        let ding = 12 * (octave + 1) + keyRoot
+        return under.sorted().map { ding + $0 }
+    }
+    /// A readable name: "D Kurd", "A minor", or the player's own pan's name.
     public var scaleName: String {
         let root = Chord.roots[keyRoot]
+        if let scale, scale.kind == "custom" {
+            let own = scale.name.flatMap { $0.isEmpty ? nil : $0 } ?? NSLocalizedString("My pan", comment: "Scale")
+            return root + " " + own
+        }
         guard let scale, let kind = ScaleCatalog.kind(scale.kind) else { return keyName }
         return root + " " + NSLocalizedString(kind.name, comment: "Scale")
     }

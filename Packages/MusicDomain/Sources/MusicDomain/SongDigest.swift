@@ -30,6 +30,10 @@ public enum SongDigest {
             let names = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
             key += " · Scale: \(roots[project.keyRoot]) \(kind.name) (\(scale.kind); notes \(names))"
             if let pitches = project.instrumentPitches { key += " · Handpan notes: " + pitches.map(pitchName).joined(separator: " ") }
+        } else if let scale = project.scale, scale.kind == "custom" {
+            let names = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
+            key += " · Scale: the player's own handpan, ding \(roots[project.keyRoot]) (notes \(names))"
+            if let pitches = project.instrumentPitches { key += " · Handpan notes: " + pitches.map(pitchName).joined(separator: " ") }
         }
         lines.append(key)
         lines.append("Parts:")

@@ -93,3 +93,30 @@ What this does not claim: these are measurements, not a listening test. Zones wi
 - Causes found: the first tap never rotated (variation 0, memory not passed), the composer never recorded what it made, band tables offered 1–3 chord sounds (guitar first in about 29% of bands), `DistortedGuitar` ignored its seed (4 riffs), `IntroLead` had one arpeggio, textures and bass figures were fixed, Claude's prompt examples were guitar-heavy.
 - Now: `Variety` (seeded weighted pick that avoids what the last songs used), fingerprints with bass, kit, texture, intro, guitar player and drummer (12 songs kept, 8 read), memory recorded when a song is applied (in memory only when learning is off), random start variation, band lineup / kit / guitar player / drummer step aside from recent choices, wider and split style bands (hard rock, metal, nu-metal, grunge, alt rock, ska-punk, metal ballad; new styles), 8–9 guitar riff figures per kind with fills, 14 intro orders × 3 rates × 3 articulations, seeded rhythm and bass figure variants, a request naming no style falls to a broad band by seed, prompt examples spread over families.
 - Measured by tests, not by ear: ten songs in a row for pop, folk, rock, lo-fi, funk and bossa never open on one chord sound more than seven times and keep turning the bass and the groove.
+
+## 76 · Handpan tab: a translator of tabs for a pan player's own instrument
+
+Why: a competitor (Handpan Studio, Handpan Dojo) shows a handpan app with notation, band and transposition. We do not
+copy that ecosystem. We stay narrow: a player enters their own pan and gets numbers and short ideas at once.
+
+What exists in the code (checked before building): a round playable map (`HandpanMapView`), a tuning catalog and a
+song scale with a pan layout (`HandpanScales`), the chord strip of the scale, Chord tones. What did not exist: field
+numbers, a chord written as field numbers, NEXT, tabs in the grid, patterns/links for a pan, an editor for a custom pan.
+
+Built (domain in `HandpanTab.swift`, tests in `Build76HandpanTabTests`):
+- Field numbers: the ding is "D", the tone fields 1…N from the lowest note, the underside "B1"…. The round map shows the
+  number large and the note small; a switch "Numbers" turns it off (`handpan.numbers`).
+- A chord line under the map: "Now Dm D 1 4 6 8" and "Next" with the following chords (`HandpanTab.line`, `now`).
+- Grid chord tiles read the chord as field numbers on a handpan song (in place of the note bars).
+- Ideas sheet: four short patterns over the chord under the playhead (nine shapes, seeded, the shapes just shown are
+  avoided on "More ideas"), a bridge into the next chord (ends on a chord field), and three four-chord loops built from
+  the chords the pan's scale really holds, never the usual I–V–vi–IV family. Audition, "Add to bar", "Use here".
+- "My own pan": ding, 4–17 tone fields in any order, up to 8 underside notes, a name; remembered (last eight). The song
+  takes the pan as the scale `custom` (key = the ding); Claude and the song digest are told the exact notes.
+  A pan needs 5–8 different notes (the song's scale limit) and the ding as its lowest note: chromatic or very wide
+  pans are refused with a reason.
+- `PitchSet` got two optional fields (`name`, `under`): older files and catalog scales encode nothing new.
+
+Not built (backlog on purpose): moving another player's piece into the player's pan, video/recording-synced
+notation, a community library. Not verified here: how the new screens look and play on a device (only the domain is
+tested; the app files are syntax-checked), and the audible feel of the patterns.

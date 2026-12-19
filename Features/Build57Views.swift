@@ -19,6 +19,11 @@ struct HandpanMapView: View {
     var highlight: ChordTones.Highlight? = nil
     var interactive = true
     var touchStrength = false
+    /// 76 · Field numbers ("D", "1"…, or "B1"… on the underside), one per note: the big text of a field; its note name
+    /// goes small underneath. Nil keeps the note name alone, as before.
+    var labels: [String]? = nil
+    /// 76 · The underside: no ding in the middle, every note on the ring.
+    var ringAll = false
     let play: (Int, Bool, Int) -> Void
     /// Held fields by pitch: the strength and where the finger landed (in the field's frame).
     @State private var held: [Int: HandpanStrike] = [:]
@@ -35,7 +40,7 @@ struct HandpanMapView: View {
                     .overlay(Circle().strokeBorder(Color.outline.opacity(0.7), lineWidth: 1))
                     .frame(width: side, height: side)
                 ForEach(Array(notes.enumerated()), id: \.offset) { index, pitch in
-                    field(pitch, index: index, size: index == 0 ? fieldSize * 1.25 : fieldSize)
+                    field(pitch, index: index, size: index == 0 && !ringAll ? fieldSize * 1.25 : fieldSize)
                         .position(position(index, side: side, center: CGPoint(x: geometry.size.width / 2, y: geometry.size.height / 2)))
                 }
             }
@@ -48,6 +53,11 @@ struct HandpanMapView: View {
 
     /// The ding sits in the centre; tones alternate right and left around the ring, lowest at the bottom.
     private func position(_ index: Int, side: CGFloat, center: CGPoint) -> CGPoint {
+        if ringAll {
+            let angle = Double.pi / 2 + Double(index) * 2 * Double.pi / Double(max(1, notes.count))
+            let radius = Double(side) * 0.34
+            return CGPoint(x: center.x + CGFloat(cos(angle) * radius), y: center.y + CGFloat(sin(angle) * radius))
+        }
         guard index > 0 else { return center }
         let count = max(1, notes.count - 1)
         let order = index - 1
@@ -63,7 +73,8 @@ struct HandpanMapView: View {
         let inChord = highlight?.contains(pitch) ?? false
         let isRoot = highlight?.isRoot(pitch) ?? false
         let name = MusicalNotation.noteName(pitch, keyRoot: keyRoot, minor: minor)
-        let frame = CGSize(width: size, height: size * (index == 0 ? 1 : 0.86))
+        let frame = CGSize(width: size, height: size * (index == 0 && !ringAll ? 1 : 0.86))
+        let number = labels.flatMap { index < $0.count ? $0[index] : nil }
         let fill = strike.map { touchStrength ? HandpanTouch.fill(velocity: $0.velocity) : 1 } ?? 0
         return ZStack {
             Ellipse().fill(Color.lifted)
@@ -74,7 +85,13 @@ struct HandpanMapView: View {
             }
             if interactive {
                 VStack(spacing: 1) {
-                    Text(verbatim: name).font(.system(.caption, design: .rounded, weight: .bold))
+                    if let number {
+                        // 76 · The number as a player reads it, large; the note small underneath.
+                        Text(verbatim: number).font(.system(.title3, design: .rounded, weight: .bold)).minimumScaleFactor(0.7)
+                        Text(verbatim: name).font(.system(size: 11, weight: .medium, design: .rounded)).opacity(0.75)
+                    } else {
+                        Text(verbatim: name).font(.system(.caption, design: .rounded, weight: .bold))
+                    }
                     if isRoot { Circle().fill(Color.mint).frame(width: 6, height: 6).accessibilityHidden(true) }
                 }.foregroundStyle(fill > 0.6 ? Color.ink : Color.studioText)
             }
@@ -82,7 +99,7 @@ struct HandpanMapView: View {
         .frame(width: frame.width, height: frame.height)
         .contentShape(Ellipse())
         .gesture(DragGesture(minimumDistance: 0).onChanged { value in press(pitch, at: value.startLocation, in: frame) }.onEnded { _ in release(pitch) })
-        .accessibilityElement().accessibilityLabel(Text(verbatim: name))
+        .accessibilityElement().accessibilityLabel(Text(verbatim: number.map { "\($0), \(name)" } ?? name))
         .accessibilityValue(LocalizedStringKey(isRoot ? "Chord root" : inChord ? "Chord tone" : ""))
         .accessibilityHint(LocalizedStringKey(touchStrength ? "Closer to the centre is louder" : ""))
         .accessibilityAddTraits(.isButton)
@@ -93,7 +110,7 @@ struct HandpanMapView: View {
                 Button("Strong") { tap(pitch, velocity: HandpanTouch.strong) }
             }
         }
-        .accessibilityIdentifier(index == 0 ? "handpan.ding" : "handpan.tone.\(index)")
+        .accessibilityIdentifier(ringAll ? "handpan.under.\(index + 1)" : index == 0 ? "handpan.ding" : "handpan.tone.\(index)")
     }
 
     /// The first contact decides the strength (no extra latency); sliding on does not strike again.
@@ -162,6 +179,9 @@ struct ScalePickerView: View {
     @State private var preparingSound = false
     /// 66 · The song as the sheet found it, for Cancel.
     @State private var opened: Project?
+    /// 76 · The player's own pan.
+    @State private var showPanEditor = false
+    private var customPan: Bool { session.project.scale?.kind == "custom" }
 
     var body: some View {
         NavigationStack {
@@ -179,6 +199,21 @@ struct ScalePickerView: View {
                 SwiftUI.Section("Handpan") {
                     ForEach(ScaleCatalog.handpans) { kind in handpanRow(kind) }
                 }
+                // 76 · A pan that is not in the list: type its notes in.
+                SwiftUI.Section {
+                    Button { showPanEditor = true } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(LocalizedStringKey(customPan ? "Edit my pan" : "My own pan")).font(.subheadline.weight(.semibold)).foregroundStyle(Color.studioText)
+                                Text("Type in its notes: any layout, extra fields, the underside.").font(.caption).foregroundStyle(Color.muted)
+                            }
+                            Spacer()
+                            Image(systemName: customPan ? "checkmark.circle.fill" : "chevron.right")
+                                .foregroundStyle(customPan ? Color.mint : Color.outline).accessibilityHidden(true)
+                        }.frame(minHeight: StudioMetrics.hitTarget).contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("scale.custom")
+                }
                 SwiftUI.Section {
                     handpanSoundToggle
                     HandpanRippleOffer(session: session)
@@ -195,6 +230,9 @@ struct ScalePickerView: View {
             .onAppear { root = session.project.keyRoot }
         }
         .modifier(SheetMessageAlert(session: session))
+        .sheet(isPresented: $showPanEditor) {
+            PanEditorView(session: session) { had in putHandpanSoundOnTheMelody(after: true, hadHandpan: had) }
+        }
     }
 
     private func names(_ kind: ScaleKind) -> String {
@@ -263,9 +301,13 @@ struct ScalePickerView: View {
         let hadHandpan = session.project.instrumentPitches != nil
         session.edit { song in try ScaleEditing.setScale(kind, root: kind == nil ? nil : value, in: &song) }
         if let kind { session.showToast(Chord.roots[value] + " " + NSLocalizedString(kind.name, comment: "Scale")) }
-        // 58: the first handpan tuning of a song puts the handpan sound on its melody, unless the
-        // melody already has a sound of its own or the player turned the option off.
-        if kind?.isHandpan == true, !hadHandpan, session.project.instrumentPitches != nil, handpanSoundDefault,
+        putHandpanSoundOnTheMelody(after: kind?.isHandpan == true, hadHandpan: hadHandpan)
+    }
+
+    /// 58: the first handpan tuning of a song puts the handpan sound on its melody, unless the
+    /// melody already has a sound of its own or the player turned the option off. (76: also for the player's own pan.)
+    private func putHandpanSoundOnTheMelody(after isHandpan: Bool, hadHandpan: Bool) {
+        if isHandpan, !hadHandpan, session.project.instrumentPitches != nil, handpanSoundDefault,
            let track = HandpanSound.track(in: session.project),
            track.instrumentSample == nil, track.studioSound == nil {
             assignHandpan(to: track.id, quiet: true)

@@ -20,6 +20,7 @@ struct StudioView: View {
         let root=MusicalNotation.pitchClassName(project.keyRoot,keyRoot:project.keyRoot,minor:project.minor,spelling:PitchSpelling(rawValue:spellingValue) ?? .automatic)
         // 57: a song in a scale or handpan tuning shows it ("D Kurd").
         if let scale=project.scale,let kind=ScaleCatalog.kind(scale.kind){return root+" "+NSLocalizedString(kind.name,comment:"Scale")}
+        if let scale=project.scale,scale.kind=="custom"{return root+" "+(scale.name.flatMap{$0.isEmpty ? nil:$0} ?? NSLocalizedString("My pan",comment:"Scale"))}
         return root+" "+NSLocalizedString(project.minor ? "minor":"major",comment:"Key mode")
     }
     @Environment(\.verticalSizeClass) private var verticalSize

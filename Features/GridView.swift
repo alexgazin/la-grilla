@@ -1382,7 +1382,7 @@ struct GridView: View {
                 tick:tick,
                 chord:event?.chord ?? Chord(root:session.displayProject.keyRoot,quality:session.displayProject.minor ? .minor:.major),
                 duration:event?.duration ?? slice.duration,timelineTick:slice.timelineTick)
-        } label: { ChordTile(chord:event?.chord,width:tileWidth,height:harmonyHeight-16,keyRoot:session.displayProject.keyRoot,minor:session.displayProject.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,showDegrees:showDegrees,audio:session.audio,playRange:slice.timelineTick..<(slice.timelineTick+slice.duration),map:mapMode) }
+        } label: { ChordTile(chord:event?.chord,width:tileWidth,height:harmonyHeight-16,keyRoot:session.displayProject.keyRoot,minor:session.displayProject.minor,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,showDegrees:showDegrees,audio:session.audio,playRange:slice.timelineTick..<(slice.timelineTick+slice.duration),map:mapMode,panNotes:session.displayProject.instrumentPitches) }
         .buttonStyle(StudioQuietButtonStyle()).modifier(TabletHover()).disabled(editingLocked).accessibilityIdentifier("grid.chord.\(slice.id)")
         .modifier(ChordCellAccessibility(session:session,event:event,patternID:pattern.id,slice:slice,spelling:PitchSpelling(rawValue:pitchSpelling) ?? .automatic,
             bar:speechBar(at:slice.timelineTick),locked:editingLocked,rotor:chordRotor))
@@ -1543,8 +1543,16 @@ struct ChordTile: View {
     var playRange:Range<Int>?=nil
     /// 65 · The Grid is zoomed out to a map of the song: a narrow chord becomes a block.
     var map=false
+    /// 76 · The song's handpan (ding first): the tile reads the chord as the pan's field numbers ("D 1 4 6 8") in place of the note bars.
+    var panNotes:[Int]?=nil
+    @AppStorage("handpan.numbers") private var panNumbers=true
     @Environment(\.colorSchemeContrast) private var contrast
     private var inset:CGFloat{width<64 ? 8:12}
+    private var panTab:String?{
+        guard panNumbers,let panNotes,let chord else{return nil}
+        let line=HandpanTab.line(ChordTones.highlight(chord),notes:panNotes)
+        return line.isEmpty ? nil:line
+    }
     private var symbol:String{chord.map{MusicalNotation.chordSymbol($0,keyRoot:keyRoot,minor:minor,spelling:spelling)} ?? "+"}
     var body: some View {
         // 65: zoomed out to the whole song a chord is a block in the harmony colour; VoiceOver still reads it.
@@ -1565,6 +1573,10 @@ struct ChordTile: View {
             }
             if let chord {
                 if showDegrees{Text(MusicalNotation.degreeSymbol(chord,keyRoot:keyRoot,minor:minor)).font(.caption.weight(.medium)).foregroundStyle(Color.harmony).lineLimit(1).accessibilityIdentifier("grid.chord-degree")}
+                if let panTab,width>=40 {
+                    Text(verbatim:panTab).font(.system(size:12,weight:.semibold,design:.monospaced)).foregroundStyle(Color.studioText.opacity(0.85))
+                        .lineLimit(1).minimumScaleFactor(0.5).accessibilityIdentifier("grid.chord-tab")
+                } else {
                 let notes: [Int] = chord.notes
                 let spacing: CGFloat = width < 64 ? 1 : 3
                 let gapCount: Int = max(0, notes.count - 1)
@@ -1579,6 +1591,7 @@ struct ChordTile: View {
                             .frame(width: noteWidth, height: 3)
                             .offset(y: noteOffset)
                     }
+                }
                 }
                 if !showDegrees || height>=112{Text(chord.customIntervals == nil ? chord.quality.label:NSLocalizedString("Custom chord",comment:"Chord formula label"))
                     .font(.system(.caption2, weight: .medium)).lineLimit(1).foregroundStyle(Color.harmony)
