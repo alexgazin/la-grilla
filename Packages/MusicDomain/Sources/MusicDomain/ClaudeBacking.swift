@@ -329,6 +329,25 @@ public enum ClaudeBacking {
         public var upgrades: [PackUpgrade] = []
     }
 
+    /// 77 · The latest second at which the first beat may come in, when the song has one.
+    static let beatByLatestSeconds = 20.0
+
+    /// Shortens a drumless opening part so the beat can come in within `beatByLatestSeconds` (whole pairs of bars, at least 2).
+    /// Only the first part is cut, and only when the song has a beat later; a beat from the first bar, no beat at all, or a
+    /// later quiet part (an outro) is the plan's own and stays.
+    static func capSilentOpening(_ parts: [BackingPlan.Part], bpm: Double, repairs: inout [String]) -> [BackingPlan.Part] {
+        func silent(_ part: BackingPlan.Part) -> Bool { part.rhythm == "none" || part.rhythm.isEmpty }
+        guard let first = parts.first, silent(first), parts.contains(where: { !silent($0) }) else { return parts }
+        let barSeconds = 240.0 / max(40, bpm)
+        guard Double(first.bars) * barSeconds > beatByLatestSeconds else { return parts }
+        let bars = min(first.bars, max(2, Int((beatByLatestSeconds / barSeconds).rounded(.down)) / 2 * 2))
+        guard bars < first.bars else { return parts }
+        var parts = parts
+        repairs.append(String(format: NSLocalizedString("%@ was shortened to %d bars so the beat starts within 20 seconds.", comment: "AI repair"), first.name, bars))
+        parts[0].bars = bars
+        return parts
+    }
+
     /// The song with the plan applied. Chords the musician keeps are never replaced, whatever
     /// the answer says; unknown names fall back to safe choices, and each fix is listed.
     public static func candidate(_ plan: BackingPlan, brief: BackingBrief, project: Project) throws -> Result {
@@ -363,6 +382,10 @@ public enum ClaudeBacking {
         case .append, .free:
             var total = brief.form == .append ? result.length / barTicks : 0
             let room = brief.form == .append ? maximumSections - result.sections.count : maxParts
+            // 77 · A long drumless opening ("beat never started"): the beat comes in within `beatByLatestSeconds`.
+            if brief.form == .free, !InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood) {
+                parts = capSilentOpening(parts, bpm: result.bpm, repairs: &repairs)
+            }
             parts = Array(parts.prefix(max(0, room))).compactMap { part in
                 var part = part
                 let bars = min(16, max(1, part.bars))
@@ -408,10 +431,12 @@ public enum ClaudeBacking {
             if same(picks.melody, .melody) { picks.melody = "" }
             lineupPlan = picks
         }
-        let lineup = StyleBand.lineup(words: intro.map { IntroLead.removing($0, from: words) } ?? words, plan: lineupPlan, project: result,
+        var lineup = StyleBand.lineup(words: intro.map { IntroLead.removing($0, from: words) } ?? words, plan: lineupPlan, project: result,
                                       lead: !brief.addsLead || accompanimentOnly ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style,
                                       variation: UInt64(max(0, brief.variation)) &+ UInt64(min(4, brief.recent.count)), recent: brief.recent,
                                       unnamedBand: brief.form == .free)
+        // 77 · "No GM / synth drums": the sampled lo-fi kit is a machine's sound too; a real kit plays instead.
+        if InstrumentRequest.refusesSyntheticDrums(words), lineup.instruments.drums == "kit-lofi" { lineup.instruments.drums = "kit-studio" }
         // 64: the drums' kit as asked (the plan's, the request's words, the style's or genre's kit);
         // nil leaves it to each beat.
         let kitWish = RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)
@@ -513,6 +538,11 @@ public enum ClaudeBacking {
         if RecordedKits.enabled {
             let earlier = Set(project.patterns.map(\.id))
             RecordedKits.fit(&result, patterns: Set(result.patterns.filter { !earlier.contains($0.id) && $0.template != nil }.map(\.id)))
+        }
+        // 77 · Whatever beat was placed, "no GM / synth drums" leaves the sampled lo-fi kit off the drum track (a real kit plays).
+        if InstrumentRequest.refusesSyntheticDrums(words), let drums = result.tracks.firstIndex(where: { $0.role == .drums && $0.locked != true }),
+           result.tracks[drums].studioSound == "kit-lofi" {
+            result.tracks[drums].studioSound = "kit-studio"
         }
         // 65: a new form's resting layers and a transition at every new boundary (`StyleForms`); first,
         // so the groove library's transitions and the texture's swell into a chorus fill only the

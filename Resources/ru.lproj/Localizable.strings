@@ -4080,3 +4080,6 @@
 "Pendulum" = "Маятник";
 "Ding pulse" = "Пульс динга";
 "Call and answer" = "Вопрос и ответ";
+"Song position" = "Позиция в песне";
+"Chosen styles: %@" = "Выбраны стили: %@";
+"%@ was shortened to %d bars so the beat starts within 20 seconds." = "«%@» сокращена до %d тактов, чтобы бит начался в первые 20 секунд.";

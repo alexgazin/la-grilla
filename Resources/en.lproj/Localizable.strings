@@ -4078,3 +4078,6 @@
 "Pendulum" = "Pendulum";
 "Ding pulse" = "Ding pulse";
 "Call and answer" = "Call and answer";
+"Song position" = "Song position";
+"Chosen styles: %@" = "Chosen styles: %@";
+"%@ was shortened to %d bars so the beat starts within 20 seconds." = "%@ was shortened to %d bars so the beat starts within 20 seconds.";

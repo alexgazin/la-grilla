@@ -880,6 +880,11 @@ import Observation
         if !recording,!armed,roomObserver?.roomTransport(play:!audio.playing)==true{return}
         if audio.playing {finishTake();audio.stop();commitAutomation();Luz.Haptics.transportStop()}else if ensureAudio(){if audio.tick>=Double(loopRange.upperBound){audio.seek(loopRange.lowerBound)};audio.play();Luz.Haptics.transportStart()}
     }
+    /// 77 · The scrubber: moves the playhead to `tick` while playing or stopped (a stopped song stays where it was put).
+    func seek(to tick:Int){
+        guard !performance.contextActive,!recording,!armed,ensureAudio() else{return}
+        audio.seek(max(0,min(max(0,project.length-1),tick)))
+    }
     func rewind() {if performance.contextActive{Task{await leavePerformance();rewind()};return};finishTake();audio.stop();audio.seek(loopRange.lowerBound)}
     /// U16 · Set when recording would start on a late route; the studio asks first.
     var routeWarningPending=false

@@ -287,7 +287,7 @@ public enum MasteringMeasure {
 public enum MasteringPlanner {
     /// The gain (A5.3, at most 4 passes) that reaches the target, stopping at 6 dB of squeeze; `adjustDB` is the
     /// musician's "a little quieter or louder" on top. The proposal carries the measurement stamped `revision`.
-    public static func propose(_ setting: Mastering, source: MasteringSource, adjustDB: Double = 0, revision: Int? = nil) throws -> MasteringProposal {
+    public static func propose(_ setting: Mastering, source: MasteringSource, adjustDB: Double = 0, revision: Int? = nil, squeezeLimitDB: Double = Mastering.squeezeLimitDB) throws -> MasteringProposal {
         let target = setting.targetLUFS + adjustDB
         guard !source.before.isSilent else {
             return MasteringProposal(mastering: setting, after: source.before, before: source.before, squeezeDB: 0, wantedGainDB: 0, advice: .silent)
@@ -308,9 +308,9 @@ public enum MasteringPlanner {
         let wanted = candidate.gainDB
         // More squeezing than sounds good: come down until the ceiling takes at most 6 dB (two passes at most).
         var tooLoud = false
-        for _ in 0..<2 where outcome.squeezeDB > Mastering.squeezeLimitDB + 0.05 {
+        for _ in 0..<2 where outcome.squeezeDB > squeezeLimitDB + 0.05 {
             tooLoud = true
-            candidate.gainDB = MasteringGain.clamp(candidate.gainDB - (outcome.squeezeDB - Mastering.squeezeLimitDB))
+            candidate.gainDB = MasteringGain.clamp(candidate.gainDB - (outcome.squeezeDB - squeezeLimitDB))
             outcome = try run(candidate)
         }
         candidate.gainDB = (candidate.gainDB * 100).rounded() / 100
@@ -320,7 +320,7 @@ public enum MasteringPlanner {
                                                   correlation: max(-1, min(1, after.correlation)), loudestTick: max(0, min(songTickLimit - 1, after.loudestTick)),
                                                   matchDB: MasteringAudition.matchDB(after: after.integratedLUFS, before: source.before.integratedLUFS))
         return MasteringProposal(mastering: candidate, after: after, before: source.before, squeezeDB: outcome.squeezeDB, wantedGainDB: wanted,
-                                 advice: advice(gain: candidate.gainDB, tooLoud: tooLoud || outcome.squeezeDB > Mastering.squeezeLimitDB + 0.05, after: after))
+                                 advice: advice(gain: candidate.gainDB, tooLoud: tooLoud || outcome.squeezeDB > squeezeLimitDB + 0.05, after: after))
     }
 
     /// Most important first: too loud for the target, parts cancel in mono, a quiet song lifted a lot, then the

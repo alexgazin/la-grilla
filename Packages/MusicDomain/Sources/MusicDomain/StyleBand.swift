@@ -425,6 +425,7 @@ public enum StyleBand {
         let wantsBass = InstrumentRequest.mentionsBass(words)
         let refusesBass = InstrumentRequest.refusesBass(words) || (only && named.bass == nil && !wantsBass)
         let refusesDrums = InstrumentRequest.refusesRhythm(words) || (only && !InstrumentRequest.wantsRhythm(words))
+        let syntheticKitRefused = InstrumentRequest.refusesSyntheticDrums(words)
         // 74: words that name no style ("a song for the evening") fall to one of the broad bands by seed, not to the same default piano
         // every time (only where the caller asks: a new song).
         let band = enabled ? profile?.subFamily?.band ?? Self.band(for: words) ?? (unnamedBand ? bandBySeed(variation &+ UInt64(recent.count)) : nil) : nil
@@ -496,7 +497,8 @@ public enum StyleBand {
         // 74 · The kit of the band turns like its other sounds: a kit the last songs used weighs less (`Variety`); with no recent
         // songs, or one kit only, it is the band's own.
         func chosenKit(_ band: Band) -> String? {
-            let options = kitOptions(band).filter { available($0, role: .drums) && !isRefused($0) }
+            // 77 · "No GM / synth / toy drums": the sampled lo-fi kit is a machine's sound too, so a real kit is chosen.
+            let options = kitOptions(band).filter { available($0, role: .drums) && !isRefused($0) && !(syntheticKitRefused && $0 == "kit-lofi") }
             let used = Variety.recentValues(.kit, in: recent)
             guard options.count > 1, !used.isEmpty else { return band.kit }
             return Variety.pick(options, slot: .kit, seed: variation, recent: used) ?? band.kit

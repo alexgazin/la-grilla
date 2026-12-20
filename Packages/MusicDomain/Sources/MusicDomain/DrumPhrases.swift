@@ -108,6 +108,8 @@ public struct DrumPhrases: Equatable, Sendable {
         if has(["live drum", "живые барабан", "живых барабан", "живыми барабан", "живым барабан", "живого барабан", "живыми ударн", "живые ударн", "живой барабан", "живых ударн", "live band", "real drum", "drummer",
                 "барабанщик", "acoustic drum", "акустические барабан", "акустических барабан"]) { return false }
         if has(["neo-soul", "neo soul", "neosoul", "dilla", "нео-соул", "неосоул", "дилл"]) { return false }
+        // 77 · "No GM drums", "no synth drums": a live drummer on a real kit, not a programmed pattern.
+        if InstrumentRequest.refusesSyntheticDrums(words) { return false }
         return has(["chillhop", "chill hop", "chill-hop", "чиллхоп", "чилл хоп", "чил хоп", "lo-fi", "lofi", "lo fi", "лоу-фай", "лоуфай", "лофай", "ло-фай",
                     "drum machine", "драм-машин", "драм машин", "mpc", "sampled beat", "семпл"])
     }

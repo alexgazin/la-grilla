@@ -120,3 +120,22 @@ Built (domain in `HandpanTab.swift`, tests in `Build76HandpanTabTests`):
 Not built (backlog on purpose): moving another player's piece into the player's pan, video/recording-synced
 notation, a community library. Not verified here: how the new screens look and play on a device (only the domain is
 tested; the app files are syntax-checked), and the audible feel of the patterns.
+
+## 77 · Four more notes from the musician
+
+1. **No scrubber.** Added `TransportScrubber` (a slider with m:ss at both ends) above the transport; dragging seeks to any
+   second, also while stopped (`Session.seek`). Stop keeps the place in the code; if it still jumps to the start on a device
+   the cause is elsewhere and needs a repro.
+2. **Quiet output.** Measured: a generated song's mix renders at about −32 LUFS (every part −30…−34 alone), and the master
+   gain stops at +18 dB, so the "streaming" master ended at −14.5…−16 LUFS, under other apps. Now the faders come up first
+   (`AutoMaster.lift`, to −20 LUFS pre-master, none past +6 dB), the master aims at −11 LUFS with medium glue and may squeeze
+   the peaks up to 9 dB (was 6): measured −12…−13.3 LUFS, true peak ≤ −1.4 dBTP. About 3 LU louder than before, not as loud
+   as a club master; the Master screen can still change it. Not measured: how it sounds on a phone speaker.
+3. **Generator.** Found and fixed: "no GM drums" (or MIDI, synth, toy, electronic drums, «без игрушечных барабанов») was read
+   as "no drums", so the beat vanished and a "no synth keys, no GM drums" brief produced a song with no drums at all. It now
+   keeps the beat, on a live drummer and a real kit (not the sampled lo-fi kit). A drumless opening is cut to at most 20 s
+   (first part only) when the song has a beat later. NOT fixed, needs listening: the "console"/MIDI feel of the drums in
+   acoustic/handpan styles (their library beat has no live drummer phrases), the toy keys, and the handpan being mixed with
+   keys. A missing sound pack plays a stand-in, which can sound exactly like that; check the packs are downloaded.
+4. **Chip "Acoustic & handpan".** It was never on by default, but selected looked like a colour only. Now a check mark, an
+   outline, a "Chosen styles: …" line and a Clear button.

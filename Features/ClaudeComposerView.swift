@@ -147,10 +147,27 @@ struct ClaudeComposerView: View {
                         ForEach(BeatPreset.Genre.allCases.reversed()) { genre in
                             let on = genres.contains(genre)
                             Button { toggle(genre) } label: {
-                                Text(LocalizedStringKey(genre.title)).font(.system(.caption, weight: .semibold)).padding(.horizontal, 10).frame(minHeight: 34)
-                                    .foregroundStyle(on ? Color.ink : Color.studioText).background(on ? Color.mint : Color.raised, in: Capsule())
-                            }.buttonStyle(.plain).accessibilityIdentifier("ai.genre.\(genre.rawValue)")
+                                // 77 · Selected is more than a colour: a check mark and an outline, and VoiceOver hears "Selected".
+                                HStack(spacing: 4) {
+                                    if on { Image(systemName: "checkmark").font(.system(.caption2, weight: .bold)).accessibilityHidden(true) }
+                                    Text(LocalizedStringKey(genre.title)).font(.system(.caption, weight: .semibold))
+                                }
+                                .padding(.horizontal, 10).frame(minHeight: 34)
+                                .foregroundStyle(on ? Color.ink : Color.studioText).background(on ? Color.mint : Color.raised, in: Capsule())
+                                .overlay(Capsule().strokeBorder(on ? Color.ink.opacity(0.35) : Color.clear, lineWidth: 1.5))
+                            }.buttonStyle(.plain).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("ai.genre.\(genre.rawValue)")
                         }
+                    }
+                }
+                // 77 · What the chips add to the request, and one tap to take it all back: a chip left on by accident
+                // (Acoustic & handpan asks for a handpan) is visible here.
+                if !genres.isEmpty {
+                    HStack {
+                        Text(verbatim: String(format: NSLocalizedString("Chosen styles: %@", comment: "AI composer"), genres.map { NSLocalizedString($0.title, comment: "Beat style") }.joined(separator: ", ")))
+                            .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: StudioMetrics.tight)
+                        Button("Clear") { genres = []; Luz.Haptics.selection() }.font(.caption.weight(.semibold)).buttonStyle(.borderless)
+                            .frame(minHeight: 44).accessibilityIdentifier("ai.genre.clear")
                     }
                 }
                 TextField("Or in your words: handpan ambient, slow reggae…", text: $style).accessibilityIdentifier("ai.style")
@@ -536,12 +553,16 @@ extension Session {
             let moves = (try? await AutoMix.balance(song, samples: samples, takes: takes)) ?? [:]
             var mixed = song
             AutoMix.apply(moves, to: &mixed)
-            let mastering = try? await AutoMaster.mastering(for: mixed, samples: samples, takes: takes)
+            // 77: the faders come up first (a new song renders at about −32 LUFS), then the master.
+            let plan = try? await AutoMaster.plan(for: mixed, samples: samples, takes: takes)
+            var lifted = mixed
+            AutoMaster.applyLift(plan?.liftDB ?? 0, to: &lifted)
             guard project.tracks == song.tracks, project.sections == song.sections, project.patterns == song.patterns else { return }
-            guard !moves.isEmpty || mastering != nil else { return }
+            guard !moves.isEmpty || (plan?.liftDB ?? 0) > 0 || plan?.mastering != nil else { return }
             edit {
                 AutoMix.apply(moves, to: &$0)
-                if let mastering { _ = AutoMaster.apply(mastering, measured: mixed, to: &$0) }
+                AutoMaster.applyLift(plan?.liftDB ?? 0, to: &$0)
+                if let mastering = plan?.mastering { _ = AutoMaster.apply(mastering, measured: lifted, to: &$0) }
             }
         }
     }

@@ -403,6 +403,7 @@ struct StudioView: View {
             HeardCommandRow(session:session) // 60 · G: "Heard …" with Undo, the console's top row (not an overlay)
             QuickBar(session:session).disabled(recordLocked)
             TransportLoopChip(session:session) // 65: "⟲ Intro · 1–4 · Play on" while a loop holds part of the song
+            TransportScrubber(session:session) // 77 · drag to any second of the song; Stop keeps the place
             transport
             StudioTabBar(session:session,puck:tabPuck)
         }.padding(.horizontal,8).padding(.top,6).padding(.bottom,4)

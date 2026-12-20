@@ -63,6 +63,40 @@ public enum InstrumentRequest {
         return false
     }
 
+    /// 77 · Words that name a kind of drum sound the musician does not want ("no GM drums", "no MIDI drums", "no toy drums",
+    /// «без игрушечных барабанов»). A negation that reaches the drums through one of them refuses that sound, not the beat.
+    static let kitQualifiers: Set<String> = [
+        "gm", "midi", "synth", "synthetic", "synthesized", "synthesised", "electronic", "plastic", "toy", "fake", "cheap", "robotic",
+        "mechanical", "programmed", "chiptune", "sega", "nintendo", "arcade", "videogame", "stiff", "quantized", "quantised", "bit", "8",
+        "синтетические", "синтетических", "синтетических", "синтезаторные", "синтезаторных", "игрушечные", "игрушечных", "миди", "приставочные",
+        "приставочных", "электронные", "электронных", "механические", "механических", "пластиковые", "пластиковых", "фальшивые", "дешевые", "дешевых",
+    ]
+
+    /// 77 · The beat word at `index` follows such a qualifier (up to two words back, no break between).
+    static func qualifiedBeat(_ words: [String], at index: Int) -> Bool {
+        var back = index - 1
+        while back >= 0, index - back <= 2 {
+            let word = words[back]
+            if kitQualifiers.contains(word) { return true }
+            if isPunctuation(word) || negations.contains(word) || breaks.contains(word) { return false }
+            back -= 1
+        }
+        return false
+    }
+
+    /// 77 · "No GM drums", "no synth drums", «без игрушечных барабанов»: the beat stays, played by a live drummer on a real kit,
+    /// not by a programmed pattern or a drum-machine sound.
+    public static func refusesSyntheticDrums(_ text: String) -> Bool {
+        let list = words(text)
+        return list.indices.contains { index in
+            let word = list[index]
+            // «миди-барабанов»: the hyphen may join the qualifier and the beat word into one token.
+            let parts = word.split(separator: "-").map(String.init)
+            if parts.count >= 2, kitQualifiers.contains(parts[0]), let last = parts.last, isBeatWord(last) { return negated(list, at: index) }
+            return (beatWords.contains(word) || beatStems.contains { word.hasPrefix($0) }) && qualifiedBeat(list, at: index) && negated(list, at: index)
+        }
+    }
+
     /// 65 · Words that carry a negation on to the next instrument ("no drums or bass").
     static let alternatives: Set<String> = ["or", "nor", "или", "ни"]
 
@@ -153,7 +187,7 @@ public enum InstrumentRequest {
         var rest: [String] = []
         for (index, word) in list.enumerated() where !consumed.contains(index) && !isPunctuation(word) {
             if beatWords.contains(word) || beatStems.contains(where: { word.hasPrefix($0) }) {
-                if negated(list, at: index) { return false }
+                if negated(list, at: index), !qualifiedBeat(list, at: index) { return false }
                 askedForBeat = true
             } else {
                 rest.append(word)
@@ -181,6 +215,7 @@ public enum InstrumentRequest {
         return list.indices.contains { index in
             let word = list[index]
             return !consumed.contains(index) && (beatWords.contains(word) || beatStems.contains { word.hasPrefix($0) }) && negated(list, at: index)
+                && !qualifiedBeat(list, at: index)
         }
     }
 
