@@ -332,7 +332,9 @@ import Observation
     func sceneChanged(_ phase:ScenePhase){
         runtimeTrace("scene.\(phase).before");defer{runtimeTrace("scene.\(phase).after")}
         if phase == .active{backgrounded=false;if ready{_ = ensureAudio();syncMIDI()};if takeSavedOnLeave{takeSavedOnLeave=false;showToast("Your take was kept when the app went to the background")};return}
-        // U66: leaving the app mid-recording keeps the take as it is.
+        // 79 · Control Center, the notification shade, a Face ID prompt or the app-switcher peek only make the scene inactive: the song
+        // and a running take go on; only the work is saved. Leaving the app for real (background) keeps the take as it is (U66).
+        if phase != .background{Task{await save()};return}
         if recording{takeSavedOnLeave=true}
         finishTake();Task{await save()}
         if phase == .background{backgrounded=true;stopMicrophone?();microphoneOwner=nil;stopMicrophone=nil;if harmonyPreview{endHarmonyPreview()};suspendIdleAudio();backupInBackground()}
@@ -2617,6 +2619,23 @@ import Observation
     /// Emergency MIDI stop must complete even if the current audio route is no
     /// longer delivering render callbacks to acknowledge a queued stop command.
     func panicMIDI(){interrupt();_ = ensureAudio()}
+    /// 79 · An AVAudioSession interruption ended (a call, Siri, an alarm): the engine is made ready again so Play works at once,
+    /// nothing is torn down (the interruption's start already stopped what was running).
+    func interruptionEnded(shouldResume:Bool){
+        runtimeTrace("interruption.ended shouldResume=\(shouldResume)")
+        guard ready,!backgrounded else{return}
+        _ = ensureAudio();syncMIDI()
+    }
+    /// 79 · The audio route changed. A song that is playing (no take, no microphone) goes on when a device joins, and pauses where
+    /// it is when the old one goes (headphones pulled, a speaker lost), as iOS asks; anything else is reset as before.
+    func routeChanged(oldDeviceLost:Bool,reason raw:UInt){
+        if audio.playing,!recording,!armed,microphoneOwner == nil,!performance.contextActive{
+            if oldDeviceLost{audio.stop();Luz.Haptics.transportStop()}
+            runtimeTrace("route.kept reason=\(raw) lost=\(oldDeviceLost)")
+            return
+        }
+        interrupt(reason:"route reason=\(raw)")
+    }
     func interrupt(reason:String="unspecified") {
         runtimeTrace("interrupt.before reason=\(reason)");defer{runtimeTrace("interrupt.after reason=\(reason)")}
         stopMicrophone?();microphoneOwner=nil;stopMicrophone=nil;if performance.contextActive{performance.finalizeBeforeReset();pollPerformance()};harmonyPreview=false;previewingNewTrack=false;draftEndTick=nil;finishTake();midi.suspend();midi.retry();audio.reset();Task{await save()}

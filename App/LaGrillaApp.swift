@@ -121,12 +121,14 @@ import MusicDomain
         let type=n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
         let options=n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt
         session.runtimeTrace("notification.interruption type=\(type.map(String.init) ?? "none") options=\(options.map(String.init) ?? "none")")
-        session.interrupt(reason:"interruption type=\(type.map(String.init) ?? "none")")
+        // 79 · The start of an interruption stops what runs; its end (with or without "should resume") only makes the engine ready again.
+        if type == AVAudioSession.InterruptionType.ended.rawValue{session.interruptionEnded(shouldResume:AVAudioSession.InterruptionOptions(rawValue:options ?? 0).contains(.shouldResume))}
+        else{session.interrupt(reason:"interruption type=\(type.map(String.init) ?? "none")")}
     }
     .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.routeChangeNotification).receive(on:RunLoop.main)){n in
         let raw=n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
         session.runtimeTrace("notification.route reason=\(raw.map(String.init) ?? "none")")
-        if let raw, let reason=AVAudioSession.RouteChangeReason(rawValue:raw), reason == .oldDeviceUnavailable || reason == .newDeviceAvailable {session.interrupt(reason:"route reason=\(raw)")}
+        if let raw, let reason=AVAudioSession.RouteChangeReason(rawValue:raw), reason == .oldDeviceUnavailable || reason == .newDeviceAvailable {session.routeChanged(oldDeviceLost:reason == .oldDeviceUnavailable,reason:raw)}
     }
     .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.mediaServicesWereResetNotification).receive(on:RunLoop.main)){_ in session.interrupt(reason:"media services reset")}
     }
