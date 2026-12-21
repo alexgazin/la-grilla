@@ -139,3 +139,17 @@ tested; the app files are syntax-checked), and the audible feel of the patterns.
    keys. A missing sound pack plays a stand-in, which can sound exactly like that; check the packs are downloaded.
 4. **Chip "Acoustic & handpan".** It was never on by default, but selected looked like a colour only. Now a check mark, an
    outline, a "Chosen styles: …" line and a Clear button.
+
+### 78 · Second round (same musician)
+
+- Volume in the player: a speaker button beside the scrubber opens a slider for the master fader (−24…+6 dB, −3 default, Reset).
+  The song's default master was −3 dB, which also costs headroom.
+- Refused styles and sounds now hold: words a negation reaches ("NO R&B", "NO electronic beats", "NO harp", «без рока») no
+  longer name the genre or the band (`positiveGenreWords`, used by every text-side genre/band/texture reading); "no distorted /
+  rattling / rock bass" keeps a clean bass (upright, finger, flatwound) instead of removing it or playing the rock bass.
+- A "Hermanos Gutiérrez / desert western / Morricone" band: clean electric guitar and lap steel, hand-percussion pulse.
+- Aliases: tombak, zarb, darbuka, daf, bendir, riq, frame drum, bodhran → hand percussion; fretless bass → flatwound bass.
+- NOT done: a kanun, oud, tombak or fretless-bass pack (the library has none; each needs a licensed source and a pack upload);
+  "playback/recording stops when leaving the app" (the code keeps playback running in the background and saves a take on
+  leaving, so this needs the steps to reproduce); the "Pure groove" run with no beat and keys on the weak beat (no prompt to
+  reproduce it with).

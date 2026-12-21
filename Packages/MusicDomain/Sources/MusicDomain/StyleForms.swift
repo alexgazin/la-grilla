@@ -203,7 +203,7 @@ public enum StyleForms {
     /// so «современный джаз, минимализм» grows out of an ostinato as GoGo Penguin does).
     public static func sub(for words: String) -> Sub? {
         if let sub = MusicStyleProfile.resolve(words: words)?.formSub { return sub }
-        let list = RulesBackingComposer.genreWords(words)
+        let list = RulesBackingComposer.positiveGenreWords(words)
         func has(_ keys: [String]) -> Bool { keys.contains { RulesBackingComposer.includes(list, key: $0) } }
         let jazz = has(["jazz", "джаз"])
         if has(["gogo penguin", "go go penguin", "portico quartet", "mammal hands", "neil cowley", "ezra collective", "shabaka", "british jazz", "uk jazz",
@@ -224,7 +224,7 @@ public enum StyleForms {
 
     /// 0 calm … 1 driving, from the words (0.5 when they say neither).
     public static func energy(for words: String) -> Double {
-        let list = RulesBackingComposer.genreWords(words)
+        let list = RulesBackingComposer.positiveGenreWords(words)
         let calm = calmWords.contains { RulesBackingComposer.includes(list, key: $0) }
         let drive = driveWords.contains { RulesBackingComposer.includes(list, key: $0) }
         return MusicStyleProfile.resolve(words: words)?.formEnergy(0.5 + (drive ? 0.3 : 0) - (calm ? 0.3 : 0)) ?? 0.5 + (drive ? 0.3 : 0) - (calm ? 0.3 : 0)
@@ -232,7 +232,7 @@ public enum StyleForms {
 
     /// 0 sparse … 1 busy, from the words (0.5 when they say neither).
     public static func density(for words: String) -> Double {
-        let list = RulesBackingComposer.genreWords(words)
+        let list = RulesBackingComposer.positiveGenreWords(words)
         let sparse = sparseWords.contains { RulesBackingComposer.includes(list, key: $0) }
         let dense = denseWords.contains { RulesBackingComposer.includes(list, key: $0) }
         return MusicStyleProfile.resolve(words: words)?.formDensity(0.5 - (sparse ? 0.3 : 0) + (dense ? 0.3 : 0)) ?? 0.5 - (sparse ? 0.3 : 0) + (dense ? 0.3 : 0)

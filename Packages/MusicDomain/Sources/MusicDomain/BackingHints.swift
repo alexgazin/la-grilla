@@ -10,7 +10,7 @@ public enum RulesBackingComposer {
     /// it in another form («акустика», «гитарой», "chillout"). An instrument or drum that belongs to
     /// a style counts too ("handpan", "cajon": acoustic).
     public static func genre(for style: String) -> BeatPreset.Genre? {
-        let words = genreWords(style)
+        let words = positiveGenreWords(style)
         guard !words.isEmpty else { return nil }
         // 73 · A style word beats an instrument word: «рок с гитарами» and "rock anthem with big guitars" are rock, not
         // acoustic (the bare word "guitar" is an acoustic sign only when no style is named).
@@ -23,7 +23,7 @@ public enum RulesBackingComposer {
     /// 61 · The genre a text names by a style word alone ("lo-fi", «джаз», "ambient"), not by an
     /// instrument or a drum: a request that names only a handpan and a flute names no style.
     public static func styleGenre(_ text: String) -> BeatPreset.Genre? {
-        let words = genreWords(text)
+        let words = positiveGenreWords(text)
         guard !words.isEmpty else { return nil }
         for entry in styleWords where entry.names.contains(where: { includes(words, key: $0) }) { return entry.genre }
         return titleGenre(words)
@@ -47,6 +47,33 @@ public enum RulesBackingComposer {
         BeatPreset.Genre.allCases.first { genre in
             includes(words, key: genre.title) || (genre != .bass && words.contains(genre.rawValue.lowercased()))
         }
+    }
+
+    /// 78 · The words of a request that are *wanted*: what a negation reaches ("NO harp, NO R&B, no electronic beats", «без рока»)
+    /// is left out, so a style or sound the musician refused never names the genre or the band. A negation covers the words after
+    /// it up to a comma, a period, "and", "but", "with", "plus" or four words; "or" carries it on.
+    static func positiveGenreWords(_ text: String) -> [String] {
+        // Its own reading of the words (the instrument parser splits "r&b"): letters, digits and "&" make a word, ",.;!?" are breaks.
+        var tokens: [String] = []
+        var current = ""
+        for character in text.lowercased().replacingOccurrences(of: "ё", with: "е") {
+            if character.isLetter || character.isNumber || character == "&" { current.append(character); continue }
+            if !current.isEmpty { tokens.append(current); current = "" }
+            if ",.;!?:".contains(character) { tokens.append(character == ":" ? "," : String(character)) }
+        }
+        if !current.isEmpty { tokens.append(current) }
+        var dropped = Set<Int>()
+        for (index, token) in tokens.enumerated() where InstrumentRequest.negations.contains(token) {
+            dropped.insert(index)
+            var next = index + 1, covered = 0
+            while next < tokens.count, covered < 4 {
+                let word = tokens[next]
+                if InstrumentRequest.breaks.contains(word), !InstrumentRequest.alternatives.contains(word) { break }
+                dropped.insert(next); covered += 1; next += 1
+            }
+        }
+        let kept = tokens.indices.filter { !dropped.contains($0) }.map { tokens[$0] }
+        return genreWords(kept.joined(separator: " "))
     }
 
     /// A style text's words: lower case, ё as е, split at anything but letters, digits and "&".

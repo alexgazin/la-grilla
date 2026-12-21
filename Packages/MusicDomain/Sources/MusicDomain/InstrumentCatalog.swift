@@ -561,6 +561,10 @@ public enum InstrumentCatalog {
         "brushes": "kit-brushes", "brush-kit": "kit-brushes", "jazz-kit": "kit-brushes", "rock-kit": "kit-rock", "rock-drums": "kit-rock",
         "lofi-kit": "kit-lofi", "lo-fi-kit": "kit-lofi", "cajon": "kit-cajon", "percussion": "kit-hand-percussion",
         "hand-percussion": "kit-hand-percussion", "congas": "kit-hand-percussion", "african-drums": "kit-african", "djembe": "kit-african",
+        // 78 · Frame and goblet drums and the fretless bass have no pack of their own yet: the nearest recorded sound plays.
+        "tombak": "kit-hand-percussion", "zarb": "kit-hand-percussion", "darbuka": "kit-hand-percussion", "doumbek": "kit-hand-percussion",
+        "daf": "kit-hand-percussion", "bendir": "kit-hand-percussion", "riq": "kit-hand-percussion", "frame-drum": "kit-hand-percussion",
+        "bodhran": "kit-hand-percussion", "fretless": "bass-flatwound", "fretless-bass": "bass-flatwound",
     ]
 
     /// The designer's genre table for new songs (offline rules): recorded instruments where the

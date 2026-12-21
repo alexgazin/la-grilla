@@ -160,7 +160,7 @@ public extension TextureSpec {
 
     /// The sub-family the words name ("modern-jazz", "minimalism"), or nil.
     static func family(_ text: String) -> String? {
-        let words = RulesBackingComposer.genreWords(text)
+        let words = RulesBackingComposer.positiveGenreWords(text)
         for index in words.indices {
             let tail = Array(words[index...])
             if let match = families.first(where: { entry in entry.keys.contains { StyleBand.starts(tail, key: $0) } }) { return match.id }

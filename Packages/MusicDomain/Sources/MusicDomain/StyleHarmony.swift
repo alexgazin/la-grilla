@@ -72,7 +72,7 @@ public enum StyleHarmony {
     /// The family a request's words name (English or Russian), else the family of the genre they
     /// point to, else nil.
     public static func family(for text: String) -> Family? {
-        let words = RulesBackingComposer.genreWords(text)
+        let words = RulesBackingComposer.positiveGenreWords(text)
         guard !words.isEmpty else { return nil }
         for (family, keys) in styleWords where keys.contains(where: { includes(words, key: $0) }) { return family }
         return RulesBackingComposer.genre(for: text).map(family(for:))

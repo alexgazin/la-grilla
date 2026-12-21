@@ -8,6 +8,7 @@ struct TransportScrubber: View {
     @Bindable var session: Session
     @State private var dragging = false
     @State private var dragTick = 0.0
+    @State private var showVolume = false
 
     var body: some View {
         if session.recording || session.armed || session.performance.contextActive || session.project.length <= 0 {
@@ -28,9 +29,33 @@ struct TransportScrubber: View {
                 .accessibilityIdentifier("transport.scrubber")
                 Text(verbatim: Self.clock(total, bpm: session.project.bpm)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
                     .frame(minWidth: 38, alignment: .leading)
+                // 78 · The output level in reach of the player: the master fader (−24…+6 dB; −3 is the song's default).
+                Button { showVolume.toggle() } label: {
+                    Image(systemName: session.project.master <= -24 ? "speaker.fill" : session.project.master < -9 ? "speaker.wave.1.fill" : session.project.master < -3 ? "speaker.wave.2.fill" : "speaker.wave.3.fill")
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel(Text("Volume")).accessibilityValue(Text(verbatim: String(format: "%+.1f dB", session.project.master)))
+                .accessibilityIdentifier("transport.volume")
+                .popover(isPresented: $showVolume) { volume.presentationCompactAdaptation(.popover) }
             }
             .padding(.horizontal, 12)
         }
+    }
+
+    private var volume: some View {
+        VStack(alignment: .leading, spacing: StudioMetrics.tight) {
+            HStack {
+                Text("Volume").font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(verbatim: String(format: "%+.1f dB", session.project.master)).font(.subheadline.monospacedDigit()).foregroundStyle(Color.muted)
+            }
+            Slider(value: Binding(get: { min(6, max(-24, session.project.master)) }, set: { value in session.mixerEdit { $0.master = (value * 2).rounded() / 2 } }),
+                   in: -24...6) { editing in if !editing { session.mixerGesture = false } }
+                .tint(Color.mint).accessibilityLabel(Text("Volume")).accessibilityIdentifier("transport.volume.slider")
+            Button("Reset") { session.mixerImmediate { $0.master = -3 } }.font(.caption.weight(.semibold))
+                .frame(minHeight: 44).accessibilityIdentifier("transport.volume.reset")
+        }
+        .padding(16).frame(width: 280)
     }
 
     /// "m:ss" of a tick position at `bpm`.

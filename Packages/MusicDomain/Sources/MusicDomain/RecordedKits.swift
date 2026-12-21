@@ -81,7 +81,7 @@ public enum RecordedKits {
     /// or hand percussion ("percussion", "congas", «перкуссия»). An "808 bass" is a bass.
     public static func soundWish(in text: String) -> Wish? {
         if let id = valid(InstrumentRequest.plan(text)?.drums) { return .kit(id) }
-        let words = RulesBackingComposer.genreWords(text)
+        let words = RulesBackingComposer.positiveGenreWords(text)
         for (index, word) in words.enumerated() {
             let next = index + 1 < words.count ? words[index + 1] : ""
             if let machine = machineNames[word] {
@@ -109,7 +109,7 @@ public enum RecordedKits {
     /// "handpan lo-fi": lo-fi), else an instrument or drum that points to one
     /// (`RulesBackingComposer.genre(for:)`: "handpan with a soft beat" is acoustic).
     public static func genre(in text: String) -> BeatPreset.Genre? {
-        let words = RulesBackingComposer.genreWords(text)
+        let words = RulesBackingComposer.positiveGenreWords(text)
         for index in words.indices {
             for length in 1...3 where index + length <= words.count {
                 if let genre = RulesBackingComposer.styleGenre(words[index..<(index + length)].joined(separator: " ")) { return genre }

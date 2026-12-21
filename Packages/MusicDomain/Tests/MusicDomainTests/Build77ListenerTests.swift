@@ -102,4 +102,46 @@ import Testing
         let start = try #require(first)
         #expect(Double(start) * secondsPerTick <= ClaudeBacking.beatByLatestSeconds + 1, "first beat at \(Double(start) * secondsPerTick) s")
     }
+
+    // MARK: Refused styles and sounds (round 2)
+
+    @Test func aRefusedStyleNeverNamesTheGenre() {
+        let words = "ethnic fusion, fretless bass, tombak, NO harp, NO R&B, NO distorted bass, NO electronic beats"
+        #expect(RulesBackingComposer.genre(for: words) == .world, "\(String(describing: RulesBackingComposer.genre(for: words)))")
+        #expect(RulesBackingComposer.genre(for: "soft ballad, no rock") != .rock)
+        #expect(RulesBackingComposer.genre(for: "без рока, акустика") == .acoustic)
+        // Unrefused words still count.
+        #expect(RulesBackingComposer.genre(for: "r&b slow jam") == .rnb)
+        #expect(RulesBackingComposer.genre(for: "rock, no drums") == .rock)
+    }
+
+    @Test func noDistortedBassKeepsACleanBass() throws {
+        let words = "ethnic fusion, NO distorted bass"
+        #expect(!InstrumentRequest.refusesBass(words) && InstrumentRequest.refusesHarshBass(words))
+        #expect(InstrumentRequest.refusesBass("no bass") && !InstrumentRequest.refusesHarshBass("no bass"))
+        #expect(InstrumentRequest.refusesBass("handpan, без баса"))
+        #expect(!InstrumentRequest.refusesBass("без дребезжащего баса") && InstrumentRequest.refusesHarshBass("без дребезжащего баса"))
+        let demo = Project.demo()
+        for style in ["rock anthem", "pop punk", "funk"] {
+            var brief = BackingBrief(style: style, form: .free)
+            brief.mood = "NO distorted bass, no rattling rock bass"
+            let song = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: demo), brief: brief, project: demo).project
+            let bass = try #require(song.tracks.first { $0.role == .bass }, "\(style) keeps a bass")
+            #expect(bass.studioSound != "bass-vintage" && bass.studioSound != "bass-guitar", "\(style): \(String(describing: bass.studioSound))")
+        }
+    }
+
+    @Test func aDesertWesternPlaysGuitarsNotKeys() throws {
+        #expect(StyleBand.band(for: "Hermanos Gutiérrez, guitars and a quiet pulse")?.id == "desert-western")
+        let demo = Project.demo()
+        let brief = BackingBrief(style: "Hermanos Gutierrez desert guitars", form: .free)
+        let song = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: demo), brief: brief, project: demo).project
+        let chords = song.tracks.first { $0.role == .harmony }?.studioSound ?? ""
+        #expect(["electric-clean", "steel-guitar", "electric-muted"].contains(chords), "chords: \(chords)")
+    }
+
+    @Test func framDrumsAndAFretlessBassMapToTheNearestRecordedSound() {
+        #expect(InstrumentCatalog.repair("tombak", role: .drums)?.entry.id == "kit-hand-percussion")
+        #expect(InstrumentCatalog.repair("fretless bass", role: .bass)?.entry.id == "bass-flatwound")
+    }
 }

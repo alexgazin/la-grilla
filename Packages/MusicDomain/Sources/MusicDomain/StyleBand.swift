@@ -141,6 +141,12 @@ public enum StyleBand {
                   Band("disco", chords: [i("piano-v2"), i("rhodes"), i("electric-muted"), i("strings-ensemble"), i("organ-drawbar")],
                        bass: [i("bass-finger"), i("bass-flatwound"), synthBass], lead: [i("strings-ensemble"), i("brass-section"), i("concert-flute")],
                        kit: "kit-studio", kits: ["kit-hand-percussion"], genre: .funk)))
+        // 78 · Hermanos Gutiérrez and the desert western: reverb-soaked clean electric guitar and lap steel over a sparse
+        // hand-percussion pulse, a round bass. (A guitar request must not end up as keys only.)
+        t.append((["hermanos gutierrez", "hermanos gutiérrez", "гутьеррес*", "гутьеррез*", "desert western", "desert blues", "spaghetti western", "morricone", "моррикон*", "вестерн*", "tex mex", "текс мекс"],
+                  Band("desert-western", chords: [i("electric-clean"), i("steel-guitar"), i("electric-muted")],
+                       bass: [i("bass-flatwound"), i("upright-pizz"), i("bass-finger")], lead: [i("steel-guitar"), i("electric-clean")],
+                       kit: "kit-hand-percussion", kits: ["kit-brushes"], genre: .world)))
         t.append((["city pop", "citypop", "сити поп", "ситипоп"],
                   Band("city-pop", chords: [i("rhodes"), i("electric-clean"), i("piano-v2"), i("electric-muted"), i("vibes")],
                        bass: [i("bass-finger"), i("bass-flatwound"), synthBass], lead: [i("sax-alto"), i("vibes"), softLead],
@@ -290,11 +296,11 @@ public enum StyleBand {
     static let textureAlias: [String: String] = [
         "ska-punk": "punk", "nu-metal": "punk", "metal": "punk", "grunge": "punk", "hard-rock": "rock", "alt-rock": "rock", "surf": "rock",
         "metal-ballad": "rock-ballad", "disco": "funk", "soul": "rnb", "city-pop": "pop", "k-pop": "pop", "dream-pop": "chillout", "trip-hop": "chillout",
-        "balkan": "celtic", "amapiano": "house",
+        "balkan": "celtic", "amapiano": "house", "desert-western": "chillout",
     ]
     static let drumAlias: [String: String] = [
         "ska-punk": "punk", "nu-metal": "punk", "metal": "punk", "grunge": "punk", "metal-ballad": "rock-ballad", "disco": "funk", "soul": "gospel",
-        "city-pop": "indie", "k-pop": "indie", "dream-pop": "indie", "trip-hop": "chillout", "balkan": "folk", "amapiano": "edm",
+        "desert-western": "folk", "city-pop": "indie", "k-pop": "indie", "dream-pop": "indie", "trip-hop": "chillout", "balkan": "folk", "amapiano": "edm",
     ]
 
     // MARK: Reading the words
@@ -307,7 +313,7 @@ public enum StyleBand {
 
     /// The style of the table the words name, or nil.
     static func style(_ text: String) -> Band? {
-        let words = RulesBackingComposer.genreWords(text)
+        let words = RulesBackingComposer.positiveGenreWords(text)
         guard !words.isEmpty else { return nil }
         // The style named first wins ("Trap: warm indie pop" plays trap, "indie rock" indie); at
         // the same word the table's more specific style wins ("rock ballad", "bossa nova").
@@ -513,7 +519,12 @@ public enum StyleBand {
         }()
         fill(.harmony, band?.chords ?? [], allowed: fills && project.instrumentPitches == nil, into: \.chords, at: 0)
         // "only piano and bass": the bass asked for plays the style's bass, else a finger bass.
-        let bassSounds = band?.bass ?? (only && wantsBass ? [i("bass-finger")] : [])
+        var bassSounds = band?.bass ?? (only && wantsBass ? [i("bass-finger")] : [])
+        // 78 · "No distorted / rattling / rock bass": the vintage and rock basses give way to the clean ones.
+        if InstrumentRequest.refusesHarshBass(words) {
+            bassSounds = bassSounds.filter { $0 != i("bass-vintage") && $0 != i("bass-guitar") }
+            for clean in ["upright-pizz", "bass-finger", "bass-flatwound"] where !bassSounds.contains(i(clean)) { bassSounds.append(i(clean)) }
+        }
         fill(.bass, bassSounds, allowed: !refusesBass && (fills || (only && wantsBass)), into: \.bass, at: 1)
         if lead != .elsewhere { fill(.melody, band?.lead ?? [], allowed: leadAllowed, into: \.melody, at: 2) }
         if !refusesDrums {
@@ -601,13 +612,39 @@ extension InstrumentRequest {
         entry.family == .keys && (entry.id.contains("piano") || entry.id.hasPrefix("grand") || entry.id == "honky-tonk")
     }
 
-    /// "no bass", «без баса», "without the bass line": the bass is left out.
+    /// 78 · Words that name a harsh kind of bass sound ("no distorted bass", "no rattling rock bass", «без дребезжащего баса»).
+    static let bassQualifiers: Set<String> = [
+        "distorted", "distortion", "fuzz", "fuzzy", "overdriven", "overdrive", "rattling", "clanky", "buzzy", "rock", "synth", "synthetic",
+        "electronic", "slap", "plastic", "toy", "cheap", "metal", "искаженный", "искаженного", "искаженный", "дребезжащий", "дребезжащего",
+        "рок", "рок-", "синтетический", "синтетического", "электронный", "электронного", "фузз", "дисторшн",
+    ]
+
+    /// 78 · The bass word at `index` follows such a qualifier (up to two words back).
+    static func qualifiedBass(_ words: [String], at index: Int) -> Bool {
+        var back = index - 1
+        while back >= 0, index - back <= 2 {
+            let word = words[back]
+            if bassQualifiers.contains(word) { return true }
+            if isPunctuation(word) || negations.contains(word) || breaks.contains(word) { return false }
+            back -= 1
+        }
+        return false
+    }
+
+    static func isBassWord(_ word: String) -> Bool { word == "bass" || word == "bassline" || (word.hasPrefix("бас") && !word.hasPrefix("басн")) }
+
+    /// 78 · "No distorted bass", "no rattling rock bass": the bass stays, played by a clean one (upright, finger, flatwound),
+    /// not by the rock or fuzz bass.
+    public static func refusesHarshBass(_ text: String) -> Bool {
+        let list = words(text)
+        return list.indices.contains { index in isBassWord(list[index]) && qualifiedBass(list, at: index) && negated(list, at: index) }
+    }
+
+    /// "no bass", «без баса», "without the bass line": the bass is left out. (78: "no distorted bass" refuses that sound, not the bass.)
     public static func refusesBass(_ text: String) -> Bool {
         let list = words(text)
         return list.indices.contains { index in
-            let word = list[index]
-            let bass = word == "bass" || word == "bassline" || (word.hasPrefix("бас") && !word.hasPrefix("басн"))
-            return bass && negated(list, at: index)
+            isBassWord(list[index]) && negated(list, at: index) && !qualifiedBass(list, at: index)
         }
     }
 
@@ -618,7 +655,7 @@ extension InstrumentRequest {
         return list.indices.contains { index in
             let word = list[index]
             let bass = word == "bass" || word == "bassline" || (word.hasPrefix("бас") && !word.hasPrefix("басн"))
-            return bass && !negated(list, at: index)
+            return bass && (!negated(list, at: index) || qualifiedBass(list, at: index))
         }
     }
 
