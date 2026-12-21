@@ -205,6 +205,19 @@ public enum InstrumentRequest {
         return RulesBackingComposer.styleGenre(style) != nil || StyleBand.bringsBeat(style)
     }
 
+    /// 78 · True when the words ask for a beat or a groove by name ("groove", «грув», "beat", «бит», "drums"), not refused and not
+    /// part of an instrument's name ("hang drum"). A request that only names instruments or a style does not count.
+    public static func asksForBeat(_ text: String) -> Bool {
+        let list = words(text)
+        var consumed = Set<Int>()
+        for reading in readings(list) { consumed.formUnion(reading.index..<(reading.index + reading.length)) }
+        return list.indices.contains { index in
+            let word = list[index]
+            guard !consumed.contains(index), isBeatWord(word) else { return false }
+            return !negated(list, at: index) || qualifiedBeat(list, at: index)
+        }
+    }
+
     /// 65: true when the request leaves the drums out by name ("no drums", «без ударных»), not only
     /// names melodic instruments: a backing that keeps the song's form then takes out the beat the
     /// song had, instead of leaving it under a "no drums" request.

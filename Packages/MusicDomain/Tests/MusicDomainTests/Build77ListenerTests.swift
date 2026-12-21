@@ -144,4 +144,26 @@ import Testing
         #expect(InstrumentCatalog.repair("tombak", role: .drums)?.entry.id == "kit-hand-percussion")
         #expect(InstrumentCatalog.repair("fretless bass", role: .bass)?.entry.id == "bass-flatwound")
     }
+
+    @Test func aRequestForAGrooveGetsABeatEvenWhenThePlanWroteNone() throws {
+        #expect(InstrumentRequest.asksForBeat("Чистый грув") && InstrumentRequest.asksForBeat("pure groove, bass") && InstrumentRequest.asksForBeat("a beat for reels"))
+        #expect(!InstrumentRequest.asksForBeat("handpan and flute") && !InstrumentRequest.asksForBeat("no drums") && !InstrumentRequest.asksForBeat("hang drum ambient"))
+        let demo = Project.demo()
+        let brief = BackingBrief(style: "Чистый грув", form: .free)
+        var plan = RulesBackingComposer.plan(brief, project: demo)
+        for index in plan.sections.indices { plan.sections[index].rhythm = "none" }
+        let result = try ClaudeBacking.candidate(plan, brief: brief, project: demo)
+        var hits = 0
+        for track in result.project.tracks where track.role == .drums { for clip in track.clips { hits += result.project.patterns.first { $0.id == clip.patternID }?.drums.count ?? 0 } }
+        #expect(hits > 100, "a beat plays: \(hits) hits")
+        // "No drums" keeps the plan as it is.
+        var quiet = BackingBrief(style: "Чистый грув, без барабанов", form: .free)
+        quiet.mood = ""
+        var none = RulesBackingComposer.plan(quiet, project: demo)
+        for index in none.sections.indices { none.sections[index].rhythm = "none" }
+        let silent = try ClaudeBacking.candidate(none, brief: quiet, project: demo)
+        var silentHits = 0
+        for track in silent.project.tracks where track.role == .drums { for clip in track.clips { silentHits += silent.project.patterns.first { $0.id == clip.patternID }?.drums.count ?? 0 } }
+        #expect(silentHits == 0)
+    }
 }

@@ -4081,3 +4081,4 @@
 "Song position" = "Song position";
 "Chosen styles: %@" = "Chosen styles: %@";
 "%@ was shortened to %d bars so the beat starts within 20 seconds." = "%@ was shortened to %d bars so the beat starts within 20 seconds.";
+"The words ask for a beat, so the parts after the intro got one." = "The words ask for a beat, so the parts after the intro got one.";

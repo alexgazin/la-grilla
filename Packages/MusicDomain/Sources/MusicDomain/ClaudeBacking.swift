@@ -382,6 +382,19 @@ public enum ClaudeBacking {
         case .append, .free:
             var total = brief.form == .append ? result.length / barTicks : 0
             let room = brief.form == .append ? maximumSections - result.sections.count : maxParts
+            // 78 · The words ask for a beat or a groove and the answer gave none to any part ("Pure groove", a plan that wrote
+            // rhythm none everywhere): the rules' beats come in from the second part to the one before the last.
+            if brief.form == .free, InstrumentRequest.asksForBeat(brief.style + " " + brief.mood), !InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood),
+               parts.allSatisfy({ $0.rhythm == "none" || $0.rhythm.isEmpty }), parts.count > 1 {
+                let rules = RulesBackingComposer.plan(brief, project: project).sections
+                if !rules.isEmpty {
+                    for index in parts.indices where index > 0 && (index < parts.count - 1 || parts.count == 2) {
+                        let rhythm = rules[index % rules.count].rhythm
+                        if rhythm != "none", !rhythm.isEmpty { parts[index].rhythm = rhythm }
+                    }
+                    repairs.append(NSLocalizedString("The words ask for a beat, so the parts after the intro got one.", comment: "AI repair"))
+                }
+            }
             // 77 · A long drumless opening ("beat never started"): the beat comes in within `beatByLatestSeconds`.
             if brief.form == .free, !InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood) {
                 parts = capSilentOpening(parts, bpm: result.bpm, repairs: &repairs)

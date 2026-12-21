@@ -4083,3 +4083,4 @@
 "Song position" = "Позиция в песне";
 "Chosen styles: %@" = "Выбраны стили: %@";
 "%@ was shortened to %d bars so the beat starts within 20 seconds." = "«%@» сокращена до %d тактов, чтобы бит начался в первые 20 секунд.";
+"The words ask for a beat, so the parts after the intro got one." = "В запросе есть бит, поэтому части после вступления получили его.";
