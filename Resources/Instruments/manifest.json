@@ -21,12 +21,12 @@
  },
  "totals": {
   "instruments": 66,
-  "kits": 8,
+  "kits": 9,
   "textures": 10,
   "packOnly": 24,
-  "coreBytes": 42082719,
-  "previewBytes": 3447695,
-  "ramBytes": 202408232
+  "coreBytes": 42599635,
+  "previewBytes": 3481495,
+  "ramBytes": 204805562
  },
  "instruments": {
   "accordion": {
@@ -6749,6 +6749,300 @@
     "file": "previews/kit-cajon.m4a",
     "bytes": 34040,
     "sha256": "dc8535208f72d84ec3abf26b04f20fe67f29ebe1de8f11f4e58dda588ac86735"
+   }
+  },
+  "kit-frame-drums": {
+   "file": "core/kit-frame-drums.m4a",
+   "zones": "core/kit-frame-drums.json",
+   "bytes": 486949,
+   "sha256": "a21c4c4ab931affa833bfa3c3ac804e9c071ff537517ec858c660896cbd3f96d",
+   "zonesBytes": 29967,
+   "zonesSha256": "c850658253f9f44b4e7159078021bc90be24ce6abaac4292778db47a9ec7f030",
+   "pcmSha256": "85634a49a7181f0ba2256cf71df9efcd3cbaf4ddeba86bfa20770c452d4b3f67",
+   "ramBytes": 2397330,
+   "rate": 32000,
+   "channels": 1,
+   "codec": "aac-lc 128k mono",
+   "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+   "kind": "kit",
+   "tier": "percussion",
+   "zoneCount": 49,
+   "layers": 2,
+   "variants": 2,
+   "level": {
+    "reference": "piano-v2",
+    "referencePitch": 61,
+    "referenceTop": 104,
+    "referenceLUFS": -33.0,
+    "measuredLUFS": -33.0,
+    "gainDB": -8.96,
+    "makeupDB": 0.0,
+    "offsetDB": 0.0,
+    "levelTop": 127,
+    "levelZones": [
+     0,
+     1
+    ],
+    "window": 1.0
+   },
+   "recipeSha256": "38d69f76c79ce44b553313597662d52f8e25adb30b65fbb2f08fea67cbbbe6b2",
+   "source": {
+    "collection": "vcsl",
+    "url": "https://github.com/sgossner/VCSL",
+    "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+    "licence": "CC0-1.0",
+    "credit": "Versilian Community Sample Library, CC0 1.0",
+    "creditRequired": false
+   },
+   "sourceFiles": [
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Claps/Clap_rr1.wav",
+     "sha256": "4c9f3fe4a34733b9be6ed9ce5e5aad48b19c1029ae9c6dd1b96294a847539e3f"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Claps/Clap_rr2.wav",
+     "sha256": "5ae64e838b76d0658cc541f07c3c7dcfd4b08815a915f32843a8279bf2c33b9a"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Finger Cymbals/Fing_Cymb.wav",
+     "sha256": "6d39abaeff2a09fc8dcd366664ebad47f570c95b0e0440fde1bb6b7dbd33be32"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerDouble_Down_rr1.wav",
+     "sha256": "0df7c271e1dba4de7304f7df81886390dd9ae698bfdd6df570026af4f2223574"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerDouble_Down_rr2.wav",
+     "sha256": "1bf11b6a055ace8b6fbe2c158f7bea449c91e4d72f97b9464b4856184aaf186d"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Down_rr1.wav",
+     "sha256": "cf4cb388ffcff5a042149e0645123b089ae85e8342876421e817dce55ce66a5a"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Down_rr2.wav",
+     "sha256": "fa616e9ea22817bb75dfeb6a914440ea933696d43649d6c472f417617b741bd4"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_Shaker_Slap_rr1.wav",
+     "sha256": "793c21eb3afdcd68535b3b1df45a097625fc02f26fb7bc86f1dc5b1e5b28e8db"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_Shaker_Slap_rr2.wav",
+     "sha256": "a4ef756d0ac80985567f6187be3209a58955f3e10dd95f2fe2d61b49a750a13d"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v1_rr1_Mid.wav",
+     "sha256": "6fd5af9ec2d94c3b66fa871aecbc2e2844eea155a668fd0f15f07d59ae67dd40"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v2_rr1_Mid.wav",
+     "sha256": "885ebf1d70f8e888f576682e4e4112b92b69649162f392c83b3379c91a09cf41"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Roll_v1_rr1_Mid.wav",
+     "sha256": "d212ec670effbb89ff345c2872c774aa6bdc8781fa5a8a6a5c7392446903bd81"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Roll_v2_rr1_Mid.wav",
+     "sha256": "debe57e09b79fb808092b1c6f818b457ca8a9832d25584006bf2ae64ee6d510d"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Roll_v3_rr1_Mid.wav",
+     "sha256": "23dfe482f0b24b7ade9e8a9a19761b6ef3cff0dca59e353b4b5ede84c0b2bf61"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Shake_rr1_Mid.wav",
+     "sha256": "5876b66d1e8009b3ee884ff3bf52fbc420b44f9ddffffe830b4074d3dfc09924"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Shake_rr2_Mid.wav",
+     "sha256": "5ab51f8cd9fba10ae7a7125b96a520c69e049687409532b745fddd5356c6d6f3"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl1_rr1.wav",
+     "sha256": "8cebede6dbb3927a740e14e4a1eb76f6731892acc51dcda56308736372abb3fe"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl1_rr2.wav",
+     "sha256": "c0884077c0e6e588b54514307d0ed220fcf606a08bca8cb89f3b7f5a800eb7b7"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl2_rr1.wav",
+     "sha256": "9775c01e17a2713c239c552b63c3b6e9068f782c70128737390f8508f14cffb0"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl2_rr2.wav",
+     "sha256": "1044ea2a44041d10c319c93a476232d86129b62e325ca544f93a50ebad8fd863"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl1_rr1.wav",
+     "sha256": "34071020cd809365b706e121f5fd6b29e1c3208dd5a995b39c5f540c19693538"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl1_rr2.wav",
+     "sha256": "f7aba2fb1ee750152b91b440348e52b0920210b603a60eca52183538462b2d93"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl2_rr1.wav",
+     "sha256": "86aab33549dc1225ab3d2158675b0abfa76279274e453602bb80c3b88640558b"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl2_rr2.wav",
+     "sha256": "e5311a8560dea027a3fdb1719fa6f257aaf3969fd5b7980c22700bccdfa7461e"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_4_hit_vl1_rr1.wav",
+     "sha256": "782dbf065d6689dfe7820f8eade6c9ccde6bcc15a8baef473206462e600db011"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_4_hit_vl1_rr2.wav",
+     "sha256": "c420c680045ad6ecd3df5d01679ed280cbd0938b63b5c8c3cd740a7b6566bad5"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_4_hit_vl2_rr1.wav",
+     "sha256": "6d6c6cb0898490532dadba6ec4a7f2440f8de6c94192f77af53a86878f0c562c"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_4_hit_vl2_rr2.wav",
+     "sha256": "e0545bd20823bfcbf45a4fcf2a0973bb88a5a6897908f04942267cc6b3fe2826"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_5_hit_vl1_rr1.wav",
+     "sha256": "d06ff1c19c18909147d872e108dc82847f7dce3aa30db60537475d5e0b37ca88"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_5_hit_vl1_rr2.wav",
+     "sha256": "9bb1b75fcbee2fc7cd61e0e462f20e21fee182d1086f90a650b571f21a938ad5"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_5_hit_vl2_rr1.wav",
+     "sha256": "ab61a720980c838d84909626ad4aa5216ef80d76e3a29f38df9fb03ea8e2b142"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_5_hit_vl2_rr2.wav",
+     "sha256": "93687d27113db3bd3aed93dd71d8a7e4e57385d8e420bd40d5eb24cac6a770fa"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav",
+     "sha256": "fb08d2a29537fb6da0852ad8318709b8cbc312633237ca969e6e8f95ab5ca075"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr2_Sum.wav",
+     "sha256": "f9ed09653a870811a2f2843e0fa7fa860293a206629d47414bb7ae7039d3bcef"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr1_Sum.wav",
+     "sha256": "3ebcbac4dbb1ecf73af211f07f3adcbf0100f40150f4043caf574d760a7bb1d7"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr2_Sum.wav",
+     "sha256": "61782ea5fe0d9cb9fe607a70b466a67db1a6a6a6e457eaa787cc376c131a01b3"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav",
+     "sha256": "ebef530c488aa67df18dc2449eaa0311fa4ebec170a1182e35737fc84a70e7b6"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr2_Sum.wav",
+     "sha256": "24155a8b4cbfb69f6d7b1bfef9b331b09c0695a033e8e8e1b518eb18fbdead55"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav",
+     "sha256": "e0fa5a60d459df12fa2e79080fc2db514e58a70a47d3300c5363d6ad113dfd0c"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr2_Sum.wav",
+     "sha256": "908e4e5bb6bc83dc1ae8dac86a869974eb6398578d131e278eb3d025cf736ca2"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav",
+     "sha256": "e13d6fb8f9bd089f134957c8532aafaa789fba8fbfe8bf829d224e0fa3c9d29e"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr2_Sum.wav",
+     "sha256": "5955c77d2f7124be528030a71437c352e551ba232c6ddde6e4e78ad48129198e"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v3_rr1_Sum.wav",
+     "sha256": "9ac5fae877b90f0f354766efe8dc813be87eeb31e6b52fe8750fa0528c2c16c4"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v3_rr2_Sum.wav",
+     "sha256": "91f7adbfc782956ff39092724b97188c4c5561be9e703f015d76e9c57bec6161"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr1_Sum.wav",
+     "sha256": "ee6c1a45edae6466ae806084a8f7502f8e47bc6b8540baafe55716049a70a67f"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr2_Sum.wav",
+     "sha256": "fa0a802cbed2646b569a9f05a3cb7f6dd96a3a439ad90970a4fd5dff1afea695"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr1_Sum.wav",
+     "sha256": "09721cec12ab8d2336cddd60953a2505ea1c8c8324d0b4ed245b9c5ea4561c33"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr2_Sum.wav",
+     "sha256": "fb7dc925c96079cd14c3b88374dad46b4b31648db6799ac8ec685a983b9e7182"
+    }
+   ],
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/kit-frame-drums.m4a",
+    "bytes": 33800,
+    "sha256": "971e67fd82a66200688faf9742161595018b4245555243f79dbd681f4adc0c31"
    }
   },
   "kit-hand-percussion": {

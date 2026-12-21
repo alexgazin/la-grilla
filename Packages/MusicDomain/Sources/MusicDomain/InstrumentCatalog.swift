@@ -561,9 +561,9 @@ public enum InstrumentCatalog {
         "brushes": "kit-brushes", "brush-kit": "kit-brushes", "jazz-kit": "kit-brushes", "rock-kit": "kit-rock", "rock-drums": "kit-rock",
         "lofi-kit": "kit-lofi", "lo-fi-kit": "kit-lofi", "cajon": "kit-cajon", "percussion": "kit-hand-percussion",
         "hand-percussion": "kit-hand-percussion", "congas": "kit-hand-percussion", "african-drums": "kit-african", "djembe": "kit-african",
-        // 78 · Frame and goblet drums and the fretless bass have no pack of their own yet: the nearest recorded sound plays.
-        "tombak": "kit-hand-percussion", "zarb": "kit-hand-percussion", "darbuka": "kit-hand-percussion", "doumbek": "kit-hand-percussion",
-        "daf": "kit-hand-percussion", "bendir": "kit-hand-percussion", "riq": "kit-hand-percussion", "frame-drum": "kit-hand-percussion",
+        // 79 · Frame and goblet drums play the Middle Eastern percussion kit; the bodhran and the fretless bass use the nearest recorded sound.
+        "tombak": "kit-frame-drums", "zarb": "kit-frame-drums", "darbuka": "kit-frame-drums", "doumbek": "kit-frame-drums",
+        "daf": "kit-frame-drums", "bendir": "kit-frame-drums", "riq": "kit-frame-drums", "frame-drum": "kit-frame-drums",
         "bodhran": "kit-hand-percussion", "fretless": "bass-flatwound", "fretless-bass": "bass-flatwound",
     ]
 

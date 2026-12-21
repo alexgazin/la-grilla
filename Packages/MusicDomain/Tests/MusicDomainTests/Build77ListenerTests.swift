@@ -141,7 +141,7 @@ import Testing
     }
 
     @Test func framDrumsAndAFretlessBassMapToTheNearestRecordedSound() {
-        #expect(InstrumentCatalog.repair("tombak", role: .drums)?.entry.id == "kit-hand-percussion")
+        #expect(InstrumentCatalog.repair("tombak", role: .drums)?.entry.id == "kit-frame-drums")
         #expect(InstrumentCatalog.repair("fretless bass", role: .bass)?.entry.id == "bass-flatwound")
     }
 

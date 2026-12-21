@@ -448,6 +448,15 @@ extension InstrumentCatalog {
             full: PackRef(packID: "percussion-full", file: "kit-cajon.lgs3", layers: 4, roundRobin: 6, releaseSamples: false, installBytes: 18296984, zoneCount: 122, stereo: true),
             source: SourceCredit(collection: "karoryfer-gogodze-1+vcsl", url: "https://shop.karoryfer.com/pages/free-gogodze-phu-vol-i", version: "7452f62060cd3a468c78bc361d96a4dfb30879c9", license: "CC0-1.0", credit: nil)),
         .generated(
+            id: "kit-frame-drums", kind: "kit", family: "percussion", tier: "percussion", roles: ["drums"], gmProgram: 0,
+            range: 0...15, comfortable: nil, articulations: ["roundRobin"], bendPolicy: "none", releaseSeconds: 0.2, chokeGroups: nil,
+            fallback: "world", titleKey: "instrument.kit-frame-drums", title: "Middle Eastern percussion",
+            tags: ["darbuka", "doumbek", "tombak", "frame drum", "daf", "riq", "middle eastern", "arabic", "persian", "ethnic", "percussion", "hand drums", "дарбука", "думбек", "томбак", "рамочный барабан", "даф", "рик", "ближний восток", "арабский", "персидский", "этника", "перкуссия"],
+            genres: ["world", "acoustic"], claudeVisible: true, padLabelKeys: [0: "pad.kit-frame-drums.0", 1: "pad.kit-frame-drums.1", 2: "pad.kit-frame-drums.2", 3: "pad.kit-frame-drums.3", 4: "pad.kit-frame-drums.4", 5: "pad.kit-frame-drums.5", 6: "pad.kit-frame-drums.6", 7: "pad.kit-frame-drums.7", 8: "pad.kit-frame-drums.8", 9: "pad.kit-frame-drums.9", 10: "pad.kit-frame-drums.10", 11: "pad.kit-frame-drums.11", 12: "pad.kit-frame-drums.12", 13: "pad.kit-frame-drums.13", 14: "pad.kit-frame-drums.14", 15: "pad.kit-frame-drums.15"],
+            core: CoreAsset(folder: "Instruments", file: "core/kit-frame-drums.m4a", manifest: "core/kit-frame-drums.json", format: "LGS3", sha256: "a21c4c4ab931affa833bfa3c3ac804e9c071ff537517ec858c660896cbd3f96d", bytes: 486949, ramBytes: 2397330, layers: 2, roundRobin: 2, rate: 32000),
+            full: PackRef(packID: "frame-drums-full", file: "kit-frame-drums.lgs3", layers: 3, roundRobin: 6, releaseSamples: false, installBytes: 15434532, zoneCount: 52, stereo: true),
+            source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
+        .generated(
             id: "kit-hand-percussion", kind: "kit", family: "percussion", tier: "percussion", roles: ["drums"], gmProgram: 0,
             range: 0...15, comfortable: nil, articulations: ["roundRobin"], bendPolicy: "none", releaseSeconds: 0.2, chokeGroups: nil,
             fallback: "world", titleKey: "instrument.kit-hand-percussion", title: "Hand percussion",

@@ -26,6 +26,7 @@
     {"code": "P22", "id": "black-and-blue-basses-full", "title": {"en": "Five-string basses (lossless)", "ru": "Пятиструнные басы (без потерь)"}, "instruments": ["bass-fivestring", "bass-pick"], "codec": "flac", "minAppBuild": 65},
     {"code": "P23", "id": "clean-amp-guitar-full", "title": {"en": "Clean amp guitar (lossless)", "ru": "Чистая гитара (без потерь)"}, "instruments": ["electric-clean-amp"], "codec": "flac", "minAppBuild": 65},
     {"code": "P24", "id": "steel-pan-full", "title": {"en": "Steel pan (lossless)", "ru": "Стил-пэн (без потерь)"}, "instruments": ["steel-pan"], "codec": "flac", "minAppBuild": 65},
-    {"code": "P25", "id": "power-guitar-full", "title": {"en": "Power-chord guitar (distorted)", "ru": "Гитара с квинтами (дисторшн)"}, "instruments": ["electric-power-open", "electric-power-palm"], "minAppBuild": 74}
+    {"code": "P25", "id": "power-guitar-full", "title": {"en": "Power-chord guitar (distorted)", "ru": "Гитара с квинтами (дисторшн)"}, "instruments": ["electric-power-open", "electric-power-palm"], "minAppBuild": 74},
+    {"code": "P26", "id": "frame-drums-full", "title": {"en": "Middle Eastern percussion", "ru": "Ближневосточная перкуссия"}, "instruments": ["kit-frame-drums"], "minAppBuild": 79}
   ]
 }

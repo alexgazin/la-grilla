@@ -1725,11 +1725,45 @@
    "credits": [
     "Carbonthief, Seven String Guitar (an Ibanez 7-string: sustained and palm-muted power chords), CC0 1.0 / public domain; an amplifier and a cabinet were added to the clean samples"
    ]
+  },
+  {
+   "id": "frame-drums-full",
+   "code": "P26",
+   "version": 1,
+   "title": {
+    "en": "Middle Eastern percussion",
+    "ru": "Ближневосточная перкуссия"
+   },
+   "file": "frame-drums-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/frame-drums-full-v1.tar",
+   "bytes": 2529280,
+   "sha256": "a2360cdd850247c6a52547265d9ba21c5f6f93a0a1a3235c8a1309f71b851a2b",
+   "manifestSha256": "f9c11fbeb9666d1cd4dfa2e8358b8ca59a3c8c6cc4f654d89830d801c0f3084c",
+   "installBytes": 15434532,
+   "minAppBuild": 79,
+   "instruments": [
+    {
+     "id": "kit-frame-drums",
+     "layers": 3,
+     "roundRobin": 6,
+     "zones": 52,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 15434532
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Versilian Community Sample Library, CC0 1.0"
+   ]
   }
  ],
  "totals": {
-  "packs": 25,
-  "bytes": 1297612800,
-  "installBytes": 7590499474
+  "packs": 26,
+  "bytes": 1300142080,
+  "installBytes": 7605934006
  }
 }
