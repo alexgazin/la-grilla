@@ -286,6 +286,9 @@ final class TapeRenderState: @unchecked Sendable {
     private(set) var recordingURL: URL?
     private(set) var recordedFrames = 0
     private(set) var hasBacking = false
+    /// 79 · The session's interruption and the engine's configuration change (a call, Siri, a route change) stop an AVAudioEngine
+    /// without telling its owner; these observers start it again so a tape does not stay silent after one.
+    private var restartObservers: [NSObjectProtocol] = []
 
     init() {
         state = TapeRenderState(rate: Self.rate)
@@ -332,6 +335,7 @@ final class TapeRenderState: @unchecked Sendable {
         state.ring.reset()
         state.listening.store(opened, ordering: .relaxed)
         self.engine = engine
+        observeRestarts()
         microphone = opened
         running = true
         let seconds = session.outputLatency + (opened ? session.inputLatency : 0) + session.ioBufferDuration * 2
@@ -462,7 +466,35 @@ final class TapeRenderState: @unchecked Sendable {
 
     // MARK: Lifecycle
 
+    private func observeRestarts() {
+        removeRestartObservers()
+        let center = NotificationCenter.default
+        restartObservers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+            let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            MainActor.assumeIsolated {
+                if type == AVAudioSession.InterruptionType.ended.rawValue { self?.restartIfStopped() }
+            }
+        })
+        restartObservers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartIfStopped() }
+        })
+    }
+
+    private func removeRestartObservers() {
+        for token in restartObservers { NotificationCenter.default.removeObserver(token) }
+        restartObservers = []
+    }
+
+    /// The graph was stopped by the system while the tape screen is open: wake the session and start it again.
+    private func restartIfStopped() {
+        guard running, let engine, !engine.isRunning else { return }
+        try? AVAudioSession.sharedInstance().setActive(true)
+        engine.prepare()
+        try? engine.start()
+    }
+
     private func stopGraph() {
+        removeRestartObservers()
         state.listening.store(false, ordering: .relaxed)
         state.backingOn.store(false, ordering: .relaxed)
         state.calibrating.store(false, ordering: .relaxed)
