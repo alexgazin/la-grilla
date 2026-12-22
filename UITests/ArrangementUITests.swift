@@ -283,7 +283,7 @@ final class ArrangementUITests: XCTestCase {
         let barsReduced=2+(secondAnchorX-reducedThird.minX)/reducedWidth
         XCTAssertEqual(barsReduced,secondBarsBefore,accuracy:0.04)
         // 65: the narrowest bars are 68 pt, or narrower until the whole timeline fits the view (a long song as a map).
-        let timelineBars=CGFloat(app.staticTexts.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.bar.'")).count)
+        let timelineBars=CGFloat(app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.bar.'")).count)
         XCTAssertGreaterThan(timelineBars,0)
         let floor=min(68,(reduced.viewport.width/timelineBars*4).rounded(.down)/4)
         XCTAssertGreaterThanOrEqual(reducedWidth,floor-0.000001);XCTAssertLessThanOrEqual(reducedWidth,640+0.000001)
