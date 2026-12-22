@@ -171,9 +171,14 @@ struct ClaudeComposerView: View {
                     }
                 }
                 TextField("Or in your words: handpan ambient, slow reggae…", text: $style).accessibilityIdentifier("ai.style")
-                TextField("Mood and wishes (any language)", text: $mood, axis: .vertical).lineLimit(2...4)
-                    .onChange(of: mood) { _, text in if text.count > 300 { mood = String(text.prefix(300)) } }
+                TextField("Mood and wishes (any language)", text: $mood, axis: .vertical).lineLimit(2...10)
+                    .onChange(of: mood) { _, text in if text.count > BackingBrief.wishLimit { mood = String(text.prefix(BackingBrief.wishLimit)) } }
                     .accessibilityIdentifier("ai.mood")
+                // 80 · A detailed description of a track needs room; the count says how much is left.
+                if mood.count > 200 {
+                    Text(verbatim: "\(mood.count) / \(BackingBrief.wishLimit)").font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
+                        .frame(maxWidth: .infinity, alignment: .trailing).accessibilityIdentifier("ai.mood.count")
+                }
                 Toggle("Chords, beat and quiet background only", isOn: $accompanimentOnly).tint(.mint).accessibilityIdentifier("ai.accompaniment-only")
             } header: {
                 Text("Style")
@@ -293,6 +298,9 @@ struct ClaudeComposerView: View {
                     Label(AIStrings.t(playingB ? "Stop" : result.project.length == session.project.length ? "B · After" : "Listen"), systemImage: playingB ? "stop.fill" : "play.fill")
                 }
                 .accessibilityIdentifier("ai.listen")
+                // 80 · Drag to any second, or jump to a part, without sitting through the intro again.
+                let heard = session.harmonyPreview && playingOriginal ? session.project : result.project
+                PreviewScrubber(session: session, song: heard) { listen(result.project) }
                 Button { apply(result.project, upgrades: result.upgrades, base: base) } label: { Label("Apply to the song", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44) }
                     .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.apply")
                 Button { variation += 1; session.endHarmonyPreview(); compose() } label: { Label("Try again", systemImage: "arrow.clockwise") }.accessibilityIdentifier("ai.again")
@@ -337,7 +345,7 @@ struct ClaudeComposerView: View {
     private func startFromWords() {
         let words = initialText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !words.isEmpty {
-            mood = String(words.prefix(300))
+            mood = String(words.prefix(BackingBrief.wishLimit))
             session.composerIdea = ""
         }
         if !hasOwnMusic, !words.isEmpty || !keepKeyAndTempo { form = .free }

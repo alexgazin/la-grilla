@@ -32,6 +32,10 @@ public struct BackingBrief: Equatable, Sendable {
     /// 74: chords, a beat and a quiet background only: no lead, melody, solo or riff on top, whatever Claude's plan writes.
     /// Set by the musician (a switch) or read from the words ("no melody", "chords only", «только аккорды»).
     public var accompanimentOnly = false
+    /// 80 · How much of the musician's words Claude is sent: a detailed description of a track (instruments, tempo, parts,
+    /// what to leave out) does not fit in 300 characters.
+    public static let styleLimit = 200
+    public static let wishLimit = 1500
     /// 65: the last songs for a similar request (`StyleMemoryProfile.recent(similarTo:)`); a new
     /// form differs from them (`StyleForms`).
     public var recent: [GenerationFingerprint] = []
@@ -214,8 +218,8 @@ public enum ClaudeBacking {
         if brief.accompanimentOnly || InstrumentRequest.asksAccompanimentOnly(brief.style + " " + brief.mood) {
             lines.append("Accompaniment only: no melody, no solo, no lead, no riff. hook none, lines [], instruments.melody \"\", bass plain roots. Write the chords, a beat and a quiet background (a pad or soft texture) only.")
         }
-        lines.append("Style: " + (brief.style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "your choice" : String(brief.style.prefix(120))))
-        if !brief.mood.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines.append("Wishes: " + String(brief.mood.prefix(300))) }
+        lines.append("Style: " + (brief.style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "your choice" : String(brief.style.prefix(BackingBrief.styleLimit))))
+        if !brief.mood.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines.append("Wishes: " + String(brief.mood.prefix(BackingBrief.wishLimit))) }
         if InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood) { lines.append("No drums: rhythm none in every part.") }
         if brief.keepKeyAndTempo {
             lines.append("Keep the key \(key) and the tempo \(Int(project.bpm.rounded())) BPM.")
