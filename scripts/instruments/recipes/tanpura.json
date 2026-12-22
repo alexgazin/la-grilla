@@ -1,0 +1,72 @@
+{
+ "id": "tanpura",
+ "kind": "melodic",
+ "family": "world",
+ "tier": "standard",
+ "names": {
+  "en": "Tanpura drone",
+  "ru": "Танпура (бурдон)"
+ },
+ "tags": {
+  "en": [
+   "tanpura",
+   "tambura",
+   "drone",
+   "indian",
+   "raga",
+   "meditation"
+  ],
+  "ru": [
+   "танпура",
+   "тамбура",
+   "бурдон",
+   "индийский",
+   "рага",
+   "медитация"
+  ]
+ },
+ "genres": [
+  "world",
+  "acoustic"
+ ],
+ "gmProgram": 107,
+ "range": [
+  46,
+  61
+ ],
+ "comfortable": [
+  48,
+  59
+ ],
+ "roles": [
+  "harmony",
+  "melody"
+ ],
+ "articulations": [],
+ "bendPolicy": "vibratoOnly",
+ "ringsOut": false,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 1.2
+ },
+ "fallback": "nylon-guitar",
+ "pack": "P28",
+ "autoTune": false,
+ "fadeMs": 400,
+ "parse": {
+  "type": "folder",
+  "collection": "tanpura",
+  "include": "\\.flac$",
+  "pattern": "tanpura_(?P<midi>\\d+)"
+ },
+ "core": {
+  "step": 1,
+  "layers": 1,
+  "rr": 1,
+  "seconds": [
+   7.5,
+   7.5
+  ]
+ },
+ "notes": "80: a tanpura recorded in each of the twelve keys (CC BY 4.0); a key plays the drone of its own tonic. 22 s in the pack, 7.5 s in the app."
+}

@@ -1,0 +1,248 @@
+{
+ "id": "kit-tabla",
+ "kind": "kit",
+ "family": "percussion",
+ "tier": "percussion",
+ "names": {
+  "en": "Tabla",
+  "ru": "Табла"
+ },
+ "tags": {
+  "en": [
+   "tabla",
+   "bayan",
+   "dayan",
+   "indian",
+   "hindustani",
+   "bols",
+   "raga",
+   "percussion",
+   "hand drums"
+  ],
+  "ru": [
+   "табла",
+   "баян",
+   "даян",
+   "индийский",
+   "рага",
+   "перкуссия"
+  ]
+ },
+ "genres": [
+  "world",
+  "acoustic"
+ ],
+ "range": [
+  0,
+  15
+ ],
+ "roles": [
+  "drums"
+ ],
+ "articulations": [
+  "roundRobin"
+ ],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "world",
+ "pack": "P28",
+ "core": {
+  "layers": 1,
+  "rr": 3,
+  "seconds": {
+   "default": 0.5
+  }
+ },
+ "level": {
+  "pads": [
+   0,
+   1
+  ]
+ },
+ "gmProgram": 0,
+ "autoTune": false,
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^ge_rr(?P<rr>\\d)",
+   "pad": 0
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^na_rr(?P<rr>\\d)",
+   "pad": 1
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^ti_rr(?P<rr>\\d)",
+   "pad": 2
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^tun_rr(?P<rr>\\d)",
+   "pad": 3
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^dha_rr(?P<rr>\\d)",
+   "pad": 4
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^ka_rr(?P<rr>\\d)",
+   "pad": 5
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^geglide_rr(?P<rr>\\d)",
+   "pad": 6
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^dhin_rr(?P<rr>\\d)",
+   "pad": 7
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^tu_rr(?P<rr>\\d)",
+   "pad": 8
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^dha_rr(?P<rr>\\d)",
+   "pad": 9
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^te_rr(?P<rr>\\d)",
+   "pad": 10
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^tet_rr(?P<rr>\\d)",
+   "pad": 11
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^tu_rr(?P<rr>\\d)",
+   "pad": 12
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^nasoft_rr(?P<rr>\\d)",
+   "pad": 13
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^tr_rr(?P<rr>\\d)",
+   "pad": 14
+  },
+  {
+   "type": "folder",
+   "collection": "tabla",
+   "include": "\\.flac$",
+   "pattern": "^tin_rr(?P<rr>\\d)",
+   "pad": 15
+  }
+ ],
+ "padLabels": {
+  "0": {
+   "en": "Ge (bayan, open)",
+   "ru": "Ге (баян)"
+  },
+  "1": {
+   "en": "Na",
+   "ru": "На"
+  },
+  "2": {
+   "en": "Ti",
+   "ru": "Ти"
+  },
+  "3": {
+   "en": "Tun (open)",
+   "ru": "Тун (открытый)"
+  },
+  "4": {
+   "en": "Dha",
+   "ru": "Дха"
+  },
+  "5": {
+   "en": "Ka (bayan, closed)",
+   "ru": "Ка (баян, глухой)"
+  },
+  "6": {
+   "en": "Ge with a glide",
+   "ru": "Ге с глиссандо"
+  },
+  "7": {
+   "en": "Dhin",
+   "ru": "Дхин"
+  },
+  "8": {
+   "en": "Tu",
+   "ru": "Ту"
+  },
+  "9": {
+   "en": "Dha (accent)",
+   "ru": "Дха (акцент)"
+  },
+  "10": {
+   "en": "Te",
+   "ru": "Те"
+  },
+  "11": {
+   "en": "Tet",
+   "ru": "Тет"
+  },
+  "12": {
+   "en": "Tu (light)",
+   "ru": "Ту (лёгкий)"
+  },
+  "13": {
+   "en": "Na (soft)",
+   "ru": "На (мягкий)"
+  },
+  "14": {
+   "en": "Tr (roll stroke)",
+   "ru": "Тр (дробь)"
+  },
+  "15": {
+   "en": "Tin",
+   "ru": "Тин"
+  }
+ }
+}

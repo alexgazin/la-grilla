@@ -9,7 +9,7 @@ import Foundation
 /// that fixes an instrument starts on its own on Wi-Fi with room for it. The shipped catalog.
 struct Build65PackUpdateTests {
     static let guitars = SoundPack(id: "electric-guitars-full", version: 2,
-                                   instruments: ["electric-clean", "electric-muted", "electric-overdrive", "archtop-guitar", "hollowbody-guitar", "electric-di"],
+                                   instruments: ["electric-clean", "electric-muted", "archtop-guitar", "hollowbody-guitar", "electric-di"],
                                    downloadBytes: 159_160_320, installBytes: 917_156_158, manifestSha256: "", minAppBuild: 59)
     static let world = SoundPack(id: "world-full", version: 2, instruments: ["concert-harp", "kalimba", "hang"],
                                  downloadBytes: 53_647_360, installBytes: 311_826_400, manifestSha256: "", minAppBuild: 59)
@@ -40,17 +40,17 @@ struct Build65PackUpdateTests {
     // MARK: What plays
 
     @Test func anOlderInstallPlaysTheFixedCoreOfTheInstrumentsItPlaysWrong() {
-        for id in ["electric-overdrive", "archtop-guitar", "hang", "electric-clean", "kalimba"] {
+        for id in ["archtop-guitar", "hang", "electric-clean", "kalimba"] {
             #expect(InstrumentCatalog.entry(id)?.core != nil && InstrumentCatalog.entry(id)?.full != nil, "\(id) has both versions")
         }
         let old = Self.availability([Self.guitars.id: .updateAvailable(installed: 1, latest: 2), Self.world.id: .installed(version: 1)])
-        #expect(InstrumentResolver.resolve("electric-overdrive", availability: old)?.tier == .core, "The bayan of v1 is gone at once")
+        #expect(InstrumentResolver.resolve("archtop-guitar", availability: old)?.tier == .core, "The bayan of v1 is gone at once")
         #expect(InstrumentResolver.resolve("archtop-guitar", availability: old)?.tier == .core)
         #expect(InstrumentResolver.resolve("hang", availability: old)?.tier == .core)
         #expect(InstrumentResolver.resolve("electric-clean", availability: old)?.tier == .full, "The pack's other instruments keep their full version")
         #expect(InstrumentResolver.resolve("kalimba", availability: old)?.tier == .full)
         let new = Self.availability([Self.guitars.id: .installed(version: 2), Self.world.id: .installed(version: 2)])
-        for id in ["electric-overdrive", "archtop-guitar", "hang", "electric-clean"] {
+        for id in ["archtop-guitar", "hang", "electric-clean"] {
             #expect(InstrumentResolver.resolve(id, availability: new) == InstrumentResolution(id: id, tier: .full, packID: InstrumentCatalog.entry(id)?.full?.packID, packVersion: 2))
         }
         #expect(InstrumentResolver.fixes(Self.guitars, installed: 1, latest: 2) && InstrumentResolver.fixes(Self.world, installed: 1, latest: 2))
@@ -58,10 +58,10 @@ struct Build65PackUpdateTests {
     }
 
     @Test func theSongSaysTheFullVersionNeedsTheUpdate() throws {
-        let project = try Self.song(["electric-overdrive", "electric-clean"])
+        let project = try Self.song(["archtop-guitar", "electric-clean"])
         let overdrive = project.tracks[0].id, clean = project.tracks[project.tracks.count - 1].id
         let waiting = InstrumentResolver.notice(project, availability: Self.availability([Self.guitars.id: .updateAvailable(installed: 1, latest: 2)]))
-        #expect(waiting.lightTracks == [overdrive] && waiting.lightInstruments == ["electric-overdrive"])
+        #expect(waiting.lightTracks == [overdrive] && waiting.lightInstruments == ["archtop-guitar"])
         #expect(waiting.tiers[clean] == .full)
         #expect(waiting.packsToDownload == [Self.guitars.id] && waiting.downloadBytes == Self.guitars.downloadBytes && waiting.canDownload)
         #expect(ExportTier.choices(waiting) == [.downloadFull, .exportNow])
@@ -80,7 +80,7 @@ struct Build65PackUpdateTests {
     }
 
     @Test func theBadgeSaysLightWithTheFullVersionToGet() throws {
-        let entry = try #require(InstrumentCatalog.entry("electric-overdrive"))
+        let entry = try #require(InstrumentCatalog.entry("archtop-guitar"))
         let old = Self.availability([Self.guitars.id: .updateAvailable(installed: 1, latest: 2)])
         #expect(TierBadgeState.make(entry, availability: old) == .lightFullAvailable(downloadBytes: Self.guitars.downloadBytes))
         let clean = try #require(InstrumentCatalog.entry("electric-clean"))
@@ -102,7 +102,7 @@ struct Build65PackUpdateTests {
         let done = machine.send(.installed(done: 6, total: 6), to: Self.guitars, context: Self.wifi)
         #expect(done.contains(.notifyReady(Self.guitars.id)) && machine.state(of: Self.guitars.id) == .installed(version: 2))
         let availability = machine.instrumentAvailability(for: [Self.guitars], streaming: true)
-        #expect(InstrumentResolver.resolve("electric-overdrive", availability: availability)?.tier == .full)
+        #expect(InstrumentResolver.resolve("archtop-guitar", availability: availability)?.tier == .full)
         // Again: nothing to do.
         #expect(machine.send(.autoUpdate, to: Self.guitars, context: Self.wifi).isEmpty)
     }

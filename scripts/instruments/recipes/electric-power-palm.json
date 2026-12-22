@@ -35,7 +35,7 @@
  "gmProgram": 30,
  "range": [
   23,
-  52
+  45
  ],
  "comfortable": [
   28,
@@ -56,40 +56,24 @@
  "pack": "P25",
  "parse": {
   "type": "folder",
-  "collection": "carbonthief-7string",
-  "root": "SampleData",
-  "include": "Power Palm\\)\\.flac$",
-  "pattern": "Sample(?P<token>\\d\\d) \\(",
-  "notes": {
-   "00": 23,
-   "01": 24,
-   "02": 25,
-   "03": 26,
-   "04": 27,
-   "05": 28,
-   "06": 29,
-   "07": 30,
-   "08": 31,
-   "09": 32,
-   "10": 33,
-   "11": 34,
-   "12": 35,
-   "13": 36,
-   "14": 37,
-   "15": 38,
-   "16": 39,
-   "17": 40,
-   "18": 41,
-   "19": 42,
-   "20": 43
-  },
-  "filter": "agate=threshold=0.012:ratio=10:attack=1:release=120,highpass=f=70,volume=28dB,asoftclip=type=tanh:threshold=0.6,highpass=f=45,equalizer=f=95:t=q:w=1:g=2,equalizer=f=700:t=q:w=0.9:g=-4,equalizer=f=2400:t=q:w=1.1:g=4,lowpass=f=5200,lowpass=f=6000,volume=-12dB,alimiter=limit=0.89"
+  "collection": "carbonthief-amped",
+  "include": "\\.flac$",
+  "pattern": "palm_highgain_(?P<midi>\\d+)"
+ },
+ "notes": "80: Carbonthief's clean seven-string power chords (CC0), one recording per semitone from B0 to G2, through derive.py's high-gain valve amplifier (amp.py, voice highgain) and a Mesa 4x12 / Celestion V30 cabinet measured from EG-IPT (CC BY 4.0). One note plays the whole power chord.",
+ "claudeVisible": false,
+ "autoTune": false,
+ "core": {
+  "step": 1,
+  "layers": 1,
+  "rr": 1,
+  "seconds": [
+   0.9,
+   0.9
+  ]
  },
  "full": {
-  "maxSeconds": 2.5,
+  "maxSeconds": 6.0,
   "autoTune": false
- },
- "packOnly": true,
- "notes": "Carbonthief Seven String Guitar (CC0): the same 7-string played as palm-muted power chords, one recording per semitone from B0 to G2; one note plays the whole power chord. Same gate, amplifier and cabinet as the open chords.",
- "claudeVisible": false
+ }
 }

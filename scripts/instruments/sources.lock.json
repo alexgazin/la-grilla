@@ -14,6 +14,19 @@
       "listingSha256": "e67894cf1ec2adcc6a78e0b8381de18a9c1df1b28eaf8ebd7e9103fe01266a88",
       "archiveSha256": "7c74a05dd43b21233a7e55d18a5c7c1d51001c84fb8d42e43aa011e9c9ff6694"
     },
+    "ag-pt-percussive": {
+      "url": "https://zenodo.org/records/10159492",
+      "commit": "zenodo-10159492",
+      "licence": "CC-BY-4.0",
+      "licenceEvidence": {
+        "file": "LICENSE-source.txt",
+        "marker": "cc-by-4.0",
+        "sha256": "ef4a47c83133e62cc4a1d262ab5ee6ede09a74c753f528cf2cf1cacc0f5717a4"
+      },
+      "fileCount": 50,
+      "bytes": 114821732,
+      "listingSha256": "d58fbc38528606effcf7998ac2993cde7d5f0fcd8dd3776496331bd614340e74"
+    },
     "carbonthief-7string": {
       "url": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/Guitar%20by%20Carbonthief.xrni",
       "commit": "2014-08-30",
@@ -27,6 +40,45 @@
       "bytes": 43853534,
       "listingSha256": "91a5283782e90021ce58fc0a9f8b785839a4352561ca98e570818c6ad475e0cd",
       "archiveSha256": "e43523eaf874b1aabafb6f40d7d2b21aa7634df356e314a9ceeeb2e6d3570b8e"
+    },
+    "carbonthief-amped": {
+      "url": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html",
+      "commit": "v1-power-chords",
+      "licence": "CC-BY-4.0",
+      "licenceEvidence": {
+        "file": "LICENSE-source.txt",
+        "marker": "CC0",
+        "sha256": "ddbbb90be1be08f41ec5972681cb735d4679c1d7d7df29bdd55754cd10232194"
+      },
+      "fileCount": 85,
+      "bytes": 8242627,
+      "listingSha256": "f1be81ea9b30d2221666d9061e94113e457eb4ba49e1e423161a55fd1c1f84f9"
+    },
+    "eg-ipt-direct": {
+      "url": "https://zenodo.org/records/15205644",
+      "commit": "zenodo-15205644",
+      "licence": "CC-BY-4.0",
+      "licenceEvidence": {
+        "file": "LICENSE-source.txt",
+        "marker": "cc-by-4.0",
+        "sha256": "8ff2885106519dd44a1a114bb5696c77a89fdf2b0b89ea2cde0fa5d78166f250"
+      },
+      "fileCount": 139,
+      "bytes": 344149399,
+      "listingSha256": "9c10ec6c4ac87cba7adf3aa0d6ee30ba0a26424f34219ff55489ba17ea75cef2"
+    },
+    "eg-ipt-lead": {
+      "url": "https://zenodo.org/records/15205644",
+      "commit": "v1-eg-ipt-lead",
+      "licence": "CC-BY-4.0",
+      "licenceEvidence": {
+        "file": "LICENSE-source.txt",
+        "marker": "cc-by-4.0",
+        "sha256": "c62daf49337b0e8b45c346c7f091b920558307a720e0e576fbaae4239d092c3f"
+      },
+      "fileCount": 84,
+      "bytes": 10238294,
+      "listingSha256": "c02c42dff37b075dcdd72cd77d9130a9695b5d126b6e25a416d73cbbc43c4b00"
     },
     "freepats-accordion": {
       "url": "https://github.com/freepats/button-accordion-HN",
@@ -158,6 +210,19 @@
       "fileCount": 66,
       "bytes": 26113135,
       "listingSha256": "feb171155beb17acb50497e12736ff6717d6950fa83ecdd434352afd4796f04a"
+    },
+    "guitar-body": {
+      "url": "https://zenodo.org/records/10159492",
+      "commit": "v1-guitar-body",
+      "licence": "CC-BY-4.0",
+      "licenceEvidence": {
+        "file": "LICENSE-source.txt",
+        "marker": "cc-by-4.0",
+        "sha256": "f9bfd2db3c4976b6f971fc42c553484c0d5d1d1e89464f4afca56c4e166c07ac"
+      },
+      "fileCount": 73,
+      "bytes": 1223477,
+      "listingSha256": "548a7e49be502c27a4010526626d674b6eb27bc6f46221d1b6587207ea3af401"
     },
     "jrhodes3d": {
       "url": "https://github.com/sfzinstruments/jlearman.jRhodes3d",
@@ -418,6 +483,58 @@
       "fileCount": 1092,
       "bytes": 91401682,
       "listingSha256": "ccba55b4ff9a055bf38a466f91fe8b38c9d285aa13494bf9cff46d2a8c0369d3"
+    },
+    "tabla": {
+      "url": "https://zenodo.org/records/4327350",
+      "commit": "v1-tabla",
+      "licence": "CC-BY-4.0",
+      "licenceEvidence": {
+        "file": "LICENSE-source.txt",
+        "marker": "cc-by-4.0",
+        "sha256": "95030618328235b827fb9ab2ab004520e2f5793853e7d04255a62ff79e521a9d"
+      },
+      "fileCount": 85,
+      "bytes": 1962202,
+      "listingSha256": "d12f9793becaf9ecf42c77182c78a679869d11a611bc7276a9eb3562fd19cec4"
+    },
+    "tabla-strokes": {
+      "url": "https://zenodo.org/records/4327350",
+      "commit": "zenodo-4327350",
+      "licence": "CC-BY-4.0",
+      "licenceEvidence": {
+        "file": "LICENSE-source.txt",
+        "marker": "cc-by-4.0",
+        "sha256": "130cb25393efa673609bc3dee79e9f43de93a527e8a3f7d9dc755e77b95d0f7c"
+      },
+      "fileCount": 651,
+      "bytes": 42796205,
+      "listingSha256": "88dd31240c79b79dcd2213d7fb43bfce66c83ab79f43fde2cc041e4652141256"
+    },
+    "tanpura": {
+      "url": "https://zenodo.org/records/20627166",
+      "commit": "v1-tanpura",
+      "licence": "CC-BY-4.0",
+      "licenceEvidence": {
+        "file": "LICENSE-source.txt",
+        "sha256": "0753b57e86c264cd5b6d760bcff309b6fea81e6e6337b3a7fa779ded1210b1eb",
+        "marker": "cc-by-4.0"
+      },
+      "fileCount": 14,
+      "bytes": 11057009,
+      "listingSha256": "021b36f5d30c469ae1132f0d40e453afd21a84066ab11611a23f24b9ad30dee1"
+    },
+    "tanpura-keys": {
+      "url": "https://zenodo.org/records/20627166",
+      "commit": "zenodo-20627166",
+      "licence": "CC-BY-4.0",
+      "licenceEvidence": {
+        "file": "LICENSE-source.txt",
+        "marker": "cc-by-4.0",
+        "sha256": "477e6179bb7e3319c92f6bcd3a50b17a345dbcdcf887581c8b4e808626f5bd7d"
+      },
+      "fileCount": 13,
+      "bytes": 210622312,
+      "listingSha256": "1673247b26c8e8b9b4d88186246416cf264a7e2f2af3be479c38f29f81c95893"
     },
     "vcsl": {
       "url": "https://github.com/sgossner/VCSL",

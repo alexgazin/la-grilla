@@ -141,6 +141,15 @@ public enum StyleBand {
                   Band("disco", chords: [i("piano-v2"), i("rhodes"), i("electric-muted"), i("strings-ensemble"), i("organ-drawbar")],
                        bass: [i("bass-finger"), i("bass-flatwound"), synthBass], lead: [i("strings-ensemble"), i("brass-section"), i("concert-flute")],
                        kit: "kit-studio", kits: ["kit-hand-percussion"], genre: .funk)))
+        // 80 · Indian music and its fusions (Anoushka Shankar, Manu Delago's "Secret Heart"): a recorded tabla in its own cycles.
+        // The library has no sitar yet: the strumstick, a fretted lute with drone strings, stands in for it.
+        t.append((["tabla", "табл*", "indian", "индийск*", "raga", "рага", "sitar", "ситар*", "anoushka shankar", "ravi shankar", "шанкар*", "hindustani", "bollywood", "болливуд*"],
+                  Band("indian", chords: [i("strumstick"), i("psaltery"), i("dan-tranh")], bass: [i("contrabass"), i("bass-flatwound"), i("upright-pizz")],
+                       lead: [i("concert-flute"), i("violin-solo"), i("strumstick")], kit: "kit-tabla", kits: ["kit-tabla", "kit-frame-drums"], genre: .world)))
+        // 80 · Percussive fingerstyle: the guitarist drums on the body.
+        t.append((["fingerstyle", "finger style", "фингерстайл*", "percussive guitar", "percussive acoustic guitar", "перкуссионн* гитар*", "tommy emmanuel", "andy mckee", "mike dawes", "jon gomm"],
+                  Band("fingerstyle", chords: [i("steel-guitar"), i("nylon-guitar-v2"), i("ukulele")], bass: [i("upright-pizz"), i("bass-flatwound"), i("bass-finger")],
+                       lead: [i("steel-guitar"), i("nylon-guitar-v2")], kit: "kit-guitar-body", kits: ["kit-guitar-body", "kit-cajon"], genre: .acoustic)))
         // 78 · Hermanos Gutiérrez and the desert western: reverb-soaked clean electric guitar and lap steel over a sparse
         // hand-percussion pulse, a round bass. (A guitar request must not end up as keys only.)
         t.append((["hermanos gutierrez", "hermanos gutiérrez", "гутьеррес*", "гутьеррез*", "desert western", "desert blues", "spaghetti western", "morricone", "моррикон*", "вестерн*", "tex mex", "текс мекс"],
@@ -172,10 +181,11 @@ public enum StyleBand {
                        bass: [synthBass, i("bass-finger"), i("upright-pizz")], lead: [i("kalimba"), i("concert-flute"), i("sax-alto"), softLead],
                        kit: "kit-studio", kits: ["kit-african", "kit-hand-percussion"], genre: .afro)))
         // 74: the heavy styles, each its own band (they were all "punk").
-        t.append((["rapcore", "рэпкор*", "rap rock", "рэп рок", "nu metal", "ню метал*", "linkin park", "линкин парк*", "korn", "limp bizkit", "лимп бизкит*", "static x", "статик икс*", "slipknot", "слипкнот*", "system of a down", "rage against the machine", "deftones"],
+        t.append((["rapcore", "рэпкор*", "rap rock", "рэп рок", "nu metal", "ню метал*", "linkin park", "линкин парк*", "korn", "limp bizkit", "лимп бизкит*", "static x", "статик икс*", "slipknot", "слипкнот*", "system of a down", "rage against the machine", "deftones",
+                   "falling in reverse", "фоллинг ин реверс", "bring me the horizon", "bad omens", "nu-metal", "metalcore", "металкор*", "djent", "джент", "breakdown", "брейкдаун*", "альтернатив* метал*", "alternative metal"],
                   Band("nu-metal", chords: [i("electric-overdrive"), i("electric-muted"), i("piano-v2"), i("electric-clean")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock)))
-        t.append((["metal", "heavy metal", "metalcore", "метал", "металл", "metallica", "металлика", "металлик*", "rammstein", "рамштайн*", "iron maiden", "айрон мэйден*", "motorhead", "black sabbath",
+        t.append((["metal", "heavy metal", "метал", "металл", "metallica", "металлика", "металлик*", "rammstein", "рамштайн*", "iron maiden", "айрон мэйден*", "motorhead", "black sabbath",
                    "slayer", "megadeth", "pantera"],
                   Band("metal", chords: [i("electric-overdrive"), i("electric-muted"), i("organ-church"), i("strings-tremolo")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock)))
@@ -296,11 +306,11 @@ public enum StyleBand {
     static let textureAlias: [String: String] = [
         "ska-punk": "punk", "nu-metal": "punk", "metal": "punk", "grunge": "punk", "hard-rock": "rock", "alt-rock": "rock", "surf": "rock",
         "metal-ballad": "rock-ballad", "disco": "funk", "soul": "rnb", "city-pop": "pop", "k-pop": "pop", "dream-pop": "chillout", "trip-hop": "chillout",
-        "balkan": "celtic", "amapiano": "house", "desert-western": "chillout",
+        "balkan": "celtic", "amapiano": "house", "desert-western": "chillout", "indian": "celtic", "fingerstyle": "folk",
     ]
     static let drumAlias: [String: String] = [
         "ska-punk": "punk", "nu-metal": "punk", "metal": "punk", "grunge": "punk", "metal-ballad": "rock-ballad", "disco": "funk", "soul": "gospel",
-        "desert-western": "folk", "city-pop": "indie", "k-pop": "indie", "dream-pop": "indie", "trip-hop": "chillout", "balkan": "folk", "amapiano": "edm",
+        "desert-western": "folk", "fingerstyle": "folk", "city-pop": "indie", "k-pop": "indie", "dream-pop": "indie", "trip-hop": "chillout", "balkan": "folk", "amapiano": "edm",
     ]
 
     // MARK: Reading the words

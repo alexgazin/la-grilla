@@ -389,3 +389,20 @@ public enum HintEngine {
         try BackingEditor.update([id], in: &project) { $0.texture = .pad; $0.bass = .held; $0.energy = .calm }
     }
 }
+
+extension BeatPreset {
+    /// 80 · The words ask for a tabla or Indian music (not after "no"): the parts play the tabla cycles.
+    static func asksForTabla(_ words: String) -> Bool {
+        let list = RulesBackingComposer.positiveGenreWords(words)
+        return list.contains { word in
+            ["tabla", "табла", "таблу", "таблы", "табле", "bayan", "raga", "раги", "рага", "shankar", "hindustani", "bollywood", "болливуд"].contains(word)
+                || ["ситар", "sitar", "индийск", "шанкар", "хиндустан"].contains { word.hasPrefix($0) }
+        }
+    }
+
+    /// The tabla cycle for part `index` at a song's tempo: the slow fusion groove under 92 BPM, tintal when it is fast.
+    static func tabla(part index: Int, bpm: Double) -> String {
+        if bpm < 92 { return index % 3 == 1 ? "tabla-keherwa" : "tabla-fusion" }
+        return bpm > 112 ? (index % 2 == 0 ? "tabla-tintal" : "tabla-keherwa") : (index % 3 == 2 ? "tabla-tintal" : "tabla-keherwa")
+    }
+}

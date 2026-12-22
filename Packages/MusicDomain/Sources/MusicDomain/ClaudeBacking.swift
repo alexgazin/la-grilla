@@ -386,6 +386,12 @@ public enum ClaudeBacking {
         case .append, .free:
             var total = brief.form == .append ? result.length / barTicks : 0
             let room = brief.form == .append ? maximumSections - result.sections.count : maxParts
+            // 80 · A tabla in the words: every part that has a beat plays a tabla cycle, not the answer's drum-kit beat.
+            if BeatPreset.asksForTabla(brief.style + " " + brief.mood) {
+                for index in parts.indices where parts[index].rhythm != "none" && !parts[index].rhythm.isEmpty && !parts[index].rhythm.hasPrefix("tabla-") {
+                    parts[index].rhythm = BeatPreset.tabla(part: index, bpm: result.bpm)
+                }
+            }
             // 78 · The words ask for a beat or a groove and the answer gave none to any part ("Pure groove", a plan that wrote
             // rhythm none everywhere): the rules' beats come in from the second part to the one before the last.
             if brief.form == .free, InstrumentRequest.asksForBeat(brief.style + " " + brief.mood), !InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood),
@@ -507,7 +513,7 @@ public enum ClaudeBacking {
                 // Drums you played or programmed stay; only empty parts and template beats change.
                 if BackingEditor.hasHandMadeDrums(result, sectionID: section.id) {
                     repairs.append(String(format: NSLocalizedString("%@: your own drums were kept.", comment: "AI repair"), section.name))
-                } else if result.tracks[1].locked != true, var groove = grooves, !BeatPreset.live.contains(where: { $0.id == preset.id }) {
+                } else if result.tracks[1].locked != true, var groove = grooves, !BeatPreset.live.contains(where: { $0.id == preset.id }), !preset.id.hasPrefix("tabla-") {
                     // 67: a beat drummers played (`BeatPreset.live`) plays its own notes; the library
                     // groove of the same feel would put a programmed pattern in its place.
                     rhythmTitle = try groove.place(preset, part: part, section: section, in: &result)
@@ -574,6 +580,8 @@ public enum ClaudeBacking {
                         form: brief.form, addsLead: brief.addsLead, accompanimentOnly: accompanimentOnly, spec: style?.textureSpec(TextureSpec.preset(words: words), words: words))
         // 65: a bed the texture added rests where the form rests a new lead.
         if StyleForms.enabled { StyleForms.restAdded(&result, brief: brief, since: dressed) }
+        // 80 · Indian music: a tanpura hums the tonic under it.
+        TanpuraDrone.perform(&result, words: words, sections: Set(changes.map(\.sectionID)))
         // 74: a part's own chord instrument (a handpan intro, then the band) on a track of its own.
         PartInstruments.perform(&result, wishes: partInstruments, repairs: &repairs)
         // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
@@ -619,8 +627,9 @@ public enum ClaudeBacking {
         GuitarPhrases.perform(&result, style: words, seed: StyleHarmony.seed(words + " guitar") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)),
                               recentPlayers: Variety.recentValues(.guitarPlayer, in: brief.recent))
         // 73 · A distorted guitar plays power chords and palm-muted chugs, not full chords (`DistortedGuitar`).
+        // 80: with the amplifier and the tuning of the style (`DistortedGuitar.Voice`).
         DistortedGuitar.perform(&result, seed: StyleHarmony.seed(words + " distortion") &+ UInt64(max(0, brief.variation)), only: Set(changes.map(\.sectionID)),
-                                sampled: DistortedGuitar.sampledPowerChords(installed: brief.installedPacks))
+                                sampled: DistortedGuitar.sampledPowerChords(installed: brief.installedPacks), voice: DistortedGuitar.voice(for: words))
         // 73 · The intro the words ask for plays on the instrument they name, the band resting in it.
         if let intro { IntroLead.perform(&result, request: intro, only: Set(changes.map(\.sectionID)), seed: StyleHarmony.seed(words + " intro") &+ UInt64(max(0, brief.variation))) }
         let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
@@ -647,9 +656,11 @@ public enum ClaudeBacking {
         let latinBeat = result.sections.contains { $0.backing?.rhythm?.hasPrefix("live-latin") == true }
         // 74 · A programmed beat the words ask for (chillhop, lo-fi, boom bap, a drum machine) stays on its own swing.
         let programmedBeat = !latinBeat && DrumPhrases.keepsProgrammedBeat(words: words, genre: genre)
+        // 80 · The tabla cycles are written stroke by stroke: a soul drummer's accents would fall on the wrong ones.
+        let tablaPatterns = Set(result.patterns.filter { $0.template?.hasPrefix("tabla-") == true }.map(\.id))
         if let genre, !programmedBeat, let drummers = latinBeat ? "latin" : LiveGroove.style(words: words, genre: genre) {
             LiveGroove.perform(&result, style: drummers, seed: StyleHarmony.seed(words) &+ UInt64(max(0, brief.variation)),
-                               only: Set(result.patterns.map(\.id)).subtracting(oldPatterns).subtracting(phrasePatterns))
+                               only: Set(result.patterns.map(\.id)).subtracting(oldPatterns).subtracting(phrasePatterns).subtracting(tablaPatterns))
         }
         // 67 · Claude's lines played the way a player of the style leans on them (`LiveLines`); a
         // style the words do not place plays like pop, a machine style stays on the grid.

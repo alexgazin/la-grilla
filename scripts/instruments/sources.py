@@ -242,6 +242,12 @@ def fetch(source: dict, root: Path | None = None) -> dict:
         _fetch_git(source, partial)
     elif source["kind"] == "archive":
         _fetch_archive(source, partial)
+    elif source["kind"] == "zenodo":   # 80: a few files out of a research data set
+        import derive
+        derive.fetch_zenodo(source, partial)
+    elif source["kind"] == "derived":   # 80: processed from other collections (an amplifier, single hits cut out)
+        import derive
+        derive.build_derived(source, partial, root, load_sources())
     else:
         raise SystemExit(f"{source['id']}: unknown kind {source['kind']}")
     for path in partial.rglob("*"):

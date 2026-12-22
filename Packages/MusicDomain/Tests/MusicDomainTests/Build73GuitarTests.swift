@@ -189,13 +189,13 @@ struct Build73GuitarTests {
     @Test func theRecordingsAreCatalogInstrumentsOfTheirOwnPack() throws {
         let open = try #require(InstrumentCatalog.entry(DistortedGuitar.powerOpen))
         let palm = try #require(InstrumentCatalog.entry(DistortedGuitar.powerPalm))
-        #expect(open.isPackOnly && palm.isPackOnly, "They come with their pack")
+        #expect(!open.isPackOnly && !palm.isPackOnly && open.core != nil && palm.core != nil, "80: built into the app; the pack holds every take in full")
         #expect(open.full?.packID == "power-guitar-full" && palm.full?.packID == "power-guitar-full")
         #expect(open.range.contains(28) && open.range.contains(43) && palm.range.contains(39))
-        #expect(open.source.license == "CC0-1.0" && open.source.collection == "carbonthief-7string")
+        #expect(open.source.license == "CC-BY-4.0" && open.source.collection == "carbonthief-amped", "80: through the measured cabinet")
         #expect(!open.claudeVisible && !palm.claudeVisible, "Claude does not pick them: the riff player does")
         #expect(DistortedGuitar.sampledPowerChords(installed: ["power-guitar-full"]))
-        #expect(!DistortedGuitar.sampledPowerChords(installed: []) && !DistortedGuitar.sampledPowerChords(installed: ["electric-guitars-full"]))
+        #expect(DistortedGuitar.sampledPowerChords(installed: []), "80: the recordings are built into the app")
     }
 
     @Test func withTheRecordingsEachHitIsOneNoteAndMutedHitsHaveATrackOfTheirOwn() throws {
@@ -229,16 +229,15 @@ struct Build73GuitarTests {
         #expect(project == before)
     }
 
-    @Test func claudeBackingUsesTheRecordingsOnlyWhenThePackIsInstalled() throws {
-        var brief = BackingBrief(style: "rock", keepKeyAndTempo: false, form: .free)
-        let without = try ClaudeBacking.candidate(try Build67StandInTests.plan(bass: "bass-finger"), brief: brief, project: .demo())
-        #expect(without.project.tracks.allSatisfy { $0.studioSound != DistortedGuitar.powerOpen }, "Three-note power chords on the overdrive")
-        brief.installedPacks = ["power-guitar-full"]
-        let with = try ClaudeBacking.candidate(try Build67StandInTests.plan(bass: "bass-finger"), brief: brief, project: .demo())
-        #expect(with.project.tracks.contains { $0.studioSound == DistortedGuitar.powerOpen })
-        #expect(with.project.tracks.contains { $0.studioSound == DistortedGuitar.powerPalm })
-        #expect(with.project.tracks.first { $0.role == .harmony }?.studioSound == "electric-overdrive", "The chord track keeps the overdrive and rests")
-        #expect(with.upgrades.isEmpty || with.upgrades.allSatisfy { $0.wanted != DistortedGuitar.powerOpen })
+    @Test func claudeBackingPlaysTheRecordingsWithAndWithoutThePack() throws {
+        // 80: the power chords are in the app, a rock song's through the crunch amplifier.
+        for packs in [Set<String>(), ["power-guitar-full", "crunch-guitar-full"]] {
+            var brief = BackingBrief(style: "rock", keepKeyAndTempo: false, form: .free)
+            brief.installedPacks = packs
+            let song = try ClaudeBacking.candidate(try Build67StandInTests.plan(bass: "bass-finger"), brief: brief, project: .demo()).project
+            #expect(song.tracks.contains { $0.studioSound == DistortedGuitar.Voice.crunch.open } && song.tracks.contains { $0.studioSound == DistortedGuitar.Voice.crunch.palm })
+            #expect(song.tracks.first { $0.role == .harmony }?.studioSound == "electric-overdrive", "The chord track keeps the overdrive and rests")
+        }
     }
     @Test(arguments: ["rock anthem with big guitars", "рок с мощными гитарами", "punk with guitars and drums", "hard rock, loud guitars"])
     func aBareGuitarInARockRequestIsTheStylesElectricGuitar(_ words: String) throws {

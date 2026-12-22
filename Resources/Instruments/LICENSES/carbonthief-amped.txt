@@ -1,0 +1,3 @@
+Processed by scripts/instruments/derive.py (power_chords) from:
+
+CC0, Public Domain

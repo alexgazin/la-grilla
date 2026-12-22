@@ -1685,17 +1685,17 @@
   {
    "id": "power-guitar-full",
    "code": "P25",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Power-chord guitar (distorted)",
     "ru": "Гитара с квинтами (дисторшн)"
    },
-   "file": "power-guitar-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/power-guitar-full-v1.tar",
-   "bytes": 2816000,
-   "sha256": "b8a9be4526f70f97e79f7ded26d2cb2a91453cc3727d76a9c043639ef0a885ec",
-   "manifestSha256": "5f42a3d56a861a91869de03b4dec1f5cbf96dda1d6ab4b8a4de05a53c1d88996",
-   "installBytes": 15197350,
+   "file": "power-guitar-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/power-guitar-full-v2.tar",
+   "bytes": 2703360,
+   "sha256": "8eadcc60c623a0d1171727e11457bc0db4549ff18f0bb35c6b750def469b5823",
+   "manifestSha256": "0e6a8146db2041373011919787c24470c8301b8c25506102080aebb81cbefc96",
+   "installBytes": 15838416,
    "minAppBuild": 74,
    "instruments": [
     {
@@ -1705,8 +1705,8 @@
      "zones": 21,
      "releaseZones": 0,
      "channels": 1,
-     "rate": 44100,
-     "installBytes": 11113200
+     "rate": 48000,
+     "installBytes": 12096000
     },
     {
      "id": "electric-power-palm",
@@ -1715,15 +1715,15 @@
      "zones": 21,
      "releaseZones": 0,
      "channels": 1,
-     "rate": 44100,
-     "installBytes": 4084150
+     "rate": 48000,
+     "installBytes": 3742416
     }
    ],
    "licences": [
-    "CC0-1.0"
+    "CC-BY-4.0"
    ],
    "credits": [
-    "Carbonthief, Seven String Guitar (an Ibanez 7-string: sustained and palm-muted power chords), CC0 1.0 / public domain; an amplifier and a cabinet were added to the clean samples"
+    "Power chords: Seven String Guitar by Carbonthief (CC0), through a cabinet measured from the EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Amplified and edited."
    ]
   },
   {
@@ -1758,6 +1758,140 @@
    ],
    "credits": [
     "Versilian Community Sample Library, CC0 1.0"
+   ]
+  },
+  {
+   "id": "crunch-guitar-full",
+   "code": "P27",
+   "version": 2,
+   "title": {
+    "en": "Distorted guitar (SG, V30 cabinet)",
+    "ru": "Гитара с перегрузом (SG, кабинет V30)"
+   },
+   "file": "crunch-guitar-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/crunch-guitar-full-v2.tar",
+   "bytes": 10065920,
+   "sha256": "4d33a528d4f110ab82c023fdcd8e1c6179d3aa7f5db8892ca6039dffd4aa246d",
+   "manifestSha256": "2503e14f4fab0b569d21d5998e34ead1e9eeb22acc78e40b127ef629f303691e",
+   "installBytes": 59961990,
+   "minAppBuild": 81,
+   "instruments": [
+    {
+     "id": "electric-overdrive",
+     "layers": 1,
+     "roundRobin": 2,
+     "zones": 82,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 44123574
+    },
+    {
+     "id": "electric-crunch-open",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 21,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 12096000
+    },
+    {
+     "id": "electric-crunch-palm",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 21,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 3742416
+    }
+   ],
+   "licences": [
+    "CC-BY-4.0"
+   ],
+   "credits": [
+    "Overdriven guitar: EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The direct signal was tuned and played through our amplifier and a cabinet measured from the same recordings.",
+    "Power chords: Seven String Guitar by Carbonthief (CC0), through a cabinet measured from the EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Amplified and edited."
+   ]
+  },
+  {
+   "id": "indian-full",
+   "code": "P28",
+   "version": 1,
+   "title": {
+    "en": "Tabla and tanpura",
+    "ru": "Табла и танпура"
+   },
+   "file": "indian-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/indian-full-v1.tar",
+   "bytes": 4618240,
+   "sha256": "c1d3c9373cd11c84eacfa32522ea581893af4659b2afc7c1367460ac093a1327",
+   "manifestSha256": "e104ad7467b14966f206506c24891a542248a9fe1db1cf95341a717262fc062f",
+   "installBytes": 26540544,
+   "minAppBuild": 81,
+   "instruments": [
+    {
+     "id": "kit-tabla",
+     "layers": 1,
+     "roundRobin": 6,
+     "zones": 96,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 3500544
+    },
+    {
+     "id": "tanpura",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 12,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 23040000
+    }
+   ],
+   "licences": [
+    "CC-BY-4.0"
+   ],
+   "credits": [
+    "Tabla: Tabla strokes dataset by Subodh Deolekar — https://zenodo.org/records/4327350 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Strokes were selected and levelled; the glides are made from open strokes.",
+    "Tanpura: Indian Tanpura Audio & Features Dataset by Krishna Rao Venkata Maddela — https://zenodo.org/records/20627166 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Excerpts were tuned and levelled."
+   ]
+  },
+  {
+   "id": "guitar-body-full",
+   "code": "P29",
+   "version": 1,
+   "title": {
+    "en": "Acoustic guitar percussion",
+    "ru": "Удары по акустической гитаре"
+   },
+   "file": "guitar-body-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/guitar-body-full-v1.tar",
+   "bytes": 2344960,
+   "sha256": "51f0ffd368857795de6cd550cde393cc5bcb6ee8302632b68c438714415402be",
+   "manifestSha256": "00b0c367e52e69129103f236d527fd8b0701eb5bb77b7a205d47b113898a425a",
+   "installBytes": 12923696,
+   "minAppBuild": 81,
+   "instruments": [
+    {
+     "id": "kit-guitar-body",
+     "layers": 3,
+     "roundRobin": 6,
+     "zones": 228,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 12923696
+    }
+   ],
+   "licences": [
+    "CC-BY-4.0"
+   ],
+   "credits": [
+    "Acoustic guitar percussion: AG-PT-set, Acoustic Guitar Playing Technique dataset by Domenico Stefani, Luca Turchet and the CIMIL lab — https://zenodo.org/records/10159492 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Single hits were cut out and edited."
    ]
   }
  ],

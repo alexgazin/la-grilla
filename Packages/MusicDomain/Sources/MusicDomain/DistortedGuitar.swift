@@ -15,6 +15,30 @@ import Foundation
 public enum DistortedGuitar {
     /// The catalog ids that play a distorted guitar.
     public static let sounds: Set<String> = ["electric-overdrive"]
+    /// 80 · What its riffs are heard on: the overdrive itself or the recorded power chords of every amplifier.
+    static let riffSounds: Set<String> = sounds.union(Voice.allCases.flatMap { [$0.open, $0.palm] })
+
+    /// 80 · The amplifier and the tuning a style is played with. `.crunch`: classic and hard rock, an open valve amp. `.highgain`:
+    /// metal, punk and grunge. `.low`: nu metal, alternative metal and metalcore, the high-gain amp on a seven-string in B with
+    /// syncopated riffs and half-time breakdowns.
+    public enum Voice: String, Sendable, CaseIterable {
+        case crunch, highgain, low
+        var open: String { self == .crunch ? "electric-crunch-open" : powerOpen }
+        var palm: String { self == .crunch ? "electric-crunch-palm" : powerPalm }
+        /// The lowest root the sampled chords play: E1, or the seven-string's B0.
+        var lowest: Int { self == .low ? 23 : 28 }
+    }
+
+    /// The voice the words ask for; a rock song that names nothing heavier is crunch.
+    public static func voice(for words: String) -> Voice {
+        switch StyleBand.band(for: words)?.id {
+        case "nu-metal": return .low
+        case "metal", "punk", "ska-punk", "grunge", "metal-ballad": return .highgain
+        default: break
+        }
+        let list = RulesBackingComposer.positiveGenreWords(words)
+        return list.contains { word in ["metal", "метал", "hardcore", "хардкор", "heavy", "тяжел", "industrial", "индастриал"].contains { word.hasPrefix($0) } } ? .highgain : .crunch
+    }
 
     /// True when the chord track of the song plays a distorted guitar this player can write for.
     public static func plays(_ project: Project) -> Bool {
@@ -104,6 +128,44 @@ public enum DistortedGuitar {
             ].map(figure),
         ]
 
+        /// 80 · The low-tuned figures: syncopated bounce with rests, three-against-four cells, octave stabs, and breakdowns that
+        /// leave the bar empty between hits.
+        var lowFigures: [[Hit]] { Self.lowBank[self] ?? figures }
+
+        private static let lowBank: [Riff: [[Hit]]] = [
+            .chug: [
+                "0o2 3m1 4m1 7o1.6 10m1 11m1 14o1.6",
+                "0m1 1m1 3o1.6 6m1 7m1 8o2 11m1 12m1 14o1.6",
+                "0o1.6 3m1 6o1.6 9m1 12o1.6 15m1",
+                "0o2 4m1u 6m1 7m1 10o1.6 12m1u 14m1 15m1",
+                "0m1 2m1 3m1 6o1.8 8m1 10m1 11m1 14o1.8",
+                "0o1.6 2m1 3m1 5m1 6o1.6 8o1.6 11m1 13m1 14o1.6",
+                "0o3 6m1 7m1 8o1.6 10o3 14m1 15m1",
+                "0m1 1m1 2m1 4o1.6 7m1 8m1 10o1.6 12m1u 14o1.6",
+            ].map(figure),
+            .drive: [
+                "0o3.6 6o1.6 8o3.6 14o1.6",
+                "0o2.6 3o2.6 6o1.6 8o2.6 11o2.6 14o1.6",
+                "0o5.6 6o3.6 10m1 11m1 12o3.6",
+                "0o3.6 4m1 5m1 6o1.6 8o3.6 12m1 13m1 14o1.6",
+                "0o7.6 8o2.6 11o2.6 14o1.6",
+                "0o2.6 3m1 4o1.6 6o1.6 8o2.6 11m1 12o1.6 14o1.6",
+                "0o3.6 6m1 7m1 8o3.6 12o1.6 14o1.6",
+                "0o1.6 2o1.6 6o1.6 8o3.6 12o1.6 14m1 15m1",
+            ].map(figure),
+            // The breakdown: hits with silence around them.
+            .lift: [
+                "0o2 6m1 7m1 10o2",
+                "0m1 1m1 2m1 6o3 12m1 13m1 14m1",
+                "0o3 7m1 8o3 14m1 15m1",
+                "0o1.6 3o1.6 6o1.6 10o3.6",
+                "0m1 3m1 6m1 8o3.6 14m1 15m1",
+                "0o2 4m1 5m1 8o2 11m1 14o1.6",
+                "0o5.6 10m1 11m1 12m1 14o1.6",
+                "0m1 1m1 4o1.6 8m1 9m1 12o3.6",
+            ].map(figure),
+        ]
+
         /// The fills that replace a bar every fourth or eighth bar (a turnaround).
         static let fills: [[Hit]] = [
             "0o2 2m1 4m1 6m1 8o2 10m1 11m1 12m1 13m1 14m1 15m1",
@@ -114,8 +176,10 @@ public enum DistortedGuitar {
     }
 
     /// The riff a part plays: its energy and what kind of part it is decide.
-    static func riff(kind: StyleHarmony.PartKind, energy: SectionEnergy) -> Riff {
-        switch (kind, energy) {
+    /// 80: a low-tuned style breaks down in its bridge.
+    static func riff(kind: StyleHarmony.PartKind, energy: SectionEnergy, voice: Voice = .highgain) -> Riff {
+        if voice == .low, kind == .bridge, energy != .calm { return .lift }
+        return switch (kind, energy) {
         case (_, .calm), (.intro, _), (.outro, _): .sustain
         case (.prechorus, _): .lift
         case (.chorus, _), (_, .dense): .drive
@@ -150,12 +214,12 @@ public enum DistortedGuitar {
 
         /// The plan of part `index` of a song: every choice depends on the seed, the part, its kind and its energy.
         /// Seed 0 keeps the original riff.
-        static func make(seed: UInt64, part index: Int, kind: StyleHarmony.PartKind, energy: SectionEnergy, riff: Riff) -> Plan {
+        static func make(seed: UInt64, part index: Int, kind: StyleHarmony.PartKind, energy: SectionEnergy, riff: Riff, low: Bool = false) -> Plan {
             guard seed != 0 else { return .legacy(riff) }
             let kindCode: UInt64 = switch kind { case .intro: 1; case .verse: 2; case .prechorus: 3; case .chorus: 4; case .bridge: 5; case .outro: 6 }
             let energyCode: UInt64 = switch energy { case .calm: 0; case .normal: 1; case .dense: 2 }
             let base = mix(seed, UInt64(index), kindCode, energyCode)
-            let figures = riff.figures
+            let figures = low ? riff.lowFigures : riff.figures
             let first = Int(base % UInt64(figures.count))
             let second = (first + 1 + Int(mix(base, 1) % UInt64(figures.count - 1))) % figures.count
             let layouts: [[Bool]] = [[false, false, false, false], [false, false, false, true], [false, true, false, true],
@@ -229,8 +293,8 @@ public enum DistortedGuitar {
     /// The riff for the power-chord samples (`electric-power-open`, `electric-power-palm`): each recording is the whole
     /// power chord, so a hit is the root alone, low on the neck (E1 up to D#2, where the recordings are), and the open and
     /// the muted hits go to different instruments. A fifth is played where the recordings reach it; the octave stays on the root.
-    static func sampledNotes(for chord: Chord, from start: Int, to end: Int, riff: Riff, plan: Plan? = nil) -> (open: [NoteEvent], muted: [NoteEvent]) {
-        let root = 28 + ((chord.root - 28) % 12 + 12) % 12
+    static func sampledNotes(for chord: Chord, from start: Int, to end: Int, riff: Riff, plan: Plan? = nil, lowest: Int = 28) -> (open: [NoteEvent], muted: [NoteEvent]) {
+        let root = lowest + ((chord.root - lowest) % 12 + 12) % 12
         var open: [NoteEvent] = [], muted: [NoteEvent] = []
         for hit in hits(from: start, to: end, riff: riff, plan: plan) {
             let pitch = hit.degree == 1 && root + 7 <= 39 ? root + 7 : root
@@ -243,8 +307,9 @@ public enum DistortedGuitar {
     /// The recordings of power chords (Carbonthief, CC0): one note plays the whole chord.
     public static let powerOpen = "electric-power-open", powerPalm = "electric-power-palm"
 
-    /// True when the pack of the power-chord recordings is installed, so the riff can play them.
+    /// True when the power-chord recordings can play: 80, always when they are built into the app; else with their pack.
     public static func sampledPowerChords(installed packs: Set<String>) -> Bool {
+        if [Voice.crunch, .highgain].allSatisfy({ InstrumentCatalog.entry($0.open)?.core != nil && InstrumentCatalog.entry($0.palm)?.core != nil }) { return true }
         guard let open = InstrumentCatalog.entry(powerOpen)?.full?.packID, let palm = InstrumentCatalog.entry(powerPalm)?.full?.packID else { return false }
         return packs.contains(open) && packs.contains(palm)
     }
@@ -275,7 +340,7 @@ public enum DistortedGuitar {
     /// `sampled`: the power-chord recordings play it (one note per hit, open and muted hits on two tracks); otherwise
     /// the overdriven guitar plays three-note power chords on one track.
     @discardableResult
-    public static func perform(_ project: inout Project, seed: UInt64 = 0, only: Set<UUID>? = nil, sampled: Bool = false) -> [UUID] {
+    public static func perform(_ project: inout Project, seed: UInt64 = 0, only: Set<UUID>? = nil, sampled: Bool = false, voice: Voice = .highgain) -> [UUID] {
         guard plays(project), let harmony = project.tracks.firstIndex(where: { $0.role == .harmony }),
               project.tracks[harmony].locked != true, project.tracks[harmony].instrumentPlugin == nil else { return [] }
         let harmonyID = project.tracks[harmony].id
@@ -283,12 +348,12 @@ public enum DistortedGuitar {
             only?.contains(section.id) != false && !(section.backing?.restingTracks ?? []).contains(harmonyID)
         }
         guard !sections.isEmpty else { return [] }
-        let sampled = sampled && InstrumentCatalog.entry(powerOpen) != nil && InstrumentCatalog.entry(powerPalm) != nil
+        let sampled = sampled && InstrumentCatalog.entry(voice.open) != nil && InstrumentCatalog.entry(voice.palm) != nil
         let before = project.tracks.count
-        guard let track = riffTrack(&project, name: GuitarPhrases.trackName, like: harmony, sound: sampled ? powerOpen : nil) else { return [] }
+        guard let track = riffTrack(&project, name: GuitarPhrases.trackName, like: harmony, sound: sampled ? voice.open : nil) else { return [] }
         var palm: Int?
         if sampled {
-            palm = riffTrack(&project, name: palmTrackName, like: harmony, sound: powerPalm)
+            palm = riffTrack(&project, name: palmTrackName, like: harmony, sound: voice.palm)
             if palm == nil { project.tracks.removeLast(project.tracks.count - before); return [] }   // no room for both: leave the song as it is
         }
         project.removeUnusedPatterns()
@@ -299,13 +364,13 @@ public enum DistortedGuitar {
             guard !chords.isEmpty else { continue }
             let kind = StyleHarmony.kind(of: section.name)
             let energy = section.backing?.resolvedEnergy ?? .normal
-            let riff = Self.riff(kind: kind, energy: energy)
-            let plan = Plan.make(seed: seed, part: partIndex, kind: kind, energy: energy, riff: riff)
+            let riff = Self.riff(kind: kind, energy: energy, voice: voice)
+            let plan = Plan.make(seed: seed, part: partIndex, kind: kind, energy: energy, riff: riff, low: voice == .low)
             var events: [NoteEvent] = [], mutedEvents: [NoteEvent] = []
             for event in chords {
                 let end = min(section.length, event.tick + event.duration)
                 if sampled {
-                    let split = sampledNotes(for: event.chord, from: event.tick, to: end, riff: riff, plan: plan)
+                    let split = sampledNotes(for: event.chord, from: event.tick, to: end, riff: riff, plan: plan, lowest: voice.lowest)
                     events += split.open; mutedEvents += split.muted
                 } else {
                     events += notes(for: event.chord, from: event.tick, to: end, riff: riff, plan: plan)

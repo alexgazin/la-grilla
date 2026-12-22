@@ -91,7 +91,9 @@ import Testing
         try project.validate()
         let track = try #require(Self.comp(project), "\(c.words): no comping track")
         let harmony = project.tracks[0]
-        #expect(project.tracks[track].studioSound == harmony.studioSound)
+        // 80: a distorted guitar's riff plays the recorded power chords.
+        #expect(project.tracks[track].studioSound == harmony.studioSound
+                || (DistortedGuitar.sounds.contains(harmony.studioSound ?? "") && DistortedGuitar.riffSounds.contains(project.tracks[track].studioSound ?? "")))
         let entry = try #require(InstrumentCatalog.entry(project.tracks[track].studioSound))
         #expect(entry.family == .guitar)
         var parts = 0
@@ -125,7 +127,7 @@ import Testing
             #expect(most <= 6, "\(c.words) \(section.name): \(most) at once")
             // Played, not quantized. 73: except a distorted guitar, whose power chords and chugs sit on the
             // grid and take the feel at playback (`DistortedGuitar`).
-            if !DistortedGuitar.sounds.contains(entry.id) { #expect(notes.contains { $0.tick % (ppq / 4) != 0 }, "\(c.words) \(section.name)") }
+            if !DistortedGuitar.riffSounds.contains(entry.id) { #expect(notes.contains { $0.tick % (ppq / 4) != 0 }, "\(c.words) \(section.name)") }
         }
         #expect(parts == 2)
     }

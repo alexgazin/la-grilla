@@ -143,8 +143,8 @@ public enum InstrumentResolver {
     /// same and the tables are baked into the installed caches, so an older install plays the core
     /// (rebuilt with the fixed tables) until its update installs, and that update starts on its own
     /// (`PackEvent.autoUpdate`). Hand-kept: a retable (`build.py retable-packs`) that fixes how an
-    /// instrument plays adds its id and the version it wrote.
-    public static let tablesSince: [String: Int] = ["electric-overdrive": 2, "archtop-guitar": 2, "hang": 2]
+    /// instrument plays adds its id and the version it wrote. (80: the overdrive has a new recording in a pack of its own.)
+    public static let tablesSince: [String: Int] = ["archtop-guitar": 2, "hang": 2]
 
     /// 65 · The installed `version` of the instrument's pack is too old to play it right.
     public static func needsNewerTables(_ id: String, installed version: Int) -> Bool {

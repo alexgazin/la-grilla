@@ -47,7 +47,8 @@ public struct DrumPhrase: Equatable, Identifiable, Sendable {
 /// fill of that drummer's style in the bar before the next part. A part keeps its drums when they are
 /// hand-made, locked, absent, played by a session drummer, or of a machine style (trap, drill, phonk,
 /// house, techno, garage, drum'n'bass, reggaeton, jersey, electro, synthwave, chiptune: those are
-/// machines) or of hand drums (acoustic).
+/// machines) or when the words ask for drums of another tradition (a tabla, a darbuka). 80: acoustic and handpan songs play
+/// phrases too, the drummers' calm ones: their library beats were what the musician heard as "an old games console".
 public struct DrumPhrases: Equatable, Sendable {
     public static let ppq = 960
     public static let fileName = "drums.json"
@@ -120,11 +121,13 @@ public struct DrumPhrases: Equatable, Sendable {
         if rhythm?.hasPrefix("live-latin") == true { return ["latin", "afrocuban"] }
         guard let genre else { return nil }
         switch genre {
-        case .trap, .drill, .phonk, .house, .techno, .garage, .dnb, .bass, .reggaeton, .jersey, .electro, .synthwave, .chiptune, .acoustic: return nil
+        case .trap, .drill, .phonk, .house, .techno, .garage, .dnb, .bass, .reggaeton, .jersey, .electro, .synthwave, .chiptune: return nil
         default: break
         }
         let text = words.lowercased()
         func has(_ keys: [String]) -> Bool { keys.contains { text.contains($0) } }
+        // 80 · A tabla or a darbuka plays its own patterns, not a drum kit's.
+        if handDrumTradition(words) { return nil }
         let band = StyleBand.band(for: words).map { StyleBand.drumAlias[$0.id] ?? $0.id }
         if band == "edm" { return nil }
         // 74 · "A chillhop beat" / "lo-fi beat" / "boom bap" / "drum machine": the programmed beat of the library (its swing,
@@ -154,8 +157,18 @@ public struct DrumPhrases: Equatable, Sendable {
         case .jazz: return ["jazz"]
         case .rnb: return ["soul", "hiphop"]
         case .pop: return ["pop", "rock", "soul"]
+        // 80 · Acoustic and handpan: a drummer who plays under the song (`isCalm`), on the cajón, the brushes or the kit chosen.
+        case .acoustic: return ["soul", "pop", "country"]
         // World beats that are not the live latin ones (handpan, hand drums) keep theirs.
         default: return nil
+        }
+    }
+
+    /// 80 · The words name drums whose patterns are not a drum kit's: Indian or Middle Eastern hand drums.
+    static func handDrumTradition(_ words: String) -> Bool {
+        let list = RulesBackingComposer.positiveGenreWords(words)
+        return BeatPreset.asksForTabla(words) || list.contains { word in
+            ["darbuka", "дарбук", "doumbek", "tombak", "tonbak", "томбак", "тонбак", "bendir", "бендир", "daf", "даф", "riq"].contains { word == $0 || ($0.count > 4 && word.hasPrefix($0)) }
         }
     }
 
@@ -184,6 +197,8 @@ public struct DrumPhrases: Equatable, Sendable {
         var used: [String] = []
         var drummer = 0
         var scale = 1.0
+        /// 80 · An acoustic or handpan part: the drummer's calmer phrases.
+        var calm = false
     }
 
     /// The app's phrases (`current`) in the project's parts: see `perform(_:words:sections:claudeFills:seed:genre:)`.
@@ -210,7 +225,8 @@ public struct DrumPhrases: Equatable, Sendable {
             guard !Arrangement.materialize(project, track: project.tracks[drums], section: section).drums.isEmpty,
                   let styles = Self.styles(words: words, genre: BeatPreset.preset(rhythm)?.genre ?? songGenre, rhythm: rhythm),
                   beats.contains(where: { styles.contains($0.style) }) else { continue }
-            plans.append(Plan(index: index, styles: styles, role: ArrangementDynamics.role(of: section, index: index, count: project.sections.count)))
+            plans.append(Plan(index: index, styles: styles, role: ArrangementDynamics.role(of: section, index: index, count: project.sections.count),
+                              calm: (BeatPreset.preset(rhythm)?.genre ?? songGenre) == .acoustic))
         }
         guard !plans.isEmpty else { return [] }
         let dice = FeelDice(base: seed ^ 0x6d_6964_6967_726f)
@@ -350,7 +366,8 @@ public struct DrumPhrases: Equatable, Sendable {
         guard !pool.isEmpty else { return [] }
         let ranked = pool.sorted { $0.energy == $1.energy ? $0.id < $1.id : $0.energy < $1.energy }
         let rank = Dictionary(uniqueKeysWithValues: ranked.enumerated().map { ($1.id, ranked.count > 1 ? Double($0) / Double(ranked.count - 1) : 0.5) })
-        let goal = Self.target(role: plan.role, energy: energy)
+        // 80: an acoustic song's chorus is still an acoustic song.
+        let goal = Self.target(role: plan.role, energy: energy) * (plan.calm ? 0.6 : 1)
         let scale = plan.scale
         func cost(_ phrase: DrumPhrase, salt: Int) -> Double {
             let tempo = abs(log(bpm / (Double(phrase.bpm) * scale)))

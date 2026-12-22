@@ -560,6 +560,7 @@ public enum Texture {
     /// one of the bed sounds. Lists of a band's own parts leave it out.
     public static func isBed(_ track: Track) -> Bool {
         guard track.role == .melody else { return false }
+        if track.studioSound == TanpuraDrone.sound { return true }   // 80
         return [TextureSpec.Bed.strings, .organ, .pad].contains { bed in
             guard let sound = bedSound(bed) else { return false }
             return track.name == bedName(sound) && (track.studioSound != nil || track.synth != nil)

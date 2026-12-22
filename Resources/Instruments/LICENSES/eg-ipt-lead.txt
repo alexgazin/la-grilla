@@ -1,0 +1,6 @@
+Processed by scripts/instruments/derive.py (eg_ipt_lead) from:
+
+EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques)
+Fiorini, Marco, Brochec, Nicolas, Borg, Joakim, Pasini, Riccardo
+doi:10.5281/zenodo.15205644
+Licence of the Zenodo record 15205644: cc-by-4.0

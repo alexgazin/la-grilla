@@ -1,0 +1,6 @@
+Processed by scripts/instruments/derive.py (guitar_body) from:
+
+AG-PT-set: Acoustic Guitar Playing Technique dataset
+Domenico, Stefani, Luca, Turchet, Creative, Intelligent, and Multisensory Interactions Laboratory
+doi:10.5281/zenodo.10159492
+Licence of the Zenodo record 10159492: cc-by-4.0

@@ -153,3 +153,27 @@ tested; the app files are syntax-checked), and the audible feel of the patterns.
   "playback/recording stops when leaving the app" (the code keeps playback running in the background and saves a take on
   leaving, so this needs the steps to reproduce); the "Pure groove" run with no beat and keys on the weak beat (no prompt to
   reproduce it with).
+
+## 81 · Sounds: distortion, acoustic drums, tabla and tanpura, guitar body
+
+Sources (all CC BY 4.0 on Zenodo; `scripts/instruments/derive.py` fetches only the files needed out of the big archives and makes the
+samples; credits in Settings › Sound sources): EG-IPT 15205644, AG-PT-set 10159492, Tabla strokes 4327350, Indian Tanpura 20627166.
+
+- **Distortion.** The old one was a single tanh with +28 dB and three equaliser bands for a cabinet. `amp.py` has an expander, a pedal-like
+  mid push, two or three valve stages 8x oversampled, a tone stack and a power stage. The cabinet is measured: EG-IPT has the same notes
+  as a direct signal and through a Mesa 4x12 with Celestion V30 (SM57 + ribbon); above 4.5 kHz the curve is extended at 24 dB/oct.
+  Two voices: crunch (rock) and highgain (metal). `electric-overdrive` keeps its id and plays a Gibson SG, every fret, through it. The
+  power chords (`electric-power-*`, `electric-crunch-*`) are now in the app, not only in a pack.
+- **Riffs.** `DistortedGuitar.Voice`: classic rock crunch; metal, punk, grunge high gain; Korn, Limp Bizkit, Falling in Reverse, metalcore
+  low: seven-string roots from B0, syncopated figures, a breakdown in the bridge.
+- **Drums in acoustic and handpan songs.** They had human timing (`LiveGroove`) but the library's programmed pattern. They now play a
+  drummer's recorded phrases, the calmer 60 %.
+- **Tabla** (`kit-tabla`, 13 strokes x 6 takes): cycles keherwa, tintal and a slow fusion groove, chosen whenever the words ask for a tabla,
+  a raga, a sitar. The bayan glide is made from a real open stroke by changing its speed: the data set has no recorded glides.
+- **Tanpura**: one recording per key, a quiet bed under Indian songs.
+- **Acoustic guitar percussion** (`kit-guitar-body`): bass hit, side, thumb, string slap, 3 dynamics x 6 takes, for "percussive fingerstyle".
+
+Packs: P25 v2, P27 crunch-guitar-full, P28 indian-full, P29 guitar-body-full (minAppBuild 81; P25 stays 74).
+
+Still missing: a sitar (the strumstick stands in; no openly licensed recordings found), a kanun, an oud, a fretless bass. Nothing here was
+judged by ear: tuning, loudness, spectrum and playing were measured.

@@ -1,0 +1,246 @@
+{
+ "id": "kit-guitar-body",
+ "kind": "kit",
+ "family": "percussion",
+ "tier": "percussion",
+ "names": {
+  "en": "Acoustic guitar percussion",
+  "ru": "Удары по акустической гитаре"
+ },
+ "tags": {
+  "en": [
+   "guitar body",
+   "percussive guitar",
+   "fingerstyle",
+   "acoustic",
+   "tap",
+   "slap",
+   "unplugged"
+  ],
+  "ru": [
+   "удары по деке",
+   "перкуссионная гитара",
+   "фингерстайл",
+   "акустика",
+   "слэп"
+  ]
+ },
+ "genres": [
+  "acoustic",
+  "world",
+  "pop"
+ ],
+ "range": [
+  0,
+  15
+ ],
+ "roles": [
+  "drums"
+ ],
+ "articulations": [
+  "roundRobin"
+ ],
+ "bendPolicy": "none",
+ "ringsOut": true,
+ "loop": false,
+ "expression": {
+  "releaseSeconds": 0.2
+ },
+ "fallback": "world",
+ "pack": "P29",
+ "core": {
+  "layers": 3,
+  "rr": 2,
+  "seconds": {
+   "default": 0.6
+  }
+ },
+ "level": {
+  "pads": [
+   0,
+   1
+  ]
+ },
+ "gmProgram": 0,
+ "autoTune": false,
+ "parse": [
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^bass_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 0
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^slap_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 1
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^side_v1_rr(?P<rr>\\d)",
+   "pad": 2
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^slap_v1_rr(?P<rr>\\d)",
+   "pad": 3
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^slap_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 4
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^side_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 5
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^tom_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 6
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^tom_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 7
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^tom_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 8
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^slap_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 9
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^side_v1_rr(?P<rr>\\d)",
+   "pad": 10
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^slap_v1_rr(?P<rr>\\d)",
+   "pad": 11
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^side_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 12
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^side_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 13
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^side_v1_rr(?P<rr>\\d)",
+   "pad": 14
+  },
+  {
+   "type": "folder",
+   "collection": "guitar-body",
+   "include": "\\.flac$",
+   "pattern": "^tom_v(?P<layer>\\d)_rr(?P<rr>\\d)",
+   "pad": 15
+  }
+ ],
+ "padLabels": {
+  "0": {
+   "en": "Body, bass hit",
+   "ru": "Дека, бас"
+  },
+  "1": {
+   "en": "String slap",
+   "ru": "Слэп по струнам"
+  },
+  "2": {
+   "en": "Side tap, soft",
+   "ru": "Обечайка, тихо"
+  },
+  "3": {
+   "en": "String slap, soft",
+   "ru": "Слэп, тихо"
+  },
+  "4": {
+   "en": "String slap",
+   "ru": "Слэп по струнам"
+  },
+  "5": {
+   "en": "Side of the body",
+   "ru": "Обечайка"
+  },
+  "6": {
+   "en": "Thumb on the body",
+   "ru": "Большой палец по деке"
+  },
+  "7": {
+   "en": "Thumb on the body",
+   "ru": "Большой палец по деке"
+  },
+  "8": {
+   "en": "Thumb on the body",
+   "ru": "Большой палец по деке"
+  },
+  "9": {
+   "en": "String slap, accent",
+   "ru": "Слэп, акцент"
+  },
+  "10": {
+   "en": "Side tap, soft",
+   "ru": "Обечайка, тихо"
+  },
+  "11": {
+   "en": "String slap, soft",
+   "ru": "Слэп, тихо"
+  },
+  "12": {
+   "en": "Side of the body",
+   "ru": "Обечайка"
+  },
+  "13": {
+   "en": "Side of the body",
+   "ru": "Обечайка"
+  },
+  "14": {
+   "en": "Side tap, soft",
+   "ru": "Обечайка, тихо"
+  },
+  "15": {
+   "en": "Thumb on the body",
+   "ru": "Большой палец по деке"
+  }
+ }
+}

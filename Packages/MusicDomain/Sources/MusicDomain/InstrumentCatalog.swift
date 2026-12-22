@@ -180,6 +180,7 @@ public struct SourceCredit: Codable, Equatable, Sendable {
     public var creditLine: String? {
         guard requiresCredit else { return nil }
         if let credit, !credit.isEmpty { return credit }
+        if let known = SoundSources.attribution(for: collection) { return known.line }   // 80: one text, on the credits screen and here
         return collection + ", " + url + " (" + license + ")"
     }
 
@@ -562,6 +563,7 @@ public enum InstrumentCatalog {
         "lofi-kit": "kit-lofi", "lo-fi-kit": "kit-lofi", "cajon": "kit-cajon", "percussion": "kit-hand-percussion",
         "hand-percussion": "kit-hand-percussion", "congas": "kit-hand-percussion", "african-drums": "kit-african", "djembe": "kit-african",
         // 79 · Frame and goblet drums play the Middle Eastern percussion kit; the bodhran and the fretless bass use the nearest recorded sound.
+        "tabla": "kit-tabla", "indian-percussion": "kit-tabla", "guitar-body": "kit-guitar-body", "percussive-guitar": "kit-guitar-body", "sitar": "strumstick",
         "tombak": "kit-frame-drums", "zarb": "kit-frame-drums", "darbuka": "kit-frame-drums", "doumbek": "kit-frame-drums",
         "daf": "kit-frame-drums", "bendir": "kit-frame-drums", "riq": "kit-frame-drums", "frame-drum": "kit-frame-drums",
         "bodhran": "kit-hand-percussion", "fretless": "bass-flatwound", "fretless-bass": "bass-flatwound",
