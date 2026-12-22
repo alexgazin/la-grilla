@@ -87,7 +87,7 @@ final class Build66TransportUITests: XCTestCase {
     /// tap on a bar number still picks the bar ("Loop these bars" loops the pick).
     @MainActor func testADragAlongTheRulerDrawsTheLoopAndTheSwitchKeepsIt() {
         let app = launch()
-        let first = app.staticTexts["grid.bar.0"], second = app.staticTexts["grid.bar.1"], third = app.staticTexts["grid.bar.2"]
+        let first = app.buttons["grid.bar.0"], second = app.buttons["grid.bar.1"], third = app.buttons["grid.bar.2"]
         XCTAssertTrue(first.waitForExistence(timeout: 10) && second.exists && third.exists, "Bar numbers sit on the ruler")
         let chip = app.buttons["transport.loop-chip"]
         XCTAssertFalse(chip.exists, "The sketch loops whole: nothing is held yet")
@@ -135,7 +135,7 @@ final class Build66TransportUITests: XCTestCase {
     @MainActor func testSkipLoopPlaysOnFromTheBarAfterTheLoop() {
         let app = launch()
         wholeSong(app)
-        let second = app.staticTexts["grid.bar.1"], third = app.staticTexts["grid.bar.2"]
+        let second = app.buttons["grid.bar.1"], third = app.buttons["grid.bar.2"]
         XCTAssertTrue(second.waitForExistence(timeout: 10) && third.exists)
         second.press(forDuration: 0.1, thenDragTo: third)
         XCTAssertTrue(eventually { self.field("loopEnabled", app) == "true" && self.field("loopRangeStart", app) == String(Int(self.bar)) },
@@ -177,7 +177,7 @@ final class Build66TransportUITests: XCTestCase {
         shoot("66-catch-playhead")
         capsule.tap()
         XCTAssertTrue(eventually(5) { !capsule.exists }, "The bars are back at the playhead")
-        let playheadBar = app.staticTexts["grid.bar.\(Int(tick(app) / bar))"]
+        let playheadBar = app.buttons["grid.bar.\(Int(tick(app) / bar))"]
         XCTAssertTrue(eventually(5) {
             playheadBar.exists && playheadBar.frame.maxX >= timeline.frame.minX && playheadBar.frame.minX <= timeline.frame.maxX
         }, "The playhead's bar is in view: \(current(app))")

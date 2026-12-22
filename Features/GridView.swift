@@ -1298,7 +1298,8 @@ struct GridView: View {
                     .foregroundStyle(rulerColor(bar:bar,step:step,songBars:songBars)).fixedSize().frame(width:barWidth,alignment:.leading)
                     .overlay(alignment:.bottomLeading){Rectangle().fill(Color.outline).frame(width:1,height:5).offset(y:7)}
                     .frame(height:28).contentShape(Rectangle())
-                    // 66: a touch reaches the bar through the loop handle above (`LoopRulerControl`); VoiceOver here.
+                    // 66: a touch reaches the bar through the loop handle above (`LoopRulerControl`); VoiceOver here (the action makes
+                    // the number a button for VoiceOver and for the UI tests).
                     .accessibilityAction{tapBar(bar)}
                     .accessibilityIdentifier("grid.bar.\(bar)")
             }

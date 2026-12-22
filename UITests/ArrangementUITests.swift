@@ -145,8 +145,8 @@ final class ArrangementUITests: XCTestCase {
         while let node=pending.popLast(){
             switch node.identifier {
             case "grid.timeline" where node.elementType == .scrollView:viewport=node.frame
-            case "grid.bar.2" where node.elementType == .staticText:third=node.frame
-            case "grid.bar.3" where node.elementType == .staticText:fourth=node.frame
+            case "grid.bar.2" where node.elementType == .button:third=node.frame
+            case "grid.bar.3" where node.elementType == .button:fourth=node.frame
             case "grid.zoom-diagnostics" where node.elementType == .staticText:zoom=node.value as? String
             case "perform.transport" where node.elementType == .button:transport=node.value as? String
             default:break
@@ -161,7 +161,7 @@ final class ArrangementUITests: XCTestCase {
         let app=launch(runtimeTrace:true)
         let timeline=app.scrollViews["grid.timeline"]
         let zoomDiagnostics=app.staticTexts["grid.zoom-diagnostics"]
-        let third=app.staticTexts["grid.bar.2"],fourth=app.staticTexts["grid.bar.3"]
+        let third=app.buttons["grid.bar.2"],fourth=app.buttons["grid.bar.3"]
         let clip=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.clip.' AND label == 'Harmony'")).firstMatch
         XCTAssertTrue(timeline.waitForExistence(timeout:5));XCTAssertTrue(clip.waitForExistence(timeout:5))
         XCTAssertTrue(zoomDiagnostics.waitForExistence(timeout:5))

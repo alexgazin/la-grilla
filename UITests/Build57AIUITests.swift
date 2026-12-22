@@ -77,7 +77,7 @@ final class Build57AIUITests: XCTestCase {
 
     /// Taps a bar number on the ruler, then one of the selection's actions (the row scrolls sideways).
     @MainActor private func selectBar(_ bar: Int, then identifier: String, in app: XCUIApplication) {
-        let number = app.staticTexts["grid.bar.\(bar)"]
+        let number = app.buttons["grid.bar.\(bar)"]
         XCTAssertTrue(number.waitForExistence(timeout: 10), "Bar numbers sit on the ruler")
         number.tap()
         let label = any(app, "grid.selection"), clear = app.buttons["grid.selection.clear"]

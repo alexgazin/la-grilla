@@ -66,7 +66,7 @@ final class Build57UITests: XCTestCase {
 
     /// Splits the one-part demo song at bar 2, so a transition marker sits between two parts.
     @MainActor private func splitIntoTwoParts(_ app: XCUIApplication) {
-        let number = app.staticTexts["grid.bar.1"]
+        let number = app.buttons["grid.bar.1"]
         XCTAssertTrue(number.waitForExistence(timeout: 10), "Bar numbers sit on the ruler")
         number.tap()
         let label = any(app, "grid.selection"), clear = app.buttons["grid.selection.clear"]

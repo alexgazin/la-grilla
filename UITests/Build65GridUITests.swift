@@ -201,7 +201,7 @@ final class Build65GridUITests: XCTestCase {
         while let node = pending.popLast() {
             if node.identifier == "grid.timeline", node.elementType == .scrollView { timeline = node.frame }
             else if node.identifier == "perform.transport", node.elementType == .button { transport = node.label }
-            else if node.identifier.hasPrefix("grid.bar."), node.elementType == .staticText, let index = Int(node.identifier.dropFirst(9)) { bars[index] = node.frame.minX }
+            else if node.identifier.hasPrefix("grid.bar."), node.elementType == .button, let index = Int(node.identifier.dropFirst(9)) { bars[index] = node.frame.minX }
             pending.append(contentsOf: node.children)
         }
         let counter = (transport?.split(separator: ",").first ?? "").split(separator: ":").map { Int($0.trimmingCharacters(in: .whitespaces)) }
@@ -218,8 +218,8 @@ final class Build65GridUITests: XCTestCase {
         let app = launch()
         wholeSong(app)
         let timeline = app.scrollViews["grid.timeline"]
-        let first = app.staticTexts["grid.bar.0"]
-        XCTAssertTrue(first.waitForExistence(timeout: 5) && app.staticTexts["grid.bar.1"].exists)
+        let first = app.buttons["grid.bar.0"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5) && app.buttons["grid.bar.1"].exists)
         app.buttons["Play"].firstMatch.tap()
         // Past bar 7 (beyond the 4 bars on screen without the follow), and again four bars on.
         for target in [6.2, 10.2] {
