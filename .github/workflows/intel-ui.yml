@@ -1,0 +1,86 @@
+name: Selected UI tests on an Intel machine
+# 84: on some days GitHub has too few ARM machines: a job is dropped after an hour in the queue ("The job was not acquired
+# by Runner"). Intel machines are free at once. A push with [intel-ui] in its message compiles the iPhone app (ios.yml,
+# job iphone) and runs the tests named in scripts/ci/intel_ui_cases.txt here. It is a quick look at what a change
+# touches; the release check still needs the whole suite of ios.yml.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+env:
+  GRILLA_CASES: scripts/ci/intel_ui_cases.txt
+concurrency:
+  group: intel-ui-${{ github.ref }}
+  cancel-in-progress: ${{ contains(github.event.head_commit.message, '[intel-ui]') }}
+jobs:
+  selected:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[intel-ui]')
+    runs-on: macos-26-intel
+    timeout-minutes: 170
+    steps:
+      - name: Reserve time for native evidence preservation
+        run: |
+          python3 - <<'PY'
+          import os,time
+          with open(os.environ['GITHUB_ENV'],'a') as output:
+              output.write(f'GRILLA_NATIVE_DEADLINE_EPOCH={time.time()+155*60}\n')
+          PY
+      - uses: actions/checkout@v4
+      - name: Choose Xcode and look for an Intel simulator
+        run: |
+          set -o pipefail
+          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; df -h / | tail -1
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_26.3*.app /Applications/Xcode_26*.app 2>/dev/null | head -1)
+          test -n "$XCODE"
+          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$XCODE/Contents/Developer"
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list runtimes -j > simulator-runtimes.json
+      - name: Build iOS app
+        run: |
+          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES -configuration Debug -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | sort -u | head -60; tail -30 build.log; exit 1; }
+          tail -3 build.log
+      - name: Configure virtual host microphone for native PCM
+        continue-on-error: true
+        run: bash scripts/setup_ci_audio.sh
+      - name: Prepare iOS Simulator
+        timeout-minutes: 20
+        env:
+          GRILLA_CAPTURE_SCREENS: '0'
+          GRILLA_SIMULATOR_SELECTION_INVENTORY: simulator-inventory-at-selection.json
+        run: bash scripts/screenshots.sh
+      - name: Selected user flows
+        timeout-minutes: 125
+        env:
+          TEST_RUNNER_GRILLA_INTEL_HOST: '1'
+        run: |
+          set -o pipefail
+          DEVICE=$(cat /tmp/grilla-simulator-id)
+          FILTER=(); REQUIRED=()
+          while read -r case_id; do
+            case "$case_id" in ''|'#'*) continue;; esac
+            FILTER+=("-only-testing:LaGrillaUITests/$case_id"); REQUIRED+=(--require-test "$case_id")
+          done < "$GRILLA_CASES"
+          test "${#FILTER[@]}" -gt 0
+          python3 scripts/ci/run_native.py --timeout-seconds 7200 --deadline-env GRILLA_NATIVE_DEADLINE_EPOCH --label intel-selected --scope focused "${REQUIRED[@]}" --log uitests.log --status native-process-status.json -- xcodebuild "${FILTER[@]}" -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
+      - name: Export the attachments
+        if: always() && !cancelled()
+        timeout-minutes: 5
+        run: |
+          if test -d TestResults.xcresult; then xcrun xcresulttool export attachments --path TestResults.xcresult --output-path NativeAttachments || true; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 10
+        with:
+          name: intel-ui
+          path: |
+            build.log
+            uitests.log
+            native-process-status.json
+            simulator-runtimes.json
+            simulator-inventory-at-selection.json
+            ci-audio.log
+            NativeAttachments
+            TestResults.xcresult

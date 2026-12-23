@@ -1,0 +1,14 @@
+# Tests for a push with [intel-ui] (.github/workflows/intel-ui.yml): one Class/testMethod per line. Change the list to
+# what the push touches; the first lines should be the ones that matter most.
+
+# 84: every bundled recording opens and its notes start where the tables say.
+Build58SoundUITests/testStudioRecordingsDecodeToTheirManifestFrames
+# 84: slider, volume, both ways up; a draft's slider, parts, Stop, and Apply with its levels in one step.
+Build84PlayerUITests/testTheSongHasASliderAndAVolumeUprightAndOnItsSide
+Build84PlayerUITests/testADraftJumpsBetweenItsPartsPlaysOnAndIsAppliedWithItsLevels
+# The composer and the whole song from their entry points.
+ClaudeEverywhereUITests/testANewSongRequestOpensTheComposerWithTheWords
+ClaudeEverywhereUITests/testAClaudeEditPreviewsAppliesAndUndoesOnce
+Build60SongUITests/testWholeSongFromProjects
+# The transport with a loop.
+Build66TransportUITests/testSkipLoopPlaysOnFromTheBarAfterTheLoop

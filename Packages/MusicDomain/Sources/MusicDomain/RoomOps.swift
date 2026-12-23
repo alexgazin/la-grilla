@@ -37,6 +37,8 @@ public enum RoomField: String, Codable, CaseIterable, Sendable {
     case assignment, harmonyAssignment, remixOf
     /// 69 · Backing-mode presets ("Without melody", …) are saved with the song, so the room carries them too.
     case backingPresets
+    /// 84 · What the app wrote (`AppMusic`): a song asked for in the room replaces the app's own music, never a person's.
+    case appMusic
 }
 
 /// A collection whose order an operation may set.
@@ -380,6 +382,8 @@ public enum RoomDiff {
         "Track.instrumentPlugin", "Track.pluginFreeze", "AudioTrack.stem", "AudioAssetRecord.stem", "Project.mastering",
         // 69 · backing mode
         "Project.backingPresets",
+        // 84 · what the app wrote and chose
+        "Project.appMusic",
     ]
 }
 
