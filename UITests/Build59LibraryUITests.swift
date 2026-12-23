@@ -149,6 +149,7 @@ final class Build59LibraryUITests: XCTestCase {
         search(app, "violin")
         let violin = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.row.' AND identifier CONTAINS 'violin' AND NOT identifier ENDSWITH '.star'")).firstMatch
         try XCTSkipUnless(violin.waitForExistence(timeout: 5), "The catalog has no violin yet (group B)")
+        XCTAssertTrue(eventually { violin.isHittable }, "82: the suggestions do not cover what the search found")
         let id = violin.identifier
         search(app, "скрипка")
         XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 5), "«скрипка» finds the same row as “violin”")

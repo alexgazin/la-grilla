@@ -177,3 +177,16 @@ Packs: P25 v2, P27 crunch-guitar-full, P28 indian-full, P29 guitar-body-full (mi
 
 Still missing: a sitar (the strumstick stands in; no openly licensed recordings found), a kanun, an oud, a fretless bass. Nothing here was
 judged by ear: tuning, loudness, spectrum and playing were measured.
+
+## 82 · Instrument search
+
+- **The suggestions covered the results.** In the instrument browser, "Strings / Brushes / With vibrato / For lo-fi" stayed over the
+  whole page while a query was typed. They now show for the empty field only. Found in the hierarchy of build 79's failed UI tests
+  (`testHearAs`, `testErrors`: the found row exists, but is not hittable).
+- **Russian names in an English interface.** Every instrument's Russian name is now one of its search tags ("скрипка" found only the
+  pizzicato violin).
+- "Teach me your sounds": the Done button has its own identifier again.
+- UI tests: the assistant's preview state and the clips mode get more time; build 79's runner answered one poll in 2-5 seconds. That
+  slowness is the whole cause is an assumption until they pass.
+- OPEN: `testAssistantHintsAndDiscardLeaveTheSongAlone` swipes five times on "New project" and the form stays at its top. Either the
+  test's swipe or `holdToPreview` stopping a scroll that starts on a card; needs a check with a finger on a device.

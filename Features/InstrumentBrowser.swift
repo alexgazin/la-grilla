@@ -687,8 +687,12 @@ struct InstrumentBrowser: View {
 
     @ViewBuilder private var suggestions: some View {
         let terms: [(LocalizedStringKey, String)] = [("family.strings", "strings"), ("Brushes", "brushes"), ("With vibrato", "vibrato"), ("For lo-fi", "lofi")]
-        ForEach(Array(terms.enumerated()), id: \.offset) { index, term in
-            Text(term.0).searchCompletion(term.1).accessibilityIdentifier("sound-bank.suggest.\(index)")
+        // 82: the system lays the suggestions over the whole page while the field is focused, so with a
+        // query typed they hid the instruments it found. They are for the empty field only.
+        if query.isEmpty {
+            ForEach(Array(terms.enumerated()), id: \.offset) { index, term in
+                Text(term.0).searchCompletion(term.1).accessibilityIdentifier("sound-bank.suggest.\(index)")
+            }
         }
     }
 

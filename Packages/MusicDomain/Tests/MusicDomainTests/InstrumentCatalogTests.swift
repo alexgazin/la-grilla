@@ -46,6 +46,14 @@ struct InstrumentCatalogTests {
         }
     }
 
+    /// 82 · With an English interface only the tags carry Russian: the instrument's Russian name is one of them.
+    @Test(arguments: [("скрипка", "violins"), ("скрипка", "violin-solo"), ("виолончель", "cello-solo"), ("труба", "trumpet"),
+                      ("тромбон", "trombone"), ("туба", "tuba"), ("валторна", "french-horn"), ("кларнет", "clarinet"),
+                      ("гобой", "oboe"), ("фагот", "bassoon"), ("саксофон", "sax-tenor"), ("флейта", "concert-flute")])
+    func aRussianNameFindsTheInstrument(query: String, id: String) {
+        #expect(InstrumentCatalog.search(query).map(\.id).contains(id))
+    }
+
     @Test func searchFindsRussianAndEnglishWordsFamiliesAndGenres() throws {
         let grands = InstrumentCatalog.search("рояль").map(\.id)
         #expect(grands.first == "piano-v2" && grands.contains("grand-steinway"), "The shipped catalog")

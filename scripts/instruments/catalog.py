@@ -40,6 +40,13 @@ def pad_key(rid: str, pad: int | str) -> str:
     return f"pad.{rid}.{pad}"   # the step-0 key convention (Instruments.strings header)
 
 
+def search_tags(recipe: dict) -> list[str]:
+    """The recipe's EN and RU words plus its Russian name, so "скрипка" finds the violins in any app language."""
+    tags = recipe.get("tags", {}).get("en", []) + recipe.get("tags", {}).get("ru", [])
+    name = recipe["names"].get("ru", "").lower()
+    return tags if not name or name in tags else tags + [name]
+
+
 def rows() -> list[dict]:
     known = sources.load_sources()
     packs_path = INSTRUMENTS / "packs.json"
@@ -63,7 +70,7 @@ def rows() -> list[dict]:
             "bendPolicy": recipe.get("bendPolicy", "full"), "releaseSeconds": recipe.get("expression", {}).get("releaseSeconds", 0.3),
             "chokeGroups": recipe.get("chokeGroups"), "fallback": recipe.get("fallback", "piano"),
             "titleKey": title_key(rid), "title": recipe["names"]["en"],
-            "tags": recipe.get("tags", {}).get("en", []) + recipe.get("tags", {}).get("ru", []),
+            "tags": search_tags(recipe),
             "genres": recipe.get("genres", []), "claudeVisible": recipe.get("claudeVisible", True),
             "padLabelKeys": {int(p): pad_key(rid, p) for p in recipe.get("padLabels", {})} or None,
             "preview": f"previews/{rid}.m4a",

@@ -153,7 +153,7 @@ final class AssistantCompositionTests:XCTestCase {
     }
 
     @MainActor private func wait(_ element:XCUIElement,_ predicate:NSPredicate){
-        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:element)],timeout:5),.completed)
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:element)],timeout:15),.completed)
     }
     @MainActor private func openJazzReview(_ app:XCUIApplication){
         app.buttons["assistant.open"].tap();XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:5))

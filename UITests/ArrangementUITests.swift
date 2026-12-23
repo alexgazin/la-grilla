@@ -14,7 +14,7 @@ final class ArrangementUITests: XCTestCase {
                 guard let mode=self.snapshotElement(identifier:"grid.mode.clips",in:app),mode.elementType == .button else{return false}
                 return mode.value as? String=="Clips"
             }
-            XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:ready,object:app)],timeout:6),.completed)
+            XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:ready,object:app)],timeout:20),.completed)
         }
         return app
     }
