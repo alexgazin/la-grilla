@@ -289,6 +289,8 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             result.root=try Chord.parse(aliases[note] ?? note).root
             result.chordText=""; matched=true; keyed = true
         }
+        // 84: a mode without a note ("in minor") leaves the note to the chords the words write.
+        let noted = keyed
         if let mode=group(#"\b(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную)?\b"#,in:text) {
             result.minor=["minor","минор"].contains(mode);result.chordText="";matched=true; keyed = true
         }
@@ -328,8 +330,8 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             for symbol in symbols where (try? Chord.parse(symbol)) == nil { throw TrackBriefError.invalidChord(symbol) }
             guard symbols.count<=result.bars else { throw TrackBriefError.tooManyChords }
             result.chordText=progression;matched=true
-            // 84: chords without a key are in the key they spell, not in the style's own.
-            if !keyed, let key = ChordKeyFinder.key(ofSymbols: symbols) { result.root = key.root; result.minor = key.minor }
+            // 84: chords without a key are in the key they spell, not in the style's own; in the mode the words name, if they do.
+            if !noted, let key = ChordKeyFinder.key(ofSymbols: symbols, mode: ChordKeyFinder.mode(in: text)) { result.root = key.root; result.minor = key.minor }
         }
         if result.readInstruments(prompt, styled: styled) { matched = true }
         if result.introBars >= result.bars { result.introBars = 0 }

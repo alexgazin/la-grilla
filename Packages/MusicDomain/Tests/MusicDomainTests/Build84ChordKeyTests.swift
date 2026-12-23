@@ -61,6 +61,46 @@ import Testing
         #expect(form.root == 9 && form.minor)
     }
 
+    /// "In minor" without a note: the chords give the note, the words the mode.
+    @Test(arguments: [
+        ("Song in minor. Verse 8 bars: Am F C G. Chorus 8 bars: F G C C.", 9, true),
+        ("Песня в миноре. Куплет 8 тактов: Am F C G. Припев 8 тактов: F G C C.", 9, true),
+        ("Song in minor. Verse 8 bars: Em C G D. Chorus 8 bars: C D G G.", 4, true),
+        ("Song in minor. Verse 8 bars: Dm Bb F C. Chorus 8 bars: Bb C F F.", 2, true),
+        ("Song in major. Verse 8 bars: Am F C G. Chorus 8 bars: Am F C G.", 0, false),
+        ("A song with major sevenths. Verse 8 bars: Am7 Fmaj7 Dm7 E7. Chorus 8 bars: Am7 Fmaj7 Dm7 E7.", 9, true)
+    ]) func aModeInTheWordsStaysWhenTheyNameNoNote(_ words: String, _ root: Int, _ minor: Bool) throws {
+        for seed in 1...3 {
+            let form = try #require(try TrackBrief.offlineCreationRequest(words, seed: UInt32(seed)))
+            #expect(form.root == root && form.minor == minor, "\(words) \(seed): \(Chord.roots[form.root]) \(form.minor)")
+        }
+    }
+
+    @Test(arguments: [("House in minor; chords: Dm Bb F C", 2, true), ("Хаус в миноре; аккорды: Dm Bb F C", 2, true), ("House in major; chords: Dm Bb F C", 5, false)])
+    func aSketchNamesTheModeAndItsChordsTheNote(_ words: String, _ root: Int, _ minor: Bool) throws {
+        let read = try TrackBrief().suggesting(words)
+        #expect(read.root == root && read.minor == minor, "\(words): \(Chord.roots[read.root]) \(read.minor)")
+    }
+
+    @Test func aModeIsNoKindOfChord() {
+        for words in ["in minor", "a minor song", "песня в миноре", "минорная тема", "минор"] { #expect(ChordKeyFinder.mode(in: words) == true, "\(words)") }
+        for words in ["a happy tune in major", "в мажоре"] { #expect(ChordKeyFinder.mode(in: words) == false, "\(words)") }
+        for words in ["with major sevenths", "minor 7 chords", "major-seventh pads", "минорный септаккорд", "majority", "the Ursa Majoris", "тихая песня"] {
+            #expect(ChordKeyFinder.mode(in: words) == nil, "\(words)")
+        }
+    }
+
+    /// The app has no Dorian key: two chords round and round are in the key that holds all their notes.
+    @Test(arguments: [("Am D Am D", 7, false), ("Dm7 G7 Dm7 G7", 0, false), ("Em A Em A", 2, false)])
+    func aDorianPairIsInTheMajorKeyWithItsNotes(_ chords: String, _ root: Int, _ minor: Bool) throws {
+        let symbols = chords.split(separator: " ").map(String.init), key = try #require(ChordKeyFinder.key(ofSymbols: symbols))
+        #expect(key.root == root && key.minor == minor, "\(chords): \(Chord.roots[key.root])")
+        let scale = Set((key.minor ? ChordKeyFinder.minorScale : ChordKeyFinder.majorScale).map { ($0 + key.root) % 12 })
+        for chord in try symbols.map({ try Chord.parse($0) }) {
+            #expect(Set(chord.effectiveIntervals.map { ($0 + chord.root) % 12 }).isSubset(of: scale), "\(chords)")
+        }
+    }
+
     @Test func aSongFormWithChordsIsInTheirKey() throws {
         for seed in 1...4 {
             let form = try #require(try TrackBrief.offlineCreationRequest("Verse 8 bars: Em C G D. Chorus 8 bars: C G D Em.", seed: UInt32(seed)))

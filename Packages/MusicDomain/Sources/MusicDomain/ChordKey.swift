@@ -7,11 +7,15 @@ public enum ChordKeyFinder {
     static let majorScale: Set<Int> = [0, 2, 4, 5, 7, 9, 11], minorScale: Set<Int> = [0, 2, 3, 5, 7, 8, 10]
 
     /// The major or minor key a progression is in, or nil without chords. Between two keys with the same notes the first chord decides.
-    public static func key(of chords: [Chord]) -> (root: Int, minor: Bool)? {
+    /// `mode`: the words name it without a note ("a song in minor"): true for minor, false for major; only those keys are asked.
+    ///
+    /// A song knows major and the natural minor, not Dorian: "Am D" round and round is G major here. A minor would hold an F under
+    /// the F♯ of the D chord, and every line the app writes would rub against it.
+    public static func key(of chords: [Chord], mode: Bool? = nil) -> (root: Int, minor: Bool)? {
         guard !chords.isEmpty else { return nil }
         var best: (root: Int, minor: Bool, score: Double)?
         for root in 0..<12 {
-            for minor in [false, true] {
+            for minor in mode.map({ [$0] }) ?? [false, true] {
                 let value = score(chords, root: root, minor: minor)
                 if value > (best?.score ?? -.infinity) + 1e-9 { best = (root, minor, value) }
             }
@@ -20,9 +24,19 @@ public enum ChordKeyFinder {
     }
 
     /// The key of chord symbols ("Am F C G"), or nil when one of them is no chord.
-    public static func key(ofSymbols symbols: [String]) -> (root: Int, minor: Bool)? {
+    public static func key(ofSymbols symbols: [String], mode: Bool? = nil) -> (root: Int, minor: Bool)? {
         let chords = symbols.compactMap { try? Chord.parse($0) }
-        return chords.count == symbols.count ? key(of: chords) : nil
+        return chords.count == symbols.count ? key(of: chords, mode: mode) : nil
+    }
+
+    /// The mode words name without a note: "in minor" and «в миноре» are true, "a major tune" false. A kind of chord says nothing
+    /// about the key ("with major sevenths", «на минорных септаккордах»).
+    static func mode(in text: String) -> Bool? {
+        let pattern = #"(?<![\p{L}\d])(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную|ной|ном)?(?![\p{L}\d])(?![\s-]*(?:\d|third|sixth|sevenths?|ninths?|triads?|chords?|терци|сект|септ|нон|трезвуч|аккорд))"#
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              let range = Range(match.range(at: 1), in: text) else { return nil }
+        return ["minor", "минор"].contains(text[range].lowercased())
     }
 
     private static func degree(_ chord: Chord, _ root: Int) -> Int { ((chord.root - root) % 12 + 12) % 12 }

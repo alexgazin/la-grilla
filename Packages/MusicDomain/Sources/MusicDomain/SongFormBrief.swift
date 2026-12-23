@@ -261,11 +261,11 @@ public struct SongFormBrief: Codable, Equatable, Sendable {
             form.parts.append(Part(bars: bars ?? 0, chordText: chordText ?? "", relaxed: relaxed,
                                    proposedBars: bars == nil, proposedChords: chordText == nil ? true : nil, name: heading.name))
         }
-        // 84: no key in the words, but chords: the key they are in, not one picked for a new idea.
+        // 84: no key in the words, but chords: the key they are in, not one picked for a new idea. "A song in minor" names the mode.
         if spelledKeys.isEmpty {
             let written = form.parts.contains { !$0.chordText.isEmpty } ? form.parts.map(\.chordText)
                 : [try progression(in: global) ?? bareProgression(in: global) ?? ""]
-            if let key = Self.key(ofChordTexts: written) { brief.root = key.root; brief.minor = key.minor }
+            if let key = Self.key(ofChordTexts: written, mode: ChordKeyFinder.mode(in: global)) { brief.root = key.root; brief.minor = key.minor }
         }
         // A part written without chords takes them from the nearest part that has some,
         // then from the text before the parts, then from the key — shown as a suggestion.
@@ -400,15 +400,15 @@ extension SongFormBrief {
             throw SongFormError.unsupported
         }
         try form.validate()
-        if keys.isEmpty, let key = Self.key(ofChordTexts: form.parts.map(\.chordText)) { brief.root = key.root; brief.minor = key.minor }
+        if keys.isEmpty, let key = Self.key(ofChordTexts: form.parts.map(\.chordText), mode: ChordKeyFinder.mode(in: global)) { brief.root = key.root; brief.minor = key.minor }
         brief.songForm = form
         return brief
     }
 
     /// The key of the chords written in the parts, one after another; nil when none is written.
-    static func key(ofChordTexts texts: [String]) -> (root: Int, minor: Bool)? {
+    static func key(ofChordTexts texts: [String], mode: Bool? = nil) -> (root: Int, minor: Bool)? {
         let symbols = texts.flatMap { (try? AssistantEngine.chordTokens($0)) ?? [] }
-        return symbols.isEmpty ? nil : ChordKeyFinder.key(ofSymbols: symbols)
+        return symbols.isEmpty ? nil : ChordKeyFinder.key(ofSymbols: symbols, mode: mode)
     }
 
     mutating func add(_ role: Role, bars: Int?, suggested: Int, chords: String = "", source: Int? = nil) {
