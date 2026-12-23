@@ -154,7 +154,7 @@ final class Build66SafetyUITests: XCTestCase {
     /// The host blocks a guest: the guest leaves the room, and the name is on the list in Settings.
     @MainActor func testTheHostBlocksAGuest() {
         let app = launch(["--room-transport=loopback", "--room-fixture=peer-bot-join"])
-        app.buttons["studio.projects"].firstMatch.tap()
+        app.buttons["Projects"].firstMatch.tap()
         let open = any(app, "room.open")
         XCTAssertTrue(open.waitForExistence(timeout: 15))
         app.reach(open, in: app.sheetBand()); open.tap()

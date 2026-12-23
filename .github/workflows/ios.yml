@@ -17,7 +17,8 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 concurrency:
   # 83: a [device-only] push builds the iPhone archive alone and an [ipad-only] push runs the iPad tests alone, so each
-  # has a group of its own: it neither cancels a full run that is still going nor waits for it.
+  # has a group of its own: it neither cancels a full run that is still going nor waits for it. An [ios-only] push runs
+  # the job `ios` with what it needs (domain and iPhone UI tests), without the iPads and the archives.
   group: ios-${{ github.ref }}${{ contains(github.event.head_commit.message, '[device-only]') && '-device' || contains(github.event.head_commit.message, '[ipad-only]') && '-ipad' || '' }}
   cancel-in-progress: true
 jobs:
@@ -492,7 +493,7 @@ jobs:
     # Build61iPadUITests and Build66iPadUITests out; here each of their tests must actually pass (run_native --require-test), except the one
     # a device cannot reach: a 13-inch portrait window is 1,032 pt wide, so the inspector is a column there and the
     # narrow-window sheet is tested on the 11-inch iPad. The iPhone destinations above are unchanged.
-    if: "!contains(github.event.head_commit.message, '[device-only]')"
+    if: "!contains(github.event.head_commit.message, '[device-only]') && !contains(github.event.head_commit.message, '[ios-only]')"
     runs-on: macos-26
     timeout-minutes: 90
     strategy:
@@ -554,7 +555,7 @@ jobs:
             iPadAttachments
 
   iphone:
-    if: "!contains(github.event.head_commit.message, '[ipad-only]')"
+    if: "!contains(github.event.head_commit.message, '[ipad-only]') && !contains(github.event.head_commit.message, '[ios-only]')"
     # Generic iPhone builds cross-compile arm64; reserve ARM hosts for native UI.
     runs-on: macos-15-intel
     # 61: the speech and stems engines doubled the compile; 15 minutes was no longer enough on this host.
@@ -574,7 +575,7 @@ jobs:
           path: iphone-build.log
 
   release-archive:
-    if: "!contains(github.event.head_commit.message, '[ipad-only]')"
+    if: "!contains(github.event.head_commit.message, '[ipad-only]') && !contains(github.event.head_commit.message, '[ios-only]')"
     # 83: back on the Intel host, which is always available: on 23 December this job was cancelled again and again with
     # "The job was not acquired by Runner" while it waited for an ARM one. The optimized build of the domain module is
     # slow (its optimizer is single-threaded: 69 of the job's 77 minutes on ARM), so the job gets nearly six hours.

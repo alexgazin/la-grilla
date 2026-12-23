@@ -33,7 +33,7 @@ class NativeAcceptanceTests(unittest.TestCase):
                 self.scope['scope']=expected
                 proof=self.verify();self.assertEqual(len(proof),3);self.assertEqual({item['scope'] for item in proof},{expected})
     def test_focused_or_capture_only_pushes_fail(self):
-        for flag in ['[integration-only]','[INTEGRATION-ONLY]','[ru-capture]','[ui-only] [ru-capture]','[device-only]','[ipad-only]','[input-diagnostic]','[INPUT-DIAGNOSTIC]','[ui-only] [input-diagnostic]']:
+        for flag in ['[integration-only]','[INTEGRATION-ONLY]','[ru-capture]','[ui-only] [ru-capture]','[device-only]','[ipad-only]','[ios-only]','[input-diagnostic]','[INPUT-DIAGNOSTIC]','[ui-only] [input-diagnostic]']:
             with self.subTest(flag=flag):
                 self.verification_run['head_commit']['message']='Checkpoint '+flag
                 self.scope['scope']='input-diagnostic' if 'diagnostic' in flag.casefold() else 'integration-only'

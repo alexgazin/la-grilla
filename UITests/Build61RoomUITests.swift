@@ -36,7 +36,7 @@ final class Build61RoomUITests: XCTestCase {
 
     /// Projects › "Play together nearby", the intro, "Continue", the name.
     @MainActor private func openRoom(_ app: XCUIApplication) {
-        app.buttons["studio.projects"].firstMatch.tap()
+        app.buttons["Projects"].firstMatch.tap()
         tap("room.open", in: app)
         XCTAssertTrue(any(app, "room.intro").waitForExistence(timeout: 10))
         XCTAssertTrue(any(app, "room.permission-explain").exists, "the explainer comes before any system prompt")
@@ -161,7 +161,7 @@ final class Build61RoomUITests: XCTestCase {
         tap("room.leave", in: app)
         app.buttons["room.leave.confirm"].firstMatch.tap()
         XCTAssertTrue(eventually { !self.any(app, "room.strip").exists })
-        app.buttons["studio.projects"].firstMatch.tap()
+        app.buttons["Projects"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "(Bot's room)")).firstMatch.waitForExistence(timeout: 10))
     }
 
