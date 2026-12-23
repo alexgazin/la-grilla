@@ -34,7 +34,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
         }
         // A system permission alert may hide the app's accessibility tree.
         // Dismiss it before waiting for the fixture beneath that alert.
-        let appearanceDeadline=Date().addingTimeInterval(15)
+        let appearanceDeadline=Date().addingTimeInterval(15 * Host.pace)
         var fixtureAppeared=false
         while Date()<appearanceDeadline {
             allowMicrophonePrompt()
@@ -49,7 +49,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
             assertMinimumTouchDimension(start.frame.height)
             start.tap()
         }
-        let deadline=Date().addingTimeInterval(35)
+        let deadline=Date().addingTimeInterval(35 * Host.pace)
         while Date()<deadline {
             allowMicrophonePrompt()
             if result.exists,result.label == "PASS" || result.label == "FAIL" || result.label == "UNAVAILABLE" || (inputDiagnostic && result.label == "DIAGNOSTIC"){break}
@@ -145,7 +145,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
         }
         app.launch()
         let result=app.staticTexts["audio.runtime.result"]
-        let phaseOneDeadline=Date().addingTimeInterval(20)
+        let phaseOneDeadline=Date().addingTimeInterval(20 * Host.pace)
         while Date()<phaseOneDeadline {
             for alert in springboard.alerts.allElementsBoundByIndex{_ = handleMicrophoneAlert(alert)}
             if result.exists,result.label=="READY" || result.label=="FAIL"{break}
@@ -184,7 +184,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
         // the privacy observation and the production capture/application flow.
         allowExplicitRequest=true
         start.tap()
-        let phaseTwoDeadline=Date().addingTimeInterval(35)
+        let phaseTwoDeadline=Date().addingTimeInterval(35 * Host.pace)
         while Date()<phaseTwoDeadline {
             for alert in springboard.alerts.allElementsBoundByIndex{_ = handleMicrophoneAlert(alert)}
             if result.exists,result.label=="PASS" || result.label=="FAIL" || result.label=="UNAVAILABLE"{break}

@@ -89,7 +89,7 @@ final class Build61RoomUITests: XCTestCase {
         joinBot(app)
         XCTAssertTrue(any(app, "room.waiting").waitForExistence(timeout: 10))
         XCTAssertTrue(any(app, "room.code").exists, "the code both screens show")
-        XCTAssertTrue(any(app, "room.strip").waitForExistence(timeout: 40 * Host.pace), "the studio opens the room's copy")
+        XCTAssertTrue(any(app, "room.strip").waitForExistence(timeout: 40), "the studio opens the room's copy")
         let copy = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "(Bot's room)")).firstMatch
         XCTAssertTrue(copy.waitForExistence(timeout: 10))
     }
@@ -104,7 +104,7 @@ final class Build61RoomUITests: XCTestCase {
         alert.buttons["Let in"].firstMatch.tap()
         tap("room-panel.close", in: app)
         let changed = any(app, "room.tempo-changed")
-        XCTAssertTrue(changed.waitForExistence(timeout: 10 * Host.pace), "The strip says who changed the tempo")
+        XCTAssertTrue(changed.waitForExistence(timeout: 10), "The strip says who changed the tempo")
         XCTAssertEqual(changed.label, "Bot: 96 BPM")
         XCTAssertTrue(eventually { app.staticTexts["studio.tempo"].label == "96 BPM" })
     }
@@ -113,7 +113,7 @@ final class Build61RoomUITests: XCTestCase {
     @MainActor func testPresenceHint() throws {
         let app = launch("host-nearby", ["--notices-stay"])
         joinBot(app)
-        XCTAssertTrue(any(app, "room.strip").waitForExistence(timeout: 40 * Host.pace))
+        XCTAssertTrue(any(app, "room.strip").waitForExistence(timeout: 40))
         // Bot works on bars 9–12; our section covers them.
         XCTAssertTrue(any(app, "room.presence-hint").waitForExistence(timeout: 10), "Bot is editing bars 9–12")
     }
@@ -122,7 +122,7 @@ final class Build61RoomUITests: XCTestCase {
     @MainActor func testGentleConflict() throws {
         let app = launch("peer-bot-conflict", ["--notices-stay"])
         joinBot(app)
-        XCTAssertTrue(any(app, "room.strip").waitForExistence(timeout: 40 * Host.pace))
+        XCTAssertTrue(any(app, "room.strip").waitForExistence(timeout: 40))
         let chord = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.chord.'")).firstMatch
         XCTAssertTrue(chord.waitForExistence(timeout: 15))
         chord.tap()
@@ -143,8 +143,8 @@ final class Build61RoomUITests: XCTestCase {
     @MainActor func testDropRejoinMerge() throws {
         let app = launch("drop-rejoin")
         joinBot(app)
-        XCTAssertTrue(any(app, "room.strip").waitForExistence(timeout: 20 * Host.pace))
-        XCTAssertTrue(any(app, "room.offline").waitForExistence(timeout: 10 * Host.pace), "the connection drops")
+        XCTAssertTrue(any(app, "room.strip").waitForExistence(timeout: 20))
+        XCTAssertTrue(any(app, "room.offline").waitForExistence(timeout: 10), "the connection drops")
         // An edit while offline: the tempo, in Settings. The bot's room answers again once there is one.
         app.staticTexts["studio.tempo"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
@@ -154,7 +154,7 @@ final class Build61RoomUITests: XCTestCase {
         tempo.buttons.element(boundBy: 1).tap()
         app.sheetClose("settings").tap()
         let report = any(app, "room.merge-report")
-        XCTAssertTrue(report.waitForExistence(timeout: 30 * Host.pace), "back in the room")
+        XCTAssertTrue(report.waitForExistence(timeout: 30), "back in the room")
         XCTAssertTrue(report.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 spot")).firstMatch.exists)
         tap("room.merge-report.versions", in: app)
         XCTAssertTrue(app.staticTexts["Mine before merge"].waitForExistence(timeout: 10))
@@ -179,16 +179,16 @@ final class Build61RoomUITests: XCTestCase {
         tap("stems.import", in: app)
         tap("stems.start", in: app)
         let song = app.buttons["stems.open-song"]
-        XCTAssertTrue(song.waitForExistence(timeout: 120 * Host.pace), "the fixture song is separated")
+        XCTAssertTrue(song.waitForExistence(timeout: 120), "the fixture song is separated")
         song.tap()
-        XCTAssertTrue(app.buttons["grid.audio-track.0"].waitForExistence(timeout: 20 * Host.pace), "the song opens with its stem tracks")
+        XCTAssertTrue(app.buttons["grid.audio-track.0"].waitForExistence(timeout: 20), "the song opens with its stem tracks")
         openRoom(app)
         tap("room.host", in: app)
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
         alert.buttons["Let in"].firstMatch.tap()
         // The stems stay with the host until the host sends them: the row offers it and names the condition.
-        XCTAssertTrue(any(app, "room.participant.1").waitForExistence(timeout: 10 * Host.pace))
+        XCTAssertTrue(any(app, "room.participant.1").waitForExistence(timeout: 10))
         let offer = any(app, "room.stems-offer")
         app.reach(offer, in: app.sheetBand())
         XCTAssertTrue(offer.waitForExistence(timeout: 10), "The host is asked before stems go to the guests")

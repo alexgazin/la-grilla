@@ -8,7 +8,7 @@ final class StudioTests: XCTestCase {
         app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15));waitForOrientation(app,landscape:false);return app
     }
     @MainActor func waitForOrientation(_ app:XCUIApplication,landscape:Bool){
-        let deadline=Date().addingTimeInterval(8)
+        let deadline=Date().addingTimeInterval(8 * Host.pace)
         while Date()<deadline {
             let frame=app.windows.firstMatch.frame
             if frame.width>0,frame.height>0,(frame.width>frame.height)==landscape{return}
@@ -74,7 +74,7 @@ final class StudioTests: XCTestCase {
     /// preference, before preserving a light/dark screenshot. A persistent modal
     /// trait mismatch fails instead of being accepted after a fixed sleep.
     @MainActor private func waitForSettingsTheme(_ element:XCUIElement,light:Bool) {
-        let deadline=Date().addingTimeInterval(5)
+        let deadline=Date().addingTimeInterval(5 * Host.pace)
         var matchingSamples=0
         var lastLuma:Double?
         var lastScreenshot:XCUIScreenshot?
@@ -182,7 +182,7 @@ final class StudioTests: XCTestCase {
     @MainActor func testLandscapeKeepsPadsAndTransportReachable() {
         let app=launch();XCUIDevice.shared.orientation = .landscapeLeft;defer{XCUIDevice.shared.orientation = .portrait}
         waitForOrientation(app,landscape:true);app.buttons["Jam"].tap()
-        let deadline=Date().addingTimeInterval(8)
+        let deadline=Date().addingTimeInterval(8 * Host.pace)
         while Date()<deadline && (!app.buttons["Play"].isHittable || !app.buttons["Kick"].isHittable){Thread.sleep(forTimeInterval:0.1)}
         XCTAssertTrue(app.buttons["Play"].isHittable);XCTAssertTrue(app.buttons["Kick"].isHittable)
         // 58-LG: the transport column is a trailing safeAreaBar, beside the pads and never over them.

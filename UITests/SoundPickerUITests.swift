@@ -22,7 +22,7 @@ final class SoundPickerUITests:XCTestCase {
         report.split(separator:" ").first(where:{$0.hasPrefix(key+"=")}).map{String($0.dropFirst(key.count+1))}
     }
     @MainActor private func wait(_ app:XCUIApplication,preview:Bool=false,condition:@escaping(String)->Bool){
-        let deadline=Date().addingTimeInterval(10)
+        let deadline=Date().addingTimeInterval(10 * Host.pace)
         while Date()<deadline {
             if condition(report(app,preview:preview)){return}
             Thread.sleep(forTimeInterval:0.1)

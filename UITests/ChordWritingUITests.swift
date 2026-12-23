@@ -53,7 +53,7 @@ final class ChordWritingUITests:XCTestCase {
         XCTAssertTrue(target.isHittable)
     }
     @MainActor private func wait(_ condition:()->Bool){
-        let deadline=Date().addingTimeInterval(5)
+        let deadline=Date().addingTimeInterval(5 * Host.pace)
         repeat{if condition(){return};RunLoop.current.run(until:Date().addingTimeInterval(0.1))}while Date()<deadline
         XCTFail("The real editor did not reach the expected state")
     }

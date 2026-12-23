@@ -59,7 +59,7 @@ extension XCUIApplication {
             typeKey(.return, modifierFlags: [])
             RunLoop.current.run(until: Date().addingTimeInterval(1.2))
             typeKey("2", modifierFlags: .command)
-            let deadline = Date().addingTimeInterval(4)
+            let deadline = Date().addingTimeInterval(4 * Host.pace)
             repeat {
                 if jam.isSelected { return }
                 RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -84,7 +84,7 @@ extension XCUIApplication {
         let before = (Int(ran.label) ?? -1, Int(held.label) ?? -1)
         typeKey(key, modifierFlags: flags)
         var now = before, changed = Date()
-        let deadline = Date().addingTimeInterval(15)
+        let deadline = Date().addingTimeInterval(15 * Host.pace)
         repeat {
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
             let next = (Int(ran.label) ?? -1, Int(held.label) ?? -1)

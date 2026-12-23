@@ -64,7 +64,7 @@ final class Build65VocalUITests: XCTestCase {
         let build = app.buttons["song.build"]
         scroll(to: build, in: app)
         build.tap()
-        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45 * Host.pace), "The song is built on this iPhone")
+        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45), "The song is built on this iPhone")
         let voice = app.switches["song.guide-voice"]
         scroll(to: voice, in: app)
         XCTAssertTrue(voice.exists && voice.isEnabled, "The guide vocal gives the guide syllables to sing")
@@ -106,7 +106,7 @@ final class Build65VocalUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ seconds: TimeInterval = 8, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(seconds)
+        let deadline = Date().addingTimeInterval(seconds * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))

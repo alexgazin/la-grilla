@@ -106,7 +106,7 @@ final class SplashScreenTests: XCTestCase {
     @MainActor private func settledPreview(in app: XCUIApplication, appearance: String,
                                           largeType: Bool, reduceMotionRequired: Bool) throws -> XCUIScreenshot {
         let status = app.staticTexts["splash.status"]
-        let deadline = Date().addingTimeInterval(8)
+        let deadline = Date().addingTimeInterval(8 * Host.pace)
         var consecutive = 0
         while Date() < deadline {
             if let state = try? previewState(status), state.qaPreview, state.bootstrapReady,

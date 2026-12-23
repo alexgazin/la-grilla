@@ -88,18 +88,18 @@ final class DrumLayersUITests: XCTestCase {
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         app.buttons["Record drums"].tap()
         let undo = app.buttons["jam.undo-pass"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 8 * Host.pace))
+        XCTAssertTrue(undo.waitForExistence(timeout: 8))
         XCTAssertFalse(undo.isEnabled, "Nothing is recorded yet")
         let kick = app.buttons["jam.pad.0"]
         for _ in 0..<6 { if kick.exists, kick.isHittable { break }; app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
         kick.tap()
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: undo)], timeout: 5 * Host.pace), .completed,
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: undo)], timeout: 5), .completed,
                        "A recorded hit can be taken back at once")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "84-undo-pass-large-type"; shot.lifetime = .keepAlways; add(shot)
         for _ in 0..<6 { if undo.isHittable { break }; app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
         undo.tap()
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: undo)], timeout: 5 * Host.pace), .completed,
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: undo)], timeout: 5), .completed,
                        "Nothing is left to take back")
         app.buttons["Finish drum take"].tap()
     }

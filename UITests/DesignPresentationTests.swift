@@ -161,7 +161,7 @@ final class DesignPresentationTests: XCTestCase {
     }
 
     @MainActor private func keepScreen(_ app: XCUIApplication, name: String, light: Bool) throws {
-        let deadline = Date().addingTimeInterval(6)
+        let deadline = Date().addingTimeInterval(6 * Host.pace)
         var consecutive = 0
         var last: XCUIScreenshot?
         var lastLuminance: Double?

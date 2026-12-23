@@ -112,7 +112,7 @@ final class Build61MasterUITests: XCTestCase {
         let apply = app.buttons["master.apply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 5) && apply.isEnabled)
         apply.tap()
-        XCTAssertTrue(any(app, "Master ready").waitForExistence(timeout: 10 * Host.pace), "The toast says it")
+        XCTAssertTrue(any(app, "Master ready").waitForExistence(timeout: 10), "The toast says it")
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5) && undo.isEnabled, "Apply is one step of history")
         undo.tap()

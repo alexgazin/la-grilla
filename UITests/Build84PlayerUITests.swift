@@ -58,18 +58,18 @@ final class Build84PlayerUITests: XCTestCase {
     /// The loop of the first launch, and a track made in a minute, are as loud as a song of the assistant's: they come with their levels.
     @MainActor func testTheFirstLoopAndATrackInAMinuteComeWithTheirLevels() {
         let app = launch("grid", ["--first-run", "--levels", "--sound-defaults=59"])
-        XCTAssertTrue(app.descendants(matching: .any)["firstrun.card"].firstMatch.waitForExistence(timeout: 30 * Host.pace), "The first run's card")
+        XCTAssertTrue(app.descendants(matching: .any)["firstrun.card"].firstMatch.waitForExistence(timeout: 30), "The first run's card")
         XCTAssertTrue(eventually(30) { ![nil, "none"].contains(self.field("masterLift", app)) }, "The first loop is levelled: \(field("masterLift", app) ?? "no trace")")
         XCTAssertTrue(eventually(15) { self.field("actualPlaying", app) == "1" }, "And it plays")
         app.buttons["commands.open"].tap()
         let command = app.textFields["commands.field"]
-        XCTAssertTrue(command.waitForExistence(timeout: 5 * Host.pace))
+        XCTAssertTrue(command.waitForExistence(timeout: 5))
         command.typeText("new project\n")
         let genre = app.buttons["project.track.trap"]
-        XCTAssertTrue(genre.waitForExistence(timeout: 10 * Host.pace))
+        XCTAssertTrue(genre.waitForExistence(timeout: 10))
         genre.tap()
         let another = app.buttons["quick.another"]
-        XCTAssertTrue(another.waitForExistence(timeout: 60 * Host.pace), "The new track is on the grid")
+        XCTAssertTrue(another.waitForExistence(timeout: 60), "The new track is on the grid")
         XCTAssertTrue(eventually { ![nil, "none"].contains(self.field("masterLift", app)) }, "The track is levelled: \(field("masterLift", app) ?? "no trace")")
         let first = Int(field("revision", app) ?? "") ?? .max
         another.tap()
@@ -86,9 +86,9 @@ final class Build84PlayerUITests: XCTestCase {
     @MainActor func testTheSongHasASliderAndAVolumeUprightAndOnItsSide() throws {
         let app = launch()
         let transport = app.buttons["perform.transport"]
-        XCTAssertTrue(transport.waitForExistence(timeout: 30 * Host.pace))
+        XCTAssertTrue(transport.waitForExistence(timeout: 30))
         let slider = app.sliders["transport.scrubber"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 10 * Host.pace), "The song has a slider")
+        XCTAssertTrue(slider.waitForExistence(timeout: 10), "The song has a slider")
         let total = try XCTUnwrap(seconds(slider)).total
         XCTAssertGreaterThan(total, 2)
         slider.adjust(toNormalizedSliderPosition: 0.5)
@@ -98,7 +98,7 @@ final class Build84PlayerUITests: XCTestCase {
         XCTAssertTrue(volume.exists)
         volume.tap()
         let level = app.sliders["transport.volume.slider"]
-        XCTAssertTrue(level.waitForExistence(timeout: 5 * Host.pace), "The volume opens next to the slider")
+        XCTAssertTrue(level.waitForExistence(timeout: 5), "The volume opens next to the slider")
         let before = volume.value as? String
         level.adjust(toNormalizedSliderPosition: 0.3)
         XCTAssertTrue(eventually { volume.value as? String != before && (volume.value as? String ?? "").hasPrefix("-") }, "Quieter than \(before ?? "?"): \(String(describing: volume.value))")
@@ -121,16 +121,16 @@ final class Build84PlayerUITests: XCTestCase {
     @MainActor func testMenusOpenAndCloseWhileTheSongPlays() {
         let app = launch()
         let transport = app.buttons["perform.transport"]
-        XCTAssertTrue(transport.waitForExistence(timeout: 30 * Host.pace))
+        XCTAssertTrue(transport.waitForExistence(timeout: 30))
         let more = app.buttons["tools.more"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 10 * Host.pace))
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
         app.buttons["Play"].firstMatch.tap()
         XCTAssertTrue(eventually { self.field("actualPlaying", app) == "1" }, "The song plays")
         for round in 1...5 {
             let start = Date()
             more.tap()
             let settings = app.buttons["settings.open"]
-            XCTAssertTrue(settings.waitForExistence(timeout: 10 * Host.pace), "Round \(round): the menu is there")
+            XCTAssertTrue(settings.waitForExistence(timeout: 10), "Round \(round): the menu is there")
             XCTAssertLessThan(Date().timeIntervalSince(start), 20 * Host.pace, "Round \(round): the app answers")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
             XCTAssertTrue(eventually(10) { !settings.exists }, "Round \(round): a tap beside the menu closes it")
@@ -138,11 +138,11 @@ final class Build84PlayerUITests: XCTestCase {
         XCTAssertEqual(field("actualPlaying", app), "1", "The song still plays")
         app.buttons["Mixer"].firstMatch.tap()
         let channel = app.buttons["mixer.track-menu.drums"]
-        XCTAssertTrue(channel.waitForExistence(timeout: 10 * Host.pace))
+        XCTAssertTrue(channel.waitForExistence(timeout: 10))
         for round in 1...3 {
             channel.tap()
             let rename = app.buttons["mixer.track.rename"]
-            XCTAssertTrue(rename.waitForExistence(timeout: 10 * Host.pace), "Round \(round): the channel's menu is there")
+            XCTAssertTrue(rename.waitForExistence(timeout: 10), "Round \(round): the channel's menu is there")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
             XCTAssertTrue(eventually(10) { !rename.exists }, "Round \(round): a tap beside it closes it")
         }
@@ -155,22 +155,22 @@ final class Build84PlayerUITests: XCTestCase {
         // Asked for in words, the song gets a form of its own: several parts to jump between.
         let app = launch("assistant", ["--levels"])
         let input = app.textViews["assistant.input"]
-        XCTAssertTrue(input.waitForExistence(timeout: 30 * Host.pace))
+        XCTAssertTrue(input.waitForExistence(timeout: 30))
         input.tap()
         input.typeText("compose a calm handpan ambient track")
         let ask = app.buttons["assistant.generate"]
         reveal(ask, in: app)
         ask.tap()
-        XCTAssertTrue(app.navigationBars["Compose with Claude"].waitForExistence(timeout: 15 * Host.pace), "The composer opens with the words")
+        XCTAssertTrue(app.navigationBars["Compose with Claude"].waitForExistence(timeout: 15), "The composer opens with the words")
         let allow = app.buttons["ai.consent.allow"]
-        if allow.waitForExistence(timeout: 3 * Host.pace) { allow.tap() }
+        if allow.waitForExistence(timeout: 3) { allow.tap() }
         let compose = app.buttons["ai.compose"]
-        XCTAssertTrue(compose.waitForExistence(timeout: 8 * Host.pace))
+        XCTAssertTrue(compose.waitForExistence(timeout: 8))
         reveal(compose, in: app)
         compose.tap()
 
         let listen = app.buttons["ai.listen"]
-        XCTAssertTrue(app.staticTexts["ai.explanation"].waitForExistence(timeout: 30 * Host.pace), "The draft is there")
+        XCTAssertTrue(app.staticTexts["ai.explanation"].waitForExistence(timeout: 30), "The draft is there")
         reveal(listen, in: app)
         listen.tap()
         // The levels take a few seconds; the button says so and then plays.

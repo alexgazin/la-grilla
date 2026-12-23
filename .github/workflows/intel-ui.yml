@@ -3,17 +3,18 @@ name: Selected UI tests on an Intel machine
 # by Runner"). Intel machines are free at once. A push with [intel-ui] in its message compiles the iPhone app (ios.yml,
 # job iphone) and runs the tests named in scripts/ci/intel_ui_cases.txt here, shared out over four machines (with the
 # job iphone that is all an account may run at once). It is a quick look at what a change touches; the release check
-# still needs the whole suite of ios.yml.
+# still needs the whole suite of ios.yml. With [rest] as well, the list is scripts/ci/intel_ui_rest.txt: the tests of the
+# parts whose ARM jobs never got a machine.
 on:
   push:
     branches-ignore: [main]
   workflow_dispatch:
 env:
-  GRILLA_CASES: scripts/ci/intel_ui_cases.txt
+  GRILLA_CASES: ${{ contains(github.event.head_commit.message, '[rest]') && 'scripts/ci/intel_ui_rest.txt' || 'scripts/ci/intel_ui_cases.txt' }}
   # The Xcode of ios.yml. This image has the iOS 26.2 simulator that goes with it, for Intel too.
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 concurrency:
-  group: intel-ui-${{ github.ref }}
+  group: intel-ui-${{ contains(github.event.head_commit.message, '[rest]') && 'rest-' || '' }}${{ github.ref }}
   cancel-in-progress: ${{ contains(github.event.head_commit.message, '[intel-ui]') }}
 jobs:
   selected:
@@ -75,6 +76,8 @@ jobs:
             FILTER+=("-only-testing:LaGrillaUITests/$case_id"); REQUIRED+=(--require-test "$case_id")
           done < "$GRILLA_CASES"
           if [ "${#FILTER[@]}" -eq 0 ]; then echo "No case for this machine."; exit 0; fi
+          bash scripts/ci/watch_busy_app.sh BusySamples & WATCH=$!
+          trap 'kill $WATCH 2>/dev/null || true' EXIT
           python3 scripts/ci/run_native.py --timeout-seconds 7200 --deadline-env GRILLA_NATIVE_DEADLINE_EPOCH --label intel-selected --scope focused "${REQUIRED[@]}" --log uitests.log --status native-process-status.json -- xcodebuild "${FILTER[@]}" -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled NO -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
       - name: Export the attachments
         if: always() && !cancelled()
@@ -94,4 +97,5 @@ jobs:
             simulator-inventory-at-selection.json
             ci-audio.log
             NativeAttachments
+            BusySamples
             TestResults.xcresult
