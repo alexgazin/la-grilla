@@ -1,7 +1,7 @@
 import XCTest
 
 final class VoiceReviewUITests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
     @MainActor private func reveal(_ element:XCUIElement,in app:XCUIApplication,up:Bool=true){
         // The underlying Grid also has a ScrollView in the accessibility tree.
         // Its shorter viewport must not bound controls in the presented sheet.

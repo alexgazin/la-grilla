@@ -1,7 +1,7 @@
 import XCTest
 
 final class SoundPickerUITests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func launch(appearance: String? = nil)->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

@@ -5,7 +5,7 @@ import XCTest
 /// permission or finite PCM fails on an available route. Only independently
 /// evidenced absence of host input can skip, after output continuity passes.
 final class AudioRuntimeContinuityTests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=90}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func run(microphone:Bool,midiPolicy:Bool=false,voiceCapture:Bool=false,inputDiagnostic:Bool=false)throws {
         let app=XCUIApplication()

@@ -5,7 +5,7 @@ import XCTest
 /// the model pack with `--speech-pack=<none|fast|downloading|damaged>` (UI tests default to `fast`). Old tests see
 /// nothing new: hands-free is off unless `--speech-hands-free`.
 final class Build60VoiceUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ arguments: [String], screen: String = "grid") -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

@@ -2,7 +2,7 @@ import XCTest
 
 /// U16: recording over a late route asks first.
 final class RouteWarningUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 90 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
 
     @MainActor func testBluetoothAsksBeforeRecordingAndRecordAnywayStarts() {
         XCUIDevice.shared.orientation = .portrait

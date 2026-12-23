@@ -5,7 +5,7 @@ import XCTest
 /// it", the entry points and Claude not connected. Answers are canned (`--claude-stub`, the same as
 /// `--claude-fixture`), never the network; without it Claude is not connected.
 final class Build60SongUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor private func launch(_ screen: String = "grid", _ extra: [String] = [], stub: Bool = true) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

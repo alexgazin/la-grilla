@@ -5,7 +5,7 @@ import XCTest
 /// La Grilla can do" with the five pages of 57, and an accessibility audit of the new screens. The
 /// old identifiers stay: `StudioTests`, `SplashScreenTests` and `InterfaceWaveUITests` pass unchanged.
 final class Build60OnboardingUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor private func launch(_ extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

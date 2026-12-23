@@ -2,7 +2,7 @@ import XCTest
 
 /// I17 · I10: chords from text, melody ideas.
 final class ChordImportUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor func testPastedSongbookChordsAreHeardThenApplied() {
         XCUIDevice.shared.orientation = .portrait

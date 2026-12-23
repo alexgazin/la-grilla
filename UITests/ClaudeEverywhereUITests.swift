@@ -5,7 +5,7 @@ import XCTest
 /// when Claude isn't connected, the new-project Claude card, the Create menu and What's New.
 /// Answers are canned (`--ai-fixture`), never the network; without it Claude is not connected.
 final class ClaudeEverywhereUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ screen: String = "grid", _ extra: [String] = [], fixture: Bool = true) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

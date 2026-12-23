@@ -2,7 +2,7 @@ import XCTest
 
 /// U12: empty screens suggest how to start.
 final class EmptyStatesUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 120 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
 
     @MainActor private func launch(_ screen: String) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

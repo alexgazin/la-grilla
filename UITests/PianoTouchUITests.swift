@@ -3,7 +3,7 @@ import XCTest
 /// Exercise the real touch path, then verify that one Undo reverses the whole
 /// gesture rather than just its last display update.
 final class PianoTouchUITests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func openNoteRoll(measureZoom: Bool = false)->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

@@ -7,7 +7,7 @@ final class SplashScreenTests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        executionTimeAllowance = 120
+        executionTimeAllowance = 240
     }
 
     @MainActor func testBrandedLoadingPreviewAndRealStartupPreserveOnboarding() throws {

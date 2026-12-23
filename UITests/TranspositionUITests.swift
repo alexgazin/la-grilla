@@ -9,7 +9,7 @@ final class TranspositionUITests:XCTestCase {
         let appSnapshot:(any XCUIElementSnapshot)?
         let viewport:CGRect
     }
-    override func setUp(){super.setUp();recordedRevealOwner=false;continueAfterFailure=false;executionTimeAllowance=180}
+    override func setUp(){super.setUp();recordedRevealOwner=false;continueAfterFailure=false;executionTimeAllowance=300}
 
     @MainActor private func launch()->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

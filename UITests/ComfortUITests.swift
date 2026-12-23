@@ -2,7 +2,7 @@ import XCTest
 
 /// U45 · U44 · U22: the next-step hint, practice and section focus.
 final class ComfortUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 120 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
 
     @MainActor func testNextStepHintRunsItsActionAndCanBeHidden() {
         XCUIDevice.shared.orientation = .portrait

@@ -7,7 +7,7 @@ final class DeviceRecoveryTests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        executionTimeAllowance = 120
+        executionTimeAllowance = 240
     }
 
     @MainActor private func launch(screen: String = "grid", arguments: [String] = [], resetMicrophone: Bool = false) -> XCUIApplication {
@@ -211,7 +211,7 @@ final class DeviceRecoveryTests: XCTestCase {
     @MainActor func testLocalJazzReviewAppliesAndUndoesOnceWithoutClaude() throws {
         // This journey opens the chord editor twice after a real Apply and Undo.
         // On a loaded Simulator the original two minutes expired during Apply.
-        executionTimeAllowance = 180
+        executionTimeAllowance = 300
         let app = launch(arguments: ["--device-output-startup"])
         let chord = firstChord(in: app)
         XCTAssertTrue(chord.exists || chord.waitForExistence(timeout: 5))

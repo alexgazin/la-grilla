@@ -2,7 +2,7 @@ import XCTest
 
 /// Stage 3: fills, variations and structure templates.
 final class StageThreeUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 150 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ screen: String) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

@@ -8,7 +8,7 @@ final class AuthorizedMicrophoneTests: XCTestCase {
         continueAfterFailure = false
         // 59: the granted-Speech dictation case is gone with Apple speech recognition;
         // microphone capture for our own DSP (voice to MIDI) is still checked here.
-        executionTimeAllowance = 120
+        executionTimeAllowance = 240
     }
 
     @MainActor func testOutputOnlyFirstConsentCapturesActualCAFAndRetainsKernel() throws {

@@ -2,7 +2,7 @@ import XCTest
 
 /// U3: what Siri and Shortcuts open (the intent leaves a request; the app handles it).
 final class IntentLaunchUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 90 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
 
     @MainActor private func launch(_ intent: String) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

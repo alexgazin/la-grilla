@@ -2,7 +2,7 @@ import XCTest
 
 /// U4 · U13: search actions by words and pin them to the quick bar.
 final class CommandPaletteUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 150 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch() -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

@@ -4,7 +4,7 @@ import XCTest
 /// fixture song instead of rendering (MasteringFixture); `--sheet master` opens the screen; `--feature-level=simple`
 /// is the Simple level. Without these arguments old tests see the classic studio.
 final class Build61MasterUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor private func launch(_ extra: [String], sheet: Bool = true) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

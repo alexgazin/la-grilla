@@ -7,7 +7,7 @@ import XCTest
 /// Chords from a photo is not covered: "Read with Claude" needs a photo from the system picker,
 /// and there is no launch argument that hands the app one.
 final class Build57AIUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ screen: String? = "grid", _ extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

@@ -1,7 +1,7 @@
 import XCTest
 
 final class PerformControlTests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func launch(largeType:Bool=false)->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

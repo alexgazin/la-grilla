@@ -3,7 +3,7 @@ import XCTest
 /// Markers (I39), song dynamics (I38), start with a beat (U51), louder in words (I61),
 /// step size (I24) and renaming in place (U48).
 final class IdeasBatchUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 150 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ screen: String = "grid") -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

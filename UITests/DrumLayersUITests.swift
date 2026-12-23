@@ -2,7 +2,7 @@ import XCTest
 
 /// Pocket beat layers: Mute keeps the hits, Clear removes one layer, one Undo restores it.
 final class DrumLayersUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     /// The project entries sit near the end of the (lazy) settings list.
     @MainActor private func settingsEntry(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {

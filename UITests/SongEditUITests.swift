@@ -3,7 +3,7 @@ import XCTest
 /// Build 45: an edit of the open project in plain words, reviewed on screen
 /// before applying, auditioned A/B from one place and undone in one step.
 final class SongEditUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ language: String) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

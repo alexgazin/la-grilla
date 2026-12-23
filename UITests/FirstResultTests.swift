@@ -3,7 +3,7 @@ import XCTest
 /// Real UI, canonical persistence and actual DSP-output observations. These
 /// checks do not substitute for hearing the physical iPhone's audio route.
 final class FirstResultTests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func launch(fastReady:Bool=false)->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

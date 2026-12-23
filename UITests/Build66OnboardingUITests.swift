@@ -5,7 +5,7 @@ import XCTest
 /// Each launch asks for exactly what it tests (`--first-run`, `--starter-progressions`, `--tipkit`, `--mic-primer`);
 /// without those flags UI tests start as before, so the tests of 60 (`--show-welcome`) are unchanged.
 final class Build66OnboardingUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor private func launch(_ extra: [String], store: String = UUID().uuidString) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

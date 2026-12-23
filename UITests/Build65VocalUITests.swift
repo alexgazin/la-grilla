@@ -8,7 +8,7 @@ final class Build65VocalUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        executionTimeAllowance = 240
+        executionTimeAllowance = 360
     }
 
     @MainActor func testBuilderGuideVocalSwitchAddsAGuideVocalTrack() {

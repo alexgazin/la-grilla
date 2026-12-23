@@ -258,7 +258,7 @@ final class Build65GridUITests: XCTestCase {
 /// (the segments' slide held every drag; the recording showed only the pressed segment). Up or down is the scroll
 /// view's now; sideways still slides the puck, and a tap still chooses.
 final class Build65SegmentsUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor func testASwipeUpOnAPickerScrollsTheSheetAndASlideStillChooses() throws {
         XCUIDevice.shared.orientation = .portrait

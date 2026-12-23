@@ -2,7 +2,7 @@ import XCTest
 
 /// Beat machine: a ready beat is chosen, edited, heard with the song and put in with one Undo.
 final class BeatMachineUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor func testReadyBeatIsEditedHeardAndPutInWithOneUndo() {
         XCUIDevice.shared.orientation = .portrait

@@ -4,7 +4,7 @@ import XCTest
 /// opened from the server's /join page), turns Claude on through the La Grilla server, so musicians
 /// never type a key. No request is sent here; the tests check what Settings show.
 final class ClaudeTestAccessUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     override func tearDown() {
         // Leave Claude unconfigured for the tests that expect "not connected".

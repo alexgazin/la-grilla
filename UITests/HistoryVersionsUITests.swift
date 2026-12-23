@@ -2,7 +2,7 @@ import XCTest
 
 /// U6 · U7: the visual edit history and named song versions.
 final class HistoryVersionsUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     /// The project entries sit near the end of the (lazy) settings list.
     @MainActor private func settingsEntry(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {

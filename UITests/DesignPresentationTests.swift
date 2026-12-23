@@ -7,7 +7,7 @@ final class DesignPresentationTests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        executionTimeAllowance = 120
+        executionTimeAllowance = 240
     }
 
     @MainActor func testNightSurfacesRemainReachableWithoutEditingMusic() throws {

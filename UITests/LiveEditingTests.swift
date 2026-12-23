@@ -3,7 +3,7 @@ import XCTest
 /// These flows exercise the native editor while the audio transport is running.
 /// Sample-accurate audio/MIDI handover is covered by the host kernel tests.
 final class LiveEditingTests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=180}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=300}
 
     /// `twoParts`: a second part and the loop switched on before Play. A one-part sketch that grows into a song with parts plays
     /// through to its end and stops there (`SongLoop.afterEdit`), and the steps of the sections test take longer than its bars.

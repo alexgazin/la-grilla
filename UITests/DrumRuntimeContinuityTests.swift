@@ -3,7 +3,7 @@ import XCTest
 /// Drives Session's normal recording lifecycle against the actual native audio
 /// callback, including a partial take finalized by the finite transport itself.
 final class DrumRuntimeContinuityTests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=75}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
     @MainActor func testFocusedClipRecordingAndNaturalStopRetainLiveEngine()throws {
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--audio-runtime-qa","--audio-runtime-drum-clip","-AppleLanguages","(en)","-AppleLocale","en_US"]

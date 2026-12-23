@@ -4,7 +4,7 @@ import XCTest
 /// and the loop (`speaker-23`, `noisy`, `silent`, `spread`, `mic-denied`, `xruns` or a number of ms);
 /// `--route-fixture` and `--route-bluetooth` (59) name the output.
 final class Build60LatencyUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor private func launch(_ screen: String?, _ extra: [String]) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

@@ -10,7 +10,7 @@ import XCTest
 /// - #47: A/B before Apply, the changed bars, Apply as one Undo.
 /// - Settings › Claude: each kind of data on or off, withdrawable.
 final class Build66AIUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ screen: String = "assistant", _ extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait

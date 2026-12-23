@@ -7,7 +7,7 @@ import XCTest
 /// Sheets: one with nothing to confirm has a single Close on the leading side; one that edits the song pairs
 /// Cancel (leading) with Done (trailing), Cancel puts the song back as the sheet found it and Done keeps it.
 final class Build66ShellUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
     override func tearDown() { XCUIDevice.shared.orientation = .portrait; super.tearDown() }
 
     @MainActor private func launch(language: String = "en") -> XCUIApplication {

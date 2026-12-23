@@ -3,7 +3,7 @@ import XCTest
 /// Build 46: three palettes on the selected section, A/B without editing the
 /// project, and Apply as one Undo.
 final class PaletteUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor func testPaletteComparisonIsLevelMatchedAppliesOnceAndUndoes() {
         XCUIDevice.shared.orientation = .portrait

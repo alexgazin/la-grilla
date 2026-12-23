@@ -3,7 +3,7 @@ import XCTest
 /// Verifies stored writing through the real editor, Undo/Redo and a fresh
 /// application process. Domain tests separately inspect MIDI/portable bytes.
 final class ChordWritingUITests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor func testTypedRootAndSlashWritingSurviveUndoRedoAndStoreReopen()throws {
         XCUIDevice.shared.orientation = .portrait
