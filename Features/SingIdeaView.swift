@@ -150,12 +150,14 @@ struct SingIdeaCaptureView: View {
         }
         .accessibilityIdentifier("idea.tempo")
         Text(verbatim: voiceText("Key") + " · " + value.key.name).font(.footnote).accessibilityIdentifier("idea.key")
-        Picker(selection: Binding(get: { value.role }, set: { idea?.role = $0 })) {
-            Text("Chorus", tableName: "Voice").tag("Chorus")
-            Text("Verse", tableName: "Voice").tag("Verse")
-            Text("Claude decides", tableName: "Voice").tag("")
+        LabeledContent {   // 84: outside a form a picker shows its value alone
+            Picker(selection: Binding(get: { value.role }, set: { idea?.role = $0 })) {
+                Text("Chorus", tableName: "Voice").tag("Chorus")
+                Text("Verse", tableName: "Voice").tag("Verse")
+                Text("Claude decides", tableName: "Voice").tag("")
+            } label: { Text("Part", tableName: "Voice") }
+                .labelsHidden().accessibilityIdentifier("idea.part")
         } label: { Text("Part", tableName: "Voice") }
-            .accessibilityIdentifier("idea.part")
         Button { onUse(value) } label: { Text("Use in the song", tableName: "Voice").font(StudioTypography.action).frame(maxWidth: .infinity, minHeight: 48) }
             .buttonStyle(StudioActionStyle())
             .accessibilityIdentifier("idea.use")

@@ -333,11 +333,18 @@ struct MixerView: View {
                     .accessibilityIdentifier("mixer.details.solo")
                 LabeledContent("Pan", value: panText(track.pan))
                 let dynamics = track.dynamics ?? TrackDynamics()
-                Picker("Reverb send", selection: Binding(get: { dynamics.reverbSend }, set: { send in setDynamics(track.id) { $0.reverbSend = send } })) {
-                    Text("Off").tag(0.0); Text("Small").tag(0.15); Text("Medium").tag(0.3); Text("Large").tag(0.5)
+                // 84: outside a form a picker shows its value alone ("Off", "Off"): the row names it.
+                LabeledContent("Reverb send") {
+                    Picker("Reverb send", selection: Binding(get: { dynamics.reverbSend }, set: { send in setDynamics(track.id) { $0.reverbSend = send } })) {
+                        Text("Off").tag(0.0); Text("Small").tag(0.15); Text("Medium").tag(0.3); Text("Large").tag(0.5)
+                    }
+                    .labelsHidden().accessibilityIdentifier("mixer.details.reverb")
                 }
-                Picker("Drive", selection: Binding(get: { dynamics.drive }, set: { amount in setDynamics(track.id) { $0.drive = amount } })) {
-                    Text("Off").tag(0.0); Text("Light").tag(0.3); Text("Heavy").tag(0.7)
+                LabeledContent("Drive") {
+                    Picker("Drive", selection: Binding(get: { dynamics.drive }, set: { amount in setDynamics(track.id) { $0.drive = amount } })) {
+                        Text("Off").tag(0.0); Text("Light").tag(0.3); Text("Heavy").tag(0.7)
+                    }
+                    .labelsHidden().accessibilityIdentifier("mixer.details.drive")
                 }
                 Button(TransportText.string("Center pan"), systemImage: "arrow.left.and.right") {
                     finishGesture(); session.mixerImmediate { if $0.tracks.indices.contains(index) { $0.tracks[index].pan = 0 } }; Luz.Haptics.selection()

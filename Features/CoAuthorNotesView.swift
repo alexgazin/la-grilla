@@ -19,10 +19,12 @@ struct CoAuthorNotesView: View {
                         TextField("Your name", text: $author).textFieldStyle(.roundedBorder).accessibilityIdentifier("notes.author")
                         TextField("A note for your co-author", text: $text, axis: .vertical).lineLimit(2...5).textFieldStyle(.roundedBorder)
                             .accessibilityIdentifier("notes.text")
-                        Picker("Where", selection: $sectionID) {
-                            Text("Whole song").tag(nil as UUID?)
-                            ForEach(session.project.sections) { section in Text(section.name).tag(Optional(section.id)) }
-                        }.pickerStyle(.menu)
+                        LabeledContent("Where") {
+                            Picker("Where", selection: $sectionID) {
+                                Text("Whole song").tag(nil as UUID?)
+                                ForEach(session.project.sections) { section in Text(section.name).tag(Optional(section.id)) }
+                            }.pickerStyle(.menu).labelsHidden()
+                        }
                         Button { add() } label: { Text("Add note").frame(maxWidth: .infinity, minHeight: 44) }
                             .buttonStyle(StudioActionStyle()).disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("notes.add-note")

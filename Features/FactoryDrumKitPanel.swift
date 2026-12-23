@@ -18,9 +18,11 @@ struct FactoryDrumKitPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             StudioSegments(title: "Factory kits", selection: $kit,
                            options: [(.pocket, "Pocket"), (.dusty, "Dusty"), (.coast, "Coast")])
-            Picker("More kits", selection: $kit) {
-                ForEach(FactoryDrumKit.allCases, id: \.self) { kit in Text(verbatim: kit.title).tag(kit) }
-            }.pickerStyle(.menu).accessibilityIdentifier("pad-samples.more-kits")
+            LabeledContent("More kits") {
+                Picker("More kits", selection: $kit) {
+                    ForEach(FactoryDrumKit.allCases, id: \.self) { kit in Text(verbatim: kit.title).tag(kit) }
+                }.pickerStyle(.menu).labelsHidden().accessibilityIdentifier("pad-samples.more-kits")
+            }
             Text(description)
                 .font(.subheadline)
                 .foregroundStyle(Color.muted)

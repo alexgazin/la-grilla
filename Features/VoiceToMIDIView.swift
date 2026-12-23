@@ -417,8 +417,10 @@ extension VoiceToMIDIView {
 
     var destinationPicker:some View {
         VStack(alignment:.leading,spacing:6){
-            Picker("Destination",selection:$target){Text("New melody track").tag(nil as UUID?);ForEach(session.project.tracks.filter{$0.role == .melody}){t in Text(t.displayName).tag(Optional(t.id))}}
-                .pickerStyle(.menu).disabled(draftLocked).accessibilityIdentifier("voice.destination")
+            LabeledContent("Destination") {
+                Picker("Destination",selection:$target){Text("New melody track").tag(nil as UUID?);ForEach(session.project.tracks.filter{$0.role == .melody}){t in Text(t.displayName).tag(Optional(t.id))}}
+                    .pickerStyle(.menu).labelsHidden().disabled(draftLocked).accessibilityIdentifier("voice.destination")
+            }
             if target != nil{Text("Melody notes in the selected section will be replaced. Other sections stay as written.").font(.caption).foregroundStyle(Color.studioText)}
         }
     }
@@ -474,10 +476,12 @@ extension VoiceToMIDIView {
     var snapPanel:some View {
         DisclosureGroup(isExpanded:$snapExpanded){
             VStack(alignment:.leading,spacing:12){
-                Picker("Rhythm",selection:$options.rhythm){
-                    Text("As sung").tag(RhythmSnap.asSung);Text("Soft 50%").tag(RhythmSnap.soft);Text(verbatim:"1/16").tag(RhythmSnap.sixteenth)
-                    Text(verbatim:"1/8").tag(RhythmSnap.eighth);Text("1/8 triplet").tag(RhythmSnap.eighthTriplet);Text("Song swing").tag(RhythmSnap.songSwing)
-                }.pickerStyle(.menu).accessibilityIdentifier("voice.snap.rhythm")
+                LabeledContent("Rhythm") {
+                    Picker("Rhythm",selection:$options.rhythm){
+                        Text("As sung").tag(RhythmSnap.asSung);Text("Soft 50%").tag(RhythmSnap.soft);Text(verbatim:"1/16").tag(RhythmSnap.sixteenth)
+                        Text(verbatim:"1/8").tag(RhythmSnap.eighth);Text("1/8 triplet").tag(RhythmSnap.eighthTriplet);Text("Song swing").tag(RhythmSnap.songSwing)
+                    }.pickerStyle(.menu).labelsHidden().accessibilityIdentifier("voice.snap.rhythm")
+                }
                 StudioSegments(title:"Pitch",selection:$options.pitch,options:[(.semitone,"Semitones"),(.scale,"Scale"),(.chordTones,"Chord tones")],identifier:"voice.snap.pitch")
                 if options.pitch == .chordTones && !partHasChords{Text("No chords in this part").font(.caption).foregroundStyle(Color.muted)}
                 StudioSegments(title:"Expression",selection:$options.expression,options:[(.bendsAndVibrato,"Bends & vibrato"),(.vibratoOnly,"Vibrato only"),(.flat,"voice.expression.flat")],identifier:"voice.snap.expression")
