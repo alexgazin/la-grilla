@@ -34,7 +34,6 @@ struct TrackBuilderView: View {
     /// Listen or Create pressed while the description still had to be read: continue after it.
     @State private var afterReview: AfterReview?
     private enum AfterReview { case listen(Int?), save }
-    @Environment(\.scenePhase) private var phase
     @FocusState private var editing: Bool
 
     init(session:Session) {
@@ -69,7 +68,7 @@ struct TrackBuilderView: View {
                     TextField("A mellow late-night hip-hop beat",text:$idea,axis:.vertical)
                         .lineLimit(2...5).focused($editing).accessibilityIdentifier("builder.idea")
                         .onChange(of:idea) { _,text in
-                            if text.count > 2000 { idea=String(text.prefix(2000)) }
+                            if text.count > MusicianWords.limit { idea=String(text.prefix(MusicianWords.limit)) }
                             feedback=nil; history.removeAll(); invalidatePreview()
                         }
                     if session.editingArrangementCopy {
@@ -248,7 +247,7 @@ struct TrackBuilderView: View {
                         }
                     }.disabled(preparation != nil || interpreting != nil).accessibilityIdentifier("builder.preview")
                     if session.harmonyPreview && previewPart == nil, let preview {
-                        SketchPlayhead(session: session, length: preview.project.length)
+                        SketchPlayhead(session: session, song: preview.project)
                     }
                     // U5: the same promise as every listening block.
                     Text("Nothing is created until you tap Create.").font(.footnote).foregroundStyle(Color.muted)
@@ -317,7 +316,6 @@ struct TrackBuilderView: View {
             }
         }
         .onChange(of:name) { _,_ in invalidatePreview() }
-        .onChange(of:phase) { _,new in if new == .background { cancelInterpretation(); invalidatePreview() } }
         .onDisappear { cancelInterpretation(); invalidatePreview() }
     }
 
@@ -512,7 +510,9 @@ struct TrackBuilderView: View {
             do {
                 let ready: PreparedTrackDraft
                 if let preview { ready = preview } else {
-                    ready = try await SoundBankLibrary.shared.prepareTrackDraft(brief: snapshot, name: projectName, sourcePrompt: sourcePrompt)
+                    let sketch = try await SoundBankLibrary.shared.prepareTrackDraft(brief: snapshot, name: projectName, sourcePrompt: sourcePrompt)
+                    // 84: with its levels, so a sketch is as loud as a finished song and Create saves what Listen plays.
+                    ready = await SongLevels.levelled(sketch, words: sourcePrompt)
                 }
                 // 64: its recorded kit and instruments decode first, so the first bar already plays them.
                 await session.warmPreviewInstruments(for: ready.project)
@@ -813,15 +813,15 @@ private struct ChordPicker: View {
 /// The bar the sketch preview is playing, so a silent route still shows that it plays.
 private struct SketchPlayhead: View {
     let session: Session
-    let length: Int
+    let song: Project
     var body: some View {
-        let bars = max(1, length / barTicks)
+        let bars = max(1, song.length / barTicks)
         let bar = min(bars, max(1, Int(session.audio.tick) / barTicks + 1))
         VStack(alignment: .leading, spacing: 4) {
-            ProgressView(value: Double(bar), total: Double(bars)).tint(Color.mint)
+            // 84: the slider of every other «Listen»; the parts play from their own rows above.
+            PreviewScrubber(session: session, song: song, showsParts: false) {}
             Text("Playing · bar \(bar) of \(bars)").font(.footnote.monospacedDigit()).foregroundStyle(Color.muted)
+                .accessibilityIdentifier("builder.playhead")
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("builder.playhead")
     }
 }

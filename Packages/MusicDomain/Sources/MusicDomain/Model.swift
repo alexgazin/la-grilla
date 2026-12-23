@@ -444,6 +444,9 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     /// 69 · Named minus-one setups for playing live over the song (`BackingPreset`). Nil in older files and in songs
     /// without one (no key is written); an older app ignores the key, so the schema stays.
     public var backingPresets:[BackingPreset]?
+    /// 84 · Fingerprints of the melodies and lyrics the app wrote (`AppMusic`): the next song may replace those, never the musician's.
+    /// Nil in older files, whose melodies all count as the musician's; an older app ignores the key.
+    public var appMusic:[Int]?
     /// Legacy register for implicit root bass. To change it in an existing project,
     /// use MusicalEditing.setBassRegister: explicit rootBassPitch values are absolute
     /// and must be shifted atomically as well; raw field assignment does not do that.
@@ -482,6 +485,7 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
         for pattern in patterns{for note in pattern.notes ?? [] where note.expression != nil{try note.expression?.validate()}}
         if let notes{guard notes.count<=200,Set(notes.map(\.id)).count==notes.count,notes.allSatisfy({!$0.text.isEmpty && $0.text.count<=1000 && $0.author.count<=60})else{throw MusicError.invalidProject}}
         if let license{guard ["all-rights","cc-by","cc-by-nc"].contains(license)else{throw MusicError.invalidProject}}
+        if let appMusic{guard appMusic.count<=AppMusic.limit else{throw MusicError.limit}}
         try assignment?.validate()
         try scale?.validate()
         try publishing?.validate()

@@ -3426,6 +3426,7 @@
 "no mix change" = "нет изменений сведения";
 "The answer had no titles; these come from this iPhone." = "В ответе не было названий — эти придуманы на этом iPhone.";
 "The description was cut to 500 characters." = "Описание сокращено до 500 символов.";
+"The end did not fit: shorten the text." = "Конец не поместился: сократите текст.";
 "Hashtags were tidied: # first, no spaces or repeats, at most 12." = "Хэштеги приведены в порядок: # в начале, без пробелов и повторов, не больше 12.";
 "%d words do not end like “%@” and are listed last." = "Слов: %d — не оканчиваются как «%@», они в конце списка.";
 "%d lines miss the syllable count; they are marked." = "Строк не по числу слогов: %d — они отмечены.";
@@ -3848,6 +3849,7 @@
 "Don't wait" = "Не ждать";
 "Waiting for packs…" = "Жду паки…";
 "Export ready · %@ in light versions" = "Экспорт готов · %@ в лёгкой версии";
+"Export ready · %@ did not open: a simple sound plays instead" = "Экспорт готов · %@: запись не открылась, вместо неё простой звук";
 "More about packs" = "Подробнее о паках";
 "Not installed: %@. A similar sound, %@, plays for now." = "Не установлено: %@. Сейчас играет похожий звук «%@».";
 "%lld instruments aren't installed; similar built-in sounds play for now." = "Не установлено %lld инструментов — сейчас играют похожие встроенные звуки.";

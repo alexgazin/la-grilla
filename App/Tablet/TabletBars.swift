@@ -171,6 +171,7 @@ struct TabletConsole: View {
                 HeardCommandRow(session: session)
                 QuickBar(session: session).disabled(recordLock && session.recording)
                 TransportLoopChip(session: session) // 65: "⟲ Intro · 1–4 · Play on" while a loop holds part of the song
+                TransportScrubber(session: session) // 84: the song's slider and volume, as on the iPhone
                 if layout.consoleRows == 1 {
                     HStack(spacing: LuzGlass.gap) { TabletTransport(session: session); TabletTabs(session: session).frame(maxWidth: 300) }
                 } else {

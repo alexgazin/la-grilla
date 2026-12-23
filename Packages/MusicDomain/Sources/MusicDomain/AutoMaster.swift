@@ -31,6 +31,22 @@ public enum AutoMaster {
         project.mastering == nil && !project.hasAudioTracks && project.tracks.contains { !$0.clips.isEmpty }
     }
 
+    /// 84 · Whether the song's master is the one this pass gave it, untouched since on the Master screen.
+    public static func isAutomatic(_ mastering: Mastering?) -> Bool {
+        guard let mastering else { return false }
+        return mastering.target == .custom && mastering.customLUFS == targetLUFS && mastering.glue == .medium && mastering.ceilingDBTP == -1
+            && mastering.width == 1 && !mastering.bassMono && mastering.character == .neutral
+    }
+
+    /// 84 · Takes the automatic master off a song that is being written anew. It was made for the last song: until 84 it stayed, the
+    /// second song was not levelled at all, and its quiet instruments came out 15 dB lower than on a new project.
+    public static func forget(_ project: inout Project) {
+        guard isAutomatic(project.mastering) else { return }
+        project.mastering = nil
+        if project.master > AutoLevels.startingMasterDB, project.master <= AutoLevels.masterCeilingDB { project.master = AutoLevels.startingMasterDB }
+        project.normalizeSchema()
+    }
+
     /// The streaming master for `project`, measured on its own renders; nil when it is silent,
     /// already loud, mastered, or holds recorded audio.
     public static func mastering(for project: Project, samples: SampleLibrary = SampleLibrary(), takes: any AudioTakeSource = AudioTakeLibrary()) async throws -> Mastering? {
@@ -72,11 +88,19 @@ public enum AutoMaster {
         return lift(forLUFS: source.before.integratedLUFS, in: project)
     }
 
+    /// 84 · The tracks a song plays: the ones with clips, and the bass that follows the chords, which has none of its own.
+    /// Until 83 the balance and the lift passed that bass over: it stayed at −8 dB while every other part came up by 10.
+    static func sounding(_ project: Project) -> Set<UUID> {
+        let bass = project.tracks.first { $0.role == .bass }?.id
+        let chords = project.tracks.contains { $0.role == .harmony && !$0.clips.isEmpty }
+        return Set(project.tracks.filter { !$0.mute && (!$0.clips.isEmpty || chords && $0.id == bass) }.map(\.id))
+    }
+
     /// The lift for a measured mix: up to the pre-master level, within the faders' headroom.
     static func lift(forLUFS measured: Double, in project: Project) -> Double {
         guard measured.isFinite, measured > -120 else { return 0 }
-        let tracks = project.tracks.filter { !$0.mute && !$0.clips.isEmpty && $0.locked != true }
-        guard let loudest = tracks.map(\.gain).max() else { return 0 }
+        let sounding = sounding(project)
+        guard let loudest = project.tracks.filter({ sounding.contains($0.id) && $0.locked != true }).map(\.gain).max() else { return 0 }
         let headroom = max(0, faderCeilingDB - loudest)
         let wanted = max(0, preMasterLUFS - measured)
         let lift = min(wanted, headroom)
@@ -86,7 +110,8 @@ public enum AutoMaster {
     /// Raises the faders of the song's own tracks by `db` (none past +6 dB).
     public static func applyLift(_ db: Double, to project: inout Project) {
         guard db > 0 else { return }
-        for index in project.tracks.indices where !project.tracks[index].mute && !project.tracks[index].clips.isEmpty && project.tracks[index].locked != true {
+        let sounding = sounding(project)
+        for index in project.tracks.indices where sounding.contains(project.tracks[index].id) && project.tracks[index].locked != true {
             project.tracks[index].gain = min(faderCeilingDB, project.tracks[index].gain + db)
         }
     }

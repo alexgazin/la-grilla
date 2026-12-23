@@ -35,7 +35,7 @@ struct FactoryDrumKitPanel: View {
             }
         }
         .onChange(of: kit) { _, _ in stopPreview(); error = nil; lastAuditionSeconds = 0 }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { stopPreview() } }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { stopPreview() } }  // 84: not for Control Center
         .onDisappear { stopPreview() }
     }
 

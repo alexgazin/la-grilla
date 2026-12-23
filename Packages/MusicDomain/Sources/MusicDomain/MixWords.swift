@@ -249,7 +249,7 @@ public enum MixWordsTask: ClaudeTask {
     public static func content(_ input: Input) throws -> [ClaudeContent] {
         let project = input.project
         var lines = [ClaudePipeline.header(task: "mix changes from words", language: input.language, variation: input.variation)]
-        lines.append("Request: " + String(input.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)))
+        lines.append("Request: " + MusicianWords.sent(input.text))
         lines.append(SongDigest.text(project, focus: .song, detail: [.mix]))
         let fx = project.masterFX ?? MasterFX()
         lines.append("Master: space \(fx.space?.title.lowercased() ?? "room"), echo \(String(format: "%.2f", fx.delayWet)), limiter \(fx.limiter == true ? "on" : "off")")

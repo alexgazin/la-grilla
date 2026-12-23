@@ -37,6 +37,11 @@ struct ClaudeComposerView: View {
     @State private var change: AIChangeSummary?
     /// 66: the A side (the song as it is) is playing, not the plan.
     @State private var playingOriginal = false
+    /// 84: the plan's levels, worked out while it is read, so Listen plays what Apply writes.
+    @State private var levels = SongLevels()
+    /// 84: a tap on Listen or Apply that waits for them, a few seconds.
+    @State private var waiting: Task<Void, Never>?
+    @State private var applying = false
 
     enum Phase {
         case idle
@@ -46,14 +51,9 @@ struct ClaudeComposerView: View {
         case ready(ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, baseRevision: Int, claude: Bool)
     }
 
-    /// A melody or a recording the musician made: then the AI never rewrites the form.
-    private var hasOwnMusic: Bool {
-        let project = session.project
-        if !(project.audioTracks ?? []).isEmpty { return true }
-        if project.sections.contains(where: { !($0.lyrics ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) { return true }
-        let melodyPatterns = Set(project.tracks.filter { $0.role == .melody }.flatMap(\.clips).map(\.patternID))
-        return project.patterns.contains { melodyPatterns.contains($0.id) && !($0.notes ?? []).isEmpty }
-    }
+    /// A melody or a recording the musician made: then the AI never rewrites the form. 84: a melody the app wrote is not the musician's
+    /// (`AppMusic`): a second song asked for in the same project used to keep the first one's parts, chords and band.
+    private var hasOwnMusic: Bool { AppMusic.hasOwn(session.project) }
     private var brief: BackingBrief {
         let styleText = (genres.map { $0.title } + [style]).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: ", ")
         var brief = BackingBrief(style: styleText, mood: mood, keepKeyAndTempo: keepKeyAndTempo, form: form, lockedSections: locked, variation: variation)
@@ -101,7 +101,7 @@ struct ClaudeComposerView: View {
             startFromWords()
             if hasOwnMusic, form == .free { form = .keep }
         }
-        .onDisappear { task?.cancel(); session.endHarmonyPreview() }
+        .onDisappear { task?.cancel(); stopWaiting(); session.endHarmonyPreview() }
     }
 
     // MARK: Consent (App Store 5.1.2(i))
@@ -170,15 +170,11 @@ struct ClaudeComposerView: View {
                             .frame(minHeight: 44).accessibilityIdentifier("ai.genre.clear")
                     }
                 }
-                TextField("Or in your words: handpan ambient, slow reggae…", text: $style).accessibilityIdentifier("ai.style")
-                TextField("Mood and wishes (any language)", text: $mood, axis: .vertical).lineLimit(2...10)
-                    .onChange(of: mood) { _, text in if text.count > BackingBrief.wishLimit { mood = String(text.prefix(BackingBrief.wishLimit)) } }
-                    .accessibilityIdentifier("ai.mood")
+                TextField("Or in your words: handpan ambient, slow reggae…", text: $style, axis: .vertical).lineLimit(1...6).accessibilityIdentifier("ai.style")
+                    .wordsLimit($style, identifier: "ai.style.count")
                 // 80 · A detailed description of a track needs room; the count says how much is left.
-                if mood.count > 200 {
-                    Text(verbatim: "\(mood.count) / \(BackingBrief.wishLimit)").font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
-                        .frame(maxWidth: .infinity, alignment: .trailing).accessibilityIdentifier("ai.mood.count")
-                }
+                TextField("Mood and wishes (any language)", text: $mood, axis: .vertical).lineLimit(2...10).accessibilityIdentifier("ai.mood")
+                    .wordsLimit($mood, identifier: "ai.mood.count")
                 Toggle("Chords, beat and quiet background only", isOn: $accompanimentOnly).tint(.mint).accessibilityIdentifier("ai.accompaniment-only")
             } header: {
                 Text("Style")
@@ -293,25 +289,49 @@ struct ClaudeComposerView: View {
                     }
                     .accessibilityIdentifier("ai.listen.a")
                 }
-                let playingB = session.harmonyPreview && !playingOriginal
-                Button { listen(result.project) } label: {
-                    Label(AIStrings.t(playingB ? "Stop" : result.project.length == session.project.length ? "B · After" : "Listen"), systemImage: playingB ? "stop.fill" : "play.fill")
-                }
-                .accessibilityIdentifier("ai.listen")
+                Button { listen(result.project) } label: { listenLabel(result.project) }
+                    .disabled(applying).accessibilityIdentifier("ai.listen")
                 // 80 · Drag to any second, or jump to a part, without sitting through the intro again.
                 let heard = session.harmonyPreview && playingOriginal ? session.project : result.project
-                PreviewScrubber(session: session, song: heard) { listen(result.project) }
-                Button { apply(result.project, upgrades: result.upgrades, base: base) } label: { Label("Apply to the song", systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(StudioActionStyle()).accessibilityIdentifier("ai.apply")
-                Button { variation += 1; session.endHarmonyPreview(); compose() } label: { Label("Try again", systemImage: "arrow.clockwise") }.accessibilityIdentifier("ai.again")
-                Button("Change the request") { session.endHarmonyPreview(); phase = .idle }
+                PreviewScrubber(session: session, song: heard) { if waiting == nil { listen(result.project) } }.disabled(applying)
+                Button { apply(result, base: base) } label: { applyLabel }
+                    .buttonStyle(StudioActionStyle()).disabled(applying).accessibilityIdentifier("ai.apply")
+                Button { variation += 1; stopWaiting(); session.endHarmonyPreview(); compose() } label: { Label("Try again", systemImage: "arrow.clockwise") }
+                    .disabled(applying).accessibilityIdentifier("ai.again")
+                Button("Change the request") { stopWaiting(); session.endHarmonyPreview(); phase = .idle }.disabled(applying)
             }
         }
         // 64: the candidate's recorded kit decodes before Listen, so its first bar plays it.
         .task(id: Set(result.project.tracks.compactMap(\.studioSound))) { await session.warmPreviewInstruments(for: result.project) }
         // 66: what the plan changes, once per plan; the grid outlines the same bars.
-        .task(id: "\(base)|\(variation)|\(explanation)") { await workOutChange(result.project, base: base) }
-        .onDisappear { AIDiffHighlight.shared.clear() }
+        .task(id: "\(base)|\(variation)|\(explanation)") {
+            // 84: a new plan is heard from its start, with its own levels.
+            session.previewPlace = 0
+            levels.measure(result.project, words: requestWords, holding: result.held, in: session)
+            await workOutChange(result.project, base: base)
+        }
+        .onDisappear { AIDiffHighlight.shared.clear(); stopWaiting(); levels.cancel() }
+    }
+
+    /// The words the balance is chosen by, next to the notes (`AutoMix.genre`).
+    private var requestWords: String { brief.style + " " + brief.mood }
+
+    /// Stop, a spinner while the tap waits for the levels, or what plays.
+    @ViewBuilder private func listenLabel(_ candidate: Project) -> some View {
+        if session.harmonyPreview && !playingOriginal {
+            Label(AIStrings.t("Stop"), systemImage: "stop.fill")
+        } else if waiting != nil && !applying {
+            HStack(spacing: StudioMetrics.tight) { ProgressView(); Text("Preparing instruments…") }
+        } else {
+            Label(AIStrings.t(candidate.length == session.project.length ? "B · After" : "Listen"), systemImage: "play.fill")
+        }
+    }
+
+    private var applyLabel: some View {
+        HStack(spacing: StudioMetrics.tight) {
+            if applying { ProgressView(); Text("Preparing instruments…") } else { Label("Apply to the song", systemImage: "checkmark") }
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
     }
 
     /// 66 · The plan against the song as it is (only while the song is still the one it was made from).
@@ -345,7 +365,7 @@ struct ClaudeComposerView: View {
     private func startFromWords() {
         let words = initialText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !words.isEmpty {
-            mood = String(words.prefix(BackingBrief.wishLimit))
+            mood = String(words.prefix(MusicianWords.limit))
             session.composerIdea = ""
         }
         if !hasOwnMusic, !words.isEmpty || !keepKeyAndTempo { form = .free }
@@ -385,15 +405,45 @@ struct ClaudeComposerView: View {
         } catch { phase = .failed(error.localizedDescription) }
     }
 
-    /// Plays the plan, or (66, A) the song as it is; the same button again stops.
+    /// Plays the plan, or (66, A) the song as it is; the same button again stops. 84: the plan plays with its levels, so the first tap may
+    /// wait for them a few seconds (a second one takes it back), and from where it was stopped.
     private func listen(_ candidate: Project, original: Bool = false) {
-        if session.harmonyPreview, playingOriginal == original { session.endHarmonyPreview(); return }
-        guard let first = candidate.sections.first else { return }
-        playingOriginal = original
-        session.previewAssistant(candidate, wholeSong: true, sectionID: first.id)
+        let waited = waiting != nil
+        stopWaiting()
+        if session.harmonyPreview, playingOriginal == original { session.stopPreview(); return }
+        if original { play(candidate, original: true); return }
+        if waited { return }
+        guard levels.measuring else { play(levels.levelled(candidate), original: false); return }
+        waiting = Task { @MainActor in
+            let song = await levels.ready(candidate)
+            guard !Task.isCancelled else { return }
+            waiting = nil
+            play(song, original: false)
+        }
     }
 
-    private func apply(_ candidate: Project, upgrades: [PackUpgrade] = [], base: Int) {
+    private func play(_ song: Project, original: Bool) {
+        guard let first = song.sections.first else { return }
+        playingOriginal = original
+        session.previewAssistant(song, wholeSong: true, sectionID: first.id, from: session.previewPlace)
+    }
+
+    private func stopWaiting() { waiting?.cancel(); waiting = nil; applying = false }
+
+    /// Applies the plan with its levels, after the few seconds they may still take: one edit, one Undo.
+    private func apply(_ result: ClaudeBacking.Result, base: Int) {
+        stopWaiting()
+        guard levels.measuring else { write(levels.levelled(result.project), result: result, base: base); return }
+        applying = true
+        waiting = Task { @MainActor in
+            let song = await levels.ready(result.project)
+            guard !Task.isCancelled else { return }
+            waiting = nil; applying = false
+            write(song, result: result, base: base)
+        }
+    }
+
+    private func write(_ candidate: Project, result: ClaudeBacking.Result, base: Int) {
         session.endHarmonyPreview()
         guard session.project.revision == base else {
             phase = .failed(NSLocalizedString("The song changed while Claude was writing. Compose again.", comment: "AI composer")); return
@@ -404,17 +454,18 @@ struct ClaudeComposerView: View {
         // 74: the next song for a similar request differs from this one (`Variety`).
         StyleMemoryStore.shared.recordGenerated(session.project)
         if let first = session.project.sections.first { session.select(first) }
-        // 67: the new song comes out at streaming loudness (`AutoMaster`), measured in the background;
-        // any edit before it finishes keeps the song as it is. Undo takes the master back.
-        session.autoMaster()
-        session.upgradeWhenDownloaded(upgrades)
+        // 67: the new song comes out at streaming loudness (`AutoMaster`). 84: it came with its levels; when they were not ready in
+        // time they follow at a quiet moment, in the same Undo.
+        SongLevels.remember(result.project, as: session.project)
+        session.autoMaster(words: requestWords)
+        session.upgradeWhenDownloaded(result.upgrades, words: requestWords)
         // 66: one Undo, and what changed (bars, chords, parts) when it was worked out.
         if let summary, !summary.isEmpty { session.showChangeSummary(summary.applied) }
         else { session.showToast(NSLocalizedString("Backing applied: one Undo brings the song back", comment: "AI composer")) }
         session.sheet = nil
     }
 
-    private func close() { task?.cancel(); session.endHarmonyPreview(); session.sheet = nil }
+    private func close() { task?.cancel(); stopWaiting(); session.endHarmonyPreview(); session.sheet = nil }
 
 }
 
@@ -524,54 +575,5 @@ struct ClaudeSettingsSection: View {
 
     private func spend(_ day: ClaudeLedger.Day) -> String {
         String(format: NSLocalizedString("%d requests · $%.2f", comment: "AI settings"), day.requests, day.dollars)
-    }
-}
-
-extension Session {
-    /// 68 · The packs of the instruments Claude chose download now; each track that plays a recorded
-    /// stand-in meanwhile gets its chosen instrument back once the pack plays (one Undo step, and only
-    /// where the musician has not changed the track). Checked for up to half an hour.
-    func upgradeWhenDownloaded(_ upgrades: [PackUpgrade]) {
-        guard !upgrades.isEmpty else { return }
-        PackManager.shared.download(Array(Set(upgrades.map(\.packID))).sorted())
-        Task { @MainActor [self] in
-            var pending = upgrades
-            for _ in 0..<360 where !pending.isEmpty {
-                try? await Task.sleep(for: .seconds(5))
-                let playing = PackManager.shared.instrumentAvailability.playingPacks
-                let ready = pending.filter { playing.contains($0.packID) }
-                guard !ready.isEmpty else { continue }
-                pending.removeAll { playing.contains($0.packID) }
-                var probe = project
-                guard !PackUpgrade.apply(ready, playing: playing, to: &probe).isEmpty else { continue }
-                edit { _ = PackUpgrade.apply(ready, playing: playing, to: &$0) }
-                showToast(NSLocalizedString("The instruments Claude chose are downloaded and play now", comment: "AI composer"))
-            }
-        }
-    }
-
-    /// 67 · Masters a song Claude just wrote to streaming loudness (`AutoMaster`), measured in the
-    /// background; any edit before it finishes keeps the song as it is. Undo takes the master back.
-    func autoMaster() {
-        guard AutoMaster.wants(project) else { return }
-        let song = project, samples = audio.samples, takes = audio.takeSource
-        Task { @MainActor [self] in
-            // 68: the parts first sit where a mix of the genre puts them (each part measured alone), then the
-            // mixed song is mastered.
-            let moves = (try? await AutoMix.balance(song, samples: samples, takes: takes)) ?? [:]
-            var mixed = song
-            AutoMix.apply(moves, to: &mixed)
-            // 77: the faders come up first (a new song renders at about −32 LUFS), then the master.
-            let plan = try? await AutoMaster.plan(for: mixed, samples: samples, takes: takes)
-            var lifted = mixed
-            AutoMaster.applyLift(plan?.liftDB ?? 0, to: &lifted)
-            guard project.tracks == song.tracks, project.sections == song.sections, project.patterns == song.patterns else { return }
-            guard !moves.isEmpty || (plan?.liftDB ?? 0) > 0 || plan?.mastering != nil else { return }
-            edit {
-                AutoMix.apply(moves, to: &$0)
-                AutoMaster.applyLift(plan?.liftDB ?? 0, to: &$0)
-                if let mastering = plan?.mastering { _ = AutoMaster.apply(mastering, measured: lifted, to: &$0) }
-            }
-        }
     }
 }

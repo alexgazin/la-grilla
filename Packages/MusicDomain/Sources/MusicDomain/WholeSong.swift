@@ -191,8 +191,8 @@ public struct WholeSongBrief: Equatable, Sendable {
     }
     /// True when the song gets words.
     public var writesLyrics: Bool { lyrics && language != .none }
-    /// The description, trimmed for requests.
-    var description: String { String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(400)) }
+    /// The description as requests carry it.
+    var description: String { MusicianWords.sent(text) }
     /// The genre the rules and the sound follow: the chip, else the description's words.
     public var resolvedGenre: BeatPreset.Genre? { genre ?? RulesBackingComposer.genre(for: text) }
 }
@@ -459,7 +459,11 @@ public enum WholeSongMelody {
             exactPart = first
             for copy in draft.repeats(of: first) { written[copy] = repeated(inside, length: project.sections[copy].length) }
         }
-        for (index, notes) in written { place(notes, part: index, track: track, in: &project, exact: index == exactPart) }
+        // 84: the app's own lines are remembered as such, the musician's (the locked role) never.
+        let theirs = lockedMelody == nil ? [] : Set(draft.roles.indices.filter { draft.lockedRole != nil && draft.roles[$0] == draft.lockedRole })
+        for (index, notes) in written where !theirs.contains(index) { place(notes, part: index, track: track, in: &project, exact: false) }
+        AppMusic.record(&project, since: draft.project)
+        for (index, notes) in written where theirs.contains(index) { place(notes, part: index, track: track, in: &project, exact: index == exactPart) }
         project.removeUnusedPatterns()
         try project.validate()
         result.project = project
@@ -556,6 +560,7 @@ public enum WholeSongLyrics {
             project.sections[index].lyrics = String(text.joined(separator: "\n").prefix(4000))
         }
         project.removeUnusedPatterns()
+        AppMusic.record(&project, since: draft.project)   // 84: words edited after this are the musician's
         try project.validate()
         result.project = project
         result.lyricParts = lines.keys.sorted()

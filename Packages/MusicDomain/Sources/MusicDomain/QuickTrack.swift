@@ -78,6 +78,7 @@ public enum QuickTrack {
         let texture = TextureSpec.preset(for: genre)
         Texture.apply(profile?.textureSpec(texture, words: "") ?? texture, to: &song)
         profile?.finish(&song)
+        AppMusic.record(&song)
         try song.validate()
         return Result(project: song, sounds: sounds)
     }

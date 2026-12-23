@@ -589,7 +589,7 @@ public enum BarEditTask: ClaudeTask {
         let melodies = input.project.tracks.filter { $0.role == .melody }.count
         tracks += input.project.tracks.count < 8 ? "; new melody track: melody \(melodies + 1) (then melody \(melodies + 2)…)." : "; no room for a new track."
         lines.append(tracks)
-        lines.append("Request: " + String(input.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)))
+        lines.append("Request: " + MusicianWords.sent(input.text))
         lines.append("Song:\n" + SongDigest.text(input.project, focus: .bars(scope.lowerBound...(scope.upperBound - 1)), detail: [.harmony, .backing]))
         if let style = input.style, !style.isEmpty { lines.append("Musician usually: " + style) }
         return [.text(lines.joined(separator: "\n"))]

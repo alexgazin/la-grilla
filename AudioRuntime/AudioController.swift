@@ -366,7 +366,10 @@ private enum AudioRender {
             }
             let session = AVAudioSession.sharedInstance()
             stage="set-playback-category"
-            try session.setCategory(.playback, mode: .default, options: [])
+            // 84 · Another app is playing, a reference to compare with or a podcast: the studio opens beside it instead of
+            // stopping it. The first thing of ours that plays takes the output, and the other app stops as before.
+            playsBesideOthers=session.isOtherAudioPlaying
+            try session.setCategory(.playback, mode: .default, options: playsBesideOthers ? [.mixWithOthers]:[])
             preferenceWarnings=[]
             // These are preferences, not requirements. Use the negotiated
             // hardware format even when a route rejects the requested hints.
@@ -734,8 +737,20 @@ private enum AudioRender {
         if accepted{p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k, trims: p.voiceTrims(library ?? samples)); p.applySynths(to: k); p.applyExpression(to: k); p.applyHosted(to: k); p.applyMastering(to: k)}
         if !accepted{error="Audio update could not be queued. Stop and retry."};return accepted
     }
+    /// 84 · Until the song, Listen or a performance starts, the sound of another app goes on (`prepare`).
+    @ObservationIgnored private var playsBesideOthers = false
+    private func takeOutput() {
+        guard playsBesideOthers else { return }
+        let session = AVAudioSession.sharedInstance()
+        // While the microphone is on, its own category has already taken the output; the playback one comes back after it.
+        guard session.category == .playback else { return }
+        playsBesideOthers = false
+        guard session.categoryOptions.contains(.mixWithOthers) else { return }
+        preference("take-output") { try session.setCategory(.playback, mode: .default, options: []); try session.setActive(true) }
+    }
     func play(countInBPM: Double? = nil) {
         guard let k = handle?.pointer else { return }
+        takeOutput()
         if let bpm = countInBPM {lg_countin(k,Int32((sampleRate*240/bpm).rounded()))}
         lg_play(k,1); playing = true
     }
@@ -748,6 +763,7 @@ private enum AudioRender {
         return true
     }
     func restartAt(_ tick: Int) {
+        takeOutput()
         seek(tick)
         if let k = handle?.pointer { lg_restart(k); playing = true }
     }
@@ -796,7 +812,7 @@ private enum AudioRender {
     /// 61 · J: the render front (`GrillaFront.h`) for the room's scheduled start and stop and "sound on host only".
     func withRenderFront<T>(_ action:(OpaquePointer)->T)->T?{guard let front=handle?.front else{return nil};return action(front)}
     func beginPerformance(_ p:Project,section:MusicDomain.Section,token:Int,recording:Bool,replay:[LGPerformanceEvent]?=nil,duration:UInt64=0)throws->Int {
-        guard let k=handle?.pointer else{throw MusicError.invalidProject};performanceEpoch+=1
+        guard let k=handle?.pointer else{throw MusicError.invalidProject};performanceEpoch+=1;takeOutput()
         submittedNotes=nil;submit(p,loop:true,range:section.start..<section.start+section.length);metronome(false);seek(section.start)
         if let replay{let ok=replay.withUnsafeBufferPointer{lg_perform_replay_submit(k,$0.baseAddress,Int32($0.count),duration,Int32(performanceEpoch))};guard ok != 0 else{throw MusicError.invalidProject}}
         let limit=UInt64((Double(songTickLimit)/Double(ppq)*60/p.bpm*sampleRate).rounded())

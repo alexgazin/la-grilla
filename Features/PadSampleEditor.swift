@@ -120,7 +120,7 @@ struct PadSampleEditor: View {
         }
         .onDisappear { applyingTask?.cancel(); stopPreview() }
         .onChange(of: isCurrent) { _, current in if !current { stopPreview() } }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { stopPreview() } }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { stopPreview() } }  // 84: not for Control Center
     }
 
     private func waveform(_ source: OneShotSource, _ edit: OneShotEdit) -> some View {

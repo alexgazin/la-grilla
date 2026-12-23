@@ -36,12 +36,48 @@ import Testing
     }
 
     @Test func movesAreCappedAndSmallOnesSkipped() {
-        let song = Self.band()
+        var song = Self.band()
+        song.tracks[1].gain = -20
         let ids = song.tracks.map(\.id)
         let loudness = [ids[0]: -20.0, ids[1]: -60.0, ids[3]: -22.6]
         let moves = AutoMix.moves(song, loudness: loudness, genre: .pop)
         #expect(moves[ids[1]] == song.tracks[1].gain + AutoMix.maximumMoveDB)
         #expect(moves[ids[3]] == nil, "a lead 0.1 dB from its place keeps its fader")
+    }
+
+    /// 84 · A quiet recording needs more than its fader's +6 dB: the whole mix steps back, so it still reaches its place.
+    @Test func whatAFaderHasNoRoomForTheOtherPartsGive() throws {
+        let song = Self.band()
+        let ids = song.tracks.map(\.id)
+        // Rock guitars sit 1 LU under the drums: −20 − 1 + 35 = 14 dB up from −6 is +8, two more than the fader has.
+        let loudness = [ids[0]: -20.0, ids[1]: -35.0, ids[3]: -22.0]
+        let moves = AutoMix.moves(song, loudness: loudness, genre: .rock)
+        let guitars = try #require(moves[ids[1]]), drums = try #require(moves[ids[0]])
+        #expect(guitars == AutoMaster.faderCeilingDB)
+        #expect(abs(drums - (song.tracks[0].gain - 2)) < 0.01, "the drums step back by what the guitars lack")
+        let guitarsLUFS: Double = -35 + guitars - song.tracks[1].gain
+        let drumsLUFS: Double = -20 + drums - song.tracks[0].gain
+        #expect(abs(drumsLUFS - guitarsLUFS - 1) < 0.01, "so the guitars are 1 LU under them")
+        // Never by more than the master fader can give back.
+        let far = AutoMix.moves(song, loudness: [ids[0]: -20, ids[1]: -45], genre: .rock)
+        let farDrums = try #require(far[ids[0]])
+        #expect(farDrums == song.tracks[0].gain - AutoMix.maximumStepBackDB)
+        // A part whose fader is the musician's keeps the others where they are.
+        let held = AutoMix.moves(song, loudness: loudness, genre: .rock, locked: [ids[3]])
+        #expect(held[ids[0]] == nil && held[ids[1]] == AutoMaster.faderCeilingDB)
+    }
+
+    /// 84 · The heavy guitar's open chords and its palm-muted chugs are one guitar: one place in the mix, one fader.
+    @Test func theHeavyGuitarsTwoTracksShareAFader() throws {
+        var song = Self.band()
+        var open = Track(role: .melody), palm = Track(role: .melody)
+        open.name = GuitarPhrases.trackName; palm.name = DistortedGuitar.palmTrackName
+        song.tracks += [open, palm]
+        let ids = song.tracks.map(\.id)
+        let moves = AutoMix.moves(song, loudness: [ids[0]: -20, ids[4]: -27, ids[5]: -32], genre: .rock)
+        let chords = try #require(moves[ids[4]])
+        #expect(abs(chords - (open.gain + 6)) < 0.01, "1 LU under the drums, like the chords")
+        #expect(moves[ids[5]] == chords)
     }
 
     @Test func lockedTracksAndUnmeasuredTracksKeepTheirFaders() {

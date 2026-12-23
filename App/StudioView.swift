@@ -54,8 +54,14 @@ struct StudioView: View {
     }
     @ViewBuilder private var bottomBar: some View {
         if !landscape{GlassEffectContainer(spacing:LuzGlass.spacing){dock}.modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
-        // 65: in landscape the loop chip floats alone at the bottom (the sidebar column has no height to spare).
-        else if session.partLoop != nil{GlassEffectContainer(spacing:LuzGlass.spacing){TransportLoopChip(session:session).frame(maxWidth:420)}
+        // 65: in landscape the loop chip floats at the bottom (the sidebar column has no height to spare). 84: with the song's slider and
+        // volume over the Grid, as in portrait.
+        else if session.partLoop != nil || session.tab==0{GlassEffectContainer(spacing:LuzGlass.spacing){
+                HStack(spacing:LuzGlass.gap){
+                    if session.partLoop != nil{TransportLoopChip(session:session).frame(maxWidth:420)}
+                    if session.tab==0{TransportScrubber(session:session)}
+                }
+            }
             .padding(.horizontal,8).padding(.bottom,4).modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
     }
     @ViewBuilder private var trailingBar: some View {

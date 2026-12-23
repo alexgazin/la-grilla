@@ -134,7 +134,7 @@ public enum TrackBriefTask: ClaudeTask {
         var lines = [ClaudePipeline.header(task: "read a track description", language: input.language, variation: input.variation)]
         let mode = current.minor ? "minor" : "major"
         lines.append("Current settings: \(current.style.rawValue), \(current.tempo) BPM, \(keys[((current.root % 12) + 12) % 12]) \(mode), \(current.bars) bars, chords \(current.chordText.isEmpty ? "automatic" : current.chordText).")
-        let description = String(input.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
+        let description = MusicianWords.sent(input.text)
         lines.append("Description (JSON string): " + String(decoding: try JSONEncoder().encode(description), as: UTF8.self))
         return [.text(lines.joined(separator: "\n"))]
     }

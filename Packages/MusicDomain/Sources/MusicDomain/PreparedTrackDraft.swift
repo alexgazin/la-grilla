@@ -9,6 +9,16 @@ public struct PreparedTrackDraft: Sendable {
 
     public var bundle: PortableProjectBundle { PortableProjectBundle(project: project, assets: assets) }
 
+    /// 84 · The draft with its levels (`AutoLevels`), so Listen plays, Create saves and an export writes the same mix. `samples`: the
+    /// draft's own with the recorded instruments its tracks name.
+    public func levelled(words: String, samples: SampleLibrary) async throws -> Self {
+        guard let levels = try await AutoLevels.measure(project, words: words, samples: samples) else { return self }
+        var song = project
+        guard AutoLevels.apply(levels, measured: project, to: &song, revision: project.revision) else { return self }
+        try song.validate()
+        return Self(project: song, assets: assets, samples: self.samples, loops: loops)
+    }
+
     public static func make(brief: TrackBrief, name: String, factoryDirectory: URL?, sourcePrompt: String = "") throws -> Self {
         try Task.checkCancellation()
         var project = try arrangedProject(brief: brief, name: name, sourcePrompt: sourcePrompt)
@@ -58,6 +68,7 @@ public struct PreparedTrackDraft: Sendable {
             }
         }
         try Task.checkCancellation()
+        AppMusic.record(&project)
         try project.validate()
         return Self(project: project, assets: files, samples: library, loops: !composedEnding)
     }

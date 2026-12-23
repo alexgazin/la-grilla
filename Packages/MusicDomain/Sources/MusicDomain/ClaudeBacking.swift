@@ -32,10 +32,6 @@ public struct BackingBrief: Equatable, Sendable {
     /// 74: chords, a beat and a quiet background only: no lead, melody, solo or riff on top, whatever Claude's plan writes.
     /// Set by the musician (a switch) or read from the words ("no melody", "chords only", «только аккорды»).
     public var accompanimentOnly = false
-    /// 80 · How much of the musician's words Claude is sent: a detailed description of a track (instruments, tempo, parts,
-    /// what to leave out) does not fit in 300 characters.
-    public static let styleLimit = 200
-    public static let wishLimit = 1500
     /// 65: the last songs for a similar request (`StyleMemoryProfile.recent(similarTo:)`); a new
     /// form differs from them (`StyleForms`).
     public var recent: [GenerationFingerprint] = []
@@ -213,13 +209,18 @@ public enum ClaudeBacking {
     /// project's name are never sent.
     public static func userMessage(_ brief: BackingBrief, project: Project) -> String {
         var lines: [String] = []
+        // 84: a new song is not told the last one's instruments and parts (both are the app's own).
+        let last = project
+        let project = brief.form == .free ? AppMusic.cleared(project) : project
+        let overOwnSong = brief.form == .free && last.appMusic != nil && !AppMusic.hasOwn(last)
         let key = roots[project.keyRoot] + (project.minor ? " minor" : " major")
-        // 74 · Said before the wishes, which are cut at 300 characters: nothing may hide it.
+        // 74 · Said before the wishes: nothing may hide it.
         if brief.accompanimentOnly || InstrumentRequest.asksAccompanimentOnly(brief.style + " " + brief.mood) {
             lines.append("Accompaniment only: no melody, no solo, no lead, no riff. hook none, lines [], instruments.melody \"\", bass plain roots. Write the chords, a beat and a quiet background (a pad or soft texture) only.")
         }
-        lines.append("Style: " + (brief.style.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "your choice" : String(brief.style.prefix(BackingBrief.styleLimit))))
-        if !brief.mood.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { lines.append("Wishes: " + String(brief.mood.prefix(BackingBrief.wishLimit))) }
+        let style = MusicianWords.sent(brief.style), wishes = MusicianWords.sent(brief.mood)
+        lines.append("Style: " + (style.isEmpty ? "your choice" : style))
+        if !wishes.isEmpty { lines.append("Wishes: " + wishes) }
         if InstrumentRequest.refusesRhythm(brief.style + " " + brief.mood) { lines.append("No drums: rhythm none in every part.") }
         if brief.keepKeyAndTempo {
             lines.append("Keep the key \(key) and the tempo \(Int(project.bpm.rounded())) BPM.")
@@ -243,9 +244,9 @@ public enum ClaudeBacking {
         switch brief.form {
         case .keep: lines.append("Keep these parts in this order with these bars (answer with exactly \(project.sections.count) parts):")
         case .append: lines.append("These parts stay as they are. Answer with only NEW parts to add after them (1–\(max(1, min(maxParts, maximumSections - project.sections.count))) parts, at most \(max(1, maxBars - project.length / barTicks)) bars in total):")
-        case .free: lines.append("Current parts (plan a new form of up to \(maxParts) parts; the music will be rewritten):")
+        case .free: lines.append(overOwnSong ? "Plan a form of up to \(maxParts) parts." : "Current parts (plan a new form of up to \(maxParts) parts; the music will be rewritten):")
         }
-        for section in project.sections {
+        for section in project.sections where !overOwnSong {
             let slots = BackingEditor.chordSlots(project, sectionID: section.id)
             let chords = slots.map { "\(symbol($0.chord)) \($0.beats)" }.joined(separator: ", ")
             var line = "- \(section.name): \(section.length / barTicks) bars"
@@ -331,6 +332,8 @@ public enum ClaudeBacking {
         /// 68: tracks that play a recorded stand-in until the chosen instrument's pack is installed
         /// (the app downloads it and then puts the chosen instrument back, `PackUpgrade.apply`).
         public var upgrades: [PackUpgrade] = []
+        /// 84: the song's own tracks whose faders its automatic levels leave where they are (`AutoLevels`).
+        public var held: Set<UUID> = []
     }
 
     /// 77 · The latest second at which the first beat may come in, when the song has one.
@@ -356,7 +359,10 @@ public enum ClaudeBacking {
     /// the answer says; unknown names fall back to safe choices, and each fix is listed.
     public static func candidate(_ plan: BackingPlan, brief: BackingBrief, project: Project) throws -> Result {
         try project.validate()
+        // 84: a new song does not start on the last one's band, balance and master.
+        let project = brief.form == .free ? AppMusic.cleared(project) : project
         var result = project
+        if brief.form == .free { AutoMaster.forget(&result) }
         var repairs: [String] = []
         // 66: how the style is played: the words first, then the plan's styleProfile, then defaults.
         let style = MusicStyleProfile.resolve(words: brief.style + " " + brief.mood, plan: plan.styleProfile, repairs: &repairs)
@@ -697,8 +703,10 @@ public enum ClaudeBacking {
             if !repairs.contains(note) { repairs.append(note) }
         }
         result.removeUnusedPatterns()
+        AppMusic.record(&result, since: project)
         try result.validate()
-        return Result(project: result, changes: changes, repairs: repairs, instruments: playing, upgrades: upgrades)
+        return Result(project: result, changes: changes, repairs: repairs, instruments: playing, upgrades: upgrades,
+                      held: brief.form == .free ? [] : AutoLevels.held(before: project, after: result))
     }
 
     // MARK: 59 · Instruments
@@ -893,6 +901,7 @@ public struct PackUpgrade: Codable, Equatable, Hashable, Sendable {
     @discardableResult
     public static func apply(_ upgrades: [PackUpgrade], playing packs: Set<String>, to project: inout Project) -> [PackUpgrade] {
         var done: [PackUpgrade] = []
+        let before = project
         for upgrade in upgrades where packs.contains(upgrade.packID) {
             // The track by id; a song copied into a new project (Whole song) has new ids, so there
             // every track still on the stand-in takes the chosen instrument.
@@ -905,6 +914,8 @@ public struct PackUpgrade: Codable, Equatable, Hashable, Sendable {
             }
             if changed { done.append(upgrade) }
         }
+        // 84: the instrument the app chose for its own track, not one the musician picked.
+        if !done.isEmpty, before.appMusic != nil { AppMusic.record(&project, since: before) }
         return done
     }
 }

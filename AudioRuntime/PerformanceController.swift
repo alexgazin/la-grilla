@@ -5,7 +5,7 @@ import Observation
 
 @MainActor @Observable final class PerformanceController {
     let audio:AudioController
-    var contextActive=false;var playing=false;var recording=false;var starting=false;var replaying=false
+    var contextActive=false{didSet{ScreenAwake.hold(.performance,contextActive)}};var playing=false;var recording=false;var starting=false;var replaying=false
     var stopping=false
     var runtimeProject:Project?;var activeSectionID:UUID?;var queuedSectionID:UUID?
     var repeatSize=480;var repeating=false;var seconds=0.0;var beatsToLaunch=0.0;var eventCount=0

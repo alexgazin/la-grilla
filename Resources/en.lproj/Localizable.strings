@@ -3424,6 +3424,7 @@
 "no mix change" = "no mix change";
 "The answer had no titles; these come from this iPhone." = "The answer had no titles; these come from this iPhone.";
 "The description was cut to 500 characters." = "The description was cut to 500 characters.";
+"The end did not fit: shorten the text." = "The end did not fit: shorten the text.";
 "Hashtags were tidied: # first, no spaces or repeats, at most 12." = "Hashtags were tidied: # first, no spaces or repeats, at most 12.";
 "%d words do not end like “%@” and are listed last." = "%d words do not end like “%@” and are listed last.";
 "%d lines miss the syllable count; they are marked." = "%d lines miss the syllable count; they are marked.";
@@ -3846,6 +3847,7 @@
 "Don't wait" = "Don't wait";
 "Waiting for packs…" = "Waiting for packs…";
 "Export ready · %@ in light versions" = "Export ready · %@ in light versions";
+"Export ready · %@ did not open: a simple sound plays instead" = "Export ready · %@ did not open: a simple sound plays instead";
 "More about packs" = "More about packs";
 "Not installed: %@. A similar sound, %@, plays for now." = "Not installed: %@. A similar sound, %@, plays for now.";
 "%lld instruments aren't installed; similar built-in sounds play for now." = "%lld instruments aren't installed; similar built-in sounds play for now.";

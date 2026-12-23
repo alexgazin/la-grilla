@@ -458,7 +458,7 @@ import UIKit
     private func beginRoom() {
         session.roomObserver = self
         startTimer()
-        UIApplication.shared.isIdleTimerDisabled = true
+        ScreenAwake.hold(.room, true)
         observeLifecycle()
     }
 
@@ -489,7 +489,7 @@ import UIKit
         conflict = nil; presenceHint = nil; flash = nil; tempoToast = nil
         if !keepMessage { closedMessage = nil }
         setTrim(1)
-        UIApplication.shared.isIdleTimerDisabled = false
+        ScreenAwake.hold(.room, false)
         stopTimerIfIdle()
     }
 

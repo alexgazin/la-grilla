@@ -20,7 +20,7 @@ import Observation
     var quantize: Quantize = .sixteenth; var overdub = true; var countIn = true
     /// I06/I07: how far recorded hits move to the grid (1 = fully) and swing (0.5 = straight).
     var quantizeStrength = 1.0; var swing = 0.5
-    var recording = false; var armed = false; var armClock: UInt64 = 0
+    var recording = false{didSet{keepScreenOn()}}; var armed = false{didSet{keepScreenOn()}}; var armClock: UInt64 = 0
     var passClock: UInt64 = 0; var replaceNextPass = false
     struct RawHit {let tick: Int;let sampleFrame: UInt64;let event: DrumEvent}
     var rawHits: [RawHit] = []
@@ -77,15 +77,28 @@ import Observation
     @ObservationIgnored private var previewingNewTrack = false
     @ObservationIgnored private var draftEndTick: Int?
     @ObservationIgnored private var draftTailStart: UInt64?
-    var harmonyPreview=false;private var previewPosition=0;private var previewPlaying=false
+    var harmonyPreview=false{didSet{keepScreenOn()}};private var previewPosition=0;private var previewPlaying=false
+    /// 84 · Where the last long preview stopped, in its own song: «Listen» goes on from there instead of playing the intro again.
+    var previewPlace=0
+    /// 84 · A preview of eight bars or more, or one that ends by itself, is listened to like a song: it goes on when the app is left, once
+    /// to its end, and the lock screen shows it.
+    private struct LongPreview{let name:String;let bpm:Double;let length:Int;let range:Range<Int>;let sections:[MusicDomain.Section]}
+    @ObservationIgnored private var longPreview:LongPreview?
+    @ObservationIgnored private var previewTick=0.0
+    @ObservationIgnored private var remoteForPreview=false
     /// 63 · Bumped by every preview start and stop: a catalog bank that finishes loading resubmits only its own preview.
     @ObservationIgnored var previewInstrumentToken = 0
     var noteTrackID:UUID?{didSet{if noteTrackID != oldValue{noteClipID=nil}}}
     var noteClipID:UUID?;var drumClipID:UUID?
     var importing=false
     private var backgrounded=false
-    private var microphoneOwner:UUID?
+    private var microphoneOwner:UUID?{didSet{keepScreenOn()}}
     @ObservationIgnored private var stopMicrophone:(()->Void)?
+    /// 84 · The take that holds the microphone goes on when the app is left (`beginMicrophone(goesOn:)`).
+    @ObservationIgnored private var microphoneGoesOn=false
+    /// 84 · The open Tape plays on its own engine and decides itself what goes on when the app is left (true) and when it is back
+    /// (false); the studio leaves the shared audio session alone meanwhile. Nil without a Tape.
+    @ObservationIgnored var tapeAway:((Bool)->Void)?
     @ObservationIgnored private var remoteStarting=false
     private var remoteActive=false
     @ObservationIgnored private lazy var remote=NowPlayingController{ [weak self] action in self?.remoteCommand(action) }
@@ -219,7 +232,7 @@ import Observation
         if runtimeTraceEvents.count>96{runtimeTraceEvents.removeFirst(runtimeTraceEvents.count-96)}
     }
     private var runtimeTraceCurrentState:String{
-        "ready=\(ready) backgrounded=\(backgrounded) project=\(project.id) revision=\(project.revision) preview=\(harmonyPreview) loopBars=\(loopBars) loopEnabled=\(loop) loopRangeStart=\(loopRange.lowerBound) loopRangeEnd=\(loopRange.upperBound) loopRangeCount=\(loopRange.count) outputPeak=\(audio.meters[masterBus]) padAccepted=\(acceptedPadHits) padUIWaitMs=\(lastPadDispatchMilliseconds) recordedHits=\(drumPass?.events.count ?? 0) saveError=\(saveError ?? "none") | \(audio.runtimeTraceState)"
+        "ready=\(ready) backgrounded=\(backgrounded) project=\(project.id) revision=\(project.revision) preview=\(harmonyPreview) loopBars=\(loopBars) loopEnabled=\(loop) loopRangeStart=\(loopRange.lowerBound) loopRangeEnd=\(loopRange.upperBound) loopRangeCount=\(loopRange.count) outputPeak=\(audio.meters[masterBus]) padAccepted=\(acceptedPadHits) padUIWaitMs=\(lastPadDispatchMilliseconds) recordedHits=\(drumPass?.events.count ?? 0) masterLift=\(project.mastering.map{String(format:"%.1f",$0.gainDB)} ?? "none") saveError=\(saveError ?? "none") | \(audio.runtimeTraceState)"
     }
     var runtimeTraceReport:String{
         guard runtimeTraceEnabled else{return ""}
@@ -314,30 +327,42 @@ import Observation
         if project.midi != value{let configured=value;edit{$0.midi=configured}}
         syncMIDI()
     }
-    func ownsMicrophone(_ owner:UUID)->Bool{microphoneOwner==owner && !backgrounded}
+    func ownsMicrophone(_ owner:UUID)->Bool{microphoneOwner==owner && (!backgrounded || microphoneGoesOn)}
     /// 60 · G: someone holds the microphone (hands-free's listen-only input waits for it to be free).
     var microphoneInUse:Bool{microphoneOwner != nil}
-    func beginMicrophone(stop:@escaping()->Void)->UUID? {
+    /// `goesOn` (84): a recording the musician started goes on behind another app or a locked screen, like the song under it. What only
+    /// listens (tuner, dictation, humming, hands-free) stops when the app is left, as before.
+    func beginMicrophone(goesOn:Bool=false,stop:@escaping()->Void)->UUID? {
         guard !backgrounded else{return nil}
         stopMicrophone?()
-        let owner=UUID();microphoneOwner=owner;stopMicrophone=stop;return owner
+        let owner=UUID();microphoneGoesOn=goesOn;microphoneOwner=owner;stopMicrophone=stop;return owner
     }
     func endMicrophone(_ owner:UUID){
         guard microphoneOwner==owner else{return}
-        microphoneOwner=nil;stopMicrophone=nil
+        microphoneOwner=nil;stopMicrophone=nil;microphoneGoesOn=false
         if !backgrounded,UIApplication.shared.applicationState == .active{syncMIDI()}
         else{suspendIdleAudio()}
     }
     @ObservationIgnored private var takeSavedOnLeave=false
     func sceneChanged(_ phase:ScenePhase){
         runtimeTrace("scene.\(phase).before");defer{runtimeTrace("scene.\(phase).after")}
-        if phase == .active{backgrounded=false;if ready{_ = ensureAudio();syncMIDI()};if takeSavedOnLeave{takeSavedOnLeave=false;showToast("Your take was kept when the app went to the background")};return}
+        if phase == .active{backgrounded=false;if let tapeAway{tapeAway(false)}else if ready{_ = ensureAudio();syncMIDI()};if takeSavedOnLeave{takeSavedOnLeave=false;showToast("Your take was kept when the app went to the background")};return}
         // 79 · Control Center, the notification shade, a Face ID prompt or the app-switcher peek only make the scene inactive: the song
         // and a running take go on; only the work is saved. Leaving the app for real (background) keeps the take as it is (U66).
         if phase != .background{Task{await save()};return}
+        // 84 · What goes on, as the song does: a long preview, a recording over the song, a sounding Tape.
+        BackgroundTime.appWasLeft()
         if recording{takeSavedOnLeave=true}
         finishTake();Task{await save()}
-        if phase == .background{backgrounded=true;stopMicrophone?();microphoneOwner=nil;stopMicrophone=nil;if harmonyPreview{endHarmonyPreview()};suspendIdleAudio();backupInBackground()}
+        backgrounded=true
+        if !microphoneGoesOn{stopMicrophone?();microphoneOwner=nil;stopMicrophone=nil}
+        if harmonyPreview,longPreview==nil{endHarmonyPreview()}
+        tapeAway?(true)
+        suspendIdleAudio();backupInBackground()
+    }
+    /// 84 · Nobody touches the screen while they listen to a draft or record: it must not lock by itself and cut them off.
+    private func keepScreenOn(){
+        ScreenAwake.hold(.preview,harmonyPreview);ScreenAwake.hold(.take,recording || armed);ScreenAwake.hold(.microphone,microphoneOwner != nil)
     }
     // MARK: I77 · automatic backup to a Files folder
     var backupFolderName:String?=UserDefaults.standard.string(forKey:"backup.folderName")
@@ -396,11 +421,18 @@ import Observation
         }catch{if force{message=error.localizedDescription}}
     }
     private func suspendIdleAudio(){
-        guard backgrounded,!audio.playing,!performance.stopping else{return}
+        guard backgrounded,!audio.playing,!performance.stopping,microphoneOwner==nil,tapeAway==nil else{return}
         midi.suspend();audio.reset();try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
     }
     private func updateNowPlaying(){
-        guard !harmonyPreview else{return}
+        if harmonyPreview{
+            // 84: a long preview goes on when the app is left, so the lock screen shows it and can stop it.
+            guard let shown=longPreview,audio.playing else{return}
+            if !remoteActive{remoteActive=true;remoteForPreview=true}
+            let part=SectionNavigation.index(at:Int(audio.tick),in:shown.sections).map{shown.sections[$0].name}
+            remote.update(title:shown.name,seconds:audio.tick/Double(ppq)*60/shown.bpm,duration:Double(shown.length)/Double(ppq)*60/shown.bpm,playing:true,section:part)
+            return
+        }
         if audio.playing{remoteActive=true}
         guard remoteActive else{return}
         let source=displayProject,seconds=performance.contextActive ? performance.seconds:audio.tick/Double(ppq)*60/source.bpm
@@ -409,6 +441,25 @@ import Observation
         remote.update(title:source.name,seconds:seconds,duration:Double(source.length)/Double(ppq)*60/source.bpm,playing:audio.playing,section:part)
     }
     private func remoteCommand(_ action:StudioRemoteAction){
+        // 84: in a preview the lock screen and the headphones' button stop it (it used to fall silent while its button still said Stop)
+        // and skip by the parts of the song that is heard.
+        if harmonyPreview{
+            switch action{
+            case .play:break
+            case .pause,.toggle,.stop:stopPreview()
+            case .nextSection,.previousSection:
+                if let shown=longPreview,let now=SectionNavigation.index(at:Int(audio.tick),in:shown.sections){
+                    let next=now+(action == .nextSection ? 1:-1)
+                    if shown.sections.indices.contains(next),shown.range.contains(shown.sections[next].start){jumpPreview(to:shown.sections[next].start)}
+                }
+            case .position(let seconds):
+                if let shown=longPreview{
+                    let tick=Int(seconds*shown.bpm/60*Double(ppq))
+                    remote.moved=true;jumpPreview(to:max(shown.range.lowerBound,min(shown.range.upperBound-1,tick)))
+                }
+            }
+            suspendIdleAudio();return
+        }
         switch action {
         case .play:if !audio.playing{remoteStarting=true;togglePlay();remoteStarting=false}
         case .pause:if audio.playing{togglePlay()}
@@ -416,6 +467,12 @@ import Observation
         case .stop:interrupt();remote.clear();remoteActive=false
         case .nextSection:skipSection(1)
         case .previousSection:skipSection(-1)
+        case .position(let seconds):
+            guard !performance.contextActive,!recording,!armed else{break}
+            remote.moved=true
+            // A paused song has let go of the sound engine: only its place moves, and Play starts there.
+            let tick=max(0,min(max(0,project.length-1),Int(seconds*project.bpm/60*Double(ppq))))
+            if audio.isPrepared{seek(to:tick)}else{audio.seek(tick)}
         }
         updateNowPlaying();suspendIdleAudio()
     }
@@ -471,6 +528,13 @@ import Observation
         if performance.contextActive{do{try performance.editMix(change)}catch{message=error.localizedDescription};return}
         do { try withHistoryTransaction{h,p in try h.applyMix(&p, coalescing: mixerGesture, change)}; mixerGesture = true; sync(); scheduleSave() }
         catch { message = error.localizedDescription }
+    }
+    /// 84 · A change the app makes by itself (`autoMaster`). `joining`: it belongs to the last edit, and one Undo takes both back.
+    /// When it cannot be made, nothing is said: nobody asked for it.
+    func automaticEdit(joining:Bool,_ change:(inout Project)throws->Void){
+        guard !performance.contextActive,!recording,!armed else{return}
+        mixerGesture=false
+        do{try withHistoryTransaction{h,p in try h.apply(&p,coalescing:joining,change)};sync();scheduleSave()}catch{}
     }
     func coalescedMusicEdit(_ change:(inout Project)throws->Void){
         guard !performance.contextActive else{message="Return to editing before changing the source project.";return}
@@ -884,8 +948,11 @@ import Observation
     }
     /// 77 · The scrubber: moves the playhead to `tick` while playing or stopped (a stopped song stays where it was put).
     func seek(to tick:Int){
-        guard !performance.contextActive,!recording,!armed,ensureAudio() else{return}
-        audio.seek(max(0,min(max(0,project.length-1),tick)))
+        guard !performance.contextActive,!recording,!armed,audio.isPrepared || ensureAudio() else{return}
+        let target=max(0,min(max(0,project.length-1),tick))
+        // 84: put past a part's loop, the song plays on from there; it used to jump back to the loop at the next bar.
+        if partLoop != nil,target>=loopRange.upperBound{releaseLoop()}
+        audio.seek(target)
     }
     func rewind() {if performance.contextActive{Task{await leavePerformance();rewind()};return};finishTake();audio.stop();audio.seek(loopRange.lowerBound)}
     /// U16 · Set when recording would start on a late route; the studio asks first.
@@ -918,6 +985,11 @@ import Observation
         passClock=armClock;replaceNextPass = !overdub;armed=true;sync();Luz.Haptics.transportStart()
     }
     func pollRecording() {
+        if harmonyPreview,audio.playing{
+            // 84: with nobody at the screen a looping preview plays to its end once, like a song.
+            if backgrounded,audio.tick+Double(ppq)<previewTick{stopPreview();suspendIdleAudio();return}
+            previewTick=audio.tick
+        }
         if let end = draftEndTick, harmonyPreview, !audio.playing, Int(audio.tick) == end {
             if draftTailStart == nil { draftTailStart = audio.clock }
             let start = draftTailStart ?? audio.clock
@@ -1083,13 +1155,20 @@ import Observation
     func previewHarmony(_ p:Project,section:MusicDomain.Section){
         previewAssistant(p,wholeSong:false,sectionID:section.id)
     }
-    func previewAssistant(_ candidate:Project,wholeSong:Bool,sectionID:UUID,rangeOverride:Range<Int>?=nil,loopOverride:Bool?=nil){
+    /// `place` (84): where a new listening starts (`previewPlace`), also while the open song plays; without it the preview starts at its
+    /// first bar, or at the playing song's.
+    func previewAssistant(_ candidate:Project,wholeSong:Bool,sectionID:UUID,rangeOverride:Range<Int>?=nil,loopOverride:Bool?=nil,from place:Int?=nil){
         guard !performance.contextActive else{message="Return to editing before changing the source project.";return}
         finishTake();guard ensureAudio()else{return}
         guard candidate.id==project.id,candidate.revision==project.revision,let section=candidate.sections.first(where:{$0.id==sectionID})else{message=AssistantError.stale.localizedDescription;return}
         if let rangeOverride{guard rangeOverride.lowerBound>=0,rangeOverride.upperBound<=candidate.length,!rangeOverride.isEmpty else{message=MusicError.invalidProject.localizedDescription;return}}
         do{try candidate.validate()}catch{message=error.localizedDescription;return}
-        auditionDraft(candidate, range:rangeOverride ?? (wholeSong ? 0..<candidate.length:section.start..<section.start+section.length), loop:loopOverride ?? true)
+        let range=rangeOverride ?? (wholeSong ? 0..<candidate.length:section.start..<section.start+section.length),new = !harmonyPreview
+        auditionDraft(candidate, range:range, loop:loopOverride ?? true)
+        if new,let place{
+            // A place at the very end would be over at once: from the start again.
+            jumpPreview(to:(range.lowerBound..<max(range.lowerBound+1,range.upperBound-ppq)).contains(place) ? place:range.lowerBound)
+        }
     }
     /// Plays a prepared draft; false (with `message` or `audio.error` set) when it cannot start.
     @discardableResult func previewNewTrack(_ draft: PreparedTrackDraft, range: Range<Int>? = nil) -> Bool {
@@ -1109,6 +1188,7 @@ import Observation
         let library = auditionLibrary(for: candidate, base: draft.samples)
         guard audio.audition(candidate, range: bounds, loop: loops, samples: library.samples, restart: true) else { return false }
         loadPreviewInstruments(library.missing, candidate: candidate, base: draft.samples, range: bounds, loop: loops)
+        listenLong(candidate, range: bounds, loops: loops)
         previewingNewTrack = true
         draftTailStart = nil
         draftEndTick = loops ? nil : bounds.upperBound
@@ -1124,10 +1204,21 @@ import Observation
         let library=auditionLibrary(for:candidate,base:audio.samples)
         audio.audition(candidate,range:range,loop:loop,samples:library.samples);syncMIDI()
         loadPreviewInstruments(library.missing,candidate:candidate,base:audio.samples,range:range,loop:loop)
+        listenLong(candidate,range:range,loops:loop)
+    }
+    private func listenLong(_ candidate:Project,range:Range<Int>,loops:Bool){
+        previewTick=audio.tick
+        longPreview = !loops || range.count>=8*barTicks ? LongPreview(name:candidate.name,bpm:candidate.bpm,length:candidate.length,range:range,sections:candidate.sections):nil
+    }
+    /// 84 · Moves a playing preview to `tick` of its song (the slider, a part's chip, the lock screen).
+    func jumpPreview(to tick:Int){
+        guard harmonyPreview else{return}
+        previewTick=Double(tick);previewPlace=tick;audio.restartAt(tick)
     }
     /// U67 · Plays four bars of any project (a template, style, beat or palette) while a card is
     /// held. Nothing is saved; `endHarmonyPreview()` returns the transport to where it was.
-    @discardableResult func holdPreview(_ candidate:Project,range:Range<Int>,samples:SampleLibrary?=nil)->Bool{
+    /// `long` (84): a whole song is being listened to, not a card held; it goes on when the app is left.
+    @discardableResult func holdPreview(_ candidate:Project,range:Range<Int>,samples:SampleLibrary?=nil,long:Bool=false)->Bool{
         guard !performance.contextActive,!recording,!armed else{return false}
         finishTake();guard ensureAudio()else{return false}
         guard !range.isEmpty,range.lowerBound>=0,range.upperBound<=candidate.length,(try? candidate.validate()) != nil else{return false}
@@ -1136,16 +1227,22 @@ import Observation
         let base=samples ?? audio.samples,library=auditionLibrary(for:candidate,base:base)
         guard audio.audition(candidate,range:range,loop:true,samples:library.samples,restart:true)else{restorePreviewTransport();return false}
         loadPreviewInstruments(library.missing,candidate:candidate,base:base,range:range,loop:true)
-        previewingNewTrack=candidate.id != project.id
+        previewingNewTrack=candidate.id != project.id;longPreview=nil
+        if long{listenLong(candidate,range:range,loops:true)}
         syncMIDI()
         return true
+    }
+    /// 84 · Stop under «Listen»: silence, also when the open song was playing before, and the place is kept for the next «Listen».
+    func stopPreview(){
+        guard harmonyPreview else{return}
+        previewPlaying=false;endHarmonyPreview()
     }
     func endHarmonyPreview(){
         practicing=false
         guard harmonyPreview else{return};restorePreviewTransport();sync()
     }
     private func restorePreviewTransport(){
-        guard harmonyPreview else{return};harmonyPreview=false
+        guard harmonyPreview else{return};harmonyPreview=false;leaveLongPreview()
         previewInstrumentToken &+= 1;InstrumentBankCache.shared.unpin(.audition)
         // Any normal source sync replaces an audition. A preview started from
         // idle returns to its stopped position; a running song keeps its phase.
@@ -1154,6 +1251,11 @@ import Observation
         previewingNewTrack = false
         draftEndTick = nil
         draftTailStart = nil
+    }
+    private func leaveLongPreview(){
+        if longPreview != nil{previewPlace=Int(previewTick)};longPreview=nil
+        // The lock screen showed only the preview: nothing of it stays there.
+        if remoteForPreview{remoteForPreview=false;remoteActive=false;remote.clear()}
     }
     private(set) var trackIdea = ""
     private(set) var trackDraftName = ""
@@ -1164,7 +1266,7 @@ import Observation
     /// 59 · Opens the Claude composer, with the musician's words when there are some.
     func openComposer(idea: String = "") {
         endHarmonyPreview()
-        composerIdea = String(idea.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+        composerIdea = String(idea.trimmingCharacters(in: .whitespacesAndNewlines).prefix(MusicianWords.limit))   // 84: it was cut at 300
         presentEditor(.aiComposer)
     }
     func openTrackBuilder(idea:String = "", name:String = "", suggestion: TrackBrief? = nil, asCopy: Bool = false) {
@@ -1688,7 +1790,10 @@ import Observation
                 lastExportTiers=tiers
                 exportProgress=1;exportInProgress=false;exportedFolder=folder;exportedURL=url;if sheet == .export{sheet=nil};exportTask=nil;if exportWarning==nil{Luz.Haptics.success()}else{Luz.Haptics.warning()}
                 // 59: an export with light versions says which, once it is ready.
-                if !lightNames.isEmpty{showToast(String(format:NSLocalizedString("Export ready · %@ in light versions",comment:"Export tier notice"),ListFormatter.localizedString(byJoining:lightNames)))}
+                // 84: so is an instrument whose recording did not open; until now the file held its stand-in without a word.
+                let standIns=snapshot.tracks.filter{tiers[$0.id] == .fallback}.compactMap{InstrumentNames.title($0.studioSound)}
+                if !standIns.isEmpty{showToast(String(format:NSLocalizedString("Export ready · %@ did not open: a simple sound plays instead",comment:"Export tier notice"),ListFormatter.localizedString(byJoining:standIns)))}
+                else if !lightNames.isEmpty{showToast(String(format:NSLocalizedString("Export ready · %@ in light versions",comment:"Export tier notice"),ListFormatter.localizedString(byJoining:lightNames)))}
             } catch {
                 try? FileManager.default.removeItem(at:folder)
                 if generation==exportGeneration{exportInProgress=false;exportTask=nil;if !(error is CancellationError){exportError=error.localizedDescription}}
@@ -2630,7 +2735,7 @@ import Observation
     /// it is when the old one goes (headphones pulled, a speaker lost), as iOS asks; anything else is reset as before.
     func routeChanged(oldDeviceLost:Bool,reason raw:UInt){
         if audio.playing,!recording,!armed,microphoneOwner == nil,!performance.contextActive{
-            if oldDeviceLost{audio.stop();Luz.Haptics.transportStop()}
+            if oldDeviceLost{if harmonyPreview{stopPreview()}else{audio.stop()};Luz.Haptics.transportStop()}
             runtimeTrace("route.kept reason=\(raw) lost=\(oldDeviceLost)")
             return
         }
@@ -2638,6 +2743,9 @@ import Observation
     }
     func interrupt(reason:String="unspecified") {
         runtimeTrace("interrupt.before reason=\(reason)");defer{runtimeTrace("interrupt.after reason=\(reason)")}
-        stopMicrophone?();microphoneOwner=nil;stopMicrophone=nil;if performance.contextActive{performance.finalizeBeforeReset();pollPerformance()};harmonyPreview=false;previewingNewTrack=false;draftEndTick=nil;finishTake();midi.suspend();midi.retry();audio.reset();Task{await save()}
+        // 84: a preview that is cut off keeps its place, and the open song is where it was, not at the preview's bar.
+        let back=harmonyPreview ? previewPosition:nil
+        if harmonyPreview{leaveLongPreview()}
+        stopMicrophone?();microphoneOwner=nil;stopMicrophone=nil;microphoneGoesOn=false;if performance.contextActive{performance.finalizeBeforeReset();pollPerformance()};harmonyPreview=false;previewingNewTrack=false;draftEndTick=nil;finishTake();midi.suspend();midi.retry();audio.reset();if let back{audio.tick=Double(back)};Task{await save()}
     }
 }

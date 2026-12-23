@@ -212,7 +212,8 @@ public enum MasteringMeasure {
     }
 
     /// Renders the two passes (progress 0…1) and measures "Before". Throws `.silent` for a silent song.
-    public static func measure(_ project: Project, samples: SampleLibrary = SampleLibrary(), takes: any AudioTakeSource = AudioTakeLibrary(),
+    /// 84 · With `range` only those ticks of the song are rendered and measured (`AutoLevels`).
+    public static func measure(_ project: Project, range: Range<Int>? = nil, samples: SampleLibrary = SampleLibrary(), takes: any AudioTakeSource = AudioTakeLibrary(),
                                hosted: (any HostedInstrumentRendering)? = nil, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> MasteringSource {
         let folder = FileManager.default.temporaryDirectory
         let beforeURL = folder.appendingPathComponent("Mastering-before-\(UUID().uuidString).wav")
@@ -220,19 +221,21 @@ public enum MasteringMeasure {
         defer { try? FileManager.default.removeItem(at: beforeURL) }
         var classic = project
         classic.mastering = nil
-        let settings = WAVSettings(sampleRate: 48_000, bitDepth: 24, dither: false)
+        var settings = WAVSettings(sampleRate: 48_000, bitDepth: 24, dither: false)
+        if range != nil { settings.tailSeconds = 0 }
+        let length = range?.count ?? project.length
         do {
-            _ = try await OfflineRenderer.render(classic, to: beforeURL, settings: settings, samples: samples, takes: takes, hosted: hosted) { value in progress(value * 0.5) }
-            _ = try await OfflineRenderer.render(masterInputProject(project), to: inputURL, settings: settings, samples: samples, takes: takes, hosted: hosted) { value in progress(0.5 + value * 0.45) }
+            _ = try await OfflineRenderer.render(classic, to: beforeURL, settings: settings, range: range, samples: samples, takes: takes, hosted: hosted) { value in progress(value * 0.5) }
+            _ = try await OfflineRenderer.render(masterInputProject(project), to: inputURL, settings: settings, range: range, samples: samples, takes: takes, hosted: hosted) { value in progress(0.5 + value * 0.45) }
         } catch is CancellationError {
             try? FileManager.default.removeItem(at: inputURL); throw CancellationError()
         } catch {
             try? FileManager.default.removeItem(at: inputURL); throw MasteringError.renderFailed
         }
-        let before = try analyse(beforeURL, gain: 1, bpm: project.bpm, lengthTicks: project.length)
+        let before = try analyse(beforeURL, gain: 1, bpm: project.bpm, lengthTicks: length)
         progress(1)
         let source = MasteringSource(revision: project.revision, before: before, masterInput: inputURL, faderDB: project.master,
-                                     bpm: project.bpm, lengthTicks: project.length)
+                                     bpm: project.bpm, lengthTicks: length)
         guard !before.isSilent else { source.discard(); throw MasteringError.silent }
         return source
     }

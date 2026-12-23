@@ -297,8 +297,9 @@ actor InstrumentLoader {
     private func packsChanged() {
         revision &+= 1
         let availability = self.availability
-        // 84 · A pack arrived or went: what could not open before gets another try (`Session.refreshInstrumentTiers`).
-        if availability.installedPacks != InstrumentBankCache.shared.availability.installedPacks { failed = [] }
+        // 84 · A pack arrived or went, or the engine that streams the packs started (it could not at launch, during a call): what could
+        // not open before gets another try (`Session.refreshInstrumentTiers`).
+        if !availability.opensPacks(like: InstrumentBankCache.shared.availability) { failed = [] }
         InstrumentBankCache.shared.availability = availability
         onPacksChanged?(availability)
     }
@@ -424,6 +425,11 @@ enum InstrumentNames {
 
 // MARK: The session's side
 
+private extension InstrumentAvailability {
+    /// 84 · The same packs are installed in both, and the engine streams them in both or in neither.
+    func opensPacks(like other: InstrumentAvailability) -> Bool { installedPacks == other.installedPacks && streaming == other.streaming }
+}
+
 @MainActor extension Session {
     /// 59 · Called from `sync()` before every submit: the open song's catalog banks join the live
     /// library from the cache at once, the missing ones decode in the background and swap in at the
@@ -450,9 +456,9 @@ enum InstrumentNames {
                     self?.instrumentReady(id, bank: loaded.bank)
                     // 84 · Its pack was installed (or removed) while it was decoding: at launch the song opens before the packs
                     // are known. The same below for one that did not open.
-                    if library.availability.installedPacks != availability.installedPacks { self?.refreshInstrumentTiers() }
+                    if !library.availability.opensPacks(like: availability) { self?.refreshInstrumentTiers() }
                 } catch {
-                    let outdated = library.availability.installedPacks != availability.installedPacks
+                    let outdated = !library.availability.opensPacks(like: availability)
                     library.finishedLoading(id, failed: !outdated, lite: false)
                     if outdated { self?.refreshInstrumentTiers() }
                 }

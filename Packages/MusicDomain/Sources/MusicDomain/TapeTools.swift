@@ -639,7 +639,7 @@ public enum TapeTask: ClaudeTask {
 
     public static func content(_ input: Input) throws -> [ClaudeContent] {
         var lines = [ClaudePipeline.header(task: "change the tape loop's sound", language: input.language, variation: 0)]
-        lines.append("Request: " + String(input.request.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500)))
+        lines.append("Request: " + MusicianWords.sent(input.request))
         lines.append("Tempo: \(Int(input.bpm.rounded())) BPM. Key: \(input.keyName).")
         lines.append("Scale (semitones above the root): " + TapeHarmony.normalized(input.scale).map(String.init).joined(separator: " "))
         lines.append("Intervals in key (semitones): " + TapeHarmony.safeIntervals(scale: input.scale).map(String.init).joined(separator: " "))

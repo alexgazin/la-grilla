@@ -135,7 +135,7 @@ struct HarmonyLabView:View {
         }.buttonStyle(.glass).accessibilityAddTraits(active ? .isSelected:[]).accessibilityIdentifier(id)
     }
     private var stopPreviewButton:some View {
-        Button{session.endHarmonyPreview()}label:{
+        Button{session.stopPreview()}label:{
             Image(systemName:"stop.fill").font(StudioTypography.icon).foregroundStyle(.primary).frame(width:StudioMetrics.hitTarget,height:StudioMetrics.hitTarget)
         }.buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("Stop preview")
     }

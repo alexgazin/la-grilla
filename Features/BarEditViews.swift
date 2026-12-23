@@ -70,8 +70,7 @@ struct BarEditView: View {
             TextField("darker, sparser drums, fill at the end…", text: $text, axis: .vertical)
                 .lineLimit(1...3).focused($focused).submitLabel(.go).onSubmit { make() }
                 .padding(StudioMetrics.compact).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
-                .onChange(of: text) { _, value in
-                    if value.count > 300 { text = String(value.prefix(300)) }
+                .onChange(of: text) { _, _ in
                     // New words: the preview (and "Try again") belong to the old ones.
                     if request.phase != .idle || request.preview != nil {
                         if session.harmonyPreview { session.endHarmonyPreview() }
@@ -80,6 +79,7 @@ struct BarEditView: View {
                     choices = nil; note = nil
                 }
                 .accessibilityIdentifier("edit.field")
+                .wordsLimit($text, identifier: "edit.field.count")
         }
     }
 

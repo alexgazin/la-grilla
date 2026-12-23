@@ -239,7 +239,7 @@ struct TrackSoundPicker:View {
             .onDisappear{stopPreview();audition.stop();instrument.watched=false}
             .onChange(of:session.project.id){_,_ in stopPreview()}
             .onChange(of:session.project.revision){_,_ in stopPreview()}
-            .onChange(of:scenePhase){_,value in if value != .active{stopPreview()}}
+            .onChange(of:scenePhase){_,value in if value == .background{stopPreview()}}  // 84: not for Control Center
     }
 
     /// The built-in sound: the studio offers, the palettes and the preview (hidden while a plug-in plays the track).

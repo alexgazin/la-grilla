@@ -607,7 +607,7 @@ struct InstrumentBrowser: View {
                 if !state.genreChosen { state.genre = SongGenre.infer(session.project) }
                 if case .assign = mode { await state.refreshBanks() }
             }
-            .onChange(of: scenePhase) { _, phase in if phase != .active { state.stopAudition(); state.stopInSong(session) } }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { state.stopAudition(); state.stopInSong(session) } }  // 84: not for Control Center
             .onDisappear { state.stopAudition(); state.stopInSong(session) }
             // 63: while Apply puts the instrument on the track the browser stays, so its result (or error) is seen.
             .navigationBarBackButtonHidden(state.applying)

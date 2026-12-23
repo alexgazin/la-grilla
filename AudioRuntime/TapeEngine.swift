@@ -485,6 +485,15 @@ final class TapeRenderState: @unchecked Sendable {
         restartObservers = []
     }
 
+    /// 84 · The app was left with nothing sounding on the tape: the graph pauses, so the phone can sleep.
+    func rest() {
+        guard running, let engine, engine.isRunning else { return }
+        engine.pause()
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+    /// 84 · The app is back.
+    func wake() { restartIfStopped() }
+
     /// The graph was stopped by the system while the tape screen is open: wake the session and start it again.
     private func restartIfStopped() {
         guard running, let engine, !engine.isRunning else { return }

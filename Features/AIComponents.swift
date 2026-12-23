@@ -546,7 +546,7 @@ struct AIResultPanel: View {
     }
 
     private func toggleListening(_ side: ABSide, _ preview: AIPreviewModel) {
-        if session.harmonyPreview, (playingSide ?? .after) == side { session.endHarmonyPreview(); return }
+        if session.harmonyPreview, (playingSide ?? .after) == side { session.stopPreview(); return }
         playingSide = side
         play(preview, original: side == .before)
     }

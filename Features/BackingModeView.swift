@@ -39,7 +39,6 @@ enum BackingCopy {
     @ObservationIgnored private var exportTask: Task<Void, Never>?
     @ObservationIgnored private var pendingPreset: String?
     @ObservationIgnored private var pedalValues: [String: Int] = [:]
-    @ObservationIgnored private var savedIdleTimer = false
     @ObservationIgnored private let store: SetlistStore?
     private static let pedalsKey = "backing.pedals"
 
@@ -57,8 +56,7 @@ enum BackingCopy {
     func begin() {
         guard !running else { return }
         running = true
-        savedIdleTimer = UIApplication.shared.isIdleTimerDisabled
-        UIApplication.shared.isIdleTimerDisabled = true
+        ScreenAwake.hold(.backingMode, true)
         session.finishTake()
         songChanged()
         session.midi.onPedal = { [weak self] channel, controller, value in self?.pedal(channel: channel, controller: controller, value: value) ?? false }
@@ -74,7 +72,7 @@ enum BackingCopy {
         session.backing = nil
         session.sync()
         session.midi.onPedal = nil
-        UIApplication.shared.isIdleTimerDisabled = savedIdleTimer
+        ScreenAwake.hold(.backingMode, false)
     }
 
     /// Another song opened (the setlist, or the first time): its own setup, the preset the setlist names.

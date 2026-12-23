@@ -92,7 +92,7 @@ struct AssistantView:View {
         .onChange(of:error){_,value in if value != nil{Luz.Haptics.error()}}
         .onChange(of:mode){_,_ in resetReview()}
         .onChange(of:language){_,_ in resetReview()}
-        .onChange(of:phase){_,p in if p == .background{claude.request.cancel()}else if p == .active{claude.refresh()}}
+        .onChange(of:phase){_,p in if p == .active{claude.refresh()}} // 84: a request goes on when the app is left (`ClaudeTransport.exchange`)
         .onDisappear{claude.request.cancel();session.endHarmonyPreview()}
         .onAppear{appear()}
         .task(id:"\(session.project.revision)|\(session.section.id)"){await updateQuickExamples()}
@@ -231,7 +231,7 @@ struct AssistantView:View {
         else if target=="assistant-song-proposal"{input="Song: Tempo 108; Key D minor; Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars";generate()}
     }
     private func inputChanged(_ value:String){
-        if value.count>2000{input=String(value.prefix(2000))}
+        if value.count>MusicianWords.limit{input=String(value.prefix(MusicianWords.limit))}
         if value != generatedInput{proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();claude.reset();offlineBrief=nil}
         session.endHarmonyPreview()
     }
@@ -310,7 +310,7 @@ struct AssistantView:View {
             ABAuditionBar(playing:session.harmonyPreview ? previewB:nil,
                           playA:{previewB=false;session.previewAssistant(source,wholeSong:proposal.changesWholeSong,sectionID:proposal.scopeSectionID)},
                           playB:{previewB=true;session.previewAssistant(candidate,wholeSong:proposal.changesWholeSong,sectionID:proposal.scopeSectionID)},
-                          stop:{session.endHarmonyPreview()},
+                          stop:{session.stopPreview()},
                           apply:{apply(proposal)},
                           discard:{resetReview()})
         }

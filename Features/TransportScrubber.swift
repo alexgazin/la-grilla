@@ -29,7 +29,7 @@ struct TransportScrubber: View {
                 .accessibilityIdentifier("transport.scrubber")
                 Text(verbatim: Self.clock(total, bpm: session.project.bpm)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
                     .frame(minWidth: 38, alignment: .leading)
-                // 78 · The output level in reach of the player: the master fader (−24…+6 dB; −3 is the song's default).
+                // 78 · The output level in reach of the player: the master fader (−24…+6 dB).
                 Button { showVolume.toggle() } label: {
                     Image(systemName: session.project.master <= -24 ? "speaker.fill" : session.project.master < -9 ? "speaker.wave.1.fill" : session.project.master < -3 ? "speaker.wave.2.fill" : "speaker.wave.3.fill")
                         .frame(minWidth: 44, minHeight: 44)
@@ -52,7 +52,8 @@ struct TransportScrubber: View {
             Slider(value: Binding(get: { min(6, max(-24, session.project.master)) }, set: { value in session.mixerEdit { $0.master = (value * 2).rounded() / 2 } }),
                    in: -24...6) { editing in if !editing { session.mixerGesture = false } }
                 .tint(Color.mint).accessibilityLabel(Text("Volume")).accessibilityIdentifier("transport.volume.slider")
-            Button("Reset") { session.mixerImmediate { $0.master = -3 } }.font(.caption.weight(.semibold))
+            // 84: 0 dB, as the Mixer's reset.
+            Button("Reset") { session.mixerImmediate { $0.master = 0 } }.font(.caption.weight(.semibold))
                 .frame(minHeight: 44).accessibilityIdentifier("transport.volume.reset")
         }
         .padding(16).frame(width: 280)

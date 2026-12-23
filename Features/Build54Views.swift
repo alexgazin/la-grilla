@@ -655,7 +655,8 @@ struct AudioTracksView: View {
         let stereo = tracks[lane].input == .stereo
         let maximum = min(AudioAssetRecord.audio2MaximumDuration - 0.25, TakeStore.roomSeconds(channels: stereo ? 2 : 1) ?? 600)
         guard maximum >= 5 else { take.error = TakeSinkError.write.localizedDescription; return }
-        guard let owner = session.beginMicrophone(stop: { take.stop() }) else { return }
+        // 84: the take goes on behind another app or a locked screen, like the song it is recorded over.
+        guard let owner = session.beginMicrophone(goesOn: true, stop: { take.stop() }) else { return }
         lease = owner
         session.audioRecord.armed = trackID
         let chosen = session.audioRecord, projectID = session.project.id, bpm = session.project.bpm
@@ -694,6 +695,8 @@ struct AudioTracksView: View {
     }
 
     private func finish(_ recorded: RecordedTake, trackID: UUID, projectID: UUID, owner: UUID, maximum: Double) async {
+        // 84: a take that ends with the app left (a call, the song's end) is still written into the song.
+        let time = BackgroundTime("Take"); defer { time.end() }
         let limit = take.limitReached
         restoreTransport()
         session.audio.setMonitor(nil)

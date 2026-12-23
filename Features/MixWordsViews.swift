@@ -53,8 +53,8 @@ struct MixWordsView: View {
             TextField("drums softer, more space…", text: $text, axis: .vertical)
                 .lineLimit(1...3).focused($focused).submitLabel(.go).onSubmit { make() }
                 .padding(StudioMetrics.compact).background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
-                .onChange(of: text) { _, value in if value.count > 300 { text = String(value.prefix(300)) } }
                 .accessibilityIdentifier("mixwords.say")
+                .wordsLimit($text, identifier: "mixwords.say.count")
         }
     }
 
@@ -146,7 +146,7 @@ struct MixWordsView: View {
     }
 
     private func listen() {
-        if session.harmonyPreview { session.endHarmonyPreview() } else { WordsTools.listen(candidate, session: session) }
+        if session.harmonyPreview { session.stopPreview() } else { WordsTools.listen(candidate, session: session) }
     }
 
     private func discard() {

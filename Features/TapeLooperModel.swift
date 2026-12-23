@@ -114,7 +114,7 @@ struct TapePerformance: Sendable {
     var backingLevel = 0.7 { didSet { engine.setBackingLevel(backingLevel) } }
 
     // MARK: 72 · Hands free and the stage
-    var stage = false { didSet { UIApplication.shared.isIdleTimerDisabled = stage || recording } }
+    var stage = false { didSet { ScreenAwake.hold(.tape, stage || recording) } }
     var stageLocked = false
     var pedalMap: TapePedalMap
     var learning: TapePedalLearn?
@@ -177,6 +177,11 @@ struct TapePerformance: Sendable {
         var allowed = false
         if !demo { allowed = await MicrophoneAccess.request() }
         do { try engine.start(microphone: allowed) } catch { self.error = error.localizedDescription }
+        // 84: a loop, the open input or a running recording goes on when the app is left, like a song; a silent tape rests until it is back.
+        session.tapeAway = { [weak self] away in
+            guard let self else { return }
+            if !away { engine.wake() } else if !anyLoop, !microphone, !recording, !engine.backingPlaying { engine.rest() }
+        }
         microphone = engine.microphone
         engine.setStereoInput(stereoInput)
         applyLatency()
@@ -200,7 +205,8 @@ struct TapePerformance: Sendable {
     func end() {
         timer?.cancel(); timer = nil
         session.midi.onPedal = nil
-        UIApplication.shared.isIdleTimerDisabled = false
+        session.tapeAway = nil
+        ScreenAwake.hold(.tape, false)
         if recording { Task { _ = await engine.stopRecording() } }
         storeTapes()
         engine.shutdown(restoring: session.audio)
@@ -800,7 +806,7 @@ struct TapePerformance: Sendable {
             recordingWaveform = waveform
             // In the song: where the grid is, when the song plays underneath.
             recordingTick = backing && engine.backingPlaying ? max(0, Int((engine.clock.bars * Double(barTicks)).rounded())) : 0
-            UIApplication.shared.isIdleTimerDisabled = true
+            ScreenAwake.hold(.tape, true)
             Luz.Haptics.selection()
         } catch { self.error = error.localizedDescription }
     }
@@ -808,7 +814,7 @@ struct TapePerformance: Sendable {
     func stopRecording() async {
         guard recording else { return }
         recording = false
-        UIApplication.shared.isIdleTimerDisabled = stage
+        ScreenAwake.hold(.tape, stage)
         guard let file = await engine.stopRecording() else { return }
         let seconds = Double(file.frames) / TapeEngine.rate
         guard seconds > 0.5 else { try? FileManager.default.removeItem(at: file.url); return }
