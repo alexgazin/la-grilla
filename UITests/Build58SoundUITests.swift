@@ -254,7 +254,8 @@ final class Build58SoundUITests: XCTestCase {
         let result = app.staticTexts["audio.runtime.result"]
         XCTAssertTrue(result.waitForExistence(timeout: 15))
         let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'PASS' OR label == 'FAIL'"), object: result)
-        let status = XCTWaiter.wait(for: [done], timeout: 60)
+        // 84: an hour of recordings, decoded twice (into the banks, and to look where the notes start).
+        let status = XCTWaiter.wait(for: [done], timeout: 180)
         let details = app.staticTexts["audio.runtime.details"].label
         let report = XCTAttachment(string: details); report.name = "58-studio-sounds-decode"; report.lifetime = .keepAlways; add(report)
         XCTAssertEqual(status, .completed, details); XCTAssertEqual(result.label, "PASS", details)
@@ -265,6 +266,15 @@ final class Build58SoundUITests: XCTestCase {
             XCTAssertEqual(sound["framesMatch"] as? Bool, true, "\(id): \(sound)")
             XCTAssertEqual(sound["layers"] as? Int, 3)
             if json["kernelSupportsLGS2"] as? Bool == true { XCTAssertEqual(sound["bankBuilt"] as? Bool, true, id) }
+        }
+        // 84: every bundled recording of the library opens. Until 83 all 92 failed here and only the report said so.
+        let library = try XCTUnwrap(json["library"] as? [String: [String: Any]])
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(json["libraryExpected"] as? Int), 92)
+        XCTAssertEqual(library.count, json["libraryExpected"] as? Int)
+        for (id, sound) in library.sorted(by: { $0.key < $1.key }) {
+            XCTAssertNil(sound["error"], "\(id): \(sound)")
+            XCTAssertEqual(sound["lite"] as? Bool, false, "\(id): \(sound)")
+            XCTAssertGreaterThanOrEqual(sound["onsets"] as? Double ?? 0, 0.9, "The notes of \(id) start where its table says: \(sound)")
         }
     }
 }

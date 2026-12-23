@@ -75,16 +75,48 @@ def parse_part(value):
     return int(match[1]), int(match[2])
 
 
+TIME_EXCEEDED = "time-allowance-exceeded"
+_CASE_LINE = re.compile(r"(?P<head>^[ \t]*)?Test Case '-\[(?P<suite>[^\s\]]+) (?P<method>[^\]\s]+)\]' "
+                        r"(?P<word>started|passed|failed|skipped|exceeded execution time allowance\b)", re.M)
+
+
+def observed_attempts(output):
+    """{Class/testMethod: [the outcome of each attempt]}; None for an attempt whose end the log does not show.
+
+    84: ios.yml lets xcodebuild run a failed test a second time (`-retry-tests-on-failure -test-iterations 2`), because
+    the simulator loses about one touch in some hundreds: on 23 December it attached its touch screen again under a
+    finger and cancelled the tap (part of 642 gestures of build 83's run). Both attempts stay in the log.
+    """
+    attempts = {}
+    for match in _CASE_LINE.finditer(output):
+        word = match["word"]
+        if word.startswith("exceeded"):
+            # Match actual raw-log protocol lines, not quoted examples or prose.
+            if match["head"] is None:
+                continue
+            word = TIME_EXCEEDED
+        tries = attempts.setdefault(match["suite"].rsplit(".", 1)[-1] + "/" + match["method"], [])
+        if word == "started":
+            tries.append(None)
+        elif tries and tries[-1] is None:
+            tries[-1] = word
+        elif tries and TIME_EXCEEDED in (word, tries[-1]):
+            # XCTest can emit an explicit allowance violation and then a late PASS for that same attempt. Its terminal
+            # label cannot erase the budget failure.
+            tries[-1] = TIME_EXCEEDED
+        else:
+            tries.append(word)
+    return attempts
+
+
 def observed_outcomes(output):
-    outcomes = {}
-    for match in re.finditer(r"Test Case '-\[([^\s\]]+) ([^\]\s]+)\]' (passed|failed|skipped)", output):
-        outcomes[match[1].rsplit(".", 1)[-1] + "/" + match[2]] = match[3]
-    # XCTest can emit an explicit allowance violation and then a late PASS
-    # for that same case. Its terminal label cannot erase the budget failure.
-    # Match actual raw-log protocol lines, not quoted examples or prose.
-    for match in re.finditer(r"^[ \t]*Test Case '-\[([^\s\]]+) ([^\]\s]+)\]' exceeded execution time allowance\b", output, re.M):
-        outcomes[match[1].rsplit(".", 1)[-1] + "/" + match[2]] = "time-allowance-exceeded"
-    return outcomes
+    """{Class/testMethod: the outcome that counts}: the last attempt that ended."""
+    return {test: ended[-1] for test, tries in observed_attempts(output).items() if (ended := [outcome for outcome in tries if outcome])}
+
+
+def retried_tests(output):
+    """{Class/testMethod: [outcomes]} of the tests that needed more than one attempt."""
+    return {test: [outcome or "not-finished" for outcome in tries] for test, tries in sorted(observed_attempts(output).items()) if len(tries) > 1}
 
 
 def validate_scope_receipt(document, repo, sha, run_id, run_attempt, expected_tests):

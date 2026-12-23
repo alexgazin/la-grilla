@@ -13,9 +13,9 @@ import UIKit
 /// 59 · Every catalog instrument (`InstrumentCatalog`) opens here, at the tier the resolver picks:
 /// - **full**: an installed pack's Int16 cache, opened and streamed by the kernel (`PackCache.load`
 ///   on the cache the pack manager locates);
-/// - **core** LGS3 (`Resources/Instruments/<id>.m4a` + `<id>.json`): the AAC is decoded straight
-///   into kernel memory (`PreparedStudioBank.makeInPlace` on group A's `InstrumentBankBuilder`, one
-///   copy at peak); a mono table the kernel refuses falls back to the LGS2 way;
+/// - **core** LGS3 (`Resources/Instruments/core/<id>.m4a` + `<id>.json`, read by `CoreBankTable`): the AAC
+///   is decoded straight into kernel memory (`PreparedStudioBank.makeInPlace` on group A's
+///   `InstrumentBankBuilder`, one copy at peak);
 /// - **core** LGS2 (the 58 ids): exactly as in 58, so those songs sound bit-identical.
 /// Banks live in `InstrumentBankCache` (budget, LRU, lite variants under memory pressure).
 enum StudioInstruments {
@@ -130,33 +130,6 @@ enum StudioInstruments {
 
     // MARK: Core LGS3 (59 library)
 
-    /// `Resources/Instruments/<id>.json` (architect A7 §8, written by the pipeline): the stream, its
-    /// priming and frames after priming, and zones whose `start` indexes those frames.
-    struct CoreManifest: Decodable {
-        struct Zone: Decodable {
-            let pitch: Int
-            let top: Int
-            let variant: Int?
-            let kind: Int?
-            let start: Int
-            let frames: Int
-            let loopStart: Int?
-            let loopEnd: Int?
-            let tuneCents: Double?
-            let gainDB: Double?
-        }
-        let format: String
-        let file: String
-        let rate: Int
-        let priming: Int
-        let frames: Int
-        let bytes: Int
-        let sha256: String
-        let channels: Int?
-        let flags: Int?
-        let zones: [Zone]
-    }
-
     /// The bundled folder of a core asset ("Instruments" or "FactoryInstruments").
     static func resource(_ core: CoreAsset) -> URL? {
         guard let url = Bundle.main.resourceURL?.appendingPathComponent(core.folder, isDirectory: true).appendingPathComponent(core.manifest),
@@ -164,62 +137,28 @@ enum StudioInstruments {
         return url
     }
 
-    private static func coreBank(_ entry: InstrumentEntry, core: CoreAsset, lite step: Int) throws -> PreparedStudioBank {
+    /// A bundled recording's table (`CoreBankTable`, read and tested in the domain) and its checked stream.
+    private static func coreTable(_ core: CoreAsset) throws -> (table: CoreBankTable, stream: URL) {
         guard let manifestURL = resource(core) else { throw Failure.unavailable }
-        let manifest = try JSONDecoder().decode(CoreManifest.self, from: Data(contentsOf: manifestURL))
-        let channels = manifest.channels ?? 1
-        guard manifest.format == "LGS3", manifest.file == core.file, manifest.sha256 == core.sha256, (1...2).contains(channels),
-              manifest.frames > 0, manifest.priming >= 0, !manifest.zones.isEmpty else { throw Failure.damaged }
-        let url = manifestURL.deletingLastPathComponent().appendingPathComponent(manifest.file)
+        let table = try CoreBankTable.read(Data(contentsOf: manifestURL), core: core)
+        let url = manifestURL.deletingLastPathComponent().appendingPathComponent(table.file)
         let bytes = try Data(contentsOf: url, options: .mappedIfSafe)
-        guard bytes.count == manifest.bytes, try AssetIntegrity.sha256(bytes) == manifest.sha256 else { throw Failure.damaged }
-        // Lite: no round robin, then no softest layer, no release samples; zones packed end to end.
-        var kept = Array(manifest.zones.indices)
-        if step > 0 {
-            let notes = manifest.zones.indices.filter { (manifest.zones[$0].kind ?? 0) == 0 }
-            let lite = InstrumentEviction.liteZones(notes.map { (manifest.zones[$0].pitch, manifest.zones[$0].top, manifest.zones[$0].variant ?? 0) }, step: step)
-            kept = lite.map { notes[$0] }
-        }
-        var offset = 0
-        var table: [LGSampleZone3] = []
-        var ranges: [(start: Int, frames: Int, offset: Int)] = []
-        for index in kept {
-            let zone = manifest.zones[index]
-            guard zone.start >= 0, zone.frames > 0, zone.start + zone.frames <= manifest.frames else { throw Failure.damaged }
-            let at = step > 0 ? offset : zone.start
-            table.append(LGSampleZone3(pitch: Int32(zone.pitch), velocityTop: Int32(zone.top), variant: Int32(zone.variant ?? 0),
-                                       kind: Int32(zone.kind ?? 0), offset: Int32(at), frames: Int32(zone.frames), residentFrames: Int32(zone.frames),
-                                       loopStart: Int32(zone.loopStart ?? 0), loopEnd: Int32(zone.loopEnd ?? 0),
-                                       tuneCents: Float(zone.tuneCents ?? 0), gainDB: Float(zone.gainDB ?? 0), fileOffset: 0))
-            ranges.append((zone.start, zone.frames, at))
-            offset += zone.frames
-        }
-        let resident = step > 0 ? offset : manifest.frames
-        var flags = Int32(manifest.flags ?? 0) & ~Int32(LG_V3_STREAMED)
-        if entry.isKit { flags |= Int32(LG_V3_KIT) }
-        if channels == 2 { flags |= Int32(LG_V3_STEREO) }
+        guard bytes.count == table.bytes, try AssetIntegrity.sha256(bytes) == table.sha256 else { throw Failure.damaged }
+        return (table, url)
+    }
+
+    /// The bank of a bundled recording: the whole one, or for a lite step without round robin, then without the softest
+    /// layer (`CoreBankTable.layout`). The stream is decoded straight into the kernel's memory.
+    private static func coreBank(_ entry: InstrumentEntry, core: CoreAsset, lite step: Int) throws -> PreparedStudioBank {
+        let (table, url) = try coreTable(core)
+        let layout = table.layout(lite: step)
         // A kit routes only the pads its zones cover (group C's KitRouting).
-        let pads = entry.isKit ? Set(table.map { zone in Int(zone.pitch) }.filter { pad in (0..<16).contains(pad) }) : nil
-        if let bank = try PreparedStudioBank.makeInPlace(id: entry.id, rate: manifest.rate, zones: table, residentFrames: resident, flags: flags,
-                                                         layerCount: core.layers, tier: .core, kitPads: pads, fill: { pcm in
-            try decodeAAC(url, rate: manifest.rate, channels: channels, priming: manifest.priming, frames: manifest.frames,
-                          into: pcm, ranges: step > 0 ? ranges : nil)
-        }) {
-            return bank
-        }
-        // The kernel cannot make LGS3 banks yet: decode to an array and build LGS2 from the note zones.
-        guard channels == 1 else { throw Failure.unavailable }
-        var stream = [Int16](repeating: 0, count: manifest.frames)
-        try stream.withUnsafeMutableBufferPointer { buffer in
-            try decodeAAC(url, rate: manifest.rate, channels: 1, priming: manifest.priming, frames: manifest.frames, into: buffer, ranges: nil)
-        }
-        let zones = kept.map { manifest.zones[$0] }.filter { ($0.kind ?? 0) == 0 }.map { zone in
-            StudioSoundPCM.Zone(pitch: zone.pitch, velocityTop: zone.top, variant: zone.variant ?? 0,
-                                samples: Array(stream[zone.start..<(zone.start + zone.frames)]), loopStart: zone.loopStart ?? 0)
-        }
-        guard let bank = try PreparedStudioBank.make(id: entry.id, pcm: StudioSoundPCM(rate: manifest.rate, zones: zones), kit: entry.isKit) else {
-            throw Failure.unavailable
-        }
+        let pads = entry.isKit ? Set(layout.zones.map { zone in Int(zone.pitch) }.filter { pad in (0..<16).contains(pad) }) : nil
+        guard let bank = try PreparedStudioBank.makeInPlace(id: entry.id, rate: table.rate, zones: layout.zones, residentFrames: layout.residentFrames,
+                                                            flags: table.kernelFlags(isKit: entry.isKit), layerCount: core.layers, tier: .core,
+                                                            kitPads: pads, fill: { pcm in
+            try decodeAAC(url, rate: table.rate, channels: table.channels, priming: table.priming, frames: table.frames, into: pcm, ranges: layout.copies)
+        }) else { throw Failure.damaged }
         return bank
     }
 
@@ -310,18 +249,33 @@ enum StudioInstruments {
                                       "framesMatch": decoded.stream.count == manifest.frames, "zones": pcm.zones.count,
                                       "layers": pcm.layers.count, "bankBuilt": bank != nil]
         }
-        var library: [String: Any] = [:]
-        for entry in InstrumentCatalog.all where entry.core?.format == "LGS3" && isPlayable(entry) {
+        // 84: also whether every note starts where its table says after this device's decoder, and how many there have to be
+        // (`testStudioRecordingsDecodeToTheirManifestFrames` asks for all of them without an error).
+        var library: [String: Any] = [:], expected = 0
+        for entry in InstrumentCatalog.all where entry.core?.format == "LGS3" {
+            expected += 1
             let started = Date()
             do {
                 let loaded = try build(entry.id, availability: .coreOnly)
-                library[entry.id] = ["bytes": loaded.bank.memoryBytes, "lite": loaded.lite, "seconds": Date().timeIntervalSince(started)]
+                let seconds = Date().timeIntervalSince(started)
+                library[entry.id] = ["bytes": loaded.bank.memoryBytes, "lite": loaded.lite, "seconds": seconds, "onsets": try onsetsInPlace(entry)]
             } catch { library[entry.id] = ["error": String(describing: error)] }
         }
         let report: [String: Any] = ["scenario": "studio-sounds", "kernelSupportsLGS2": StudioSoundPCM.kernelSupportsLGS2, "sounds": sounds,
-                                     "library": library, "budgetBytes": InstrumentBankCache.shared.budgetBytes,
+                                     "library": library, "libraryExpected": expected, "budgetBytes": InstrumentBankCache.shared.budgetBytes,
                                      "usedBytes": InstrumentBankCache.shared.usedBytes]
         return String(decoding: try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys, .prettyPrinted]), as: UTF8.self)
+    }
+
+    /// The share of a bundled recording's notes that start in place when this device decodes its stream.
+    private static func onsetsInPlace(_ entry: InstrumentEntry) throws -> Double {
+        guard let core = entry.core else { throw Failure.unavailable }
+        let (table, url) = try coreTable(core)
+        var stream = [Int16](repeating: 0, count: table.frames * table.channels)
+        try stream.withUnsafeMutableBufferPointer { buffer in
+            try decodeAAC(url, rate: table.rate, channels: table.channels, priming: table.priming, frames: table.frames, into: buffer, ranges: nil)
+        }
+        return stream.withUnsafeBufferPointer { table.onsetsInPlace($0) }
     }
 
     /// The stream's frames after the encoder priming, exactly `manifest.frames` long. A decoder

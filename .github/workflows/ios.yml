@@ -324,7 +324,9 @@ jobs:
           print(json.dumps(receipt,indent=2))
           PYASSISTANT
           fi
-          python3 scripts/ci/run_native.py --timeout-seconds "$GRILLA_NATIVE_TIMEOUT_SECONDS" --deadline-env GRILLA_NATIVE_DEADLINE_EPOCH --label "$GRILLA_NATIVE_LABEL" --scope "$SCOPE" "${INVENTORY[@]}" --log uitests.log --status native-process-status.json -- xcodebuild "${FILTER[@]}" -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult ARCHS="$GRILLA_SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
+          # 84: the simulator loses a touch about once in some hundreds of gestures, so a failed test runs once more. The
+          # receipt and the joined report list every test that needed it (scripts/ci/native_scope.py observed_attempts).
+          python3 scripts/ci/run_native.py --timeout-seconds "$GRILLA_NATIVE_TIMEOUT_SECONDS" --deadline-env GRILLA_NATIVE_DEADLINE_EPOCH --label "$GRILLA_NATIVE_LABEL" --scope "$SCOPE" "${INVENTORY[@]}" --log uitests.log --status native-process-status.json -- xcodebuild "${FILTER[@]}" -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult ARCHS="$GRILLA_SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
       - name: Preserve this part's receipt for the job that joins them
         if: always()
         timeout-minutes: 2
@@ -536,7 +538,7 @@ jobs:
             if test "$case_id" != "$GRILLA_UNREACHABLE"; then REQUIRED+=(--require-test "$case_id"); fi
           done
           test "${#REQUIRED[@]}" -gt 0
-          python3 scripts/ci/run_native.py --timeout-seconds 3300 --label ipad-layout --scope focused "${REQUIRED[@]}" --log ipad-uitests.log --status ipad-process-status.json -- xcodebuild -only-testing:LaGrillaUITests/Build61iPadUITests -only-testing:LaGrillaUITests/Build66iPadUITests -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath iPadResults.xcresult ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
+          python3 scripts/ci/run_native.py --timeout-seconds 3300 --label ipad-layout --scope focused "${REQUIRED[@]}" --log ipad-uitests.log --status ipad-process-status.json -- xcodebuild -only-testing:LaGrillaUITests/Build61iPadUITests -only-testing:LaGrillaUITests/Build66iPadUITests -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath iPadResults.xcresult ONLY_ACTIVE_ARCH=YES ARCHS=arm64 CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
       - name: Export iPad screenshots
         if: always() && !cancelled()
         timeout-minutes: 2

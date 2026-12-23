@@ -4,7 +4,7 @@ import copy
 from pathlib import Path
 import tempfile
 import unittest
-from native_scope import functional_inventory, ipad_inventory, observed_outcomes, validate_scope_receipt
+from native_scope import functional_inventory, ipad_inventory, observed_attempts, observed_outcomes, retried_tests, validate_scope_receipt
 
 
 class NativeScopeTests(unittest.TestCase):
@@ -49,6 +49,24 @@ class NativeScopeTests(unittest.TestCase):
         for prose in [repr(timeout),'print('+repr(timeout)+')','Example: '+timeout,'{"output": '+repr(timeout)+'}']:
             with self.subTest(prose=prose):
                 self.assertEqual(observed_outcomes(prose+"\n"+passed),{"StudioTests/testCreate":"passed"})
+    def test_the_last_attempt_counts_and_every_attempt_is_told(self):
+        def log(*words):return "\n".join("Test Case '-[Fixture.StudioTests testCreate]' "+word for word in words)
+        identity="StudioTests/testCreate"
+        again="started (Iteration 2 of 2)."
+        cases=[(("started.","passed (1.0 seconds)."),"passed",None),
+               (("started.","failed (1.0 seconds).",again,"passed (1.0 seconds)."),"passed",["failed","passed"]),
+               (("started.","failed (1.0 seconds).",again,"failed (1.0 seconds)."),"failed",["failed","failed"]),
+               (("started.","exceeded execution time allowance of 10 minutes.","passed (601.0 seconds).",again,"passed (1.0 seconds)."),"passed",["time-allowance-exceeded","passed"]),
+               (("started.","failed (1.0 seconds).",again,"exceeded execution time allowance of 10 minutes.","passed (601.0 seconds)."),"time-allowance-exceeded",["failed","time-allowance-exceeded"]),
+               # The app crashed: XCTest starts the test again without an end of the first attempt.
+               (("started.",again,"passed (1.0 seconds)."),"passed",["not-finished","passed"]),
+               # The time limit cut the second attempt off: the test did fail.
+               (("started.","failed (1.0 seconds).",again),"failed",["failed","not-finished"])]
+        for words,outcome,attempts in cases:
+            with self.subTest(words=words):
+                self.assertEqual(observed_outcomes(log(*words)),{identity:outcome})
+                self.assertEqual(retried_tests(log(*words)),{identity:attempts} if attempts else {})
+        self.assertEqual((observed_outcomes(log("started.")),observed_attempts(log("started."))),({},{identity:[None]}))
     def test_allowance_violation_cannot_validate_a_claimed_full_pass(self):
         text="Test Case '-[Fixture.StudioTests testCreate]' exceeded execution time allowance of 2 minutes.\nTest Case '-[Fixture.StudioTests testCreate]' passed (121.0 seconds).\nTest Case '-[Fixture.VoiceTests testCapture]' passed (1.0 seconds)."
         self.receipt["requiredTestOutcomes"]=observed_outcomes(text)

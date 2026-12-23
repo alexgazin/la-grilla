@@ -297,6 +297,8 @@ actor InstrumentLoader {
     private func packsChanged() {
         revision &+= 1
         let availability = self.availability
+        // 84 · A pack arrived or went: what could not open before gets another try (`Session.refreshInstrumentTiers`).
+        if availability.installedPacks != InstrumentBankCache.shared.availability.installedPacks { failed = [] }
         InstrumentBankCache.shared.availability = availability
         onPacksChanged?(availability)
     }
@@ -446,8 +448,13 @@ enum InstrumentNames {
                     let loaded = try await InstrumentLoader.shared.load(id, availability: availability)
                     library.finishedLoading(id, failed: false, lite: loaded.lite)
                     self?.instrumentReady(id, bank: loaded.bank)
+                    // 84 · Its pack was installed (or removed) while it was decoding: at launch the song opens before the packs
+                    // are known. The same below for one that did not open.
+                    if library.availability.installedPacks != availability.installedPacks { self?.refreshInstrumentTiers() }
                 } catch {
-                    library.finishedLoading(id, failed: true, lite: false)
+                    let outdated = library.availability.installedPacks != availability.installedPacks
+                    library.finishedLoading(id, failed: !outdated, lite: false)
+                    if outdated { self?.refreshInstrumentTiers() }
                 }
             }
         }
@@ -604,6 +611,9 @@ enum InstrumentNames {
                 self.sync()
             }
         }
+        // 84 · An instrument of the open song that had no bank at all (a pack-only one, or one that did not open) plays its
+        // stand-in: now that its pack is here it is decoded too, not only at the song's next edit.
+        prepareInstruments(for: project)
         // A waiting export starts once every pack it waits for plays, and stops waiting when one stops.
         guard !waitingForPacks.isEmpty else { return }
         switch ExportTier.wait(for: waitingForPacks, availability: availability) {

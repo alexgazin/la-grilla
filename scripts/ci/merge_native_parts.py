@@ -54,14 +54,18 @@ def part_problems(receipt, part, count, expected, repo, sha, run_id):
 
 
 def merge(receipts, inventory, count, scope, repo, sha, run_id, run_attempt):
-    outcomes, problems, summary = {}, {}, []
+    outcomes, retried, problems, summary = {}, {}, {}, []
     for part in range(1, count + 1):
         expected = inventory_part(inventory, part, count)
         receipt = receipts.get(part)
         recorded = (receipt or {}).get("requiredTestOutcomes")
         recorded = recorded if isinstance(recorded, dict) else {}
+        attempts = (receipt or {}).get("retriedTests")
+        attempts = attempts if isinstance(attempts, dict) else {}
         for test in expected:
             outcomes[test] = recorded.get(test, "not-observed")
+            if isinstance(attempts.get(test), list):
+                retried[test] = attempts[test]
         found = part_problems(receipt, part, count, expected, repo, sha, run_id)
         if found:
             problems[part] = found
@@ -74,11 +78,13 @@ def merge(receipts, inventory, count, scope, repo, sha, run_id, run_attempt):
                 runAttempt=str(run_attempt), status="completed", exitCode=0 if accepted else 1,
                 subprocessExitCode=0 if accepted else 1, timedOut=False, receivedSignal=None, scope=scope,
                 scopeStatus="full-functional-pass" if accepted else "not-accepted", functionalInventoryVerified=accepted,
-                expectedFunctionalTests=sorted(inventory), requiredTestOutcomes=dict(sorted(outcomes.items())), parts=summary)
+                expectedFunctionalTests=sorted(inventory), requiredTestOutcomes=dict(sorted(outcomes.items())),
+                retriedTests=dict(sorted(retried.items())), parts=summary)
 
 
 def report(merged):
-    """The result in Markdown: one line per part, then every test that did not pass."""
+    """The result in Markdown: one line per part, every test that did not pass, then those that passed only when they ran
+    again (84: read them each time; the simulator loses a touch now and then, but a real race looks the same)."""
     outcomes = merged["requiredTestOutcomes"]
     passed = sum(value == "passed" for value in outcomes.values())
     lines = [f"iPhone UI suite: {passed} of {len(outcomes)} tests passed.", ""]
@@ -89,6 +95,10 @@ def report(merged):
     for outcome in sorted({value for value in outcomes.values() if value != "passed"}):
         names = [test for test, value in outcomes.items() if value == outcome]
         lines += ["", f"{outcome} ({len(names)}):"] + [f"- {name}" for name in names]
+    second = {test: attempts for test, attempts in merged["retriedTests"].items() if outcomes.get(test) == "passed"}
+    if second:
+        lines += ["", f"passed only on a further attempt ({len(second)}):"]
+        lines += [f"- {test}: {', '.join(map(str, attempts))}" for test, attempts in second.items()]
     return "\n".join(lines) + "\n"
 
 

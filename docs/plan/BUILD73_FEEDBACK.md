@@ -225,4 +225,23 @@ The system log inside the iPad results shows where each of the 15 ⌘ keys of bu
   stop" would play, stop, play. Now only undo, redo, bar back and forward and zoom repeat; everything else runs once per press
   (`TabletShortcut.Action.repeatsWhileHeld`, `buttonRepeatBehavior`), in the menu bar, the iPhone's hidden keys and backing mode.
 - New iPad test `testOnePressRunsACommandOnce`: the app is held busy for 1.5 s after each command, and the commands carried out are counted.
-- **Tests of the room nearby never worked.** Thirteen tests tapped "studio.projects", an identifier the app never had. They now tap "Projects".
+- **Tests of the room nearby never worked.** Twelve tests tapped "studio.projects", an identifier the app never had. They now tap "Projects".
+- **The pinch test asked for the wrong thing.** XCTest starts its two fingers 6.4 pt apart, and iOS 26 counts the pinch from there: "1.1" arrives
+  as 2.4, bar 4 grows past the right edge, and the test read that as a failure in 79, 82 and 83. The Grid was right each time: the same musical
+  point stayed under the fingers (2.6196 bars before, 2.6202 after). The test now needs the left edges of bars 3 and 4 on screen, which is
+  all it measures; the 0.04-bar limit for the anchor stays.
+
+## 84 · The bundled recordings open
+
+- **None of the 92 recordings in the app ever opened, from build 56 to 83.** The app had its own reader of their tables with two field names
+  the pipeline never wrote (`top`, `start` instead of `velocityTop`, `offset`), and it compared the stream's name with its path. Without a
+  downloaded pack every one of those instruments played its stand-in: a simple synthetic voice, or the synthetic kit. The two recordings of
+  build 58 (studio piano, steel-string guitar) and the downloaded packs were not affected. "After downloading the libraries it became livelier"
+  (Andrey, 21 December) is this.
+- The server's own report said so in every run (92 errors), but the test looked only at the two that open. It now asks for all 92 without an
+  error, and that their notes start where the tables say after Apple's decoder.
+- The reader is now in the domain module (`CoreBankTable`), and `CoreBankTableTests` opens every real table and builds its bank in the sound
+  engine, whole and in both memory-saving forms.
+- **An instrument that did not open was given up for the session.** At launch the song opens before the installed packs are known, so an
+  instrument that exists only in a pack failed once and stayed on its stand-in, also after its pack was downloaded with the song open. Now a
+  change of the installed packs gives every such instrument another try (`InstrumentLibrary.packsChanged`, `Session.refreshInstrumentTiers`).

@@ -238,6 +238,15 @@ sys.exit(code)
                 self.assertEqual(result.returncode, 0 if outcome == "passed" else 1)
                 self.assertEqual(state["requiredTestOutcomes"]["ActualCase/testRequested"], outcome)
 
+    def test_a_test_that_ran_again_is_named_in_the_receipt_and_the_log(self):
+        case="Test Case '-[FixtureModule.ActualCase testRequested]' "
+        text="\n".join(case+word for word in ("started.","failed (1.000 seconds).","started (Iteration 2 of 2).","passed (1.000 seconds)."))
+        result,state=self.invoke(f"print({text!r})",extra=("--require-test","ActualCase/testRequested"))
+        self.assertEqual((result.returncode,state["scopeStatus"]),(0,"focused-pass"))
+        self.assertEqual(state["requiredTestOutcomes"],{"ActualCase/testRequested":"passed"})
+        self.assertEqual(state["retriedTests"],{"ActualCase/testRequested":["failed","passed"]})
+        self.assertIn("Needed more than one attempt: ActualCase/testRequested (failed, passed)",self.log.read_text())
+
     def test_actual_case_timeout_then_late_pass_rejects_zero_exit_acceptance(self):
         # Real a61 XCTest protocol excerpt replayed by a host-only subprocess.
         # A successful fixture process must not turn its explicit case timeout

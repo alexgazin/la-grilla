@@ -235,7 +235,9 @@ final class ArrangementUITests: XCTestCase {
             let a=observed.third,b=observed.fourth,view=observed.viewport,width=b.minX-a.minX
             guard width>0 else{return false}
             let center=2+(firstAnchorX-a.minX)/width
-            return width>widthBefore*1.2 && abs(center-barsBefore)<=0.04 && a.minX>=view.minX && b.maxX<=view.maxX+1
+            // 84: the leading edges on screen are enough, as the bar width is their distance. XCTest starts its fingers
+            // 6.4 pt apart and iOS 26 counts the pinch from there: 1.1 comes out as 2.4 and bar 4 ends off screen.
+            return width>widthBefore*1.2 && abs(center-barsBefore)<=0.04 && a.minX>=view.minX && b.minX<=view.maxX
         }
         let observedFirstBars=firstObservation.map{2+(firstAnchorX-$0.third.minX)/$0.barWidth}
         let firstReceipt=XCTAttachment(string:"Settle result=\(enlargedSettled)\nBefore viewport=\(viewFrame), ruler03=\(scrolledThird), ruler04=\(scrolledFourth)\nLast coherent observation: \(firstObservation?.geometryDescription ?? "Missing snapshot")\nRaw-input global anchorX=\(firstAnchorX), prior bar width=\(widthBefore), anchor bars=\(barsBefore) → \(observedFirstBars.map{String(describing:$0)} ?? "Missing snapshot")\n\(firstInput)\n\(firstObservation?.transport ?? "Missing runtime trace")")
@@ -267,7 +269,7 @@ final class ArrangementUITests: XCTestCase {
             let a=observed.third,b=observed.fourth,view=observed.viewport,width=b.minX-a.minX
             guard width>0 else{return false}
             let center=2+(secondAnchorX-a.minX)/width
-            return width<enlargedWidth*0.9 && abs(center-secondBarsBefore)<=0.04 && a.minX>=view.minX && b.maxX<=view.maxX+1
+            return width<enlargedWidth*0.9 && abs(center-secondBarsBefore)<=0.04 && a.minX>=view.minX && b.minX<=view.maxX
         }
         let observedSecondBars=secondObservation.map{2+(secondAnchorX-$0.third.minX)/$0.barWidth}
         // The public hierarchy snapshot truncates long accessibility values

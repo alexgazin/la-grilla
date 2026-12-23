@@ -110,6 +110,18 @@ class MergedReceiptTests(unittest.TestCase):
         self.assertIn(f"failed (1):\n- {tests[0]}", text)
         self.assertIn(f"not-observed (1):\n- {tests[1]}", text)
 
+    def test_a_test_that_passed_only_when_it_ran_again_is_listed(self):
+        tests = inventory_part(self.inventory, 1, 2)
+        self.assertNotIn("further attempt", report(self.merged()))
+        self.receipts[1]["retriedTests"] = {tests[0]: ["failed", "passed"], "Other/test0": ["failed", "passed"]}
+        merged = self.merged()
+        self.assertEqual((merged["exitCode"], merged["retriedTests"]), (0, {tests[0]: ["failed", "passed"]}))
+        self.assertIn(f"passed only on a further attempt (1):\n- {tests[0]}: failed, passed", report(merged))
+        # One that failed twice is among the failures, not here.
+        self.receipts[1]["requiredTestOutcomes"][tests[0]] = "failed"
+        self.receipts[1]["retriedTests"] = {tests[0]: ["failed", "failed"]}
+        self.assertNotIn("further attempt", report(self.merged()))
+
     def test_the_command_reads_downloaded_receipts_and_reports_through_its_exit_code(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

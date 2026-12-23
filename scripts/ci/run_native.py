@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 import traceback
-from native_scope import functional_inventory, inventory_part, observed_outcomes, parse_part
+from native_scope import functional_inventory, inventory_part, observed_outcomes, parse_part, retried_tests
 
 
 def utc_now():
@@ -225,9 +225,14 @@ def run(arguments):
             exit_code = 124 if state["timedOut"] else (128 + received_signal if received_signal is not None else (128 - code if code < 0 else code))
             required = set(arguments.require_test) | set(state["expectedFunctionalTests"])
             if required:
-                outcomes = observed_outcomes(log_path.read_text(errors="replace"))
+                text = log_path.read_text(errors="replace")
+                outcomes = observed_outcomes(text)
                 required_outcomes = {identifier: outcomes.get(identifier, "not-observed") for identifier in sorted(required)}
                 state["requiredTestOutcomes"] = required_outcomes
+                # 84: a test xcodebuild ran again after a failure never passes in silence.
+                state["retriedTests"] = {identifier: attempts for identifier, attempts in retried_tests(text).items() if identifier in required}
+                for identifier, attempts in state["retriedTests"].items():
+                    diagnostic("Needed more than one attempt: " + identifier + " (" + ", ".join(attempts) + ")")
                 if exit_code == 0 and any(outcome != "passed" for outcome in required_outcomes.values()):
                     exit_code = 1
                     diagnostic("Focused native selection did not pass every required test; original process exit retained.")
