@@ -188,9 +188,17 @@ judged by ear: tuning, loudness, spectrum and playing were measured.
 - "Teach me your sounds": the Done button has its own identifier again.
 - UI tests: the assistant's preview state and the clips mode get more time; build 79's runner answered one poll in 2-5 seconds. That
   slowness is the whole cause is an assumption until they pass.
-- OPEN: `testAssistantHintsAndDiscardLeaveTheSongAlone` swipes five times on "New project" and the form stays at its top. Either the
-  test's swipe or `holdToPreview` stopping a scroll that starts on a card; needs a check with a finger on a device.
+- `testAssistantHintsAndDiscardLeaveTheSongAlone` swipes five times on "New project" and the form stays at its top: see 83.
 - **Tabla beats stay on the tabla.** A tabla cycle picked by hand in the beat machine got the congas (its pads are the tabla's strokes);
   it now brings `kit-tabla`. No style picks one for another kit, and the note loops leave them out, so `loops.json` keeps its bytes.
   Build 81 had broken `theGeneratorWritesTheSameBytes` in CI; it was skipped here (own `--scratch-path`) and now runs here too.
 - iPad, OPEN: ⌃⌘S and ⌘1 from the Mixer did nothing in run 51237737767 on both iPads; ⌘I failed once (13-inch) and passed on the 11-inch. Cause unknown.
+
+## 83 · A swipe that starts on a card scrolls
+
+- Run 51243571613 confirmed the 82 search, Russian names and calibration fixes on the iPhone simulator. Its recording shows "New project"
+  not moving through five swipes. Likely cause: `holdToPreview` (14 places: templates, genre cards, sounds, loops, projects) held the
+  touch with a zero-distance drag. It is now UIKit's long press, which gives up when the finger moves. New test:
+  `testASwipeStartingOnAHoldCardScrolls`. Not yet confirmed by a run or on a device.
+- The same run, not the app: the pinch test got a 2.37x pinch from XCTest where it asked for 1.1 (the anchor held, 2.6196 to 2.6202 bars);
+  the first-use microphone test lost 28 s listing SpringBoard alerts and passed its 33 s limit. Both tests are unchanged.

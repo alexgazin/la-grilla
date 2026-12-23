@@ -242,6 +242,23 @@ final class InterfaceWaveUITests: XCTestCase {
         XCTAssertTrue(eventually { (starter.value as? String ?? "") == "1 previews, not playing" }, starter.value as? String ?? "")
     }
 
+    /// 83: a swipe that starts on a card with a hold preview scrolls the form and plays nothing.
+    @MainActor func testASwipeStartingOnAHoldCardScrolls() {
+        let app = launch()
+        app.buttons["commands.open"].tap()
+        let field = app.textFields["commands.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("new project\n")
+        let starter = app.buttons["project.template.starter"]
+        XCTAssertTrue(starter.waitForExistence(timeout: 10))
+        XCTAssertTrue(eventually { starter.isHittable })
+        let before = starter.frame.minY
+        let finger = starter.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        finger.press(forDuration: 0.05, thenDragTo: finger.withOffset(CGVector(dx: 0, dy: -260)))
+        XCTAssertTrue(eventually { !starter.exists || starter.frame.minY < before - 80 }, "The form follows a finger that starts on a card")
+        if starter.exists { XCTAssertTrue((starter.value as? String ?? "").hasPrefix("0 previews"), starter.value as? String ?? "") }
+    }
+
     // MARK: U20 · U49
 
     @MainActor func testLaunchAndHeavyScreensStayQuick() {
