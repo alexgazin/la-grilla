@@ -13,7 +13,7 @@ final class LiveEditingTests:XCTestCase {
         app.launchArguments=["--uitesting","--screen","grid","-AppleLanguages","(en)","-AppleLocale","en_US"]
         let trace=ProcessInfo.processInfo.environment["GRILLA_RUNTIME_TRACE"]=="1"
         if trace{app.launchArguments.append("--runtime-trace")}
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout:15))
         if twoParts{
             app.buttons["sections.open"].tap()

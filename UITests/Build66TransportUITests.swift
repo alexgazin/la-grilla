@@ -16,7 +16,7 @@ final class Build66TransportUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--claude-stub", "--project-store-id", UUID().uuidString,
                                "--screen", screen, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }

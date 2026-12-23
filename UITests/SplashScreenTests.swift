@@ -24,7 +24,7 @@ final class SplashScreenTests: XCTestCase {
         for variant in variants {
             app.launchArguments = arguments(store: store, appearance: variant.appearance, language: variant.language)
                 + ["--splash-preview"] + variant.flags
-            app.launch()
+            app.keepLogQuiet(); app.launch()
             let status = app.staticTexts["splash.status"]
             XCTAssertTrue(status.waitForExistence(timeout: 15))
             let frame = try settledPreview(in: app, appearance: variant.appearance,
@@ -55,7 +55,7 @@ final class SplashScreenTests: XCTestCase {
         // Remove the preview flag and go through the real readiness/onboarding
         // route. The same actual UUID-scoped ProjectStore is reopened.
         app.launchArguments = arguments(store: store, appearance: "dark", language: "en") + ["--show-welcome"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.staticTexts["welcome.title"].waitForExistence(timeout: 15))
         app.buttons["welcome.skip"].tap()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 10))
@@ -63,7 +63,7 @@ final class SplashScreenTests: XCTestCase {
         app.terminate()
 
         app.launchArguments = arguments(store: store, appearance: "dark", language: "en") + ["--respect-welcome"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let transport = app.buttons["perform.transport"]
         XCTAssertTrue(transport.waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["welcome.title"].waitForExistence(timeout: 2))

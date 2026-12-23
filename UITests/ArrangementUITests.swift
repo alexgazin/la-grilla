@@ -10,7 +10,7 @@ final class ArrangementUITests: XCTestCase {
         // audio service did not answer that within its ten seconds: the system ended the app on its first screen.
         app.launchArguments=["--uitesting","--device-output-startup","--screen",screen,"--arrangement-clips","-AppleLanguages","(en)","-AppleLocale","en_US"]
         if runtimeTrace{app.launchArguments.append("--runtime-trace")}
-        app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
+        app.keepLogQuiet(); app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         if screen=="grid"{
             let ready=NSPredicate{_,_ in
                 guard let mode=self.snapshotElement(identifier:"grid.mode.clips",in:app),mode.elementType == .button else{return false}

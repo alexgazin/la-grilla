@@ -11,7 +11,7 @@ final class Build61StemsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (sheet.map { ["--sheet", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         return app
     }
 

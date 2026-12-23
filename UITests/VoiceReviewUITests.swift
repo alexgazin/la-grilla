@@ -32,7 +32,7 @@ final class VoiceReviewUITests:XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--screen","voice-draft","--voice-review-fixture","-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.staticTexts["voice.note-count"].waitForExistence(timeout:20))
         XCTAssertEqual(app.staticTexts["voice.note-count"].label,"3 notes")
         // 59: the note editor sits in the collapsed "Edit a note" group.

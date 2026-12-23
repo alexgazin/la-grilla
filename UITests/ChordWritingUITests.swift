@@ -9,7 +9,7 @@ final class ChordWritingUITests:XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--screen","grid","--project-store-id",UUID().uuidString,"-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch();defer{app.terminate()}
+        app.keepLogQuiet(); app.launch();defer{app.terminate()}
         let chord=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.chord.'")).firstMatch
         XCTAssertTrue(chord.waitForExistence(timeout:15))
         let original=chord.label
@@ -33,7 +33,7 @@ final class ChordWritingUITests:XCTestCase {
         wait{chord.label.hasPrefix("D♭maj7/F♯")}
         let saved=app.descendants(matching:.any).matching(NSPredicate(format:"label == 'Saved on this iPhone'")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout:8))
-        app.terminate();app.launch()
+        app.terminate();app.keepLogQuiet(); app.launch()
         XCTAssertTrue(chord.waitForExistence(timeout:15))
         XCTAssertTrue(chord.label.hasPrefix("D♭maj7/F♯"))
         chord.tap()

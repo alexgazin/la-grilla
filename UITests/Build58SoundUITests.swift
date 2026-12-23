@@ -13,7 +13,7 @@ final class Build58SoundUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "--screen", screen] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
@@ -250,7 +250,7 @@ final class Build58SoundUITests: XCTestCase {
     @MainActor func testStudioRecordingsDecodeToTheirManifestFrames() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--audio-runtime-qa", "--audio-runtime-studio-sounds", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let result = app.staticTexts["audio.runtime.result"]
         XCTAssertTrue(result.waitForExistence(timeout: 15))
         let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'PASS' OR label == 'FAIL'"), object: result)

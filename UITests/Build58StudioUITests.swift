@@ -16,7 +16,7 @@ final class Build58StudioUITests: XCTestCase {
         app.launchArguments = ["--uitesting", "--device-output-startup", "--ai-fixture", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-studio-mix.seen", "NO"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }

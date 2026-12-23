@@ -8,7 +8,7 @@ final class IntentLaunchUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--launch-intent", intent, "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         return app
     }
 

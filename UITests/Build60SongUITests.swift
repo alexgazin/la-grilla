@@ -12,7 +12,7 @@ final class Build60SongUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + (stub ? ["--claude-stub"] : []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
@@ -201,7 +201,7 @@ final class Build60SongUITests: XCTestCase {
         let welcome = XCUIApplication()
         welcome.launchArguments = ["--uitesting", "--respect-welcome", "--show-welcome", "--claude-stub", "--project-store-id", UUID().uuidString,
                                    "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        welcome.launch()
+        welcome.keepLogQuiet(); welcome.launch()
         let card = welcome.buttons["welcome.whole-song"]
         XCTAssertTrue(card.waitForExistence(timeout: 30))
         card.tap()

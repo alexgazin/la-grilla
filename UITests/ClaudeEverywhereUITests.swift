@@ -12,7 +12,7 @@ final class ClaudeEverywhereUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + (fixture ? ["--ai-fixture"] : []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let ready = screen == "assistant" ? app.navigationBars["Claude"] : app.buttons["perform.transport"]
         XCTAssertTrue(ready.waitForExistence(timeout: 30))
         return app

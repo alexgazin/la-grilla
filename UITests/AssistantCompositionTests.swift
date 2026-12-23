@@ -5,7 +5,7 @@ final class AssistantCompositionTests:XCTestCase {
     @MainActor private func launch(screen:String="assistant-song-proposal")->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication();app.launchArguments=["--uitesting","--device-output-startup","--screen",screen,"-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         if screen=="grid"{XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))}
         else{XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:15))}
         return app

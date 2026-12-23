@@ -11,7 +11,7 @@ final class Build61MasterUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (sheet ? ["--sheet", "master"] : []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         if sheet { XCTAssertTrue(any(app, "master.target.streaming").waitForExistence(timeout: 30), "Mastering opens") }
         return app
     }

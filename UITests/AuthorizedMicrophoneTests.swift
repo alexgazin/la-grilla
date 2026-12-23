@@ -132,7 +132,7 @@ final class AuthorizedMicrophoneTests: XCTestCase {
     @MainActor private func launch(_ app: XCUIApplication, arguments: [String]) {
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["--uitesting", "--runtime-trace", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
-        app.launch()
+        app.keepLogQuiet(); app.launch()
     }
 
     @MainActor private func waitForResult(_ result: XCUIElement, app: XCUIApplication, springboard: XCUIApplication, states: Set<String>, timeout: TimeInterval, handle: (XCUIElement) -> Bool) {

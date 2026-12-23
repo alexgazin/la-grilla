@@ -8,7 +8,7 @@ final class BeatMachineUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", "jam", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "120 BPM")
         let entry = app.buttons["jam.beat-machine"]

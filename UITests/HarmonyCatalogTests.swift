@@ -7,7 +7,7 @@ final class HarmonyCatalogTests:XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--screen","grid","-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
+        app.keepLogQuiet(); app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         return app
     }
 

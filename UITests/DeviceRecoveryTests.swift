@@ -16,7 +16,7 @@ final class DeviceRecoveryTests: XCTestCase {
         if resetMicrophone { app.resetAuthorizationStatus(for: .microphone) }
         app.launchArguments = ["--uitesting", "--runtime-trace", "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let initial = screen == "assistant" ? app.navigationBars["Claude"] : app.buttons["perform.transport"]
         XCTAssertTrue(initial.waitForExistence(timeout: 15))
         return app
@@ -48,7 +48,7 @@ final class DeviceRecoveryTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--screen", "grid",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let transport = app.buttons["perform.transport"]
         XCTAssertTrue(transport.waitForExistence(timeout: 15))
         for alert in springboard.alerts.allElementsBoundByIndex { _ = rejectUnexpectedMicrophonePrompt(alert) }
@@ -185,7 +185,7 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertFalse(app.alerts["La Grilla"].exists)
         keepScreenshot("DeviceRecovery-injected-audio-failure-edited-project")
         app.terminate()
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Offline recovery"].exists)
         XCTAssertTrue(currentTrace(transport).contains("qaAudioUnavailable=true"))

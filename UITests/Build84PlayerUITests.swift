@@ -12,7 +12,7 @@ final class Build84PlayerUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--ai-fixture", "--project-store-id", UUID().uuidString,
                                "--screen", screen, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         return app
     }
 

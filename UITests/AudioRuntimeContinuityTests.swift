@@ -25,7 +25,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
             return false
         }
         defer{removeUIInterruptionMonitor(interruption)}
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let result=app.staticTexts["audio.runtime.result"]
         let springboard=XCUIApplication(bundleIdentifier:"com.apple.springboard")
         func allowMicrophonePrompt(){
@@ -146,7 +146,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
             app.resetAuthorizationStatus(for:.microphone)
             removeUIInterruptionMonitor(interruption)
         }
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let result=app.staticTexts["audio.runtime.result"]
         let phaseOneDeadline=Date().addingTimeInterval(20 * Host.pace)
         while Date()<phaseOneDeadline {

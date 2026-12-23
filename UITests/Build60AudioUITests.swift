@@ -12,7 +12,7 @@ final class Build60AudioUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "--screen", "audio-tracks"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.navigationBars["Audio tracks"].waitForExistence(timeout: 20))
         return app

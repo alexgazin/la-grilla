@@ -28,7 +28,7 @@ final class DesignPresentationTests: XCTestCase {
             "--project-store-id", UUID().uuidString, "--appearance", appearance,
             "--screen", "notes", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"
         ]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         defer { app.terminate() }
 
         // These are the app's existing, real QA note events, not a test overlay.

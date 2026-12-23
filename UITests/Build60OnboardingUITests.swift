@@ -12,7 +12,7 @@ final class Build60OnboardingUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--respect-welcome", "--show-welcome", "--project-store-id", UUID().uuidString,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.staticTexts["welcome.title"].waitForExistence(timeout: 30))
         return app
     }

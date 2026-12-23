@@ -5,7 +5,7 @@ final class StudioTests: XCTestCase {
     @MainActor func launch(_ screen: String = "grid") -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication();app.launchArguments=["--uitesting","--screen",screen,"-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15));waitForOrientation(app,landscape:false);return app
+        app.keepLogQuiet(); app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15));waitForOrientation(app,landscape:false);return app
     }
     @MainActor func waitForOrientation(_ app:XCUIApplication,landscape:Bool){
         let deadline=Date().addingTimeInterval(8 * Host.pace)
@@ -28,13 +28,13 @@ final class StudioTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--respect-welcome","--show-welcome","-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.staticTexts["welcome.title"].waitForExistence(timeout:15))
         XCTAssertTrue(app.buttons["welcome.skip"].isHittable)
         let welcomeShot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());welcomeShot.name="ProfessionalShell-welcome";welcomeShot.lifetime = .keepAlways;add(welcomeShot)
         app.buttons["welcome.skip"].tap()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:5))
-        app.terminate();app.launchArguments.removeAll{$0=="--show-welcome"};app.launch()
+        app.terminate();app.launchArguments.removeAll{$0=="--show-welcome"};app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         XCTAssertFalse(app.staticTexts["welcome.title"].waitForExistence(timeout:2),"A completed first session guide must not block the returning studio")
         app.buttons["tools.more"].tap();app.buttons["Settings"].tap()
@@ -50,7 +50,7 @@ final class StudioTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--respect-appearance","-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
+        app.keepLogQuiet(); app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         app.buttons["tools.more"].tap();app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:5))
         let theme=app.buttons["settings.theme"]
@@ -58,7 +58,7 @@ final class StudioTests: XCTestCase {
         waitForSettingsTheme(theme,light:true)
         XCTAssertTrue(app.buttons["settings.system"].isHittable)
         let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png");shot.name="ProfessionalShell-settings-light";shot.lifetime = .keepAlways;add(shot)
-        app.terminate();app.launch()
+        app.terminate();app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         app.buttons["tools.more"].tap();app.buttons["Settings"].tap()
         XCTAssertTrue(theme.waitForExistence(timeout:5))
@@ -121,7 +121,7 @@ final class StudioTests: XCTestCase {
     }
     @MainActor func testRussianInterfaceAndLightAppearance() {
         XCUIDevice.shared.orientation = .portrait
-        let app=XCUIApplication();app.launchArguments=["--uitesting","--screen","grid","--appearance","light","-AppleLanguages","(ru)","-AppleLocale","ru_RU"];app.launch()
+        let app=XCUIApplication();app.launchArguments=["--uitesting","--screen","grid","--appearance","light","-AppleLanguages","(ru)","-AppleLocale","ru_RU"];app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["Сетка"].waitForExistence(timeout:15));app.buttons["export.open"].tap()
         XCTAssertTrue(app.navigationBars["Экспорт"].waitForExistence(timeout:5));XCTAssertTrue(app.buttons["Отмена"].exists)
         let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png");shot.name="OriginalVision-qa-russian-light-export";shot.lifetime = .keepAlways;add(shot)
@@ -164,7 +164,7 @@ final class StudioTests: XCTestCase {
     }
     @MainActor func testLargeTypeMixerAndAccessibleNoteList() throws {
         XCUIDevice.shared.orientation = .portrait
-        let app=XCUIApplication();app.launchArguments=["--uitesting","--screen","notes","--large-type","-AppleLanguages","(en)","-AppleLocale","en_US"];app.launch()
+        let app=XCUIApplication();app.launchArguments=["--uitesting","--screen","notes","--large-type","-AppleLanguages","(en)","-AppleLocale","en_US"];app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.navigationBars["Piano roll"].waitForExistence(timeout:15));XCTAssertTrue(app.descendants(matching:.any)["notes.list"].waitForExistence(timeout:5))
         let track=app.buttons["notes.tracks"],section=app.buttons["notes.section"]
         XCTAssertTrue(track.waitForExistence(timeout:5));XCTAssertTrue(section.waitForExistence(timeout:5))
@@ -250,7 +250,7 @@ final class StudioTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", "perform", "--project-store-id", UUID().uuidString,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch(); defer { app.terminate() }
+        app.keepLogQuiet(); app.launch(); defer { app.terminate() }
         let record = app.buttons["perform.record"]
         XCTAssertTrue(record.waitForExistence(timeout: 15)); record.tap()
         let recording = app.staticTexts.matching(NSPredicate(format: "identifier == 'perform.mode' AND label == 'RECORDING'")).firstMatch

@@ -15,7 +15,7 @@ final class Build65GridUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--claude-stub", "--project-store-id", UUID().uuidString,
                                "--screen", "grid", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
@@ -67,7 +67,8 @@ final class Build65GridUITests: XCTestCase {
         XCTAssertTrue(build.waitForExistence(timeout: 5) && build.isEnabled)
         build.tap()
         let take = app.buttons["song.take"]
-        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45) && take.exists, "The song is built")
+        // 84: 77 seconds on one Intel machine, more than 145 on another; every step of the song was equally slow there.
+        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: Host.pace > 1 ? 300 : 45) && take.exists, "The song is built")
         take.tap()
         XCTAssertTrue(eventually(20) { self.songBars(app) == "48 bars" }, "The 48-bar song is open: \(songBars(app))")
     }
@@ -305,7 +306,7 @@ final class Build65SegmentsUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--project-store-id", UUID().uuidString,
                                "--appearance", "dark", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
 
         // An empty song and the local sketch, so the review runs on well below the mode picker.

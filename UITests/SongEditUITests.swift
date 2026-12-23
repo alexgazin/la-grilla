@@ -10,7 +10,7 @@ final class SongEditUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--screen", "assistant-song-edit",
                                "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ru" ? "ru_RU" : "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 20))
         return app
     }

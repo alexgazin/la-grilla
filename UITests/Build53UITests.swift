@@ -11,7 +11,7 @@ final class Build53UITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         if screen != "projects" { XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30)) }
         return app
     }

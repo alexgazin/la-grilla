@@ -73,9 +73,9 @@ jobs:
       # finger was up (ArrangementUITests, 23 December). Diagnostic only: the cases below decide.
       - name: Start the simulator's drag service
         continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 7
         run: |
-          python3 scripts/ci/prepare_simulator_drag_service.py --device "$(cat /tmp/grilla-simulator-id)" --output-dir SimulatorDragReadiness --start-confirmed-system-app --start-confirmed-daemon
+          python3 scripts/ci/prepare_simulator_drag_service.py --device "$(cat /tmp/grilla-simulator-id)" --output-dir SimulatorDragReadiness --start-confirmed-system-app --start-confirmed-daemon --slowness 4
       # The time allowances written in the tests are for the ARM machines and do not apply here (UITests/Host.swift).
       - name: Selected user flows
         timeout-minutes: 125

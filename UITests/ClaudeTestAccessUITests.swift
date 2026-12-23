@@ -10,7 +10,7 @@ final class ClaudeTestAccessUITests: XCTestCase {
         // Leave Claude unconfigured for the tests that expect "not connected".
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--reset-claude-access", "--project-store-id", UUID().uuidString]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         _ = app.buttons["perform.transport"].waitForExistence(timeout: 30)
         app.terminate()
         super.tearDown()
@@ -21,7 +21,7 @@ final class ClaudeTestAccessUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }

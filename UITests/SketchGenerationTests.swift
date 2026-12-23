@@ -55,7 +55,7 @@ final class SketchGenerationTests:XCTestCase {
         XCTAssertTrue(saved.waitForExistence(timeout:8))
         let persisted=state(transport)
         XCTAssertEqual(persisted.id,original.id);XCTAssertGreaterThan(persisted.revision,original.revision)
-        app.terminate();app.launch()
+        app.terminate();app.keepLogQuiet(); app.launch()
         XCTAssertTrue(transport.waitForExistence(timeout:15))
         XCTAssertEqual(state(transport),persisted)
         // U35: a project created without a name is named by key, tempo and day.
@@ -218,7 +218,7 @@ final class SketchGenerationTests:XCTestCase {
         XCTAssertEqual(field("loopEnabled", in: current(transport)), loopMode)
         keepScreenshot("Andrey41-" + name + "-grid")
         app.terminate()
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(transport.waitForExistence(timeout: 20))
         wait(transport) { self.state(transport) == saved && self.number("loopRangeCount", in: self.current(transport)) == ticks }
         XCTAssertEqual(field("loopEnabled", in: current(transport)), loopMode)
@@ -428,7 +428,7 @@ final class SketchGenerationTests:XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--runtime-trace","--device-output-startup","--project-store-id",UUID().uuidString,"--appearance",appearance,"-AppleLanguages","(\(language))","-AppleLocale",language == "ru" ? "ru_RU" : "en_US"]
-        app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
+        app.keepLogQuiet(); app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         return app
     }
     @MainActor private func createEmptyAndReview(_ app:XCUIApplication)throws->(State,String) {

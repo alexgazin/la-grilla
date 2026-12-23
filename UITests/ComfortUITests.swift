@@ -8,7 +8,7 @@ final class ComfortUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--next-step", "--screen", "grid", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         let go = app.buttons["next-step.go"]
         XCTAssertTrue(go.waitForExistence(timeout: 5), "The demo has chords and a beat, so the hint suggests humming a melody")
@@ -20,7 +20,7 @@ final class ComfortUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", "grid", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         let focus = app.buttons["grid.focus"]
         XCTAssertTrue(focus.waitForExistence(timeout: 5))

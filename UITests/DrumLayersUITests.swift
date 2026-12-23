@@ -26,7 +26,7 @@ final class DrumLayersUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", "jam", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         let layers = app.descendants(matching: .any)["jam.layers"]
         XCTAssertTrue(layers.waitForExistence(timeout: 8), "The demo beat shows its layers")
@@ -56,7 +56,7 @@ final class DrumLayersUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", "jam", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         app.buttons["Record drums"].tap()
         XCTAssertTrue(app.staticTexts["REC · DRUMS"].waitForExistence(timeout: 8))
@@ -84,7 +84,7 @@ final class DrumLayersUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", "jam", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         app.buttons["Record drums"].tap()
         let undo = app.buttons["jam.undo-pass"]
@@ -109,7 +109,7 @@ final class DrumLayersUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", "jam", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         app.buttons["Record drums"].tap()
         XCTAssertTrue(app.staticTexts["REC · DRUMS"].waitForExistence(timeout: 8))

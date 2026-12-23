@@ -11,7 +11,7 @@ final class Build60HarmonyUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "--screen", "audio-tracks", "--audio-fixture=take", "--vocal-fixture=\(fixture)"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.navigationBars["Audio tracks"].waitForExistence(timeout: 20))
         let open = any(app, "audio.vocal.0")
         XCTAssertTrue(open.waitForExistence(timeout: 20), "The track card opens the vocal studio")

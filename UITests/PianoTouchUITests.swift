@@ -10,7 +10,7 @@ final class PianoTouchUITests:XCTestCase {
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--device-output-startup","--project-store-id",UUID().uuidString,"--screen","grid","-AppleLanguages","(en)","-AppleLocale","en_US"]
         if measureZoom { app.launchArguments.append("--measure-piano-zoom") }
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["notes.open"].waitForExistence(timeout:15))
         app.buttons["notes.open"].tap()
         XCTAssertTrue(app.navigationBars["Piano roll"].waitForExistence(timeout:5))

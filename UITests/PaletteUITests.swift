@@ -9,7 +9,7 @@ final class PaletteUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--screen", "mixer", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let open = app.buttons["mixer.palettes"]
         XCTAssertTrue(open.waitForExistence(timeout: 20))
         let undo = app.buttons["Undo"]

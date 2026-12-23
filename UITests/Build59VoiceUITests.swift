@@ -13,7 +13,7 @@ final class Build59VoiceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(\(language))",
                                "-AppleLocale", language == "ru" ? "ru_RU" : "en_US", "--screen", "voice"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.scrollViews["voice.review-scroll"].waitForExistence(timeout: 30))
         return app
     }
@@ -282,7 +282,7 @@ final class Build59VoiceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "--screen", "grid", "--whats-new"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["whatsnew.close"].waitForExistence(timeout: 30), "What's New opens")
         XCTAssertTrue(app.staticTexts["Any song, four stems"].exists)
         XCTAssertTrue(app.buttons["whatsnew.try.0"].exists, "Claude keeps Try it")

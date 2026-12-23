@@ -13,7 +13,7 @@ final class Build59LibraryUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--pack-source=none",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "--screen", screen] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }

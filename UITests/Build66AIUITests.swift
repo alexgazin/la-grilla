@@ -17,7 +17,7 @@ final class Build66AIUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "--ai-fixture", "--ai-fixture-consent"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         if screen == "assistant" { XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout: 30)) }
         if screen == "grid" { XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30)) }
         return app

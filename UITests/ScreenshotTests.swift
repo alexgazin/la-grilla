@@ -26,7 +26,7 @@ final class ScreenshotTests:XCTestCase {
             let backing=target=="backing",studioMix=target=="studio-mix"
             if customHarmony || harmonyOptions || arrangementClips || backing{target="grid"}
             if studioMix{target="mixer"}
-            let app=XCUIApplication();app.launchArguments=args+["--screen",target,"-AppleLanguages","(\(language))","-AppleLocale",locale];app.launch()
+            let app=XCUIApplication();app.launchArguments=args+["--screen",target,"-AppleLanguages","(\(language))","-AppleLocale",locale];app.keepLogQuiet(); app.launch()
             guard app.buttons["perform.transport"].waitForExistence(timeout:20)else{XCTFail("The app did not open for \(screen)");continue}
             if screen.hasPrefix("compact-"){
                 for label in language=="ru" ? ["Сетка","Джем","Микшер","Играть"]:["Grid","Jam","Mixer","Play"]{XCTAssertTrue(app.buttons[label].isHittable)}

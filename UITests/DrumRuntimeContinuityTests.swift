@@ -7,7 +7,7 @@ final class DrumRuntimeContinuityTests:XCTestCase {
     @MainActor func testFocusedClipRecordingAndNaturalStopRetainLiveEngine()throws {
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--audio-runtime-qa","--audio-runtime-drum-clip","-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let result=app.staticTexts["audio.runtime.result"]
         XCTAssertTrue(result.waitForExistence(timeout:15))
         let completed=XCTNSPredicateExpectation(predicate:NSPredicate(format:"label == 'PASS' OR label == 'FAIL'"),object:result)
