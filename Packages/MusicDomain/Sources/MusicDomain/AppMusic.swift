@@ -12,17 +12,16 @@ public enum AppMusic {
     public static let limit = 256
 
     /// Remembers every melody, all lyrics, every track's sound and every muted track of `project` that `before` did not have as the
-    /// app's (all of them without `before`), and forgets the ones that are no longer in the song.
-    /// `choseKeyAndTempo`: the app was free to choose them, so they are its own even where they came out as before.
-    public static func record(_ project: inout Project, since before: Project? = nil, choseKeyAndTempo: Bool = false) {
+    /// app's (all of them without `before`), and forgets the ones that are no longer in the song. The chords, the beats, the
+    /// arrangement, the key and the tempo as well (`wroteWhole`), when all of them find room beside the rest.
+    /// `chose`: what the app was free to choose, so it is its own even where it came out as before; so are the sounds of the tracks in
+    /// `voiced`. `given`: what the musician typed, picked or named in the words, which is theirs whoever wrote it into the song.
+    public static func record(_ project: inout Project, since before: Project? = nil, chose: Choices = [], given: Choices = [], voiced: Set<UUID> = []) {
         func all(_ song: Project) -> Set<Int> { prints(song).union(song.tracks.map(sound)).union(song.tracks.filter(\.mute).map(silence)) }
         let theirs = before.map { song in all(song).subtracting(song.appMusic ?? []) } ?? []
-        var written = Set(all(project).subtracting(theirs).sorted().prefix(limit))
-        // The chords, the beats, the key and the tempo as well (`wroteWhole`), when all of them find room beside the rest.
-        func whole(_ song: Project) -> Set<Int> { frame(song).union([keyAndTempo(song)]) }
-        let kept = before.map { song in whole(song).subtracting(song.appMusic ?? []) } ?? []
-        var more = whole(project).subtracting(kept)
-        if choseKeyAndTempo { more.insert(keyAndTempo(project)) }
+        let apps = all(project).subtracting(theirs).union(project.tracks.filter { voiced.contains($0.id) }.map(sound))
+        var written = Set(apps.sorted().prefix(limit))
+        let more = whole(project, since: before, chose: chose, given: given)
         if written.count + more.count <= limit { written.formUnion(more) }
         project.appMusic = written.sorted()
     }
@@ -42,23 +41,33 @@ public enum AppMusic {
 
     /// The song as the next one is written over it: without the band, the balance and the master the app gave the last song, so the
     /// second song starts where the first did, on a new project's tracks. What the musician chose stays: a locked track, a sound they
-    /// picked or recorded, a plug-in. A song the app wrote nothing in, or with the musician's own music in it, comes back as it is;
-    /// only the tracks the app muted for the last song (drums asked for alone) sound again.
-    public static func cleared(_ project: Project) -> Project {
-        guard let known = project.appMusic else { return project }
-        let written = Set(known)
-        var song = project
+    /// picked or recorded, a plug-in, and the whole band where `words` ask for the same instruments. A song the app wrote nothing in, or
+    /// with the musician's own music in it, comes back as it is; only the tracks the app muted for the last song (drums asked for alone)
+    /// sound again.
+    public static func cleared(_ project: Project, words: String = "") -> Project {
+        // A new project is no last song: its tracks are the ones the next song starts on.
+        guard let known = project.appMusic, !isNew(project) else { return project }
+        var written = Set(known), song = project
         for index in song.tracks.indices where song.tracks[index].mute && written.contains(silence(song.tracks[index])) { song.tracks[index].mute = false }
         guard !hasOwn(project) else { return song }
         // The chords and the drums are the two tracks every song has: they start over with a new track's sound and fader.
         let first = Set([TrackRole.harmony, .drums].compactMap { role in project.tracks.first { $0.role == role }?.id })
-        song.tracks = song.tracks.compactMap { track in
-            guard track.locked != true, written.contains(sound(track)) else { return track }
-            guard first.contains(track.id) else { return nil }
+        let sameBand = InstrumentRequest.keepsSounds(words)
+        var tracks: [Track] = []
+        for track in song.tracks {
+            guard track.locked != true, !sameBand, written.contains(sound(track)) else { tracks.append(track); continue }
+            guard first.contains(track.id) else { continue }
             var fresh = Track(role: track.role)
             fresh.id = track.id; fresh.clips = track.clips; fresh.name = track.name; fresh.color = track.color
-            return fresh
+            // A new song's chords start on the studio piano, the app's choice as well; over a handpan no band picks another sound for them.
+            if fresh.role == .harmony, song.studioMix != nil, StudioSoundPCM.kernelSupportsLGS2 {
+                fresh.studioSound = StudioSound.pianoV2.rawValue
+                written.remove(sound(track)); written.insert(sound(fresh))
+            }
+            tracks.append(fresh)
         }
+        song.tracks = tracks
+        song.appMusic = written.sorted()
         AutoMaster.forget(&song)
         song.removeUnusedPatterns()
         return song
@@ -83,26 +92,37 @@ public enum AppMusic {
     static func sound(_ track: Track) -> Int {
         struct Sound: Encodable {
             let id: UUID, studio: String?, picked: Bool?, synth: SynthPatch?, sample: SampleAsset?, pads: [Int: SampleAsset]?, ownPads: [Int]?
-            let voice: GuideVoiceSettings?, plugin: PluginReference?, frozen: FrozenSound?
+            let edits: [Int: PadSampleEditRecord]?, voice: GuideVoiceSettings?, plugin: PluginReference?, frozen: FrozenSound?
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
         let value = Sound(id: track.id, studio: track.studioSound, picked: track.instrumentRealism, synth: track.synth, sample: track.instrumentSample,
-                          pads: track.padSamples, ownPads: track.studioKitOwnPads, voice: track.guideVoice, plugin: track.instrumentPlugin, frozen: track.pluginFreeze)
+                          pads: track.padSamples, ownPads: track.studioKitOwnPads, edits: track.padEdits, voice: track.guideVoice, plugin: track.instrumentPlugin, frozen: track.pluginFreeze)
         return hash(((try? encoder.encode(value)) ?? Data(track.id.uuidString.utf8)).map(Int.init))
     }
 
     /// That this track is muted: the app mutes the band under drums asked for alone.
     static func silence(_ track: Track) -> Int { hash(Data((track.id.uuidString + " mute").utf8).map(Int.init)) }
 
-    private static func notes(of track: Track, in project: Project) -> [[NoteEvent]] {
-        let used = Set(track.clips.map(\.patternID))
-        return project.patterns.filter { used.contains($0.id) }.compactMap(\.notes).filter { !$0.isEmpty }
+    static func notes(of track: Track, in project: Project) -> [[NoteEvent]] {
+        patterns(of: track, in: project).compactMap(\.notes).filter { !$0.isEmpty }
     }
 
-    private static func print(_ notes: [NoteEvent]) -> Int {
-        let rows = notes.map { [$0.tick, $0.pitch, $0.duration, $0.velocity] }.sorted { $0.lexicographicallyPrecedes($1) }
-        return hash(rows.flatMap { $0 })
+    /// The bends, the vibrato and the syllables count where a note has them, so a melody without any keeps its print.
+    static func print(_ notes: [NoteEvent]) -> Int {
+        let rows = notes.map { note -> [Int] in
+            let row = [note.tick, note.pitch, note.duration, note.velocity]
+            guard note.expression != nil || note.syllable != nil else { return row }
+            return row + [note.expression.map(fingerprint) ?? 0, note.syllable.map { hash($0.utf8.map(Int.init)) } ?? 0]
+        }
+        return hash(rows.sorted { $0.lexicographicallyPrecedes($1) }.flatMap { $0 })
+    }
+
+    /// Anything the song file can hold, as one number.
+    static func fingerprint(_ value: some Encodable) -> Int {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return hash(((try? encoder.encode(value)) ?? Data()).map(Int.init))
     }
 
     /// FNV-1a over the values, cut to 52 bits: JSON readers keep such a number exactly.

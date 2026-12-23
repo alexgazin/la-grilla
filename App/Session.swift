@@ -1326,10 +1326,13 @@ import Observation
     private(set) var editingArrangementCopy = false
     /// 59 · The words the Claude composer opens with (the Assistant's new-song request); read once.
     var composerIdea = ""
+    /// 84 · The composer opens on the rules of this iPhone, without Claude (asked for that way); read once.
+    var composerOffline = false
     /// 59 · Opens the Claude composer, with the musician's words when there are some.
-    func openComposer(idea: String = "") {
+    func openComposer(idea: String = "", offline: Bool = false) {
         endHarmonyPreview()
         composerIdea = String(idea.trimmingCharacters(in: .whitespacesAndNewlines).prefix(MusicianWords.limit))   // 84: it was cut at 300
+        composerOffline = offline
         presentEditor(.aiComposer)
     }
     func openTrackBuilder(idea:String = "", name:String = "", suggestion: TrackBrief? = nil, asCopy: Bool = false) {
@@ -1614,11 +1617,13 @@ import Observation
     }
     /// 58: a new song starts with Settings › "Sound for new songs" (the studio mix and the feel,
     /// by `genre` when it is known). Older songs, remixes and lessons never pass through here.
-    @discardableResult func create(name: String,bpm: Double,root: Int,minor: Bool,bars: Int,template:ProjectTemplate = .empty,genre:BeatPreset.Genre?=nil) async -> Bool {
+    /// 84: `picked`: the key and the tempo the musician chose for it; the songs asked for next keep them.
+    @discardableResult func create(name: String,bpm: Double,root: Int,minor: Bool,bars: Int,template:ProjectTemplate = .empty,genre:BeatPreset.Genre?=nil,picked:AppMusic.Choices=[]) async -> Bool {
         do {
             var project=try newSong(name:name,bpm:bpm,root:root,minor:minor,bars:bars,template:template,genre:genre)
-            // 84: a template's music is the app's own and is as loud as a song of the assistant's.
-            if template != .empty{AppMusic.record(&project);project=await SongLevels.begun(project,words:genre?.title ?? "",saved:project.revision)}
+            // 84: a template's music is the app's own and is as loud as a song of the assistant's; an empty song remembers what was picked for it.
+            AppMusic.record(&project,given:picked)
+            if template != .empty{project=await SongLevels.begun(project,words:genre?.title ?? "",saved:project.revision)}
             return await saveNewProject(project)
         } catch { message=error.localizedDescription; return false }
     }
@@ -1633,12 +1638,15 @@ import Observation
     var quickTrack:(genre:BeatPreset.Genre,seed:UInt32,projectID:UUID,revision:Int)?
     /// The song before its quick track: "Another one" is written on it again.
     @ObservationIgnored private var quickTrackBase:Project?
+    /// 84: the key the musician picked for it, if they did.
+    @ObservationIgnored private var quickTrackPicked:AppMusic.Choices=[]
     /// The card offering a clip and "Another one" shows while the track is as it was made.
     var quickTrackFresh:Bool{guard let quickTrack else{return false};return quickTrack.projectID==project.id && quickTrack.revision==project.revision}
-    @discardableResult func createQuickTrack(_ genre:BeatPreset.Genre,name:String,root:Int,minor:Bool,seed:UInt32=0) async -> Bool {
+    @discardableResult func createQuickTrack(_ genre:BeatPreset.Genre,name:String,root:Int,minor:Bool,seed:UInt32=0,picked:AppMusic.Choices=[]) async -> Bool {
         let title=name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? NSLocalizedString(genre.title,comment:"Genre") : name
         do {
             let empty=try newSong(name:title,bpm:QuickTrack.tempo(for:genre,seed:seed),root:root,minor:minor,bars:QuickTrack.sectionBars,genre:genre)
+            quickTrackPicked=picked
             // 84: the track is written, and gets its levels, while the sheet shows that the song is being made; then the song opens with it.
             let track=try await writtenQuickTrack(genre,seed:seed,over:empty)
             guard await saveNewProject(empty) else{return false}
@@ -1663,8 +1671,10 @@ import Observation
     /// 84: with its levels. It played, and its 15-second clip was shared, some 18 dB quieter than a song of the assistant's.
     private func writtenQuickTrack(_ genre:BeatPreset.Genre,seed:UInt32,over empty:Project)async throws->WrittenTrack {
         let made=try await Task.detached(priority:.userInitiated){try QuickTrack.make(from:empty,genre:genre,seed:seed)}.value
+        var song=made.project
+        AppMusic.giveBack(quickTrackPicked,in:&song)
         let pads=(try? PaletteAudition.library(SampleLibrary(),kit:made.sounds)) ?? SampleLibrary()
-        return (await SongLevels.begun(made.project,words:genre.title,samples:pads,saved:empty.revision+1),made.sounds)
+        return (await SongLevels.begun(song,words:genre.title,samples:pads,saved:empty.revision+1),made.sounds)
     }
     /// Puts the track on the open song, which is `empty` as it was saved.
     private func place(_ track:WrittenTrack,over empty:Project,genre:BeatPreset.Genre,seed:UInt32)async throws->Bool {

@@ -180,6 +180,38 @@ final class ClaudeEverywhereUITests: XCTestCase {
         XCTAssertFalse(card.exists)
     }
 
+    /// 84 · Without Claude a new song in words the builder can't read is composed on this iPhone: the card offers it, and in Commands mode
+    /// it opens at once. The composer has the words, and asks neither for consent nor for a key.
+    @MainActor func testWithoutClaudeANewSongInAnyWordsIsComposedOnThisIPhone() {
+        let words = "handpan backing in D minor"
+        for commandsOnly in [false, true] {
+            let app = launch("assistant", fixture: false)
+            if commandsOnly {
+                let commands = app.buttons["Commands"]
+                XCTAssertTrue(commands.waitForExistence(timeout: 8))
+                reveal(commands, in: app)
+                commands.tap()
+                XCTAssertTrue(eventually { app.staticTexts["assistant.ai-status"].value as? String == "commands" }, "Commands only")
+            }
+            ask(words, in: app)
+            if !commandsOnly {
+                XCTAssertTrue(any(app, "assistant.claude-connect").waitForExistence(timeout: 8), "The card says how to connect Claude")
+                let here = app.buttons["assistant.claude-offline"]
+                XCTAssertTrue(here.waitForExistence(timeout: 8), "and offers this iPhone")
+                XCTAssertEqual(here.label, "Compose on this iPhone")
+                reveal(here, in: app)
+                here.tap()
+            }
+            XCTAssertTrue(app.navigationBars["Compose with Claude"].waitForExistence(timeout: 15), "The composer opens")
+            let mood = any(app, "ai.mood")
+            XCTAssertTrue(mood.waitForExistence(timeout: 8), "without the consent page")
+            XCTAssertTrue((mood.value as? String ?? "").contains(words), "The words are in the request: \(mood.value as? String ?? "")")
+            XCTAssertFalse(app.buttons["ai.consent.allow"].exists || app.buttons["ai.setup"].exists, "Nothing is sent, and no key is asked for")
+            shoot(commandsOnly ? "84-commands-compose-on-this-iphone" : "84-card-compose-on-this-iphone")
+            app.terminate()
+        }
+    }
+
     /// 65 · Andrey: instruments for the selected part without Claude are made on this iPhone (the
     /// card offers it, no refusal), and the row of exact commands stays under a long request.
     @MainActor func testWithoutClaudeInstrumentsForThePartAreMadeOnThisIPhone() {

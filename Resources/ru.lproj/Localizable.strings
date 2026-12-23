@@ -2859,7 +2859,15 @@
 "Fit part to screen" = "Часть по ширине экрана";
 "Fits %d BPM" = "Подходит к %d BPM";
 "For Ableton and other DAWs" = "Для Ableton и других DAW";
-"Keep %@ at %d BPM" = "Сохранить %@ и %d BPM";
+"Keep the key: %@" = "Сохранить тональность: %@";
+"Keep the tempo: %d BPM" = "Сохранить темп: %d BPM";
+"New music around the locked tracks" = "Новая музыка вокруг заблокированных дорожек";
+"The locked tracks and the song's parts stay as they are; the rest is written anew. One Undo brings everything back." = "Заблокированные дорожки и части песни останутся как есть, остальное напишется заново. Одна отмена вернёт всё.";
+"Your parts keep their key, tempo and sounds; the new ones come after them." = "Ваши части сохранят тональность, темп и звуки, новые встанут после них.";
+"The locked tracks and the song's parts stay; new music plays around them." = "Заблокированные дорожки и части песни остались, новая музыка играет вокруг них.";
+"The song stays in %@." = "Тональность песни осталась прежней: %@.";
+"The song stays at %d BPM." = "Темп песни остался прежним: %d BPM.";
+"The song has locked tracks, so its parts stay and the words go on them." = "В песне есть заблокированные дорожки, поэтому её части остаются, а слова ложатся на них.";
 "Kept only in this iPhone's Keychain: never in projects, exports or backups of the song." = "Хранится только в связке ключей этого iPhone — никогда в проектах, экспорте или копиях песни.";
 "Key and chords stay under your control." = "Тональность и аккорды остаются под вашим контролем.";
 "LENGTH" = "Длительность";
@@ -3610,6 +3618,7 @@
 "Connect Claude in Settings › Claude to compose in words" = "Подключите Claude в Настройках › Claude, чтобы сочинять словами";
 "Exact commands like “tempo 92” or “transpose up 2” keep working on this iPhone, free." = "Точные команды вроде «темп 92» или «транспонируй на 2» по-прежнему работают на этом iPhone бесплатно.";
 "Build it on this iPhone" = "Собрать на этом iPhone";
+"Compose on this iPhone" = "Сочинить на этом iPhone";
 "Changed: one Undo brings it back" = "Изменено: одна отмена всё вернёт";
 "The whole song moves %+lld semitones." = "Вся песня сдвигается на %+lld полутонов.";
 "This iPhone doesn't know these words. Ask Claude, or try a command." = "Этот iPhone не знает этих слов. Спросите Claude или попробуйте команду.";

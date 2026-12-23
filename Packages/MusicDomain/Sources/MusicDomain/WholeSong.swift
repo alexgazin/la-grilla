@@ -347,6 +347,8 @@ public enum WholeSongBuilder {
             lockedRole = zip(parts, sings).first { $0.1 }?.0.role
             repairs.append(WholeSongStrings.t("Your melody has no %@ here, so it goes to the first sung part.", role))
         }
+        // 84: the parts with their players, the key and the tempo are the app's, but for what the request names.
+        AppMusic.record(&project, since: candidate.project, chose: [.form, .chords, .key, .tempo], given: .given(by: brief.text, in: project))
         try project.validate()
         var draft = WholeSongDraft(project: project, title: base.name, genre: brief.resolvedGenre ?? project.studioGenre, roles: parts.map(\.role), sings: sings,
                                    vocalRange: range, guideSound: guide, repairs: MelodyWriting.unique(repairs),
@@ -611,6 +613,8 @@ public enum WholeSongRules {
         if RecordedKits.enabled, let pads = try? RecordedKits.addMachine(to: &project, fallback: (draft.genre ?? project.studioGenre).flatMap(RecordedKits.machine(for:))) {
             result.sounds += pads.map { WholeSongSound(asset: $0.asset, data: $0.data) }
         }
+        // 84: the sounds, the bed and its rests are the app's too; a melody the musician sang stays theirs.
+        AppMusic.record(&project, since: draft.project, chose: .form)
         result.project = project
         return result
     }
@@ -632,6 +636,7 @@ public enum WholeSongRules {
             result.project.tracks[index].mute = !brief.guide
             if brief.vocal { vocal(&result, track: index) }
             result.sounds = drumSounds(draft)
+            AppMusic.record(&result.project, since: draft.project, chose: .form)
             try result.project.validate()
             return result
         }
@@ -644,6 +649,7 @@ public enum WholeSongRules {
         result.project.tracks[index].mute = !brief.guide
         if brief.vocal { vocal(&result, track: index) }
         result.sounds = drumSounds(draft) + [WholeSongSound(asset: made.asset, data: made.data)]
+        AppMusic.record(&result.project, since: draft.project, chose: .form)
         try result.project.validate()
         return result
     }

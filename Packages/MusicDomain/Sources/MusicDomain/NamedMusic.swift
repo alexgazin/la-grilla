@@ -13,7 +13,7 @@ enum NamedMusic {
             // "Quiet jazz with a saxophone" has its brushes, "Bach, trap beat" its hats; a quiet ambient or acoustic piece has no drums.
             let others = words.filter { word in !quietWords.contains { StyleBand.starts([word], key: $0) } }.joined(separator: " ")
             if let genre = RulesBackingComposer.styleGenre(others) { return genre != .acoustic && genre != .world }
-            return StyleBand.style(others).map { $0.beat && !stillBands.contains($0.id) } ?? false
+            return StyleBand.style(others).map { $0.beat && !stillBands.contains($0.id) && !handpanBands.contains($0.id) } ?? false
         }
         return says(words, known) || isNamed(text) ? true : nil
     }
@@ -28,6 +28,8 @@ enum NamedMusic {
     static let aboutWords: Set<String> = ["about", "про", "о", "об"]
     /// Bands that rest without drums as well.
     static let stillBands: Set<String> = ["ambient", "ballad", "cinematic", "classical", "indian", "near-east"]
+    /// Bands of played drums that rest without them only where the words ask for quiet music ("a quiet Manu Delago piece").
+    static let handpanBands: Set<String> = ["handpan-band", "secret-heart"]
 
     /// Names musicians type without capitals, and in Russian letters.
     static let known = ["manu delago", "ману делаго", "мануэл* делаго", "мануэ* делаго", "parasol peak", "hang massive", "ханг массив*", "riddle", "риддл", "triangular dream", "треугольн* сон*",

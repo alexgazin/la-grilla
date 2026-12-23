@@ -271,7 +271,7 @@ enum WrittenChords {
         var plan = plan
         // The key: named, else what the chords spell; the musician's own pan or a kept key stays.
         var key = spelled ?? lines[0].minor.map { (planned.root, $0) } ?? ChordKeyFinder.key(of: lines.flatMap { $0.steps.map(\.chord) }, mode: ChordKeyFinder.mode(in: words)) ?? planned
-        if brief.keepKeyAndTempo || project.scale != nil { key = (project.keyRoot, project.minor) }
+        if brief.fitting(project).keepsKey { key = (project.keyRoot, project.minor) }
         let shift = (key.1 == planned.minor ? key.0 : key.1 ? key.0 + 3 : key.0 + 9) - planned.root
         plan.key = .init(root: ClaudeBacking.roots[key.0], mode: key.1 ? "minor" : "major")
         let general = lines.filter { $0.part == nil }

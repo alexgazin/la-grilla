@@ -16,7 +16,8 @@ public enum ChordKeyFinder {
         guard !chords.isEmpty else { return nil }
         let homes = mode.map { mode in Set(chords.filter { isMinor($0) == mode }.map { (($0.root % 12) + 12) % 12 }) } ?? []
         var best: (root: Int, minor: Bool, score: Double)?
-        for root in 0..<12 where homes.isEmpty || homes.contains(root) {
+        // From the first chord upwards, so that a tie is broken the same way in every key.
+        for root in (0..<12).map({ step in (chords[0].root % 12 + 12 + step) % 12 }) where homes.isEmpty || homes.contains(root) {
             for minor in mode.map({ [$0] }) ?? [false, true] {
                 let value = score(chords, root: root, minor: minor)
                 if value > (best?.score ?? -.infinity) + 1e-9 { best = (root, minor, value) }
@@ -34,7 +35,7 @@ public enum ChordKeyFinder {
     /// The mode words name without a note: "in minor" and «в миноре» are true, "a major tune" false. A kind of chord says nothing
     /// about the key ("with major sevenths", «на минорных септаккордах»).
     static func mode(in text: String) -> Bool? {
-        let pattern = #"(?<![\p{L}\d])(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную|ной|ном)?(?![\p{L}\d])(?![\s-]*(?:\d|third|sixth|sevenths?|ninths?|triads?|chords?|терци|сект|септ|нон|трезвуч|аккорд))"#
+        let pattern = #"(?<![\p{L}\d])(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную|ной|ном)?(?![\p{L}\d])"# + NamedKey.noChordKind
         guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               let range = Range(match.range(at: 1), in: text) else { return nil }
@@ -75,15 +76,21 @@ public enum ChordKeyFinder {
             guard degree(chord, root) == 0, !leadsOn(chord, next) else { return 0 }
             return isMinor(chord).map { $0 == minor ? 1 : -1 } ?? 0.6
         }
-        func leads(_ chord: Chord) -> Bool { degree(chord, root) == 7 && isDominant(chord) }
+        /// The dominant of this key. In a blues or a funk vamp E7 goes to A7 and back and stays home: a seventh that goes to another seventh
+        /// leads there only when the fourth step of that home is played too ("A7 D7 G7 D7").
+        func leads(_ index: Int) -> Bool {
+            let chord = steps[index], next = after(index, 1)
+            guard degree(chord, root) == 7, isDominant(chord) else { return false }
+            return !(hasSeventh(chord) && degree(next, root) == 0 && isDominant(next) && hasSeventh(next)) || steps.contains { step in degree(step, root) == 5 }
+        }
         func fit(_ chord: Chord, next: Chord) -> Double {
             let place = degree(chord, root)
             // The dominant of a minor key has the raised seventh; a major key borrows chords from the minor key on the same note.
             var best = share(chord, minor && (place == 7 || place == 11) ? scale.union([11]) : scale)
             if !minor { best = max(best, 0.75 * share(chord, minorScale)) }
             guard isDominant(chord), best < 0.9 else { return best }
-            // The seventh of a blues on the first and the fourth step; the dominant of the chord that follows (A7 before Dm in C).
-            if !minor, place == 0 || place == 5, !leadsOn(chord, next), share(chord, scale.union([place == 0 ? 10 : 3])) == 1 { return 0.9 }
+            // The blue notes of a blues on the first and the fourth step; the dominant of the chord that follows (A7 before Dm in C).
+            if !minor, place == 0 || place == 5, !leadsOn(chord, next), share(chord, scale.union([3, 10])) == 1 { return 0.94 }
             if place != 7, place != 11, (chord.root + 5) % 12 == ((next.root % 12) + 12) % 12, share(next, scale) == 1 { return max(best, 0.85) }
             return best
         }
@@ -97,9 +104,9 @@ public enum ChordKeyFinder {
         }
         var total = 1 - 5 * (1 - fits / Double(chords.count))
         total += 0.35 * homes[0] + 0.12 * homes[homes.count - 1] + 0.2 * (homes.max() ?? 0)
-        guard steps.contains(where: leads) else { return total }
+        guard steps.indices.contains(where: leads) else { return total }
         total += 0.08
-        let homeward = steps.indices.filter { leads(steps[$0]) && home(after($0, 1), after($0, 2)) > 0 }
+        let homeward = steps.indices.filter { leads($0) && home(after($0, 1), after($0, 2)) > 0 }
         if !homeward.isEmpty { total += 0.12 }
         // The full cadence: the second step (with a minor third) or the fourth before that dominant.
         if steps.count > 2, homeward.contains(where: { index in

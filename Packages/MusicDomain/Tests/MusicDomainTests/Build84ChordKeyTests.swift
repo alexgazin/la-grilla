@@ -28,11 +28,30 @@ import Testing
         #expect(key.root == root && key.minor == minor, "\(chords): \(Chord.roots[key.root]) \(key.minor ? "minor" : "major")")
     }
 
+    /// A blues or a funk vamp on dominant sevenths is home on its first chord: E9 to A9 and back is no way into A.
+    @Test(arguments: [
+        ("C7 C7 F7 C7", 0), ("C7 C7 C7 C7 F7 F7 C7 C7", 0), ("E9 E9 A9 E9", 4), ("A7 A7 D7 A7", 9), ("G7 C7 G7 G7", 7), ("Bb7 Eb7 Bb7 Bb7", 10), ("G9 C9", 7), ("A13 D9 A13 D9", 9), ("D9 G13 D9 G13", 2),
+        ("E7#9 E7#9 A7 E7#9", 4), ("C7 Bb7 F7 C7", 0), ("E7 G7 A7 E7", 4), ("E7 B7 A7 A7 E7 B7 E7 B7", 4), ("F7 Bb7 F7 F7 Bb7 Bdim7 F7 D7 Gm7 C7 F7 C7", 5), ("G7 G7 G7 G7", 7),
+    ]) func aVampOnSeventhsStaysOnItsFirstChord(_ chords: String, _ root: Int) throws {
+        let key = try #require(ChordKeyFinder.key(ofSymbols: chords.split(separator: " ").map(String.init)))
+        #expect(key.root == root && !key.minor, "\(chords): \(Chord.roots[key.root]) \(key.minor ? "minor" : "major")")
+    }
+
+    @Test func aFunkSongInTwoPartsIsInTheKeyOfItsVamp() throws {
+        for (words, root) in [("Funk. Verse 8 bars: E9 E9 A9 E9. Chorus 8 bars: A9 A9 E9 E9", 4), ("Фанк. Куплет 8 тактов: E9 E9 A9 E9. Припев 8 тактов: A9 A9 E9 E9", 4), ("hip-hop, chords: C7 C7 F7 C7", 0)] {
+            for seed in 1...3 {
+                var base = TrackBrief(); base.seed = UInt32(seed)
+                let read = try base.suggesting(words)
+                #expect(read.root == root && !read.minor, "\(words) \(seed): \(Chord.roots[read.root]) \(read.minor)")
+            }
+        }
+    }
+
     @Test func transposedChordsAreInTheTransposedKey() throws {
-        for symbols in [["C", "G", "Am", "F"], ["Am", "F", "C", "G"], ["Dm7", "G7", "Cmaj7"], ["C", "Bb", "G", "Ab"], ["Am", "Dm", "E7", "Am"]] {
+        for symbols in [["C", "G", "Am", "F"], ["Am", "F", "C", "G"], ["Dm7", "G7", "Cmaj7"], ["C", "Bb", "G", "Ab"], ["Am", "Dm", "E7", "Am"], ["E9", "E9", "A9", "E9"], ["Am", "Bb", "Am", "Bb"], ["E5", "G5", "A5", "E5"]] {
             let chords = try symbols.map { try Chord.parse($0) }, key = try #require(ChordKeyFinder.key(of: chords))
             for step in 1..<12 {
-                let moved = chords.map { Chord(root: ($0.root + step) % 12, quality: $0.quality) }
+                let moved = chords.map { Chord(root: ($0.root + step) % 12, quality: $0.quality, customIntervals: $0.customIntervals) }   // E5 is written with its intervals
                 let other = try #require(ChordKeyFinder.key(of: moved))
                 #expect(other.root == (key.root + step) % 12 && other.minor == key.minor, "\(symbols) up \(step)")
             }

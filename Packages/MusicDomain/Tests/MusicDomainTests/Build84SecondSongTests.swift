@@ -85,7 +85,7 @@ import Testing
 
     @Test(arguments: ["handpan ambient with a soft beat", "heavy metal like Metallica", "London jazz"]) func aSongLeftAsItWasWrittenNeedsNoKeeping(_ style: String) throws {
         let song = try Self.song(style, over: Self.blank()).project
-        #expect(AppMusic.wroteWhole(song) && AppMusic.choseKeyAndTempo(song))
+        #expect(AppMusic.wroteWhole(song) && AppMusic.choseKey(song) && AppMusic.choseTempo(song))
         #expect(AppMusic.wroteWhole(try ProjectDocument.decode(JSONEncoder().encode(song))), "saved and opened again too")
         #expect((song.appMusic ?? []).count <= AppMusic.limit)
         // The mix and the levels are no music.
@@ -95,7 +95,7 @@ import Testing
         #expect(AppMusic.wroteWhole(mixed))
         // The next song asked for without words is written on an empty form, and the one after it as well.
         let second = try Self.song("techno", over: song).project
-        #expect(AppMusic.wroteWhole(second) && AppMusic.choseKeyAndTempo(second))
+        #expect(AppMusic.wroteWhole(second) && AppMusic.choseKey(second) && AppMusic.choseTempo(second))
     }
 
     @Test func aChordAHitOrATempoChangedByHandIsTheMusicians() throws {
@@ -113,13 +113,13 @@ import Testing
         #expect(!AppMusic.wroteWhole(hit))
         var tempo = song
         tempo.bpm += 7
-        #expect(AppMusic.wroteWhole(tempo) && !AppMusic.choseKeyAndTempo(tempo), "a new song, at the tempo they set")
+        #expect(AppMusic.wroteWhole(tempo) && AppMusic.choseKey(tempo) && !AppMusic.choseTempo(tempo), "a new song, at the tempo they set")
         var moved = song
         moved.keyRoot = (moved.keyRoot + 1) % 12
-        #expect(!AppMusic.choseKeyAndTempo(moved))
+        #expect(!AppMusic.choseKey(moved) && AppMusic.choseTempo(moved))
         var older = song
         older.appMusic = nil
-        #expect(!AppMusic.wroteWhole(older) && !AppMusic.choseKeyAndTempo(older))
+        #expect(!AppMusic.wroteWhole(older) && !AppMusic.choseKey(older) && !AppMusic.choseTempo(older))
     }
 
     @Test func chordsOfTheMusicianStayTheirsUnderABacking() throws {
@@ -132,16 +132,16 @@ import Testing
         brief.installedPacks = Set(InstrumentCatalog.all.compactMap { $0.full?.packID })
         let backed = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: mine), brief: brief, project: mine).project
         #expect(!AppMusic.hasOwn(backed) && !AppMusic.wroteWhole(backed), "so the next one is written under them again")
-        #expect(!AppMusic.choseKeyAndTempo(backed), "and in their key and tempo")
+        #expect(!AppMusic.choseKey(backed) && !AppMusic.choseTempo(backed), "and in their key and tempo")
     }
 
     /// The composer opened without words over a starter: a song of its own, not the starter's chords with another band.
     @Test(arguments: SongStarter.allCases) func aStarterIsTheAppsSong(_ starter: SongStarter) throws {
         var opened = try SongStarters.make(starter)
         AppMusic.record(&opened)
-        #expect(AppMusic.wroteWhole(opened) && AppMusic.choseKeyAndTempo(opened))
+        #expect(AppMusic.wroteWhole(opened) && AppMusic.choseKey(opened) && AppMusic.choseTempo(opened))
         let quick = try QuickTrack.make(from: Self.blank(), genre: starter.genre, seed: 3).project
-        #expect(AppMusic.wroteWhole(quick) && AppMusic.choseKeyAndTempo(quick))
+        #expect(AppMusic.wroteWhole(quick) && AppMusic.choseKey(quick) && AppMusic.choseTempo(quick))
     }
 
     // MARK: The second song
@@ -202,6 +202,14 @@ import Testing
         #expect(kept.tracks[0].studioSound == "hang", "a sound the musician picked")
         #expect(kept.tracks[1] == first.tracks[1], "a locked track")
         #expect(!kept.tracks.contains { $0.role == .bass }, "the app's own bass goes with its song")
+        // And the finished second song: the hang plays its chords, the locked drums play on hit for hit.
+        let second = try Self.song("techno", over: first).project
+        #expect(second.tracks[0].studioSound == "hang" && second.tracks[1] == first.tracks[1])
+        func hits(_ project: Project) -> [String] {
+            Compiler.notes(project).filter { $0.track == 1 }.map { "\($0.tick) \($0.pitch) \($0.velocity)" }.sorted()
+        }
+        #expect(!hits(first).isEmpty && hits(second) == hits(first))
+        #expect(!second.tracks.contains { track in track.role == .bass && first.tracks.contains { $0.id == track.id } }, "its bass is the style's")
     }
 
     @Test func claudeIsNotToldTheLastSongsBandAndParts() throws {

@@ -16,18 +16,18 @@ struct ClaudeComposerView: View {
     @State private var style = ""
     @State private var genres: [BeatPreset.Genre] = []
     @State private var mood = ""
-    @State private var keepKeyAndTempo = true
+    /// 84: what stays of the song (its parts, their chords, its key, its tempo), and what of it the composer opened with (`ComposerStart`).
+    @State private var choices = ComposerStart()
+    @State private var opening = ComposerStart()
     /// 74: chords, a beat and a quiet background only; no melody, solo or lead is written.
     @State private var accompanimentOnly = false
-    @State private var form: BackingBrief.Form = .keep
-    @State private var locked: Set<UUID> = []
     // 67: each composer opens on its own variation, so the band rotation and the suggested key do
     // not start from the same place every time (style memory may be off or full).
     @State private var variation = Int.random(in: 0...9_999)
     @State private var phase: Phase = .idle
     @State private var task: Task<Void, Never>?
     @State private var showSetup = false
-    /// "Not now" on the consent screen: the offline composer only, nothing leaves the iPhone.
+    /// "Not now" on the consent screen, or (84) asked for on this iPhone: the offline composer only, nothing leaves the iPhone.
     @State private var offlineOnly = false
     /// Read from the Keychain once, then after the settings sheet closes.
     @State private var connected = false
@@ -48,17 +48,18 @@ struct ClaudeComposerView: View {
         /// `onDevice`: the offline composer writes, nothing leaves the iPhone.
         case working(onDevice: Bool)
         case failed(String)
-        /// `claude`: the plan came from Claude (or its UI-test answer), not the offline composer.
-        case ready(ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, baseRevision: Int, claude: Bool)
+        /// `claude`: the plan came from Claude (or its UI-test answer), not the offline composer. 84: `words`: what it was written
+        /// from; the form can be changed while it is, and the balance, the mastering and the upgrade go by the plan's own words.
+        case ready(ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, baseRevision: Int, claude: Bool, words: String)
     }
 
     /// A melody or a recording the musician made: then the AI never rewrites the form. 84: a melody the app wrote is not the musician's
     /// (`AppMusic`): a second song asked for in the same project used to keep the first one's parts, chords and band.
     private var hasOwnMusic: Bool { AppMusic.hasOwn(session.project) }
-    private var appsSong: Bool { AppMusic.wroteWhole(session.project) }
+    private var form: BackingBrief.Form { choices.form }
     private var brief: BackingBrief {
         let styleText = (genres.map { $0.title } + [style]).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: ", ")
-        var brief = BackingBrief(style: styleText, mood: mood, keepKeyAndTempo: keepKeyAndTempo, form: form, lockedSections: locked, variation: variation)
+        var brief = choices.brief(style: styleText, mood: mood, variation: variation)
         brief.accompanimentOnly = accompanimentOnly
         // 65: the last songs for a similar request, so a new form differs from them (kept on this iPhone).
         brief.recent = StyleMemoryStore.shared.recent(for: styleText + " " + mood)
@@ -85,7 +86,11 @@ struct ClaudeComposerView: View {
                     Button { showSetup = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Claude settings").accessibilityIdentifier("ai.settings")
                 }
             }
-            .sheet(isPresented: $showSetup, onDismiss: { settings = ClaudeSettings.load(); refreshConnection() }) {
+            .sheet(isPresented: $showSetup, onDismiss: {
+                let before = connected
+                settings = ClaudeSettings.load(); refreshConnection()
+                if connected, !before { offlineOnly = false }   // 84: connected from here, so Claude is wanted now
+            }) {
                 // 58: Claude's settings open at half height; the form lets the system glass show.
                 ClaudeSetupSheet { showSetup = false }.scrollContentBackground(.hidden)
             }
@@ -93,18 +98,17 @@ struct ClaudeComposerView: View {
         .modifier(SheetMessageAlert(session: session))
         .onAppear {
             refreshConnection()
+            if session.composerOffline { offlineOnly = true; session.composerOffline = false }
             guard !started else { return }
             started = true
-            // 84: over a song that is still as the app wrote it nothing is kept, or every next song asked for from Tools is a copy of the
-            // last one (parts, chords, tempo, band). A chord or a hit changed by hand makes it the musician's again.
-            locked = appsSong ? [] : BackingBrief.lockingWrittenChords(session.project)
             // 67 · Andrey: every new song kept the first one's key and tempo (the project had chords, so
             // "Keep key and tempo" started on, and Claude was told to keep C major at 120 BPM). A new song
-            // described in words chooses its own; the toggle still keeps them when the musician wants.
-            keepKeyAndTempo = initialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && session.project.patterns.contains { !$0.chords.isEmpty }
-                && !(appsSong && AppMusic.choseKeyAndTempo(session.project))
+            // described in words chooses its own; the switches still keep them when the musician wants.
+            // 84: over a song that is still as the app wrote it nothing is kept, or every next song asked for from Tools is a copy of the
+            // last one (parts, chords, tempo, band). What the musician wrote, typed, picked or locked stays (`ComposerStart`).
+            opening = ComposerStart(over: session.project, words: initialText)
+            choices = opening
             startFromWords()
-            if hasOwnMusic, form == .free { form = .keep }
         }
         .onDisappear { task?.cancel(); stopWaiting(); session.endHarmonyPreview() }
         .interactiveDismissDisabled(applying)   // 84: an Apply that waits for the levels is not lost with Claude's answer
@@ -134,7 +138,8 @@ struct ClaudeComposerView: View {
 
     @ViewBuilder private var content: some View {
         switch phase {
-        case .ready(let result, let explanation, let usage, let base, let claude): preview(result, explanation: explanation, usage: usage, base: base, claude: claude)
+        case .ready(let result, let explanation, let usage, let base, let claude, let words):
+            preview(result, explanation: explanation, usage: usage, base: base, claude: claude, words: words)
         default: request
         }
     }
@@ -188,20 +193,26 @@ struct ClaudeComposerView: View {
                 if accompanimentOnly { Text("No melody, solo or lead is written: Claude plays only the chords, a beat and a soft background.") }
             }
             Section {
-                Toggle(String(format: NSLocalizedString("Keep %@ at %d BPM", comment: "AI composer"), session.project.keyName, Int(session.project.bpm.rounded())), isOn: $keepKeyAndTempo).tint(.mint).accessibilityIdentifier("ai.keep-key")
-                Picker("Parts", selection: $form) {
+                Toggle(String(format: NSLocalizedString("Keep the key: %@", comment: "AI composer"), session.project.keyName),
+                       isOn: Binding(get: { choices.keepsKey || keyStays }, set: { choices.keepsKey = $0 }))
+                    .tint(.mint).disabled(keyStays).accessibilityIdentifier("ai.keep-key")
+                Toggle(String(format: NSLocalizedString("Keep the tempo: %d BPM", comment: "AI composer"), Int(session.project.bpm.rounded())),
+                       isOn: Binding(get: { choices.keepsTempo || form == .append }, set: { choices.keepsTempo = $0 }))
+                    .tint(.mint).disabled(form == .append).accessibilityIdentifier("ai.keep-tempo")
+                Picker("Parts", selection: Binding(get: { form }, set: { choices = choices.choosing($0, over: session.project, opening: opening) })) {
                     Text("My parts").tag(BackingBrief.Form.keep)
                     Text("Add parts after mine").tag(BackingBrief.Form.append)
-                    if !hasOwnMusic { Text("Claude decides the form").tag(BackingBrief.Form.free) }
+                    if !hasOwnMusic { Text(LocalizedStringKey(holdsLocked ? "New music around the locked tracks" : "Claude decides the form")).tag(BackingBrief.Form.free) }
                 }.accessibilityIdentifier("ai.form")
             } footer: {
-                Text(LocalizedStringKey(form == .free ? "Claude plans new parts; the chords and beat are rewritten. One Undo brings everything back." : "Your melody, lyrics and recordings are never changed."))
+                Text(LocalizedStringKey(formNote))
             }
             if form == .keep {
                 Section("Chords to keep") {
                     ForEach(Array(session.project.sections.enumerated()), id: \.element.id) { index, section in
                         let slots = BackingEditor.chordSlots(session.project, sectionID: section.id)
-                        Toggle(isOn: Binding(get: { locked.contains(section.id) }, set: { on in if on { locked.insert(section.id) } else { locked.remove(section.id) } })) {
+                        Toggle(isOn: Binding(get: { choices.lockedSections.contains(section.id) },
+                                             set: { on in if on { choices.lockedSections.insert(section.id) } else { choices.lockedSections.remove(section.id) } })) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(verbatim: section.name).font(.subheadline.weight(.semibold))
                                 Text(verbatim: slots.isEmpty ? NSLocalizedString("No chords yet: Claude writes them", comment: "AI composer") : slots.prefix(8).map(\.chord.symbol).joined(separator: " "))
@@ -248,7 +259,7 @@ struct ClaudeComposerView: View {
         return String(format: NSLocalizedString("%@ · about $%.3f per generation", comment: "AI composer"), NSLocalizedString(settings.model.title, comment: "AI model"), dollars)
     }
 
-    private func preview(_ result: ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, base: Int, claude: Bool) -> some View {
+    private func preview(_ result: ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, base: Int, claude: Bool, words: String) -> some View {
         List {
             Section {
                 // 66: who made the plan, always.
@@ -300,7 +311,7 @@ struct ClaudeComposerView: View {
                 // 80 · Drag to any second, or jump to a part, without sitting through the intro again.
                 let heard = session.harmonyPreview && playingOriginal ? session.project : result.project
                 PreviewScrubber(session: session, song: heard) { if waiting == nil { listen(result.project) } }.disabled(applying)
-                Button { apply(result, base: base) } label: { applyLabel }
+                Button { apply(result, base: base, words: words) } label: { applyLabel }
                     .buttonStyle(StudioActionStyle()).disabled(applying).accessibilityIdentifier("ai.apply")
                 Button { variation += 1; stopWaiting(); session.endHarmonyPreview(); compose() } label: { Label("Try again", systemImage: "arrow.clockwise") }
                     .disabled(applying).accessibilityIdentifier("ai.again")
@@ -313,14 +324,14 @@ struct ClaudeComposerView: View {
         .task(id: "\(base)|\(variation)|\(explanation)") {
             // 84: a new plan is heard from its start, with its own levels.
             session.previewPlace = 0
-            levels.measure(result.project, words: requestWords, holding: result.held, in: session)
+            levels.measure(result.project, words: words, holding: result.held, in: session)
             await workOutChange(result.project, base: base)
         }
         .onDisappear { AIDiffHighlight.shared.clear(); stopWaiting(); levels.cancel() }
     }
 
     /// The words the balance is chosen by, next to the notes (`AutoMix.genre`).
-    private var requestWords: String { brief.style + " " + brief.mood }
+    private static func words(of brief: BackingBrief) -> String { brief.style + " " + brief.mood }
 
     /// Stop, a spinner while the tap waits for the levels, or what plays.
     @ViewBuilder private func listenLabel(_ candidate: Project) -> some View {
@@ -366,15 +377,27 @@ struct ClaudeComposerView: View {
     private var canUseClaude: Bool { !offlineOnly && consented && (connected || Self.fixture) }
     private func refreshConnection() { connected = ClaudeTransport.isConfigured(ClaudeSettings.load()) }
 
-    /// 59 · The Assistant's words go into the wishes (read once). A song without chords or with
-    /// words to compose from lets Claude decide the form, unless the musician has their own music.
+    /// 84: the key cannot change here: the song is tuned to a scale, or music that stays plays in it.
+    private var keyStays: Bool { BackingBrief.staysInKey(session.project, form: form, lockedSections: choices.lockedSections) }
+    /// 84: a locked track with music in it stays in a new song too, with the parts it plays over.
+    private var holdsLocked: Bool { BackingBrief.holdsLockedMusic(session.project) }
+    /// What stays and what is written anew, under the choice of the parts.
+    private var formNote: String {
+        switch form {
+        case .free where holdsLocked: "The locked tracks and the song's parts stay as they are; the rest is written anew. One Undo brings everything back."
+        case .free: "Claude plans new parts; the chords and beat are rewritten. One Undo brings everything back."
+        case .append: "Your parts keep their key, tempo and sounds; the new ones come after them."
+        case .keep: "Your melody, lyrics and recordings are never changed."
+        }
+    }
+
+    /// 59 · The Assistant's words go into the wishes (read once).
     private func startFromWords() {
         let words = initialText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !words.isEmpty {
             mood = String(words.prefix(MusicianWords.limit))
             session.composerIdea = ""
         }
-        if !hasOwnMusic, !words.isEmpty || !keepKeyAndTempo || appsSong { form = .free }
     }
 
     private func toggle(_ genre: BeatPreset.Genre) {
@@ -392,9 +415,10 @@ struct ClaudeComposerView: View {
                 let input = BackingTask.Input(brief: brief, project: snapshot, language: ClaudeRunner.language)
                 let outcome = try await ClaudeRunner.run(BackingTask.self, input: input, settings: settings)
                 try Task.checkCancellation()
-                StyleMemoryStore.shared.observe(words: brief.style + " " + brief.mood)
+                let words = Self.words(of: brief)
+                StyleMemoryStore.shared.observe(words: words)
                 phase = .ready(outcome.result.output, explanation: outcome.result.explanation, usage: outcome.usage, baseRevision: snapshot.revision,
-                               claude: outcome.source != .offline)
+                               claude: outcome.source != .offline, words: words)
                 Luz.Haptics.success()
             } catch is CancellationError {
             } catch { phase = .failed(error.localizedDescription) }
@@ -414,7 +438,7 @@ struct ClaudeComposerView: View {
                     return (result: try ClaudeBacking.candidate(plan, brief: brief, project: snapshot), explanation: plan.explanation)
                 }.value
                 guard !Task.isCancelled else { return }
-                phase = .ready(written.result, explanation: written.explanation, usage: nil, baseRevision: snapshot.revision, claude: false)
+                phase = .ready(written.result, explanation: written.explanation, usage: nil, baseRevision: snapshot.revision, claude: false, words: Self.words(of: brief))
             } catch { if !Task.isCancelled { phase = .failed(error.localizedDescription) } }
         }
     }
@@ -445,19 +469,19 @@ struct ClaudeComposerView: View {
     private func stopWaiting() { waiting?.cancel(); waiting = nil; applying = false }
 
     /// Applies the plan with its levels, after the few seconds they may still take: one edit, one Undo.
-    private func apply(_ result: ClaudeBacking.Result, base: Int) {
+    private func apply(_ result: ClaudeBacking.Result, base: Int, words: String) {
         stopWaiting()
-        guard levels.measuring else { write(levels.levelled(result.project), result: result, base: base); return }
+        guard levels.measuring else { write(levels.levelled(result.project), result: result, base: base, words: words); return }
         applying = true
         waiting = Task { @MainActor in
             let song = await levels.ready(result.project)
             guard !Task.isCancelled else { return }
             waiting = nil; applying = false
-            write(song, result: result, base: base)
+            write(song, result: result, base: base, words: words)
         }
     }
 
-    private func write(_ candidate: Project, result: ClaudeBacking.Result, base: Int) {
+    private func write(_ candidate: Project, result: ClaudeBacking.Result, base: Int, words: String) {
         session.endHarmonyPreview()
         guard session.project.revision == base else {
             phase = .failed(NSLocalizedString("The song changed while Claude was writing. Compose again.", comment: "AI composer")); return
@@ -471,8 +495,8 @@ struct ClaudeComposerView: View {
         // 67: the new song comes out at streaming loudness (`AutoMaster`). 84: it came with its levels; when they were not ready in
         // time they follow at a quiet moment, in the same Undo.
         SongLevels.remember(result.project, as: session.project, holding: result.held)
-        session.autoMaster(words: requestWords, holding: result.held)
-        session.upgradeWhenDownloaded(result.upgrades, words: requestWords)
+        session.autoMaster(words: words, holding: result.held)
+        session.upgradeWhenDownloaded(result.upgrades, words: words)
         // 66: one Undo, and what changed (bars, chords, parts) when it was worked out.
         if let summary, !summary.isEmpty { session.showChangeSummary(summary.applied) }
         else { session.showToast(NSLocalizedString("Backing applied: one Undo brings the song back", comment: "AI composer")) }

@@ -39,6 +39,8 @@ struct AssistantView:View {
     @State private var showClaudeSetup=false
     /// A new song asked while Claude isn't connected: what the offline builder would read.
     @State private var offlineBrief:TrackBrief?
+    /// 84: such a song in words the builder can't read: the composer on this iPhone takes them.
+    @State private var composeHere=false
     /// U19: how far "Another way" may move from the first answer (0 careful … 1 bold).
     @AppStorage("assistant.boldness") private var boldness=0.5
     @State private var variationAttempt=0
@@ -177,10 +179,12 @@ struct AssistantView:View {
         guard let brief=offlineBrief else{return nil}
         return {session.openTrackBuilder(idea:input,suggestion:brief)}
     }
-    /// The card's version on this iPhone: the offline builder for a new song; 65: for a bar edit, the edit
-    /// this iPhone found in the words (the card stays the answer, as in 59; the musician chooses).
+    /// The card's version on this iPhone: the offline builder for a new song (84: or the offline composer, when the builder
+    /// can't read the words); 65: for a bar edit, the edit this iPhone found in the words (the card stays the answer, as in
+    /// 59; the musician chooses).
     private var connectOffline:(title:LocalizedStringKey,action:()->Void)? {
         if let offlineBuilder{return ("Build it on this iPhone",offlineBuilder)}
+        if composeHere{return ("Compose on this iPhone",{session.openComposer(idea:input,offline:true)})}
         guard claude.bars != nil else{return nil}
         return ("Do it on this iPhone",{error=claude.editPreparedOnThisIPhone()})
     }
@@ -233,7 +237,7 @@ struct AssistantView:View {
     }
     private func inputChanged(_ value:String){
         if value.count>MusicianWords.limit{input=String(value.prefix(MusicianWords.limit))}
-        if value != generatedInput{proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();claude.reset();offlineBrief=nil}
+        if value != generatedInput{proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();claude.reset();offlineBrief=nil;composeHere=false}
         session.endHarmonyPreview()
     }
     private func useProgressionExample(){
@@ -404,7 +408,7 @@ struct AssistantView:View {
     func generate(_ distribution:ChordDistribution?=nil){
         rememberPrompt(input)
         focused=false;session.endHarmonyPreview();ambiguous=false;generatedInput=input
-        proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;offlineBrief=nil
+        proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;offlineBrief=nil;composeHere=false
         claude.reset();claude.refresh()
         let snapshot=session.project,scope=session.section.id
         let route:AssistantRoute = distribution != nil ? .command:AssistantRoute.route(input,project:snapshot,selectedSectionID:scope)
@@ -428,9 +432,14 @@ struct AssistantView:View {
         // 65: the bar edit this iPhone can do comes first (instruments for these bars, a key, drums left out):
         // the parser's plan alone made only «Убрать Барабаны · такт 4» of the ambient request.
         if case .claudeEdit(let bars)=route,claude.editOnThisIPhone(input,project:snapshot,bars:bars)==nil{return}
+        // 84: a new song: the builder when it reads the words, else the composer on this iPhone with them (it was "Use a supported command").
+        if case .composer=route{
+            if let brief=try? TrackBrief.offlineCreationRequest(input,seed:.random(in:1...9_999)){session.openTrackBuilder(idea:input,suggestion:brief)}
+            else{session.openComposer(idea:input,offline:true)}
+            return
+        }
         if SongEditParser.intent(input,project:snapshot) == .edit{reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot);return}
         if case .claudeMix=route,MixWordsTask.offlinePlan(.init(text:input,project:snapshot,language:ClaudeRunner.language)) != nil{claude.mix(input,project:snapshot);return}
-        if case .composer=route,let brief=try? TrackBrief.offlineCreationRequest(input,seed:.random(in:1...9_999)){session.openTrackBuilder(idea:input,suggestion:brief);return}
         proposeLocally(nil,snapshot:snapshot,scope:scope)
     }
     private func transpose(_ semitones:Int,snapshot:Project){
@@ -458,10 +467,11 @@ struct AssistantView:View {
         claude.edit(input,project:snapshot,bars:bars)
     }
     /// A new song: the Claude composer with these words; without Claude, the card (and the
-    /// offline builder when it reads them).
+    /// offline builder when it reads them, 84: else the composer on this iPhone).
     private func compose(){
         guard claude.ready else {
             offlineBrief=try? TrackBrief.offlineCreationRequest(input)
+            composeHere=offlineBrief==nil
             claude.needsConnection=true
             return
         }
@@ -497,7 +507,7 @@ struct AssistantView:View {
         return true
     }
     private func resetReview(){
-        session.endHarmonyPreview();proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;offlineBrief=nil;claude.reset()
+        session.endHarmonyPreview();proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;offlineBrief=nil;composeHere=false;claude.reset()
     }
     /// I31: a whole-song form built from the current sections, reviewed before applying.
     private func useTemplate(_ template:SongFormTemplate){

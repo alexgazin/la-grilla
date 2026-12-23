@@ -309,7 +309,7 @@ public enum WholeSongPrompt {
         // a handpan ostinato, a cello on the bass line); nil plays as before.
         let profile = MusicStyleProfile.resolve(words: [brief.text, brief.genre?.title ?? ""].joined(separator: " "))
         let family = profile?.harmonyFamily ?? StyleHarmony.family(for: words) ?? StyleHarmony.family(for: genre)
-        let minor = spelled?.minor ?? brief.mood?.minor ?? profile?.prefersMinor ?? family.usualMinor ?? minorGenres.contains(genre)
+        let minor = spelled?.minor ?? ChordKeyFinder.mode(in: brief.text) ?? brief.mood?.minor ?? profile?.prefersMinor ?? family.usualMinor ?? minorGenres.contains(genre)
         let root = spelled?.root ?? (minor ? [9, 2, 4][variation % 3] : [0, 7, 5][variation % 3])
         var tempo = BeatPreset.presets(genre).first?.bpm ?? 100
         switch brief.mood { case .calm?, .sad?, .dreamy?: tempo -= 6; case .energetic?: tempo += 6; default: break }

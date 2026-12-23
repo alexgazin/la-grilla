@@ -68,7 +68,7 @@ public struct PreparedTrackDraft: Sendable {
             }
         }
         try Task.checkCancellation()
-        AppMusic.record(&project)
+        AppMusic.record(&project, given: brief.given(in: project, prompt: sourcePrompt))
         try project.validate()
         return Self(project: project, assets: files, samples: library, loops: !composedEnding)
     }

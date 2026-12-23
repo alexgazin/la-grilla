@@ -173,6 +173,11 @@ public enum LyricsForm {
         return LyricsFormPlan(explanation: explanation, title: title, sections: parts)
     }
 
+    /// 84: a locked track plays on over the song's parts, so they stay and take the words.
+    static func mode(_ asked: Mode, in project: Project) -> Mode {
+        asked == .replace && BackingBrief.holdsLockedMusic(project) ? .attach : asked
+    }
+
     /// The song with the plan applied. The words always come from the pasted lyrics by line
     /// number; every correction to the plan is listed.
     public static func candidate(_ plan: LyricsFormPlan, text: String, project: Project, mode: Mode) throws -> Result {
@@ -181,6 +186,8 @@ public enum LyricsForm {
         guard !all.isEmpty else { throw ClaudeComposerError.invalidAnswer(NSLocalizedString("no lyrics", comment: "AI composer")) }
         guard !plan.sections.isEmpty else { throw ClaudeComposerError.invalidAnswer(NSLocalizedString("no parts", comment: "AI composer")) }
         var repairs: [String] = []
+        let asked = mode, mode = Self.mode(mode, in: project)
+        if mode != asked { repairs.append(NSLocalizedString("The song has locked tracks, so its parts stay and the words go on them.", comment: "AI repair")) }
         var parts = plan.sections
         for index in parts.indices {
             let name = parts[index].name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -342,7 +349,7 @@ public enum LyricsFormTask: ClaudeTask {
     public static func content(_ input: Input) throws -> [ClaudeContent] {
         let all = LyricsForm.lines(input.text)
         var lines = [ClaudePipeline.header(task: "plan a song form from lyrics", language: input.language, variation: input.variation)]
-        switch input.mode {
+        switch LyricsForm.mode(input.mode, in: input.project) {
         case .attach: lines.append("The song keeps its \(input.project.sections.count) parts in order; plan at most \(input.project.sections.count) parts that fit them.")
         case .replace: lines.append("Plan a new form of at most \(ClaudeBacking.maxParts) parts and \(ClaudeBacking.maxBars) bars; the song's music will be rewritten.")
         }

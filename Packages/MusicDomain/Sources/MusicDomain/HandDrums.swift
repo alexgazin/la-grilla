@@ -76,7 +76,7 @@ enum HandDrums {
     /// The band beside these drums, a kanun or an oud, and of Persian, Arabic and Turkish music: also in a ballad or beside a handpan,
     /// never in place of another style the words name ("Arabic trap", "Celtic song with a frame drum").
     static func band(for text: String) -> StyleBand.Band? {
-        if let style = StyleBand.style(text) { return style.id == StyleBand.nearEast.id ? style : nil }
+        if let style = StyleBand.style(text), style.id != "ballad" { return style.id == StyleBand.nearEast.id ? style : nil }
         let genre = RecordedKits.genre(in: text)
         guard genre == nil || genre == .acoustic || genre == .world else { return nil }
         // A bodhran without a word on the style is Irish music.

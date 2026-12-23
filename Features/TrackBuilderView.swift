@@ -142,7 +142,7 @@ struct TrackBuilderView: View {
                         }
                     } label: {
                         LabeledContent("Groove preset") {
-                            Text(LocalizedStringKey(GroovePreset.library.first{$0.recipe==brief}?.name ?? "Choose a preset"))
+                            Text(LocalizedStringKey(GroovePreset.library.first{$0.recipe.matches(brief)}?.name ?? "Choose a preset"))
                         }
                     }.accessibilityIdentifier("builder.presets")
                     if flexibleRhythm {
@@ -182,10 +182,10 @@ struct TrackBuilderView: View {
                         Text("Suggested key").font(.footnote).foregroundStyle(Color.muted)
                     }
                     if brief.songForm == nil {
-                        TextField("Automatic chord cycle",text:$brief.chordText)
+                        TextField("Automatic chord cycle",text:chordsBinding)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .focused($editing).accessibilityLabel("Chords").accessibilityIdentifier("builder.chords")
-                        Button { brief.chordText=brief.suggestedChords } label: {
+                        Button { brief.chordText=brief.suggestedChords; brief.mark(.chords,typed:false) } label: {
                             Label(brief.suggestedChords,systemImage:"music.note.list")
                         }.accessibilityHint("Use these chords")
                     }
@@ -356,10 +356,20 @@ struct TrackBuilderView: View {
         Binding(get: { brief[keyPath:path] }, set: { value in
             brief[keyPath:path]=value
             brief.songForm?.proposedKey=false
+            brief.mark(.key)
+        })
+    }
+    /// 84: chords typed here are the musician's in the finished song (`AppMusic`); the field hands back the same text when it is only left.
+    private var chordsBinding: Binding<String> {
+        Binding(get: { brief.chordText }, set: { text in
+            guard text != brief.chordText else { return }
+            brief.chordText = text
+            brief.mark(.chords, typed: !text.trimmingCharacters(in: .whitespaces).isEmpty)
         })
     }
     private var tempoBinding: Binding<Int> {
         Binding(get: { brief.tempo }, set: { value in
+            if value != brief.tempo { brief.mark(.tempo) }
             brief.tempo = value
             brief.songForm?.proposedTempo = false
         })
@@ -372,7 +382,8 @@ struct TrackBuilderView: View {
     private func install(_ next:TrackBrief) {
         history.removeAll()
         // 65: the guide vocal switch stays as the musician set it when a suggestion or preset comes in.
-        var next = next
+        // 84: a key, a tempo or chords typed before stay the musician's where the suggestion left them.
+        var next = next.following(brief)
         if next.vocal == nil { next.vocal = brief.vocal }
         if next != brief { programmaticChange=next; brief=next }
     }
@@ -688,6 +699,8 @@ private struct SongFormPartEditor: View {
 
     private var chordsBinding: Binding<String> {
         Binding(get: { form.parts[source].chordText }, set: { text in
+            // 84: a field that is only left hands back the same text: a proposal stays one.
+            guard text != form.parts[source].chordText else { return }
             form.parts[source].chordText = text
             form.parts[source].proposedChords = nil
         })

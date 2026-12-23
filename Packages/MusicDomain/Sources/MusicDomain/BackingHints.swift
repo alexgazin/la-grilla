@@ -223,9 +223,9 @@ public enum RulesBackingComposer {
         [bpm, bpm * 2, bpm / 2].map { abs(Double(beat) - $0) }.min() ?? .infinity
     }
 
-    /// 84: the chords the words write out are the ones that play (`WrittenChords`).
+    /// 84: the key, the tempo or both may be the musician's (`planned`); the chords the words write out are the ones that play (`WrittenChords`).
     public static func plan(_ brief: BackingBrief, project: Project) -> BackingPlan {
-        WrittenChords.applied(to: stylePlan(brief, project: project), brief: brief, project: project)
+        WrittenChords.applied(to: brief.planned(over: project) { stylePlan($0, project: $1) }, brief: brief, project: project)
     }
 
     private static func stylePlan(_ brief: BackingBrief, project: Project) -> BackingPlan {
@@ -257,10 +257,12 @@ public enum RulesBackingComposer {
         let verseBars = layout.first { StyleHarmony.kind(of: $0.name) == .verse }?.bars
         // A new song free to change its key takes the style's usual mode in the relative key (a
         // trap in A minor instead of C major, a blues in C major instead of A minor).
+        // 84: a key the words name comes first (`keyed`), also over parts that stay, while no chords, melody or recording in them hold the old one.
         var keyed = project
-        if brief.form == .free, !brief.keepKeyAndTempo, project.scale == nil, let minor = profile?.prefersMinor ?? family.usualMinor, minor != project.minor {
-            keyed.keyRoot = (project.keyRoot + (minor ? 9 : 3)) % 12
-            keyed.minor = minor
+        if !brief.keepKeyAndTempo, project.scale == nil {
+            let wished = Self.keyed(project, words: request, usualMinor: profile?.prefersMinor ?? family.usualMinor)
+            let held = !brief.lockedSections.isEmpty || !(project.audioTracks ?? []).isEmpty || project.patterns.contains { !($0.notes ?? []).isEmpty }
+            if brief.form == .free || (brief.form == .keep && wished.named && !held) { keyed = wished.project }
         }
         let harmony = StyleHarmony.song(family, project: keyed, seed: StyleHarmony.seed(request), variation: brief.variation, verseBars: verseBars)
         // 66: a new song free to change its tempo takes the style's range (London jazz 84–118 BPM). 84: every style's (`StyleTempo`).

@@ -63,6 +63,9 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     /// (`VocalTopline`, our formant synth on "la" and "loo", not a real singer). Nil (off) leaves the draft as
     /// before. Absent in older recipes.
     public var vocal: Bool?
+    /// 84 · What the musician typed or picked by hand of the chords, the key and the tempo; nil where all three were proposed. It is theirs in
+    /// the song that is made of the brief (`AppMusic`). Absent in older recipes.
+    public var typed: AppMusic.Choices?
     public init() {}
 
     /// 61 · The stand-in notes in the app's language ("No bansuri in the library — the concert flute plays").
@@ -286,18 +289,11 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             guard let value=Int(token),[4,8,16].contains(value) else { throw TrackBriefError.invalidLength }
             result.bars=value; matched=true
         }
-        // 65: a key word in any case: «в до миноре» is C minor (the bare «минор\b» missed it: C major).
-        let keyPattern = #"(?:^|[\s,;:])([a-g](?:[#♯b♭])?|до|ре|ми|фа|соль|ля|си)[\s-]*(?:(?:natural|натуральный)\s+)?(?:minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную)?\b"#
-        if let note=group(keyPattern,in:text) {
-            let aliases=["до":"C","ре":"D","ми":"E","фа":"F","соль":"G","ля":"A","си":"B"]
-            result.root=try Chord.parse(aliases[note] ?? note).root
-            result.chordText=""; matched=true; keyed = true
-        }
-        // 84: a mode without a note ("in minor") leaves the note to the chords the words write.
-        let noted = keyed
-        if let mode=group(#"\b(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную)?\b"#,in:text) {
-            result.minor=["minor","минор"].contains(mode);result.chordText="";matched=true; keyed = true
-        }
+        // 65: a key word in any case: «в до миноре» is C minor. 84: a mode without a note ("in minor", "in a minor key") leaves the note to the
+        // chords the words write, and a kind of chord ("with major sevenths") is no mode.
+        let named = NamedKey.first(in: prompt), noted = named != nil
+        if let named { result.root = named.root }
+        if let minor = named?.minor ?? ChordKeyFinder.mode(in: prompt) { result.minor = minor; result.chordText = ""; matched = true; keyed = true }
         // 67 · Andrey on build 65: every rapcore, chillout or lo-fi draft opened in the same key at the same
         // tempo (the style's preset: C, Cm, Dm), so the old intro was recognisable by the third second.
         // With no key, tempo or chords in the words, they follow the description and the variation number;

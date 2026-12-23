@@ -14,9 +14,12 @@ import Foundation
 
     // MARK: Helpers
 
-    static func backing(_ style: String, on project: Project = Project.demo(), form: BackingBrief.Form = .free) throws -> Project {
+    /// `chords`: the instrument an answer picks for them, with no lead.
+    static func backing(_ style: String, on project: Project = Project.demo(), form: BackingBrief.Form = .free, chords: String? = nil) throws -> Project {
         let brief = BackingBrief(style: style, form: form)
-        return try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: project), brief: brief, project: project).project
+        var plan = RulesBackingComposer.plan(brief, project: project)
+        if let chords { plan.instruments = .init(chords: chords, bass: plan.instruments?.bass, melody: "", drums: plan.instruments?.drums) }
+        return try ClaudeBacking.candidate(plan, brief: brief, project: project).project
     }
 
     static func plain<T>(_ make: () throws -> T) rethrows -> T { try Texture.$bypassed.withValue(true) { try make() } }
@@ -219,8 +222,9 @@ import Foundation
     // MARK: British jazz with cello
 
     @Test func britishJazzWithCelloHoldsQuartalChordsInAHall() async throws {
-        let before = try Self.plain { try Self.backing(Self.britishCello) }
-        let after = try Self.backing(Self.britishCello)
+        // 84: a cello named alone leads over the piano (`aLineInstrumentNamedAloneLeads`); an answer may still give a section of cellos the chords.
+        let before = try Self.plain { try Self.backing("British jazz", chords: "cellos") }
+        let after = try Self.backing("British jazz", chords: "cellos")
         let chords = try #require(after.tracks.first { $0.role == .harmony })
         #expect(chords.studioSound == "cellos")
         #expect(chords.pan < -0.15 && after.masterFX?.space == .hall, "\(after.tracks.map(\.pan))")

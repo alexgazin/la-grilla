@@ -175,4 +175,26 @@ import Testing
             #expect(Compiler.notes(project).contains { $0.tick >= end && project.tracks[$0.track].studioSound == id }, "it goes on when the others come in")
         }
     }
+
+    /// A violin, a trumpet or a cello named alone plays the line over the style's own chords, also in the plan written without Claude; a section of
+    /// horns holds the chords and the style's lead plays over it.
+    @Test(arguments: [("ballad with violin", "violins"), ("джаз с трубой", "trumpet"), ("British jazz with cello", "cellos"), ("harmonica blues", "harmonica")])
+    func aLineInstrumentNamedAloneLeads(_ words: String, _ id: String) throws {
+        for variation in 0..<3 {
+            for offline in [true, false] {
+                let project = try Build84BandTests.song(words, variation, offline: offline).project
+                let chords = project.tracks.first { $0.role == .harmony }?.studioSound, lines = project.tracks.filter { $0.role == .melody }.map(\.studioSound)
+                #expect(chords != id && lines.contains(id), "\(words) v\(variation) offline \(offline): \(chords ?? "-"), \(lines)")
+            }
+        }
+        let horns = try Build84BandTests.song("jazz with brass").project
+        #expect(horns.tracks.first { $0.role == .harmony }?.studioSound == "brass-section" && horns.tracks.contains { $0.role == .melody && $0.studioSound != "brass-section" })
+    }
+
+    /// "Change only the bass" asks for another bass, not for a song of nothing else.
+    @Test(arguments: ["Change only the bass", "замени только ударные", "only change the drums", "Сохрани бас, замени только ударные", "replace just the bass, keep the rest", "поменяй только пианино"])
+    func onlyAfterAVerbOfChangeLimitsNothing(_ words: String) { #expect(!RhythmOnly(words).only && !InstrumentRequest.namesOnly(words), "\(words)") }
+
+    @Test(arguments: ["only bass and drums", "Чистый грув: только бас и барабаны", "leave only bass and drums", "оставь только бас и барабаны", "drums only", "only piano", "сделай только пианино"])
+    func onlyLimitsTheSong(_ words: String) { #expect(InstrumentRequest.namesOnly(words), "\(words)") }
 }

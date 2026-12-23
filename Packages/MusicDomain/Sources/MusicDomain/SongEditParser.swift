@@ -517,10 +517,10 @@ public enum SongEditParser {
             var start = index - 1, shift = 0
             if start > 0, let accidental = accidentals[words[start]] { shift = accidental; start -= 1 }
             guard let root = noteRoot(words[start]) else { continue }
-            // "a minor change" names no key: a Latin "a" counts after "in"/"to" or before "key".
-            if words[start] == "a", start == 0 || !["in", "to", "into"].contains(words[start - 1]),
-               index + 1 >= words.count || words[index + 1] != "key" { continue }
-            return (((root + shift) % 12 + 12) % 12, minor, start..<(index + 1))
+            let key = NamedKey(root: ((root + shift) % 12 + 12) % 12, minor: minor)
+            // "a minor change" names no key: a Latin "a" counts after "in"/"to". 84: "in a minor key" names only a mode, as in a description.
+            if words[start] == "a", start == 0 || !["in", "to", "into"].contains(words[start - 1]) || NamedKey.first(in: words[start...].joined(separator: " ")) != key { continue }
+            return (key.root, key.minor, start..<(index + 1))
         }
         return nil
     }

@@ -444,7 +444,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     /// 69 · Named minus-one setups for playing live over the song (`BackingPreset`). Nil in older files and in songs
     /// without one (no key is written); an older app ignores the key, so the schema stays.
     public var backingPresets:[BackingPreset]?
-    /// 84 · Fingerprints of the melodies and lyrics the app wrote (`AppMusic`): the next song may replace those, never the musician's.
+    /// 84 · Fingerprints of what the app wrote (`AppMusic`: melodies, lyrics, chords, beats, the arrangement) and chose (sounds, key, tempo): the next
+    /// song may replace those, never the musician's.
     /// Nil in older files, whose melodies all count as the musician's; an older app ignores the key.
     public var appMusic:[Int]?
     /// Legacy register for implicit root bass. To change it in an existing project,

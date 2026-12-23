@@ -206,8 +206,8 @@ enum MissingSounds {
     private static let line: Set<String> = ["cellos", "cello-solo", "violins", "violas", "trumpet", "trumpet-staccato", "trombone", "french-horn", "clarinet", "harmonica", "glockenspiel", "hand-chimes", "tubular-bells"]
     private static let both: Set<String> = ["psaltery", "psaltery-bowed", "dan-tranh", "accordion", "brass-section"]
     /// Named by itself it leads and the style's own instrument plays the chords ("ballad with violin", «джаз с трубой»), unless the style's chords
-    /// are its own part first of all (strings in an ambient song).
-    static func leads(_ id: String) -> Bool { line.contains(id) || (both.contains(id) && id != "accordion") || id == "strings-ensemble" }
+    /// are its own part first of all (strings in an ambient song). A section of horns holds the chords and the style's lead plays over it ("jazz with brass").
+    static func leads(_ id: String) -> Bool { line.contains(id) || (both.contains(id) && !["accordion", "brass-section"].contains(id)) || id == "strings-ensemble" }
     /// Strings beside a piano or a guitar leave them the chords, in either order ("strings and piano").
     static func sings(_ entry: InstrumentEntry, among entries: [InstrumentEntry]) -> Bool {
         let struck = entries.contains { [.keys, .guitar].contains($0.family) && !both.contains($0.id) }

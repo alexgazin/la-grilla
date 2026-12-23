@@ -801,18 +801,15 @@ extension RulesBackingComposer {
         let genre = form.shape == .ostinato && named == .acoustic && project.scale?.layout == nil ? BeatPreset.Genre.jazz : named
         let seed = StyleHarmony.seed(request)
         let pick = StyleForms.pick(seed, max(0, brief.variation) + recent.count)
-        // The style's usual mode in the relative key, as before; another key and tempo than the last song's.
-        var keyed = project
-        if !brief.keepKeyAndTempo, project.scale == nil, let minor = profile?.prefersMinor ?? family.usualMinor, minor != project.minor {
-            keyed.keyRoot = (project.keyRoot + (minor ? 9 : 3)) % 12
-            keyed.minor = minor
-        }
+        // The style's usual mode in the relative key, as before; another key and tempo than the last song's. 84: a key the words name stays.
+        var keyed = project, named = false
+        if !brief.keepKeyAndTempo, project.scale == nil { (keyed, named) = Self.keyed(project, words: request, usualMinor: profile?.prefersMinor ?? family.usualMinor) }
         // 66: the style's tempo range (London jazz 84–118 BPM); a spelled tempo stays as spelled. 84: every style the words name has its
         // usual range (`StyleTempo`), a few BPM apart from one variation or song to the next.
         let usual = brief.keepKeyAndTempo ? nil : StyleTempo.choice(request, profile: profile, variation: brief.variation, after: recent.last?.tempo)
         var tempo = usual?.tempo ?? Int(project.bpm.rounded())
         if !brief.keepKeyAndTempo, let last = recent.last {
-            if project.scale == nil, last.key == "\(ClaudeBacking.roots[keyed.keyRoot]) \(keyed.minor ? "minor" : "major")" { keyed.keyRoot = (keyed.keyRoot + (pick % 2 == 0 ? 5 : 7)) % 12 }
+            if project.scale == nil, !named, last.key == "\(ClaudeBacking.roots[keyed.keyRoot]) \(keyed.minor ? "minor" : "major")" { keyed.keyRoot = (keyed.keyRoot + (pick % 2 == 0 ? 5 : 7)) % 12 }
             if usual == nil, abs(last.tempo - tempo) < 3 { tempo = min(180, max(60, tempo + [6, -6, 9, -9][pick % 4])) }
         }
         keyed.bpm = Double(tempo)

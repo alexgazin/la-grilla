@@ -2857,7 +2857,15 @@
 "Fit part to screen" = "Fit part to screen";
 "Fits %d BPM" = "Fits %d BPM";
 "For Ableton and other DAWs" = "For Ableton and other DAWs";
-"Keep %@ at %d BPM" = "Keep %@ at %d BPM";
+"Keep the key: %@" = "Keep the key: %@";
+"Keep the tempo: %d BPM" = "Keep the tempo: %d BPM";
+"New music around the locked tracks" = "New music around the locked tracks";
+"The locked tracks and the song's parts stay as they are; the rest is written anew. One Undo brings everything back." = "The locked tracks and the song's parts stay as they are; the rest is written anew. One Undo brings everything back.";
+"Your parts keep their key, tempo and sounds; the new ones come after them." = "Your parts keep their key, tempo and sounds; the new ones come after them.";
+"The locked tracks and the song's parts stay; new music plays around them." = "The locked tracks and the song's parts stay; new music plays around them.";
+"The song stays in %@." = "The song stays in %@.";
+"The song stays at %d BPM." = "The song stays at %d BPM.";
+"The song has locked tracks, so its parts stay and the words go on them." = "The song has locked tracks, so its parts stay and the words go on them.";
 "Kept only in this iPhone's Keychain: never in projects, exports or backups of the song." = "Kept only in this iPhone's Keychain: never in projects, exports or backups of the song.";
 "Key and chords stay under your control." = "Key and chords stay under your control.";
 "LENGTH" = "Length";
@@ -3608,6 +3616,7 @@
 "Connect Claude in Settings › Claude to compose in words" = "Connect Claude in Settings › Claude to compose in words";
 "Exact commands like “tempo 92” or “transpose up 2” keep working on this iPhone, free." = "Exact commands like “tempo 92” or “transpose up 2” keep working on this iPhone, free.";
 "Build it on this iPhone" = "Build it on this iPhone";
+"Compose on this iPhone" = "Compose on this iPhone";
 "Changed: one Undo brings it back" = "Changed: one Undo brings it back";
 "The whole song moves %+lld semitones." = "The whole song moves %+lld semitones.";
 "This iPhone doesn't know these words. Ask Claude, or try a command." = "This iPhone doesn't know these words. Ask Claude, or try a command.";

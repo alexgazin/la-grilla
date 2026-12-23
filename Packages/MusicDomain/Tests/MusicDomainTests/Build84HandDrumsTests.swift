@@ -109,8 +109,13 @@ import Testing
     }
 
     @Test func noDrumsMeansNone() throws {
-        for words in ["tombak and strings, no drums", "томбак и струнные, без ударных"] {
+        for words in ["Persian strings, no drums", "персидские струнные, без ударных", "strings and no tombak, no drums"] {
             #expect(Self.bars(try Self.song(words, plan: Self.answer("pop-four")).project).isEmpty, "\(words)")
+        }
+        // The drum the same words name plays by hand, without a kit of sticks (`DrumWish.handsOnly`).
+        for words in ["tombak and strings, no drums", "томбак и струнные, без ударных"] {
+            let project = try Self.song(words, plan: Self.answer("pop-four")).project
+            #expect(!Self.bars(project).isEmpty && Self.kit(project) == HandDrums.kitID && Self.templates(project).isSubset(of: HandDrums.beats), "\(words)")
         }
     }
 

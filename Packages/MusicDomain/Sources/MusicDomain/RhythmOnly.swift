@@ -38,7 +38,7 @@ public struct RhythmOnly: Equatable, Sendable {
         for index in rhythm {
             var back = index - 1
             while back >= 0, index - back <= 3, !InstrumentRequest.isPunctuation(words[back]) {
-                if ["only", "just", "только", "лишь", "одни", "один"].contains(words[back]) { limited = true }
+                if ["only", "just", "только", "лишь", "одни", "один"].contains(words[back]), !Self.changes(words, from: back, to: index) { limited = true }
                 back -= 1
             }
         }
@@ -54,6 +54,14 @@ public struct RhythmOnly: Equatable, Sendable {
         muted.formUnion([.harmony, .melody])
         if basses.isEmpty { muted.insert(.bass) }
         if drums.isEmpty { muted.insert(.drums) }
+    }
+
+    private static let changing = ["chang", "replac", "swap", "switch", "edit", "redo", "rewrit", "regenerat", "vary", "modif", "alter", "замен", "помен", "смени", "измен", "перепи", "передел", "обнов", "исправ", "поправ"]
+    /// "Change only the bass", «замени только ударные» ask for another bass, not for a song of nothing else: a verb of change up to two words
+    /// before the "only" at `from`, or between it and the instrument at `to`.
+    static func changes(_ words: [String], from: Int, to: Int) -> Bool {
+        let before = words[..<from].reversed().prefix { !InstrumentRequest.isPunctuation($0) }.prefix(2)
+        return (before + words[from..<to]).contains { word in changing.contains { word.hasPrefix($0) } }
     }
 
     /// Mutes the tracks the words leave out: the ones the app wrote, never a locked one or the musician's own. A lead or a background layer

@@ -111,17 +111,8 @@ public struct SongFormBrief: Codable, Equatable, Sendable {
         return bars
     }
 
-    private static let keyPattern = #"(?<![\p{L}\d])([a-g](?:[#♯b♭])?|до|ре|ми|фа|соль|ля|си)[\s-]+(?:(?:natural|натуральный)\s+)?(minor|major|минор|мажор)(?:е|а|у|ом)?\b"#
-
     /// 65 · The first key a text spells ("in D minor", «в до миноре»), or nil.
-    static func spelledKey(_ text: String) -> (root: Int, minor: Bool)? {
-        guard let key = matches(keyPattern, text).first else { return nil }
-        let source = text as NSString
-        let note = source.substring(with: key.range(at: 1)).lowercased()
-        let aliases = ["до":"C","ре":"D","ми":"E","фа":"F","соль":"G","ля":"A","си":"B"]
-        guard let root = try? Chord.parse(aliases[note] ?? note).root else { return nil }
-        return (root, ["minor","минор"].contains(source.substring(with: key.range(at: 2)).lowercased()))
-    }
+    static func spelledKey(_ text: String) -> (root: Int, minor: Bool)? { NamedKey.first(in: text).map { ($0.root, $0.minor) } }
     // Part letters: Latin A–D in any case, Cyrillic А, Б, В, Г, С in capitals ("часть А").
     static let marker = #"(?:\b(первая|вторая|третья|четв[её]ртая)\s+часть\b|\b(first|second|third|fourth)\s+part\b|\b(?:part|section|часть|секция)\s+([A-D1-4]|(?-i:[АБВГС]))(?![\p{L}\d]))"#
     static let returns = #"(?:\b(?:возвращаемся|вернуться|вернёмся|возврат|снова|повтор(?:яем|ить)?)\s+(?:(?:в|к|на)\s+)?(первую|первой|вторую|второй|третью|третьей|четв[её]ртую|четв[её]ртой)\s+част[ьи]\b|\b(?:возвращаемся|вернуться|вернёмся|возврат|снова|повтор(?:яем|ить)?)\s+(?:(?:в|к|на)\s+)?част[ьиюе]\s+([A-D1-4]|(?-i:[АБВГС]))(?![\p{L}\d])|\b(?:return|back|repeat)\s+(?:to\s+)?(?:the\s+)?(?:(first|second|third|fourth)\s+part|part\s+([A-D1-4]))\b)"#
@@ -184,16 +175,9 @@ public struct SongFormBrief: Codable, Equatable, Sendable {
             (#"\b(?:dorian|phrygian|дорийск[а-яё]*|фригийск[а-яё]*)\b"#, "Church mode"),
         ]
         for (pattern, key) in unsupported where !matches(pattern, text).isEmpty { skipped.append(key) }
-        let spelledKeys = matches(keyPattern, text)
+        let spelledKeys = NamedKey.all(in: text)
         let source = text as NSString
-        let declarations = try spelledKeys.map { key in
-            let note = source.substring(with: key.range(at: 1)).lowercased()
-            let aliases = ["до":"C","ре":"D","ми":"E","фа":"F","соль":"G","ля":"A","си":"B"]
-            let root = try Chord.parse(aliases[note] ?? note).root
-            let minor = ["minor","минор"].contains(source.substring(with: key.range(at: 2)).lowercased())
-            return root + (minor ? 12 : 0)
-        }
-        if Set(declarations).count > 1 { skipped.append("Second key") }
+        if Set(spelledKeys).count > 1 { skipped.append("Second key") }
         let headings = Self.headings(in: text)
         guard headings.count >= 2, let first = headings.first else { throw SongFormError.order }
         let global = source.substring(to: first.range.location)
@@ -235,12 +219,7 @@ public struct SongFormBrief: Codable, Equatable, Sendable {
         do { brief = try baseline.suggesting(settings) }
         catch TrackBriefError.invalidTempo { throw TrackBriefError.invalidTempo }
         catch { brief = baseline }
-        if let key = spelledKeys.first {
-            let note = source.substring(with: key.range(at: 1)).lowercased()
-            let spelled = ["до":"C","ре":"D","ми":"E","фа":"F","соль":"G","ля":"A","си":"B"]
-            brief.root = try Chord.parse(spelled[note] ?? note).root
-            brief.minor = ["minor","минор"].contains(source.substring(with: key.range(at: 2)).lowercased())
-        }
+        if let key = spelledKeys.first { brief.root = key.root; brief.minor = key.minor }
         let explicitTempo = !matches(#"(?:\d+\s*(?:bpm|бпм|ударов|уд/мин)|(?:темп|tempo|bpm|бпм)\s*[:=]?\s*\d+)"#, global).isEmpty
         if !explicitTempo && ["трениров","workout"].contains(where: global.lowercased().contains) { brief.tempo = 128 }
         var form = SongFormBrief(parts: [], order: [], offbeatHats: ["слабую долю","offbeat","off-beat"].contains(where: lower.contains), proposedTempo: !explicitTempo, proposedKey: spelledKeys.isEmpty)
@@ -369,13 +348,8 @@ extension SongFormBrief {
         // 61: the expressive arrangers choose their own instruments (piano, flute, bansuri, gong).
         brief.instruments = nil; brief.drums = nil; brief.standIns = nil
         // A composer may put the key after a progression, or the tempo at the end.
-        let keys = matches(keyPattern, text)
-        if let key = keys.first {
-            let note = source.substring(with: key.range(at: 1)).lowercased()
-            let spelled = ["до":"C","ре":"D","ми":"E","фа":"F","соль":"G","ля":"A","си":"B"]
-            brief.root = try Chord.parse(spelled[note] ?? note).root
-            brief.minor = ["minor","минор"].contains(source.substring(with: key.range(at: 2)).lowercased())
-        }
+        let keys = NamedKey.all(in: text)
+        if let key = keys.first { brief.root = key.root; brief.minor = key.minor }
         let tempoDeclarations = matches(#"(?:(?<![\p{L}\d.+-])([+-]?\d+(?:[.,]\d+)?)\s*(?:bpm|бпм|ударов|уд/мин)\b|\b(?:темп|tempo|bpm|бпм)\s*[:=]?\s*([+-]?\d+(?:[.,]\d+)?))"#, text)
         let tempos = Set(tempoDeclarations.map { value($0, in: source) })
         guard tempos.count <= 1 else { throw TrackBriefError.invalidTempo }
@@ -603,10 +577,10 @@ extension SongFormBrief {
 
     // MARK: Table editing
 
-    /// A two-part song to fill in as a table: verse and chorus in the key, played A B A.
+    /// A two-part song to fill in as a table: verse and chorus in the key, played A B A. 84: the chords are a proposal until somebody writes others.
     public static func starter(keyRoot: Int, minor: Bool) -> SongFormBrief {
-        SongFormBrief(parts: [Part(bars: 8, chordText: progression(minor ? [0, 8, 3, 10] : [0, 7, 9, 5], keyRoot: keyRoot, minor: minor)),
-                              Part(bars: 8, chordText: progression(minor ? [8, 10, 0, 0] : [5, 0, 7, 9], keyRoot: keyRoot, minor: minor))],
+        SongFormBrief(parts: [Part(bars: 8, chordText: progression(minor ? [0, 8, 3, 10] : [0, 7, 9, 5], keyRoot: keyRoot, minor: minor), proposedChords: true),
+                              Part(bars: 8, chordText: progression(minor ? [8, 10, 0, 0] : [5, 0, 7, 9], keyRoot: keyRoot, minor: minor), proposedChords: true)],
                       order: [0, 1, 0])
     }
 
@@ -644,7 +618,9 @@ extension SongFormBrief {
     public mutating func addPart() {
         guard arrangement == .groove, parts.count < Self.maximumParts, order.count < 8 else { return }
         let chords = parts.isEmpty ? "" : resolvedChordText(for: parts.count - 1)
-        parts.append(Part(bars: 8, chordText: chords))
+        // 84: a copy of proposed chords is proposed too.
+        let source = parts.last.map { $0.chordSource ?? parts.count - 1 }
+        parts.append(Part(bars: 8, chordText: chords, proposedChords: source.flatMap { parts.indices.contains($0) ? parts[$0].proposedChords : nil }))
         order.append(parts.count - 1)
     }
 

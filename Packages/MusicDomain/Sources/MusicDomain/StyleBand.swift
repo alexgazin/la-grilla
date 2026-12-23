@@ -153,11 +153,11 @@ public enum StyleBand {
         // With Anoushka Shankar the tabla and the fretted lute that stands in for her sitar join it.
         t.append((["secret heart", "anoushka shankar & manu delago", "anoushka shankar and manu delago", "manu delago & anoushka shankar", "manu delago and anoushka shankar",
                    "анушка шанкар и ману делаго", "ману делаго и анушка шанкар"],
-                  Band("secret-heart", chords: [i("hang")], bass: [i("contrabass"), i("bass-flatwound"), i("upright-pizz")],
-                       lead: [i("strumstick"), i("violin-solo"), i("concert-flute")], kit: "kit-tabla", kits: ["kit-tabla", "kit-frame-drums"], genre: .world)))
+                  Band("secret-heart", chords: [i("hang"), i("psaltery"), i("strings-ensemble")], bass: [i("contrabass"), i("bass-flatwound"), i("upright-pizz")],
+                       lead: [i("strumstick"), i("violin-solo"), i("concert-flute")], kit: "kit-tabla", kits: ["kit-tabla", "kit-frame-drums"], genre: .world, signature: 1)))
         t.append((["manu delago", "ману делаго", "мануэл* делаго", "мануэ* делаго", "parasol peak", "hang massive", "ханг массив*"],
-                  Band("handpan-band", chords: [i("hang")], bass: [i("upright-pizz"), i("contrabass"), i("bass-flatwound")],
-                       lead: [i("trumpet"), i("cello-solo"), i("concert-flute")], kit: "kit-studio", kits: ["kit-studio", "kit-hand-percussion"], genre: .world)))
+                  Band("handpan-band", chords: [i("hang"), i("strings-ensemble"), i("grand-steinway")], bass: [i("upright-pizz"), i("contrabass"), i("bass-flatwound")],
+                       lead: [i("trumpet"), i("cello-solo"), i("concert-flute")], kit: "kit-studio", kits: ["kit-studio", "kit-hand-percussion"], genre: .world, signature: 1)))
         // 80 · Indian music and its fusions (Anoushka Shankar, Manu Delago's "Secret Heart"): a recorded tabla in its own cycles.
         // The library has no sitar yet: the strumstick, a fretted lute with drone strings, stands in for it.
         t.append((["tabla", "табл*", "indian", "индийск*", "raga", "рага", "sitar", "ситар*", "anoushka shankar", "ravi shankar", "шанкар*", "hindustani", "bollywood", "болливуд*"],
@@ -337,7 +337,7 @@ public enum StyleBand {
     /// Band ids whose texture and drum style are those of an older band (the heavy styles were all
     /// "punk"; the new styles borrow the nearest older one), so nothing downstream needs a new entry.
     static let textureAlias: [String: String] = [
-        "near-east": "world",
+        "near-east": "world", "handpan-band": "world", "secret-heart": "world",
         "ska-punk": "punk", "nu-metal": "punk", "metal": "punk", "grunge": "punk", "hard-rock": "rock", "alt-rock": "rock", "surf": "rock",
         "metal-ballad": "rock-ballad", "disco": "funk", "soul": "rnb", "city-pop": "pop", "k-pop": "pop", "dream-pop": "chillout", "trip-hop": "chillout",
         "balkan": "celtic", "amapiano": "house", "indian": "celtic", "fingerstyle": "folk",
@@ -506,6 +506,7 @@ public enum StyleBand {
     /// musician plays (`OwnInstrument`), is on no track.
     public static func lineup(words: String, plan: BackingPlan.Instruments?, project: Project, lead: LeadPlace, profile: MusicStyleProfile? = nil,
                               variation: UInt64 = 0, recent: [GenerationFingerprint] = [], unnamedBand: Bool = false, inParts: [String] = []) -> Lineup {
+        var plan = plan
         // 84: "Acoustic & handpan" is the title of a style chip: its handpan plays the chords only where the musician's own words name nobody for them.
         let plain = MusicianWords.withoutChips(words)
         let source = plain != words && InstrumentRequest.instruments(in: plain).contains(where: IntroLead.playsChords) ? plain : words
@@ -525,12 +526,14 @@ public enum StyleBand {
         // 84: a violin, a trumpet or a harmonica named alone took the chords, and the style's lead played beside it. It leads.
         if !only, let band, lead != .elsewhere, named.melody == nil, let line = named.chords, MissingSounds.leads(line), band.chords.first != .instrument(line) {
             named.melody = line; named.chords = nil
+            // The rules' plan repeats what the words name (`RulesBackingComposer.plan`): it moves with them.
+            if plan?.chords == line, plan?.melody == nil { plan?.chords = nil }
         }
         // 84: «две гитары», "a guitar duo": the second one takes the melody, whatever the answer put there.
         let twoGuitars = lead != .elsewhere && named.melody == nil && InstrumentCatalog.entry(named.chords)?.family == .guitar && InstrumentRequest.namesTwoGuitars(source)
         var lineup = Lineup(instruments: BackingPlan.Instruments(), only: only, refusesBass: refusesBass, refusesDrums: refusesDrums, band: band)
         // 84: a guitarist plays over a rhythm guitar where the style stands on one (rock, metal).
-        let rhythmGuitar = band.map { $0.signature > 0 } ?? false && InstrumentCatalog.entry(own.first)?.family == .guitar
+        let rhythmGuitar = band.map { $0.signature > 0 && Self.isGuitarsOnly(Array($0.chords.prefix($0.signature))) } ?? false && InstrumentCatalog.entry(own.first)?.family == .guitar
         func isRefused(_ id: String, _ role: TrackRole? = nil) -> Bool {
             if own.contains(id), !(rhythmGuitar && role == .harmony) { return true }
             if role == .melody, refused.solos.contains(id) { return true }
@@ -787,7 +790,7 @@ extension InstrumentRequest {
         guard let first = wanted.first, IntroLead.parse(text) == nil else { return false }
         var back = first.index - 1
         while back >= 0, first.index - back <= 3, !isPunctuation(list[back]) {
-            if onlyBefore.contains(list[back]) { return true }
+            if onlyBefore.contains(list[back]), !RhythmOnly.changes(list, from: back, to: first.index) { return true }
             back -= 1
         }
         return wanted.contains { reading in

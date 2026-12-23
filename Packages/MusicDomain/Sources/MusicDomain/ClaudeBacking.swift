@@ -17,8 +17,14 @@ public struct BackingBrief: Equatable, Sendable {
     public var style: String
     /// Mood, story or extra wishes, in any language.
     public var mood: String
-    /// Keep the song's key and tempo (otherwise Claude may choose them).
-    public var keepKeyAndTempo: Bool
+    /// Keep the song's key and tempo (otherwise Claude may choose them). 84: two choices; a song tuned to a handpan keeps its key while the
+    /// tempo stays free.
+    public var keepKeyAndTempo: Bool {
+        get { keepsKey && keepsTempo }
+        set { keepsKey = newValue; keepsTempo = newValue }
+    }
+    public var keepsKey: Bool
+    public var keepsTempo: Bool
     public var form: Form
     /// Parts whose chords stay exactly as written (by default, every part that has chords).
     public var lockedSections: Set<UUID>
@@ -39,7 +45,7 @@ public struct BackingBrief: Equatable, Sendable {
     /// pack plays a recorded stand-in (`InstrumentCatalog.Entries.standIn`), not its synth fallback.
     public var installedPacks: Set<String> = []
     public init(style: String = "", mood: String = "", keepKeyAndTempo: Bool = true, form: Form = .keep, lockedSections: Set<UUID> = [], variation: Int = 0, styleSummary: String? = nil) {
-        self.style = style; self.mood = mood; self.keepKeyAndTempo = keepKeyAndTempo; self.form = form; self.lockedSections = lockedSections; self.variation = variation; self.styleSummary = styleSummary
+        self.style = style; self.mood = mood; keepsKey = keepKeyAndTempo; keepsTempo = keepKeyAndTempo; self.form = form; self.lockedSections = lockedSections; self.variation = variation; self.styleSummary = styleSummary
     }
     /// Locks every part that already has chords.
     public static func lockingWrittenChords(_ project: Project) -> Set<UUID> {
@@ -214,8 +220,9 @@ public enum ClaudeBacking {
         var lines: [String] = []
         // 84: a new song is not told the last one's instruments and parts (both are the app's own).
         let last = project
-        let project = brief.form == .free ? AppMusic.cleared(project) : project
-        let overOwnSong = brief.form == .free && last.appMusic != nil && !AppMusic.hasOwn(last)
+        let project = brief.form == .free ? AppMusic.cleared(project, words: brief.style + " " + brief.mood) : project
+        let brief = brief.fitting(project), held = brief.form == .free ? HeldTracks(project) : HeldTracks()
+        let overOwnSong = brief.form == .free && last.appMusic != nil && !AppMusic.hasOwn(last) && held.isEmpty
         let key = roots[project.keyRoot] + (project.minor ? " minor" : " major")
         // 74 · Said before the wishes: nothing may hide it.
         if brief.accompanimentOnly || InstrumentRequest.asksAccompanimentOnly(brief.style + " " + brief.mood) {
@@ -229,11 +236,16 @@ public enum ClaudeBacking {
         if brief.keepKeyAndTempo {
             lines.append("Keep the key \(key) and the tempo \(Int(project.bpm.rounded())) BPM.")
         } else if brief.form == .free {
-            // 67: a new song's key was the project's placeholder, and plans kept it (every song in C).
-            lines.append("The song's \(key) and \(Int(project.bpm.rounded())) BPM are placeholders: choose the key and tempo the request suits. "
-                         + "Unless the words name a key, prefer \(freshKey(brief)) or another key none of the recent songs used.")
+            // 67: a new song's key was the project's placeholder, and plans kept it (every song in C). 84: one of the two may be the musician's.
+            let bpm = Int(project.bpm.rounded()), fresh = "Unless the words name a key, prefer \(freshKey(brief)) or another key none of the recent songs used."
+            lines.append(brief.keepsKey ? "Keep the key \(key). The song's \(bpm) BPM is a placeholder: choose the tempo the request suits."
+                         : brief.keepsTempo ? "Keep the tempo \(bpm) BPM. The song's \(key) is a placeholder: choose the key the request suits. " + fresh
+                         : "The song's \(key) and \(bpm) BPM are placeholders: choose the key and tempo the request suits. " + fresh)
         } else {
-            lines.append("Current key \(key), tempo \(Int(project.bpm.rounded())) BPM; you may change them.")
+            let bpm = Int(project.bpm.rounded())
+            lines.append(brief.keepsKey ? "Keep the key \(key). The tempo is \(bpm) BPM; you may change it."
+                         : brief.keepsTempo ? "Keep the tempo \(bpm) BPM. The key is \(key); you may change it."
+                         : "Current key \(key), tempo \(bpm) BPM; you may change them.")
         }
         if let scale = project.scale, let kind = ScaleCatalog.kind(scale.kind) {
             let notes = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
@@ -248,7 +260,7 @@ public enum ClaudeBacking {
         switch brief.form {
         case .keep: lines.append("Keep these parts in this order with these bars (answer with exactly \(project.sections.count) parts):")
         case .append: lines.append("These parts stay as they are. Answer with only NEW parts to add after them (1–\(max(1, min(maxParts, maximumSections - project.sections.count))) parts, at most \(max(1, maxBars - project.length / barTicks)) bars in total):")
-        case .free: lines.append(overOwnSong ? "Plan a form of up to \(maxParts) parts." : "Current parts (plan a new form of up to \(maxParts) parts; the music will be rewritten):")
+        case .free: lines.append(!held.isEmpty ? held.request(project) : overOwnSong ? "Plan a form of up to \(maxParts) parts." : "Current parts (plan a new form of up to \(maxParts) parts; the music will be rewritten):")
         }
         for section in project.sections where !overOwnSong {
             let slots = BackingEditor.chordSlots(project, sectionID: section.id)
@@ -260,7 +272,7 @@ public enum ClaudeBacking {
                 switch brief.form {
                 case .keep: line += brief.lockedSections.contains(section.id) ? "; keep chords exactly: \(chords)" : "; chords now (yours to change): \(chords)"
                 case .append: line += "; chords: \(chords)"
-                case .free: break
+                case .free: if held.pitched { line += "; keep chords exactly: \(chords)" }
                 }
             }
             lines.append(line)
@@ -377,18 +389,22 @@ public enum ClaudeBacking {
     public static func candidate(_ plan: BackingPlan, brief: BackingBrief, project: Project) throws -> Result {
         try project.validate()
         // 84: a new song does not start on the last one's band, balance and master.
-        let project = brief.form == .free ? AppMusic.cleared(project) : project
+        let last = project
+        let project = brief.form == .free ? AppMusic.cleared(project, words: brief.style + " " + brief.mood) : project
+        let brief = brief.fitting(project)
         var result = project
         if brief.form == .free { AutoMaster.forget(&result) }
         var repairs: [String] = []
         let drumWish = DrumWish.of(brief.style + " " + brief.mood)
         // 66: how the style is played: the words first, then the plan's styleProfile, then defaults.
         let style = MusicStyleProfile.resolve(words: brief.style + " " + brief.mood, plan: plan.styleProfile, repairs: &repairs)
-        if !brief.keepKeyAndTempo {
+        if !brief.keepsTempo {
             let tempo = min(220, max(50, style?.tempo(claude: plan.tempo, repairs: &repairs) ?? plan.tempo))
             // 84: a tempo moved to fit the style has a note of its own.
             if !(50...220).contains(plan.tempo) { repairs.append(String(format: NSLocalizedString("Tempo %d BPM was moved into 50–220.", comment: "AI repair"), plan.tempo)) }
             result.bpm = Double(tempo)
+        }
+        if !brief.keepsKey {
             // Any spelling of the key (D♭, G#, Db, “E flat”) is read, not only the schema's twelve names.
             if let root = roots.firstIndex(of: plan.key.root) ?? ChordPhotoTask.pitchClass(plan.key.root) {
                 result.keyRoot = root
@@ -398,8 +414,15 @@ public enum ClaudeBacking {
         var parts = Array(plan.sections.prefix(maxParts))
         if plan.sections.count > maxParts { repairs.append(String(format: NSLocalizedString("Only the first %d parts were used.", comment: "AI repair"), maxParts)) }
         guard !parts.isEmpty else { throw ClaudeComposerError.invalidAnswer(NSLocalizedString("no parts", comment: "AI composer")) }
+        // 84: what is locked plays on in the next song, with the parts it lies on (`HeldTracks`).
+        let held = brief.form == .free ? HeldTracks(project) : HeldTracks()
+        if !held.isEmpty {
+            result = held.emptied(result); parts = held.parts(parts, in: result)
+            repairs.append(NSLocalizedString("The locked tracks and the song's parts stay; new music plays around them.", comment: "AI repair"))
+        }
+        repairs += brief.unmet(brief.style + " " + brief.mood, in: project)
         var targets: [Int] = []
-        switch brief.form {
+        switch held.isEmpty ? brief.form : .keep {
         case .keep:
             if parts.count != result.sections.count { repairs.append(NSLocalizedString("The answer had a different number of parts; your parts were kept.", comment: "AI repair")) }
             parts = result.sections.indices.map { index in
@@ -486,6 +509,9 @@ public enum ClaudeBacking {
         if InstrumentRequest.refusesSyntheticDrums(words), !RecordedKits.namesMachine(words), !lineup.refusesDrums, RecordedKits.isMachine(RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)) {
             lineup.instruments.drums = "kit-studio"
         }
+        // 84 · A sound picked by hand comes before the band of the style (`KeptSounds`).
+        let sounds = KeptSounds(words: words, form: brief.form, project: project)
+        let plan = sounds.settle(plan, lineup: &lineup)
         // 84 · The soft beats of hands bring their kit where nobody names one (`SoftBeats`).
         let softBeats = SoftBeats.written(in: plan, words: words, handpan: SoftBeats.hasHandpan(words, in: result, band: lineup.instruments), brief: brief, project: project)
         let softKit = lineup.refusesDrums ? nil : SoftBeats.kit(for: parts, written: softBeats, band: lineup.instruments, plan: plan, words: words, brief: brief, project: result)
@@ -527,7 +553,7 @@ public enum ClaudeBacking {
             let section = result.sections[index]
             let existing = BackingEditor.chordSlots(result, sectionID: section.id)
             let locked = result.tracks[0].locked == true
-            let keep = (brief.form == .keep && brief.lockedSections.contains(section.id) && !existing.isEmpty) || locked
+            let keep = ((held.pitched || (brief.form == .keep && brief.lockedSections.contains(section.id))) && !existing.isEmpty) || locked
             if locked && index == targets.first { repairs.append(NSLocalizedString("The chords track is locked, so the chords stay as they are.", comment: "AI repair")) }
             // 74: the chord instrument this part plays when it is not the song's (a free or appended form only).
             if brief.form != .keep, !locked, let asked = part.instrument, !asked.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -602,6 +628,7 @@ public enum ClaudeBacking {
         if noDrums { wanted.drums = nil }
         let instruments = applyInstruments(wanted, to: &result, repairs: &repairs)
         StyleBand.applySynths(lineup.synths, to: &result)
+        if brief.addsLead, !accompanimentOnly, !lineup.only { sounds.writeLead(in: &result) }
         // 65: "no bass" / "only piano": the parts written here play no bass line. 84: nor does the bass track the song had.
         if lineup.refusesBass {
             try BackingEditor.update(changes.map(\.sectionID), in: &result) { $0.bass = nil }
@@ -795,10 +822,14 @@ public enum ClaudeBacking {
             repairs.append(String(format: NSLocalizedString("You play this yourself, so the song leaves it out: %@.", comment: "AI repair"), left.map(\.localizedTitle).joined(separator: ", ")))
         }
         result.removeUnusedPatterns()
-        AppMusic.record(&result, since: project, choseKeyAndTempo: !brief.keepKeyAndTempo)
+        // 84: what is locked, what is picked by hand and, where parts are added, the parts that are there are as they were.
+        sounds.restore(in: &result)
+        HeldTracks.restore(project, in: &result, form: brief.form, changes: &changes)
+        if brief.form == .append { HeldTracks.restoreParts(of: project, in: &result) }
+        AppMusic.record(&result, since: project, chose: .free(brief, over: last), given: .given(by: words, in: result), voiced: sounds.chosenByApp(lineup, in: result))
         try result.validate()
         return Result(project: result, changes: changes, repairs: repairs, instruments: playing, upgrades: upgrades,
-                      held: brief.form == .free ? [] : AutoLevels.held(before: project, after: result))
+                      held: brief.form == .free ? held.ids : AutoLevels.held(before: project, after: result))
     }
 
     // MARK: 59 · Instruments
