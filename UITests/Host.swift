@@ -24,3 +24,11 @@ extension XCTWaiter {
         XCTWaiter().wait(for: expectations, timeout: seconds * Host.pace)
     }
 }
+
+extension Host {
+    /// 84 · What each accessibility audit looks at. Xcode gives one audit a fixed time, too short on the Intel machines for several
+    /// kinds at once ("Audit failed to complete in time"): there every kind gets an audit of its own.
+    static func audits(_ kinds: XCUIAccessibilityAuditType...) -> [XCUIAccessibilityAuditType] {
+        pace > 1 ? kinds : [kinds.reduce(into: XCUIAccessibilityAuditType()) { $0.formUnion($1) }]
+    }
+}

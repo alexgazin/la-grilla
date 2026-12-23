@@ -195,6 +195,6 @@ final class Build60VoiceUITests: XCTestCase {
         XCTAssertTrue(talk.waitForExistence(timeout: 5))
         talk.tap()
         XCTAssertTrue(app.descendants(matching: .any)["speech.pack.offer"].waitForExistence(timeout: 3))
-        try app.performAccessibilityAudit(for: [.dynamicType, .sufficientElementDescription, .hitRegion])
+        for kinds in Host.audits(.dynamicType, .sufficientElementDescription, .hitRegion) { try app.performAccessibilityAudit(for: kinds) }
     }
 }

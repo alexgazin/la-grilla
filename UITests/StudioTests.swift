@@ -258,11 +258,10 @@ final class StudioTests: XCTestCase {
         app.buttons["perform.section.Chorus"].tap()
         app.buttons["perform.play"].tap()
         let created = app.buttons["perform.create-song"]
-        let scroll = app.scrollViews.firstMatch
-        for _ in 0..<5 {
-            if created.isHittable { break }
-            scroll.swipeUp()
-        }
+        XCTAssertTrue(created.waitForExistence(timeout: 10), "The take is saved")
+        // 84: the bar with Play live and Record take lies over the end of the list; the button has to stand above it.
+        let band = app.sheetBand(), bar = app.staticTexts["perform.mode"].firstMatch.frame.minY
+        app.reach(created, in: band.lowerBound...max(band.lowerBound + 1, min(band.upperBound, bar - 8)))
         XCTAssertTrue(created.isHittable)
         created.tap()
         let song = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '· Live'")).firstMatch

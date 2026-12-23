@@ -52,10 +52,12 @@ final class Build60AudioUITests: XCTestCase {
         // every size "partially unsupported": "Room" in one try, "Vocal studio" in the next, both in the body style.
         // Those rows are measured by `testRowsFollowTheTextSize` instead; a text of fixed size is "unsupported" and still fails.
         let middle = app.windows.firstMatch.frame.midY
-        try app.performAccessibilityAudit(for: [.dynamicType, .sufficientElementDescription, .hitRegion]) { issue in
-            guard let element = issue.element else { return false }
-            if issue.auditType == .dynamicType, issue.compactDescription.contains("partially"), element.frame.midY > middle { return true }
-            return element.identifier.hasPrefix("audio.level") || element.identifier == "audio.comp.lane"
+        for kinds in Host.audits(.dynamicType, .sufficientElementDescription, .hitRegion) {
+            try app.performAccessibilityAudit(for: kinds) { issue in
+                guard let element = issue.element else { return false }
+                if issue.auditType == .dynamicType, issue.compactDescription.contains("partially"), element.frame.midY > middle { return true }
+                return element.identifier.hasPrefix("audio.level") || element.identifier == "audio.comp.lane"
+            }
         }
     }
 
