@@ -6,8 +6,7 @@ import MusicDomain
 /// is armed or recording, and in the performance view, where the position belongs to the take.
 struct TransportScrubber: View {
     @Bindable var session: Session
-    @State private var dragging = false
-    @State private var dragTick = 0.0
+    @State private var hold = SliderHold()
     @State private var showVolume = false
 
     var body: some View {
@@ -16,13 +15,13 @@ struct TransportScrubber: View {
         } else {
             let total = Double(session.project.length)
             let live = session.audio.tick.isFinite ? session.audio.tick : 0
-            let current = min(total, max(0, dragging ? dragTick : live))
+            let current = min(total, max(0, hold.value ?? live))
             HStack(spacing: StudioMetrics.tight) {
                 Text(verbatim: Self.clock(current, bpm: session.project.bpm)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
                     .frame(minWidth: 38, alignment: .trailing)
-                Slider(value: Binding(get: { current }, set: { dragTick = $0 }), in: 0...total) { editing in
-                    if editing { dragTick = live; dragging = true } else { session.seek(to: Int(dragTick)); dragging = false }
-                }
+                // 84: the place the finger chose counts in every order iOS 26 reports the touch (`SteadySlider`): after a quick drag the
+                // song could stay where it was, and the slider could stop following it.
+                SteadySlider(value: current, in: 0...total, hold: $hold) { place in session.seek(to: Int(place)) }
                 .tint(Color.mint)
                 .accessibilityLabel(Text("Song position"))
                 .accessibilityValue(Text(verbatim: Self.clock(current, bpm: session.project.bpm) + " / " + Self.clock(total, bpm: session.project.bpm)))
@@ -49,8 +48,8 @@ struct TransportScrubber: View {
                 Spacer()
                 Text(verbatim: String(format: "%+.1f dB", session.project.master)).font(.subheadline.monospacedDigit()).foregroundStyle(Color.muted)
             }
-            Slider(value: Binding(get: { min(6, max(-24, session.project.master)) }, set: { value in session.mixerEdit { $0.master = (value * 2).rounded() / 2 } }),
-                   in: -24...6) { editing in if !editing { session.mixerGesture = false } }
+            SteadySlider(value: min(6, max(-24, session.project.master)), in: -24...6, moves: { level in set(level) },
+                         settles: { level in set(level); session.mixerGesture = false })
                 .tint(Color.mint).accessibilityLabel(Text("Volume")).accessibilityIdentifier("transport.volume.slider")
             // 84: 0 dB, as the Mixer's reset.
             Button("Reset") { session.mixerImmediate { $0.master = 0 } }.font(.caption.weight(.semibold))
@@ -58,6 +57,8 @@ struct TransportScrubber: View {
         }
         .padding(16).frame(width: 280)
     }
+
+    private func set(_ level: Double) { session.mixerEdit { $0.master = (level * 2).rounded() / 2 } }
 
     /// "m:ss" of a tick position at `bpm`.
     static func clock(_ tick: Double, bpm: Double) -> String {

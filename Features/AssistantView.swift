@@ -31,7 +31,8 @@ struct AssistantView:View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var ambiguous=false
     @State private var previewB=false
-    @State private var language="ru-RU"
+    /// The language of the examples: the interface's at first (84: they were Russian in an English app too).
+    @State private var language=AssistantExampleLanguage.interface
     /// 59: Claude for edits, mix words and new songs; exact commands stay on this iPhone.
     @State private var claude=AssistantClaude()
     @State private var mode:AssistantMode = .claude
@@ -100,7 +101,7 @@ struct AssistantView:View {
     /// 66 · The quick commands offer only what this iPhone does (free, no Claude needed). Each
     /// example is tried on the song off the main thread, once per change of the song or part.
     private func updateQuickExamples()async{
-        let project=session.project,section=session.section.id,russian=Locale.current.language.languageCode?.identifier=="ru"
+        let project=session.project,section=session.section.id,russian=AssistantExampleLanguage.interface.hasPrefix("ru")
         let examples=await Task.detached(priority:.utility){AssistantQuickCommands.examples(russian:russian,project:project,selectedSectionID:section)}.value
         guard !Task.isCancelled else{return}
         quickExamples=examples
@@ -669,6 +670,11 @@ private struct AssistantHarmonyColumn:View {
     }
 }
 
+/// The language the examples start in: the one the interface is shown in ("ru-RU" or "en-US", as the switch above them).
+enum AssistantExampleLanguage {
+    static var interface:String{Locale.current.language.languageCode?.identifier=="ru" ? "ru-RU":"en-US"}
+}
+
 /// Long musical examples remain ordinary list buttons with stable hit targets.
 /// A sheet also lets VoiceOver and larger type browse the complete commands.
 private struct AssistantExamplesView:View {
@@ -689,9 +695,10 @@ private struct AssistantExamplesView:View {
         Button("Create an editable groove"){choose(language.hasPrefix("ru") ? "Создай хаус грув; 8 тактов; Вариант 42":"Create a house groove; 8 bars; Seed 42",false)}.accessibilityIdentifier("assistant.example.sketch")
         Button("Tempo 110"){choose("Tempo 110",false)}
         Button("Key D minor"){choose("Key D minor",false)}
-        Button("Chorus 8 bars: Am F C G each 2 bars"){choose("Chorus 8 bars: Am F C G each 2 bars",false)}
-        Button("Припев 8 тактов: Am F C G по два такта"){choose("Припев 8 тактов: Am F C G по два такта",false)}
-        Button("Jazz up this section"){choose("Поджазуй",false)}.accessibilityIdentifier("assistant.example.jazzify")
+        // 84: one line in the examples' language, and the jazz command in it too (it put «Поджазуй» into an English field).
+        if language.hasPrefix("ru"){Button("Припев 8 тактов: Am F C G по два такта"){choose("Припев 8 тактов: Am F C G по два такта",false)}}
+        else{Button("Chorus 8 bars: Am F C G each 2 bars"){choose("Chorus 8 bars: Am F C G each 2 bars",false)}}
+        Button("Jazz up this section"){choose(language.hasPrefix("ru") ? "Поджазуй":"Jazz it up",false)}.accessibilityIdentifier("assistant.example.jazzify")
         Button("Song: Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars"){choose("Song: Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars",false)}.accessibilityIdentifier("assistant.example.song-form")
         Button{choose(language.hasPrefix("ru") ? "Создай форму: интро 4 такта, куплет 8 тактов и припев 8 тактов. Тональность Ре минор, темп 108. Используй Dm7 Gm7 A7 Dm7.":"Create a song form: 4-bar intro, 8-bar verse and 8-bar chorus in D minor at 108 BPM, using Dm7 Gm7 A7 Dm7.",true)}label:{Label("Compose a whole song with Claude",systemImage:"sparkles")}.accessibilityIdentifier("assistant.example.ai-song")
     }.environment(\.defaultMinListRowHeight,52).navigationTitle("Examples").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}}}}

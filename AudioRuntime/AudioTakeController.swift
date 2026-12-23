@@ -392,6 +392,7 @@ private final class FixtureFeed: @unchecked Sendable {
     private var folder: URL?
     private var keep: Double?
     private var finish: ((RecordedTake) -> Void)?
+    private var dropped: (@MainActor () -> Void)?
     private var origin: AudioAssetRecord.Origin = .microphone
     private var latency = 0.0
     @ObservationIgnored private var lowLatencyHeld = false
@@ -434,8 +435,9 @@ private final class FixtureFeed: @unchecked Sendable {
 
     /// `schedule(lead)` starts the song if needed and plans the take at least `lead` seconds ahead;
     /// `channels` 2 asks for stereo; `monitor` is the kernel to hear the input through, or nil.
+    /// `dropped` (84): the take ended without a recording (stopped in its count-in, or failed).
     func start(audio: AudioController, bpm: Double, maximum: Double, channels requested: Int, monitor: KernelHandle?, latency: Double,
-               schedule: @escaping @MainActor (Double) -> TakePlan?, finished: @escaping (RecordedTake) -> Void) async {
+               schedule: @escaping @MainActor (Double) -> TakePlan?, finished: @escaping (RecordedTake) -> Void, dropped: @escaping @MainActor () -> Void = {}) async {
         guard state == .idle else { return }
         error = nil; elapsed = 0; level = 0; limitReached = false; keep = nil; plan = nil; generation += 1
         self.bpm = bpm; self.latency = latency
@@ -481,7 +483,7 @@ private final class FixtureFeed: @unchecked Sendable {
                                                 self.fail(message)
                                             })
             }
-            input = stream; sink = madeSink; finish = finished; channels = stream.channels
+            input = stream; sink = madeSink; finish = finished; self.dropped = dropped; channels = stream.channels
             limitSeconds = min(maximum, (stream as? LiveMicrophone)?.maximumSeconds ?? maximum)
             plannedDuration = stream.duration; waitingSeconds = stream.secondsUntilStart; state = .waiting
             noteCapturing()
@@ -526,11 +528,15 @@ private final class FixtureFeed: @unchecked Sendable {
         timer?.invalidate(); timer = nil
         clear(); state = .idle; finish = nil; plan = nil
         noteCapturing()
+        letGo()
     }
+
+    private func letGo() { let told = dropped; dropped = nil; told?() }
 
     private func complete() {
         guard state != .finishing, let plan else { return }
-        do { try input?.stop() } catch { fail(error.localizedDescription); return }
+        // 84: the file is closed before the output comes back. During a call iOS refuses the output, and that must not cost the take.
+        do { try input?.stop() } catch { if sink?.file == nil { fail(error.localizedDescription); return } }
         holdLowLatency(false)
         input = nil; timer?.invalidate(); timer = nil; state = .finishing
         noteCapturing()
@@ -542,7 +548,7 @@ private final class FixtureFeed: @unchecked Sendable {
                 let record = try await Task.detached(priority: .userInitiated) { try TakeStore.record(file, origin: origin, latency: latency, bpm: bpm) }.value
                 guard generation == attempt else { return }
                 let done = finish
-                state = .idle; finish = nil
+                state = .idle; finish = nil; dropped = nil
                 done?(RecordedTake(file: file, record: record, plan: plan, keep: keep))
             } catch {
                 guard generation == attempt else { return }
@@ -559,6 +565,7 @@ private final class FixtureFeed: @unchecked Sendable {
         timer?.invalidate(); timer = nil
         clear(); state = .idle; finish = nil
         noteCapturing()
+        letGo()
     }
 
     /// Removes the staging folder (after the take moved into the song, or when it was dropped).

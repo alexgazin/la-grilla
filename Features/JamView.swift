@@ -22,7 +22,8 @@ struct JamView: View {
     private var stepMode: StepEditMode { StepEditMode(rawValue: stepModeRaw) ?? .onOff }
     @State private var pressed: Set<Int> = []
     /// U37: pads that just sounded from the song (or a hit) light up for a moment.
-    @State private var flashing: Set<Int> = []
+    /// 84: in an object of its own, so the screen with its menus is not drawn anew at every hit of the song.
+    @State private var lights = PadLights()
     /// Luz: the last hit's velocity per pad scales its light.
     @State private var padVelocity: [Int: Int] = [:]
     @AppStorage("jam.haptics") private var padHaptics = false
@@ -40,13 +41,11 @@ struct JamView: View {
             .onChange(of:drumPattern?.length){_,length in stepBar=min(stepBar,max(0,(length ?? barTicks)/barTicks-1))}
             .onChange(of:scenePhase){_,phase in if phase != .active{pressed=[]}}
             .onChange(of:session.performance.replaying){_,replaying in if replaying{pressed=[]}}
-            .onDisappear{pressed=[];flashing=[]}
+            .onDisappear{pressed=[];lights.clear()}
             // U37: a pad lights while the song plays it (counts read from the kernel with the meters).
-            .onChange(of:session.audio.padHits){old,new in
+            .onEngineChange(of:{session.audio.padHits}){old,new in
                 let lit=Set(new.indices.filter{$0<old.count && new[$0] != old[$0]})
-                guard !lit.isEmpty else{return}
-                flashing.formUnion(lit)
-                DispatchQueue.main.asyncAfter(deadline:.now()+EcoMode.padGlow(lowPower:Luz.ecoMode)){flashing.subtract(lit)}
+                if !lit.isEmpty{lights.flash(lit,seconds:EcoMode.padGlow(lowPower:Luz.ecoMode))}
             }
             .onAppear{_ = session.ensureAudio()}
     }
@@ -186,8 +185,7 @@ struct JamView: View {
         GeometryReader{geo in
             let side=max(44,min((geo.size.width-24)/4,(geo.size.height-24)/4))
             LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:8),count:4),spacing:8){ForEach(0..<16,id:\.self){pad in
-                JamPadFace(pad:pad,isDown:pressed.contains(pad) || flashing.contains(pad),compact:height<280,intensity:Double(padVelocity[pad] ?? 100)/127)
-                    .equatable()
+                JamPad(pad:pad,pressed:pressed.contains(pad),compact:height<280,intensity:Double(padVelocity[pad] ?? 100)/127,lights:lights)
                     .frame(maxWidth:.infinity,alignment:.leading).frame(height:side).contentShape(Rectangle())
                     .accessibilityHidden(true)
             }}.frame(maxHeight:.infinity,alignment:.center)
@@ -344,6 +342,26 @@ extension JamView {
             DrumLessonPanel(lesson:lesson,played:drumPattern?.drums ?? [],bars:min(4,max(1,(drumPattern?.length ?? barTicks)/barTicks))){lessonID=""}
         }
     }
+}
+
+/// U37 · The pads that just sounded from the song (or a hit): they light up for a moment.
+@MainActor @Observable private final class PadLights {
+    private(set) var lit:Set<Int>=[]
+    func flash(_ pads:Set<Int>,seconds:Double){
+        lit.formUnion(pads)
+        Task{try? await Task.sleep(for:.seconds(seconds));lit.subtract(pads)}
+    }
+    func clear(){lit=[]}
+}
+
+/// One pad with its light: only the pads are drawn again when the song hits one.
+private struct JamPad:View {
+    let pad:Int
+    let pressed:Bool
+    let compact:Bool
+    let intensity:Double
+    let lights:PadLights
+    var body:some View {JamPadFace(pad:pad,isDown:pressed || lights.lit.contains(pad),compact:compact,intensity:intensity).equatable()}
 }
 
 /// Pure presentation: the shared native surface owns note onset and held contacts.

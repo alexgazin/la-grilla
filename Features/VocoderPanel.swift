@@ -120,6 +120,8 @@ enum VocoderEditing {
             guard var tracks = project.audioTracks, let index = tracks.firstIndex(where: { $0.id == track }) else { return }
             tracks[index].vocoder = settings
             project.audioTracks = tracks
+            // 84: a vocoder on a track with nothing else makes the song a newer schema; without this the edit was refused.
+            AudioTrackEditing.normalize(&project)
         }
         if gesture { session.mixerEdit(apply) } else { session.edit(apply) }
     }

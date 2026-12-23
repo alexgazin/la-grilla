@@ -36,7 +36,7 @@ struct LoopSlicerView: View {
                             .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal: false, vertical: true)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Sensitivity").font(.subheadline)
-                            Slider(value: $sensitivity, in: 0...1) { editing in if !editing { detect() } }
+                            SteadySlider(value: sensitivity, in: 0...1) { value in sensitivity = value; detect() }
                                 .accessibilityIdentifier("slicer.sensitivity")
                         }
                         Stepper(value: $minimumGap, in: 0.03...0.5, step: 0.01) {

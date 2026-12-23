@@ -279,7 +279,7 @@ struct TrackSoundPicker:View {
                             Label(LocalizedStringKey(sounding ? "Stop preview":"Hear sound"),systemImage:sounding ? "stop.fill":"speaker.wave.2.fill")
                         }.buttonStyle(StudioActionStyle(color:Color.track(track),prominent:false))
                             .disabled(!canChange || selectedVersion == nil).accessibilityIdentifier("sound.preview")
-                            .accessibilityValue(Text(verbatim:session.runtimeTraceEnabled ? session.runtimeTraceReport:""))
+                            .runtimeTraceValue(session)
                         Text("Preview follows your track and master levels.")
                             .font(.caption2).foregroundStyle(Color.muted)
                         Group {
@@ -388,6 +388,7 @@ struct TrackSoundPicker:View {
     }
 
     private func startPreview(_ held:SoundPalette?=nil){
+        if !session.harmonyPreview{previewing=false}   // 84: it ended by itself, with the song
         guard canChange,let palette=held ?? selectedVersion.flatMap(SoundPalette.init(rawValue:)) else{return}
         do{
             if !previewing{previewAlongsideTrack=session.audio.playing}

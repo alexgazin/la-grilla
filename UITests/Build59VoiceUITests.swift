@@ -27,7 +27,7 @@ final class Build59VoiceUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))

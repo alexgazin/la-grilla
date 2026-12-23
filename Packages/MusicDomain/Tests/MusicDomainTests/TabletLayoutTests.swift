@@ -73,6 +73,18 @@ struct TabletLayoutTests {
         }
     }
 
+    /// 84 · The chords, the drums and the bass are seen whole at rest: under the chips and the ruler, above the row of tools.
+    @Test func gridPhoneLanesEndAboveTheTools() {
+        let phone = GridMetrics.phone, lanes = phone.harmonyLane + phone.drumLane + phone.bassLane
+        for height in [490.0, 568, 620] {
+            let scale = phone.laneScale(viewportHeight: height)
+            #expect(abs(GridMetrics.aboveLanes + lanes * scale + GridMetrics.toolsRow - height) < 0.01, "\(height) pt")
+        }
+        // The smallest and the largest lane stay usable; a short screen scrolls.
+        #expect(phone.laneScale(viewportHeight: 400) == 0.78 && phone.laneScale(viewportHeight: 900) == 1.35)
+        #expect(GridMetrics.regular.laneScale(viewportHeight: 568) == 1 && GridMetrics.wide.laneScale(viewportHeight: 568) == 1)
+    }
+
     @Test func gridTabletMetricsFollowTheDesign() {
         let regular = GridMetrics.metrics(for: .regular), wide = GridMetrics.metrics(for: .wide)
         #expect(regular.barsAcross == 8 && regular.labelColumn == 132 && regular.labelColumnLandscape == 132)

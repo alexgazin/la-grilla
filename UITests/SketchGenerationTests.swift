@@ -455,7 +455,7 @@ final class SketchGenerationTests:XCTestCase {
     /// A swipe in the middle of the screen landed on Claude's Careful/Bold slider and stopped
     /// scrolling (Apply was never reached); `revealInList` drags in the margin instead.
     @MainActor private func reveal(_ element:XCUIElement,in app:XCUIApplication){revealInList(element,app:app)}
-    @MainActor private func wait(_ element:XCUIElement,timeout:TimeInterval=8,condition:()->Bool){let deadline=Date().addingTimeInterval(timeout);repeat{if condition(){return};RunLoop.current.run(until:Date().addingTimeInterval(0.1))}while Date()<deadline;XCTFail("Condition not reached: \(element.debugDescription)")}
+    @MainActor private func wait(_ element:XCUIElement,timeout:TimeInterval=8,condition:()->Bool){let deadline=Date().addingTimeInterval(timeout * Host.pace);repeat{if condition(){return};RunLoop.current.run(until:Date().addingTimeInterval(0.1))}while Date()<deadline;XCTFail("Condition not reached: \(element.debugDescription)")}
     @MainActor private func keepScreenshot(_ name:String){let shot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());shot.name=name;shot.lifetime = .keepAlways;add(shot)}
     private func keepReport(_ report:String,name:String){let receipt=XCTAttachment(string:report);receipt.name=name;receipt.lifetime = .keepAlways;add(receipt)}
 }

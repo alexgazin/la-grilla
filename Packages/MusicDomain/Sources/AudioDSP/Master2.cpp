@@ -283,16 +283,17 @@ struct Glide {
 
 // A single-producer single-consumer triple buffer: the control thread publishes whole settings, the render
 // thread takes the newest at block start; neither waits and nothing tears.
+struct Staged { LGMaster2 settings{}; int revision = 0; };
 struct Mailbox {
-    LGMaster2 slots[3]{};
+    Staged slots[3]{};
     std::atomic<int> middle{1};
     int write = 0, read = 2;
     static constexpr int Fresh = 4;
-    void publish(const LGMaster2 &settings) {
-        slots[write] = settings;
+    void publish(const Staged &staged) {
+        slots[write] = staged;
         write = middle.exchange(write | Fresh, std::memory_order_acq_rel) & 3;
     }
-    bool take(LGMaster2 &out) {
+    bool take(Staged &out) {
         if ((middle.load(std::memory_order_acquire) & Fresh) == 0) return false;
         read = middle.exchange(read, std::memory_order_acq_rel) & 3;
         out = slots[read];
@@ -334,7 +335,8 @@ struct Stage {
     Mailbox mailbox;
     std::atomic<int> controlEnabled{0}, bypassTarget{0}, monoTarget{0};
     std::atomic<float> matchTarget{0};
-    // Render side: what is adopted.
+    // Render side: settings whose song waits for its bar, and what is adopted.
+    Staged waiting; bool hasWaiting = false;
     bool enabled = false, running = false;
     float lowHz = 0, highHz = 0;
     int bypassSeen = 0, monoSeen = 0;
@@ -500,11 +502,11 @@ Stage *create(double sampleRate) {
 
 void destroy(Stage *stage) { delete stage; }
 
-int set(Stage *stage, const LGMaster2 *settings) {
-    if (!settings) return 0;
+int set(Stage *stage, const LGMaster2 *settings, int revision) {
+    if (!settings || revision < 0) return 0;
     if (!stage) return settings->enabled == 0 ? 1 : 0;
     if (!valid(*settings)) return 0;
-    stage->mailbox.publish(*settings);
+    stage->mailbox.publish({*settings, revision});
     stage->controlEnabled.store(settings->enabled, std::memory_order_relaxed);
     return 1;
 }
@@ -536,9 +538,9 @@ int meter(const Stage *stage, LGMaster2Meter *out) {
     return 1;
 }
 
-bool blockStart(Stage *stage) {
-    LGMaster2 next;
-    if (stage->mailbox.take(next)) stage->adopt(next);
+bool blockStart(Stage *stage, int applied) {
+    if (stage->mailbox.take(stage->waiting)) stage->hasWaiting = true;
+    if (stage->hasWaiting && (stage->waiting.revision == 0 || applied >= stage->waiting.revision)) { stage->hasWaiting = false; stage->adopt(stage->waiting.settings); }
     const int bypassed = stage->bypassTarget.load(std::memory_order_relaxed), monoOn = stage->monoTarget.load(std::memory_order_relaxed);
     const float match = stage->matchTarget.load(std::memory_order_relaxed);
     if (bypassed != stage->bypassSeen) { stage->bypassSeen = bypassed; stage->bypassWeight.to(bypassed ? 1.f : 0.f, stage->auditionFrames); }
@@ -671,7 +673,7 @@ LGMaster2Offline *lg_master2_offline_create(double sampleRate, const LGMaster2 *
     o->stage->instant = true;
     o->fader = grilla::master2::faderGain(settings->faderDB);
     grilla::master2::set(o->stage, settings);
-    grilla::master2::blockStart(o->stage);
+    grilla::master2::blockStart(o->stage, 0);
     return o;
 }
 int32_t lg_master2_offline_latency(const LGMaster2Offline *o) { return o ? o->stage->ceiling.latency : 0; }

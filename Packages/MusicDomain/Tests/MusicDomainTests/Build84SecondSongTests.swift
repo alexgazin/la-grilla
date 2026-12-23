@@ -89,6 +89,30 @@ import Testing
         #expect(second.id == first.id && second.revision == first.revision, "one edit of the open song, one Undo")
     }
 
+    /// The first launch opens on a starter, and the first request is usually typed over it: its music is the app's own.
+    @Test(arguments: SongStarter.allCases) func aSongAskedForOverAStarterIsWrittenAsOnANewProject(_ starter: SongStarter) throws {
+        var opened = try SongStarters.make(starter)
+        SoundDefaults().apply(to: &opened, genre: starter.genre)
+        SessionPlayers.turnOn(in: &opened)
+        AppMusic.record(&opened)
+        for index in opened.tracks.indices { opened.tracks[index].gain = [-6.1, 1.3, 6][index] }
+        opened.master = 0
+        opened.mastering = Mastering(target: .custom, customLUFS: AutoMaster.targetLUFS, glue: .medium, gainDB: 14)
+        opened.normalizeSchema()
+        try opened.validate()
+        #expect(!AppMusic.hasOwn(opened))
+        // A new project in the starter's tempo and key: a style plays near the tempo it finds, and its beat and kit follow that.
+        var blank = try Self.blank()
+        (blank.bpm, blank.keyRoot, blank.minor) = (opened.bpm, opened.keyRoot, opened.minor)
+        for style in ["handpan ambient", "heavy metal like Metallica"] {
+            let second = try Self.song(style, over: opened).project, alone = try Self.song(style, over: blank).project
+            #expect(Self.band(second) == Self.band(alone), "\(style)")
+            #expect(second.tracks.map(\.gain) == alone.tracks.map(\.gain) && second.master == alone.master, "\(style)")
+            #expect(second.sections.map(\.name) == alone.sections.map(\.name) && second.length == alone.length, "\(style)")
+            #expect(AutoMaster.wants(second), "it is levelled like any new song")
+        }
+    }
+
     @Test func theSecondSongHasNoMasterOfTheFirst() throws {
         var first = try Self.song("lofi hip hop", over: Self.blank()).project
         first.mastering = Mastering(target: .custom, customLUFS: AutoMaster.targetLUFS, glue: .medium, gainDB: 14)

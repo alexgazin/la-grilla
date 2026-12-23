@@ -1516,14 +1516,17 @@ struct ArtCover: View {
     let corner: CGFloat
 
     var body: some View {
-        Group {
-            if UIImage(named: asset) != nil { Image(asset).resizable().scaledToFill() }
-            else { Color.raised.overlay { Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(Color.muted) } }
-        }
-        .frame(width: width, height: height)
-        .frame(maxWidth: width == nil ? .infinity : nil)
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .accessibilityHidden(true)
+        // 84 · The plate takes the touches and the picture none: its unseen edge reached over the caption of the tile above,
+        // and a tap there opened the family below.
+        Color.raised
+            .frame(width: width, height: height)
+            .frame(maxWidth: width == nil ? .infinity : nil)
+            .overlay {
+                if UIImage(named: asset) != nil { Image(asset).resizable().scaledToFill().allowsHitTesting(false) }
+                else { Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(Color.muted) }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 

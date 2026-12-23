@@ -337,7 +337,7 @@ struct WholeSongView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            SheetCloseButton(id: "song.close") { close() }
+            SheetCloseButton(id: "song.close") { close() }.disabled(applying)
         }
         ToolbarItem(placement: .primaryAction) {
             Button { showSetup = true } label: { Image(systemName: "gearshape") }
@@ -728,8 +728,9 @@ private struct WholeSongPreviewView: View {
     @Bindable var session: Session
     @Bindable var model: WholeSongModel
     let levels: SongLevels
-    /// 84: a tap on Listen that waits for the song's levels, a few seconds.
+    /// 84: a tap on Listen that waits for the song's levels, a few seconds; «Just keep it» takes it back.
     @State private var waiting: Task<Void, Never>?
+    @Environment(\.isEnabled) private var enabled
 
     /// What the sheet plays now; a call or pulled headphones end a preview without a tap.
     private var playing: Bool { model.listening && session.harmonyPreview }
@@ -761,6 +762,7 @@ private struct WholeSongPreviewView: View {
             }
             .onAppear { session.previewPlace = 0 }
             .onDisappear { waiting?.cancel(); waiting = nil }
+            .onChange(of: enabled) { if !enabled { waiting?.cancel(); waiting = nil } }
         }
     }
 
@@ -777,7 +779,7 @@ private struct WholeSongPreviewView: View {
 
     private func listen(_ draft: WholeSongDraft) -> some View {
         Button {
-            if playing { session.stopPreview(); model.setListening(false) }
+            if playing { waiting?.cancel(); waiting = nil; session.stopPreview(); model.setListening(false) }
             else if waiting != nil { waiting?.cancel(); waiting = nil }
             else { play(draft, from: session.previewPlace) }
         } label: {
@@ -798,10 +800,11 @@ private struct WholeSongPreviewView: View {
         session.previewPlace = place
         guard levels.measuring else { hold(draft, song: levels.levelled(draft.project)); return }
         waiting = Task { @MainActor in
-            let song = await levels.ready(draft.project)
-            guard !Task.isCancelled else { return }
+            await levels.wait()
+            // An instrument or the guide changed meanwhile: the song as it is now, whose levels were waited for.
+            guard !Task.isCancelled, let now = model.run?.draft else { return }
             waiting = nil
-            hold(draft, song: song)
+            hold(now, song: levels.levelled(now.project))
         }
     }
 

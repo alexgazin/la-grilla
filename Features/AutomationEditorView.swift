@@ -123,9 +123,7 @@ struct AutomationEditorView: View {
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 // Playhead.
-                Rectangle().fill(Color.studioText.opacity(0.5)).frame(width: 1, height: height)
-                    .offset(x: x(Int(session.audio.tick) % songLength, width))
-                    .allowsHitTesting(false)
+                AutomationPlayhead(audio: session.audio, songLength: songLength, width: width, height: height)
             }
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .local) { location in add(tick: tick(location.x, width), value: value(location.y, height)) }
@@ -190,5 +188,18 @@ struct AutomationEditorView: View {
         let parameter = parameter
         write { lanes in lanes.removeAll { $0.parameter == parameter } }
         selected = nil
+    }
+}
+
+/// 84 · The line where the song plays. It reads the engine itself, so the chart, its points and the menus are not drawn anew with it.
+private struct AutomationPlayhead: View {
+    let audio: AudioController
+    let songLength: Int
+    let width: CGFloat
+    let height: CGFloat
+    var body: some View {
+        Rectangle().fill(Color.studioText.opacity(0.5)).frame(width: 1, height: height)
+            .offset(x: CGFloat(Int(audio.tick) % max(1, songLength)) / CGFloat(max(1, songLength)) * width)
+            .allowsHitTesting(false)
     }
 }

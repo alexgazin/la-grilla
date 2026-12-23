@@ -162,6 +162,16 @@ public struct GridMetrics: Equatable, Sendable {
         }
     }
 
+    /// What the iPhone's lanes leave free of the visible height: the chips and the ruler above them, and the row of tools below (84: that
+    /// row lies over the lanes and was not counted, so the bass lane's name and buttons were under it).
+    static let aboveLanes = 155.0, toolsRow = 57.0
+
+    /// The height scale of the iPhone's lanes: chords, drums and bass fill what is left. A short screen scrolls instead.
+    public func laneScale(viewportHeight: Double) -> Double {
+        guard scalesLanesWithHeight else { return 1 }
+        return min(1.35, max(0.78, (viewportHeight - Self.aboveLanes - Self.toolsRow) / (harmonyLane + drumLane + bassLane)))
+    }
+
     /// The label column for a Grid of this size.
     public func labelColumn(width: Double, height: Double) -> Double { width > height ? labelColumnLandscape : labelColumn }
 

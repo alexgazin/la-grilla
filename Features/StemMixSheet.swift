@@ -187,7 +187,7 @@ private struct StemRow: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(verbatim: track.name).font(.headline).foregroundStyle(tint)
             Text(verbatim: StemsCopy.format("%@ dB · %@", StemMixing.decibels(track.gain), StemMixing.pan(track.pan))).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
-            StemMeter(level: session.audio.audioMeter(lane), tint: tint)
+            StemMeter(audio: session.audio, lane: lane, tint: tint)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -217,8 +217,8 @@ private struct StemRow: View {
 
     private func volume(_ track: AudioTrack) -> some View {
         HStack(spacing: 10) {
-            Slider(value: Binding(get: { max(-40, min(6, track.gain)) }, set: { value in setGain(value) }), in: -40...6, step: 1,
-                   onEditingChanged: { editing in if !editing { session.mixerGesture = false } })
+            SteadySlider(value: max(-40, min(6, track.gain)), in: -40...6, moves: { value in setGain(value.rounded()) },
+                         settles: { value in setGain(value.rounded()); session.mixerGesture = false })
                 .tint(tint)
                 .accessibilityLabel(Text(verbatim: track.name))
                 .accessibilityValue(Text(verbatim: StemsCopy.format("%@ dB", StemMixing.decibels(track.gain))))
@@ -268,10 +268,13 @@ private struct StemRow: View {
 }
 
 /// A 3 pt opaque level bar (15 Hz from the kernel's snapshot, as the Grid's `LevelBar`).
+/// 84: it reads the engine itself. The row above it reads nothing that changes while the song plays, so the meter stood still.
 private struct StemMeter: View {
-    let level: Float
+    let audio: AudioController
+    let lane: Int
     let tint: Color
     var body: some View {
+        let level = EngineMeter.recording(lane).level(audio)
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.raised)

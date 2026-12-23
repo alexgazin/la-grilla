@@ -29,6 +29,8 @@ struct TabletStudioView: View {
     /// The sidebar of songs and parts, per window (restored with it).
     @SceneStorage("tablet.sidebar") private var sidebarShown = false
     @State private var compactColumn = NavigationSplitViewColumn.detail
+    /// 84 · A toast hangs under the top bar and leaves its Undo in sight, as on the iPhone.
+    @State private var topBarHeight: CGFloat = 0
 
     /// 58-LG: Jam's chrome is solid (real-time rule).
     private var solidChrome: Bool { session.tab == 1 }
@@ -60,8 +62,8 @@ struct TabletStudioView: View {
         VStack(spacing: 0) {
             TabletNotices(session: session)
             self.canvas(canvas)
+                .overlay(alignment: .top) { TabletToast(session: session, solid: solidChrome).padding(.top, topBarHeight) }
         }
-        .overlay(alignment: .top) { TabletToast(session: session, solid: solidChrome) }
         .animation(toastMotion, value: session.toast)
         .animation(reduceMotion ? nil : Luz.Motion.morph, value: session.saveError)
         .animation(reduceMotion ? nil : Luz.Motion.morph, value: session.audio.error)
@@ -73,7 +75,10 @@ struct TabletStudioView: View {
     /// The workspace between the bars; the bars are safe-area bars, so the content scrolls clear of them.
     private func canvas(_ canvas: TabletLayout) -> some View {
         TabletWorkspace(session: session)
-            .safeAreaBar(edge: .top, spacing: 0) { TabletTopBar(session: session, solid: solidChrome, sidebar: $sidebarShown) }
+            .safeAreaBar(edge: .top, spacing: 0) {
+                TabletTopBar(session: session, solid: solidChrome, sidebar: $sidebarShown)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topBarHeight = $0 }
+            }
             .safeAreaBar(edge: .bottom, spacing: 0) { bottomBar(canvas) }
     }
 
@@ -154,7 +159,7 @@ private struct TabletNotices: View {
     }
 }
 
-/// A drop of glass from the top edge; solid over Jam.
+/// A drop of glass under the top bar; solid over Jam.
 private struct TabletToast: View {
     let session: Session
     let solid: Bool

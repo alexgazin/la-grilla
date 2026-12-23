@@ -21,7 +21,7 @@ final class Build65GridUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 15, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -326,7 +326,7 @@ final class Build65SegmentsUITests: XCTestCase {
     }
 
     @MainActor private func selected(_ element: XCUIElement, _ value: Bool, timeout: TimeInterval = 5) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if element.exists, element.isSelected == value { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))

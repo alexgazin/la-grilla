@@ -136,7 +136,7 @@ final class AuthorizedMicrophoneTests: XCTestCase {
     }
 
     @MainActor private func waitForResult(_ result: XCUIElement, app: XCUIApplication, springboard: XCUIApplication, states: Set<String>, timeout: TimeInterval, handle: (XCUIElement) -> Bool) {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         while Date() < deadline {
             for alert in springboard.alerts.allElementsBoundByIndex { _ = handle(alert) }
             if result.exists && states.contains(result.label) { return }
@@ -156,7 +156,7 @@ final class AuthorizedMicrophoneTests: XCTestCase {
     }
 
     @MainActor private func wait(_ element: XCUIElement, timeout: TimeInterval, condition: () -> Bool) {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         while Date() < deadline {
             if condition() { return }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))

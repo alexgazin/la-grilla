@@ -17,7 +17,7 @@ final class InterfaceWaveUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -237,7 +237,10 @@ final class InterfaceWaveUITests: XCTestCase {
         XCTAssertTrue(quick.exists)
         // The starter template is held the same way.
         let starter = app.buttons["project.template.starter"]
-        for _ in 0..<4 where !starter.isHittable { app.swipeDown() }
+        // 84: the beat tiles are further down now, and a card scrolled under the sheet's bar still counts as hittable.
+        let bar = app.navigationBars["New project"]
+        for _ in 0..<4 where !starter.isHittable || starter.frame.minY < bar.frame.maxY + 8 { app.swipeDown(velocity: .slow) }
+        XCTAssertGreaterThan(starter.frame.minY, bar.frame.maxY, "The card is below the sheet's bar")
         starter.press(forDuration: 1.5)
         XCTAssertTrue(eventually { (starter.value as? String ?? "") == "1 previews, not playing" }, starter.value as? String ?? "")
     }

@@ -12,22 +12,19 @@ struct PreviewScrubber: View {
     var showsParts = true
     /// Starts the preview of `song`, from `session.previewPlace`, when it is not playing.
     let start: () -> Void
-    @State private var dragging = false
-    @State private var dragTick = 0.0
+    @State private var hold = SliderHold()
 
     var body: some View {
         let total = Double(max(1, song.length))
         let playing = session.harmonyPreview
         // 84: stopped, the slider stays where the listening ended, and «Listen» goes on from there.
         let live = playing && session.audio.tick.isFinite ? session.audio.tick : Double(session.previewPlace)
-        let current = min(total, max(0, dragging ? dragTick : live))
+        let current = min(total, max(0, hold.value ?? live))
         VStack(spacing: StudioMetrics.tight) {
             HStack(spacing: StudioMetrics.tight) {
                 Text(verbatim: TransportScrubber.clock(current, bpm: song.bpm)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
                     .frame(minWidth: 38, alignment: .trailing)
-                Slider(value: Binding(get: { current }, set: { dragTick = $0 }), in: 0...total) { editing in
-                    if editing { dragTick = live; dragging = true } else { jump(to: Int(dragTick)); dragging = false }
-                }
+                SteadySlider(value: current, in: 0...total, hold: $hold) { place in jump(to: Int(place)) }
                 .tint(Color.mint)
                 .accessibilityLabel(Text("Song position"))
                 .accessibilityValue(Text(verbatim: TransportScrubber.clock(current, bpm: song.bpm) + " / " + TransportScrubber.clock(total, bpm: song.bpm)))

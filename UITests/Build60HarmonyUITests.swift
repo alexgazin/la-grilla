@@ -25,7 +25,7 @@ final class Build60HarmonyUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -61,7 +61,8 @@ final class Build60HarmonyUITests: XCTestCase {
         let first = any(app, "harmony.notes.row.0")
         XCTAssertTrue(first.waitForExistence(timeout: 10), "Notes › lists the voice's notes")
         XCTAssertTrue(app.staticTexts["Plays in your voice"].exists)
-        first.buttons["Increment"].firstMatch.tap()
+        // iOS 26 puts the stepper's own identifier in front of its buttons' names.
+        first.buttons["harmony.notes.row.0-Increment"].firstMatch.tap()
         XCTAssertTrue(eventually { first.label.contains("edited") || first.staticTexts.containing(NSPredicate(format: "label CONTAINS 'edited'")).count > 0 })
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let undo = any(app, "vocal.undo")
@@ -91,7 +92,8 @@ final class Build60HarmonyUITests: XCTestCase {
         reveal(amount, in: app)
         XCTAssertTrue(amount.waitForExistence(timeout: 20))
         amount.adjust(toNormalizedSliderPosition: 0.5)
-        XCTAssertTrue(eventually { (amount.value as? String)?.contains("5") == true }, "The amount shows: \(amount.value ?? "")")
+        // XCTest's adjustment is a best effort (26% and 50% were both seen): some way up, and the value says so.
+        XCTAssertTrue(eventually { (10...90).contains(Int((amount.value as? String ?? "").filter(\.isNumber)) ?? 0) }, "The amount shows: \(amount.value ?? "")")
         let second = any(app, "vocal.double.kind.1")
         reveal(second, in: app)
         XCTAssertFalse(second.isEnabled, "One take: no second take to double with")

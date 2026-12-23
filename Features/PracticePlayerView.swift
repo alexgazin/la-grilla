@@ -455,7 +455,8 @@ struct PracticePlayerView: View {
 
     private func togglePlay() {
         if fileMode {
-            if player.playing { player.stop() } else { session.audio.stop(); player.play() }
+            // 84: the file has its own player; another app's music stops for it as it does for the song.
+            if player.playing { player.stop() } else { session.audio.stop(); session.audio.takeOutput(); player.play() }
             return
         }
         transport?.togglePlay()

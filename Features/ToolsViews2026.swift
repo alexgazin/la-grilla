@@ -235,7 +235,9 @@ struct MarkersView: View {
                             .accessibilityIdentifier("markers.add")
                     }
                 } footer: {
-                    Text(String(format: NSLocalizedString("The marker goes at the playhead, bar %@.", comment: "Markers"), MarkerEditing.position(Int(session.audio.tick))))
+                    LiveReading({ MarkerEditing.position(Int(session.audio.tick)) }) { place in
+                        Text(String(format: NSLocalizedString("The marker goes at the playhead, bar %@.", comment: "Markers"), place))
+                    }
                 }
                 Section {
                     if markers.isEmpty {

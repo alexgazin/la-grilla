@@ -23,24 +23,30 @@ enum TransportPreferences {
 /// 66 · The loop switch (Logic's cycle button). A tap turns the loop on or off: off keeps its bars, so on brings
 /// them back (a loop drawn on the ruler comes back where it was drawn). Touch and hold: loop this part, skip the
 /// loop, play on, remove the loop. VoiceOver has the same as actions.
+///
+/// 84: a button with a context menu, like Export in the header. It was a `Menu` with a `primaryAction`, and iOS 26 does
+/// not run a menu's primary action on a tap (Apple's forum, thread 798853; touch and hold did open the menu), so this
+/// switch and the transport's Undo did not answer a tap.
 struct TransportLoopButton: View {
     @Bindable var session: Session
 
+    @ViewBuilder private var menu: some View {
+        Button(TransportText.string("Loop this part"), systemImage: "repeat") { session.loopSelectedPart() }
+            .accessibilityIdentifier("transport.loop.part")
+        if session.loop {
+            Button(TransportText.string("Skip loop"), systemImage: "forward.end") { session.skipLoop() }
+                .accessibilityIdentifier("transport.loop.skip")
+            Button(TransportText.string("Play on"), systemImage: "arrow.right") { session.releaseLoop() }
+                .accessibilityIdentifier("transport.loop.release")
+        }
+        if session.loop || session.keepsLoopRegion {
+            Button(TransportText.string("Remove loop"), systemImage: "xmark", role: .destructive) { session.removeLoop() }
+                .accessibilityIdentifier("transport.loop.remove")
+        }
+    }
+
     var body: some View {
-        Menu {
-            Button(TransportText.string("Loop this part"), systemImage: "repeat") { session.loopSelectedPart() }
-                .accessibilityIdentifier("transport.loop.part")
-            if session.loop {
-                Button(TransportText.string("Skip loop"), systemImage: "forward.end") { session.skipLoop() }
-                    .accessibilityIdentifier("transport.loop.skip")
-                Button(TransportText.string("Play on"), systemImage: "arrow.right") { session.releaseLoop() }
-                    .accessibilityIdentifier("transport.loop.release")
-            }
-            if session.loop || session.keepsLoopRegion {
-                Button(TransportText.string("Remove loop"), systemImage: "xmark", role: .destructive) { session.removeLoop() }
-                    .accessibilityIdentifier("transport.loop.remove")
-            }
-        } label: {
+        Button { session.toggleLoop() } label: {
             Image(systemName: "repeat")
                 .font(StudioTypography.icon)
                 .symbolRenderingMode(.hierarchical)
@@ -48,11 +54,10 @@ struct TransportLoopButton: View {
                 .frame(minWidth: StudioMetrics.hitTarget, minHeight: StudioMetrics.hitTarget)
                 .background { if session.loop { Circle().fill(Color.loop.opacity(0.12)) } }
                 .contentShape(Rectangle())
-        } primaryAction: {
-            session.toggleLoop()
         }
-        .menuStyle(.button)
         .buttonStyle(StudioQuietButtonStyle(radius: StudioMetrics.hitTarget / 2, plate: false))
+        .contentShape(.contextMenuPreview, Circle())
+        .contextMenu { menu }
         .accessibilityLabel(Text("Toggle loop"))
         .accessibilityValue(Text(LocalizedStringKey(session.loop ? "On" : "Off")))
         .accessibilityHint(Text(TransportText.string("Touch and hold for Skip loop, Play on and Remove loop.")))
@@ -77,14 +82,16 @@ struct TransportUndoButton: View {
 
     private var locked: Bool { session.recording || session.armed }
 
+    @ViewBuilder private var menu: some View {
+        Button(TransportText.string("Redo"), systemImage: "arrow.uturn.forward") { session.redo() }
+            .disabled(!session.history.canRedo || locked)
+            .accessibilityIdentifier("transport.redo")
+        Button(TransportText.string("Edit history"), systemImage: "clock.arrow.circlepath") { session.sheet = .history }
+            .accessibilityIdentifier("transport.history")
+    }
+
     var body: some View {
-        Menu {
-            Button(TransportText.string("Redo"), systemImage: "arrow.uturn.forward") { session.redo() }
-                .disabled(!session.history.canRedo || locked)
-                .accessibilityIdentifier("transport.redo")
-            Button(TransportText.string("Edit history"), systemImage: "clock.arrow.circlepath") { session.sheet = .history }
-                .accessibilityIdentifier("transport.history")
-        } label: {
+        Button { session.undo() } label: {
             Image(systemName: "arrow.uturn.backward")
                 .font(StudioTypography.icon)
                 .symbolRenderingMode(.hierarchical)
@@ -92,11 +99,10 @@ struct TransportUndoButton: View {
                 .opacity(session.history.canUndo ? 1 : 0.3)
                 .frame(minWidth: StudioMetrics.hitTarget, minHeight: StudioMetrics.hitTarget)
                 .contentShape(Rectangle())
-        } primaryAction: {
-            session.undo()
         }
-        .menuStyle(.button)
         .buttonStyle(StudioQuietButtonStyle(radius: StudioMetrics.hitTarget / 2, plate: false))
+        .contentShape(.contextMenuPreview, Circle())
+        .contextMenu { menu }
         .accessibilityLabel(Text(TransportText.string("Undo last edit")))
         .accessibilityHint(Text(TransportText.string("Touch and hold for Redo and the edit history.")))
         .accessibilityActions {

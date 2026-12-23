@@ -328,6 +328,8 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             for symbol in symbols where (try? Chord.parse(symbol)) == nil { throw TrackBriefError.invalidChord(symbol) }
             guard symbols.count<=result.bars else { throw TrackBriefError.tooManyChords }
             result.chordText=progression;matched=true
+            // 84: chords without a key are in the key they spell, not in the style's own.
+            if !keyed, let key = ChordKeyFinder.key(ofSymbols: symbols) { result.root = key.root; result.minor = key.minor }
         }
         if result.readInstruments(prompt, styled: styled) { matched = true }
         if result.introBars >= result.bars { result.introBars = 0 }

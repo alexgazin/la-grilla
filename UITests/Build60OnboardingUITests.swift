@@ -52,7 +52,11 @@ final class Build60OnboardingUITests: XCTestCase {
     @MainActor func testComposePath() {
         let app = launch()
         app.buttons["welcome.path.compose"].tap()
-        XCTAssertTrue(any(app, "backing.progressions").waitForExistence(timeout: 20), "Backing opens on its Chords page with progressions to hold")
+        // 84: the sheet opens at half height and the progressions are further down its Chords page.
+        XCTAssertTrue(any(app, "backing.cursor").waitForExistence(timeout: 20) || app.navigationBars.firstMatch.exists, "Backing opens")
+        let progressions = any(app, "backing.progressions")
+        if !progressions.waitForExistence(timeout: 5) { app.reach(progressions, in: app.sheetBand()) }
+        XCTAssertTrue(progressions.waitForExistence(timeout: 5), "Backing opens on its Chords page with progressions to hold")
     }
 
     @MainActor func testBeatPath() {

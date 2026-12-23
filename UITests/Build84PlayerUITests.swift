@@ -17,7 +17,7 @@ final class Build84PlayerUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 15, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -53,6 +53,34 @@ final class Build84PlayerUITests: XCTestCase {
         }
     }
 
+    // MARK: The first sound
+
+    /// The loop of the first launch, and a track made in a minute, are as loud as a song of the assistant's: they come with their levels.
+    @MainActor func testTheFirstLoopAndATrackInAMinuteComeWithTheirLevels() {
+        let app = launch("grid", ["--first-run", "--levels", "--sound-defaults=59"])
+        XCTAssertTrue(app.descendants(matching: .any)["firstrun.card"].firstMatch.waitForExistence(timeout: 30), "The first run's card")
+        XCTAssertTrue(eventually(30) { ![nil, "none"].contains(self.field("masterLift", app)) }, "The first loop is levelled: \(field("masterLift", app) ?? "no trace")")
+        XCTAssertTrue(eventually(15) { self.field("actualPlaying", app) == "1" }, "And it plays")
+        app.buttons["commands.open"].tap()
+        let command = app.textFields["commands.field"]
+        XCTAssertTrue(command.waitForExistence(timeout: 5))
+        command.typeText("new project\n")
+        let genre = app.buttons["project.track.trap"]
+        XCTAssertTrue(genre.waitForExistence(timeout: 10))
+        genre.tap()
+        let another = app.buttons["quick.another"]
+        XCTAssertTrue(another.waitForExistence(timeout: 60), "The new track is on the grid")
+        XCTAssertTrue(eventually { ![nil, "none"].contains(self.field("masterLift", app)) }, "The track is levelled: \(field("masterLift", app) ?? "no trace")")
+        let first = Int(field("revision", app) ?? "") ?? .max
+        another.tap()
+        // The last track is undone and the next one applied: two revisions.
+        XCTAssertTrue(eventually(60) { (Int(self.field("revision", app) ?? "") ?? 0) >= first + 2 && another.exists && another.isEnabled }, "Another one finishes")
+        XCTAssertTrue(eventually { ![nil, "none"].contains(self.field("masterLift", app)) }, "So is the next one: \(field("masterLift", app) ?? "no trace")")
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled)
+        app.buttons["Undo"].firstMatch.tap()
+        XCTAssertTrue(eventually { self.field("masterLift", app) == "none" }, "One Undo takes the track and its levels off the new song")
+    }
+
     // MARK: The transport
 
     @MainActor func testTheSongHasASliderAndAVolumeUprightAndOnItsSide() throws {
@@ -71,8 +99,9 @@ final class Build84PlayerUITests: XCTestCase {
         volume.tap()
         let level = app.sliders["transport.volume.slider"]
         XCTAssertTrue(level.waitForExistence(timeout: 5), "The volume opens next to the slider")
+        let before = volume.value as? String
         level.adjust(toNormalizedSliderPosition: 0.3)
-        XCTAssertTrue(eventually { (volume.value as? String ?? "").hasPrefix("-") }, "\(String(describing: volume.value))")
+        XCTAssertTrue(eventually { volume.value as? String != before && (volume.value as? String ?? "").hasPrefix("-") }, "Quieter than \(before ?? "?"): \(String(describing: volume.value))")
         app.buttons["transport.volume.reset"].tap()
         XCTAssertTrue(eventually { volume.value as? String == "+0.0 dB" }, "Reset is 0 dB, as in the Mixer: \(String(describing: volume.value))")
         shoot("84-volume")
@@ -83,6 +112,41 @@ final class Build84PlayerUITests: XCTestCase {
         XCTAssertTrue(eventually { app.windows.firstMatch.frame.width > app.windows.firstMatch.frame.height && slider.exists && slider.isHittable && volume.isHittable },
                       "On its side the phone has them too")
         shoot("84-slider-landscape")
+    }
+
+    // MARK: Menus while the song plays
+
+    /// The tools' menu and a channel's menu open and close again and again while the song plays. The Grid and the Mixer used to be drawn
+    /// anew with every read of the engine, thirty times a second, with the open menu in them, and the app stopped answering.
+    @MainActor func testMenusOpenAndCloseWhileTheSongPlays() {
+        let app = launch()
+        let transport = app.buttons["perform.transport"]
+        XCTAssertTrue(transport.waitForExistence(timeout: 30))
+        let more = app.buttons["tools.more"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10))
+        app.buttons["Play"].firstMatch.tap()
+        XCTAssertTrue(eventually { self.field("actualPlaying", app) == "1" }, "The song plays")
+        for round in 1...5 {
+            let start = Date()
+            more.tap()
+            let settings = app.buttons["settings.open"]
+            XCTAssertTrue(settings.waitForExistence(timeout: 10 * Host.pace), "Round \(round): the menu is there")
+            XCTAssertLessThan(Date().timeIntervalSince(start), 20 * Host.pace, "Round \(round): the app answers")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+            XCTAssertTrue(eventually(10) { !settings.exists }, "Round \(round): a tap beside the menu closes it")
+        }
+        XCTAssertEqual(field("actualPlaying", app), "1", "The song still plays")
+        app.buttons["Mixer"].firstMatch.tap()
+        let channel = app.buttons["mixer.track-menu.drums"]
+        XCTAssertTrue(channel.waitForExistence(timeout: 10))
+        for round in 1...3 {
+            channel.tap()
+            let rename = app.buttons["mixer.track.rename"]
+            XCTAssertTrue(rename.waitForExistence(timeout: 10 * Host.pace), "Round \(round): the channel's menu is there")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+            XCTAssertTrue(eventually(10) { !rename.exists }, "Round \(round): a tap beside it closes it")
+        }
+        XCTAssertEqual(field("actualPlaying", app), "1")
     }
 
     // MARK: Claude's draft
@@ -123,7 +187,7 @@ final class Build84PlayerUITests: XCTestCase {
         let place = try XCTUnwrap(seconds(slider)).now
         XCTAssertGreaterThanOrEqual(place, total * 2 / 5, "Stopped, the slider stays")
         listen.tap()
-        XCTAssertTrue(eventually { listen.label.contains("Stop") && (self.seconds(slider)?.now ?? 0) >= place }, "Listen goes on from there: \(String(describing: slider.value))")
+        XCTAssertTrue(eventually(60) { listen.label.contains("Stop") && (self.seconds(slider)?.now ?? 0) >= place }, "Listen goes on from there: \(String(describing: slider.value))")
         let first = app.buttons["ai.jump.0"]
         XCTAssertTrue(first.exists && app.buttons["ai.jump.1"].exists, "Every part has its chip")
         first.tap()
@@ -134,7 +198,7 @@ final class Build84PlayerUITests: XCTestCase {
         apply.tap()
         XCTAssertTrue(eventually(60) { !app.navigationBars["Compose with Claude"].exists }, "Apply closes the composer")
         // Its levels came with it, in the same step: one Undo is enough.
-        XCTAssertTrue(eventually { !["none", nil].contains(self.field("masterLift", app)) }, "The song is levelled when it is applied: \(field("masterLift", app) ?? "no trace")")
+        XCTAssertTrue(eventually(60) { !["none", nil].contains(self.field("masterLift", app)) }, "The song is levelled when it is applied: \(field("masterLift", app) ?? "no trace")")
         shoot("84-levelled-song")
         app.buttons["Undo"].firstMatch.tap()
         XCTAssertTrue(eventually { !app.buttons["Undo"].firstMatch.isEnabled }, "One Undo takes the song and its levels back")

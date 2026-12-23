@@ -175,7 +175,8 @@ int lg_preset_version(LGKernel *k,int track,int version);
 void lg_master(LGKernel *k, float db);
 void lg_effects(LGKernel *k, float filter, float delayWet);
 void lg_panic(LGKernel *k);
-void lg_perform_begin(LGKernel *k, int token, int epoch, int recording, uint64_t limitFrames);
+/// 0 = refused (no such part, or a limit over the longest song at the slowest tempo); nothing starts then.
+int lg_perform_begin(LGKernel *k, int token, int epoch, int recording, uint64_t limitFrames);
 int lg_perform_replay_submit(LGKernel *k, const LGPerformanceEvent *events, int count, uint64_t durationFrames, int epoch);
 uint64_t lg_perform_queue(LGKernel *k, int kind, float value, int start, int end, int token);
 uint64_t lg_perform_ack(LGKernel *k);

@@ -26,7 +26,7 @@ final class Build61RoomUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -44,7 +44,7 @@ final class Build61RoomUITests: XCTestCase {
         let name = app.alerts.firstMatch
         if name.waitForExistence(timeout: 5) {
             name.textFields.firstMatch.typeText("Tester")
-            name.buttons["Continue"].tap()
+            name.buttons["Continue"].firstMatch.tap()
         }
     }
 
@@ -74,7 +74,7 @@ final class Build61RoomUITests: XCTestCase {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "Bot wants to join · code")
         XCTAssertTrue(alert.label.contains("Bot wants to join · code"))
-        alert.buttons["Let in"].tap()
+        alert.buttons["Let in"].firstMatch.tap()
         XCTAssertTrue(any(app, "room.participant.1").waitForExistence(timeout: 10))
         tap("room-panel.close", in: app)
         let strip = any(app, "room.strip")
@@ -100,7 +100,7 @@ final class Build61RoomUITests: XCTestCase {
         tap("room.host", in: app)
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        alert.buttons["Let in"].tap()
+        alert.buttons["Let in"].firstMatch.tap()
         tap("room-panel.close", in: app)
         XCTAssertTrue(any(app, "room.tempo-changed").waitForExistence(timeout: 10), "Bot: 96 BPM")
         XCTAssertTrue(eventually { app.staticTexts["studio.tempo"].label == "96 BPM" })
@@ -172,7 +172,7 @@ final class Build61RoomUITests: XCTestCase {
         tap("room.host", in: app)
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        alert.buttons["Let in"].tap()
+        alert.buttons["Let in"].firstMatch.tap()
         // With stems in the song the host sees the offer; until then the guest's stem tracks are silent.
         if any(app, "room.stems-offer").waitForExistence(timeout: 5) {
             XCTAssertTrue(any(app, "room.stems-offer").label.contains("Share only if you have the rights"))
@@ -186,7 +186,7 @@ final class Build61RoomUITests: XCTestCase {
         tap("room.host", in: app)
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        alert.buttons["Let in"].tap()
+        alert.buttons["Let in"].firstMatch.tap()
         tap("room.transport-host-only", in: app)
         let diagnostics = any(app, "room.bot-diagnostics")
         XCTAssertTrue(eventually { diagnostics.label == "bot-transport-disabled" }, "the bot's Play is inactive")

@@ -128,7 +128,8 @@ final class StudioTests: XCTestCase {
         app.buttons["Отмена"].tap();app.buttons["Джем"].tap()
         for title in ["Пэды","Шаги"]{assertMinimumTouchDimension(app.buttons[title].frame.height)}
         let guide=app.buttons["jam.recording-guide"]
-        for _ in 0..<5 {if guide.isHittable{break};app.scrollViews.firstMatch.swipeUp()}
+        // 84: clear of the floating transport. The row was "hittable" under its glass, and the tap went to the glass.
+        app.reach(guide,in:app.studioBand())
         XCTAssertTrue(guide.exists);assertMinimumTouchDimension(guide.frame.height);XCTAssertEqual(guide.value as? String,"Свёрнуто")
         // Tap the row's center, including its empty spacer, as a finger would.
         guide.tap();XCTAssertEqual(guide.value as? String,"Развёрнуто")
@@ -206,7 +207,8 @@ final class StudioTests: XCTestCase {
         // Form rows are virtualized. Scroll only the form and stop when the
         // target is reachable; an application-wide downward swipe can dismiss
         // the sheet before a row has been measured.
-        for _ in 0..<8{
+        // 84: Settings has grown to more than eight screens; "Getting started" is in its last section.
+        for _ in 0..<16{
             if element.exists && element.isHittable{return}
             if up{scroll.swipeUp()}else{scroll.swipeDown()}
         }

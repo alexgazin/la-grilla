@@ -164,7 +164,9 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Offline recovery"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["project.create-error"].exists)
         let chord = firstChord(in: app)
-        wait(chord) { chord.exists && chord.isHittable }
+        XCTAssertTrue(chord.waitForExistence(timeout: 5))
+        // 84: with the audio error on top, the first bar of an empty song starts under the "No notes yet" card and the tools.
+        app.reach(chord, in: app.studioBand())
         chord.tap()
         // 57: an empty bar opens quick chord entry on the Grid; its "More chords" opens the full editor.
         let more = app.buttons["grid.quick.more"]
@@ -187,7 +189,8 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Offline recovery"].exists)
         XCTAssertTrue(currentTrace(transport).contains("qaAudioUnavailable=true"))
-        wait(chord) { chord.exists && chord.isHittable }
+        XCTAssertTrue(chord.waitForExistence(timeout: 5))
+        app.reach(chord, in: app.studioBand())
         chord.tap()
         XCTAssertTrue(symbol.waitForExistence(timeout: 5))
         XCTAssertEqual(symbol.value as? String, "Cmaj7", "A fresh Session must load the actual saved project and chord")
@@ -278,7 +281,11 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Build a track"].waitForExistence(timeout: 8))
         let chords = app.textFields["builder.chords"]
         for _ in 0..<6 where !chords.isHittable { app.swipeUp() }
-        XCTAssertEqual(chords.value as? String, "Em7b5 A7 Dm7 Dm7")
+        // 84: the builder writes its own changes every time (a new seed), so they are read, not compared with one line:
+        // four chords, a bar each, and jazz ones, none a plain triad.
+        let symbols = (chords.value as? String ?? "").split(separator: " ").map(String.init)
+        XCTAssertEqual(symbols.count, 4, "Four chords: \(symbols)")
+        XCTAssertTrue(symbols.allSatisfy { $0.contains { "679".contains($0) } }, "Jazz chords: \(symbols)")
     }
 
     /// 59 · A request only Claude can do, without Claude: the card, nothing applied; Commands keep the words.
@@ -365,7 +372,7 @@ final class DeviceRecoveryTests: XCTestCase {
     @MainActor private func wait(_ element: XCUIElement, timeout: TimeInterval = 5, condition: () -> Bool) {
         // Evaluate UI state on this actor; do not pass its closure through an
         // Objective-C predicate callback with an unspecified executor contract.
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         while Date() < deadline {
             if condition() { return }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))

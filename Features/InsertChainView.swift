@@ -285,7 +285,7 @@ struct InsertChainView: View {
     private func sendSlider(_ title: String, value: Double, id: String, set: @escaping (Double) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack { Text(verbatim: title); Spacer(); Text(verbatim: VocalCopy.percent(value)).font(.body.monospacedDigit()).foregroundStyle(Color.muted) }
-            Slider(value: Binding(get: { value }, set: { newValue in set(newValue) }), in: 0...1, onEditingChanged: { editing in if !editing { session.mixerGesture = false } })
+            SteadySlider(value: value, in: 0...1, moves: set, settles: { last in set(last); session.mixerGesture = false })
                 .accessibilityLabel(Text(verbatim: title)).accessibilityValue(Text(verbatim: VocalCopy.percent(value))).accessibilityIdentifier(id)
         }
     }

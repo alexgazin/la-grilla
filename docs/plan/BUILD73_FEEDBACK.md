@@ -256,8 +256,23 @@ The system log inside the iPad results shows where each of the 15 ⌘ keys of bu
 - **Bass and heavy guitars were under their place** (some 10 dB and 3 to 8 dB): the balance could move a part by 12 dB at most. It is 15 dB now, the
   drums make room when a part still does not reach its place, and the two tracks of a heavy guitar (open and palm-muted) share one fader.
   Measured on whole renders: rock −13.6 LUFS, metal −12.6, lo-fi −13.2, true peak −1.4 dB; bass 4 dB under the drums, open power chords 1 dB.
-- Faders and a master somebody set are not touched; a backing around them is levelled to them.
-- Not levelled yet: the demo song, the starters and quick tracks.
+- Faders and a master somebody set are not touched; a backing around them is levelled to them. An instrument that arrives from its pack later
+  is measured again only while the mix is still the one that was applied: not after a fader moved, a part was muted or locked, or while one
+  is soloed.
+- An Apply that still waits for the levels cannot be lost by closing the composer or by «A · Before».
+
+## 84 · The songs the app begins with
+
+- The example of a first launch, the starters («The first loop») and a track in a minute played synthesized instruments and were some 18 dB
+  quieter than a song of the assistant's. They now play recordings that are inside the app and come with their levels: −14.7 to −17.2 LUFS
+  instead of −31 to −40 (`KnownLevels`, measured with the real banks; a track in a minute is measured while the sheet shows its progress).
+- «Another one» writes the next track first and takes the last one away when it is ready.
+
+## 84 · Small repairs in the interface
+
+- On an iPhone the row of tools lay over the bass lane: its name, M and S could not be reached without scrolling. The lanes now end above it
+  (`GridMetrics.laneScale`).
+- VoiceOver read the seal beside «Claude connected» as "Verified" before the text; it is silent now.
 
 ## 84 · A second song in the same project
 
@@ -270,10 +285,18 @@ the musician's and stay. Checked in ten styles: the second song equals the same 
 
 - The screen no longer locks by itself while a draft plays, a take records or the microphone is on.
 - A long «Listen» (eight bars or more), a recording over the song and a sounding Tape go on behind another app or a locked screen; the lock
-  screen names what plays and stops it, moves by parts and has a slider. With nobody at the screen a looping draft plays to its end once.
+  screen names what plays and stops it, moves by parts and has a slider. With nobody at the screen a looping draft plays to its end once, and
+  its last sound rings out.
+- **A call during a take no longer deletes it.** The recording was closed and then thrown away, because iOS refuses the sound output during a
+  call and that counted as a failed take. Pause on the lock screen ends a take, keeps it and stops the song; the slider and the next part do
+  not move the song under it. A take stopped in its count-in gives the microphone and the song's bars back at once.
+- A jump (a slider, a part, the lock screen) counts from the moment it is asked for. The sound engine takes it a few milliseconds later, and
+  a look at the clock in between read the old place: about one jump in twelve ended the draft instead of moving it.
+- The Tape has its own card on the lock screen, with Play and Stop for every tape; the song's card used to start the song over it. A silent
+  tape rests, also with the microphone allowed.
 - Claude's answer gets the background time iOS allows, and a request that was cut off is asked again when the app is back.
 - Another app's music (a reference to compare with) goes on when La Grilla is opened, until something of ours plays. Control Center no longer
-  ends a sound's preview.
+  ends a sound's preview. A song started by a shared room takes the output like Play does.
 - None of this can be tested in the simulator beyond "it starts and stops": it needs a phone.
 
 ## 84 · The player and long descriptions
@@ -286,3 +309,41 @@ the musician's and stay. Checked in ten styles: the second song equals the same 
   not fit instead of losing it silently.
 - An export names an instrument whose recording did not open: the file holds a simple sound in its place.
 - Interface tests: `Build84PlayerUITests` (slider, volume, both ways up; a draft's slider, parts, Stop, and Apply with its levels in one step).
+
+## 84 · The controls that did not answer
+
+Most of these came out when parts of the interface suite ran for the first time (it had been cut off by its time limit in every earlier build).
+
+- **Loop and Undo in the transport did nothing on a tap** (only touch and hold worked). They were menus with a primary action, and iOS 26 does
+  not run that action on a tap. They are buttons with a context menu now (`TransportControls.swift`, the folders of the loop browser too).
+- **Sliders lost the place the finger chose** after a quick drag, or stopped following the song. iOS 26 reports the end of a touch out of
+  order, so the slider's own "editing changed" cannot be trusted. `SliderHold` (domain, with tests) keeps the value of the finger until the
+  thing it moves has taken it; `SteadySlider` is the slider built on it. An audit rule refuses new `onEditingChanged` code.
+- **Record in Perform never started in a song under 160 BPM**, and no performance started from the ninth part on. The app asks for room for
+  256 bars at the song's tempo; the engine still refused everything over 384 seconds (64 bars at 40 BPM) and every part after the eighth, and
+  said nothing. Its ceiling is the longest song the app allows now (256 bars at 40 BPM, 16 parts), and a refusal shows on the screen.
+- **Mix controls of recorded tracks and stems were refused as "invalid musical data"**: volume, pan, mute, solo, sends, effects, the vocoder,
+  a synth knob learned from MIDI, the assistant's mastering words. The quick check of a mix edit compared whole tracks and did not know those
+  fields. It checks each of them now, and a change of the document's version leads to one full validation.
+- **Pictures reached further than they showed.** A picture that fills its card is larger than the card; clipping hides the rest from the eye,
+  not from the finger, so controls beside it did not answer. Pictures no longer take touches (`ArtPlate.picture`, audit rule).
+- **In the vocal studio a tap did not choose a sung note** (the drag that starts at once swallowed it).
+- **A screen with an open menu was drawn anew thirty times a second** while the engine ran, menu included; opening «…» of the Grid hung the app
+  twice in the simulator. The playhead, the meters and the count now live in small views of their own (`LiveReadings.swift`), and an audit rule
+  keeps them out of every view that holds a menu, a picker or a text field.
+- The level meters of the stem mix stood still while the song played.
+- Messages at the foot of the screen («Undo» beside them) stay as long as their text needs, are read aloud, and no longer cover the button.
+- VoiceOver reads the pan of a mixer row as "left 30", not as "C". The piano roll of a song without a melody fills its sheet.
+
+## 84 · What plays, and how loud, at the moment of a change
+
+- A new master came at once and the new notes at the next bar: up to a bar of the old song in the new song's loudness (up to 18 dB) at
+  «Before/After», Undo and Redo. The engine now takes the master together with the song it belongs to (`lg_master2_at`, tests compare the output
+  sample by sample).
+- A «Listen» no longer ends because an instrument of the open song has finished loading.
+
+## 84 · The key of written chords
+
+A request that wrote its chords and named no key ("chords C, Bb, G, Ab") got a key picked by its letters: G major in English, E flat in Russian.
+The header showed it, a flute intro played in it and every later line was written in it. The chords decide now (`ChordKeyFinder`): which key holds
+their notes, where the progression begins, which chord leads home.

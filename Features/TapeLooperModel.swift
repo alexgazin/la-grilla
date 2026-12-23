@@ -177,12 +177,22 @@ struct TapePerformance: Sendable {
         var allowed = false
         if !demo { allowed = await MicrophoneAccess.request() }
         do { try engine.start(microphone: allowed) } catch { self.error = error.localizedDescription }
-        // 84: a loop, the open input or a running recording goes on when the app is left, like a song; a silent tape rests until it is back.
+        // 84: what sounds or is recorded goes on when the app is left, like a song; a silent tape rests until it is back.
         session.tapeAway = { [weak self] away in
             guard let self else { return }
-            if !away { engine.wake() } else if !anyLoop, !microphone, !recording, !engine.backingPlaying { engine.rest() }
+            self.away = away; silentSince = nil
+            if !away { engine.wake() } else if !sounds { engine.rest() }
+        }
+        session.tapeToggle = { [weak self] in
+            guard let self else { return }
+            silentSince = nil
+            engine.wake()
+            // A tape that is still recording its first pass ends it; otherwise every tape stops or plays.
+            let first = engine.loopers.prefix(deck.tapes.count).filter { [.recording, .armed, .counting].contains($0.currentMode) }
+            if first.isEmpty { stopAll() } else { for looper in first { looper.stop() } }
         }
         microphone = engine.microphone
+        showCard()
         engine.setStereoInput(stereoInput)
         applyLatency()
         applyClick()
@@ -205,7 +215,7 @@ struct TapePerformance: Sendable {
     func end() {
         timer?.cancel(); timer = nil
         session.midi.onPedal = nil
-        session.tapeAway = nil
+        session.tapeAway = nil; session.tapeToggle = nil; session.tapeCard = nil
         ScreenAwake.hold(.tape, false)
         if recording { Task { _ = await engine.stopRecording() } }
         storeTapes()
@@ -228,6 +238,24 @@ struct TapePerformance: Sendable {
 
     private func save() {
         if let data = try? JSONEncoder().encode(deck) { UserDefaults.standard.set(data, forKey: Self.deckKey) }
+    }
+
+    // MARK: 84 · Leaving the app
+
+    @ObservationIgnored private var away = false
+    @ObservationIgnored private var silentSince: Date?
+    private var turning: Bool { engine.loopers.prefix(deck.tapes.count).contains { $0.currentMode != .empty && $0.currentMode != .stopped } }
+    /// Something is heard or recorded: a tape that turns or waits to record, the song underneath, the open input played through the tape.
+    private var sounds: Bool { recording || engine.backingPlaying || turning || (microphone && settings.monitor > 0) }
+    /// The lock screen names the Tape, and its Play and Stop are those of every tape together.
+    private func showCard() {
+        session.tapeCard = Session.TapeCard(title: TapeCopy.text("Tape"), playing: turning || engine.backingPlaying)
+    }
+    /// Stopped from the lock screen, the tape rests as well, once it has been silent for a moment.
+    private func restWhenSilent() {
+        guard away, !sounds else { silentSince = nil; return }
+        guard let since = silentSince else { silentSince = Date(); return }
+        if Date().timeIntervalSince(since) > 2 { engine.rest() }
     }
 
     private func applyLatency() {
@@ -270,6 +298,8 @@ struct TapePerformance: Sendable {
         pollPedals()
         stepJourney()
         stepGenerator()
+        showCard()
+        restWhenSilent()
     }
     @ObservationIgnored private var lastPasses = 0
 

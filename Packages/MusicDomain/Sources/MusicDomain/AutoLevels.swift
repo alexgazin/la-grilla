@@ -104,10 +104,13 @@ public enum AutoLevels {
     }
 
     /// `now` as it was written, before this pass set its faders and master: for an instrument that comes later from its pack and is as
-    /// loud as it is, not as its stand-in was. Nil once somebody has moved a fader or the master.
+    /// loud as it is, not as its stand-in was. Nil once somebody has moved a fader or the master, and while a part is soloed, or muted or
+    /// locked since: that would be levelled without it, or against it.
     public static func written(_ now: Project, levelled: Project, before: Project) -> Project? {
         guard now.id == levelled.id, now.tracks.map(\.id) == levelled.tracks.map(\.id), before.tracks.count == now.tracks.count,
-              now.tracks.map(\.gain) == levelled.tracks.map(\.gain), now.master == levelled.master,
+              now.tracks.map(\.gain) == levelled.tracks.map(\.gain), now.master == levelled.master, !now.tracks.contains(where: \.solo),
+              now.tracks.map(\.mute) == levelled.tracks.map(\.mute),
+              now.tracks.map({ $0.locked == true }) == levelled.tracks.map({ $0.locked == true }),
               AutoMaster.isAutomatic(now.mastering), now.mastering?.gainDB == levelled.mastering?.gainDB else { return nil }
         var result = now
         for index in result.tracks.indices { result.tracks[index].gain = before.tracks[index].gain }
@@ -123,8 +126,9 @@ public enum AutoLevels {
     static func loudness(of song: Project, activity: Activity, samples: SampleLibrary, takes: any AudioTakeSource) async throws -> [UUID: Double] {
         let sounding = AutoMaster.sounding(song)
         let jobs = song.tracks.indices.filter { sounding.contains(song.tracks[$0].id) && activity.energy[$0].contains { $0 > 0 } }
-        // The sound the musician hears meanwhile keeps two cores.
-        let width = max(1, min(3, ProcessInfo.processInfo.activeProcessorCount - 2))
+        // The sound the musician hears meanwhile keeps two cores. Every render opens all plug-ins of the song: then one at a time.
+        let hosted = song.tracks.contains { $0.instrumentPlugin != nil }
+        let width = hosted ? 1 : max(1, min(3, ProcessInfo.processInfo.activeProcessorCount - 2))
         return try await withThrowingTaskGroup(of: (UUID, Double)?.self) { group in
             var waiting = jobs.makeIterator(), result: [UUID: Double] = [:]
             func next() {

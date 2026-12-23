@@ -607,6 +607,9 @@ struct ArtPlate: View {
         Image(asset).resizable().aspectRatio(contentMode: .fill)
             .frame(maxWidth: .infinity).frame(height: height).clipped()
             .background(Self.graphite)
+            // 84 · `clipped()` hides what a filled picture leaves outside its frame but does not stop it taking touches: the
+            // unseen edge lay over the controls above (Melody, Beatbox and Chords in Voice to MIDI did not answer a tap).
+            .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 }

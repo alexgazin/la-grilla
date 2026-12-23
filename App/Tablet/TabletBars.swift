@@ -199,7 +199,7 @@ private struct TabletTransport: View {
                     TabletReadout(session: session).padding(.leading, 18).padding(.trailing, 4)
                 }
                 .buttonStyle(StudioQuietButtonStyle(plate: false)).accessibilityIdentifier("perform.transport")
-                .accessibilityValue(Text(verbatim: session.runtimeTraceReport))
+                .runtimeTraceValue(session)
                 .overlay(alignment: .bottomTrailing) { HandsFreeIndicator(session: session).padding(.trailing, 8).padding(.bottom, 8) }
                 // 66 · Undo in the transport capsule, as on the iPhone; touch and hold for Redo and the history.
                 TransportUndoButton(session: session).padding(.trailing, 4)

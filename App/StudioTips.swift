@@ -18,13 +18,6 @@ enum StudioOnboarding {
     }
 }
 
-/// The three things the moments count. Donated by `StudioMomentDonations`.
-enum StudioTipEvents {
-    nonisolated(unsafe) static let chordChanged = Tips.Event(id: "studio.chord-changed")
-    nonisolated(unsafe) static let played = Tips.Event(id: "studio.played")
-    nonisolated(unsafe) static let edited = Tips.Event(id: "studio.edited")
-}
-
 enum StudioTips {
     /// Tips can show: always in the app, and in a UI test only with `--tipkit`.
     static var enabled: Bool {
@@ -44,12 +37,18 @@ enum StudioTips {
 
     enum Moment { case chordChanged, played, edited }
 
-    static func donate(_ moment: Moment) {
+    /// One more of a moment (`StudioMomentDonations`). The rules ask for eight at most and every new value goes to TipKit's
+    /// store, so the count stops at a hundred.
+    ///
+    /// 84: TipKit parameters instead of donated events. With rules on the number of an event's donations the first-chord
+    /// tip left and the loop tip never followed, in both tries of its test on iOS 26 (Apple's forum knows such rules that
+    /// are not looked at again when a donation comes in). A parameter's rules are, whenever its value changes.
+    @MainActor static func count(_ moment: Moment) {
         guard enabled else { return }
         switch moment {
-        case .chordChanged: Task.detached { await StudioTipEvents.chordChanged.donate() }
-        case .played: Task.detached { await StudioTipEvents.played.donate() }
-        case .edited: Task.detached { await StudioTipEvents.edited.donate() }
+        case .chordChanged: if FirstChordTip.chords < 100 { FirstChordTip.chords += 1 }
+        case .played: if ExportTip.plays < 100 { ExportTip.plays += 1 }
+        case .edited: if ClaudeTip.edits < 100 { ClaudeTip.edits += 1 }
         }
     }
 
@@ -66,12 +65,15 @@ enum StudioTips {
 
 /// The first moment: a chord changed by hand teaches the grid faster than any page.
 struct FirstChordTip: Tip {
+    /// Chords changed by hand, kept between launches.
+    @Parameter static var chords: Int = 0
+
     var id: String { "studio.first-chord" }
     var title: Text { Text(verbatim: OnboardingCopy.text("Change a chord")) }
     var message: Text? { Text(verbatim: OnboardingCopy.text("Tap a chord in the grid and pick another. The loop keeps playing, so you hear it on the next pass.")) }
     var image: Image? { Image(systemName: "hand.tap") }
     var rules: [Rule] {
-        #Rule(StudioTipEvents.chordChanged) { $0.donations.count == 0 }
+        #Rule(Self.$chords) { $0 == 0 }
     }
 }
 
@@ -82,30 +84,36 @@ struct LoopTip: Tip {
     var message: Text? { Text(verbatim: OnboardingCopy.text("Tap a part above the grid to loop it while you write. Tap the loop button to let the whole song play on.")) }
     var image: Image? { Image(systemName: "repeat") }
     var rules: [Rule] {
-        #Rule(StudioTipEvents.chordChanged) { $0.donations.count >= 1 }
+        #Rule(FirstChordTip.$chords) { $0 >= 1 }
     }
 }
 
 /// After a few edits by hand: Claude can take the next step from what is there.
 struct ClaudeTip: Tip {
+    /// Edits of any kind, kept between launches.
+    @Parameter static var edits: Int = 0
+
     var id: String { "studio.claude" }
     var title: Text { Text(verbatim: OnboardingCopy.text("Ask Claude for the next part")) }
     var message: Text? { Text(verbatim: OnboardingCopy.text("Claude can write a chorus, a bass line or a melody from what you already have. You hear it before you apply it, and one Undo takes it back. Open it with the Claude button in the tools.")) }
     var image: Image? { Image(systemName: "sparkles") }
     var rules: [Rule] {
-        #Rule(StudioTipEvents.edited) { $0.donations.count >= 3 }
+        #Rule(Self.$edits) { $0 >= 3 }
     }
 }
 
 /// Once the song has grown: everything leaves the iPhone as files you keep.
 struct ExportTip: Tip {
+    /// Times the song was started, kept between launches.
+    @Parameter static var plays: Int = 0
+
     var id: String { "studio.export" }
     var title: Text { Text(verbatim: OnboardingCopy.text("Your song, as files you keep")) }
     var message: Text? { Text(verbatim: OnboardingCopy.text("Export makes the mix, stems, MIDI, a chord chart PDF or a 9:16 video right on this iPhone, no account needed. Tap Export at the top.")) }
     var image: Image? { Image(systemName: "square.and.arrow.up") }
     var rules: [Rule] {
-        #Rule(StudioTipEvents.edited) { $0.donations.count >= 8 }
-        #Rule(StudioTipEvents.played) { $0.donations.count >= 3 }
+        #Rule(ClaudeTip.$edits) { $0 >= 8 }
+        #Rule(Self.$plays) { $0 >= 3 }
     }
 }
 
@@ -174,9 +182,10 @@ private struct StudioMomentProbe: View {
             .onAppear { remember(session.project) }
             .onChange(of: session.project.id) { _, _ in remember(session.project) }
             .onChange(of: session.project.revision) { _, _ in changed(session.project) }
-            .onChange(of: session.audio.playing) { _, playing in if playing { StudioTips.donate(.played) } }
+            .onChange(of: session.audio.playing) { _, playing in if playing { StudioTips.count(.played) } }
             .onChange(of: session.sheet) { _, sheet in StudioTips.opened(sheet) }
-            .onChange(of: session.loop) { _, _ in LoopTip().invalidate(reason: .actionPerformed) }
+            // 84: the loop switched by hand; a song that opens with the loop its parts ask for ended the tip unseen.
+            .onChange(of: session.loopTouched) { _, _ in LoopTip().invalidate(reason: .actionPerformed) }
     }
 
     private func remember(_ project: Project) {
@@ -188,13 +197,13 @@ private struct StudioMomentProbe: View {
         guard songID == project.id else { remember(project); return }
         let now = project.patterns.map(\.chords)
         if now != chords {
-            StudioTips.donate(.chordChanged)
+            StudioTips.count(.chordChanged)
             FirstChordTip().invalidate(reason: .actionPerformed)
         }
         chords = now
         if Date().timeIntervalSince(lastEdit) >= 2 {
             lastEdit = Date()
-            StudioTips.donate(.edited)
+            StudioTips.count(.edited)
         }
     }
 }

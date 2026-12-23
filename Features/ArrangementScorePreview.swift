@@ -144,7 +144,7 @@ private struct ScoreHeading: View {
     var body: some View {
         Text("Score").font(.headline).foregroundStyle(Color.studioText)
             .accessibilityAddTraits(.isHeader)
-            .accessibilityValue(Text(verbatim: session.runtimeTraceEnabled ? session.runtimeTraceReport : ""))
+            .runtimeTraceValue(session)
             .accessibilityIdentifier("builder.score.title")
     }
 }

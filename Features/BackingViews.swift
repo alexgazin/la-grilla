@@ -209,7 +209,7 @@ struct BackingSheet: View {
         session.edit { project in try BackingEditor.update([id], in: &project) { $0.feel = level == song ? nil : level } }
         guard session.project.revision != before, !session.audio.playing, !session.recording, !session.armed else { return }
         session.select(part)
-        session.setLoop(bars: max(1, part.length / barTicks), enabled: true)
+        session.setLoop(bars: max(1, part.length / barTicks), enabled: true, byHand: false)
         session.togglePlay()
     }
 
@@ -254,7 +254,7 @@ struct BackingSheet: View {
     private var listenButton: some View {
         Button {
             if session.audio.playing { session.togglePlay() }
-            else { session.select(part); session.setLoop(bars: max(1, part.length / barTicks), enabled: true); session.togglePlay() }
+            else { session.select(part); session.setLoop(bars: max(1, part.length / barTicks), enabled: true, byHand: false); session.togglePlay() }
         } label: { Image(systemName: session.audio.playing ? "stop.fill" : "play.fill") }
             .accessibilityLabel(LocalizedStringKey(session.audio.playing ? "Stop" : "Listen to this part")).accessibilityIdentifier("backing.listen")
     }

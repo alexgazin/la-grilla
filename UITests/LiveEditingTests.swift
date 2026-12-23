@@ -5,7 +5,9 @@ import XCTest
 final class LiveEditingTests:XCTestCase {
     override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=180}
 
-    @MainActor private func launchPlaying()->XCUIApplication {
+    /// `twoParts`: a second part and the loop switched on before Play. A one-part sketch that grows into a song with parts plays
+    /// through to its end and stops there (`SongLoop.afterEdit`), and the steps of the sections test take longer than its bars.
+    @MainActor private func launchPlaying(twoParts:Bool=false)->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--screen","grid","-AppleLanguages","(en)","-AppleLocale","en_US"]
@@ -13,6 +15,16 @@ final class LiveEditingTests:XCTestCase {
         if trace{app.launchArguments.append("--runtime-trace")}
         app.launch()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout:15))
+        if twoParts{
+            app.buttons["sections.open"].tap()
+            let menu=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'section.menu.'")).firstMatch
+            XCTAssertTrue(menu.waitForExistence(timeout:10));menu.tap();app.buttons["section.duplicate"].tap()
+            XCTAssertTrue(app.sheetClose("sections").waitForExistence(timeout:5));app.sheetClose("sections").tap()
+            let loop=app.buttons["transport.loop"].firstMatch
+            XCTAssertTrue(loop.waitForExistence(timeout:5))
+            if (loop.value as? String)=="Off"{loop.tap()}
+            wait(loop,NSPredicate(format:"value == 'On'"))
+        }
         let before=trace ? (app.buttons["perform.transport"].value as? String ?? "Missing transport trace value"):""
         app.buttons["Play"].tap()
         let started=app.buttons["Stop"].waitForExistence(timeout:5)
@@ -167,7 +179,7 @@ final class LiveEditingTests:XCTestCase {
     }
 
     @MainActor func testDuplicateMoveAndDeleteSectionDuringPlayback(){
-        let app=launchPlaying();app.buttons["sections.open"].tap()
+        let app=launchPlaying(twoParts:true);app.buttons["sections.open"].tap()
         XCTAssertTrue(app.navigationBars["Song sections"].waitForExistence(timeout:5))
         let menus=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'section.menu.'"))
         XCTAssertTrue(menus.firstMatch.waitForExistence(timeout:5))
@@ -192,7 +204,7 @@ final class LiveEditingTests:XCTestCase {
         let delete=app.buttons["section.delete"]
         for _ in 0..<6 where !(delete.exists && delete.isHittable){app.swipeUp(velocity:.slow)}
         delete.tap()
-        XCTAssertTrue(app.alerts["Delete section?"].waitForExistence(timeout:5));app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(app.alerts["Delete section?"].waitForExistence(timeout:5));app.alerts.buttons["Delete"].firstMatch.tap()
         wait(app.buttons[duplicate],NSPredicate(format:"exists == false"))
         XCTAssertEqual(menus.count,original.count)
         playing(app.staticTexts["section.playback-state"])

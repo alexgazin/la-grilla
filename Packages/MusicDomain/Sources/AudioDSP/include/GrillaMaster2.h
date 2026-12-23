@@ -27,6 +27,10 @@ typedef struct { float lowHz, highHz; float thresholdDB[3], ratio[3], attackMs[3
 // Control thread: adopted at the next block (parameters glide over 20 ms; engaging and letting go crossfade
 // with the classic master over 20 ms). Returns 1, or 0 when refused.
 int lg_master2(LGKernel *k, const LGMaster2 *settings);
+// 84 · The same, staged with a song: the settings are adopted together with the project of this revision (the one given to
+// lg_submit_project_eq), so a song that waits for the next bar keeps its old master until its own notes and faders play. A
+// later call replaces settings that still wait. Revision 0 = the next block, as above.
+int lg_master2_at(LGKernel *k, const LGMaster2 *settings, int32_t revision);
 // Live A/B: bypass 1 plays the classic master ("A · Before"), 0 the stage; matchGainDB = LUFS(B) − LUFS(A)
 // only attenuates the louder side (StudioMixAudition's rule), 30 ms crossfade. Pass 0 to compare as is.
 int lg_master2_bypass(LGKernel *k, int bypass, float matchGainDB);

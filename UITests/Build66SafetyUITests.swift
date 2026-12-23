@@ -22,7 +22,7 @@ final class Build66SafetyUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -103,7 +103,7 @@ final class Build66SafetyUITests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 20))
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "You blocked Ana")).firstMatch.exists)
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Settings › Shared songs and rooms")).firstMatch.exists)
-        alert.buttons["OK"].tap()
+        alert.buttons["OK"].firstMatch.tap()
 
         // Settings › Shared songs and rooms: Ana is listed; Unblock empties the list.
         command("settings", in: app)
@@ -164,14 +164,14 @@ final class Build66SafetyUITests: XCTestCase {
         let name = app.alerts.firstMatch
         if name.waitForExistence(timeout: 5) {
             name.textFields.firstMatch.typeText("Tester")
-            name.buttons["Continue"].tap()
+            name.buttons["Continue"].firstMatch.tap()
         }
         let host = any(app, "room.host")
         XCTAssertTrue(host.waitForExistence(timeout: 15))
         app.reach(host, in: app.sheetBand()); host.tap()
         let admit = app.alerts.firstMatch
         XCTAssertTrue(admit.waitForExistence(timeout: 10), "Bot wants to join · code")
-        admit.buttons["Let in"].tap()
+        admit.buttons["Let in"].firstMatch.tap()
         let guest = any(app, "room.participant.1")
         XCTAssertTrue(guest.waitForExistence(timeout: 10))
         let menu = any(app, "room.participant.1.menu")

@@ -265,7 +265,7 @@ final class FirstResultTests:XCTestCase {
         XCTAssertTrue(element.isHittable)
     }
     @MainActor private func wait(_ element:XCUIElement,timeout:TimeInterval=5,condition:()->Bool){
-        let deadline=Date().addingTimeInterval(timeout)
+        let deadline=Date().addingTimeInterval(timeout * Host.pace)
         repeat{if condition(){return};RunLoop.current.run(until:Date().addingTimeInterval(0.1))}while Date()<deadline
         XCTFail("Condition not reached: \(element.debugDescription)")
     }

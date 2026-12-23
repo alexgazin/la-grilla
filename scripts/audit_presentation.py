@@ -169,6 +169,128 @@ for path in ui_paths:
 assert not glass_issues,'Liquid Glass rules: '+'; '.join(sorted(glass_issues))
 for name,rule in sorted(pending_glass-still_pending):
     print(f'Notice: {name} now passes the {rule} rule; remove it from pending_glass in scripts/audit_presentation.py.')
+# 84 · Two things iOS 26 does that neither the compiler nor a glance at the screen shows.
+# A picture that fills its frame hides what is left over (clipped, clipShape), but that part still takes touches and lies over the
+# neighbours: Voice to MIDI's own mode buttons did not answer a tap. Such a picture takes no touches at all. The square pictures in
+# square frames leave nothing over.
+square_pictures={('BeatMachineView.swift','Image(name).resizable().scaledToFill().accessibilityHidden(true)'),('BeatMachineView.swift','Image("genre-machine")'),
+    ('MasterAssistView.swift','Image(art)'),('InstrumentBrowser.swift','Image(uiImage: image)'),('VoiceInputButton.swift','Image("speech-pack")'),
+    ('SessionPlayersView.swift','Image(role.artwork)'),('VoiceSettingsView.swift','Image("speech-pack")')}
+filled=re.compile(r'Image\([^\n]*(?:scaledToFill\(\)|contentMode:\s*\.fill\b)')
+# A Slider reports the end of a drag before its last value, and then the start of another: what hangs on "the finger let go" gets the
+# wrong value or never stops (SteadySlider.swift). Closing an Undo step twice does no harm; everything else belongs in a SteadySlider.
+harmless=re.compile(r'\{\s*(?:_\s+in\s+session\.(?:mixerGesture|musicGesture)\s*=\s*false|onEditingChanged\(\$0\))\s*\}')
+def balanced(source,start):
+    """The end of the bracket that opens at start."""
+    depth=0
+    for index in range(start,len(source)):
+        depth+=source[index] in '({[';depth-=source[index] in ')}]'
+        if depth==0:return index+1
+    return len(source)
+def slider_ends(source):
+    """For each plain Slider: its line and what it does when a drag begins or ends (None: nothing)."""
+    for call in re.finditer(r'(?<![A-Za-z])Slider(?=\()',source):
+        end=balanced(source,call.end())
+        while trailing:=re.match(r'\s*(?:\w+\s*:\s*)?(?=\{)',source[end:]):end=balanced(source,end+trailing.end())
+        text=source[call.end():end];closing=balanced(text,0)
+        # Named, or the only closure after the brackets: that one takes a value, a label's does not.
+        named=re.search(r'onEditingChanged\s*:\s*',text) or re.compile(r'\s*(?=\{\s*(?:\w+\s+in\b|[^{}]*\$0))').match(text,closing)
+        action=None if not named else text[named.end():balanced(text,named.end())] if text[named.end()]=='{' else re.match(r'[\w.]+',text[named.end():])[0]
+        yield source.count('\n',0,call.start())+1,action
+touch_issues=[];pictures_used=set()
+for path in ui_paths:
+    lines=[re.sub(r'(?<!:)//.*','',line) for line in path.read_text().split('\n')]
+    for number,line in enumerate(lines):
+        if filled.search(line):
+            known=[entry for entry in square_pictures if entry[0]==path.name and entry[1] in line]
+            pictures_used.update(known)
+            around='\n'.join(lines[max(0,number-10):number+11])
+            if not known and '.allowsHitTesting(false)' not in around:touch_issues.append(f'{path.name}:{number+1}: a filled picture takes touches outside its frame')
+    if path.name!='SteadySlider.swift':
+        for number,action in slider_ends('\n'.join(lines)):
+            if action and not harmless.fullmatch(action):touch_issues.append(f'{path.name}:{number}: a Slider that acts when the finger lets go is a SteadySlider')
+assert not touch_issues,'Touch rules: '+'; '.join(sorted(set(touch_issues)))
+assert pictures_used==square_pictures,'square_pictures in scripts/audit_presentation.py names a picture that is gone: '+repr(sorted(square_pictures-pictures_used))
+# 84 · Engine rule. The playhead, the levels and the pad hits change thirty times a second, and a view whose drawing code reads one of them is drawn
+# again each time with everything in it. An open menu was then built again and again until the app stopped answering (the Grid's tools menu). So a view
+# that holds a menu, a picker or a text field leaves them to a small view of its own: `LiveReading`, `onEngineChange`, a leaf (Features/LiveReadings.swift).
+engine_value=re.compile(r'\baudio\.(?:tick|clock|meters|peakHolds|padHits|countRemaining)\b|\btake\.(?:elapsed|waitingSeconds|level)\b|\bruntimeTrace(?:Report|CurrentState)\b')
+held_control=re.compile(r'\b(?:Menu|Picker|TextField|TextEditor|ControlGroup)\s*[({]|\.contextMenu\b')
+def code_only(source):
+    """The source with its comments and strings blanked, the code inside interpolations kept; every place stays where it was."""
+    out=list(source);index=0
+    def blank(start,end):
+        for place in range(start,end):
+            if out[place]!='\n':out[place]=' '
+    while index<len(source):
+        if source.startswith('//',index):
+            end=source.find('\n',index);end=len(source) if end<0 else end;blank(index,end);index=end
+        elif source.startswith('/*',index):
+            end=source.find('*/',index);end=len(source) if end<0 else end+2;blank(index,end);index=end
+        elif source[index]=='"':
+            quote='"""' if source.startswith('"""',index) else '"';place=index+len(quote);begun=index
+            while place<len(source) and not source.startswith(quote,place):
+                if source.startswith('\\(',place):
+                    end=balanced(source,place+1);blank(begun,place+2);inner=code_only(source[place+2:end-1]);out[place+2:end-1]=inner;begun=place=end-1
+                else:place+=2 if source[place]=='\\' else 1
+            place=min(len(source),place+len(quote));blank(begun,place);index=place
+        else:index+=1
+    return ''.join(out)
+def drawing_only(code):
+    """The code without what runs later (actions, tasks, changes) and without the closures that views of their own evaluate."""
+    out=list(code)
+    def blank(start,end):
+        for place in range(start,end):
+            if out[place]!='\n':out[place]=' '
+    later=r'\.(?:onTapGesture|onLongPressGesture|accessibilityAction|accessibilityAdjustableAction|onChange|onAppear|onDisappear|task|onReceive|onEnded|onChanged|refreshable|onSubmit|onKeyPress)'
+    for call in re.finditer(r'\bLiveReading(?=\()|\.onEngineChange(?=\()|\b(?:Task|IconButton|Button)(?=\s*[({])|'+later+r'\b',code):
+        end=call.end();name=call[0].lstrip('.')
+        arguments=re.match(r'\s*(?=\()',code[end:]);inside=''
+        if arguments:
+            closing=balanced(code,end+arguments.end());inside=code[end:closing]
+            if name in ('LiveReading','onEngineChange') or re.search(r'\baction\s*:',inside):blank(end,closing)
+            end=closing
+        closure=re.match(r'\s*(?:perform\s*:\s*)?(?=\{)',code[end:])
+        if closure and not (name=='Button' and re.search(r'\baction\s*:',inside)):blank(end,balanced(code,end+closure.end()))
+    return ''.join(out)
+def engine_readers(sources):
+    """The views that hold a menu, a picker or a text field and draw from the running engine: (file, line, view, member)."""
+    member=re.compile(r'\b(?:(var)\s+(\w+)([^={}\n]*)|(func)\s+(\w+)([^{}]*))\{');types={}
+    for name,source in sources.items():
+        code=drawing_only(code_only(source))
+        spans=[(m.start(),balanced(code,m.end()-1),m[1],m[0]) for m in re.finditer(r'\b(?:struct|extension|class|enum)\s+(\w+)[^{]*\{',code)]
+        for start,end,owner,_ in spans:
+            held=types.setdefault(owner,{'members':{},'draws':set(),'functions':set(),'stored':{},'controls':False})
+            nested=[(a,b) for a,b,_,_ in spans if a>start and b<end]
+            own=''.join(' ' if any(a<=place<b for a,b in nested) else letter for place,letter in enumerate(code[start:end],start)) if nested else code[start:end]
+            held['controls']|=bool(held_control.search(own))
+            for stored in re.finditer(r'\b(?:let|var)\s+(\w+)\s*(?::\s*([A-Z]\w+)|=\s*([A-Z]\w+)\s*\()',own):held['stored'][stored[1]]=stored[2] or stored[3]
+            for found in member.finditer(own):
+                text=own[found.end()-1:balanced(own,found.end()-1)]
+                # A function that gives nothing back is an action, whoever calls it.
+                if found[4] and '->' not in found[6]:continue
+                held['members'].setdefault(found[2] or found[5],[]).append((name,code.count('\n',0,start+found.start())+1,text))
+                if found[1] or 'some View' in found[6]:held['draws'].add(found[2] or found[5])
+                if found[4]:held['functions'].add(found[5])
+    fast={(owner,key) for owner,held in types.items() for key,places in held['members'].items() if any(engine_value.search(text) for _,_,text in places)}
+    grown=True
+    while grown:
+        grown=False
+        for owner,held in types.items():
+            for key,places in held['members'].items():
+                if (owner,key) in fast:continue
+                for _,_,text in places:
+                    for call in re.finditer(r'(?<![\w.])(?:(\w+)\.)?(\w+)\b(\()?(?!\s*:)',text):
+                        of=owner if call[1] in (None,'self') else {'session':'Session','audio':'AudioController'}.get(call[1]) or held['stored'].get(call[1])
+                        if (of,call[2]) not in fast:continue
+                        # Another object's function is called to do something; its properties and this view's own functions are read.
+                        if call[2] in types[of]['functions'] and (of!=owner or not call[3]):continue
+                        fast.add((owner,key));grown=True;break
+                    if (owner,key) in fast:break
+    return sorted((name,line,owner,key) for owner,key in fast if types[owner]['controls'] and 'body' in types[owner]['members'] and key in types[owner]['draws'] for name,line,text in types[owner]['members'][key])
+engine_issues=engine_readers({path.name:path.read_text() for path in ui_paths+runtime_paths})
+assert not engine_issues,'Engine rule: '+'; '.join(f'{name}:{line}: {owner}.{key} draws a view with a menu from the running engine' for name,line,owner,key in engine_issues)
+
 def luminance(hex_value):
     values=[int(hex_value[i:i+2],16)/255 for i in (0,2,4)]
     linear=[v/12.92 if v<=0.04045 else ((v+0.055)/1.055)**2.4 for v in values]

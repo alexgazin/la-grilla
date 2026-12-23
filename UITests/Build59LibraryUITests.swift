@@ -19,7 +19,7 @@ final class Build59LibraryUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -108,6 +108,22 @@ final class Build59LibraryUITests: XCTestCase {
         appliedAndClosed(app)
         XCTAssertTrue(eventually { (harmony.value as? String).map { name in label.hasPrefix(name) } == true },
                       "The track names the instrument: \(String(describing: harmony.value)) / \(label)")
+    }
+
+    /// 84 · A cover is cut to its frame only for the eye: its unseen edges took the touches of the tile above, so a tap on the last
+    /// line of a family's tile opened the family under it.
+    @MainActor func testATapOnTheFootOfAFamilyOpensThatFamily() {
+        let app = launch()
+        _ = openBrowser(app)
+        let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.family.'"))
+        XCTAssertTrue(app.reach(tiles.firstMatch, in: app.sheetBand()), "The families can be brought into view")
+        // A tile with another one right under it.
+        let shown = tiles.allElementsBoundByIndex.filter { app.isClear($0, in: app.sheetBand()) }.map { (name: $0.label, frame: $0.frame) }
+        let upper = shown.first { tile in shown.contains { abs($0.frame.minX - tile.frame.minX) < 4 && $0.frame.minY > tile.frame.minY + 40 } }
+        guard let upper else { return XCTFail("Two rows of families are in view: \(shown.map(\.name))") }
+        let name = upper.name.components(separatedBy: ",")[0]
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: upper.frame.midX, dy: upper.frame.maxY - 5)).tap()
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 10), "The foot of “\(name)” opens \(name)")
     }
 
     // MARK: 1b · 63 · Chosen in the browser, back without Apply: the sheet offers it

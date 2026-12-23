@@ -78,7 +78,7 @@ struct ClaudeComposerView: View {
             }
             .navigationTitle("Compose with Claude").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "ai.close") { close() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton(id: "ai.close") { close() }.disabled(applying) }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSetup = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Claude settings").accessibilityIdentifier("ai.settings")
                 }
@@ -102,6 +102,7 @@ struct ClaudeComposerView: View {
             if hasOwnMusic, form == .free { form = .keep }
         }
         .onDisappear { task?.cancel(); stopWaiting(); session.endHarmonyPreview() }
+        .interactiveDismissDisabled(applying)   // 84: an Apply that waits for the levels is not lost with Claude's answer
     }
 
     // MARK: Consent (App Store 5.1.2(i))
@@ -287,7 +288,7 @@ struct ClaudeComposerView: View {
                     Button { listen(session.project, original: true) } label: {
                         Label(AIStrings.t(playingA ? "Stop" : "A · Before"), systemImage: playingA ? "stop.fill" : "play.fill")
                     }
-                    .accessibilityIdentifier("ai.listen.a")
+                    .disabled(applying).accessibilityIdentifier("ai.listen.a")
                 }
                 Button { listen(result.project) } label: { listenLabel(result.project) }
                     .disabled(applying).accessibilityIdentifier("ai.listen")
@@ -456,8 +457,8 @@ struct ClaudeComposerView: View {
         if let first = session.project.sections.first { session.select(first) }
         // 67: the new song comes out at streaming loudness (`AutoMaster`). 84: it came with its levels; when they were not ready in
         // time they follow at a quiet moment, in the same Undo.
-        SongLevels.remember(result.project, as: session.project)
-        session.autoMaster(words: requestWords)
+        SongLevels.remember(result.project, as: session.project, holding: result.held)
+        session.autoMaster(words: requestWords, holding: result.held)
         session.upgradeWhenDownloaded(result.upgrades, words: requestWords)
         // 66: one Undo, and what changed (bars, chords, parts) when it was worked out.
         if let summary, !summary.isEmpty { session.showChangeSummary(summary.applied) }
@@ -487,7 +488,8 @@ struct ClaudeSettingsSection: View {
             // 59: the build's access code or a linked one is in use (the code itself is never shown).
             // 66 · Guideline 2.2: neutral words, nothing that reads as a test or beta build.
             if testAccess {
-                Label(AIStrings.t(ownAccessCode ? "Claude connected · access code" : "Claude connected · built-in access"), systemImage: "checkmark.seal")
+                // 84: the seal is a picture beside the sentence; VoiceOver read it first, as "Verified".
+                Label { Text(AIStrings.t(ownAccessCode ? "Claude connected · access code" : "Claude connected · built-in access")) } icon: { Image(systemName: "checkmark.seal").accessibilityHidden(true) }
                     .font(.footnote).foregroundStyle(Color.mint).accessibilityIdentifier("ai.test-access")
             }
             Picker("Connection", selection: $settings.route) {

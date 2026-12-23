@@ -770,7 +770,7 @@ private struct GenreBackdrop: View {
     var body: some View {
         ArtPlate.graphite
             .overlay {
-                if let name = GenreArt.asset(genre) { Image(name).resizable().scaledToFill().opacity(0.45) }
+                if let name = GenreArt.asset(genre) { Image(name).resizable().scaledToFill().allowsHitTesting(false).opacity(0.45) }
             }
             .clipped()
             .accessibilityHidden(true)
@@ -982,6 +982,8 @@ struct InstrumentArtwork: View {
         Group {
             if UIImage(named: asset) != nil { Image(asset).resizable().scaledToFill() } else { Color.raised }
         }
+        // 84: in a frame of another shape the part outside it is hidden but would take touches; the cards under it answer them.
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 

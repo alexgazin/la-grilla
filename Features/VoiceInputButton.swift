@@ -102,33 +102,49 @@ struct SpeechStatus: View {
     /// The understood row ("On this iPhone: tempo 90" or "to Claude"); the caller decides.
     var understood: String? = nil
     var showsPrivacy = true
+    /// 84: over content that scrolls (the chord editor's floating bar) the rows stand on a plate of their own. Without
+    /// one the hint was drawn straight across the chord buttons under it, and neither could be read.
+    var onPlate = false
     private var engine: SpeechEngine { session.speech }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if engine.offerEntry == entry { SpeechPackOffer(session: session) }
-            if case .downloading(let fraction) = engine.store.state { downloading(fraction) }
-            if engine.store.state == .damaged { repair }
-            if engine.listeningEntry == entry { listeningStrip }
-            if engine.workingEntry == entry {
-                Label { Text("Working it out…", tableName: "Voice") } icon: { ProgressView().controlSize(.mini) }
-                    .font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("speech.working")
+        if onPlate {
+            Group(subviews: rows) { shown in
+                if !shown.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) { shown }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                        .background(Color.raised, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
+                }
             }
-            if let failure = engine.failure, engine.listeningEntry == nil, engine.workingEntry == nil, engine.lastEntry == entry || failure == .microphone {
-                failureRow(failure)
-            }
-            if let understood = understood ?? engine.understood[entry], engine.listeningEntry == nil, engine.workingEntry == nil {
-                Text(verbatim: understood).font(.footnote).foregroundStyle(Color.studioText)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).accessibilityIdentifier("speech.understood")
-            }
-            if engine.needsCheckNote(entry), engine.listeningEntry == nil, engine.workingEntry == nil {
-                // 60 integration: Russian dictation missed the speech gate, so the text is a draft to check.
-                Text("Check the words: Russian dictation is still learning", tableName: "Voice").font(.caption).foregroundStyle(Color.muted)
-                    .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("speech.check-words")
-            }
-            if engine.firstUse(entry), engine.listeningEntry == nil { examples }
-            if showsPrivacy, engine.firstUse(entry) || engine.offerEntry == entry { SpeechPrivacyLine() }
+        } else {
+            VStack(alignment: .leading, spacing: 8) { rows }
         }
+    }
+
+    @ViewBuilder private var rows: some View {
+        if engine.offerEntry == entry { SpeechPackOffer(session: session) }
+        if case .downloading(let fraction) = engine.store.state { downloading(fraction) }
+        if engine.store.state == .damaged { repair }
+        if engine.listeningEntry == entry { listeningStrip }
+        if engine.workingEntry == entry {
+            Label { Text("Working it out…", tableName: "Voice") } icon: { ProgressView().controlSize(.mini) }
+                .font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("speech.working")
+        }
+        if let failure = engine.failure, engine.listeningEntry == nil, engine.workingEntry == nil, engine.lastEntry == entry || failure == .microphone {
+            failureRow(failure)
+        }
+        if let understood = understood ?? engine.understood[entry], engine.listeningEntry == nil, engine.workingEntry == nil {
+            Text(verbatim: understood).font(.footnote).foregroundStyle(Color.studioText)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).accessibilityIdentifier("speech.understood")
+        }
+        if engine.needsCheckNote(entry), engine.listeningEntry == nil, engine.workingEntry == nil {
+            // 60 integration: Russian dictation missed the speech gate, so the text is a draft to check.
+            Text("Check the words: Russian dictation is still learning", tableName: "Voice").font(.caption).foregroundStyle(Color.muted)
+                .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("speech.check-words")
+        }
+        if engine.firstUse(entry), engine.listeningEntry == nil { examples }
+        if showsPrivacy, engine.firstUse(entry) || engine.offerEntry == entry { SpeechPrivacyLine() }
     }
 
     private var listeningStrip: some View {

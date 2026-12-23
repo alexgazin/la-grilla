@@ -30,7 +30,7 @@ final class Build66OnboardingUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
@@ -209,7 +209,8 @@ final class Build66OnboardingUITests: XCTestCase {
         XCTAssertTrue(eventually(5) { capture.isEnabled }, "A played key can be kept")
         capture.tap()
         XCTAssertTrue(eventually(5) { !capture.isEnabled }, "Kept once")
-        app.buttons["Done"].firstMatch.tap()
+        app.sheetClose("keyboard").tap()   // 66: the sheets close with an X
+        XCTAssertTrue(app.staticTexts["notes.count"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["notes.count"].label, "2")
         app.buttons["notes.undo"].tap()
         XCTAssertEqual(app.staticTexts["notes.count"].label, "1", "One Undo takes the capture back")

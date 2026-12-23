@@ -46,7 +46,9 @@ import MusicDomain
     /// `candidate` as Apply writes it: with its levels, or as it is while they are not known. `mastered: false` for a song that a voice is
     /// recorded over next: the parts' balance only.
     func levelled(_ candidate: Project, mastered: Bool = true) -> Project {
-        guard let song, let levels else { return candidate }
+        guard let song else { return candidate }
+        // Without the last song's automatic master, which was made for other parts: its own then follows (`autoMaster`).
+        guard let levels else { return Self.fresh(candidate) }
         var result = Self.fresh(candidate)
         return AutoLevels.apply(levels, measured: song, to: &result, mastered: mastered) ? result : candidate
     }
@@ -65,17 +67,43 @@ import MusicDomain
     /// The track builder's sketch with its levels, or as it is when they take longer than `patience`.
     static func levelled(_ draft: PreparedTrackDraft, words: String) async -> PreparedTrackDraft {
         guard on else { return draft }
-        let work = Task { @MainActor () -> PreparedTrackDraft? in
+        return await limited(patience) {
             let samples = await library(for: draft.project, base: draft.samples)
             return try? await draft.levelled(words: words, samples: samples)
-        }
+        } ?? draft
+    }
+
+    /// As long as a new song waits for its levels or its recordings, seconds. The simulator of the interface tests is slower than a phone.
+    private static let beginning = Luz.uiTesting ? 60.0 : 5.0
+
+    /// Music the app writes on a new song (a template, a track in a minute) with its levels. Until 84 it played as it was written, near
+    /// −31 LUFS: some 18 dB quieter than a song of the assistant's. `samples`: the pads it brings. As it was written when the levels take
+    /// too long. The song keeps its revision: `saved` is the one it is first stored with.
+    static func begun(_ song: Project, words: String, samples: SampleLibrary = SampleLibrary(), saved revision: Int) async -> Project {
+        guard on else { return song }
+        return await limited(beginning) {
+            let sounds = await library(for: song, base: samples)
+            guard !Task.isCancelled, let levels = try? await AutoLevels.measure(song, words: words, samples: sounds) else { return nil }
+            var result = song
+            return AutoLevels.apply(levels, measured: song, to: &result, revision: revision) ? result : nil
+        } ?? song
+    }
+
+    /// Decodes the recordings `song` plays, so its first sound is theirs.
+    static func decoded(for song: Project, base: SampleLibrary) async {
+        _ = await limited(beginning) { await library(for: song, base: base) }
+    }
+
+    /// `work`, or nil when it takes longer than `seconds` or whoever waits for it is cancelled.
+    private static func limited<Value: Sendable>(_ seconds: Double, _ work: @escaping @MainActor () async -> Value?) async -> Value? {
+        let task = Task { @MainActor in await work() }
         let limit = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(patience))
-            work.cancel()
+            try? await Task.sleep(for: .seconds(seconds))
+            task.cancel()
         }
-        let result = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        let result = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
         limit.cancel()
-        return result ?? draft
+        return result
     }
 
     /// `candidate` without the master of the song it was written over: that one was made for other parts.
@@ -99,25 +127,26 @@ import MusicDomain
 
     // MARK: A sound that comes later
 
-    /// A song as it was written and as its levels left it.
+    /// A song as it was written and as its levels left it. `held`: the tracks whose faders the musician had set.
     fileprivate struct Applied {
         let written: Project
         let levelled: Project
+        let held: Set<UUID>
     }
 
     /// The last song that got its levels: an instrument that arrives from its pack is measured again.
     private static var applied: Applied?
 
     /// Remembers the levels `project` was applied with (`candidate`: as it was written).
-    static func remember(_ candidate: Project, as project: Project) {
-        applied = Applied(written: fresh(candidate), levelled: project)
+    static func remember(_ candidate: Project, as project: Project, holding held: Set<UUID> = []) {
+        applied = Applied(written: fresh(candidate), levelled: project, held: held)
     }
 
     /// Measures `song`, the open one with an instrument that came from its pack; nil when its faders are not the automatic ones any more.
     static func again(_ song: Project, words: String, in session: Session) async -> Later? {
         guard on, let applied, let written = AutoLevels.written(song, levelled: applied.levelled, before: applied.written) else { return nil }
         let library = await library(for: written, base: session.audio.samples)
-        guard let levels = try? await AutoLevels.measure(written, words: words, samples: library, takes: session.audio.takeSource) else { return nil }
+        guard let levels = try? await AutoLevels.measure(written, words: words, holding: applied.held, samples: library, takes: session.audio.takeSource) else { return nil }
         return Later(applied: applied, measured: written, levels: levels)
     }
 
@@ -131,8 +160,9 @@ import MusicDomain
             self.applied = applied; self.measured = measured; self.levels = levels
         }
 
-        /// The song as it was measured, before its levels.
+        /// The song as it was measured, before its levels, and the tracks whose faders stay.
         var written: Project { measured }
+        var held: Set<UUID> { applied.held }
 
         /// `project` with them, or as it is when somebody has mixed it meanwhile.
         func levelled(_ project: Project) -> Project {
@@ -152,12 +182,12 @@ extension Session {
 
     /// 67 · Levels a song that was applied without them (`AutoMaster.wants`: they were not ready in time). 84: in seconds instead of
     /// minutes, at a quiet moment, and as part of the Apply it belongs to: one Undo takes both back.
-    func autoMaster(words: String = "") {
+    func autoMaster(words: String = "", holding held: Set<UUID> = []) {
         guard SongLevels.on, AutoMaster.wants(project) else { return }
         let song = project
         Task { @MainActor [self] in
             let library = await SongLevels.library(for: song, base: audio.samples)
-            guard let levels = try? await AutoLevels.measure(song, words: words, samples: library, takes: audio.takeSource) else { return }
+            guard let levels = try? await AutoLevels.measure(song, words: words, holding: held, samples: library, takes: audio.takeSource) else { return }
             while !quietForAnAutomaticEdit {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard project.id == song.id, AutoMaster.wants(project) else { return }
@@ -165,7 +195,7 @@ extension Session {
             var next = project
             guard AutoLevels.apply(levels, measured: song, to: &next) else { return }
             automaticEdit(joining: project.revision == song.revision) { _ = AutoLevels.apply(levels, measured: song, to: &$0) }
-            SongLevels.remember(song, as: project)
+            SongLevels.remember(song, as: project, holding: held)
         }
     }
 
@@ -197,7 +227,7 @@ extension Session {
                 let plain = changed
                 changed = later?.levelled(changed) ?? changed
                 edit { $0 = changed }
-                if let later, changed != plain { SongLevels.remember(later.written, as: project) }
+                if let later, changed != plain { SongLevels.remember(later.written, as: project, holding: later.held) }
                 showToast(NSLocalizedString("The instruments Claude chose are downloaded and play now", comment: "AI composer"))
             }
         }

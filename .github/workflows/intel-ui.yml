@@ -1,8 +1,9 @@
 name: Selected UI tests on an Intel machine
 # 84: on some days GitHub has too few ARM machines: a job is dropped after an hour in the queue ("The job was not acquired
 # by Runner"). Intel machines are free at once. A push with [intel-ui] in its message compiles the iPhone app (ios.yml,
-# job iphone) and runs the tests named in scripts/ci/intel_ui_cases.txt here. It is a quick look at what a change
-# touches; the release check still needs the whole suite of ios.yml.
+# job iphone) and runs the tests named in scripts/ci/intel_ui_cases.txt here, shared out over four machines (with the
+# job iphone that is all an account may run at once). It is a quick look at what a change touches; the release check
+# still needs the whole suite of ios.yml.
 on:
   push:
     branches-ignore: [main]
@@ -17,6 +18,11 @@ concurrency:
 jobs:
   selected:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[intel-ui]')
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    name: selected (${{ matrix.part }})
     runs-on: macos-26-intel
     timeout-minutes: 170
     steps:
@@ -49,20 +55,25 @@ jobs:
           GRILLA_CAPTURE_SCREENS: '0'
           GRILLA_SIMULATOR_SELECTION_INVENTORY: simulator-inventory-at-selection.json
         run: bash scripts/screenshots.sh
+      # The time allowances written in the tests are for the ARM machines and do not apply here (UITests/Host.swift).
       - name: Selected user flows
         timeout-minutes: 125
         env:
           TEST_RUNNER_GRILLA_INTEL_HOST: '1'
+          GRILLA_PART: ${{ matrix.part }}
         run: |
           set -o pipefail
           DEVICE=$(cat /tmp/grilla-simulator-id)
-          FILTER=(); REQUIRED=()
+          # Every fourth case, so that the first lines of the list run first on each machine.
+          FILTER=(); REQUIRED=(); INDEX=0
           while read -r case_id; do
             case "$case_id" in ''|'#'*) continue;; esac
+            INDEX=$((INDEX+1))
+            [ $(((INDEX-1)%4+1)) -eq "$GRILLA_PART" ] || continue
             FILTER+=("-only-testing:LaGrillaUITests/$case_id"); REQUIRED+=(--require-test "$case_id")
           done < "$GRILLA_CASES"
-          test "${#FILTER[@]}" -gt 0
-          python3 scripts/ci/run_native.py --timeout-seconds 7200 --deadline-env GRILLA_NATIVE_DEADLINE_EPOCH --label intel-selected --scope focused "${REQUIRED[@]}" --log uitests.log --status native-process-status.json -- xcodebuild "${FILTER[@]}" -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled YES -maximum-test-execution-time-allowance 900 -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
+          if [ "${#FILTER[@]}" -eq 0 ]; then echo "No case for this machine."; exit 0; fi
+          python3 scripts/ci/run_native.py --timeout-seconds 7200 --deadline-env GRILLA_NATIVE_DEADLINE_EPOCH --label intel-selected --scope focused "${REQUIRED[@]}" --log uitests.log --status native-process-status.json -- xcodebuild "${FILTER[@]}" -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled NO -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
       - name: Export the attachments
         if: always() && !cancelled()
         timeout-minutes: 5
@@ -72,7 +83,7 @@ jobs:
         if: always()
         timeout-minutes: 10
         with:
-          name: intel-ui
+          name: intel-ui-${{ matrix.part }}
           path: |
             build.log
             uitests.log

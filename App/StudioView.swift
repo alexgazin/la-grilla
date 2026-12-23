@@ -42,6 +42,9 @@ struct StudioView: View {
             .safeAreaBar(edge:.bottom,spacing:0){bottomBar}
             .safeAreaBar(edge:.trailing,spacing:0){trailingBar}
     }
+    /// 84 · The header's height. A toast hangs under it: it stays long enough to be read, and over the header it hid Undo,
+    /// which is what most of its texts are about.
+    @State private var headerHeight:CGFloat=0
     private var topBar: some View {
         GlassEffectContainer(spacing:LuzGlass.spacing){
             VStack(spacing:6){
@@ -51,6 +54,7 @@ struct StudioView: View {
                 RoomStrip(session:session)   // 61 · J: the room strip under the header (empty without a room)
             }
         }.modifier(StudioChrome(solid:solidChrome,edge:.top))
+        .onGeometryChange(for:CGFloat.self){$0.size.height}action:{headerHeight=$0}
     }
     @ViewBuilder private var bottomBar: some View {
         if !landscape{GlassEffectContainer(spacing:LuzGlass.spacing){dock}.modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
@@ -92,8 +96,8 @@ struct StudioView: View {
     private var stage: some View {
         VStack(spacing:0){
             notices
-            studioLayout
-        }.overlay(alignment:.top){toast}
+            studioLayout.overlay(alignment:.top){toast}
+        }
         .animation(reduceMotion ? nil:Luz.Motion.morph,value:session.saveError).animation(reduceMotion ? nil:Luz.Motion.morph,value:session.audio.error)
         .background(Color.ink).foregroundStyle(Color.studioText)
         .overlay{if AudioRuntimeQA.enabled{AudioRuntimeQAView(session:session)}}
@@ -113,7 +117,7 @@ struct StudioView: View {
         if reduceMotion{return .easeOut(duration:0.15)}
         return session.toast == nil ? Luz.Motion.glassOut:Luz.Motion.glassIn
     }
-    /// A drop of glass from the top edge; solid over Jam.
+    /// A drop of glass under the header; solid over Jam.
     @ViewBuilder private var toast: some View {
         if let toast=session.toast{
             Label(LocalizedStringKey(toast),systemImage:toast=="Undo" ? "arrow.uturn.backward":toast=="Redo" ? "arrow.uturn.forward":"checkmark.circle")
@@ -121,7 +125,7 @@ struct StudioView: View {
                 .luzGlass()
                 .glassEffectTransition(Luz.uiTesting ? .identity:.materialize)
                 .environment(\.luzSolidChrome,solidChrome)
-                .padding(.top,8).transition(Luz.uiTesting ? .identity:.opacity)
+                .padding(.top,headerHeight+8).transition(Luz.uiTesting ? .identity:.opacity)
                 .accessibilityAddTraits(.updatesFrequently).allowsHitTesting(false)
         }
     }
@@ -284,7 +288,7 @@ struct StudioView: View {
         }
         LuzGlassGroup{
             TransportLoopButton(session:session) // 66: a tap toggles (off keeps the bars); touch and hold: skip, play on, remove
-            Button{if session.performance.contextActive{session.sheet = .perform}}label:{CompactPosition(audio:session.audio,bpm:session.project.bpm).frame(minWidth:44,minHeight:44)}.buttonStyle(StudioQuietButtonStyle(plate:false)).accessibilityIdentifier("perform.transport").accessibilityValue(Text(verbatim:session.runtimeTraceReport))
+            Button{if session.performance.contextActive{session.sheet = .perform}}label:{CompactPosition(audio:session.audio,bpm:session.project.bpm).frame(minWidth:44,minHeight:44)}.buttonStyle(StudioQuietButtonStyle(plate:false)).accessibilityIdentifier("perform.transport").runtimeTraceValue(session)
         }
         StudioTabBar(session:session,puck:tabPuck,vertical:true)
         Spacer(minLength:0)
@@ -387,7 +391,7 @@ struct StudioView: View {
             LuzGlassGroup{
                 Button{if session.performance.contextActive{session.sheet = .perform}}label:{TransportReadout(session:session).padding(.leading,18).padding(.trailing,4)}
                     .buttonStyle(StudioQuietButtonStyle(plate:false)).luzZoomSource(Session.Sheet.perform,in:sheetZoom).accessibilityIdentifier("perform.transport")
-                    .accessibilityValue(Text(verbatim:session.runtimeTraceReport))
+                    .runtimeTraceValue(session)
                     .overlay(alignment:.bottomTrailing){HandsFreeIndicator(session:session).padding(.trailing,8).padding(.bottom,8)} // 60 · G: hands-free glyph, its own element
                 // 66 · Undo in the transport capsule (guidelines report); touch and hold for Redo and the history.
                 TransportUndoButton(session:session).padding(.trailing,4)

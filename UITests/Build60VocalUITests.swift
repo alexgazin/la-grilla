@@ -22,13 +22,26 @@ final class Build60VocalUITests: XCTestCase {
 
     @MainActor private func tap(_ identifier: String, in app: XCUIApplication) {
         let element = any(app, identifier)
-        XCTAssertTrue(element.waitForExistence(timeout: 20), identifier)
+        // 84: a row of the list below the screen does not exist yet (the bars' steppers push the track down), and one above it
+        // is gone again: look further down, then back up.
+        if !element.waitForExistence(timeout: 8) { app.reach(element, in: app.sheetBand()) }
+        if !element.exists { scrollBack(to: element, in: app) }
+        XCTAssertTrue(element.waitForExistence(timeout: 5), identifier)
         app.reach(element, in: app.sheetBand())
         element.tap()
     }
 
+    /// Back up the list by slow drags: a fling at its top would close the sheet.
+    @MainActor private func scrollBack(to element: XCUIElement, in app: XCUIApplication) {
+        let band = app.sheetBand(), origin = app.coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<12 where !element.exists {
+            origin.withOffset(CGVector(dx: 12, dy: band.lowerBound + 40))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 12, dy: band.upperBound - 60)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+    }
+
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -36,9 +49,16 @@ final class Build60VocalUITests: XCTestCase {
         return condition()
     }
 
+    /// The recording card at the top of the list, unfolded.
+    @MainActor private func openTheCard(_ app: XCUIApplication) {
+        let how = any(app, "audio.how")
+        if !how.waitForExistence(timeout: 3) { scrollBack(to: how, in: app) }
+        if !any(app, "audio.mode.0").exists { tap("audio.how", in: app) }
+    }
+
     /// The recording card: `mode` (0 one take, 1 loop takes, 2 punch-in) over bars `from`–`to`.
     @MainActor private func choose(mode: Int, from: Int, to: Int, in app: XCUIApplication) {
-        if !any(app, "audio.mode.0").exists { tap("audio.how", in: app) }
+        openTheCard(app)
         tap("audio.mode.\(mode)", in: app)
         tap("audio.punch.range", in: app)
         app.buttons["Custom…"].tap()
@@ -97,7 +117,7 @@ final class Build60VocalUITests: XCTestCase {
         app.reach(room, in: app.sheetBand())
         room.adjust(toNormalizedSliderPosition: 0.5)
         XCTAssertTrue(eventually { (room.value as? String ?? "").contains("50") }, "Half the room")
-        if !any(app, "audio.mode.0").exists { tap("audio.how", in: app) }
+        openTheCard(app)
         tap("audio.live-tune", in: app)
         XCTAssertTrue(eventually { (self.any(app, "audio.live-tune").value as? String) == "1" }, "Live tuning on")
         XCTAssertEqual(any(app, "audio.live-tune.hear").value as? String, "1", "Once tuning is on, Hear with tuning starts on (BUILD60.md §3)")

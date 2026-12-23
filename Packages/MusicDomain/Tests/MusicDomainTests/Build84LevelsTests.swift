@@ -24,6 +24,44 @@ import Testing
         return try MasteringMeasure.analyse(url, gain: 1, bpm: song.bpm, lengthTicks: song.length)
     }
 
+    // MARK: The songs the app begins with
+
+    /// A first launch has no packs: every sound of a starter is recorded and inside the app, the bass included.
+    @Test(arguments: SongStarter.allCases) func aStarterPlaysRecordingsThatNeedNoDownload(_ starter: SongStarter) throws {
+        var song = try SongStarters.make(starter)
+        SoundDefaults().apply(to: &song, genre: starter.genre)
+        #expect(song.tracks.map(\.role) == [.harmony, .drums, .bass])
+        for track in song.tracks {
+            let id = try #require(track.studioSound, "the \(track.role.rawValue) of \(starter) is synthesized")
+            #expect(InstrumentCatalog.shipped.entry(id)?.core != nil, "\(id) of \(starter) needs a download")
+        }
+        try song.validate()
+
+        // Its levels are known in advance: the first sound anybody hears does not wait for a measurement.
+        AppMusic.record(&song)
+        let written = song
+        #expect(starter.levels.apply(to: &song, revision: song.revision))
+        try song.validate()
+        #expect(!AutoMaster.wants(song) && AutoMaster.isAutomatic(song.mastering) && song.mastering?.measured?.revision == song.revision)
+        #expect(!AppMusic.hasOwn(song), "with its levels it is still the app's own music")
+        #expect(starter.levels.measured.integratedLUFS > -18 && starter.levels.measured.matchDB > 12, "the master lifts it")
+        var other = written
+        other.tracks[2].studioSound = "bass-pick"
+        let kept = other
+        #expect(!starter.levels.apply(to: &other, revision: 0) && other == kept, "another sound is measured, not guessed")
+        var moved = written
+        moved.tracks[0].gain = -3
+        #expect(!starter.levels.apply(to: &moved, revision: 0), "a fader somebody moved stays")
+    }
+
+    @Test func theExampleOfAFirstLaunchHasItsLevels() throws {
+        var song = Project.demo()
+        SoundDefaults().apply(to: &song, genre: .pop)
+        #expect(KnownLevels.example.apply(to: &song, revision: song.revision))
+        try song.validate()
+        #expect(song.tracks.allSatisfy { InstrumentCatalog.shipped.entry($0.studioSound ?? "")?.core != nil })
+    }
+
     // MARK: The result, checked on the whole song
 
     @Test func theLevelledSongLandsOnTheTargetAsAWhole() async throws {
@@ -107,6 +145,31 @@ import Testing
         var sung = song
         #expect(AutoLevels.apply(levels, measured: song, to: &sung, mastered: false))
         #expect(sung.tracks[0].gain == -3 && sung.master == song.master && sung.mastering == nil)
+    }
+
+    /// An instrument that comes from its pack later is measured again, but only while the mix is still the one that was applied.
+    @Test func aLateInstrumentIsMeasuredAgainOnlyInTheSameMix() throws {
+        let song = try Self.song(), chords = song.tracks[0].id
+        var mastering = Mastering(target: .custom, customLUFS: AutoMaster.targetLUFS, glue: .medium, gainDB: 9)
+        mastering.measured = KnownLevels.example.measured
+        var levelled = song
+        #expect(AutoLevels.apply(.init(faders: [chords: -3], master: 0, mastering: mastering), measured: song, to: &levelled))
+        var arrived = levelled
+        arrived.tracks[2].studioSound = "bass-pick"
+        let written = try #require(AutoLevels.written(arrived, levelled: levelled, before: song))
+        #expect(written.tracks.map(\.gain) == song.tracks.map(\.gain) && written.master == song.master && written.mastering == nil)
+        #expect(written.tracks[2].studioSound == "bass-pick", "the instrument that came stays")
+        func again(_ change: (inout Project) -> Void) -> Project? {
+            var now = arrived
+            change(&now)
+            return AutoLevels.written(now, levelled: levelled, before: song)
+        }
+        #expect(again { $0.tracks[1].gain -= 2 } == nil, "a fader the musician moved")
+        #expect(again { $0.master = -4 } == nil, "their master")
+        #expect(again { $0.tracks[1].solo = true } == nil, "one part alone is not the song")
+        #expect(again { $0.tracks[1].mute = true } == nil)
+        #expect(again { $0.tracks[1].locked = true } == nil, "a locked part stays exactly as it is")
+        #expect(again { $0.name = "Another name" } != nil)
     }
 
     @Test func aMasterFaderTheMusicianMovedStays() async throws {

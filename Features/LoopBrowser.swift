@@ -139,7 +139,9 @@ struct LoopsView: View {
         return Array(library.search(query, project: session.project, names: LoopNames.searchable).prefix(300))
     }
     private var selectedLoop: LoopEntry? { selected.flatMap { id in library?.loop(id) } }
-    private var dropBar: Int { session.loopDropBar }
+    /// The bar a loop drops at (`Session.loopDropBar`). 84: kept, and set when the bar changes: the search, the list and its menus are not
+    /// drawn anew with every read of the engine.
+    @State private var dropBar = 0
     private var locked: Bool { session.recording || session.armed }
 
     var body: some View {
@@ -168,6 +170,7 @@ struct LoopsView: View {
             loading = false
         }
         .onDisappear { stopPreview() }
+        .onEngineChange(of: { session.loopDropBar }, initial: true) { _, bar in dropBar = bar }
         .tint(.mint)
     }
 
@@ -364,7 +367,12 @@ struct LoopsView: View {
                 .luzFloatingAction()
                 .accessibilityValue(Text(verbatim: withSong ? "playing" : "stopped"))
                 .accessibilityIdentifier("loops.with-song")
-                Menu {
+                // 84: iOS 26 does not run a menu's primary action on a tap (see `TransportLoopButton`).
+                Button { drop(entry, LoopInsertion(bar: dropBar)) } label: {
+                    Text(verbatim: LoopsText.format("Drop at bar %@", "\(dropBar + 1)")).glassActionLabel(prominent: true)
+                }
+                .luzFloatingAction(prominent: true)
+                .contextMenu {
                     Button(LoopsText.format("At bar %@", "\(dropBar + 1)")) { drop(entry, LoopInsertion(bar: dropBar)) }
                         .accessibilityIdentifier("loops.add.menu.bar")
                     Button(LoopsText.format("At the start of %@", session.section.name)) { drop(entry, LoopInsertion(bar: session.section.start / barTicks)) }
@@ -373,12 +381,7 @@ struct LoopsView: View {
                         Button(LoopsText.string("On a new track")) { drop(entry, LoopInsertion(bar: dropBar, target: .newTrack)) }
                             .accessibilityIdentifier("loops.add.menu.new")
                     }
-                } label: {
-                    Text(verbatim: LoopsText.format("Drop at bar %@", "\(dropBar + 1)")).glassActionLabel(prominent: true)
-                } primaryAction: {
-                    drop(entry, LoopInsertion(bar: dropBar))
                 }
-                .luzFloatingAction(prominent: true)
                 .accessibilityIdentifier("loops.add")
                 .accessibilityHint(Text(verbatim: LoopsText.format("At bar %@", "\(dropBar + 1)")))
             }

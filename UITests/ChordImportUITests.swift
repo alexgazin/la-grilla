@@ -2,7 +2,7 @@ import XCTest
 
 /// I17 · I10: chords from text, melody ideas.
 final class ChordImportUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 150 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
 
     @MainActor func testPastedSongbookChordsAreHeardThenApplied() {
         XCUIDevice.shared.orientation = .portrait
@@ -19,6 +19,11 @@ final class ChordImportUITests: XCTestCase {
         mode.tap()
         let editor = app.textViews["chords.text"]
         XCTAssertTrue(editor.waitForExistence(timeout: 3))
+        // 84: back to the song and to the text again. The picture under the switch took its touches.
+        app.buttons["chords.mode.0"].tap()
+        XCTAssertTrue(editor.waitForNonExistence(timeout: 5), "A tap on “A song” leaves the text")
+        mode.tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
         editor.tap()
         editor.typeText("| Dm | G7 | Cmaj7 | A7 |")
         XCTAssertTrue(app.descendants(matching: .any)["chords.preview"].waitForExistence(timeout: 3))

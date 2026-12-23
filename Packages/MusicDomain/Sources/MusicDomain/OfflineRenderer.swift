@@ -134,7 +134,8 @@ public enum OfflineRenderer {
             let events=try PerformanceCodec.kernelEvents(performance,targetRate:Double(settings.sampleRate))
             let ok=events.withUnsafeBufferPointer{lg_perform_replay_submit(kernel,$0.baseAddress,Int32($0.count),UInt64(contentFrames),1)}
             guard ok != 0 else{throw ExportError.renderUnavailable}
-            lg_seek(kernel,Int32(firstSection.start));lg_perform_begin(kernel,Int32(project.sections.firstIndex{$0.id==firstSection.id}!+1),1,0,0)
+            lg_seek(kernel,Int32(firstSection.start))
+            guard lg_perform_begin(kernel,Int32(project.sections.firstIndex{$0.id==firstSection.id}!+1),1,0,0) != 0 else{throw ExportError.renderUnavailable}
         }else{lg_seek(kernel, 0);lg_play(kernel,1);contentFrames=Int((Double(range.count)*60/(project.bpm*Double(ppq))*Double(settings.sampleRate)).rounded())}
         let frames=contentFrames+Int((settings.tailSeconds*Double(settings.sampleRate)).rounded())
         // The limiter's look-ahead delays the master; drop it so the file starts on the beat. 61: so do the true-peak

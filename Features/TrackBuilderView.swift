@@ -549,6 +549,8 @@ struct TrackBuilderView: View {
                 Luz.Haptics.transportStart()
             } else {
                 previewPart = nil
+                // 84: the app was left meanwhile. The sketch is ready, and the next tap plays it at once.
+                guard UIApplication.shared.applicationState == .active else { return }
                 problem = session.audio.error ?? session.message
                     ?? NSLocalizedString("The sketch could not start. Stop other playback and try again.", comment: "Track builder")
                 session.message = nil

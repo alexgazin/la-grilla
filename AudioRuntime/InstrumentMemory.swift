@@ -472,7 +472,7 @@ private extension InstrumentAvailability {
     private func instrumentReady(_ id: String, bank: PreparedStudioBank) {
         guard project.tracks.contains(where: { $0.studioSound == id }), !audio.samples.studioSounds.contains(id) else { return }
         audio.samples.insertStudio(bank)
-        sync()
+        soundsChanged()
     }
 
     /// Exports wait for every bank they need (never a silent downgrade): the snapshot's catalog banks
@@ -614,7 +614,7 @@ private extension InstrumentAvailability {
                 guard let loaded = try? await InstrumentLoader.shared.load(id, availability: availability), let self,
                       self.project.tracks.contains(where: { $0.studioSound == id }) else { return }
                 self.audio.samples.insertStudio(loaded.bank)
-                self.sync()
+                self.soundsChanged()
             }
         }
         // 84 · An instrument of the open song that had no bank at all (a pack-only one, or one that did not open) plays its

@@ -72,7 +72,7 @@ struct ChordEditor: View {
             // 58: Preview and Apply float on a bar without its own fill; only the buttons are glass.
             .safeAreaBar(edge:.bottom,spacing:0){
                 // 60 · Voice 2.0 (group G): "Change by voice" changes the fields and plays the chord; Apply still applies.
-                VStack(spacing:6){SpeechStatus(session:session,entry:.chord,showsPrivacy:false).padding(.horizontal,22)
+                VStack(spacing:6){SpeechStatus(session:session,entry:.chord,showsPrivacy:false,onPlate:true).padding(.horizontal,16)
                 HStack(spacing:12){SpeechTalkButton(session:session,entry:.chord){heard in if let symbol=session.speech.chordHeard(heard,current:text){text=symbol;parse();audition()}}.luzFloatingAction().buttonBorderShape(.circle);chordActions}.padding(.horizontal,22).padding(.vertical,8)}
             }
             .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{if panelClose==nil{ToolbarItem(placement:.cancellationAction){Button("Cancel"){close()}}} // 66: the column has its own close

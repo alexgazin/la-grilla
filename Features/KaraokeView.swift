@@ -358,19 +358,17 @@ struct KaraokeLinesView: View {
 /// 61 · The position row: "1:12" · the scrubber · "3:42" (reads the tick; a drag seeks when it ends).
 struct KaraokeScrubber: View {
     let transport: PracticeTransport
-    @State private var dragging: Double?
+    @State private var hold = SliderHold()
 
     private var length: Int { max(1, transport.session.project.length) }
     private var bpm: Double { transport.session.project.bpm }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1.0 / 10)) { _ in
-            let position = dragging ?? min(Double(length), max(0, transport.heard))
+            let position = min(Double(length), max(0, hold.value ?? transport.heard))
             HStack(spacing: StudioMetrics.tight) {
                 Text(verbatim: PracticeLoop.time(Int(position), bpm: bpm)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
-                Slider(value: Binding(get: { position }, set: { value in dragging = value }), in: 0...Double(length), onEditingChanged: { editing in
-                    if !editing, let target = dragging { transport.seek(Int(target)); dragging = nil }
-                })
+                SteadySlider(value: position, in: 0...Double(length), hold: $hold) { place in transport.seek(Int(place)) }
                 .accessibilityIdentifier("karaoke.scrub")
                 Text(verbatim: PracticeLoop.time(length, bpm: bpm)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
             }

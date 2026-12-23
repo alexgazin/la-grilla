@@ -156,7 +156,7 @@ struct GridView: View {
     @Namespace private var chordRotor
     /// U39: compact lanes are a little lower, large ones a little taller.
     /// 61: the iPad shell keeps the design's lane heights (only the density factor applies).
-    private var laneScale:CGFloat{(metrics.scalesLanesWithHeight ? min(1.35,max(0.78,(viewport.height-155)/324)):1)*(1+(CGFloat(density.spacing)-1)/2)}
+    private var laneScale:CGFloat{CGFloat(metrics.laneScale(viewportHeight:Double(viewport.height)))*(1+(CGFloat(density.spacing)-1)/2)}
     /// 57 · Landscape keeps chords, drums and bass in view without scrolling (iPhone; the iPad has the height).
     private var landscape:Bool{metrics.compactsInLandscape && viewport.width>viewport.height}
     private var harmonyHeight:CGFloat{landscape ? 84:CGFloat(metrics.harmonyLane)*laneScale}
@@ -818,49 +818,10 @@ struct GridView: View {
         pendingClipInspector=ClipEditorSelection(trackID:track.id,clipID:created.id)
         showClipList=false
     }
-    /// 57 · Create · Understand · Learn: the AI and learning tools, the same in the compact and the large-type menu.
-    @ViewBuilder private var aiToolMenus: some View {
-        Menu("Create", systemImage: "sparkles") {
-            // 59: Claude first: a whole track from words.
-            Button("Compose a track with Claude", systemImage: "sparkles") { session.openComposer() }.accessibilityIdentifier("tools.claude-compose")
-            Button("Write in the scale", systemImage: "music.quarternote.3") { session.openGenerator(.melodyWriter) }.accessibilityIdentifier("tools.melody")
-            Button("Backing under my phrase", systemImage: "waveform.and.mic") { session.openGenerator(.phraseBacking) }.accessibilityIdentifier("tools.phrase")
-            Button("New versions of this part", systemImage: "square.stack.3d.up") { session.presentEditor(.partVariants) }.accessibilityIdentifier("tools.variants")
-            Button("Continue the idea", systemImage: "arrow.right.to.line") { session.presentEditor(.continueIdea) }.accessibilityIdentifier("tools.continue")
-            Button("Chords from a song or photo", systemImage: "camera.viewfinder") { session.presentEditor(.chordImport) }.accessibilityIdentifier("tools.chord-photo")
-            Button("Song form from lyrics", systemImage: "text.append") { session.presentEditor(.lyricsForm) }.accessibilityIdentifier("tools.lyrics-form")
-        }.accessibilityIdentifier("tools.create")
-        Menu("Understand", systemImage: "text.book.closed") {
-            Button("Explain my song", systemImage: "text.book.closed") { session.presentEditor(.explainSong) }.accessibilityIdentifier("tools.explain")
-            Button("Arrangement doctor", systemImage: "stethoscope") { session.presentEditor(.doctor) }.accessibilityIdentifier("tools.doctor")
-            Button("Mix in words", systemImage: "text.bubble") { session.presentEditor(.mixWords) }.accessibilityIdentifier("tools.mix-words")
-        }.accessibilityIdentifier("tools.understand")
-        Menu("Learn", systemImage: "graduationcap") {
-            Button("Rhythm trainer", systemImage: "metronome") { session.presentEditor(.rhythmTrainer) }.accessibilityIdentifier("tools.trainer")
-            Button("Harmony teacher", systemImage: "person.fill.questionmark") { session.presentEditor(.teacher) }.accessibilityIdentifier("tools.teacher")
-            // 54: lessons with exercises checked on your song, and assignments for students.
-            Button("Harmony course", systemImage: "book.closed") { session.presentEditor(.course) }.accessibilityIdentifier("course.open")
-        }.accessibilityIdentifier("tools.learn")
-    }
     @ViewBuilder private var tools:some View {
         if dynamicType.isAccessibilitySize {
-            Menu("Studio tools"){
-                Button("New track from a description") { session.openTrackBuilder() }
-                Button("Backing") { session.openBacking() }
-                if !showsRootBassLane {
-                    Button("+ Add root bass") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
-                }
-                Button("Harmony lab"){session.presentEditor(.harmony)};Button("Piano roll"){session.openNotes()};Button("Claude: compose in words",systemImage:"sparkles"){session.presentEditor(.assistant)}.accessibilityIdentifier("assistant.open");Button("Voice to MIDI"){session.presentEditor(.voice)};Button("Perform"){session.sheet = .perform};Button(BackingCopy.text("Play over a backing track")){session.finishTake();session.sheet = .backingMode};Button(TapeCopy.text("Tape loop"),systemImage:"recordingtape"){session.openTapeLooper()}.accessibilityIdentifier("tape.open.menu");Button("MIDI devices"){session.presentEditor(.midiDevices)}
-                // 57: the same AI tools as the compact menu, so large type misses none of them.
-                Button("Restyle"){session.presentEditor(.restyle)}.accessibilityIdentifier("tools.restyle")
-                Button("Add transitions"){session.run(.transitions)}.accessibilityIdentifier("tools.transitions")
-                Button("Scale or handpan"){session.presentEditor(.scalePicker)}.accessibilityIdentifier("tools.scale")
-                aiToolMenus
-                Button("Band sheet"){session.presentEditor(.bandSheet)}
-                Button(LoopsText.string("Loops…")){session.presentEditor(.loops)}.accessibilityIdentifier("tools.loops")
-                Divider()
-                Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
-            }.font(.headline).foregroundStyle(.primary).frame(maxWidth:.infinity,minHeight:44)
+            GridToolsMenu(session:session,rootBass:showsRootBassLane,large:true).equatable()
+                .font(.headline).foregroundStyle(.primary).frame(maxWidth:.infinity,minHeight:44)
                 .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
         }else{
             // 66 · Design #24 and HIG Toolbars (December 2026 report): the Grid's toolbar in the shell's glass vocabulary.
@@ -877,45 +838,12 @@ struct GridView: View {
                 }.padding(.horizontal,4)
                     // 58-LG: the tools float on glass; labels are hierarchical, lime is kept for Play.
                     .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
-                Menu{
-                    // 60: a whole song from a description (always a new project).
-                    Button(WS.t("Whole song…"), systemImage:"sparkles") { session.openWholeSong() }.accessibilityIdentifier("tools.whole-song")
-                    Button("New track from a description", systemImage:"music.note.list") { session.openTrackBuilder() }
-                    // 57: the same chords in another style; transitions between every part; the song's scale.
-                    Button("Restyle", systemImage:"paintpalette") { session.presentEditor(.restyle) }.accessibilityIdentifier("tools.restyle")
-                    Button("Add transitions", systemImage:"diamond.fill") { session.run(.transitions) }.accessibilityIdentifier("tools.transitions")
-                    Button("Scale or handpan", systemImage:"circle.hexagongrid") { session.presentEditor(.scalePicker) }.accessibilityIdentifier("tools.scale")
-                    // 57: generators (on this iPhone, finer with Claude), understanding and learning.
-                    aiToolMenus
-                    Button("Band sheet", systemImage:"doc.richtext") { session.presentEditor(.bandSheet) }.accessibilityIdentifier("tools.bandsheet")
-                    // 60: note loops that move to the song's key and tempo (group R).
-                    Button(LoopsText.string("Loops…"), systemImage:"square.stack.3d.down.right") { session.presentEditor(.loops) }.accessibilityIdentifier("tools.loops")
-                    if !showsRootBassLane {
-                        Button("+ Add root bass", systemImage:"waveform") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
-                    }
-                    Button("Voice",systemImage:"waveform.badge.mic"){session.presentEditor(.voice)}.accessibilityIdentifier("voice.open")
-                    // 54: record a voice or an instrument as audio over the song.
-                    Button("Record audio",systemImage:"mic.circle"){session.presentEditor(.audioTracks)}.accessibilityIdentifier("audio.open")
-                    // 61 · T: a song file becomes a new song made of its stems.
-                    Button{session.presentEditor(.stems)}label:{Label{Text(verbatim:StemsCopy.text("Song to stems…"))}icon:{Image(systemName:"waveform.badge.plus")}}.accessibilityIdentifier("grid.stems")
-                    Button("Perform",systemImage:"waveform.path"){session.finishTake();session.sheet = .perform}.accessibilityIdentifier("perform.open")
-                    // 69 · Backing mode: play live over the song (minus-one, click, setlist).
-                    Button{session.finishTake();session.sheet = .backingMode}label:{Label{Text(verbatim:BackingCopy.text("Play over a backing track"))}icon:{Image(systemName:"music.note.list")}}.accessibilityIdentifier("backing.open")
-                    Button{session.openTapeLooper()}label:{Label{Text(verbatim:TapeCopy.text("Tape loop"))}icon:{Image(systemName:"recordingtape")}}.accessibilityIdentifier("tape.open")
-                    Button("MIDI devices",systemImage:"pianokeys"){session.presentEditor(.midiDevices)}.accessibilityIdentifier("midi.open")
-                    Divider()
-                    Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
-                }label:{Image(systemName:"ellipsis").frame(width:44,height:44)}.accessibilityLabel("More studio tools").accessibilityIdentifier("tools.more")
+                GridToolsMenu(session:session,rootBass:showsRootBassLane,large:false).equatable()
                     // 66: a symbol without a border (HIG), on its own glass circle, with its own glass identity
                     // (the labelled group keeps "grid.tools" and morphs into the chord entry; More fades).
                     .luzGlass(in:Circle()).glassEffectID("grid.tools.more",in:gridGlass)
             }.buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(.primary)
         }
-    }
-    /// U37 · The kernel's level for the first track of a role (0 when silent).
-    private func levelFor(_ role:TrackRole)->Float{
-        guard let index=session.displayProject.tracks.firstIndex(where:{$0.role == role}),session.audio.meters.indices.contains(index)else{return 0}
-        return session.audio.meters[index]
     }
     func trackLabel(_ role: TrackRole,height: CGFloat)->some View {
         let index=session.displayProject.tracks.firstIndex(where:{$0.role == role})
@@ -934,7 +862,7 @@ struct GridView: View {
             if let index{muteSoloRow(index:index)}
         }.padding(.leading,8).padding(.trailing,10).frame(width:gutter,height:height,alignment:.leading)
             .background(Color.ink)
-            .overlay(alignment:.trailing){TrackLevelBar(level:levelFor(role),color:Color.track(role)).padding(.vertical,12)}
+            .overlay(alignment:.trailing){TrackLevelBar(audio:session.audio,meter:index.map(EngineMeter.bus),color:Color.track(role)).padding(.vertical,12)}
             .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.4)).frame(height:0.5)}
     }
     private func melodyTrackLabel(_ track:Track)->some View {
@@ -947,7 +875,7 @@ struct GridView: View {
             if let index{muteSoloRow(index:index)}
         }.padding(.leading,6).padding(.trailing,10).frame(width:gutter,height:melodyHeight,alignment:.leading)
             .background(Color.ink)
-            .overlay(alignment:.trailing){TrackLevelBar(level:{let i=index ?? -1;return session.audio.meters.indices.contains(i) ? session.audio.meters[i]:0}(),color:Color.mint).padding(.vertical,12)}
+            .overlay(alignment:.trailing){TrackLevelBar(audio:session.audio,meter:index.map(EngineMeter.bus),color:Color.mint).padding(.vertical,12)}
             .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.4)).frame(height:0.5)}
     }
     /// 56 · Mute and solo right on the track, the same switches as the mixer.
@@ -1484,7 +1412,7 @@ struct GridView: View {
             }
         }.padding(.leading,6).padding(.trailing,10).frame(width:gutter,height:melodyHeight,alignment:.leading)
             .background(Color.ink)
-            .overlay(alignment:.trailing){TrackLevelBar(level:session.audio.audioMeter(lane),color:StemLane.color(track)).padding(.vertical,12)}
+            .overlay(alignment:.trailing){TrackLevelBar(audio:session.audio,meter:.recording(lane),color:StemLane.color(track)).padding(.vertical,12)}
             .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.4)).frame(height:0.5)}
     }
     func gridBackground(height: CGFloat)->some View {
@@ -1633,7 +1561,7 @@ struct QuickTrackCard: View {
                     session.exportClip = .short
                     session.sheet = .export
                 } label: { Label("Share 15 s", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44) }
-                    .buttonStyle(StudioActionStyle()).accessibilityIdentifier("quick.share")
+                    .buttonStyle(StudioActionStyle()).disabled(working).accessibilityIdentifier("quick.share")
                 Button {
                     working = true
                     Task { await session.anotherQuickTrack(); working = false }
@@ -1676,12 +1604,109 @@ struct NextStepCard: View {
     }
 }
 
+/// 84 · «…» on the Grid (and "Studio tools" at the large type sizes): a view of its own that is built again only when its rows change. The
+/// Grid is drawn again while its bars follow the playhead and while the music changes; a menu that is open must not be rebuilt with it.
+struct GridToolsMenu: View, Equatable {
+    let session: Session
+    /// The lanes show the root bass; without its lane the menu adds one.
+    let rootBass: Bool
+    /// "Studio tools" as words, for the accessibility type sizes.
+    let large: Bool
+
+    nonisolated static func == (a: Self, b: Self) -> Bool { a.session === b.session && a.rootBass == b.rootBass && a.large == b.large }
+
+    var body: some View {
+        if large { largeMenu } else { compactMenu }
+    }
+
+    /// 57 · Create · Understand · Learn: the AI and learning tools, the same in the compact and the large-type menu.
+    @ViewBuilder private var aiToolMenus: some View {
+        Menu("Create", systemImage: "sparkles") {
+            // 59: Claude first: a whole track from words.
+            Button("Compose a track with Claude", systemImage: "sparkles") { session.openComposer() }.accessibilityIdentifier("tools.claude-compose")
+            Button("Write in the scale", systemImage: "music.quarternote.3") { session.openGenerator(.melodyWriter) }.accessibilityIdentifier("tools.melody")
+            Button("Backing under my phrase", systemImage: "waveform.and.mic") { session.openGenerator(.phraseBacking) }.accessibilityIdentifier("tools.phrase")
+            Button("New versions of this part", systemImage: "square.stack.3d.up") { session.presentEditor(.partVariants) }.accessibilityIdentifier("tools.variants")
+            Button("Continue the idea", systemImage: "arrow.right.to.line") { session.presentEditor(.continueIdea) }.accessibilityIdentifier("tools.continue")
+            Button("Chords from a song or photo", systemImage: "camera.viewfinder") { session.presentEditor(.chordImport) }.accessibilityIdentifier("tools.chord-photo")
+            Button("Song form from lyrics", systemImage: "text.append") { session.presentEditor(.lyricsForm) }.accessibilityIdentifier("tools.lyrics-form")
+        }.accessibilityIdentifier("tools.create")
+        Menu("Understand", systemImage: "text.book.closed") {
+            Button("Explain my song", systemImage: "text.book.closed") { session.presentEditor(.explainSong) }.accessibilityIdentifier("tools.explain")
+            Button("Arrangement doctor", systemImage: "stethoscope") { session.presentEditor(.doctor) }.accessibilityIdentifier("tools.doctor")
+            Button("Mix in words", systemImage: "text.bubble") { session.presentEditor(.mixWords) }.accessibilityIdentifier("tools.mix-words")
+        }.accessibilityIdentifier("tools.understand")
+        Menu("Learn", systemImage: "graduationcap") {
+            Button("Rhythm trainer", systemImage: "metronome") { session.presentEditor(.rhythmTrainer) }.accessibilityIdentifier("tools.trainer")
+            Button("Harmony teacher", systemImage: "person.fill.questionmark") { session.presentEditor(.teacher) }.accessibilityIdentifier("tools.teacher")
+            // 54: lessons with exercises checked on your song, and assignments for students.
+            Button("Harmony course", systemImage: "book.closed") { session.presentEditor(.course) }.accessibilityIdentifier("course.open")
+        }.accessibilityIdentifier("tools.learn")
+    }
+
+    private var largeMenu: some View {
+        Menu("Studio tools"){
+            Button("New track from a description") { session.openTrackBuilder() }
+            Button("Backing") { session.openBacking() }
+            if !rootBass {
+                Button("+ Add root bass") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
+            }
+            Button("Harmony lab"){session.presentEditor(.harmony)};Button("Piano roll"){session.openNotes()};Button("Claude: compose in words",systemImage:"sparkles"){session.presentEditor(.assistant)}.accessibilityIdentifier("assistant.open");Button("Voice to MIDI"){session.presentEditor(.voice)};Button("Perform"){session.sheet = .perform};Button(BackingCopy.text("Play over a backing track")){session.finishTake();session.sheet = .backingMode};Button(TapeCopy.text("Tape loop"),systemImage:"recordingtape"){session.openTapeLooper()}.accessibilityIdentifier("tape.open.menu");Button("MIDI devices"){session.presentEditor(.midiDevices)}
+            // 57: the same AI tools as the compact menu, so large type misses none of them.
+            Button("Restyle"){session.presentEditor(.restyle)}.accessibilityIdentifier("tools.restyle")
+            Button("Add transitions"){session.run(.transitions)}.accessibilityIdentifier("tools.transitions")
+            Button("Scale or handpan"){session.presentEditor(.scalePicker)}.accessibilityIdentifier("tools.scale")
+            aiToolMenus
+            Button("Band sheet"){session.presentEditor(.bandSheet)}
+            Button(LoopsText.string("Loops…")){session.presentEditor(.loops)}.accessibilityIdentifier("tools.loops")
+            Divider()
+            Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
+        }
+    }
+
+    private var compactMenu: some View {
+        Menu{
+            // 60: a whole song from a description (always a new project).
+            Button(WS.t("Whole song…"), systemImage:"sparkles") { session.openWholeSong() }.accessibilityIdentifier("tools.whole-song")
+            Button("New track from a description", systemImage:"music.note.list") { session.openTrackBuilder() }
+            // 57: the same chords in another style; transitions between every part; the song's scale.
+            Button("Restyle", systemImage:"paintpalette") { session.presentEditor(.restyle) }.accessibilityIdentifier("tools.restyle")
+            Button("Add transitions", systemImage:"diamond.fill") { session.run(.transitions) }.accessibilityIdentifier("tools.transitions")
+            Button("Scale or handpan", systemImage:"circle.hexagongrid") { session.presentEditor(.scalePicker) }.accessibilityIdentifier("tools.scale")
+            // 57: generators (on this iPhone, finer with Claude), understanding and learning.
+            aiToolMenus
+            Button("Band sheet", systemImage:"doc.richtext") { session.presentEditor(.bandSheet) }.accessibilityIdentifier("tools.bandsheet")
+            // 60: note loops that move to the song's key and tempo (group R).
+            Button(LoopsText.string("Loops…"), systemImage:"square.stack.3d.down.right") { session.presentEditor(.loops) }.accessibilityIdentifier("tools.loops")
+            if !rootBass {
+                Button("+ Add root bass", systemImage:"waveform") { session.presentEditor(.bass) }.accessibilityIdentifier("bass.open")
+            }
+            Button("Voice",systemImage:"waveform.badge.mic"){session.presentEditor(.voice)}.accessibilityIdentifier("voice.open")
+            // 54: record a voice or an instrument as audio over the song.
+            Button("Record audio",systemImage:"mic.circle"){session.presentEditor(.audioTracks)}.accessibilityIdentifier("audio.open")
+            // 61 · T: a song file becomes a new song made of its stems.
+            Button{session.presentEditor(.stems)}label:{Label{Text(verbatim:StemsCopy.text("Song to stems…"))}icon:{Image(systemName:"waveform.badge.plus")}}.accessibilityIdentifier("grid.stems")
+            Button("Perform",systemImage:"waveform.path"){session.finishTake();session.sheet = .perform}.accessibilityIdentifier("perform.open")
+            // 69 · Backing mode: play live over the song (minus-one, click, setlist).
+            Button{session.finishTake();session.sheet = .backingMode}label:{Label{Text(verbatim:BackingCopy.text("Play over a backing track"))}icon:{Image(systemName:"music.note.list")}}.accessibilityIdentifier("backing.open")
+            Button{session.openTapeLooper()}label:{Label{Text(verbatim:TapeCopy.text("Tape loop"))}icon:{Image(systemName:"recordingtape")}}.accessibilityIdentifier("tape.open")
+            Button("MIDI devices",systemImage:"pianokeys"){session.presentEditor(.midiDevices)}.accessibilityIdentifier("midi.open")
+            Divider()
+            Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
+        }label:{Image(systemName:"ellipsis").frame(width:44,height:44)}.accessibilityLabel("More studio tools").accessibilityIdentifier("tools.more")
+    }
+}
+
 /// U37 · A thin level meter at the edge of a track header: the track colour fills from the bottom
 /// with the kernel's level; at rest it is the faint track line.
+/// 84: it reads the engine here and not in the Grid, which holds the tools' menu.
 struct TrackLevelBar: View {
-    let level: Float
+    let audio: AudioController
+    /// Nil for a track without a bus of its own.
+    let meter: EngineMeter?
     let color: Color
     var body: some View {
+        let level = meter?.level(audio) ?? 0
         GeometryReader { geometry in
             ZStack(alignment: .bottom) {
                 Rectangle().fill(color.opacity(0.35))

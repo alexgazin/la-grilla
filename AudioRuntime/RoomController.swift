@@ -674,6 +674,7 @@ import UIKit
     /// Starts or stops the kernel so the anchor is heard at `atHost` (host clock) on this device.
     private func schedule(_ state: RoomTransportState, play: Bool, tick: Double, atHost: Double) {
         guard session.ensureAudio() else { return }
+        if play { session.audio.takeOutput() } // 84: another app's music stops, as it does at Play
         var shifted = state
         shifted.anchorHost = atHost
         let timeline = RoomTimeline(state: shifted, outputLatency: outputLatency, calibration: calibration)
