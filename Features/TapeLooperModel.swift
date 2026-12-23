@@ -188,8 +188,9 @@ struct TapePerformance: Sendable {
             silentSince = nil
             engine.wake()
             // Pause means silence: a first pass that is being recorded ends and is kept, and the tapes and the song under them stop. Play
-            // starts what was heard: the tapes that hold a loop and the song.
-            if turning || engine.backingPlaying { stopAll() } else { playAll() }
+            // starts what was heard.
+            if shownPlaying { stopAll() } else { playAll() }
+            showCard()
         }
         microphone = engine.microphone
         showCard()
@@ -245,11 +246,12 @@ struct TapePerformance: Sendable {
     @ObservationIgnored private var away = false
     @ObservationIgnored private var silentSince: Date?
     private var turning: Bool { engine.loopers.prefix(deck.tapes.count).contains { $0.currentMode != .empty && $0.currentMode != .stopped } }
-    /// Something is heard or recorded: a tape that turns or waits to record, the song underneath, the open input played through the tape.
-    private var sounds: Bool { recording || engine.backingPlaying || turning || (microphone && settings.monitor > 0) }
+    /// Something is heard or recorded: a tape that turns or waits to record, the song underneath (also while it is prepared), the open
+    /// input played through the tape.
+    private var sounds: Bool { recording || backing || turning || (microphone && settings.monitor > 0) }
     /// The lock screen names the Tape, and its Play and Stop are those of every tape together.
     private func showCard() {
-        session.tapeCard = Session.TapeCard(title: TapeCopy.text("Tape"), playing: turning || engine.backingPlaying)
+        session.tapeCard = Session.TapeCard(title: TapeCopy.text("Tape"), playing: shownPlaying)
     }
     /// Stopped from the lock screen, the tape rests as well, once it has been silent for a moment.
     private func restWhenSilent() {
@@ -298,6 +300,7 @@ struct TapePerformance: Sendable {
         pollPedals()
         stepJourney()
         stepGenerator()
+        if engine.loopers.prefix(deck.tapes.count).allSatisfy(\.settled) { asked = nil }
         showCard()
         restWhenSilent()
     }
@@ -306,7 +309,7 @@ struct TapePerformance: Sendable {
     // MARK: The big button (as a loop pedal)
 
     func mainAction() {
-        songWaits = false
+        paused.song = false
         let looper = engine.looper
         Luz.Haptics.selection()
         switch mode {
@@ -323,25 +326,51 @@ struct TapePerformance: Sendable {
     }
 
     func playStop() {
-        songWaits = false
+        paused.song = false
         if mode == .playing || mode == .overdubbing { engine.looper.stop() } else { engine.looper.play() }
     }
-    /// 84: the lock screen stopped the song under the tape: its switch says so, and Play there brings it back with the tapes, unless the
-    /// tapes were used in the app since.
-    @ObservationIgnored private var songWaits = false
-    /// Every tape and the song under them stop together, or play together (the lock screen).
+
+    // MARK: 84 · Pause and Play on the lock screen and the headphones
+
+    /// What was heard at the last Pause there: the tapes by their place, and the song if its switch was on. Play brings back exactly that,
+    /// without the song when the tapes were used in the app since.
+    private struct Heard { var tapes: Set<Int> = []; var song = false }
+    @ObservationIgnored private var paused = Heard()
+    /// What was asked there last (true is Play), until the sound card has taken it: a quick second press goes by that.
+    @ObservationIgnored private var asked: Bool?
+    /// How many times it was paused, so that a take still being read at a Pause stays silent like the rest.
+    @ObservationIgnored private var pauses = 0
+    private var shownPlaying: Bool { asked ?? (turning || engine.backingPlaying) }
+    /// The places of the tapes that play, or take a layer or their first pass.
+    private var heardTapes: Set<Int> {
+        if let asked { return asked ? paused.tapes : [] }
+        return Set(deck.tapes.indices.filter { [.playing, .overdubbing, .recording].contains(engine.loopers[$0].currentMode) })
+    }
+
+    /// Every tape and the song under them stop together. A Pause that finds nothing to remember keeps what the one before remembers.
     private func stopAll() {
-        for looper in engine.loopers.prefix(deck.tapes.count) where looper.currentMode != .empty && looper.currentMode != .stopped { looper.stop() }
-        if backing { songWaits = true; backing = false }
+        let tapes = heardTapes
+        if !tapes.isEmpty || backing { paused = Heard(tapes: tapes, song: backing) }
+        for place in deck.tapes.indices { engine.loopers[place].stop() }
+        backing = false
         engine.playBacking(false)
+        asked = false
+        pauses += 1
     }
     private func playAll() {
-        for looper in engine.loopers.prefix(deck.tapes.count) where looper.currentLoopFrames > 0 { looper.play() }
-        if songWaits { songWaits = false; backing = true; engine.playBacking(true) }
+        let loops = Set(deck.tapes.indices.filter { engine.loopers[$0].currentLoopFrames > 0 || !engine.loopers[$0].settled })
+        var tapes = paused.tapes.intersection(loops)
+        // Nothing is remembered, or nothing of it is left: every tape that holds a loop.
+        if tapes.isEmpty && !paused.song { tapes = loops }
+        paused.tapes = tapes
+        for place in tapes { engine.loopers[place].play() }
+        if paused.song { backing = true; engine.playBacking(true) }
+        asked = tapes.isEmpty ? nil : true
     }
+
     func undoLayer() { engine.looper.undoLayer(); waveformStale = true }
     func restart() { engine.looper.restart() }
-    func clear() { engine.looper.clear(); waveformStale = true }
+    func clear() { engine.looper.clear(); paused.tapes.remove(deck.selected); waveformStale = true }
     func brake(_ on: Bool) { for looper in engine.loopers { looper.setBrake(on) }; if on { Luz.Haptics.selection() } }
     /// 72 · Two reels: a loop that records all the time and slowly forgets.
     func startEcho() {
@@ -423,11 +452,10 @@ struct TapePerformance: Sendable {
         guard let url = session.tapeSourceURL(assetID) else { error = TapeCopy.text("This file could not be read as audio."); return }
         working = true
         defer { working = false }
-        let seconds = engine.looper.loopCapacitySeconds - 1
+        let seconds = engine.looper.loopCapacitySeconds - 1, before = pauses
         do {
             let audio = try await Task.detached(priority: .userInitiated) { try Self.decode(url, seconds: seconds) }.value
-            engine.looper.load(left: audio.left, right: audio.right)
-            waveformStale = true
+            put(audio, since: before)
             notice = TapeCopy.format("%@ is on the tape.", title)
         } catch { self.error = TapeCopy.text("This file could not be read as audio.") }
     }
@@ -435,25 +463,34 @@ struct TapePerformance: Sendable {
     func loadTrack(_ trackID: UUID, title: String) async {
         working = true
         defer { working = false }
-        let bars = max(1, min(16, settings.loopBeats.map { max(1, $0 / 4) } ?? 4))
+        let bars = max(1, min(16, settings.loopBeats.map { max(1, $0 / 4) } ?? 4)), before = pauses
         do {
             let url = try await session.renderTapeSource(track: trackID, bars: bars)
             let seconds = engine.looper.loopCapacitySeconds - 1
             let audio = try await Task.detached(priority: .userInitiated) { try Self.decode(url, seconds: seconds) }.value
             try? FileManager.default.removeItem(at: url)
-            engine.looper.load(left: audio.left, right: audio.right)
-            waveformStale = true
+            put(audio, since: before)
             notice = TapeCopy.format("%@ is on the tape.", title)
         } catch { self.error = error.localizedDescription }
+    }
+
+    /// What was read or rendered comes onto the tape and plays at once. 84: when the lock screen has paused since it was asked for, it waits
+    /// for Play with the other tapes.
+    private func put(_ audio: (left: [Float], right: [Float]), since before: Int) {
+        engine.looper.load(left: audio.left, right: audio.right)
+        if pauses != before, !shownPlaying { engine.looper.stop(); paused.tapes.insert(deck.selected) }
+        waveformStale = true
     }
 
     // MARK: 72 · The song underneath
 
     func setBacking(_ on: Bool) async {
-        songWaits = false
+        paused.song = false
         backing = on
         if !on { engine.playBacking(false); return }
         if !backingReady {
+            // 84: it is being prepared already and starts by itself.
+            guard !backingWorking else { return }
             backingWorking = true
             defer { backingWorking = false }
             do {
@@ -465,9 +502,12 @@ struct TapePerformance: Sendable {
                 backingReady = true
             } catch {
                 backing = false
+                paused.song = false
                 self.error = error.localizedDescription
                 return
             }
+            // 84: the lock screen has paused meanwhile: it stays silent until Play.
+            guard backing else { return }
         }
         engine.playBacking(true)
     }
@@ -494,13 +534,17 @@ struct TapePerformance: Sendable {
     func selectTape(_ index: Int) { deck.selected = index; Luz.Haptics.selection() }
     func addTape() { deck.addTape(); Luz.Haptics.selection() }
     func removeTape(_ index: Int) {
+        let heard = heardTapes
         engine.loopers[index].clear()
-        // The tapes after it move down: their audio moves with them.
+        // The tapes after it move down: their audio moves with them. 84: one that stood still stands still there as well.
         for i in index..<(deck.tapes.count - 1) {
             let next = engine.loopers[i + 1].loopStereo()
-            if !next.left.isEmpty { engine.loopers[i].load(left: next.left, right: next.right) } else { engine.loopers[i].clear() }
+            guard !next.left.isEmpty else { engine.loopers[i].clear(); continue }
+            engine.loopers[i].load(left: next.left, right: next.right)
+            if !heard.contains(i + 1) { engine.loopers[i].stop() }
         }
         engine.loopers[deck.tapes.count - 1].clear()
+        paused.tapes = Set(paused.tapes.filter { $0 != index }.map { $0 > index ? $0 - 1 : $0 })
         deck.removeTape(index)
     }
     func toggleMute(_ index: Int) { deck.muted[index].toggle() }

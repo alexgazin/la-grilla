@@ -84,6 +84,31 @@ private final class Held {
         #expect(hold.take() == 0.3 && hold.value == nil, "Even without another word of the system")
     }
 
+    /// The doubt after an echo is over after two quiet seconds: every step of VoiceOver waited a whole second from then on, and the steps
+    /// made within it became one.
+    @Test func anEchoIsForgottenAfterTwoQuietSeconds() {
+        let hold = Held()
+        hold.touch(true, at: 10); hold.move(to: 0.2, at: 10.5); hold.touch(false, at: 11)
+        hold.touch(true, at: 11.004)
+        #expect(hold.take() == 0.2)
+        #expect(hold.move(to: 0.3, at: 21) == SliderHold.rest, "Ten seconds later it is a step without a finger")
+        #expect(hold.take() == 0.3)
+        #expect(hold.move(to: 0.4, at: 21.3) == SliderHold.rest && hold.take() == 0.4, "And the one right after it as well")
+    }
+
+    /// A finger that corrects its drag may stand still for a while: its stops still belong to one drag.
+    @Test func aCorrectedDragWithLongStopsStaysOneDrag() {
+        let hold = Held()
+        hold.touch(true, at: 9); hold.move(to: 0.2, at: 9.5); hold.touch(false, at: 10)
+        #expect(hold.take() == 0.2)
+        hold.touch(true, at: 10.2)
+        for time in [10.3, 11.9, 12.4, 14.3, 15.5] {
+            #expect(hold.move(to: time / 20, at: time) == SliderHold.doubt, "At \(time) s")
+        }
+        #expect(hold.touch(false, at: 15.8) == SliderHold.rest)
+        #expect(hold.take() == 15.5 / 20 && hold.take() == nil, "One value, once")
+    }
+
     /// The word "on it" may come after the first movement: the value is held on, not taken in the middle of the drag.
     @Test func aLateBeginningKeepsTheValueUnderTheFinger() {
         let hold = Held()

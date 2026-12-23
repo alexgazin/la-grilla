@@ -862,6 +862,9 @@ public final class TapeLooper: @unchecked Sendable {
 
     public var currentMode: Mode { Mode(rawValue: modeValue.load(ordering: .relaxed)) ?? .empty }
     public var currentLoopFrames: Int { loopValue.load(ordering: .relaxed) }
+    /// 84: the audio thread has taken everything that was asked of the tape, so `currentMode` says what came of it. It does so with the next
+    /// buffer, or when a resting engine runs again.
+    public var settled: Bool { commandRead.load(ordering: .acquiring) == commandWrite.load(ordering: .relaxed) }
     public var loopSeconds: Double { Double(currentLoopFrames) / rate }
     public var canUndo: Bool { canUndoValue.load(ordering: .relaxed) }
     /// 72: seconds until recording starts (count-in or the next bar); 0 when not counting.
