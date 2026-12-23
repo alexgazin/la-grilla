@@ -9,6 +9,8 @@ on:
   workflow_dispatch:
 env:
   GRILLA_CASES: scripts/ci/intel_ui_cases.txt
+  # The Xcode of ios.yml. This image has the iOS 26.2 simulator that goes with it, for Intel too.
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 concurrency:
   group: intel-ui-${{ github.ref }}
   cancel-in-progress: ${{ contains(github.event.head_commit.message, '[intel-ui]') }}
@@ -26,15 +28,11 @@ jobs:
               output.write(f'GRILLA_NATIVE_DEADLINE_EPOCH={time.time()+155*60}\n')
           PY
       - uses: actions/checkout@v4
-      - name: Choose Xcode and look for an Intel simulator
+      - name: Record the machine and its simulators
         run: |
           set -o pipefail
           sw_vers; uname -m; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; df -h / | tail -1
           ls -d /Applications/Xcode*.app
-          XCODE=$(ls -d /Applications/Xcode_26.3*.app /Applications/Xcode_26*.app 2>/dev/null | head -1)
-          test -n "$XCODE"
-          echo "DEVELOPER_DIR=$XCODE/Contents/Developer" >> "$GITHUB_ENV"
-          export DEVELOPER_DIR="$XCODE/Contents/Developer"
           xcodebuild -version
           xcrun simctl list runtimes
           xcrun simctl list runtimes -j > simulator-runtimes.json
