@@ -140,7 +140,7 @@ extension MusicStyleProfile {
     /// The texture the profile plays, on top of `base` (the texture engine's preset for the same
     /// words). A sub-family plays its own preset, also where the engine's phrases read another one
     /// or none («современный акустический джаз, минимализм» is London jazz: quartal voicings in a
-    /// hall with a strings bed, not minimalism's clusters). A space
+    /// hall, not minimalism's clusters). A space
     /// the words spell or Claude chose replaces the preset's. A hall keeps the engine's hall sends,
     /// because the hall returns about 7 dB less than the classic room; a plate plays the classic
     /// room for the same reason. An acoustic profile never gets the synth pad. A sparse one swells
@@ -157,7 +157,8 @@ extension MusicStyleProfile {
             case .plate: spec.space = .room; spec.send = max(spec.send, 0.22)
             }
         }
-        if isAcoustic, spec.bed == .pad { spec.bed = .strings }
+        // 84: an acoustic song gets no held layer (one that is only "live" keeps the style's, on strings).
+        if isAcoustic, spec.bed == .pad { spec.bed = has(.acoustic) ? .none : .strings }
         if isElectronic, spec.bed == .strings || spec.bed == .organ { spec.bed = .pad }
         switch density {
         case .sparse?:
@@ -175,7 +176,7 @@ extension MusicStyleProfile {
         default: break
         }
         if technique(for: .bass) == .arco { spec.legato = true }
-        return spec
+        return spec.reading(words)
     }
 }
 

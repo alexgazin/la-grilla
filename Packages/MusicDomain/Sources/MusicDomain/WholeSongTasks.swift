@@ -39,7 +39,7 @@ public enum SongPlanTask: ClaudeTask {
     the instruments, not C major or A minor by habit; open on an idea of the song's own (a riff, a drum pickup, a held \
     pad, a bass figure, a break), not the style's usual first chords; avoid the most worn four-chord loops unless \
     the style is built on one.
-    - rhythm: a ready beat id from RHYTHMS (one family for the song), or none.
+    - rhythm: a ready beat id from RHYTHMS (one family for the song), or none; a named artist or song means its drums too.
     - players: from PLAYERS; choruses play harder than verses; vocalSpace gentle or strong in sung parts.
     - feel from FEEL; strumHand matters only with the strum texture (answer normal elsewhere).
     - tempo 50–220 BPM; key root and major or minor; scale "" unless the musician asks for a mode or a handpan.
@@ -49,6 +49,8 @@ public enum SongPlanTask: ClaudeTask {
     band that plays the style (bossa nova: nylon guitar, upright bass, flute; ambient: pad or strings; funk: rhodes, \
     slap bass; folk: banjo or kalimba; rock: electric guitar, bass guitar), a different band each time (not a guitar \
     for every style), the instruments the musician names first; "" keeps the style's own sound.
+    - an instrument the musician names that INSTRUMENTS does not list (a kanun, a sitar, a theremin): pick the nearest id \
+    and say in the explanation what is missing and what plays instead.
     - styleProfile: as in STYLE PROFILE; the parts follow its feel and voices, a substitution's instrument plays the \
     replaced one's part.
     - vocal: the singer's comfortable range as note names, at least an octave between E3 and D6 (low A3, high E5 for \
@@ -312,13 +314,19 @@ public enum WholeSongPrompt {
         var tempo = BeatPreset.presets(genre).first?.bpm ?? 100
         switch brief.mood { case .calm?, .sad?, .dreamy?: tempo -= 6; case .energetic?: tempo += 6; default: break }
         if let styled = profile?.tempo(for: Double(tempo)) { tempo = styled }
-        tempo = min(180, max(60, tempo))
+        // 84: a style the words name that plays its nearest genre's beat (ambient, blues, punk) keeps its own usual tempo (`StyleTempo`), and every
+        // variation is a few BPM away.
+        let usual = fixture ? nil : profile?.tempoRange ?? (brief.genre == nil ? StyleTempo.range(brief.text) : nil)
+        if profile?.tempo == nil, let usual {
+            tempo = usual.contains(tempo) ? StyleTempo.moved(Double(tempo), in: usual, variation: variation) : StyleTempo.pick(usual, seed: StyleHarmony.seed(words), variation: variation)
+        }
+        tempo = min(200, max(50, tempo))
         // 66: another tempo than the last song's for a similar request, inside the style's range, as the
         // backing composer moves it (`StyleForms.formPlan`); a tempo the words spell stays as spelled.
         if !fixture, StyleForms.enabled, profile?.tempo == nil, MusicStyleProfile.spelledTempo(brief.text) == nil, let last = brief.recent.last, abs(last.tempo - tempo) < 3 {
-            let range = profile?.tempoRange, shifts = [6, -6, 9, -9], start = tempo
+            let range = usual, shifts = [6, -6, 9, -9], start = tempo
             let pick = StyleForms.pick(StyleHarmony.seed(words), variation + min(4, brief.recent.count))
-            tempo = (0..<4).map { min(180, max(60, start + shifts[(pick + $0) % 4])) }.first { range?.contains($0) ?? true } ?? min(180, max(60, start + shifts[pick % 4]))
+            tempo = (0..<4).map { min(200, max(50, start + shifts[(pick + $0) % 4])) }.first { range?.contains($0) ?? true } ?? range.map { StyleTempo.pick($0, seed: StyleHarmony.seed(words), variation: variation, after: last.tempo) } ?? min(180, max(60, start + shifts[pick % 4]))
         }
         var keyed = Project(name: "", bars: 1)
         keyed.keyRoot = root; keyed.minor = minor
@@ -342,12 +350,13 @@ public enum WholeSongPrompt {
         // 65: verse, chorus and bridge each get the style's own progression; another version moves on.
         let verseBars = layout.first { $0.role == "verse" }?.bars ?? 8
         let harmony = StyleHarmony.song(family, project: keyed, seed: StyleHarmony.seed(words), variation: variation, verseBars: verseBars)
+        let hands = HandDrums.cycles(named: words, bpm: Double(tempo))  // 84
         let parts = layout.map { item -> WholeSongPlan.Part in
             let rule: RulesBackingComposer.Role = item.role == "chorus" ? .chorus : item.role == "bridge" ? .bridge : .verse
             let edge = ["intro", "outro"].contains(item.role)
             var chords = harmony.plan(StyleHarmony.kind(role: item.role), bars: item.bars)
             let beatVariation = variation + (rule == .chorus ? 1 : 0)
-            var beat = beatless || !item.drums ? nil : RulesBackingComposer.rhythm(for: genre, bpm: Double(tempo), variation: beatVariation)
+            var beat = beatless || !item.drums ? nil : HandDrums.turn(hands, beatVariation) ?? RulesBackingComposer.rhythm(for: genre, bpm: Double(tempo), variation: beatVariation)
             var partTexture = (rule == .bridge || edge) && texture != .handpan ? ChordTexture.pad : texture
             var partBass = rule == .bridge ? BassStyle.held : bass
             var partFeel = feel
@@ -355,7 +364,7 @@ public enum WholeSongPrompt {
             // 66: the profile's harmonic rhythm, beat (where the form's drums play), techniques, density and feel.
             if let profile {
                 chords = profile.slowed(chords)
-                if !beatless, item.drums, let styled = profile.rhythm(bpm: Double(tempo), variation: beatVariation, like: beat) { beat = styled }
+                if !beatless, item.drums, hands.isEmpty, let styled = profile.rhythm(bpm: Double(tempo), variation: beatVariation, like: beat) { beat = styled }
                 partTexture = profile.texture(partTexture, calm: rule == .bridge || edge, chordsInstrument: instruments.chords)
                 partBass = profile.bass(partBass, calm: rule == .bridge)
                 if form == nil { partEnergy = profile.energy(partEnergy) }
@@ -377,10 +386,12 @@ public enum WholeSongPrompt {
             : form.map { WholeSongStrings.t("A %@ song by rules on this iPhone, form: %@.", NSLocalizedString(genre.title, comment: "Genre"), $0.parts.map { StyleForms.localizedName($0.name) }.joined(separator: " → ")) }
             ?? WholeSongStrings.t("A %@ song by rules on this iPhone: two verses, a chorus three times and a bridge.",
                      NSLocalizedString(genre.title, comment: "Genre"))
-        return WholeSongPlan(title: title(brief, genre: genre), tempo: tempo, key: .init(root: ClaudeBacking.roots[root], mode: minor ? "minor" : "major"),
-                             scale: "", parts: parts, instruments: instruments,
-                             vocal: .init(low: minor ? "A3" : "C4", high: "E5", guide: "choir"), explanation: explanation,
-                             styleProfile: MusicStyleProfile.planField(for: [brief.text, brief.genre?.title ?? ""].joined(separator: " ")))
+        let plan = WholeSongPlan(title: title(brief, genre: genre), tempo: tempo, key: .init(root: ClaudeBacking.roots[root], mode: minor ? "minor" : "major"),
+                                 scale: "", parts: parts, instruments: instruments,
+                                 vocal: .init(low: minor ? "A3" : "C4", high: "E5", guide: "choir"), explanation: explanation,
+                                 styleProfile: MusicStyleProfile.planField(for: [brief.text, brief.genre?.title ?? ""].joined(separator: " ")))
+        // 84: the chords the description writes out play in the parts, as in the composer.
+        return WrittenChords.applied(to: plan, brief: brief)
     }
 
     /// A title from the description's first words, else the genre's name.

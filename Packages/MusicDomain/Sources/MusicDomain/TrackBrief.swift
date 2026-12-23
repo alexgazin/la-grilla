@@ -237,7 +237,8 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     /// A local starting point for common RU/EN descriptions, on this iPhone and without a network
     /// (also `TrackBriefTask`'s offline plan).
     public func suggesting(_ prompt:String) throws -> Self {
-        let text = prompt.lowercased()
+        // 84: "C4-E4-G4 / D4-F#4-A4" and «до мажор, ре мажор» are chords.
+        let prompt = WrittenChords.named(prompt), text = prompt.lowercased()
         if SongFormBrief.recognizes(prompt) { return try SongFormBrief.parse(prompt, base: self) }
         var result = self, matched = false
         result.songForm = nil
@@ -277,7 +278,10 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             // 66: the style's tempo range (London jazz 84–118 BPM).
             result.tempo = min(range.upperBound, max(range.lowerBound, result.tempo)); matched = true
         }
-        let lengthText = text.replacingOccurrences(of: Self.introPattern, with: "", options: .regularExpression)
+        // 84: «по 2 такта на аккорд» is no length of two bars.
+        let perChord = SongFormBrief.matches(SongFormBrief.perChordPattern, text).first.flatMap { $0.range.length > 0 ? $0 : nil }
+        let eachBars = perChord.map { SongFormBrief.value($0, in: text as NSString).isEmpty ? 1 : (try? SongFormBrief.duration($0, in: text)) ?? 1 } ?? 1
+        let lengthText = text.replacingOccurrences(of: Self.introPattern, with: "", options: .regularExpression).replacingOccurrences(of: SongFormBrief.perChordPattern, with: "", options: .regularExpression)
         if let token = group(#"(\d+)[\s-]*(?:bars?\b|такт)"#,in:lengthText) {
             guard let value=Int(token),[4,8,16].contains(value) else { throw TrackBriefError.invalidLength }
             result.bars=value; matched=true
@@ -298,7 +302,10 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         // tempo (the style's preset: C, Cm, Dm), so the old intro was recognisable by the third second.
         // With no key, tempo or chords in the words, they follow the description and the variation number;
         // the chords below are all written in the new key.
-        let writesChords = group(#"(?:аккорды|chords)\s*[:=]\s*([^;\n.!?]+)"#, in: prompt) != nil
+        let labelled = group(#"(?:аккорды|chords)\s*[:=]\s*([^;\n.!?]+)"#, in: prompt) != nil
+        // 84: "bossa nova, Am7 D7 Gmaj7" writes them without the word.
+        let written = labelled ? nil : WrittenChords.lines(prompt, root: result.root, minor: result.minor).first.flatMap { $0.steps.count <= 16 ? $0 : nil }
+        let writesChords = labelled || written != nil
         // Only for a new idea (a style or a mood): "add a sax" keeps the key the musician picked.
         if styled || moody, !writesChords, styled || result.chordText.isEmpty {
             let pick = StyleHarmony.seed(prompt) &+ UInt64(result.seed) &* 0x9E37_79B9
@@ -326,12 +333,25 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             matched = true
         }
         if let progression=group(#"(?:аккорды|chords)\s*[:=]\s*([^;\n.!?]+)"#,in:prompt) {
-            let symbols=try AssistantEngine.chordTokens(progression)
+            let list = progression.replacingOccurrences(of: SongFormBrief.perChordPattern, with: "", options: [.regularExpression, .caseInsensitive])
+            var symbols=try AssistantEngine.chordTokens(list)
             for symbol in symbols where (try? Chord.parse(symbol)) == nil { throw TrackBriefError.invalidChord(symbol) }
+            result.chordText=list;matched=true
+            // 84: «по 2 такта на аккорд»: one chord a bar, so each is written twice.
+            if eachBars > 1, let bars = [4, 8, 16].first(where: { $0 >= symbols.count * eachBars }) {
+                symbols = symbols.flatMap { Array(repeating: $0, count: eachBars) }
+                result.bars = max(result.bars, bars); result.chordText = symbols.joined(separator: " ")
+            }
             guard symbols.count<=result.bars else { throw TrackBriefError.tooManyChords }
-            result.chordText=progression;matched=true
             // 84: chords without a key are in the key they spell, not in the style's own; in the mode the words name, if they do.
             if !noted, let key = ChordKeyFinder.key(ofSymbols: symbols, mode: ChordKeyFinder.mode(in: text)) { result.root = key.root; result.minor = key.minor }
+        }
+        if let written {
+            var symbols = written.steps.flatMap { Array(repeating: $0.chord.symbol, count: max(1, $0.beats / 4)) }
+            if symbols.count > 16 { symbols = written.steps.map(\.chord.symbol) }
+            if symbols.count > result.bars, let bars = [4, 8, 16].first(where: { $0 >= symbols.count }) { result.bars = bars }
+            result.chordText = symbols.joined(separator: " "); matched = true
+            if !noted, let key = ChordKeyFinder.key(ofSymbols: symbols, mode: written.minor ?? ChordKeyFinder.mode(in: text)) { result.root = key.root; result.minor = key.minor }
         }
         if result.readInstruments(prompt, styled: styled) { matched = true }
         if result.introBars >= result.bars { result.introBars = 0 }

@@ -140,7 +140,7 @@ public enum LyricsForm {
         let genre = song.scale?.layout != nil ? BeatPreset.Genre.acoustic
             : song.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre ?? .pop
         let (texture, bass) = RulesBackingComposer.defaults(for: genre)
-        let beat = RulesBackingComposer.rhythm(for: genre, bpm: song.bpm)?.id ?? "none"
+        let beat = RulesBackingComposer.rhythm(for: genre, bpm: song.bpm, kit: HandDrums.kit(of: song))?.id ?? "none"
         let verses = roles.filter { $0 == "verse" }.count
         var verseNumber = 0
         let parts = groups.indices.map { index -> LyricsFormPlan.Part in

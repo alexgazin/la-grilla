@@ -17,7 +17,9 @@ struct Build65FormTests {
         let plan = RulesBackingComposer.plan(brief, project: .demo())
         let result = try ClaudeBacking.candidate(plan, brief: brief, project: .demo())
         // 77: a long drumless intro of the plan is shortened to a beat within 20 seconds, which is no fault of the plan.
-        #expect(result.repairs.filter { !$0.contains("starts within 20 seconds") }.isEmpty, "\(style): \(result.repairs)")
+        // 84: a background the app adds by itself is named, and nothing else is.
+        let added = result.project.tracks.filter(Texture.isBed).map(Texture.note(for:))
+        #expect(result.repairs.filter { !$0.contains("starts within 20 seconds") && !added.contains($0) }.isEmpty, "\(style): \(result.repairs)")
         return result.project
     }
 

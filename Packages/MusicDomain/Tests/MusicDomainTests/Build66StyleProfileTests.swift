@@ -354,7 +354,7 @@ struct Build66StyleProfileTests {
         // The texture engine reads Andrey's words as minimalism; the profile plays London jazz's texture.
         #expect(TextureSpec.family(Self.andrey) == "minimalism")
         let spec = MusicStyleProfile.read(Self.andrey).textureSpec(TextureSpec.preset(words: Self.andrey), words: Self.andrey)
-        #expect(spec.voicing == .quartal && spec.space == .hall && spec.send >= 0.26 && spec.bed == .strings, "\(spec)")
+        #expect(spec.voicing == .quartal && spec.space == .hall && spec.send >= 0.26 && spec.bed == .none, "84: no held layer nobody asked for: \(spec)")
         #expect(!spec.chorusDoubling && spec.arc != .strong && spec.legato, "Minimal: a gentle arc, nothing doubled; the bowed cello joined")
         // A spelled space wins; a plate plays the classic room (the plate returns about 7 dB less).
         #expect(MusicStyleProfile.read("British jazz, dry").textureSpec(TextureSpec(), words: "British jazz, dry").space == .dry)
@@ -439,8 +439,8 @@ struct Build66StyleProfileTests {
         #expect(WholeSongPrompt.rulesPlan(spelled, fixture: false).tempo == lastSong.tempo, "A spelled tempo stays")
         #expect(WholeSongPrompt.rulesPlan(WholeSongBrief(text: Self.andrey, language: .none), fixture: true).tempo == tempos[0], "The fixture keeps its tempo")
 
-        // The bed (`Texture`) rests in the handpan's intro, where the form rests the lead, and plays later.
-        let song = try #require(try WholeSongPipeline.run(WholeSongBrief(text: Self.andrey, language: .none), mode: .rules, defaults: SoundDefaults()).draft).project
+        // The bed (`Texture`) rests in the handpan's intro, where the form rests the lead, and plays later. 84: the words ask for it.
+        let song = try #require(try WholeSongPipeline.run(WholeSongBrief(text: Self.andrey + ", с тихим фоном", language: .none), mode: .rules, defaults: SoundDefaults()).draft).project
         let bed = try #require(song.tracks.firstIndex(where: Texture.isBed))
         let intro = song.sections[0]
         #expect(StyleHarmony.kind(of: intro.name) == .intro && intro.backing?.restingTracks?.contains(song.tracks[bed].id) == true)

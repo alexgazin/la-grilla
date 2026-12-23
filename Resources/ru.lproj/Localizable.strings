@@ -3152,6 +3152,11 @@
 "3-3-2 ripple" = "Рябь 3-3-2";
 "Maqsum" = "Максум";
 "Saidi" = "Саиди";
+"Tombak in Threes" = "Томбак на три";
+"Malfuf" = "Мальфуф";
+"Tabla Keherwa" = "Табла: кехерва";
+"Tabla Tintal" = "Табла: тинтал";
+"Tabla Fusion" = "Табла: фьюжн";
 "Baladi" = "Балади";
 "12/8 bell" = "Колокол 12/8";
 "Handpan groove A" = "Грув для хэндпана A";
@@ -3987,6 +3992,10 @@
 "Make the chorus with strings and brass" = "Сделай припев со струнными и медью";
 "Claude suggested “%@”; there isn’t one, so it used %@." = "Claude предложил «%@» — такого нет, взял «%@».";
 "Claude suggested “%@”; there isn’t one, so the track keeps its sound." = "Claude предложил «%@» — такого нет, звук дорожки не изменился.";
+"The answer had no beat, so the parts after the intro got one that suits the request." = "В ответе не было бита, поэтому части после вступления получили подходящий к запросу.";
+"The drums you named play without a band. Its tracks are muted; turn them on in the mixer." = "Названные ударные играют без группы. Её дорожки заглушены, их можно включить в микшере.";
+"The chords are written but muted, as you asked; turn them on in the mixer." = "Аккорды написаны, но заглушены, как вы просили; их можно включить в микшере.";
+"You play this yourself, so the song leaves it out: %@." = "На этом играете вы, поэтому в песне его нет: %@.";
 "The full version of %@ isn't downloaded yet; a similar sound plays for now." = "Полная версия «%@» ещё не скачана — пока играет похожий звук.";
 "Claude gets only the notes, not your voice recording · Claude · %@ · about %@" = "Claude получит только ноты, не запись голоса · Claude · %@ · около %@";
 "Claude removed %lld stray notes, evened the rhythm of %lld and kept the vibrato." = "Claude убрал %lld случайных нот, выровнял ритм %lld нот и оставил вибрато.";
@@ -4085,4 +4094,7 @@
 "Song position" = "Позиция в песне";
 "Chosen styles: %@" = "Выбраны стили: %@";
 "%@ was shortened to %d bars so the beat starts within 20 seconds." = "«%@» сокращена до %d тактов, чтобы бит начался в первые 20 секунд.";
+"%@ has the beat too, so it starts within 20 seconds." = "%@: бит звучит уже здесь, чтобы он вступил в первые 20 секунд.";
 "The words ask for a beat, so the parts after the intro got one." = "В запросе есть бит, поэтому части после вступления получили его.";
+"Added a quiet background: %@ (write “no background” to leave it out)." = "Добавлен тихий фон: %@ (чтобы убрать его, напишите «без фона»).";
+"The bass track is locked, so the bass keeps playing." = "Дорожка баса заблокирована, поэтому бас продолжает играть.";

@@ -158,7 +158,7 @@ public enum FormAnalysis {
                 let value = progression(roles[index], project: project)
                 if harmonyFree && !value.isEmpty { actions.append(SongAction(kind: "setChords", part: index + 1, value: value)) }
                 let genre = sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre ?? .pop
-                if project.tracks[1].locked != true, let preset = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm) { actions.append(SongAction(kind: "setRhythm", part: index + 1, value: preset.id)) }
+                if project.tracks[1].locked != true, let preset = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm, kit: HandDrums.kit(of: project)) { actions.append(SongAction(kind: "setRhythm", part: index + 1, value: preset.id)) }
                 add("silent", index, .important, text, actions)
             case .tooDense:
                 add("busy", index, .worth, text, sections[index].backing?.energy == .calm ? [] : [SongAction(kind: "setEnergy", part: index + 1, value: "calm")])

@@ -7,12 +7,20 @@ enum TanpuraDrone {
     static let sound = "tanpura"
     static let trackName = "Tanpura"
 
+    /// Whether the words name the drone itself ("with a tanpura", «на дроне»), or (`refused`) leave it out.
+    static func isNamed(_ words: String, refused: Bool = false) -> Bool {
+        let list = InstrumentRequest.words(words)
+        return list.indices.contains { index in
+            ["tanpur", "танпур", "drone", "дрон"].contains { list[index].hasPrefix($0) } && InstrumentRequest.negated(list, at: index) == refused
+        }
+    }
+
     /// Adds the drone when the words ask for it and a track is free. `sections`: the parts that were written.
     @discardableResult
     static func perform(_ project: inout Project, words: String, sections: Set<UUID>) -> Bool {
         guard BeatPreset.asksForTabla(words), InstrumentCatalog.entry(sound) != nil, project.tracks.count < 8,
               !project.tracks.contains(where: { $0.studioSound == sound }),
-              !InstrumentRequest.namesOnly(words) || words.lowercased().contains("tanpura") || words.lowercased().contains("танпур") else { return false }
+              isNamed(words) || (!isNamed(words, refused: true) && BackgroundWish(words).refused != BackgroundWish.all) else { return false }
         var track = Track(role: .melody)
         track.name = trackName
         track.studioSound = sound

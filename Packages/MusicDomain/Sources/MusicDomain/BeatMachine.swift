@@ -383,15 +383,25 @@ extension BeatPreset {
             (0, "X.....X...X.....|X..x..X...X....."), (1, "...x..x.....x...|...x..x.....x.x."),
             (15, ".x.......x......|.x.......x......"), (14, "x.xxx.xxx.xxx.xx|x.xxx.xxx.xxx.xx")],
             bassLine: "0:0:3 6:1:3 10:0:3 13:-2:3 16:0:3 22:1:3 26:3:3 29:1:3"),
+        // 84 · Cycles of the darbuka and the frame drums (`HandDrums`): 0 dum, 5 tek, 13 ka; the plain bar, then the filled one.
+        BeatPreset("world-tombak", "Tombak in Threes", .world, bpm: 96, kit: .world, bass: nil, minor: true, [
+            (0, "X........x......|X........x......"), (5, "...x..x.....x.x.|...x..x.....x.x."), (13, "................|..o..o..o..o...o")]),
+        BeatPreset("world-maqsum", "Maqsum", .world, bpm: 104, kit: .world, bass: nil, minor: true, [
+            (0, "X.......X.......|X.......X......."), (5, "..x...x.....x...|..x...x.....x..."), (13, "................|....oo....oo..oo")]),
+        BeatPreset("world-malfuf", "Malfuf", .world, bpm: 116, kit: .world, bass: nil, minor: true, [
+            (0, "X.......x.......|X.......x......."), (5, "...x..x....x..x.|...x..x....x..x."), (13, "................|..o..o....o..o.o")]),
+        BeatPreset("world-saidi", "Saidi", .world, bpm: 98, kit: .world, bass: nil, minor: true, [
+            (0, "X.....x.X.......|X.....x.X......."), (5, "..x.........x...|..x.........x..."), (13, "................|....oo....oo..oo")]),
         // 80 · Tabla cycles in straight time, two bars each, written stroke by stroke for `kit-tabla` (pads: 0 Ge, 1 Na, 2 Ti,
         // 3 Tun, 4 Dha, 5 Ka, 6 Ge with a glide, 7 Dhin, 8 Tu, 10 Te, 11 Tet, 13 soft Na, 14 a roll stroke, 15 Tin).
         // Keherwa: Dha Ge Na Ti · Na Ka Dhin Na. Tintal: Dha Dhin Dhin Dha ×2, Dha Tin Tin Na, Na Dhin Dhin Dha.
+        // 84: the bayan glides (pad 6) in every cycle, not only in the slow one.
         BeatPreset("tabla-keherwa", "Tabla Keherwa", .world, bpm: 96, kit: .world, bass: nil, minor: true, [
-            (4, "X...............|X..............."), (0, "..x.............|..x..........x.."), (1, "....x.........x.|....x.........x."),
+            (4, "X...............|X..............."), (6, "..x.............|..x............."), (0, "................|.............x.."), (1, "....x.........x.|....x.........x."),
             (2, "......x.........|......x..o......"), (13, "........x.......|........x......."), (5, "..........x.....|..........x....."),
             (7, "............X...|............X..."), (14, "...............o|.......oo......o")]),
         BeatPreset("tabla-tintal", "Tabla Tintal", .world, bpm: 120, kit: .world, bass: nil, minor: true, [
-            (4, "X.....x.X.....x.|X.............x."), (7, "..x.x.....x.x...|..........x.x..."), (15, "................|..x.x..........."),
+            (4, "X.....x.X.....x.|X.............x."), (7, "..x.......x.x...|............x..."), (6, "....x...........|..........x....."), (15, "................|..x.x..........."),
             (1, "................|......x.X......."), (14, ".......o.......o|.......o.....o.o"), (10, ".....o.......o..|...o.....o......")]),
         BeatPreset("tabla-fusion", "Tabla Fusion", .world, bpm: 88, kit: .world, bass: nil, minor: true, [
             (0, "X.........x.....|X......x..x....."), (6, "......x.........|..............x."), (1, "........X.......|........X......."),

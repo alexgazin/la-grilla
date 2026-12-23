@@ -591,6 +591,8 @@ public enum WholeSongRules {
         if defaults.studioMix { defaults.applyStudioSounds(to: &project) }
         // 65: a bass or melody still without a sound gets a stand-in synth, and the parts take the
         // generated-song levels (the guide sets its own just after).
+        // 84: "no synths" plays recorded instruments there.
+        if !InstrumentRequest.synthRefusal(words).isEmpty { AudibleArrangement.voice(&project); MusicStyleProfile.finishWithoutSynths(&project, words: words) }
         AudibleArrangement.finish(&project)
         var texture = words.isEmpty ? TextureSpec.preset(for: draft.genre ?? project.studioGenre) : TextureSpec.preset(words: words)
         // 66: shaped by the request's style profile (`MusicStyleProfile.textureSpec`).
@@ -600,6 +602,10 @@ public enum WholeSongRules {
         // 66: the bed rests where the style's form rests the lead (an ostinato intro stays the chords
         // alone), as in a backing (`StyleForms.restAdded`).
         if StyleForms.enabled, !words.isEmpty { StyleForms.restAdded(&project, brief: BackingBrief(style: words, form: .free), since: dressed) }
+        // 84: a bed nobody asked for is named in the notes.
+        if !BackgroundWish(words).asked {
+            result.repairs = MelodyWriting.unique(result.repairs + project.tracks.filter { !dressed.contains($0.id) && Texture.isBed($0) }.map(Texture.note(for:)))
+        }
         // 64: an electronic beat with no recorded kit plays its synthesized machine (808, 909…),
         // staged with the song, never the built-in kit.
         if RecordedKits.enabled, let pads = try? RecordedKits.addMachine(to: &project, fallback: (draft.genre ?? project.studioGenre).flatMap(RecordedKits.machine(for:))) {

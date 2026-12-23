@@ -11,11 +11,11 @@ public enum AppMusic {
     /// How many fingerprints a song keeps.
     public static let limit = 256
 
-    /// Remembers every melody, all lyrics and every track's sound of `project` that `before` did not have as the app's (all of them
-    /// without `before`), and forgets the ones that are no longer in the song.
+    /// Remembers every melody, all lyrics, every track's sound and every muted track of `project` that `before` did not have as the
+    /// app's (all of them without `before`), and forgets the ones that are no longer in the song.
     /// `choseKeyAndTempo`: the app was free to choose them, so they are its own even where they came out as before.
     public static func record(_ project: inout Project, since before: Project? = nil, choseKeyAndTempo: Bool = false) {
-        func all(_ song: Project) -> Set<Int> { prints(song).union(song.tracks.map(sound)) }
+        func all(_ song: Project) -> Set<Int> { prints(song).union(song.tracks.map(sound)).union(song.tracks.filter(\.mute).map(silence)) }
         let theirs = before.map { song in all(song).subtracting(song.appMusic ?? []) } ?? []
         var written = Set(all(project).subtracting(theirs).sorted().prefix(limit))
         // The chords, the beats, the key and the tempo as well (`wroteWhole`), when all of them find room beside the rest.
@@ -34,16 +34,25 @@ public enum AppMusic {
         return !prints(project).isSubset(of: project.appMusic ?? [])
     }
 
+    /// The tracks that play a melody of the musician's own.
+    static func ownTracks(_ project: Project) -> Set<UUID> {
+        let known = Set(project.appMusic ?? [])
+        return Set(project.tracks.filter { track in track.role == .melody && notes(of: track, in: project).contains { !known.contains(print($0)) } }.map(\.id))
+    }
+
     /// The song as the next one is written over it: without the band, the balance and the master the app gave the last song, so the
     /// second song starts where the first did, on a new project's tracks. What the musician chose stays: a locked track, a sound they
-    /// picked or recorded, a plug-in. A song the app wrote nothing in, or with the musician's own music in it, comes back as it is.
+    /// picked or recorded, a plug-in. A song the app wrote nothing in, or with the musician's own music in it, comes back as it is;
+    /// only the tracks the app muted for the last song (drums asked for alone) sound again.
     public static func cleared(_ project: Project) -> Project {
-        guard let known = project.appMusic, !hasOwn(project) else { return project }
+        guard let known = project.appMusic else { return project }
         let written = Set(known)
+        var song = project
+        for index in song.tracks.indices where song.tracks[index].mute && written.contains(silence(song.tracks[index])) { song.tracks[index].mute = false }
+        guard !hasOwn(project) else { return song }
         // The chords and the drums are the two tracks every song has: they start over with a new track's sound and fader.
         let first = Set([TrackRole.harmony, .drums].compactMap { role in project.tracks.first { $0.role == role }?.id })
-        var song = project
-        song.tracks = project.tracks.compactMap { track in
+        song.tracks = song.tracks.compactMap { track in
             guard track.locked != true, written.contains(sound(track)) else { return track }
             guard first.contains(track.id) else { return nil }
             var fresh = Track(role: track.role)
@@ -82,6 +91,9 @@ public enum AppMusic {
                           pads: track.padSamples, ownPads: track.studioKitOwnPads, voice: track.guideVoice, plugin: track.instrumentPlugin, frozen: track.pluginFreeze)
         return hash(((try? encoder.encode(value)) ?? Data(track.id.uuidString.utf8)).map(Int.init))
     }
+
+    /// That this track is muted: the app mutes the band under drums asked for alone.
+    static func silence(_ track: Track) -> Int { hash(Data((track.id.uuidString + " mute").utf8).map(Int.init)) }
 
     private static func notes(of track: Track, in project: Project) -> [[NoteEvent]] {
         let used = Set(track.clips.map(\.patternID))

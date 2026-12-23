@@ -51,6 +51,9 @@ import Testing
         let patterns = Self.drums(project)
         #expect(!patterns.isEmpty && patterns.allSatisfy { $0.template?.hasPrefix("tabla-") == true }, "\(patterns.map { $0.template ?? "-" })")
         try project.validate()
+        // 84: only the drum track was checked, and a piano and a bass played along with the solo tabla. In a fusion the band plays.
+        let heard = Set(Compiler.notes(project).map(\.track)), others = project.tracks.enumerated().filter { $0.element.role != .drums && !$0.element.mute && heard.contains($0.offset) }.map { $0.element.studioSound ?? "-" }
+        #expect(others.isEmpty == (style == "solo tabla"), "\(style): \(others)")
     }
 
     /// 82 · A tabla cycle chosen by hand brings the tabla (it got the congas), and no style picks one for another kit.
@@ -108,8 +111,10 @@ import Testing
     }
 
     @Test func classicRockPlaysTheCrunchAmp() throws {
-        let sounds = try Self.song("classic rock").tracks.compactMap(\.studioSound)
-        #expect(sounds.contains("electric-crunch-open") || !sounds.contains("electric-overdrive"), "\(sounds)")
+        let project = try Self.song("classic rock"), heard = Set(Compiler.notes(project).map(\.track))
+        let sounds = project.tracks.indices.filter { heard.contains($0) && !project.tracks[$0].mute }.compactMap { project.tracks[$0].studioSound }
+        // 84: "or no overdriven guitar at all" was true for a song without any distorted guitar; and what sounds counts, not a track's name.
+        #expect(sounds.contains("electric-crunch-open") && !sounds.contains("electric-overdrive"), "\(sounds)")
     }
 
     @Test func percussiveFingerstyleDrumsOnTheGuitar() throws {

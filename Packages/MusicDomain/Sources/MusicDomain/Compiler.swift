@@ -39,10 +39,11 @@ public enum Compiler {
         let shaped = project.sections.contains { !($0.backing?.isClassic ?? true) } || feelOn || !styles.isEmpty
         let bassIndex = project.tracks.firstIndex(where: {$0.role == .bass})
         // 65 · R: a bass line on a melody track (the track builder's) also keeps the voicings' bottom clear.
-        let hasBass = styles.isEmpty ? bassIndex != nil : InstrumentTargets.track(for: .bass, in: project) != nil
+        // 84: a bass that rests in every part ("no bass") leaves the chords their low root.
+        let hasBass = StyleBand.hasBass(project)
         let bassFeel = feelOn ? bassIndex.map { BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: project.tracks[$0].id), bass808: BackingFeel.is808(project.tracks[$0])) } : nil
         for (index, track) in project.tracks.enumerated() where track.role != .bass {
-            let chordFeel = feelOn && track.role == .harmony ? BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: track.id), hasBass: bassIndex != nil) : nil
+            let chordFeel = feelOn && track.role == .harmony ? BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: track.id), hasBass: bassIndex != nil && hasBass) : nil
             for clip in track.clips where clip.muted != true {
                 guard let pattern = project.patterns.first(where: {$0.id == clip.patternID}), pattern.length > 0 else { continue }
                 let ordered = track.role == .harmony && shaped ? pattern.chords.sorted { $0.tick < $1.tick } : pattern.chords

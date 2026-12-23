@@ -487,7 +487,7 @@ public enum BarWords {
         if InstrumentRequest.wantsRhythm(text), !leavesOutDrums(text), let first = parts.first {
             let listed = asksForBeat(text) && !InstrumentRequest.instruments(in: text).isEmpty
             let genre = RulesBackingComposer.genre(for: text) ?? (listed && !hasDrums(project, scope) ? .lofi : nil)
-            if let genre, let preset = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm) {
+            if let genre, let preset = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm, kit: HandDrums.kit(of: project)) {
                 actions.append(SongAction(kind: "setRhythm", part: first.offset + 1, fromBar: scope.lowerBound + 1, toBar: scope.upperBound, value: preset.id))
             }
         }
@@ -508,7 +508,9 @@ public enum BarWords {
     static func leavesOutDrums(_ text: String) -> Bool {
         let words = InstrumentRequest.words(text)
         let consumed = Set(InstrumentRequest.readings(words).flatMap { $0.index..<($0.index + $0.length) })
-        for (index, word) in words.enumerated() where !consumed.contains(index) && InstrumentRequest.isBeatWord(word) {
+        // 84: "no loud drums" and "no kick" leave the beat in (`DrumWish`).
+        let wish = DrumWish.of(text), leaves = wish.refused || !wish.silent.isEmpty
+        for (index, word) in words.enumerated() where leaves && !consumed.contains(index) && InstrumentRequest.isBeatWord(word) {
             if InstrumentRequest.negated(words, at: index) { return true }
         }
         let ambient = words.contains { ["эмбиент", "эмбиэнт", "амбиент", "эмбиента", "эмбиенте", "ambient"].contains($0) }

@@ -129,7 +129,8 @@ struct InstrumentCatalogTests {
     @Test func onlyTheCCBYRecordingsNeedACredit() throws {
         // 65: the Accurate-Salamander grand (CC BY 3.0) joins the Rhodes; every other shipped recording is CC0 or public domain.
         let lines = InstrumentCatalog.acknowledgements
-        #expect(Set(lines) == Set(SoundSources.attributions.filter { $0.collection != "groove-midi" }.map(\.line)), "80: with the five research data sets")
+        // 84: GuitarSet joins the Groove MIDI Dataset on the screen; both are played notes, no recordings of an instrument.
+        #expect(Set(lines) == Set(SoundSources.attributions.filter { !["groove-midi", "guitarset"].contains($0.collection) }.map(\.line)), "80: with the five research data sets")
         try InstrumentFixtures.with {
             #expect(InstrumentCatalog.acknowledgements == [SourceCredit.jRhodesCredit])
             let rhodes = try #require(InstrumentCatalog.entry("rhodes"))

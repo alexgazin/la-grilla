@@ -277,7 +277,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
 
         // The sub-family.
         let jazz = profile.family == .jazz || says(list, ["jazz*", "джаз*"])
-        let handpan = readings.contains { !$0.negated && $0.entry.id == "hang" }
+        let handpan = readings.contains { (!$0.negated || $0.own) && $0.entry.id == "hang" }
         let has = { (modifier: Modifier) in modifiers.contains(modifier) }
         if says(list, brokenBeatWords) { profile.subFamily = .brokenBeat }
         else if says(list, neoSoulWords) { profile.subFamily = .neoSoul }
@@ -551,7 +551,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
                 if wanted.drums == nil { wanted.drums = entry.id }
             } else if entry.roles == [.bass] || entry.family == .bass {
                 if wanted.bass == nil { wanted.bass = entry.id }
-            } else if entry.roles.contains(.harmony), wanted.chords == nil {
+            } else if entry.roles.contains(.harmony), wanted.chords == nil, !MissingSounds.sings(entry, among: InstrumentRequest.instruments(in: text)) {
                 wanted.chords = entry.id
             } else if wanted.melody == nil {
                 wanted.melody = entry.id
@@ -759,7 +759,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         guard shapesBeat else { return nil }
         var pool = curatedBeats.compactMap(BeatPreset.preset)
         if pool.isEmpty {
-            let all = BeatPreset.library.filter { !$0.isTabla && fits($0) }
+            let all = BeatPreset.library.filter { !$0.playsOwnKit && fits($0) }
             let own = all.filter { $0.genre == genre }
             pool = !own.isEmpty ? own : feel == nil ? [] : like.map { like in all.filter { $0.genre == like.genre } } ?? all
             // 67: none of `like`'s genre has the feel: any beat that has it, but never a loud one
@@ -904,22 +904,39 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
     /// A generated song finished the profile's way: an acoustic profile plays no synths (a stand-in
     /// or a band synth gives way to a recorded instrument for its part), among `tracks` (all of them
     /// when nil: the musician's own tracks keep their synths). The space and the room are the
-    /// texture's (`textureSpec(_:words:)`, `Texture.apply`).
-    public func finish(_ project: inout Project, tracks: Set<UUID>? = nil) {
+    /// texture's (`textureSpec(_:words:)`, `Texture.apply`). 84: what the `words` refuse plays nothing here either.
+    public func finish(_ project: inout Project, tracks: Set<UUID>? = nil, words: String = "") {
         guard isAcoustic else { return }
+        let jazz = subFamily == .londonJazz || family == .jazz, soulful = [.jazz, .modal, .soul].contains(harmonyFamily ?? family ?? .pop)
+        Self.record(&project, tracks: tracks, words: words, instruments: [
+            .bass: (substitution(for: .bass).map { [$0.instrument] } ?? []) + ["upright-pizz", "bass-finger", "bass-flatwound", "cellos"].filter { !replaces($0) },
+            .chords: jazz ? ["grand-steinway", "rhodes", "archtop-guitar"] : ["piano-v2", "nylon-guitar-v2", "strings-ensemble"],
+            .lead: soulful ? ["sax-tenor", "concert-flute", "vibes"] : ["concert-flute", "violin-solo", "vibes"],
+            .layer: ["strings-ensemble", "concert-flute", "vibes"],
+        ])
+    }
+
+    /// 84 · Words that refuse synthesizers ("no synths", «без синтезаторов»): the built-in synths among `tracks` give way to recorded
+    /// instruments for their parts, as in an acoustic style.
+    static func finishWithoutSynths(_ project: inout Project, tracks: Set<UUID>? = nil, words: String) {
+        let refused = InstrumentRequest.synthRefusal(words)
+        guard !refused.isEmpty else { return }
+        var instruments: [AudibleArrangement.Part: [String]] = [:]
+        if refused.contains(.bass) { instruments[.bass] = ["bass-finger", "bass-flatwound", "cellos"] }
+        if refused.contains(.chords) { instruments[.chords] = ["rhodes", "piano-v2", "electric-clean", "strings-ensemble"] }
+        if refused.contains(.lead) { instruments[.lead] = ["concert-flute", "electric-clean", "vibes"]; instruments[.layer] = ["strings-ensemble", "vibes", "concert-flute"] }
+        record(&project, tracks: tracks, words: words, instruments: instruments)
+    }
+
+    /// Puts the first recorded instrument of its part's list the words do not refuse on each of `tracks` that plays a built-in synth.
+    private static func record(_ project: inout Project, tracks: Set<UUID>?, words: String, instruments: [AudibleArrangement.Part: [String]]) {
         for index in project.tracks.indices where tracks?.contains(project.tracks[index].id) ?? true {
             let track = project.tracks[index]
             guard track.role != .drums, track.locked != true, track.instrumentSample == nil, let synth = track.synth,
                   AudibleArrangement.isStandIn(synth) || SynthPatch.presets.contains(where: { $0.patch == synth }) else { continue }
-            let id: String? = switch AudibleArrangement.part(of: index, in: project) {
-            case .bass: substitution(for: .bass)?.instrument ?? (replaces("upright-pizz") ? "bass-finger" : "upright-pizz")
-            case .chords: subFamily == .londonJazz || family == .jazz ? "grand-steinway" : "piano-v2"
-            case .lead: [.jazz, .modal, .soul].contains(harmonyFamily ?? family ?? .pop) ? "sax-tenor" : "concert-flute"
-            case .layer: "strings-ensemble"
-            case .drums: nil
-            }
-            guard let id, let entry = InstrumentCatalog.entry(id), entry.core != nil else { continue }
-            try? project.setInstrument(entry.id, track: index)
+            let list = instruments[AudibleArrangement.part(of: index, in: project)] ?? []
+            guard let id = list.first(where: { InstrumentCatalog.entry($0)?.core != nil && !InstrumentRequest.refuses($0, in: words) }) else { continue }
+            try? project.setInstrument(id, track: index)
         }
     }
 

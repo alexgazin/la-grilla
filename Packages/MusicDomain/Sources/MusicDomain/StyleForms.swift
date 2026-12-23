@@ -509,7 +509,10 @@ public enum StyleForms {
         let ids = Set(changed)
         let indices = project.sections.indices.filter { ids.contains(project.sections[$0].id) }
         guard !indices.isEmpty else { return }
-        if brief.form == .free { rest(&project, shape: shape(family, sub: sub), density: density(for: words), before: before) }
+        // 84: where the words say which parts have a beat, the form takes it out of no other.
+        if brief.form == .free {
+            rest(&project, shape: shape(family, sub: sub), density: density(for: words), before: before, drums: !DrumWish.of(words).placed, still: NamedMusic.isStill(words))
+        }
         // Only between two new parts: an appended chorus leaves the song before it sounding the same.
         let boundaries = indices.filter { $0 + 1 < project.sections.count && ids.contains(project.sections[$0 + 1].id) }
         addTransitions(&project, words: words, variation: brief.variation, boundaries: boundaries)
@@ -580,8 +583,12 @@ public enum StyleForms {
     }
 
     /// Lets the layers a form leaves out of each part rest there: the bass and a new lead through
-    /// `SectionBacking.restingTracks`, template drums by taking the beat out of the part.
-    static func rest(_ project: inout Project, shape: Shape, density: Double, before: Project) {
+    /// `SectionBacking.restingTracks`, template drums by taking the beat out of the part. 84: `drums` false leaves the beat where it is;
+    /// and unless the music is `still`, the form does not hold the first beat back past `ClaudeBacking.beatByLatestSeconds`.
+    static func rest(_ project: inout Project, shape: Shape, density: Double, before: Project, drums: Bool = true, still: Bool = true) {
+        func hasBeat(_ index: Int) -> Bool {
+            project.tracks.count > 1 && !Arrangement.materialize(project, track: project.tracks[1], section: project.sections[index]).drums.isEmpty
+        }
         let parts = project.sections.map { (StyleHarmony.kind(of: $0.name), $0.backing?.resolvedEnergy ?? .normal) }
         let layers = Self.layers(parts, shape: shape, density: density)
         let earlier = Set(before.tracks.map(\.id))
@@ -596,7 +603,9 @@ public enum StyleForms {
                 default: break
                 }
             }
-            if !playing.contains(.drums), project.tracks.count > 1, project.tracks[1].role == .drums, !BackingEditor.hasHandMadeDrums(project, sectionID: section.id) {
+            let late = !still && Double(section.start + section.length) / Double(barTicks) * 240 / max(40, project.bpm) > ClaudeBacking.beatByLatestSeconds
+                && !(0..<index).contains(where: hasBeat)
+            if drums, !late, !playing.contains(.drums), project.tracks.count > 1, project.tracks[1].role == .drums, !BackingEditor.hasHandMadeDrums(project, sectionID: section.id) {
                 _ = BackingEditor.removeDrums(sectionID: section.id, in: &project)
             }
             if !resting.isEmpty {
@@ -798,16 +807,13 @@ extension RulesBackingComposer {
             keyed.keyRoot = (project.keyRoot + (minor ? 9 : 3)) % 12
             keyed.minor = minor
         }
-        var tempo = Int(project.bpm.rounded())
-        // 66: the style's tempo range (London jazz 84–118 BPM); a spelled tempo stays as spelled.
-        if !brief.keepKeyAndTempo, let styled = profile?.tempo(for: project.bpm) { tempo = styled }
-        let range = profile?.tempo == nil ? profile?.tempoRange : nil
+        // 66: the style's tempo range (London jazz 84–118 BPM); a spelled tempo stays as spelled. 84: every style the words name has its
+        // usual range (`StyleTempo`), a few BPM apart from one variation or song to the next.
+        let usual = brief.keepKeyAndTempo ? nil : StyleTempo.choice(request, profile: profile, variation: brief.variation, after: recent.last?.tempo)
+        var tempo = usual?.tempo ?? Int(project.bpm.rounded())
         if !brief.keepKeyAndTempo, let last = recent.last {
             if project.scale == nil, last.key == "\(ClaudeBacking.roots[keyed.keyRoot]) \(keyed.minor ? "minor" : "major")" { keyed.keyRoot = (keyed.keyRoot + (pick % 2 == 0 ? 5 : 7)) % 12 }
-            if abs(last.tempo - tempo) < 3, profile?.tempo == nil {
-                let shifts = [6, -6, 9, -9], start = tempo
-                tempo = (0..<4).map { min(180, max(60, start + shifts[(pick + $0) % 4])) }.first { range?.contains($0) ?? true } ?? min(180, max(60, start + shifts[pick % 4]))
-            }
+            if usual == nil, abs(last.tempo - tempo) < 3 { tempo = min(180, max(60, tempo + [6, -6, 9, -9][pick % 4])) }
         }
         keyed.bpm = Double(tempo)
         let verseBars = (form.parts.first { StyleForms.letter($0.name) == "v" } ?? form.parts.first { $0.kind == .verse })?.bars
@@ -823,18 +829,22 @@ extension RulesBackingComposer {
         // The first of the genre's beats near the tempo that the last songs did not use. 66: of the
         // profile's beats where it chooses them (London jazz: straight and broken grooves, no swing).
         let bpm = Double(tempo)
-        let beatAt = { (variation: Int) in profile?.rhythm(bpm: bpm, variation: variation) ?? rhythm(for: genre, bpm: bpm, variation: variation) }
+        // 84: hand drums the words name play cycles of their own.
+        let hands = HandDrums.cycles(named: request, bpm: bpm)
+        let beatAt = { (variation: Int) in HandDrums.turn(hands, variation) ?? profile?.rhythm(bpm: bpm, variation: variation) ?? rhythm(for: genre, bpm: bpm, variation: variation) }
         let grooves = Set(recent.map(\.groove))
         let shift = (0..<max(1, BeatPreset.presets(genre).count, profile?.curatedBeats.count ?? 0)).first { step in
             beatAt(brief.variation + step).map { !grooves.contains($0.id) } ?? true
         } ?? 0
         // British jazz is a piano trio unless the words name other instruments. 66: the profile's band
         // (a cello on the bass line instead of the double bass stays there; its kit fills the drums).
-        var instruments = profile.map { $0.instruments(in: request) } ?? InstrumentRequest.plan(request)
+        // 84: the guitar of a rock or metal request is the distorted one, as in every other composer.
+        var instruments = (profile.map { $0.instruments(in: request) } ?? InstrumentRequest.plan(request)).map { StyleBand.resolvingBareGuitar($0, words: request) }
         if StyleForms.sub(for: request) == .britishJazz, project.scale?.layout == nil {
             var trio = instruments ?? BackingPlan.Instruments()
             trio.chords = trio.chords ?? "grand-steinway"
-            if profile?.replaces("upright-pizz") != true { trio.bass = trio.bass ?? "upright-pizz" }
+            // 84: "no upright bass" leaves the bass to the band.
+            if profile?.replaces("upright-pizz") != true, !InstrumentRequest.refuses("upright-pizz", in: request) { trio.bass = trio.bass ?? "upright-pizz" }
             trio.drums = trio.drums ?? profile?.kitID ?? "kit-brushes"
             instruments = trio
         }

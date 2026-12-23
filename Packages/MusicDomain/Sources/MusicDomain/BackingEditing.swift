@@ -26,7 +26,14 @@ public enum BackingEditor {
         for id in sectionIDs {
             guard let index = project.sections.firstIndex(where: { $0.id == id }) else { throw MusicError.invalidProject }
             var backing = project.sections[index].backing ?? SectionBacking()
+            let silent = backing.bass == nil
             change(&backing)
+            // 84: a part written without a bass (`StyleBand.restBass`) plays it again once it is given a bass style.
+            if silent, backing.bass != nil, let resting = backing.restingTracks, let bass = project.tracks.first(where: { $0.role == .bass })?.id,
+               !project.tracks.contains(where: { $0.role == .melody && SongEditParser.isBassName($0.name) }) {
+                let left = resting.filter { $0 != bass }
+                backing.restingTracks = left.isEmpty ? nil : left
+            }
             project.sections[index].backing = backing.stored
         }
         // A bass style needs the bass track that follows the chords.

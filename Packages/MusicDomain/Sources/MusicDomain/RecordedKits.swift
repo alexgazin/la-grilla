@@ -54,6 +54,8 @@ public enum RecordedKits {
         if machines.contains(preset.kit) { return nil }
         // 82: a tabla cycle is written on the tabla's own strokes; on congas and a shaker they land on the wrong pads.
         if preset.isTabla, let tabla = valid("kit-tabla") { return tabla }
+        // 84: so is a darbuka's cycle on the darbuka's.
+        if HandDrums.isOwn(preset.id), let drums = valid(HandDrums.kitID) { return drums }
         if preset.kit == .brushes, let brushes = valid("kit-brushes") { return brushes }
         return kit(for: preset.genre)
     }
@@ -84,13 +86,19 @@ public enum RecordedKits {
     public static func soundWish(in text: String) -> Wish? {
         if let id = valid(InstrumentRequest.plan(text)?.drums) { return .kit(id) }
         let words = RulesBackingComposer.positiveGenreWords(text)
+        // 84: a guitarist who drums on the body («перкуссионная игра с ударами по корпусу», "percussive fingerstyle") is no hand percussion.
+        if namesBodyHits(words), let kit = valid("kit-guitar-body") { return .kit(kit) }
         for (index, word) in words.enumerated() {
             let next = index + 1 < words.count ? words[index + 1] : ""
-            if let machine = machineNames[word] {
+            // 84: "real drums instead of a drum machine" asks for no machine.
+            func isReplaced() -> Bool {
+                words[..<index].reversed().prefix { !InstrumentRequest.isPunctuation($0) }.prefix(4).contains { ["instead", "rather", "вместо"].contains($0) }
+            }
+            if let machine = machineNames[word], !isReplaced() {
                 if next.hasPrefix("bass") || next.hasPrefix("бас") { continue }
                 return .machine(machine)
             }
-            if machineWords.contains(word) || machinePhrases.contains(where: { word.hasPrefix($0.0) && next.hasPrefix($0.1) }) {
+            if machineWords.contains(word) || machinePhrases.contains(where: { word.hasPrefix($0.0) && next.hasPrefix($0.1) }), !isReplaced() {
                 return .machine(nil)
             }
             if percussionStems.contains(where: { word.hasPrefix($0) }) || handDrumPhrases.contains(where: { word.hasPrefix($0.0) && next.hasPrefix($0.1) }),
@@ -110,13 +118,10 @@ public enum RecordedKits {
     /// The genre the words name first: a style word in reading order ("Trap, indie pop vibes": trap;
     /// "handpan lo-fi": lo-fi), else an instrument or drum that points to one
     /// (`RulesBackingComposer.genre(for:)`: "handpan with a soft beat" is acoustic).
+    /// 84: a kind of a broad word, or an artist, comes first ("electronic, lo-fi": lo-fi).
     public static func genre(in text: String) -> BeatPreset.Genre? {
         let words = RulesBackingComposer.positiveGenreWords(text)
-        for index in words.indices {
-            for length in 1...3 where index + length <= words.count {
-                if let genre = RulesBackingComposer.styleGenre(words[index..<(index + length)].joined(separator: " ")) { return genre }
-            }
-        }
+        if let genre = RulesBackingComposer.firstGenre(words) { return StyleBand.exactGenre(words) ?? genre }
         return RulesBackingComposer.genre(for: text)
     }
 
@@ -147,9 +152,36 @@ public enum RecordedKits {
         return nil
     }
 
+    /// 84 · The words name a drum machine ("808 drums"): it stays, whatever other sound they refuse ("808 drums, no GM drums").
+    static func namesMachine(_ text: String) -> Bool { if case .machine? = soundWish(in: text) { true } else { false } }
+
     /// The track builder's kit: what the description names, else a genre the builder's three
     /// styles cannot play ("rock", "handpan", "reggaeton"), else the brief's style and feel.
+    /// 84: "no electronic drums" plays a real kit instead of the style's machine.
     public static func wish(for brief: TrackBrief, prompt: String) -> Wish {
+        if namesMachine(prompt), let named = soundWish(in: prompt) { return named }
+        let found = styleWish(for: brief, prompt: prompt)
+        if DrumWish.of(prompt).handsOnly, isPlayedWithSticks(found) { return .kit("kit-hand-percussion") }
+        return InstrumentRequest.refusesSyntheticDrums(prompt) && isMachine(found) ? .kit("kit-studio") : found
+    }
+
+    /// 84 · A drum machine's sound: a synthesized kit, also the one a beat brings by itself (nil), or the sampled lo-fi one.
+    static func isMachine(_ wish: Wish?) -> Bool { if case .kit(let id)? = wish { id == "kit-lofi" } else { true } }
+
+    /// 84 · A drum set or a machine, not drums played by hand.
+    static func isPlayedWithSticks(_ wish: Wish?) -> Bool {
+        guard case .kit(let id)? = wish else { return true }
+        return !["kit-hand-percussion", "kit-cajon", "kit-frame-drums", "kit-african", "kit-tabla", "kit-guitar-body"].contains(id)
+    }
+
+    /// 84 · The kit of hands the words name ("cajon, no drum kit", "body hits, no drums"), else the hand percussion.
+    static func handKit(in words: String) -> String {
+        let named = soundWish(in: words)
+        if case .kit(let id)? = named, !isPlayedWithSticks(named) { return id }
+        return "kit-hand-percussion"
+    }
+
+    private static func styleWish(for brief: TrackBrief, prompt: String) -> Wish {
         if let wish = soundWish(in: prompt) { return wish }
         // 65: the kit of the groove the library wrote (`GrooveArrangement`), varied between takes;
         // 66: the style profile shapes that groove (`GrooveSpec.trackBuilder`).
@@ -177,6 +209,28 @@ public enum RecordedKits {
         case .hipHop: feel == .westCoast ? .coast : .boomBap
         case .jazz: .brushes
         }
+    }
+
+    /// 84 · Hits on a guitar's body: "hits on the body", «удары по корпусу», «перкуссия по деке», "body hits", "percussive fingerstyle",
+    /// «перкуссионная игра на гитаре». The words must name a guitar or a way of playing one (a cajon has a body too).
+    static func namesBodyHits(_ words: [String]) -> Bool { bodyHits(words) != nil }
+
+    /// The words that name them, from the first to the last.
+    static func bodyHits(_ words: [String]) -> Range<Int>? {
+        let guitars = ["guitar", "гитар", "fingerstyle", "fingerpick", "fingering", "фингерстайл", "фингерпик", "перебор"]
+        let hits = ["удар", "стук", "постук", "простук", "шлепк", "хлопк", "hit", "slap", "tap", "knock", "thump", "drumming"]
+        let bodies: Set<String> = ["body", "soundboard", "корпус", "корпуса", "корпусу", "корпусе", "корпусом", "дека", "деки", "деке", "деку", "декой", "декам"]
+        func hit(_ word: String) -> Bool { hits.contains { word.hasPrefix($0) } && !word.hasPrefix("ударн") }
+        func percussive(_ word: String) -> Bool { word.hasPrefix("percuss") || word.hasPrefix("перкусс") }
+        func guitar(_ word: String) -> Bool { guitars.contains { word.hasPrefix($0) } }
+        guard words.contains(where: guitar) else { return nil }
+        for index in words.indices {
+            let word = words[index], after = words[(index + 1)...].prefix(4)
+            if hit(word) || percussive(word), let body = after.firstIndex(where: bodies.contains) { return index..<(body + 1) }
+            if bodies.contains(word), let next = after.first, hit(next) || percussive(next) { return index..<(index + 2) }
+            if word.hasPrefix("percussive") || word.hasPrefix("перкуссионн"), after.prefix(3).contains(where: guitar) { return index..<(index + 1) }
+        }
+        return nil
     }
 
     static let machineNames: [String: FactoryDrumKit] = ["808": .classic808, "tr808": .classic808, "909": .punch909, "tr909": .punch909,

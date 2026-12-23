@@ -164,13 +164,8 @@ public struct DrumPhrases: Equatable, Sendable {
         }
     }
 
-    /// 80 · The words name drums whose patterns are not a drum kit's: Indian or Middle Eastern hand drums.
-    static func handDrumTradition(_ words: String) -> Bool {
-        let list = RulesBackingComposer.positiveGenreWords(words)
-        return BeatPreset.asksForTabla(words) || list.contains { word in
-            ["darbuka", "дарбук", "doumbek", "tombak", "tonbak", "томбак", "тонбак", "bendir", "бендир", "daf", "даф", "riq"].contains { word == $0 || ($0.count > 4 && word.hasPrefix($0)) }
-        }
-    }
+    /// 80 · The words name drums whose patterns are not a drum kit's: Indian or Middle Eastern hand drums (84: `HandDrums`, frame drums too).
+    static func handDrumTradition(_ words: String) -> Bool { HandDrums.asksForTabla(words) || !HandDrums.named(in: words).isEmpty }
 
     /// Styles where a drummer's phrase played at half speed (twice as many bars) is a half-time feel, and
     /// where one played at double speed is a double-time feel; elsewhere a phrase keeps its bars.
@@ -199,24 +194,28 @@ public struct DrumPhrases: Equatable, Sendable {
         var scale = 1.0
         /// 80 · An acoustic or handpan part: the drummer's calmer phrases.
         var calm = false
+        /// 84 · A soft beat of hands (`SoftBeats`): its own strokes with this drummer's touch, and where his fill starts.
+        var soft: BeatPreset?
+        var fillStart: Int?
     }
 
     /// The app's phrases (`current`) in the project's parts: see `perform(_:words:sections:claudeFills:seed:genre:)`.
     @discardableResult
     public static func perform(_ project: inout Project, words: String, sections: Set<UUID>? = nil, claudeFills: Set<UUID> = [], seed: UInt64,
-                               genre: BeatPreset.Genre? = nil, recentDrummers: [String] = []) -> Set<UUID> {
-        current.perform(&project, words: words, sections: sections, claudeFills: claudeFills, seed: seed, genre: genre, recentDrummers: recentDrummers)
+                               genre: BeatPreset.Genre? = nil, recentDrummers: [String] = [], softBeats: Set<String>? = nil) -> Set<UUID> {
+        current.perform(&project, words: words, sections: sections, claudeFills: claudeFills, seed: seed, genre: genre, recentDrummers: recentDrummers, softBeats: softBeats)
     }
 
     /// Replaces the drums of each part in `sections` (all when nil) whose beat is a ready beat of a band
     /// style with one drummer's phrases, and ends each with that drummer's fill unless it is in
     /// `claudeFills` (Claude's own fill goes there) or the next part's drums stop. `genre`: the song's,
-    /// for a part whose beat names none. Returns the new patterns.
+    /// for a part whose beat names none. 84 · `softBeats`: the beats of hands that keep their own strokes (`SoftBeats`; all of them when nil). Returns the new patterns.
     @discardableResult
     public func perform(_ project: inout Project, words: String, sections allowed: Set<UUID>? = nil, claudeFills: Set<UUID> = [], seed: UInt64,
-                        genre songGenre: BeatPreset.Genre? = nil, recentDrummers: [String] = []) -> Set<UUID> {
+                        genre songGenre: BeatPreset.Genre? = nil, recentDrummers: [String] = [], softBeats: Set<String>? = nil) -> Set<UUID> {
         guard !phrases.isEmpty, let drums = project.tracks.firstIndex(where: { $0.role == .drums }), project.tracks[drums].locked != true else { return [] }
         let beats = phrases.filter { $0.kind == .beat }
+        let handpan = SoftBeats.hasHandpan(words, in: project)
         var plans: [Plan] = []
         for (index, section) in project.sections.enumerated() where allowed?.contains(section.id) != false && section.length >= barTicks {
             guard let rhythm = section.backing?.rhythm, rhythm != "none", !BackingEditor.hasHandMadeDrums(project, sectionID: section.id) else { continue }
@@ -226,7 +225,7 @@ public struct DrumPhrases: Equatable, Sendable {
                   let styles = Self.styles(words: words, genre: BeatPreset.preset(rhythm)?.genre ?? songGenre, rhythm: rhythm),
                   beats.contains(where: { styles.contains($0.style) }) else { continue }
             plans.append(Plan(index: index, styles: styles, role: ArrangementDynamics.role(of: section, index: index, count: project.sections.count),
-                              calm: (BeatPreset.preset(rhythm)?.genre ?? songGenre) == .acoustic))
+                              calm: (BeatPreset.preset(rhythm)?.genre ?? songGenre) == .acoustic, soft: (softBeats ?? SoftBeats.ids).contains(rhythm) ? BeatPreset.preset(rhythm) : nil))
         }
         guard !plans.isEmpty else { return [] }
         let dice = FeelDice(base: seed ^ 0x6d_6964_6967_726f)
@@ -270,7 +269,7 @@ public struct DrumPhrases: Equatable, Sendable {
             let start = section.length - window
             plans[n].hits.removeAll { $0.tick >= start - 48 }
             plans[n].hits += fillHits.map { var hit = $0; hit.tick += start; return hit }
-            plans[n].used.append(fill.id)
+            plans[n].used.append(fill.id); plans[n].fillStart = start
             // The ready-made fill and the swell's cymbal roll would cover the drummer's.
             transition.fill = nil; transition.swell = nil
             let nextHasDrums = nextPlan.map { !$0.hits.isEmpty } ?? project.tracks[drums].clips.contains { clip in
@@ -278,10 +277,17 @@ public struct DrumPhrases: Equatable, Sendable {
                     && !(project.patterns.first { $0.id == clip.patternID }?.drums.isEmpty ?? true)
             }
             transition.crash = nextHasDrums ? true : nil
-            project.sections[index].transition = transition.stored
+            project.sections[index].transition = nextPlan?.soft == nil ? transition.stored : SoftBeats.bare(transition)
         }
-        // A part whose drummer crashes into it himself needs no second crash from the part before.
-        for plan in plans where plan.index > 0 && plan.hits.contains(where: { $0.pad == 9 && $0.tick < 120 }) {
+        for n in plans.indices {
+            guard let preset = plans[n].soft, !plans[n].hits.isEmpty else { continue }
+            let section = project.sections[plans[n].index]
+            plans[n].hits = SoftBeats.play(preset, touch: plans[n].hits, length: section.length, fillStart: plans[n].fillStart, energy: section.backing?.resolvedEnergy ?? .normal,
+                                           kit: project.tracks[drums].studioSound, handpan: handpan, dice: FeelDice(base: seed ^ (UInt64(plans[n].index + 1) &* 0x9e37_79b9_7f4a_7c15)))
+        }
+        // A part whose drummer crashes into it himself needs no second crash from the part before; a soft beat has none.
+        for plan in plans where plan.index > 0 && (plan.soft != nil || plan.hits.contains(where: { $0.pad == 9 && $0.tick < 120 })) {
+            if plan.soft != nil { SoftBeats.enter(plan.index, in: &project); continue }
             if project.sections[plan.index - 1].transition?.crash == true {
                 project.sections[plan.index - 1].transition?.crash = nil
                 project.sections[plan.index - 1].transition = project.sections[plan.index - 1].transition?.stored

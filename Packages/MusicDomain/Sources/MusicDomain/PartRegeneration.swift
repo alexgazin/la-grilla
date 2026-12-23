@@ -330,7 +330,7 @@ public enum PartRegeneration {
         let drums = ["busier", "ghostNotes", "simpler"]
         return genres.enumerated().map { index, genre in
             let (texture, bass) = RulesBackingComposer.defaults(for: genre)
-            let beat = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm, variation: max(0, variation) + (index == 0 ? 1 : 0))
+            let beat = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm, variation: max(0, variation) + (index == 0 ? 1 : 0), kit: HandDrums.kit(of: project))
             return PartVariantsTask.Plan.Variant(label: NSLocalizedString(genre.title, comment: "Genre"), chords: [], rhythm: handMade ? "none" : beat?.id ?? "none",
                                                  bass: bass.rawValue, texture: texture.rawValue, energy: energies[index].rawValue,
                                                  drums: handMade ? drums[(index + max(0, variation)) % drums.count] : "none", melody: [])

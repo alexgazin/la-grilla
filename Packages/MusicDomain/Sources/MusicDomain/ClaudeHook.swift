@@ -87,17 +87,19 @@ public struct HookPlan: Codable, Equatable, Sendable {
 
     /// `apply`, returning the patterns it wrote (one per part). 67 · Each repetition of the line is
     /// fitted to the chords sounding under it (`fit`); a locked track keeps what it plays.
-    static func place(_ hook: HookPlan, in project: inout Project, sections allowed: Set<UUID>? = nil, lead: Bool = true, repairs: inout [String]) -> [UUID] {
+    static func place(_ hook: HookPlan, in project: inout Project, sections allowed: Set<UUID>? = nil, lead: Bool = true, bass: Bool = true, repairs: inout [String]) -> [UUID] {
         guard hook.track != "none", let events = hook.events() else { return [] }
         let isBass = hook.track == "bass"
         // A lead goes on the first melody that is not a bass line, a guide voice or the musician's
         // locked track, and only where the words ask for one (`BackingBrief.addsLead`).
-        if !isBass && !lead { return [] }
+        // 84: a bass line only where the words do not refuse the bass.
+        if isBass ? !bass : !lead { return [] }
         let target: Int?
         if isBass { target = bassLineTrack(in: &project, repairs: &repairs) }
         else { target = InstrumentTargets.melodies(project).first { project.tracks[$0].guideVoice == nil } }
         guard let track = target else {
-            if !isBass { repairs.append(NSLocalizedString("The song's riff had no track to play on and was left out.", comment: "AI repair")) }
+            let note = NSLocalizedString("The song's riff had no track to play on and was left out.", comment: "AI repair")
+            if !isBass, !repairs.contains(note) { repairs.append(note) }
             return []
         }
         guard project.tracks[track].locked != true else {

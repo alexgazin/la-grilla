@@ -165,14 +165,15 @@ struct Build65SoundRequestTests {
     }
 
     @Test(arguments: Build65SoundRequestTests.beatless)
-    func wholeSongPlaysThemInALittleRoomOnTheUprightBass(_ text: String) throws {
+    func wholeSongPlaysThemInALittleRoomOnARecordedBass(_ text: String) throws {
         let language: WholeSongLanguage = text.hasPrefix("quiet") ? .english : .russian
         let run = try WholeSongPipeline.run(WholeSongBrief(text: text, language: language), mode: .rules, defaults: SoundDefaults())
         let draft = try #require(run.draft)
         let guide = try #require(draft.guideIndex)
         #expect(HandpanBansuriRequestTests.playsHandpanAndFlute(draft.project, melody: guide), "\(draft.project.tracks.map(\.studioSound))")
         #expect(draft.project.studioMix?.room == .little, "The handpan rings on by itself: no spacious room on top")
-        #expect(draft.project.tracks.first { $0.role == .bass }?.studioSound == "upright-pizz")
+        // 84: an acoustic song keeps the upright bass under the handpan, an ambient one holds its low notes on cellos.
+        #expect(draft.project.tracks.first { $0.role == .bass }?.studioSound == (text.hasPrefix("акустика") ? "upright-pizz" : "cellos"))
     }
 
     @Test func acousticAndWorldSongsStartInALittleRoom() {

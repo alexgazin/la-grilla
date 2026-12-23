@@ -3150,6 +3150,11 @@
 "3-3-2 ripple" = "3-3-2 ripple";
 "Maqsum" = "Maqsum";
 "Saidi" = "Saidi";
+"Tombak in Threes" = "Tombak in Threes";
+"Malfuf" = "Malfuf";
+"Tabla Keherwa" = "Tabla Keherwa";
+"Tabla Tintal" = "Tabla Tintal";
+"Tabla Fusion" = "Tabla Fusion";
 "Baladi" = "Baladi";
 "12/8 bell" = "12/8 bell";
 "Handpan groove A" = "Handpan groove A";
@@ -3985,6 +3990,10 @@
 "Make the chorus with strings and brass" = "Make the chorus with strings and brass";
 "Claude suggested “%@”; there isn’t one, so it used %@." = "Claude suggested “%@”; there isn’t one, so it used %@.";
 "Claude suggested “%@”; there isn’t one, so the track keeps its sound." = "Claude suggested “%@”; there isn’t one, so the track keeps its sound.";
+"The answer had no beat, so the parts after the intro got one that suits the request." = "The answer had no beat, so the parts after the intro got one that suits the request.";
+"The drums you named play without a band. Its tracks are muted; turn them on in the mixer." = "The drums you named play without a band. Its tracks are muted; turn them on in the mixer.";
+"The chords are written but muted, as you asked; turn them on in the mixer." = "The chords are written but muted, as you asked; turn them on in the mixer.";
+"You play this yourself, so the song leaves it out: %@." = "You play this yourself, so the song leaves it out: %@.";
 "The full version of %@ isn't downloaded yet; a similar sound plays for now." = "The full version of %@ isn't downloaded yet; a similar sound plays for now.";
 "Claude gets only the notes, not your voice recording · Claude · %@ · about %@" = "Claude gets only the notes, not your voice recording · Claude · %@ · about %@";
 "Claude removed %lld stray notes, evened the rhythm of %lld and kept the vibrato." = "Claude removed %lld stray notes, evened the rhythm of %lld and kept the vibrato.";
@@ -4083,4 +4092,7 @@
 "Song position" = "Song position";
 "Chosen styles: %@" = "Chosen styles: %@";
 "%@ was shortened to %d bars so the beat starts within 20 seconds." = "%@ was shortened to %d bars so the beat starts within 20 seconds.";
+"%@ has the beat too, so it starts within 20 seconds." = "%@ has the beat too, so it starts within 20 seconds.";
 "The words ask for a beat, so the parts after the intro got one." = "The words ask for a beat, so the parts after the intro got one.";
+"Added a quiet background: %@ (write “no background” to leave it out)." = "Added a quiet background: %@ (write “no background” to leave it out).";
+"The bass track is locked, so the bass keeps playing." = "The bass track is locked, so the bass keeps playing.";

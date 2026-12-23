@@ -74,7 +74,8 @@ import Foundation
 
     @Test func eachStyleFamilyHasItsTexture() {
         let british = TextureSpec.preset(words: Self.britishCello)
-        #expect(british.space == .hall && british.voicing == .quartal && british.bed == .strings && british.width >= 0.7)
+        // 84: no held layer under modern jazz unless the words ask for one (a string bed lay under GoGo Penguin).
+        #expect(british.space == .hall && british.voicing == .quartal && british.bed == .none && british.width >= 0.7)
         #expect(TextureSpec.preset(words: "британский джаз с виолончелью") == british && TextureSpec.preset(words: "ECM chamber jazz") == british)
         let jazz = TextureSpec.preset(words: Self.jazzBrass)
         #expect(jazz.space == .room && jazz.voicing == .drop2 && jazz.bed == .none)
@@ -267,7 +268,7 @@ import Foundation
     // MARK: The bed
 
     @Test func aBedHoldsTheChordsUnderTheLead() throws {
-        let song = try Self.backing("modern jazz")
+        let song = try Self.backing("modern jazz with a soft background")   // 84: asked for, no longer added by itself
         let bed = try #require(song.tracks.firstIndex(where: Texture.isBed), "\(song.tracks.map(\.name))")
         let lead = try #require(InstrumentTargets.melodies(song).first)
         #expect(lead < bed && song.tracks[bed].studioSound.flatMap(InstrumentCatalog.entry)?.family == .strings && song.tracks[bed].synth == nil)

@@ -15,22 +15,71 @@ public enum IntroLead {
         public var id: String
         /// The request's words (`InstrumentRequest.words`) that name it, an opener and the instrument.
         var phrase: Range<Int>
+        /// 84 · «Начни с хэндпана, потом барабаны и контрабас»: nobody else is named to play the chords, so the instrument opens the song alone and
+        /// goes on when the others come in.
+        var stays = false
     }
 
     /// Words that open a request's first part (prefix match): "start with", "begins with", "intro on", «начни с», «открывает».
     static let openers = ["start", "begin", "open", "intro", "нач", "откр", "вступлен", "интро"]
+    /// 84 · «Сначала только хэндпан, потом группа», "first the handpan, then the band": the opening, when a "then" follows.
+    static let firsts: Set<String> = ["first", "firstly", "сначала", "сперва", "поначалу", "вначале"]
     /// The openers that are nouns, so the instrument may stand before them ("handpan intro").
     static let nouns = ["intro", "вступлен", "интро"]
     /// How many words after an opener may come before the instrument ("start the song with a soft").
     static let reach = 5
     /// Words that end the phrase: the instrument after them is another part's.
-    static let ends: Set<String> = ["then", "after", "later", "потом", "затем", "после", "далее"]
+    static let ends: Set<String> = ["then", "after", "later", "потом", "затем", "после", "далее", "дальше"]
 
     /// The instrument the words open with, or nil. An instrument the words also name somewhere else is wanted for the whole
     /// song, so it is no intro (nil).
     public static func parse(_ text: String) -> Request? {
-        let words = InstrumentRequest.words(text)
-        let readings = InstrumentRequest.readings(words)
+        let words = InstrumentRequest.words(text), readings = InstrumentRequest.readings(words)
+        guard var request = opening(words, readings) else { return nil }
+        request.stays = stays(request, words, readings)
+        return request
+    }
+
+    /// Whether the instrument goes on after the intro: the words name drums, a bass or a band to join it, and no other instrument for the chords
+    /// nor a style whose band plays without it ("start with a handpan, then a rock band").
+    private static func stays(_ request: Request, _ words: [String], _ readings: [InstrumentRequest.Reading]) -> Bool {
+        let bands: Set<String> = ["band", "everyone", "everybody", "everything", "rest", "trio", "quartet", "группа", "бэнд", "бенд", "все", "остальные", "ансамбль", "трио", "квартет"]
+        let joined = words.indices.contains { index in
+            !request.phrase.contains(index) && (InstrumentRequest.isBassWord(words[index]) || InstrumentRequest.isBeatWord(words[index]) || bands.contains(words[index])) && !InstrumentRequest.negated(words, at: index)
+        } || readings.contains { !$0.negated && ($0.entry.isKit || $0.entry.family == .bass) }
+        guard !readings.contains(where: { !$0.negated && $0.entry.id != request.id && playsChords($0.entry) }) else { return false }
+        let rest = words.enumerated().filter { !request.phrase.contains($0.offset) }.map(\.element).joined(separator: " ")
+        guard let band = StyleBand.band(for: rest) else { return joined && [nil, .acoustic, .world].contains(RulesBackingComposer.styleGenre(rest)) }
+        // A band that lives on it («Manu Delago, во вступлении только хэндпан») goes on with it; another one that has it does where a band is named.
+        if band.chords.first == .instrument(request.id) { return true }
+        return joined && (band.chords + band.lead).contains(.instrument(request.id))
+    }
+
+    /// An instrument that carries a song's chords by itself: keys, guitars, mallets, a handpan, sections; a trumpet or a flute sings over them.
+    static func playsChords(_ entry: InstrumentEntry) -> Bool {
+        !entry.isKit && entry.roles.contains(.harmony) && (![.bass, .woodwinds, .brass, .strings].contains(entry.family) || ["strings-ensemble", "brass-section"].contains(entry.id))
+    }
+
+    private static func opening(_ words: [String], _ readings: [InstrumentRequest.Reading]) -> Request? {
+        func word(_ index: Int) -> String { words.indices.contains(index) ? words[index] : "" }
+        func elsewhere(_ reading: InstrumentRequest.Reading) -> Bool { readings.contains { $0.entry.id == reading.entry.id && $0.index != reading.index } }
+        // 84: "a handpan in the intro", «соло хэндпан в начале», "only the piano at the start".
+        for reading in readings where !reading.negated && !reading.entry.isKit && reading.entry.family != .bass {
+            var next = reading.index + reading.length
+            if ["alone", "only", "solo", "соло", "только", "один", "одна"].contains(word(next)) { next += 1 }
+            guard ["in", "at", "during", "for", "в", "во", "на"].contains(word(next)) else { continue }
+            next += 1
+            while ["the", "its", "самом", "a"].contains(word(next)) { next += 1 }
+            if ["intro", "start", "beginning", "opening", "вступлен", "интро", "начал"].contains(where: { word(next).hasPrefix($0) }), !["of", "with", "с"].contains(word(next + 1)) {
+                return elsewhere(reading) ? nil : Request(id: reading.entry.id, phrase: reading.index..<(next + 1))
+            }
+        }
+        // 84: "first only the handpan, then the band".
+        for index in words.indices where firsts.contains(words[index]) {
+            guard let then = words[index...].firstIndex(where: { ends.contains($0) }),
+                  let reading = readings.first(where: { $0.index > index && $0.index <= index + reach && $0.index < then && !$0.negated && !$0.entry.isKit && $0.entry.family != .bass }) else { continue }
+            return elsewhere(reading) ? nil : Request(id: reading.entry.id, phrase: index..<(reading.index + reading.length))
+        }
         for (index, word) in words.enumerated() where openers.contains(where: { word.hasPrefix($0) }) {
             // "handpan intro", «хэндпан вступление»: the instrument stands right before the noun.
             if nouns.contains(where: { word.hasPrefix($0) }),
@@ -188,6 +237,18 @@ public enum IntroLead {
             }
         }
         return notes
+    }
+
+    /// 84 · The instrument plays the whole song: in the intro the others rest.
+    static func openAlone(_ project: inout Project, request: Request, only: Set<UUID>? = nil) {
+        guard let track = project.tracks.firstIndex(where: { $0.studioSound == request.id && $0.role != .drums }),
+              let section = project.sections.first(where: { StyleHarmony.kind(of: $0.name) == .intro }) ?? project.sections.first, only?.contains(section.id) ?? true else { return }
+        let player = project.tracks[track].id
+        let others = project.tracks.filter { $0.id != player && $0.guideVoice == nil && $0.id != ClickTrack.id }.map(\.id)
+        try? BackingEditor.update([section.id], in: &project) { backing in
+            let resting = (backing.restingTracks ?? []).filter { $0 != player }
+            backing.restingTracks = resting + others.filter { !resting.contains($0) }
+        }
     }
 
     /// Plays the intro on the requested instrument. Returns true when it did. The first part named like an intro (else the

@@ -43,10 +43,14 @@ public enum StyleBand {
         public let genre: BeatPreset.Genre?
         /// A loose word ("epic", "cinematic") that gives way to a genre the words also name ("epic trap").
         let yields: Bool
+        /// 84: how many of the first chord sounds are the style itself, so every variation plays one of them (metal is its distorted
+        /// guitar; the bass, the kit and the lead turn). 0: every chord sound of the list takes its turn.
+        let signature: Int
 
         init(_ id: String, chords: [Sound], bass: [Sound], lead: [Sound] = [], kit: String? = nil, kits: [String] = [], beat: Bool = true,
-             genre: BeatPreset.Genre? = nil, yields: Bool = false) {
+             genre: BeatPreset.Genre? = nil, yields: Bool = false, signature: Int = 0) {
             self.id = id; self.chords = chords; self.bass = bass; self.lead = lead; self.kit = kit; self.kits = kits; self.beat = beat; self.genre = genre; self.yields = yields
+            self.signature = signature
         }
     }
 
@@ -86,7 +90,7 @@ public enum StyleBand {
         t.append((["jazz trio", "piano trio", "джаз* трио"],
                   Band("jazz-trio", chords: [i("grand-steinway"), i("upright-piano"), i("piano-v2"), i("rhodes")],
                        bass: [i("upright-pizz"), i("contrabass"), i("upright-arco")], kit: "kit-brushes", kits: ["kit-studio"])))
-        t.append((["big band", "swing band", "swing jazz", "биг бэнд", "биг бенд", "бигбэнд"],
+        t.append((["big band", "swing band", "swing jazz", "биг бэнд", "биг бенд", "бигбэнд", "swing", "свинг", "свингов*"],
                   Band("big-band", chords: [i("grand-steinway"), i("piano-v2"), i("upright-piano"), i("archtop-guitar")],
                        bass: [i("upright-pizz"), i("contrabass")], lead: [i("brass-section"), i("trumpet"), i("sax-tenor"), i("trombone")],
                        kit: "kit-brushes", kits: ["kit-studio"], genre: .jazz)))
@@ -94,7 +98,7 @@ public enum StyleBand {
                   Band("bossa", chords: [i("nylon-guitar-v2"), i("rhodes"), i("grand-steinway"), i("steel-guitar"), i("vibes")],
                        bass: [i("upright-pizz"), i("bass-finger"), i("contrabass")], lead: [i("concert-flute"), i("sax-tenor"), i("vibes"), i("clarinet")],
                        kit: "kit-hand-percussion", kits: ["kit-brushes", "kit-cajon"], genre: .jazz)))
-        t.append((["salsa", "сальс*", "latin*", "латин*", "cumbia", "кумби*", "mambo", "мамбо", "cuban", "кубин*"],
+        t.append((["salsa", "сальс*", "latin*", "латин*", "cumbia", "кумби*", "mambo", "мамбо", "cuban", "кубин*", "bachata", "бачат*", "merengue", "меренге"],
                   Band("latin", chords: [i("grand-steinway"), i("piano-v2"), i("upright-piano"), i("nylon-guitar-v2"), i("vibes")],
                        bass: [i("upright-pizz"), i("bass-finger"), i("contrabass")], lead: [i("brass-section"), i("trumpet"), i("concert-flute"), i("vibes")],
                        kit: "kit-hand-percussion", kits: ["kit-african", "kit-cajon"], genre: .afro)))
@@ -145,15 +149,26 @@ public enum StyleBand {
                   Band("disco", chords: [i("piano-v2"), i("rhodes"), i("electric-muted"), i("strings-ensemble"), i("organ-drawbar")],
                        bass: [i("bass-finger"), i("bass-flatwound"), synthBass], lead: [i("strings-ensemble"), i("brass-section"), i("concert-flute")],
                        kit: "kit-studio", kits: ["kit-hand-percussion"], genre: .funk)))
+        // 84 · Manu Delago and the handpan bands: the handpan leads the harmony, with a double bass, a trumpet and played drums ("Parasol Peak").
+        // With Anoushka Shankar the tabla and the fretted lute that stands in for her sitar join it.
+        t.append((["secret heart", "anoushka shankar & manu delago", "anoushka shankar and manu delago", "manu delago & anoushka shankar", "manu delago and anoushka shankar",
+                   "анушка шанкар и ману делаго", "ману делаго и анушка шанкар"],
+                  Band("secret-heart", chords: [i("hang")], bass: [i("contrabass"), i("bass-flatwound"), i("upright-pizz")],
+                       lead: [i("strumstick"), i("violin-solo"), i("concert-flute")], kit: "kit-tabla", kits: ["kit-tabla", "kit-frame-drums"], genre: .world)))
+        t.append((["manu delago", "ману делаго", "мануэл* делаго", "мануэ* делаго", "parasol peak", "hang massive", "ханг массив*"],
+                  Band("handpan-band", chords: [i("hang")], bass: [i("upright-pizz"), i("contrabass"), i("bass-flatwound")],
+                       lead: [i("trumpet"), i("cello-solo"), i("concert-flute")], kit: "kit-studio", kits: ["kit-studio", "kit-hand-percussion"], genre: .world)))
         // 80 · Indian music and its fusions (Anoushka Shankar, Manu Delago's "Secret Heart"): a recorded tabla in its own cycles.
         // The library has no sitar yet: the strumstick, a fretted lute with drone strings, stands in for it.
         t.append((["tabla", "табл*", "indian", "индийск*", "raga", "рага", "sitar", "ситар*", "anoushka shankar", "ravi shankar", "шанкар*", "hindustani", "bollywood", "болливуд*"],
                   Band("indian", chords: [i("strumstick"), i("psaltery"), i("dan-tranh")], bass: [i("contrabass"), i("bass-flatwound"), i("upright-pizz")],
                        lead: [i("concert-flute"), i("violin-solo"), i("strumstick")], kit: "kit-tabla", kits: ["kit-tabla", "kit-frame-drums"], genre: .world)))
+        // 84 · Persian, Arabic and Turkish music: the psaltery for the kanun, a gut-string guitar for the oud, a violin, the frame drums.
+        t.append((nearEastWords, nearEast))
         // 80 · Percussive fingerstyle: the guitarist drums on the body.
         t.append((["fingerstyle", "finger style", "фингерстайл*", "percussive guitar", "percussive acoustic guitar", "перкуссионн* гитар*", "tommy emmanuel", "andy mckee", "mike dawes", "jon gomm"],
                   Band("fingerstyle", chords: [i("steel-guitar"), i("nylon-guitar-v2"), i("ukulele")], bass: [i("upright-pizz"), i("bass-flatwound"), i("bass-finger")],
-                       lead: [i("steel-guitar"), i("nylon-guitar-v2")], kit: "kit-guitar-body", kits: ["kit-guitar-body", "kit-cajon"], genre: .acoustic)))
+                       lead: [i("steel-guitar"), i("nylon-guitar-v2")], kit: "kit-guitar-body", kits: ["kit-guitar-body", "kit-cajon"], genre: .acoustic, signature: 2)))
         // 78 · Hermanos Gutiérrez and the desert western: reverb-soaked clean electric guitar and lap steel over a sparse
         // hand-percussion pulse, a round bass. (A guitar request must not end up as keys only.)
         t.append((["hermanos gutierrez", "hermanos gutiérrez", "гутьеррес*", "гутьеррез*", "desert western", "desert blues", "spaghetti western", "morricone", "моррикон*", "вестерн*", "tex mex", "текс мекс"],
@@ -185,43 +200,47 @@ public enum StyleBand {
                        bass: [synthBass, i("bass-finger"), i("upright-pizz")], lead: [i("kalimba"), i("concert-flute"), i("sax-alto"), softLead],
                        kit: "kit-studio", kits: ["kit-african", "kit-hand-percussion"], genre: .afro)))
         // 74: the heavy styles, each its own band (they were all "punk").
-        t.append((["rapcore", "рэпкор*", "rap rock", "рэп рок", "nu metal", "ню метал*", "linkin park", "линкин парк*", "korn", "limp bizkit", "лимп бизкит*", "static x", "статик икс*", "slipknot", "слипкнот*", "system of a down", "rage against the machine", "deftones",
-                   "falling in reverse", "фоллинг ин реверс", "bring me the horizon", "bad omens", "nu-metal", "metalcore", "металкор*", "djent", "джент", "breakdown", "брейкдаун*", "альтернатив* метал*", "alternative metal"],
+        t.append((["rapcore", "рэпкор*", "rap rock", "рэп рок", "rap metal", "рэп метал*", "nu metal", "ню метал*", "numetal", "нюметал*", "нью метал*", "ньюметал*", "ну метал*",
+                   // 84: his "nu/alt-metal", with its spellings (a hyphen or a slash splits the words).
+                   "alt metal", "altmetal", "альт метал*", "альтметал*", "nu alt metal", "nu alternative metal", "ню альт метал*", "нью альт метал*", "post hardcore", "пост хардкор*", "papa roach", "корн", "дефтонс*", "фолинг ин реверс", "linkin park", "линкин парк*", "korn", "limp bizkit", "лимп бизкит*", "static x", "статик икс*", "slipknot", "слипкнот*", "system of a down", "rage against the machine", "deftones",
+                   "falling in reverse", "фоллинг ин реверс", "bring me the horizon", "bad omens", "metalcore", "металкор*", "djent", "джент", "breakdown", "брейкдаун*", "альтернатив* метал*", "alternative metal"],
                   Band("nu-metal", chords: [i("electric-overdrive"), i("electric-muted"), i("piano-v2"), i("electric-clean")],
-                       bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock)))
-        t.append((["metal", "heavy metal", "метал", "металл", "metallica", "металлика", "металлик*", "rammstein", "рамштайн*", "iron maiden", "айрон мэйден*", "motorhead", "black sabbath",
+                       bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 1)))
+        t.append((["metal", "heavy metal", "метал", "металл", "метала", "металом", "метале", "metallica", "металлика", "металлик*", "rammstein", "рамштайн*", "iron maiden", "айрон мэйден*", "motorhead", "black sabbath",
                    "slayer", "megadeth", "pantera"],
                   Band("metal", chords: [i("electric-overdrive"), i("electric-muted"), i("organ-church"), i("strings-tremolo")],
-                       bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock)))
-        t.append((["hard rock", "хард рок", "scorpions", "скорпионс*", "скорпионз*", "ac dc", "acdc", "guns n roses", "guns and roses", "ганс н роузес", "deep purple", "дип перпл", "led zeppelin", "лед зеппелин*", "aerosmith", "тяжел* рок*", "the offspring"],
+                       bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 1)))
+        t.append((["hard rock", "хард рок", "scorpions", "скорпионс*", "скорпионз*", "ac dc", "acdc", "guns n roses", "guns and roses", "ганс н роузес", "deep purple", "дип перпл", "led zeppelin", "лед зеппелин*", "aerosmith", "тяжел* рок*", "the offspring",
+                   "classic rock", "heavy rock", "классическ* рок*", "классик рок*", "хэви рок*", "хеви рок*"],
                   Band("hard-rock", chords: [i("electric-overdrive"), i("electric-clean"), i("organ-drawbar"), i("honky-tonk")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], lead: [i("electric-clean"), i("organ-drawbar"), i("harmonica")],
-                       kit: "kit-rock", kits: ["kit-studio"], genre: .rock)))
-        t.append((["grunge", "гранж*", "post grunge", "nirvana", "нирван*", "pearl jam", "soundgarden", "alice in chains"],
+                       kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 1)))
+        t.append((["grunge", "гранж*", "грандж*", "garage rock", "гараж* рок*", "post grunge", "nirvana", "нирван*", "pearl jam", "soundgarden", "alice in chains"],
                   Band("grunge", chords: [i("electric-overdrive"), i("electric-muted"), i("electric-clean"), i("archtop-guitar")],
-                       bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock)))
-        t.append((["alternative rock", "alt rock", "альтернатив* рок*", "britpop", "kasabian", "касабиан*", "industrial rock", "индастриал*", "evanescence", "radiohead", "arctic monkeys", "foo fighters"],
+                       bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 1)))
+        t.append((["alternative rock", "alt rock", "альт рок*", "альтернатив* рок*", "альтернатива", "альтернативу", "альтернативка", "альтернатив* музык*", "alternative music", "britpop", "kasabian", "касабиан*", "industrial rock", "индастриал*", "evanescence", "radiohead", "arctic monkeys", "foo fighters"],
                   Band("alt-rock", chords: [i("rhodes"), i("electric-clean"), i("electric-overdrive"), i("piano-v2"), i("electric-muted")],
                        bass: [i("bass-finger"), i("bass-vintage"), i("bass-flatwound")], lead: [i("organ-drawbar"), i("glockenspiel"), i("electric-clean")],
                        kit: "kit-rock", kits: ["kit-studio"], genre: .rock)))
-        t.append((["punk*", "панк*", "ramones", "sex pistols", "green day"],
+        t.append((["punk*", "панк*", "emo", "эмо", "ramones", "sex pistols", "green day"],
                   Band("punk", chords: [i("electric-overdrive"), i("electric-muted"), i("electric-clean")],
-                       bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock)))
+                       bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 1)))
         t.append((["indie", "инди"],
                   Band("indie", chords: [i("rhodes"), i("electric-clean"), i("piano-v2"), i("ukulele"), i("vibes")],
                        bass: [i("bass-finger"), i("bass-vintage"), i("upright-pizz")], lead: [i("glockenspiel"), i("vibes"), i("xylophone"), i("kalimba")],
                        kit: "kit-studio", kits: ["kit-lofi", "kit-rock"], genre: .pop)))
-        t.append((["ballad*", "баллад*"],
+        t.append((["ballad*", "баллад*", "lullaby", "lullabies", "колыбельн*"],
                   Band("ballad", chords: [i("grand-steinway"), i("piano-v2"), i("upright-piano"), i("nylon-guitar-v2"), i("rhodes")],
                        bass: [i("bass-finger"), i("upright-pizz"), i("contrabass")], lead: [i("strings-ensemble"), i("violins"), i("cello-solo"), i("concert-flute")],
                        kit: "kit-brushes", kits: ["kit-studio"])))
         t.append((["ambient", "эмбиент*", "амбиент*", "meditat*", "медитац*", "new age", "drone"],
                   Band("ambient", chords: [i("strings-ensemble"), pad, i("concert-harp"), i("tex-bowed-vibes"), i("organ-church")],
-                       bass: [i("upright-pizz"), i("upright-arco"), i("cellos")], lead: [i("hand-chimes"), i("vibes"), i("concert-flute"), i("kalimba")])))
+                       // 84: held cellos, a soft synth or a round bass; a double bass is a jazz trio's («снова тянет контрабас»).
+                       bass: [i("cellos"), synthBass, i("bass-flatwound")], lead: [i("hand-chimes"), i("vibes"), i("concert-flute"), i("kalimba")])))
         // 67: Andrey's "space chillout with a light beat": a soft electric band, not the lo-fi trio.
-        t.append((["chillout", "chill out", "чиллаут*", "чилаут*", "downtempo", "даунтемп*", "lounge", "лаунж*", "космическ*", "space"],
+        t.append((["chillout", "chill out", "чиллаут*", "чилаут*", "downtempo", "даунтемп*", "lounge", "лаунж*", "космическ*", "space", "carbon based lifeforms"],
                   Band("chillout", chords: [i("rhodes"), pad, i("upright-piano"), i("concert-harp"), i("vibes")],
-                       bass: [i("bass-finger"), synthBass, i("upright-pizz")], lead: [i("vibes"), softLead, i("concert-flute"), i("sax-alto")], genre: .lofi)))
+                       bass: [i("bass-finger"), synthBass, i("bass-flatwound")], lead: [i("vibes"), softLead, i("concert-flute"), i("sax-alto")], genre: .lofi)))
         t.append((["cinematic", "кинематограф*", "film score", "soundtrack*", "саундтрек*", "epic", "эпическ*", "orchestral", "оркестров*", "trailer"],
                   Band("cinematic", chords: [i("strings-ensemble"), i("violins"), i("grand-steinway"), i("concert-harp")],
                        bass: [i("cellos"), i("contrabass"), i("upright-arco")], lead: [i("french-horn"), i("trumpet"), i("oboe"), i("violin-solo")],
@@ -229,10 +248,17 @@ public enum StyleBand {
         t.append((["classical", "классическ* музык*", "chamber", "камерн*", "baroque", "барокко", "string quartet", "квартет*"],
                   Band("classical", chords: [i("strings-ensemble"), i("violins"), i("grand-steinway"), i("concert-harp"), i("harpsichord")],
                        bass: [i("cello-solo"), i("cellos"), i("contrabass")], lead: [i("violin-solo"), i("concert-flute"), i("oboe"), i("clarinet")], beat: false)))
-        t.append((["edm", "эдм", "электронн*", "электроник*"],
+        t.append((["edm", "эдм", "trance", "транс", "psytrance", "psy trance", "псайтранс*", "псай транс*", "eurodance", "евродэнс*", "евроденс*", "future bass",
+                   "breakbeat", "брейкбит*", "big beat", "электронн*", "электроник*"],
                   Band("edm", chords: [pad, pluck, softLead, i("piano-v2")], bass: [synthBass, i("bass-finger")], lead: [pluck, softLead, i("glockenspiel")], genre: .house)))
         return t
     }
+
+    static let nearEastWords = ["triangular dream", "persian", "iranian", "персидск*", "иранск*", "arabic", "arabian", "арабск*", "turkish", "турецк*", "middle eastern", "ближневосточн*",
+                                "oriental", "eastern music", "восточн* музык*", "восточн* мелоди*", "восточн* мотив*", "восточн* песн*", "восточн* стил*"]
+    /// 84 · Who plays beside a tombak, a darbuka or a kanun. It yields to a genre the words also name ("Arabic trap").
+    static let nearEast = Band("near-east", chords: [i("psaltery"), i("nylon-guitar-v2"), i("strings-ensemble")], bass: [i("contrabass"), i("upright-pizz"), i("bass-flatwound")],
+                               lead: [i("violin-solo"), i("clarinet"), i("concert-flute")], kit: HandDrums.kitID, genre: .world, yields: true)
 
     /// Every genre's band (a switch, so a new genre must choose): bands play recorded
     /// instruments, electronic styles their synths; kits stay the genre's (`RecordedKits`).
@@ -293,11 +319,14 @@ public enum StyleBand {
     /// The bands a request that names no style may fall to: broad, safe, never a rare one.
     static let safeBandIDs = ["pop", "indie", "folk", "lofi", "ambient", "rock-ballad", "soul", "jazz-trio", "funk", "synthwave"]
 
+    /// 84: the ones for a backing to play over («подложка без хэндпана» got a rock kit and a strumming electric guitar).
+    static let calmBandIDs = ["folk", "ambient", "soul", "jazz-trio", "lofi"]
+
     /// A broad band for a seed when the words name no style (a pure function of the seed; seeds
     /// that follow each other are spread by a mixing step).
-    static func bandBySeed(_ seed: UInt64) -> Band {
+    static func bandBySeed(_ seed: UInt64, among ids: [String] = safeBandIDs) -> Band {
         let all = styles.map(\.band) + BeatPreset.Genre.allCases.map(band(for:))
-        let safe = safeBandIDs.compactMap { id in all.first { $0.id == id } }
+        let safe = ids.compactMap { id in all.first { $0.id == id } }
         var z = seed &+ 0x9E37_79B9_7F4A_7C15
         z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
         z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
@@ -308,9 +337,10 @@ public enum StyleBand {
     /// Band ids whose texture and drum style are those of an older band (the heavy styles were all
     /// "punk"; the new styles borrow the nearest older one), so nothing downstream needs a new entry.
     static let textureAlias: [String: String] = [
+        "near-east": "world",
         "ska-punk": "punk", "nu-metal": "punk", "metal": "punk", "grunge": "punk", "hard-rock": "rock", "alt-rock": "rock", "surf": "rock",
         "metal-ballad": "rock-ballad", "disco": "funk", "soul": "rnb", "city-pop": "pop", "k-pop": "pop", "dream-pop": "chillout", "trip-hop": "chillout",
-        "balkan": "celtic", "amapiano": "house", "desert-western": "chillout", "indian": "celtic", "fingerstyle": "folk",
+        "balkan": "celtic", "amapiano": "house", "indian": "celtic", "fingerstyle": "folk",
     ]
     static let drumAlias: [String: String] = [
         "ska-punk": "punk", "nu-metal": "punk", "metal": "punk", "grunge": "punk", "metal-ballad": "rock-ballad", "disco": "funk", "soul": "gospel",
@@ -320,32 +350,21 @@ public enum StyleBand {
     // MARK: Reading the words
 
     /// The band of the style the words name: a style of the table, else the genre they point to;
-    /// nil when they name no style.
+    /// nil when they name no style. 84: the exact style beats a broad word before it (`exact(_:)`).
     public static func band(for text: String) -> Band? {
-        style(text) ?? RecordedKits.genre(in: text).map(band(for:))
+        // 84: Persian, Arabic and Turkish music, or its drums: the instruments they play with (`HandDrums.band`).
+        if let eastern = HandDrums.band(for: text) { return eastern }
+        let words = RulesBackingComposer.positiveGenreWords(text)
+        if let named = exact(words), !named.band.yields { return named.band }
+        return style(text) ?? RecordedKits.genre(in: text).map(band(for:))
     }
 
-    /// The style of the table the words name, or nil.
+    /// The style of the table the words name, or nil when they name none or mean a genre. At the same word
+    /// the table's more specific style wins ("rock ballad", "bossa nova"); a loose word gives way to a genre
+    /// the words point to, also by an instrument ("cinematic handpan").
     static func style(_ text: String) -> Band? {
-        let words = RulesBackingComposer.positiveGenreWords(text)
-        guard !words.isEmpty else { return nil }
-        // The style named first wins ("Trap: warm indie pop" plays trap, "indie rock" indie); at
-        // the same word the table's more specific style wins ("rock ballad", "bossa nova").
-        func genre(_ range: Range<Int>) -> Bool {
-            !range.isEmpty && RulesBackingComposer.styleGenre(words[range].joined(separator: " ")) != nil
-        }
-        // The first word a genre name starts at («в стиле босса»: at «босса», not at «в»).
-        let genreAt = words.indices.first { index in
-            (1...3).contains { length in
-                index + length <= words.count && genre(index..<(index + length)) && !genre((index + 1)..<(index + length))
-            }
-        }
-        for index in words.indices where index <= (genreAt ?? words.count) {
-            let tail = Array(words[index...])
-            guard let band = styles.first(where: { entry in entry.keys.contains { starts(tail, key: $0) } })?.band else { continue }
-            return band.yields && RecordedKits.genre(in: text) != nil ? nil : band
-        }
-        return nil
+        guard let named = exact(RulesBackingComposer.positiveGenreWords(text)), !named.key.isEmpty else { return nil }
+        return named.band.yields && RecordedKits.genre(in: text) != nil ? nil : named.band
     }
 
     /// Whether the key's words start `words`.
@@ -362,24 +381,69 @@ public enum StyleBand {
     /// rock band's overdriven guitar. A bare "guitar" follows the style's own guitar (the rock band's overdrive, the
     /// indie band's clean guitar); only a word that says which guitar (acoustic, steel, nylon, classical, folk,
     /// flamenco…) keeps the acoustic. Songs of no style keep the acoustic, as before.
+    /// 84: an "electric guitar" is the overdriven one in a style that lives on it ("metal, electric guitars"), and a "clean guitar" the clean one.
     public static func resolvingBareGuitar(_ instruments: BackingPlan.Instruments, words: String) -> BackingPlan.Instruments {
         var result = instruments
-        guard result.chords == "steel-guitar", !namesAcousticGuitar(words), let first = band(for: words)?.chords.first,
+        guard result.chords == "steel-guitar" || result.chords == "electric-clean", let first = band(for: words)?.chords.first,
               case .instrument(let id) = first, InstrumentCatalog.entry(id)?.family == .guitar else { return instruments }
-        result.chords = id
+        // Flamenco and bossa nova have a guitar of their own, with nylon strings.
+        let steel = ["acoustic", "акустич", "steel", "стальн", "folk", "фолк", "country", "кантри"].contains { words.lowercased().contains($0) }
+        if id == "nylon-guitar-v2", result.chords == "steel-guitar", !steel { result.chords = id; return result }
+        if result.chords == "electric-clean" ? id != "electric-overdrive" : namesAcousticGuitar(words) { return instruments }
+        result.chords = id == "electric-overdrive" && namesCleanGuitar(words) ? "electric-clean" : id
         return result
     }
 
+    /// 84 · "Clean electric guitars", «чистая гитара», "a guitar with a clean tone"; "a clean guitar intro" is about one part.
+    static func namesCleanGuitar(_ words: String) -> Bool {
+        let list = RulesBackingComposer.positiveGenreWords(words)
+        let parts = ["intro", "verse", "bridge", "outro", "break", "interlude", "интро", "вступ", "куплет", "бридж", "аутро", "проигрыш"]
+        return list.indices.contains { index in
+            guard ["guitar", "гитар", "электрогитар"].contains(where: { list[index].hasPrefix($0) }) else { return false }
+            return list[max(0, index - 2)..<min(list.count, index + 5)].contains { word in ["clean", "чист", "undistorted"].contains { word.hasPrefix($0) } }
+                && !list[(index + 1)...].prefix(3).contains { word in parts.contains { word.hasPrefix($0) } }
+        }
+    }
+
     /// 73 · Whether the words say which guitar they mean, the acoustic one: «акустическая», "steel", "nylon", "classical", "folk"…
+    /// 84: in a loud style the word has to stand by the guitar: «классический рок с гитарами» and "metal, acoustic drums, guitars" mean the
+    /// distorted one.
     static func namesAcousticGuitar(_ words: String) -> Bool {
+        let kinds = ["acoustic", "акустич", "steel", "стальн", "nylon", "нейлон", "classical", "классич", "folk", "фолк", "spanish", "испанск",
+                     "flamenco", "фламенко", "bossa", "босса", "country", "кантри", "unplugged", "campfire", "у костра", "бард"]
+        if let band = band(for: words), loud.contains(band.id) {
+            let list = RulesBackingComposer.genreWords(words)
+            func isKind(_ index: Int) -> Bool { list.indices.contains(index) && kinds.contains { list[index].hasPrefix($0) } }
+            func isStyle(_ index: Int) -> Bool { list.indices.contains(index) && !named(in: [list[index]]).filter { loud.contains($0.band.id) }.isEmpty }
+            return list.indices.contains { index in
+                guard list[index].hasPrefix("guitar") || list[index].hasPrefix("гитар") else { return false }
+                // "acoustic guitar", "steel string guitar", «гитара акустическая»; "folk rock guitar" is a rock guitar.
+                return isKind(index - 1) || isKind(index + 1) || (isKind(index - 2) && !isStyle(index - 1))
+            }
+        }
         let text = words.lowercased()
-        return ["acoustic", "акустич", "steel", "стальн", "nylon", "нейлон", "classical", "классич", "folk", "фолк", "spanish", "испанск",
-                "flamenco", "фламенко", "bossa", "босса", "country", "кантри", "unplugged", "campfire", "у костра", "бард"].contains { text.contains($0) }
+        return kinds.contains { text.contains($0) }
+    }
+
+    private static func isSynth(_ sound: Sound) -> Bool { if case .synth = sound { true } else { false } }
+
+    private static func isGuitarsOnly(_ sounds: [Sound]) -> Bool {
+        !sounds.isEmpty && sounds.allSatisfy { if case .instrument(let id) = $0 { InstrumentCatalog.entry(id)?.family == .guitar } else { false } }
     }
 
     /// 65 · The genre the offline composers play for a style the genres do not name (flamenco: the
     /// acoustic beats, folk: acoustic, gospel: R&B); nil otherwise.
-    public static func fallbackGenre(for text: String) -> BeatPreset.Genre? { enabled ? style(text)?.genre : nil }
+    /// 84: a groove without a style («Чистый грув») is funk, not pop with a string section.
+    public static func fallbackGenre(for text: String) -> BeatPreset.Genre? { enabled ? style(text)?.genre ?? (namesGroove(text) ? .funk : nil) : nil }
+    /// «Чистый грув», "pure groove", "just a groove": the beat is the song, from the first bar.
+    static func namesPureGroove(_ words: [String]) -> Bool {
+        words.indices.contains { index in
+            guard words[index].hasPrefix("groove") || words[index].hasPrefix("грув"), index > 0 else { return false }
+            let before = ["a", "the"].contains(words[index - 1]) && index > 1 ? words[index - 2] : words[index - 1]
+            return ["pure", "just", "only", "only", "nothing-but", "только", "просто", "лишь", "голый", "один"].contains(before) || before.hasPrefix("чист")
+        }
+    }
+    static func namesGroove(_ text: String) -> Bool { RulesBackingComposer.positiveGenreWords(text).contains { $0 == "groove" || $0 == "grooves" || $0.hasPrefix("грув") } }
 
     /// False when the style is played without drums (classical).
     public static func wantsBeat(_ text: String) -> Bool { enabled ? style(text)?.beat ?? true : true }
@@ -419,7 +483,7 @@ public enum StyleBand {
         public var synths: [TrackRole: String] = [:]
         /// "only piano", «только пианино»: nothing but what the words name plays.
         public var only = false
-        /// "no bass", «без баса», or "only …" without a bass: no bass track is added.
+        /// "no bass", «без баса», or "only …" without a bass: no bass plays (`removeBass`, `restBass`).
         public var refusesBass = false
         /// "no drums" or "only …" without drums: no beat.
         public var refusesDrums = false
@@ -437,28 +501,46 @@ public enum StyleBand {
     /// picks ("cello instead of double bass": the cello on the bass, no double bass anywhere), a
     /// sub-family plays its own band (London jazz: grand piano, arco bass, tenor sax), an acoustic
     /// profile plays no synths and the profile's kit comes before the band's.
+    /// 84: what the words name is heard: an answer that picked something else on its track gives way, unless it plays the named one (or a
+    /// recording of its kind, `InstrumentRequest.kin`) on another track or in a part of its own (`inParts`). What the words refuse, and what the
+    /// musician plays (`OwnInstrument`), is on no track.
     public static func lineup(words: String, plan: BackingPlan.Instruments?, project: Project, lead: LeadPlace, profile: MusicStyleProfile? = nil,
-                              variation: UInt64 = 0, recent: [GenerationFingerprint] = [], unnamedBand: Bool = false) -> Lineup {
-        var named = profile.map { $0.instruments(in: words) ?? BackingPlan.Instruments() } ?? InstrumentRequest.plan(words) ?? BackingPlan.Instruments()
+                              variation: UInt64 = 0, recent: [GenerationFingerprint] = [], unnamedBand: Bool = false, inParts: [String] = []) -> Lineup {
+        // 84: "Acoustic & handpan" is the title of a style chip: its handpan plays the chords only where the musician's own words name nobody for them.
+        let plain = MusicianWords.withoutChips(words)
+        let source = plain != words && InstrumentRequest.instruments(in: plain).contains(where: IntroLead.playsChords) ? plain : words
+        var named = profile.map { $0.instruments(in: source) ?? BackingPlan.Instruments() } ?? InstrumentRequest.plan(source) ?? BackingPlan.Instruments()
         let only = InstrumentRequest.namesOnly(words)
-        let refused = InstrumentRequest.refused(words)
+        let refused = InstrumentRequest.Refusals(words), own = OwnInstrument.kin(in: words)
         let wantsBass = InstrumentRequest.mentionsBass(words)
         let refusesBass = InstrumentRequest.refusesBass(words) || (only && named.bass == nil && !wantsBass)
         let refusesDrums = InstrumentRequest.refusesRhythm(words) || (only && !InstrumentRequest.wantsRhythm(words))
         let syntheticKitRefused = InstrumentRequest.refusesSyntheticDrums(words)
         // 74: words that name no style ("a song for the evening") fall to one of the broad bands by seed, not to the same default piano
         // every time (only where the caller asks: a new song).
-        let band = enabled ? profile?.subFamily?.band ?? Self.band(for: words) ?? (unnamedBand ? bandBySeed(variation &+ UInt64(recent.count)) : nil) : nil
+        // 84: a groove brings a funk band, a backing one of the calm ones.
+        let unnamed = !unnamedBand ? nil : namesGroove(words) ? Self.band(for: .funk) : bandBySeed(variation &+ UInt64(recent.count), among: OwnInstrument.isBacking(words) ? calmBandIDs : safeBandIDs)
+        let band = enabled ? profile?.subFamily?.band ?? Self.band(for: words) ?? unnamed : nil
         named = resolvingBareGuitar(named, words: words)
-        var lineup = Lineup(instruments: BackingPlan.Instruments(), only: only, refusesBass: refusesBass, refusesDrums: refusesDrums, band: band)
-        func isRefused(_ id: String) -> Bool {
-            if profile?.replaces(id) == true { return true }
-            guard let entry = InstrumentCatalog.entry(id) else { return false }
-            return refused.contains { InstrumentRequest.covers($0, entry) }
+        // 84: a violin, a trumpet or a harmonica named alone took the chords, and the style's lead played beside it. It leads.
+        if !only, let band, lead != .elsewhere, named.melody == nil, let line = named.chords, MissingSounds.leads(line), band.chords.first != .instrument(line) {
+            named.melody = line; named.chords = nil
         }
-        func value(_ text: String?) -> String? {
+        // 84: «две гитары», "a guitar duo": the second one takes the melody, whatever the answer put there.
+        let twoGuitars = lead != .elsewhere && named.melody == nil && InstrumentCatalog.entry(named.chords)?.family == .guitar && InstrumentRequest.namesTwoGuitars(source)
+        var lineup = Lineup(instruments: BackingPlan.Instruments(), only: only, refusesBass: refusesBass, refusesDrums: refusesDrums, band: band)
+        // 84: a guitarist plays over a rhythm guitar where the style stands on one (rock, metal).
+        let rhythmGuitar = band.map { $0.signature > 0 } ?? false && InstrumentCatalog.entry(own.first)?.family == .guitar
+        func isRefused(_ id: String, _ role: TrackRole? = nil) -> Bool {
+            if own.contains(id), !(rhythmGuitar && role == .harmony) { return true }
+            if role == .melody, refused.solos.contains(id) { return true }
+            return profile?.replaces(id) == true || InstrumentCatalog.entry(id).map(refused.covers) ?? false
+        }
+        func value(_ text: String?, _ role: TrackRole) -> String? {
             let trimmed = (text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty || trimmed.lowercased() == "none" || isRefused(trimmed) ? nil : trimmed
+            guard !trimmed.isEmpty, trimmed.lowercased() != "none" else { return nil }
+            // 84: "a French horn" in an answer is refused with the brass, though its name is no id.
+            return isRefused(InstrumentCatalog.repair(trimmed, role: role)?.entry.id ?? trimmed, role) ? nil : trimmed
         }
         // 66: a substitute plays its role, and only that one.
         let roles: [MusicStyleProfile.Role] = [.chords, .bass, .lead, .drums]
@@ -468,11 +550,36 @@ public enum StyleBand {
             return profile.substitutions.contains { $0.role != roles[place] && MusicStyleProfile.same($0.instrument, id) } ? nil : id
         }
         // The plan's picks, and what the musician's words name, per role (chords, bass, melody, drums).
-        let picks: [String?] = [plan?.chords, plan?.bass, plan?.melody, plan?.drums].map(value).enumerated().map { place, pick in
+        let places: [TrackRole] = [.harmony, .bass, .melody, .drums]
+        var picks: [String?] = zip([plan?.chords, plan?.bass, plan?.melody, plan?.drums], places).map(value).enumerated().map { place, pick in
             pinned[place] ?? swapped(pick, at: place)
         }
-        let asked: [String?] = [named.chords, named.bass, named.melody, named.drums]
-        let chose = zip(picks, asked).contains { pick, word in pick != nil && pick != word }
+        // 84: "Acoustic & handpan" (a chip) with «без хэндпана»: the refusal counts.
+        let asked: [String?] = zip([named.chords, named.bass, named.melody, named.drums], places).map { id, role in id.flatMap { isRefused($0, role) ? nil : $0 } }
+        let kins = InstrumentRequest.wantedKin(source), typed = InstrumentRequest.wantedKin(plain)
+        /// The recordings a name stands for; a bare guitar already turned into the style's own (`resolvingBareGuitar`) is any guitar still.
+        func kin(_ word: String, in kins: [String: Set<String>]) -> Set<String>? { kins[word] ?? kins.values.first { $0.contains(word) } }
+        func honours(_ pick: String?, _ word: String?) -> Bool {
+            guard let pick, let word else { return false }
+            let id = InstrumentCatalog.repair(pick)?.entry.id ?? pick
+            return id == word || pick == word || kin(word, in: kins)?.contains(id) == true
+        }
+        // 84: an answer that names a band leaves its lead out with "" (the prompt says so), and words that name the chords and the bass name the band.
+        let leftOut = plan?.melody?.trimmingCharacters(in: .whitespacesAndNewlines) == "" && (picks[0] != nil || picks[1] != nil)
+        let wholeBand = asked[0] != nil && (asked[1] != nil || wantsBass) && asked[2] == nil
+        // 84: a kit is no band: with only the drums picked, the app still chooses the rest and its lead.
+        let chose = leftOut || wholeBand || OwnInstrument.leads(words) || zip(picks, asked).prefix(3).contains { pick, word in pick != nil && !honours(pick, word) }
+        // "Only piano": a lead the answer added is not among the instruments named.
+        if only, let lead = picks[2], !asked.contains(where: { honours(lead, $0) }) { picks[2] = nil }
+        if twoGuitars, let lead = picks[2], InstrumentCatalog.repair(lead)?.entry.family != .guitar { picks[2] = nil }
+        for (place, word) in asked.enumerated() {
+            guard let word, kin(word, in: typed) != nil, let entry = InstrumentCatalog.entry(word), !picks.contains(where: { honours($0, word) }), !inParts.contains(where: { honours($0, word) }) else { continue }
+            // Its own track, else the other one that can play it; never the place of another instrument the words name.
+            let options = place == 0 && lead != .elsewhere ? [0, 2] : place == 2 ? lead == .elsewhere ? [0] : [2, 0] : [place]
+            if let free = options.first(where: { option in
+                pinned[option] == nil && (option > 2 || entry.fits(places[option])) && !asked.contains { honours(picks[option], $0) }
+            }) { picks[free] = word }
+        }
         let fills = band != nil && !only && !InstrumentRequest.keepsSounds(words)
         func free(_ role: TrackRole) -> Bool {
             guard let index = InstrumentTargets.track(for: role, in: project) else { return role == .bass || role == .melody }
@@ -482,19 +589,48 @@ public enum StyleBand {
             // 66: an acoustic profile plays recorded instruments only; an electronic one a synth bass first.
             var sounds = sounds
             if profile?.isAcoustic == true {
-                let fallback: [Sound] = switch role { case .harmony: [i("grand-steinway"), i("piano-v2")]; case .bass: [i("upright-pizz")]; default: [] }
-                sounds = sounds.filter { if case .synth = $0 { false } else { true } } + fallback
+                sounds = sounds.filter { if case .synth = $0 { false } else { true } }
+                switch role {
+                // 84: a style of guitars alone (two guitars in the desert, flamenco) gets no piano, and the double bass plays only where the
+                // style has no recorded bass of its own (an ambient song has).
+                case .harmony: if !Self.isGuitarsOnly(sounds) { sounds += [i("grand-steinway"), i("piano-v2")] }
+                case .bass: if sounds.isEmpty { sounds = [i("upright-pizz")] }
+                default: break
+                }
             } else if profile?.isElectronic == true, role == .bass, !sounds.isEmpty {
                 sounds = [synthBass] + sounds
             }
-            let usable = sounds.filter { sound in
+            func fits(_ sound: Sound) -> Bool {
                 guard playable(sound, role: role) else { return false }
-                guard case .instrument(let id) = sound else { return true }
-                return !isRefused(id)
+                switch sound {
+                case .instrument(let id): return !isRefused(id, role) && !(id == "vibes" && refused.bells)
+                case .synth(let name): return !refused.covers(synth: name, role: role)
+                }
+            }
+            var usable = sounds.filter(fits)
+            // 84: the words refuse every sound of the style ("London jazz, no upright bass"), or its synths ("techno, no synths"): the nearest
+            // recorded ones play in turn.
+            let lostSynths = sounds.contains { if case .synth(let name) = $0 { refused.covers(synth: name, role: role) } else { false } }
+            let enough = usable.isEmpty ? 6 : lostSynths ? role == .bass ? 2 : 3 : 0
+            if !sounds.isEmpty, usable.count < enough {
+                let spare: [Sound] = switch role {
+                case .harmony: (lostSynths ? [i("rhodes"), i("electric-clean"), i("piano-v2")] : [i("piano-v2"), i("rhodes"), i("electric-clean")]) + [i("vibes"), i("nylon-guitar-v2"), i("strings-ensemble")]
+                case .bass: [i("bass-finger"), i("bass-flatwound"), lostSynths || isRefused("bass-finger") ? i("upright-pizz") : i("cellos")]
+                default: [i("electric-clean"), i("vibes"), i("concert-flute")]
+                }
+                usable += spare.filter { fits($0) && !usable.contains($0) }.prefix(enough - usable.count)
             }
             // 67 · Andrey: "the same keys sound in every draft". A new variation plays the style's next
             // sound (variation 0: the first, as before); each role turns at its own pace.
             guard !usable.isEmpty else { return nil }
+            // 84 · The guitar of nu metal, metal, hard rock, grunge and punk is the style: it plays in every variation (a muted
+            // guitar, an organ or a piano took its place in three of four) unless the words refuse it.
+            if role == .harmony, let band, band.signature > 0 {
+                let own = band.chords.prefix(band.signature).filter(usable.contains)
+                if !own.isEmpty { usable = own }
+            }
+            // 84: a style made mostly of synths ("synth pop", "trance") keeps one in every variation: under a piano or a Rhodes the synth bass plays.
+            if role == .bass, let band, band.chords.filter(Self.isSynth).count * 2 > band.chords.count, lineup.synths[.harmony] == nil, usable.contains(synthBass) { return synthBass }
             let pace: UInt64 = role == .harmony ? 1 : role == .bass ? 2 : 3
             // 74 · The last songs' sounds in this role weigh less (`Variety`), so a third song in a style does not open on the
             // same instrument again; with no recent songs the legacy rotation is kept.
@@ -507,7 +643,7 @@ public enum StyleBand {
             return usable[Int((variation / pace) % UInt64(usable.count))]
         }
         func fill(_ role: TrackRole, _ sounds: [Sound], allowed: Bool, into slot: WritableKeyPath<BackingPlan.Instruments, String?>, at place: Int) {
-            if let chosen = picks[place] ?? asked[place] { lineup.instruments[keyPath: slot] = chosen; return }
+            if let chosen = picks[place] ?? asked[place].flatMap({ word in picks.contains { honours($0, word) } ? nil : word }) { lineup.instruments[keyPath: slot] = chosen; return }
             guard allowed, free(role), let sound = pick(sounds, role: role) else { return }
             switch sound {
             case .instrument(let id): lineup.instruments[keyPath: slot] = id
@@ -524,27 +660,50 @@ public enum StyleBand {
             return Variety.pick(options, slot: .kit, seed: variation, recent: used) ?? band.kit
         }
         let melodyTrack = InstrumentTargets.track(for: .melody, in: project)
-        let leadAllowed = fills && !chose && !InstrumentRequest.asksAccompanimentOnly(words) && {
-            switch lead {
-            case .none, .elsewhere: false
-            case .newTrack: melodyTrack == nil && project.tracks.count < 8
-            case .existingTrack: melodyTrack != nil
-            }
-        }()
-        fill(.harmony, band?.chords ?? [], allowed: fills && project.instrumentPitches == nil, into: \.chords, at: 0)
+        let leadFits = switch lead {
+        case .none, .elsewhere: false
+        case .newTrack: melodyTrack == nil && project.tracks.count < 8
+        case .existingTrack: melodyTrack != nil
+        }
+        let leadAllowed = leadFits && (twoGuitars || (fills && !chose && !InstrumentRequest.asksAccompanimentOnly(words)))
+        // 84: under the player's own handpan the chords leave the handpan of the project (or of the last song) for another instrument.
+        let harmony = project.tracks.first { $0.role == .harmony }?.studioSound, leaves = harmony.map(own.contains) ?? false
+        fill(.harmony, band?.chords ?? (leaves ? [i("rhodes"), i("strings-ensemble"), i("piano-v2")] : []), allowed: (fills && project.instrumentPitches == nil) || leaves, into: \.chords, at: 0)
         // "only piano and bass": the bass asked for plays the style's bass, else a finger bass.
         var bassSounds = band?.bass ?? (only && wantsBass ? [i("bass-finger")] : [])
-        // 78 · "No distorted / rattling / rock bass": the vintage and rock basses give way to the clean ones.
-        if InstrumentRequest.refusesHarshBass(words) {
-            bassSounds = bassSounds.filter { $0 != i("bass-vintage") && $0 != i("bass-guitar") }
-            for clean in ["upright-pizz", "bass-finger", "bass-flatwound"] where !bassSounds.contains(i(clean)) { bassSounds.append(i(clean)) }
+        // 78 · "No distorted / rattling / rock bass": the vintage and rock basses give way to the clean ones. 84: the double bass only in
+        // a style that has one.
+        if refused.harshBass {
+            for clean in ["bass-finger", "bass-flatwound"] where !bassSounds.contains(i(clean)) { bassSounds.append(i(clean)) }
+            bassSounds = bassSounds.filter { $0 != i("upright-arco") } + bassSounds.filter { $0 == i("upright-arco") }   // 84: nor is a bowed one the first choice
         }
-        fill(.bass, bassSounds, allowed: !refusesBass && (fills || (only && wantsBass)), into: \.bass, at: 1)
-        if lead != .elsewhere { fill(.melody, band?.lead ?? [], allowed: leadAllowed, into: \.melody, at: 2) }
+        // 84: the cello that leads is not the bass as well.
+        if let line = picks[2] ?? asked[2], bassSounds.count > 1 { bassSounds.removeAll { $0 == .instrument(line) } }
+        // 84: "no bass": the plan's bass is left out too.
+        if !refusesBass { fill(.bass, bassSounds, allowed: fills || (only && wantsBass), into: \.bass, at: 1) }
+        // 84: a lead of its own, not the chords' instrument again (two guitars are a band).
+        var leads = band.map { band in Self.isGuitarsOnly(band.chords) ? band.lead : band.lead.filter { $0 != lineup.instruments.chords.map(Sound.instrument) } } ?? []
+        if twoGuitars {
+            let chords = lineup.instruments.chords.flatMap { InstrumentCatalog.repair($0)?.entry.id } ?? ""
+            leads = (leads + (chords.hasPrefix("electric") ? [i("electric-clean"), i("archtop-guitar"), i("steel-guitar")] : [i("nylon-guitar-v2"), i("steel-guitar")])).filter { Self.isGuitarsOnly([$0]) && $0 != i(chords) }
+        }
+        if lead != .elsewhere { fill(.melody, leads, allowed: leadAllowed, into: \.melody, at: 2) }
+        // 84: the synthesizers named by the words, on the tracks no other named instrument plays.
+        let synths = InstrumentRequest.synthsWanted(words)
+        if synths.contains(.bass), !refusesBass, asked[1] == nil, free(.bass) { lineup.instruments.bass = nil; lineup.synths[.bass] = "Synth bass" }
+        if synths.contains(.chords), pinned[0] == nil, free(.harmony) {
+            // "Ambient synths and cello": the cello sings over them.
+            let line = asked[0].flatMap { lead != .elsewhere && asked[2] == nil && MissingSounds.leads($0) ? $0 : nil }
+            if let line { lineup.instruments.melody = line }
+            if asked[0] == nil || line != nil { lineup.instruments.chords = nil; lineup.synths[.harmony] = "Warm pad" }
+        }
+        if synths.contains(.lead), asked[2] == nil, lead == .newTrack || (lead == .existingTrack && melodyTrack != nil), pinned[2] == nil { lineup.instruments.melody = nil; lineup.synths[.melody] = "Soft lead" }
         if !refusesDrums {
             if let chosen = picks[3] ?? asked[3] { lineup.instruments.drums = chosen }
-            else if fills || (profile?.kitID != nil && !only && !InstrumentRequest.keepsSounds(words)), free(.drums), let kit = profile?.kitID ?? band.flatMap({ chosenKit($0) }), available(kit, role: .drums), !isRefused(kit) {
-                lineup.instruments.drums = kit
+            else if fills || (profile?.kitID != nil && !only && !InstrumentRequest.keepsSounds(words)), free(.drums) {
+                // 84: a style with hand drums of its own (a tabla, the body of a guitar) plays them, not the profile's general hand percussion.
+                let hands = [profile?.kitID, band?.kit].allSatisfy { InstrumentCatalog.entry($0)?.family == .percussion }
+                if let kit = (hands ? nil : profile?.kitID) ?? band.flatMap({ chosenKit($0) }), available(kit, role: .drums), !isRefused(kit) { lineup.instruments.drums = kit }
             }
         }
         return lineup
@@ -576,11 +735,37 @@ public enum StyleBand {
         }
     }
 
-    /// The bass track a backing added, taken out again ("only piano", "no bass"); a bass track the
-    /// song had stays.
-    static func removeAddedBass(before: Project, in project: inout Project) {
-        guard !before.tracks.contains(where: { $0.role == .bass }) else { return }
-        project.tracks.removeAll { $0.role == .bass && $0.clips.isEmpty && $0.locked != true }
+    /// "no bass", "only piano": the bass track a backing added is taken out again. 84: so is the plain one a song had, when a new
+    /// form is written over it (the demo song and a new project have one); a bass whose sound the musician chose stays in the song
+    /// and rests (`restBass`), a locked one keeps playing.
+    static func removeBass(before: Project, newForm: Bool, in project: inout Project) {
+        func own(_ id: UUID) -> Bool {
+            guard let track = before.tracks.first(where: { $0.id == id }) else { return false }
+            return !newForm || track.studioSound != nil || track.synth != nil || track.instrumentSample != nil || track.instrumentPlugin != nil
+        }
+        for id in project.tracks.filter({ $0.role == .bass && $0.clips.isEmpty && $0.locked != true && !own($0.id) }).map(\.id) { try? project.deleteTrack(id) }
+    }
+
+    /// 84 · Lets the song's own bass track rest in the parts written without a bass. A part with a bass style of its own plays it
+    /// again (`BackingEditor.update`).
+    static func restBass(in project: inout Project, sections: Set<UUID>) {
+        guard let bass = project.tracks.first(where: { $0.role == .bass && $0.locked != true })?.id else { return }
+        for index in project.sections.indices where sections.contains(project.sections[index].id) {
+            var backing = project.sections[index].backing ?? SectionBacking()
+            if !(backing.restingTracks ?? []).contains(bass) { backing.restingTracks = (backing.restingTracks ?? []) + [bass] }
+            project.sections[index].backing = backing.stored
+        }
+    }
+
+    /// 84 · Whether a bass plays in the song: a bass track that does not rest in every part, or a bass line on a melody track.
+    static func hasBass(_ project: Project) -> Bool {
+        project.tracks.contains { track in
+            switch track.role {
+            case .bass: !project.sections.allSatisfy { ($0.backing?.restingTracks ?? []).contains(track.id) }
+            case .melody: track.name == BeatMachine.bassTrackName || SongEditParser.isBassName(track.name)
+            default: false
+            }
+        }
     }
 }
 
@@ -594,10 +779,12 @@ extension InstrumentRequest {
 
     /// True when the words limit the band to the instruments they name: an "only" word up to three
     /// words before the first instrument named, or right after one.
+    /// 84: "only the handpan in the intro, then the band" is about the intro (`IntroLead`); "only bass and drums", "drums only" name them too.
     public static func namesOnly(_ text: String) -> Bool {
         let list = words(text)
         let wanted = readings(list).filter { !$0.negated }
-        guard let first = wanted.first else { return false }
+        if RhythmOnly(text).only { return true }
+        guard let first = wanted.first, IntroLead.parse(text) == nil else { return false }
         var back = first.index - 1
         while back >= 0, first.index - back <= 3, !isPunctuation(list[back]) {
             if onlyBefore.contains(list[back]) { return true }
@@ -614,16 +801,58 @@ extension InstrumentRequest {
         readings(words(text)).filter(\.negated).map(\.entry)
     }
 
-    /// Whether leaving out `refused` leaves out `entry` too: the same instrument, the same family
-    /// (no guitar is no nylon guitar either), and any piano for "no piano" (an organ stays).
-    static func covers(_ refused: InstrumentEntry, _ entry: InstrumentEntry) -> Bool {
-        if refused.id == entry.id { return true }
-        if refused.family == .keys || entry.family == .keys { return isPiano(refused) && isPiano(entry) }
-        return refused.family == entry.family
+    /// 84 · Everything the words leave out, read once: instruments by name, "no keys", "no synths", "no pads", "no distorted bass".
+    struct Refusals {
+        /// The recordings the names left out stand for (`InstrumentRequest.kin`).
+        let ids: Set<String>
+        /// The ones whose solos are refused ("no guitar solos"): not on the lead.
+        let solos: Set<String>
+        let winds: Set<InstrumentFamily>
+        let keys: Bool, synths: SynthRefusal, pads: Bool, harshBass: Bool
+        /// "No bright bells": the app does not choose a vibraphone either (one the words or Claude name plays).
+        var bells: Bool { ids.isSuperset(of: ["glockenspiel", "hand-chimes"]) }
+
+        init(_ text: String) {
+            let list = InstrumentRequest.words(text), held = BackgroundWish.words(text)
+            // "No guitar solos", «без соло на гитаре» leave out the solo, not the guitar.
+            func isAboutSolo(_ reading: InstrumentRequest.Reading) -> Bool {
+                let after = reading.index + reading.length, before = reading.index - 1
+                return (after < list.count && InstrumentRequest.isSolo(list[after])) || (before > 0 && ["на", "on"].contains(list[before]) && InstrumentRequest.isSolo(list[before - 1]))
+            }
+            // «Без перегруженной бас-гитары» leaves out that sound, not the bass guitar.
+            let left = InstrumentRequest.readings(list).filter { $0.negated && !$0.own && !($0.entry.family == .bass && InstrumentRequest.qualifiedBass(list, at: $0.index)) }
+            ids = left.filter { !isAboutSolo($0) }.reduce(into: []) { $0.formUnion(InstrumentRequest.kin($1, in: list)) }
+            solos = left.filter(isAboutSolo).reduce(into: []) { $0.formUnion(InstrumentRequest.kin($1, in: list)) }
+            winds = InstrumentRequest.refusedWinds(list)
+            keys = InstrumentRequest.refusesKeys(text)
+            synths = InstrumentRequest.synthRefusal(text)
+            pads = synths.contains(.pad) || held.indices.contains { BackgroundWish.isPad(held, at: $0) && InstrumentRequest.negated(held, at: $0) }
+            harshBass = InstrumentRequest.refusesHarshBass(text)
+        }
+
+        func covers(_ entry: InstrumentEntry) -> Bool {
+            // A harmonica and an accordion are no keyboards, whatever their shelf in the catalog.
+            if keys, entry.family == .keys, !["harmonica", "accordion"].contains(entry.id) { return true }
+            // The recordings of a synthesizer's keyboard sounds are synths too.
+            if synths == .all, entry.family == .synth || entry.id.hasSuffix("tx81z") { return true }
+            if harshBass, ["bass-vintage", "bass-guitar"].contains(entry.id) { return true }
+            return ids.contains(entry.id) || winds.contains(entry.family)
+        }
+
+        func covers(synth name: String, role: TrackRole) -> Bool { synths.contains(.part(role)) || (pads && name == "Warm pad") || (keys && role == .harmony) }
     }
 
+    private static func isSolo(_ word: String) -> Bool { word.hasPrefix("solo") || word.hasPrefix("соло") }
+
+    /// 84 · Whether the words leave this instrument out, by its name or its family's.
+    static func refuses(_ id: String, in text: String) -> Bool { InstrumentCatalog.entry(id).map(Refusals(text).covers) ?? false }
+
+    /// 84 · The double bass in its three recordings: plucked, bowed and the section.
+    static let doubleBasses: Set<String> = ["upright-pizz", "upright-arco", "contrabass"]
+
     static func isPiano(_ entry: InstrumentEntry) -> Bool {
-        entry.family == .keys && (entry.id.contains("piano") || entry.id.hasPrefix("grand") || entry.id == "honky-tonk")
+        // 84: the Yamaha upright of the packs has no "piano" in its id, and the FM piano is an electric one.
+        entry.family == .keys && !InstrumentRealism.electricKeys.contains(entry.id) && (entry.id.contains("piano") || entry.id.hasPrefix("grand") || entry.id.hasPrefix("upright") || entry.id == "honky-tonk")
     }
 
     /// 78 · Words that name a harsh kind of bass sound ("no distorted bass", "no rattling rock bass", «без дребезжащего баса»).
@@ -631,18 +860,101 @@ extension InstrumentRequest {
         "distorted", "distortion", "fuzz", "fuzzy", "overdriven", "overdrive", "rattling", "clanky", "buzzy", "rock", "synth", "synthetic",
         "electronic", "slap", "plastic", "toy", "cheap", "metal", "искаженный", "искаженного", "искаженный", "дребезжащий", "дребезжащего",
         "рок", "рок-", "синтетический", "синтетического", "электронный", "электронного", "фузз", "дисторшн",
+        "dirty", "gritty", "growling", "roaring", "grungy", "driven", "saturated", "aggressive", "harsh",   // 84
     ]
+    /// 84: the same in Russian in any case, gender and number.
+    private static let bassQualifierStems = ["перегруж", "искажен", "грязн", "дребезж", "рычащ", "агрессивн", "жестк", "пластиков", "игрушечн", "синтетич", "электронн", "слэп", "слеп", "металл"]
 
     /// 78 · The bass word at `index` follows such a qualifier (up to two words back).
     static func qualifiedBass(_ words: [String], at index: Int) -> Bool {
         var back = index - 1
         while back >= 0, index - back <= 2 {
             let word = words[back]
-            if bassQualifiers.contains(word) { return true }
-            if isPunctuation(word) || negations.contains(word) || breaks.contains(word) { return false }
+            if describesBass(words, at: back, bass: index) { return true }
+            // 84: «без синтезаторного баса» is about the synthesized one; "no synth or bass" leaves out both.
+            if bassQualifiers.contains(word) || bassQualifierStems.contains(where: { word.hasPrefix($0) }) || word.hasPrefix("синтезаторн") || (word.hasPrefix("синтов") && word != "синтов") { return true }
+            if isPunctuation(word) || negations.contains(word) || breaks.contains(word) || alternatives.contains(word) || ["and", "и"].contains(word) { return false }
             back -= 1
         }
         return false
+    }
+
+    /// 84 · A word that names a synthesizer: "synth", "synths", "synthesizer", «синт», «синтов», «синтезаторов», «синтезаторные»
+    /// ("synthwave" is a style, "synthetic drums" a kind of drums).
+    static func isSynthWord(_ word: String) -> Bool {
+        ["synth", "synths", "синт", "синты", "синта", "синту", "синтом", "синте", "синтов", "синтам", "синтами", "синтах", "синтовый", "синтовые", "синтовых",
+         "синтового"].contains(word) || ["synthesizer", "synthesiser", "синтезатор"].contains { word.hasPrefix($0) }
+    }
+
+    /// 84 · The synthesizers the words leave out: all of them ("no synths", "no synth keys", «без синтезаторов», "no electronics"), or the
+    /// part they name ("no synth bass", "no synth pads").
+    struct SynthRefusal: OptionSet, Sendable {
+        let rawValue: Int
+        static let chords = Self(rawValue: 1), bass = Self(rawValue: 2), lead = Self(rawValue: 4), pad = Self(rawValue: 8)
+        static let all: Self = [.chords, .bass, .lead, .pad]
+        static func part(_ role: TrackRole) -> Self { role == .harmony ? .chords : role == .bass ? .bass : role == .melody ? .lead : [] }
+    }
+
+    static func synthRefusal(_ text: String) -> SynthRefusal {
+        // "Synth-bass", «синт-пэды»: two words.
+        let list = words(text).flatMap { word -> [String] in
+            let parts = word.split { $0 == "-" || $0 == "/" }.map(String.init)
+            return parts.count > 1 && parts.contains(where: isSynthWord) ? parts : [word]
+        }
+        var refused: SynthRefusal = []
+        for index in list.indices {
+            let word = list[index], next = index + 1 < list.count ? list[index + 1] : ""
+            let synth = isSynthWord(word), artificial = ["synthetic", "electronic", "синтетич", "электронн"].contains { word.hasPrefix($0) }
+            guard synth || (artificial && isSoundWord(next)) || word == "electronics" || word.hasPrefix("электроник"), negated(list, at: index) else { continue }
+            // "No synth drums", "no synth or electronic drums": the kit (`refusesSyntheticDrums`).
+            var ahead = index + 1
+            while ahead < list.count, alternatives.contains(list[ahead]) || isKitQualifier(list[ahead]) { ahead += 1 }
+            if ahead < list.count, isBeatWord(list[ahead]) { continue }
+            if isBassWord(next) { refused.insert(.bass) }
+            else if BackgroundWish.pads.contains(next) { refused.insert(.pad) }
+            else if ["lead", "melod", "solo", "лид", "мелод", "соло"].contains(where: { next.hasPrefix($0) }) { refused.insert(.lead) }
+            else { refused = .all }
+        }
+        return refused
+    }
+
+    /// 84 · The synthesizers the words ask for by name: "synth bass", «синтезаторный бас», "an 808", "a synth lead", «с синтезатором». A bass guitar
+    /// or a string section played in their place. (A pad: `BackgroundWish`.)
+    static func synthsWanted(_ text: String) -> SynthRefusal {
+        let list = words(text).flatMap { word -> [String] in
+            let parts = word.split { $0 == "-" || $0 == "/" }.map(String.init)
+            return parts.count > 1 && parts.contains { isSynthWord($0) || $0 == "808" } ? parts : [word]
+        }
+        var wanted: SynthRefusal = []
+        for index in list.indices where !negated(list, at: index) {
+            let word = list[index], next = index + 1 < list.count ? list[index + 1] : "", before = index > 0 ? list[index - 1] : ""
+            func names(_ word: String, _ stems: [String]) -> Bool { stems.contains { word.hasPrefix($0) } }
+            if ["808", "808s"].contains(word), !isBeatWord(next), !names(next, ["kit", "cowbell", "clap", "snare", "hat", "кит"]) { wanted.insert(.bass); continue }
+            if isBassWord(next), isSynthWord(word) || ["sub", "moog", "reese", "acid", "саб", "муг"].contains(word) || names(word, ["analog", "electronic", "аналогов", "электронн", "синтетич", "кислотн"]) { wanted.insert(.bass); continue }
+            guard isSynthWord(word), !isBeatWord(next), !BackgroundWish.isPad(list, at: min(index + 1, list.count - 1)) || index + 1 == list.count else { continue }
+            // "Synth pop", «синти-поп» name a style.
+            if names(next, ["pop", "wave", "rock", "punk", "funk", "поп", "вейв", "рок", "панк", "фанк"]) { continue }
+            if names(next, ["chord", "stab", "keys", "arp", "pluck", "string", "аккорд", "клавиш", "арпедж", "струн"]) { wanted.insert(.chords) }
+            else if names(next, ["lead", "melod", "solo", "line", "лид", "мелод", "соло"]) || names(before, ["lead", "solo", "соло"]) || !["synths", "синты", "синтов", "синтами", "синтезаторы", "синтезаторов", "синтезаторами"].contains(word) { wanted.insert(.lead) }
+            else { wanted.insert(.chords) }
+        }
+        return wanted
+    }
+
+    static let keysWords: Set<String> = ["keys", "keyboard", "keyboards", "клавиш", "клавиши", "клавишных", "клавишные", "клавишами"]
+    /// 84 · "No keys", "no keyboards", «без клавиш», «без клавишных»: no piano, organ or electric piano ("no synth keys" is about the synths).
+    static func refusesKeys(_ text: String) -> Bool {
+        let list = words(text)
+        return list.indices.contains { index in
+            guard keysWords.contains(list[index]), negated(list, at: index) else { return false }
+            return index == 0 || !(isSynthWord(list[index - 1]) || ["synthetic", "electronic", "синтетич", "электронн"].contains { list[index - 1].hasPrefix($0) })
+        }
+    }
+
+    /// A word for a sound an "electronic" or "synthetic" may stand before.
+    private static func isSoundWord(_ word: String) -> Bool {
+        BackgroundWish.pads.contains(word) || ["sound", "tone", "timbre", "key", "lead", "bass", "instrument", "buzz", "fizz", "stuff", "звук", "звуч", "тембр", "инструмент", "клавиш", "бас",
+                                               "лид", "зуд", "жужж"].contains { word.hasPrefix($0) }
     }
 
     static func isBassWord(_ word: String) -> Bool { word == "bass" || word == "bassline" || (word.hasPrefix("бас") && !word.hasPrefix("басн")) }
@@ -650,15 +962,22 @@ extension InstrumentRequest {
     /// 78 · "No distorted bass", "no rattling rock bass": the bass stays, played by a clean one (upright, finger, flatwound),
     /// not by the rock or fuzz bass.
     public static func refusesHarshBass(_ text: String) -> Bool {
+        if refusesBassDrive(text) { return true }
         let list = words(text)
-        return list.indices.contains { index in isBassWord(list[index]) && qualifiedBass(list, at: index) && negated(list, at: index) }
+        return list.indices.contains { index in
+            // 84: «без рок-баса», "no fuzz-bass": the kind and the bass in one word.
+            let parts = list[index].split(separator: "-").map(String.init)
+            if parts.count == 2, isBassWord(parts[1]), qualifiedBass(parts, at: 1) { return negated(list, at: index) }
+            return isBassWord(list[index]) && qualifiedBass(list, at: index) && negated(list, at: index)
+        }
     }
 
     /// "no bass", «без баса», "without the bass line": the bass is left out. (78: "no distorted bass" refuses that sound, not the bass.)
     public static func refusesBass(_ text: String) -> Bool {
         let list = words(text)
+        if DrumWish.of(text).refusesSection || OwnInstrument.playsBass(list) { return true }   // 84: "no rhythm section", "for bass players"
         return list.indices.contains { index in
-            isBassWord(list[index]) && negated(list, at: index) && !qualifiedBass(list, at: index)
+            isBassWord(list[index]) && negated(list, at: index) && !qualifiedBass(list, at: index) && !keepsBass(list, at: index, in: text)
         }
     }
 

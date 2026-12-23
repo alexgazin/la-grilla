@@ -1118,7 +1118,10 @@ enum InstrumentWords {
         ("electric", "piano", "rhodes"), ("электро", "пиан", "rhodes"), ("electric", "guitar", "electric-clean"), ("church", "organ", "organ-church"), ("upright", "piano", "upright-piano"),
         ("церковн", "орган", "organ-church"), ("double", "bass", "upright-pizz"), ("upright", "bass", "upright-pizz"), ("bass", "guitar", "bass-finger"),
         ("бас-гитар", "", "bass-finger"), ("french", "horn", "french-horn"), ("grand", "piano", "grand-steinway"), ("acoustic", "guitar", "steel-guitar"),
-        ("акустическ", "гитар", "steel-guitar"), ("классическ", "гитар", "nylon-guitar-v2"), ("alto", "sax", "sax-alto"), ("tenor", "sax", "sax-tenor"),
+        ("акустическ", "гитар", "steel-guitar"), ("классическ", "гитар", "nylon-guitar-v2"),
+        // 84: the other guitars with nylon strings.
+        ("classical", "guitar", "nylon-guitar-v2"), ("spanish", "guitar", "nylon-guitar-v2"), ("испанск", "гитар", "nylon-guitar-v2"),
+        ("alto", "sax", "sax-alto"), ("tenor", "sax", "sax-tenor"),
         ("baritone", "sax", "sax-baritone"), ("live", "drums", "kit-studio"), ("acoustic", "drums", "kit-studio"), ("живые", "барабан", "kit-studio"),
         ("живые", "ударн", "kit-studio"), ("rock", "kit", "kit-rock"), ("рок", "установк", "kit-rock"),
         // 61: a bansuri is one instrument however it is named; a hang drum is no drum kit.
@@ -1142,6 +1145,10 @@ enum InstrumentWords {
     /// The instrument at this word (and how many words it takes), or nil.
     static func match(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
         if notInstruments.contains(word) || notInstrumentStems.contains(where: { word.hasPrefix($0) }) { return nil }
+        // 84: a tombak, a darbuka, a frame drum: the recorded hand drums (`HandDrums`).
+        if let drum = HandDrums.instrument(word, next: next) { return drum }
+        // 84: a kanun, an oud, a lap steel: the nearest recording, and a note (`MissingSounds`).
+        if let missing = MissingSounds.instrument(word, next: next) { return missing }
         if let found = phrase(word, next: next) { return found }
         if let entry = InstrumentCatalog.entry(word) { return (entry, 1) }
         if let pair = stems.first(where: { pair in pair.0.contains { word.hasPrefix($0) } }) {
@@ -1149,11 +1156,8 @@ enum InstrumentWords {
         }
         // An exact title of one or two words ("marimba", «банджо», "concert grand").
         let two = InstrumentCatalog.normalize(word + " " + next), one = InstrumentCatalog.normalize(word)
-        for entry in InstrumentCatalog.current.all {
-            let titles = [entry.title, entry.localizedTitle].map(InstrumentCatalog.normalize)
-            if !next.isEmpty, titles.contains(two) { return (entry, 2) }
-            if titles.contains(one) { return (entry, 1) }
-        }
-        return nil
+        let catalog = InstrumentCatalog.current, pair = next.isEmpty ? nil : catalog.titled(two), single = catalog.titled(one)
+        if let pair, pair.place <= single?.place ?? .max { return (pair.entry, 2) }
+        return single.map { ($0.entry, 1) }
     }
 }

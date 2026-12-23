@@ -4,8 +4,8 @@
 // NC, SA, ND or "no redistribution", and packs are never encrypted (CC BY forbids DRM). Every CC BY
 // collection is credited here with its title, author, licence and link, using the credit line its
 // licence asks for (docs/sound research report §6); the CC0 and public-domain collections are
-// thanked by name. The names, titles and links are proper nouns and stay as they are in both
-// languages; the screen's own words are in Instruments.strings (RU and EN).
+// thanked by name. 84: the two CC BY data sets whose played phrases ship are credited too. The names, titles
+// and links are proper nouns and stay as they are in both languages; the screen's own words are in Instruments.strings (RU and EN).
 
 /// One collection the app must credit (CC BY).
 public struct SoundSourceCredit: Equatable, Sendable, Identifiable {
@@ -34,7 +34,8 @@ public enum SoundSources {
         + "Alexander Holm — https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/ — CC BY 3.0 "
         + "(https://creativecommons.org/licenses/by/3.0/). Samples were edited and converted."
 
-    /// Every CC BY collection an instrument of this build plays (built in or in a pack), in the order the screen lists them.
+    /// Every CC BY collection an instrument of this build plays (built in or in a pack), then the ones its drummers' and guitarists'
+    /// phrases come from (Resources/Phrases), in the order the screen lists them.
     public static let attributions: [SoundSourceCredit] = [
         SoundSourceCredit(collection: "accurate-salamander", title: "Accurate-Salamander Grand Piano",
                           author: "Chisato Yamauchi, based on Salamander Grand Piano by Alexander Holm", license: "CC BY 3.0",
@@ -59,12 +60,18 @@ public enum SoundSources {
         SoundSourceCredit(collection: "tanpura", title: "Indian Tanpura Audio & Features Dataset", author: "Krishna Rao Venkata Maddela", license: "CC BY 4.0",
                           licenseURL: "https://creativecommons.org/licenses/by/4.0/", link: "https://zenodo.org/records/20627166",
                           line: "Tanpura: Indian Tanpura Audio & Features Dataset by Krishna Rao Venkata Maddela — https://zenodo.org/records/20627166 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Excerpts were tuned and levelled."),
-        // 67: not a recording but the feel of generated drums (`LiveGroove`), read from its MIDI.
+        // 67: no recordings but played notes: 84, the drummers' phrases that ship (`DrumPhrases`) as well as the feel of generated drums (`LiveGroove`).
         SoundSourceCredit(collection: "groove-midi", title: "Groove MIDI Dataset", author: "Google LLC (Magenta)", license: "CC BY 4.0",
                           licenseURL: "https://creativecommons.org/licenses/by/4.0/", link: "https://magenta.tensorflow.org/datasets/groove",
-                          line: "Drum feel: timing and accents learned from the Groove MIDI Dataset by Google LLC (Magenta) — "
+                          line: "Live drums: phrases and fills played by the drummers of the Groove MIDI Dataset by Google LLC (Magenta) — "
                               + "https://magenta.tensorflow.org/datasets/groove — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). "
-                              + "Summarised into per-style timing and accent tables."),
+                              + "Phrases were selected, cut and moved to the app's drum pads; their timing and accents also shape generated beats."),
+        // 84: the guitarists' chord figures that ship (`GuitarPhrases`).
+        SoundSourceCredit(collection: "guitarset", title: "GuitarSet", author: "Q. Xi, R. Bittner, J. Pauwels, X. Ye, J. P. Bello (NYU MARL)", license: "CC BY 4.0",
+                          licenseURL: "https://creativecommons.org/licenses/by/4.0/", link: "https://guitarset.weebly.com",
+                          line: "Live guitar chords: accompaniment from the annotations of GuitarSet by Q. Xi, R. Bittner, J. Pauwels, X. Ye and J. P. Bello (NYU MARL) — "
+                              + "https://guitarset.weebly.com — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). "
+                              + "Figures were cut to one chord, moved to the song's chords and given dynamics; none of its audio is used."),
     ]
 
     /// The CC0 and public-domain collections, thanked by name (no credit is required), keyed by the

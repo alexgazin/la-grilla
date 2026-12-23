@@ -11,4 +11,10 @@ public enum MusicianWords {
     public static func sent(_ text: String) -> String {
         String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(limit))
     }
+
+    /// 84 · The request without the handpan of a style chip: "Acoustic & handpan" is the style's name, the instruments come from the musician's
+    /// own words.
+    static func withoutChips(_ text: String) -> String {
+        text.replacingOccurrences(of: BeatPreset.Genre.acoustic.title, with: "Acoustic")
+    }
 }

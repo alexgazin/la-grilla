@@ -165,6 +165,57 @@
 
 /* 63 · A requested bansuri is played by the concert flute */
 "No bansuri in the library — the concert flute plays" = "No bansuri in the library — the concert flute plays";
+/* 84 · Instruments the library lacks and the recording that plays instead (`MissingSounds`) */
+"No kanun in the library — the psaltery plays" = "No kanun in the library — the psaltery plays";
+"No santur in the library — the psaltery plays" = "No santur in the library — the psaltery plays";
+"No cimbalom in the library — the psaltery plays" = "No cimbalom in the library — the psaltery plays";
+"No oud in the library — the nylon guitar plays" = "No oud in the library — the nylon guitar plays";
+"No lute in the library — the nylon guitar plays" = "No lute in the library — the nylon guitar plays";
+"No sitar in the library — the strumstick plays" = "No sitar in the library — the strumstick plays";
+"No sarod in the library — the strumstick plays" = "No sarod in the library — the strumstick plays";
+"No saz in the library — the strumstick plays" = "No saz in the library — the strumstick plays";
+"No bouzouki in the library — the strumstick plays" = "No bouzouki in the library — the strumstick plays";
+"No mandolin in the library — the strumstick plays" = "No mandolin in the library — the strumstick plays";
+"No balalaika in the library — the strumstick plays" = "No balalaika in the library — the strumstick plays";
+"No domra in the library — the strumstick plays" = "No domra in the library — the strumstick plays";
+"No dombra in the library — the strumstick plays" = "No dombra in the library — the strumstick plays";
+"No koto in the library — the đàn tranh plays" = "No koto in the library — the đàn tranh plays";
+"No guzheng in the library — the đàn tranh plays" = "No guzheng in the library — the đàn tranh plays";
+"No pipa in the library — the đàn tranh plays" = "No pipa in the library — the đàn tranh plays";
+"No shamisen in the library — the banjo plays" = "No shamisen in the library — the banjo plays";
+"No kora in the library — the folk harp plays" = "No kora in the library — the folk harp plays";
+"No erhu in the library — the solo violin plays" = "No erhu in the library — the solo violin plays";
+"No sarangi in the library — the solo violin plays" = "No sarangi in the library — the solo violin plays";
+"No hurdy-gurdy in the library — the violas play" = "No hurdy-gurdy in the library — the violas play";
+"No duduk in the library — the clarinet plays" = "No duduk in the library — the clarinet plays";
+"No ney in the library — the concert flute plays" = "No ney in the library — the concert flute plays";
+"No shakuhachi in the library — the concert flute plays" = "No shakuhachi in the library — the concert flute plays";
+"No pan flute in the library — the concert flute plays" = "No pan flute in the library — the concert flute plays";
+"No tin whistle in the library — the recorder plays" = "No tin whistle in the library — the recorder plays";
+"No bagpipes in the library — the oboe plays" = "No bagpipes in the library — the oboe plays";
+"No zurna in the library — the oboe plays" = "No zurna in the library — the oboe plays";
+"No English horn in the library — the oboe plays" = "No English horn in the library — the oboe plays";
+"No bass clarinet in the library — the clarinet plays" = "No bass clarinet in the library — the clarinet plays";
+"No flugelhorn in the library — the trumpet plays" = "No flugelhorn in the library — the trumpet plays";
+"No melodica in the library — the harmonica plays" = "No melodica in the library — the harmonica plays";
+"No bandoneon in the library — the accordion plays" = "No bandoneon in the library — the accordion plays";
+"No fretless bass in the library — the flatwound bass plays" = "No fretless bass in the library — the flatwound bass plays";
+"No fretless guitar in the library — the clean electric guitar plays" = "No fretless guitar in the library — the clean electric guitar plays";
+"No lap steel in the library — the clean electric guitar plays" = "No lap steel in the library — the clean electric guitar plays";
+"No pedal steel in the library — the clean electric guitar plays" = "No pedal steel in the library — the clean electric guitar plays";
+"No slide guitar in the library — the clean electric guitar plays" = "No slide guitar in the library — the clean electric guitar plays";
+"No twelve-string guitar in the library — the acoustic guitar plays" = "No twelve-string guitar in the library — the acoustic guitar plays";
+"No felt piano in the library — the upright piano plays" = "No felt piano in the library — the upright piano plays";
+"No Wurlitzer in the library — the Rhodes plays" = "No Wurlitzer in the library — the Rhodes plays";
+"No Mellotron in the library — the string ensemble plays" = "No Mellotron in the library — the string ensemble plays";
+"No celesta in the library — the glockenspiel plays" = "No celesta in the library — the glockenspiel plays";
+"No music box in the library — the glockenspiel plays" = "No music box in the library — the glockenspiel plays";
+"No tongue drum in the library — the handpan plays" = "No tongue drum in the library — the handpan plays";
+"No singing bowls in the library — the hand chimes play" = "No singing bowls in the library — the hand chimes play";
+"No jaw harp in the library — the didgeridoo plays" = "No jaw harp in the library — the didgeridoo plays";
+"No tombak in the library — a darbuka and frame drums play" = "No tombak in the library — a darbuka and frame drums play";
+"No daf in the library — frame drums and a tambourine play" = "No daf in the library — frame drums and a tambourine play";
+"No bodhran in the library — a frame drum plays" = "No bodhran in the library — a frame drum plays";
 
 /* 66 · A style profile: an instrument plays instead of another (instrument, replaced instrument) */
 "Chords: %@ instead of %@" = "Chords: %@ instead of %@";

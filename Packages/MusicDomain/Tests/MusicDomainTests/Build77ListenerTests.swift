@@ -61,7 +61,7 @@ import Testing
 
     @Test func onlyTheOpeningPartIsCutAndNeverBelowTwoBars() {
         var repairs: [String] = []
-        // 40 BPM: a bar is 6 s, so 20 s hold 3 bars: pairs of bars make it 2. The silent second part stays as the plan wrote it.
+        // 40 BPM: a bar is 6 s, so 20 s hold 3 bars: pairs of bars make it 2. The second part keeps its length; since 84 it has the beat too.
         let parts = [Self.part("Intro", bars: 8, rhythm: "none"), Self.part("Pad", bars: 8, rhythm: ""), Self.part("Verse", bars: 8, rhythm: "lofi-1")]
         let capped = ClaudeBacking.capSilentOpening(parts, bpm: 40, repairs: &repairs)
         #expect(capped.map(\.bars) == [2, 8, 8], "\(capped.map(\.bars))")

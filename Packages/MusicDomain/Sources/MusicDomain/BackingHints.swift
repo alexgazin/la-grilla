@@ -8,16 +8,30 @@ public enum RulesBackingComposer {
     /// The genre a style text points to, by name or by common words in English and Russian. Words
     /// match whole words (61: "change" is not "hang", «драма» not «драм»); a word's start may name
     /// it in another form («акустика», «гитарой», "chillout"). An instrument or drum that belongs to
-    /// a style counts too ("handpan", "cajon": acoustic).
+    /// a style counts too ("handpan", "cajon": acoustic). 84: a kind of a broad word, or an artist, says it better
+    /// («электроника, хаус»: house).
     public static func genre(for style: String) -> BeatPreset.Genre? {
         let words = positiveGenreWords(style)
-        guard !words.isEmpty else { return nil }
+        guard !words.isEmpty, let genre = genre(in: words) else { return nil }
+        return StyleBand.exactGenre(words) ?? genre
+    }
+
+    private static func genre(in words: [String]) -> BeatPreset.Genre? {
         // 73 · A style word beats an instrument word: «рок с гитарами» and "rock anthem with big guitars" are rock, not
         // acoustic (the bare word "guitar" is an acoustic sign only when no style is named).
         for entry in styleWords where entry.names.contains(where: { includes(words, key: $0) }) { return entry.genre }
         if let title = titleGenre(words) { return title }
-        for entry in styleWords where entry.sounds.contains(where: { includes(words, key: $0) }) { return entry.genre }
-        return nil
+        for entry in styleWords where entry.sounds.contains(where: { includes(words, key: $0) }) {
+            // 84: so does a style only the band table knows ("metal guitar" plays the rock beats), and a distorted guitar alone is rock.
+            var sound = entry.genre
+            if entry.genre == .acoustic, let named = entry.sounds.first(where: { includes(words, key: $0) }), ["guitar", "гитар"].contains(named),
+               InstrumentRequest.readings(words).contains(where: { $0.entry.id == "electric-overdrive" }) { sound = .rock }
+            guard StyleBand.enabled, let style = StyleBand.exact(words), !style.band.yields else { return sound }
+            return style.genre ?? style.band.genre ?? sound
+        }
+        // 84: a tombak, a darbuka or a kanun and no style word: world music, not the pop every nameless request fell to.
+        let text = words.joined(separator: " ")
+        return HandDrums.named(in: text).isEmpty && !MissingSounds.namesEast(text) ? nil : .world
     }
 
     /// 61 · The genre a text names by a style word alone ("lo-fi", «джаз», "ambient"), not by an
@@ -32,13 +46,15 @@ public enum RulesBackingComposer {
     /// Style words per genre, most specific first, and the instruments and drums that point to one.
     static let styleWords: [(genre: BeatPreset.Genre, names: [String], sounds: [String])] = [
         (.acoustic, ["acoustic", "акуст", "ambient", "эмбиент", "ballad", "баллад"],
-         ["handpan", "хэндпан", "хендпан", "ханг", "hang", "cajon", "кахон", "frame", "guitar", "гитар"]),
+         ["handpan", "хэндпан", "хендпан", "ханг", "hang", "cajon", "кахон", "frame", "рамочн", "guitar", "гитар"]),
         (.lofi, ["lofi", "lo-fi", "лофи", "лоу-фай", "chill", "чил"], []),
         (.house, ["house", "хаус"], []), (.techno, ["techno", "техно"], []), (.jazz, ["jazz", "джаз", "bossa", "босса"], []),
-        (.funk, ["funk", "фанк", "disco", "диско"], []), (.rnb, ["r&b", "rnb", "соул", "soul"], []), (.pop, ["pop", "поп"], []),
+        (.funk, ["funk", "фанк", "disco", "диско"], []), (.rnb, ["r&b", "rnb", "соул", "soul"], []), (.pop, ["pop", "поп", "попс", "популярн"], []),
         (.rock, ["rock", "рок"], []), (.trap, ["trap", "трэп", "треп"], []), (.reggaeton, ["reggaeton", "реггетон"], []),
-        (.afro, ["afro", "афро"], []), (.synthwave, ["synthwave", "синтвейв", "80s", "80-х", "восьмидесят"], []), (.dnb, ["drum and bass", "dnb", "драм"], []),
-        (.world, ["world", "этно", "ethnic"], []), (.boomBap, ["boom bap", "бум бэп", "hip-hop", "хип-хоп", "hip hop"], []),
+        (.afro, ["afro", "афро"], []), (.synthwave, ["synthwave", "синтвейв", "vaporwave", "вейпорвейв", "darkwave", "dark wave", "дарквейв", "synth pop", "synthpop", "синти поп", "синтипоп", "80s", "80-х", "восьмидесят"], []), (.dnb, ["drum and bass", "dnb", "драм"], []),
+        (.world, ["world", "этно", "ethnic"], []), (.boomBap, ["boom bap", "бум бэп", "hip-hop", "хип-хоп", "hip hop", "hiphop", "хипхоп", "rap", "рэп", "рэпа"], []),
+        // 84: genres whose name the titles below do not give.
+        (.bass, ["dubstep", "дабстеп"], []), (.phonk, ["фонк"], []), (.drill, ["дрилл"], []), (.garage, ["гэридж"], []), (.chiptune, ["чиптюн", "8-bit"], []),
     ]
 
     /// A genre's own name or id in the words ("Drum & Bass", "UK Garage", "phonk"); the id "bass"
@@ -56,7 +72,8 @@ public enum RulesBackingComposer {
         // Its own reading of the words (the instrument parser splits "r&b"): letters, digits and "&" make a word, ",.;!?" are breaks.
         var tokens: [String] = []
         var current = ""
-        for character in text.lowercased().replacingOccurrences(of: "ё", with: "е") {
+        // 84: "don't use rock" is "do not use rock".
+        for character in text.lowercased().replacingOccurrences(of: "ё", with: "е").replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "n't", with: " not") {
             if character.isLetter || character.isNumber || character == "&" { current.append(character); continue }
             if !current.isEmpty { tokens.append(current); current = "" }
             if ",.;!?:".contains(character) { tokens.append(character == ":" ? "," : String(character)) }
@@ -66,9 +83,15 @@ public enum RulesBackingComposer {
         for (index, token) in tokens.enumerated() where InstrumentRequest.negations.contains(token) {
             dropped.insert(index)
             var next = index + 1, covered = 0
+            // 84: «не только рок», "not just jazz" name the style; «без рока и метала» leaves out both.
+            if next < tokens.count, InstrumentRequest.asksAfterAll.contains(tokens[next]) { continue }
             while next < tokens.count, covered < 4 {
                 let word = tokens[next]
-                if InstrumentRequest.breaks.contains(word), !InstrumentRequest.alternatives.contains(word) { break }
+                if InstrumentRequest.breaks.contains(word), !InstrumentRequest.alternatives.contains(word) {
+                    guard ["и", ",", "and"].contains(word), covered > 0, next + 1 < tokens.count, refusedStyles.contains(tokens[next + 1]) else { break }
+                    dropped.insert(next + 1); next += 2
+                    continue
+                }
                 dropped.insert(next); covered += 1; next += 1
             }
         }
@@ -76,14 +99,17 @@ public enum RulesBackingComposer {
         return genreWords(kept.joined(separator: " "))
     }
 
+    /// 84 · Style names in the case «без» asks for: a list after it goes on («без рока, метала и панка»).
+    private static let refusedStyles: Set<String> = ["рока", "метала", "металла", "джаза", "панка", "фанка", "хауса", "блюза", "фолка", "рэпа", "трэпа", "трепа", "соула", "попа", "гранжа", "эмбиента", "госпела", "дабстепа", "кантри", "регги"]
+
     /// A style text's words: lower case, ё as е, split at anything but letters, digits and "&".
     static func genreWords(_ text: String) -> [String] {
         text.lowercased().replacingOccurrences(of: "ё", with: "е")
             .split { character in !(character.isLetter || character.isNumber || character == "&") }.map(String.init)
     }
 
-    /// Keys only a whole word matches ("hangout" is no hang, "trapped" no trap, «драма» no drum and bass).
-    static let wholeWordKeys: Set<String> = ["hang", "trap", "трэп", "треп", "драм", "pop", "frame"]
+    /// Keys only a whole word matches ("hangout" is no hang, "trapped" no trap, «драма» no drum and bass, 84: «попробуй» no pop).
+    static let wholeWordKeys: Set<String> = ["hang", "trap", "трэп", "треп", "драм", "pop", "поп", "frame", "rap", "рэп"]
 
     /// Whether the key's words stand together in `words`; its last word of three letters or more
     /// may start a longer word unless it is a whole-word key.
@@ -93,7 +119,8 @@ public enum RulesBackingComposer {
         for start in 0...(words.count - parts.count) {
             let fits = parts.indices.allSatisfy { offset in
                 let word = words[start + offset], part = parts[offset]
-                if word == part { return true }
+                // 84: «драм-машина» is a machine, not drum and bass.
+                if word == part { return !(part == "драм" && start + offset + 1 < words.count && words[start + offset + 1].hasPrefix("маш")) }
                 return offset == parts.count - 1 && part.count >= 3 && !wholeWordKeys.contains(part) && word.hasPrefix(part)
             }
             if fits { return true }
@@ -181,10 +208,14 @@ public enum RulesBackingComposer {
     }
 
     /// The ready beat of a genre closest to the tempo; `variation` walks through the others.
-    public static func rhythm(for genre: BeatPreset.Genre, bpm: Double, variation: Int = 0) -> BeatPreset? {
-        let presets = BeatPreset.presets(genre).sorted { fit($0.bpm, bpm) < fit($1.bpm, bpm) }
+    /// 84 · `kit`: the song's drums. The cycles of a tabla or a darbuka play on their own kit, and nothing else of the genre does there; any
+    /// other kit plays the desert groove where a tabla's cycle came up.
+    public static func rhythm(for genre: BeatPreset.Genre, bpm: Double, variation: Int = 0, kit: String? = nil) -> BeatPreset? {
+        let own = genre == .world ? HandDrums.beats(on: kit) : []
+        let presets = (own.isEmpty ? BeatPreset.presets(genre).filter { $0.isTabla || !$0.playsOwnKit } : own).sorted { fit($0.bpm, bpm) < fit($1.bpm, bpm) }
         guard !presets.isEmpty else { return nil }
-        return presets[((variation % presets.count) + presets.count) % presets.count]
+        let pick = presets[((variation % presets.count) + presets.count) % presets.count]
+        return pick.isTabla && own.isEmpty ? BeatPreset.preset("world-desert") : pick
     }
 
     /// Distance between a beat's tempo and the song's, counting half and double time as a fit.
@@ -192,17 +223,24 @@ public enum RulesBackingComposer {
         [bpm, bpm * 2, bpm / 2].map { abs(Double(beat) - $0) }.min() ?? .infinity
     }
 
+    /// 84: the chords the words write out are the ones that play (`WrittenChords`).
     public static func plan(_ brief: BackingBrief, project: Project) -> BackingPlan {
+        WrittenChords.applied(to: stylePlan(brief, project: project), brief: brief, project: project)
+    }
+
+    private static func stylePlan(_ brief: BackingBrief, project: Project) -> BackingPlan {
         let request = brief.style + " " + brief.mood
         // 66: how the words want the style played (London jazz: straight drums, a handpan ostinato,
         // a bowed cello on the bass instead of the double bass, modal vamps, a hall); nil plays as before.
         let profile = MusicStyleProfile.resolve(words: request)
         // 65: a style the genres do not name plays its nearest genre (flamenco: acoustic, reggae:
         // its own band over the studio beats) instead of pop.
-        let genre = profile?.genre ?? genre(for: request) ?? StyleBand.fallbackGenre(for: request) ?? (project.scale?.layout != nil ? .acoustic : .pop)
+        // 84: a backing without a style is something to play over: hands and a calm band, no pop song (`SoftBeats`, `StyleBand.calmBandIDs`).
+        let genre = profile?.genre ?? genre(for: request) ?? StyleBand.fallbackGenre(for: request) ?? (project.scale?.layout != nil || OwnInstrument.isBacking(request) ? .acoustic : .pop)
         // 61: the instruments the words name go on the tracks; a request that names only melodic
         // instruments ("handpan and bansuri flute") plays without a beat. 65: so does classical.
-        let beat = InstrumentRequest.wantsRhythm(request) && StyleBand.wantsBeat(request)
+        // 84: a beat the words ask for plays there too ("a string quartet with a hip-hop beat").
+        let beat = DrumWish.of(request).asked || (InstrumentRequest.wantsRhythm(request) && StyleBand.wantsBeat(request))
         // 74: "Try again" (variation > 0) moves on to another texture and bass pair of the genre.
         let (texture, bass) = defaults(for: genre, seed: brief.variation == 0 ? 0 : StyleHarmony.seed(request) &+ UInt64(brief.variation))
         // 65: the style's own progressions (a blues plays 12-bar verses and choruses), chosen by the
@@ -210,7 +248,8 @@ public enum RulesBackingComposer {
         let family = profile?.harmonyFamily ?? StyleHarmony.family(request: request, project: project, genre: genre)
         // 65: a new form comes from the style's forms (`StyleForms`), unlike the last songs. 66: shaped
         // by the style profile (its sub-family's forms, tempo range, techniques and band).
-        if brief.form == .free, StyleForms.enabled { return formPlan(brief, project: project, genre: genre, family: family, beat: beat, profile: profile) }
+        // 84: under a handpan hands play, not a drum kit (`SoftBeats`).
+        if brief.form == .free, StyleForms.enabled { return SoftBeats.soften(formPlan(brief, project: project, genre: genre, family: family, beat: beat, profile: profile), words: request, genre: genre, profile: profile, brief: brief, project: project) }
         let verse = family == .blues ? 12 : 8
         var layout: [(name: String, bars: Int)] = project.sections.map { ($0.name, $0.length / barTicks) }
         if brief.form == .free { layout = [("Intro", 4), ("Verse", verse), ("Chorus", verse), ("Verse", verse), ("Chorus", verse), ("Outro", 4)] }
@@ -224,23 +263,24 @@ public enum RulesBackingComposer {
             keyed.minor = minor
         }
         let harmony = StyleHarmony.song(family, project: keyed, seed: StyleHarmony.seed(request), variation: brief.variation, verseBars: verseBars)
-        // 66: a new song free to change its tempo takes the style's range (London jazz 84–118 BPM).
+        // 66: a new song free to change its tempo takes the style's range (London jazz 84–118 BPM). 84: every style's (`StyleTempo`).
         let free = brief.form == .free && !brief.keepKeyAndTempo
-        let tempo = free ? profile?.tempo(for: project.bpm) ?? Int(project.bpm.rounded()) : Int(project.bpm.rounded())
-        let instruments = profile.map { $0.instruments(in: request) } ?? InstrumentRequest.plan(request)
+        let tempo = (free ? StyleTempo.choice(request, profile: profile, variation: brief.variation)?.tempo : nil) ?? Int(project.bpm.rounded())
+        let instruments = (profile.map { $0.instruments(in: request) } ?? InstrumentRequest.plan(request)).map { StyleBand.resolvingBareGuitar($0, words: request) }
+        let hands = HandDrums.cycles(named: request, bpm: Double(tempo))
         let parts = layout.enumerated().map { index, part -> BackingPlan.Part in
             let partRole = role(of: part.name)
             let calm = partRole == .intro || partRole == .outro
             var chords = harmony.plan(StyleHarmony.kind(of: part.name), bars: part.bars)
             let variation = brief.variation + (partRole == .chorus ? 1 : 0)
-            var preset = beat ? rhythm(for: genre, bpm: Double(tempo), variation: variation) : nil
+            var preset = beat ? HandDrums.turn(hands, variation) ?? rhythm(for: genre, bpm: Double(tempo), variation: variation) : nil
             var partTexture = calm && texture != .handpan ? ChordTexture.pad : texture
             var partBass = calm ? BassStyle.held : bass
             var partEnergy = energy(partRole), partFeel = feel(for: genre)
             // 66: the profile's harmonic rhythm, beat, techniques, density and feel.
             if let profile {
                 chords = profile.slowed(chords)
-                if beat, let styled = profile.rhythm(bpm: Double(tempo), variation: variation) { preset = styled }
+                if beat, hands.isEmpty, let styled = profile.rhythm(bpm: Double(tempo), variation: variation) { preset = styled }
                 partTexture = profile.texture(partTexture, calm: calm, chordsInstrument: instruments?.chords)
                 partBass = profile.bass(partBass, calm: calm)
                 partEnergy = profile.energy(partEnergy)
@@ -324,8 +364,8 @@ public enum HintEngine {
         // T3 · chords without a beat
         if !chords.isEmpty, !drums, project.tracks[1].locked != true {
             let usedGenre = project.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
-            let preset = usedGenre.flatMap { RulesBackingComposer.rhythm(for: $0, bpm: project.bpm) }
-                ?? BeatPreset.library.min { RulesBackingComposer.fit($0.bpm, project.bpm) < RulesBackingComposer.fit($1.bpm, project.bpm) }
+            let preset = usedGenre.flatMap { RulesBackingComposer.rhythm(for: $0, bpm: project.bpm, kit: HandDrums.kit(of: project)) }
+                ?? BeatPreset.library.filter { !$0.playsOwnKit }.min { RulesBackingComposer.fit($0.bpm, project.bpm) < RulesBackingComposer.fit($1.bpm, project.bpm) }
             if let preset {
                 chips.append(HintChip(id: "add-rhythm-\(id)", kind: "add-rhythm", symbol: "metronome", text: t("Add a beat: %@ fits %d BPM", NSLocalizedString(preset.title, comment: "Beat"), Int(project.bpm.rounded())),
                                       options: [.init(title: t("Use"), action: .placeRhythm(sectionID: id, presetID: preset.id)), .init(title: t("More…"), action: .openBacking(sectionID: id, page: .rhythm))]))
@@ -395,13 +435,16 @@ extension BeatPreset {
     static func asksForTabla(_ words: String) -> Bool {
         let list = RulesBackingComposer.positiveGenreWords(words)
         return list.contains { word in
-            ["tabla", "табла", "таблу", "таблы", "табле", "bayan", "raga", "раги", "рага", "shankar", "hindustani", "bollywood", "болливуд"].contains(word)
+            ["tabla", "табла", "таблу", "таблы", "табле", "таблой", "bayan", "raga", "раги", "рага", "shankar", "hindustani", "bollywood", "болливуд"].contains(word)
                 || ["ситар", "sitar", "индийск", "шанкар", "хиндустан"].contains { word.hasPrefix($0) }
         }
     }
 
     /// 82 · Written stroke by stroke for `kit-tabla`: no other kit has its pads, so a style or the loops never pick it.
     var isTabla: Bool { id.hasPrefix("tabla-") }
+
+    /// 84 · A cycle written for one kit (the tabla's, the darbuka's): a hint, a style profile or the loops never pick it for another.
+    public var playsOwnKit: Bool { HandDrums.isOwn(id) }
 
     /// The tabla cycle for part `index` at a song's tempo: the slow fusion groove under 92 BPM, tintal when it is fast.
     static func tabla(part index: Int, bpm: Double) -> String {

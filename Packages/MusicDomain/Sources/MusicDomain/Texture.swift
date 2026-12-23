@@ -53,6 +53,8 @@ public struct TextureSpec: Equatable, Hashable, Sendable {
     public var hornVoices: Int
     /// A bowed lead (cello, violin, strings) plays long, joined notes.
     public var legato: Bool
+    /// 84: the background the words ask for or refuse (`BackgroundWish`); it wins over the style's bed.
+    public var background = BackgroundWish()
 
     public init(space: Space = .room, send: Double = 0.18, width: Double = 0.6, voicing: ChordVoicing = .spread, bed: Bed = .none,
                 chorusDoubling: Bool = true, arc: Arc = .gentle, horns: Horns = .longTones, hornVoices: Int = 3, legato: Bool = true) {
@@ -83,9 +85,16 @@ public extension TextureSpec {
     /// genre's, else the default.
     static func preset(words: String) -> TextureSpec {
         let genre = RulesBackingComposer.genre(for: words)
-        if let family = family(words), let spec = preset(style: family) { return spec }
-        if let band = StyleBand.band(for: words), let spec = preset(style: band.id) { return spec }
-        return preset(for: genre)
+        if let family = family(words), let spec = preset(style: family) { return spec.reading(words) }
+        if let band = StyleBand.band(for: words), let spec = preset(style: band.id) { return spec.reading(words) }
+        return preset(for: genre).reading(words)
+    }
+
+    /// 84: the spec with the background the words ask for or refuse.
+    internal func reading(_ words: String) -> TextureSpec {
+        var spec = self
+        spec.background = BackgroundWish(words)
+        return spec
     }
 
     /// A genre's texture (the default when the genre is not known).
@@ -102,12 +111,13 @@ public extension TextureSpec {
     static func preset(style id: String) -> TextureSpec? {
         // 74: a band split out of an older one (hard rock, metal, nu-metal, grunge… from punk) is dressed like it.
         switch StyleBand.textureAlias[id] ?? id {
-        // Jazz: drop-2 keys in the classic room; the modern and British sound in fourths in a hall, with a bed.
+        // Jazz: drop-2 keys in the classic room; the modern and British sound in fourths in a hall. 84: no jazz band, no
+        // minimalist, no acoustic or handpan song gets a held layer unless the words ask for one (`BackgroundWish`).
         case "jazz": TextureSpec(space: .room, send: 0.26, width: 0.6, voicing: .drop2, chorusDoubling: false)
         case "jazz-trio": TextureSpec(space: .hall, send: 0.26, width: 0.55, voicing: .drop2, chorusDoubling: false)
         case "big-band": TextureSpec(space: .room, send: 0.26, width: 0.75, voicing: .drop2, arc: .strong)
-        case "modern-jazz": TextureSpec(space: .hall, send: 0.30, width: 0.75, voicing: .quartal, bed: .strings)
-        case "minimalism": TextureSpec(space: .hall, send: 0.30, width: 0.8, voicing: .cluster, bed: .strings)
+        case "modern-jazz": TextureSpec(space: .hall, send: 0.30, width: 0.75, voicing: .quartal)
+        case "minimalism": TextureSpec(space: .hall, send: 0.30, width: 0.8, voicing: .cluster)
         case "bossa": TextureSpec(space: .room, send: 0.20, width: 0.6, voicing: .drop2, bed: .strings, chorusDoubling: false)
         case "latin": TextureSpec(space: .room, send: 0.16, width: 0.7, voicing: .spread, arc: .strong, horns: .stabs)
         case "funk": TextureSpec(space: .room, send: 0.12, width: 0.7, voicing: .drop2, horns: .stabs)
@@ -123,6 +133,8 @@ public extension TextureSpec {
         case "ambient": TextureSpec(space: .hall, send: 0.34, width: 0.85, voicing: .cluster, bed: .pad, chorusDoubling: false)
         case "tango": TextureSpec(space: .room, send: 0.20, width: 0.6, voicing: .spread, arc: .strong)
         case "celtic": TextureSpec(space: .hall, send: 0.22, width: 0.6, voicing: .spread)
+        // 84: two guitars in the desert ring in a long hall, with nothing held under them (they were dressed as a chillout).
+        case "desert-western": TextureSpec(space: .hall, send: 0.30, width: 0.8, voicing: .spread)
         // Guitar bands: the strum keeps its guitar shapes, a tight room.
         case "folk", "country", "flamenco": TextureSpec(space: .room, send: 0.16, width: 0.55, voicing: .spread, chorusDoubling: id != "folk")
         case "indie": TextureSpec(space: .room, send: 0.20, width: 0.65, voicing: .spread)
@@ -142,10 +154,9 @@ public extension TextureSpec {
         case "techno": TextureSpec(space: .dry, send: 0.10, width: 0.7, voicing: .close, chorusDoubling: false, arc: .flat)
         case "chiptune": TextureSpec(space: .dry, send: 0.06, width: 0.5, voicing: .close, chorusDoubling: false, arc: .flat)
         case "dnb", "bass", "reggaeton", "jersey", "electro": TextureSpec(space: .dry, send: 0.10, width: 0.65, voicing: .spread)
-        // A handpan, a kalimba or a guitar rings by itself: a little room (spacious smeared it), with
-        // strings under it for body.
-        case "world": TextureSpec(space: .room, send: 0.18, width: 0.65, voicing: .spread, bed: .strings, chorusDoubling: false)
-        case "acoustic": TextureSpec(space: .room, send: 0.16, width: 0.6, voicing: .spread, bed: .strings, chorusDoubling: false)
+        // A handpan, a kalimba or a guitar rings by itself: a little room (spacious smeared it).
+        case "world": TextureSpec(space: .room, send: 0.18, width: 0.65, voicing: .spread, chorusDoubling: false)
+        case "acoustic": TextureSpec(space: .room, send: 0.16, width: 0.6, voicing: .spread, chorusDoubling: false)
         default: nil
         }
     }
@@ -208,7 +219,10 @@ public enum Texture {
         // A handpan (or a song kept to a handpan's layout) rings on by itself: the classic room, a
         // little of it, whatever the style says ("ambient with a handpan" included; build 65).
         var spec = spec
-        if rings(project) { spec.space = .room; spec.send = min(spec.send, 0.18) }
+        if rings(project) {
+            spec.space = .room; spec.send = min(spec.send, 0.18)
+            if !scope.accompanimentOnly { spec.bed = .none }   // 84: nothing held under it, unless the words ask for it
+        }
         voice(spec, in: &project, scope: scope)
         shapeLead(spec, in: &project, scope: scope)
         let bed = scope.bed ? addBed(spec, to: &project, standalone: scope.accompanimentOnly) : nil
@@ -483,11 +497,20 @@ public enum Texture {
         return synth ? .pad : .strings
     }
 
+    /// 84: the bed `spec` gets in this song: the one the words name (a synth pad also over a guitar), else the style's; never
+    /// one they refuse ("no synth": strings hold the pad's notes; "no strings": nothing does).
+    static func bed(for spec: TextureSpec, in project: Project) -> TextureSpec.Bed {
+        let wish = spec.background
+        let chosen = wish.named ?? bed(wish.asked && spec.bed == .none ? .pad : spec.bed, in: project)
+        guard wish.refused.contains(chosen) else { return chosen }
+        return chosen == .pad && !wish.refused.contains(.strings) ? .strings : .none
+    }
+
     /// True when the chords already sustain (strings, voices, an organ, an accordion or a pad), or a
-    /// track already plays the bed's instrument: no bed is added on top.
-    static func sustains(_ project: Project, sound: StyleBand.Sound) -> Bool {
+    /// track already plays the bed's instrument: no bed is added on top. 84: one the words ask for (`asked`) is.
+    static func sustains(_ project: Project, sound: StyleBand.Sound, asked: Bool = false) -> Bool {
         if case .instrument(let id) = sound, project.tracks.contains(where: { $0.studioSound == id }) { return true }
-        guard let chords = project.tracks.first(where: { $0.role == .harmony }) else { return false }
+        guard !asked, let chords = project.tracks.first(where: { $0.role == .harmony }) else { return false }
         if let entry = instrument(chords) {
             return entry.family == .strings || entry.family == .voices || entry.id.hasPrefix("organ") || entry.id == "accordion"
         }
@@ -497,11 +520,13 @@ public enum Texture {
     /// A quiet sustained layer on a new melody track after the lead: each chord held in an open
     /// voicing above the bass (three voices, four with its octave in a chorus when the style doubles),
     /// softest in the intro and outro, fuller in the chorus, and swelling into it beat by beat. Only
-    /// with a lead already in place (the bed never becomes the song's melody) and room for a track.
+    /// with a lead already in place (the bed never becomes the song's melody) and room for a track. 84: one the words ask
+    /// for plays without a lead too.
     @discardableResult
     static func addBed(_ spec: TextureSpec, to project: inout Project, standalone: Bool = false) -> UUID? {
-        guard spec.bed != .none, project.tracks.count < 8, standalone || !InstrumentTargets.melodies(project).isEmpty,
-              let sound = bedSound(bed(spec.bed, in: project)), !sustains(project, sound: sound) else { return nil }
+        let asked = spec.background.asked
+        guard project.tracks.count < 8, standalone || asked || !InstrumentTargets.melodies(project).isEmpty,
+              let sound = bedSound(bed(for: spec, in: project)), !sustains(project, sound: sound, asked: asked) else { return nil }
         let timeline = ChordTones.timeline(project)
         guard !timeline.isEmpty, project.sections.allSatisfy({ $0.start % barTicks == 0 && $0.length % barTicks == 0 }) else { return nil }
         let hasBass = InstrumentTargets.track(for: .bass, in: project) != nil
@@ -565,6 +590,12 @@ public enum Texture {
             guard let sound = bedSound(bed) else { return false }
             return track.name == bedName(sound) && (track.studioSound != nil || track.synth != nil)
         }
+    }
+
+    /// 84: the note that names a layer the app added by itself («лишний фон»: nobody was told where it came from).
+    static func note(for bed: Track) -> String {
+        String(format: NSLocalizedString("Added a quiet background: %@ (write “no background” to leave it out).", comment: "Backing note"),
+               InstrumentCatalog.entry(bed.studioSound)?.localizedTitle ?? bed.name ?? NSLocalizedString("Warm pad", comment: "Synth preset"))
     }
 
     /// The name of a bed track: its instrument's title, or the synth preset's.

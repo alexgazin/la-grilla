@@ -37,7 +37,9 @@ public enum DistortedGuitar {
         default: break
         }
         let list = RulesBackingComposer.positiveGenreWords(words)
-        return list.contains { word in ["metal", "метал", "hardcore", "хардкор", "heavy", "тяжел", "industrial", "индастриал"].contains { word.hasPrefix($0) } } ? .highgain : .crunch
+        // 84: so does "high gain", «хай-гейн».
+        if zip(list, list.dropFirst()).contains(where: { ["high", "hi", "хай"].contains($0) && ($1.hasPrefix("gain") || $1.hasPrefix("гейн")) }) { return .highgain }
+        return list.contains { word in ["metal", "метал", "hardcore", "хардкор", "heavy", "тяжел", "industrial", "индастриал", "highgain", "хайгейн"].contains { word.hasPrefix($0) } } ? .highgain : .crunch
     }
 
     /// True when the chord track of the song plays a distorted guitar this player can write for.

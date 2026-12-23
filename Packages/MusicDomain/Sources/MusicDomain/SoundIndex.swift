@@ -54,14 +54,37 @@ public enum SoundIndex {
     }
 
     /// 59 · The same match over explicit tags (catalog entries carry their own).
+    /// 84: "oud" found the rock kit ("loud") and «уд» six other sounds. A word of up to three letters now matches where a word starts, and
+    /// the name of an instrument the library lacks (`MissingSounds`) finds the recording that stands in for it, else whole words only.
     public static func matches(name: String, tags: [String], query: String) -> Bool {
         let words = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return true }
-        let haystack = ([fold(name)] + tags.map(fold)).joined(separator: " | ")
+        let missing = MissingSounds.named(query)
+        if let missing, tags.contains(missing.mark) { return true }
+        return matches(name: name, tags: tags, words: words, whole: missing != nil)
+    }
+
+    /// Every one of `words` (folded) is in the name or the tags.
+    static func matches(name: String, tags: [String], words: [String], whole: Bool = false) -> Bool {
+        let haystack = ([fold(name)] + tags.filter { !$0.hasPrefix(MissingSounds.markPrefix) }.map(fold)).joined(separator: " | ")
         return words.allSatisfy { word in
-            haystack.contains(word) || (word.count >= 5 && haystack.contains(String(word.prefix(word.count - 1))))
+            if whole || word.count <= 3 { return hasWord(word, in: haystack, whole: whole) }
+            return haystack.contains(word) || (word.count >= 5 && haystack.contains(String(word.prefix(word.count - 1))))
         }
     }
+
+    /// `word` stands where a word of `text` starts; `whole`: and ends where it ends.
+    private static func hasWord(_ word: String, in text: String, whole: Bool) -> Bool {
+        var from = text.startIndex
+        while let found = text.range(of: word, range: from..<text.endIndex) {
+            let starts = found.lowerBound == text.startIndex || !isLetter(text[text.index(before: found.lowerBound)])
+            let ends = !whole || found.upperBound == text.endIndex || !isLetter(text[found.upperBound])
+            if starts, ends { return true }
+            from = text.index(after: found.lowerBound)
+        }
+        return false
+    }
+    private static func isLetter(_ character: Character) -> Bool { character.isLetter || character.isNumber }
 
     /// Higher is better: name matches first, then tags.
     public static func score(name: String, id: String, query: String) -> Int {
@@ -72,10 +95,10 @@ public enum SoundIndex {
     public static func score(name: String, tags: [String], query: String) -> Int {
         let q = fold(query).trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return 0 }
-        let folded = fold(name)
+        let folded = fold(name), missing = MissingSounds.named(query) != nil
         if folded == q { return 100 }
-        if folded.hasPrefix(q) { return 80 }
-        if folded.contains(q) { return 60 }
+        if missing ? hasWord(q, in: folded, whole: true) : folded.hasPrefix(q) { return 80 }
+        if !missing, q.count > 3 ? folded.contains(q) : hasWord(q, in: folded, whole: false) { return 60 }
         return matches(name: name, tags: tags, query: query) ? 30 : 0
     }
 }

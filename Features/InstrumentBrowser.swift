@@ -953,6 +953,11 @@ private struct BrowserResults: View {
                     LuzEmptyState(symbol: "magnifyingglass", title: "Nothing found", detail: LocalizedStringKey(emptyDetail), action: ("All families", clear))
                         .accessibilityIdentifier("sound-bank.empty")
                 }
+                // 84: an instrument the library lacks shows the nearest sound and says so ("No oud in the library — the nylon guitar plays").
+                if !items.isEmpty, let note = InstrumentCatalog.searchNote(query) {
+                    Text(verbatim: note).font(.caption).foregroundStyle(Color.muted)
+                        .accessibilityIdentifier("sound-bank.note")
+                }
                 ForEach(items) { item in
                     InstrumentRow(state: state, session: session, item: item, mode: mode, track: track, identifier: item.rowIdentifier, showFamily: true)
                 }

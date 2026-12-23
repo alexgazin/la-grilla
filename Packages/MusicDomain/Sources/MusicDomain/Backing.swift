@@ -588,7 +588,8 @@ public enum BackingRender {
     public static func shapeDrums(_ notes: [CompiledNote], project: Project) -> [CompiledNote] {
         // 68: a drummer's phrases (`DrumPhrases`) were chosen calm or full for their part and keep every
         // ghost note as played.
-        let shaped = project.sections.filter { ($0.backing?.resolvedEnergy ?? .normal) != .normal && !DrumPhrases.plays($0, in: project) }
+        // 84: so are the cycles of a tabla or a darbuka, whose main strokes play the pads a drum kit's fills use, and the soft beats of hands.
+        let shaped = project.sections.filter { ($0.backing?.resolvedEnergy ?? .normal) != .normal && !DrumPhrases.plays($0, in: project) && !HandDrums.plays($0, in: project) && !SoftBeats.plays($0, in: project) }
         guard !shaped.isEmpty, let drumsIndex = project.tracks.firstIndex(where: { $0.role == .drums }) else { return notes }
         var result: [CompiledNote] = []
         result.reserveCapacity(notes.count)

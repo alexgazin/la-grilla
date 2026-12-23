@@ -274,7 +274,10 @@ The system log inside the iPad results shows where each of the 15 ⌘ keys of bu
 
 - On an iPhone the row of tools lay over the bass lane: its name, M and S could not be reached without scrolling. The lanes now end above it
   (`GridMetrics.laneScale`).
-- VoiceOver read the seal beside «Claude connected» as "Verified" before the text; it is silent now.
+- The line «Claude connected» in Settings began with its seal, named "Verified". Hiding the picture inside the label did not help (the interface
+  test still found it first), so the line is one element now that says its sentence.
+- Eight pop-up lists on six screens (the mixer's two, the drum kits, a pad's sample, "Sing an idea", "Voice to MIDI", the co-author's notes)
+  showed only what was chosen, without saying what the choice is about. They have their names now.
 
 ## 84 · A second song in the same project
 
@@ -390,3 +393,29 @@ Nothing in this list ever reached a tester.
   flip it. Two asked for exactly three loop takes, but Stop comes when the finger comes. The room's cut connection never saw an edit, because the
   tempo is a stepper, not a text field. Notices that last two to four seconds were looked for after five: the tests that read one ask for
   `--notices-stay` now. "Stems are not sent without asking" had no stems in its song. The waits of the new cases are longer on slow machines.
+
+## 84 · Two people in one chord
+
+In a shared room two people could change the same chord at the same moment. The chord editor and the backing sheet took the old chord away and
+wrote a new one in its place, so the two changes were two different chords on one beat, which a song may not hold: the change that came second
+was refused and lost (it was, in the simulated network, whenever the second person had not yet received the first change; up to 3 ms there, as
+long as the connection takes in a real room). When it came later, the notice «... changed it too» did appear, but «Bring mine back» brought
+nothing.
+A chord keeps its identity now when it is changed (`Pattern.writeChord`, `Arrangement.replaceHarmony`): the later change wins, the other person is
+told and can bring their own back. A chord written in the backing sheet also no longer throws away the other versions (A/B/C) of the part.
+Tested with two devices in the simulated network at distances from 1 ms to 1 s, not on two phones.
+
+## 84 · Tape on the lock screen
+
+- Pause while the song under the tape is still being prepared holds: it does not begin by itself when it is ready. Play brings back what the
+  last Pause silenced, tapes and song, and nothing that was stopped by hand before.
+- Found on the way: deleting a tape started the tapes after it although they stood still; a render that failed left the song's switch on; two
+  commands before the next sound buffer (a car that sends Pause and Stop) went the wrong way (`TapeLooper.settled`).
+- One echo of the touch made every later step of a slider without a finger wait a full second. It is forgotten after two quiet seconds.
+
+## 84 · The export of a hosted plug-in
+
+The check "the exported file is what is heard" for Audio Unit instruments never had a successful run. The export was right, the check was not:
+it pressed Play in the first block its engine ever rendered, before the plug-in's slot had started, so the built-in sound played note 1 there.
+It plays the song as the app does now, counts the notes that reach the plug-in and compares every window. A package test renders the whole demo
+song with a hosted instrument live and to a file (`HostedKernelTests.theFileHoldsWhatIsHeardLive`): every sample within 0.00001.
