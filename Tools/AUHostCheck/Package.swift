@@ -7,7 +7,7 @@ import PackageDescription
 // exact code the app ships; build through `run.sh`, not `swift build` alone.
 let package = Package(
     name: "AUHostCheck",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v15)],
     dependencies: [.package(path: "../../Packages/MusicDomain")],
     targets: [
         .executableTarget(

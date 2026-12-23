@@ -53,6 +53,7 @@ jobs:
         timeout-minutes: 20
         env:
           GRILLA_CAPTURE_SCREENS: '0'
+          GRILLA_BOOT_SECONDS: '780'
           GRILLA_SIMULATOR_SELECTION_INVENTORY: simulator-inventory-at-selection.json
         run: bash scripts/screenshots.sh
       # The time allowances written in the tests are for the ARM machines and do not apply here (UITests/Host.swift).
