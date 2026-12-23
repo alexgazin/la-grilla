@@ -133,7 +133,7 @@ enum TabletKeys {
 
     /// 84: a held key goes on only where that makes sense (`repeatsWhileHeld`); the system's default is to repeat.
     static func repeating(_ shortcut: TabletShortcut) -> ButtonRepeatBehavior {
-        // TEMPORARY (one CI run): the control that shows what the system does by itself.
+        // For one UI test: the menu bar is not told, and `TabletPress` alone keeps one press to one command.
         if Luz.uiTesting, ProcessInfo.processInfo.arguments.contains("--system-key-repeat") { return .automatic }
         return shortcut.action.repeatsWhileHeld ? .enabled : .disabled
     }
@@ -171,16 +171,51 @@ enum TabletKeys {
     }
 }
 
-/// 84 · For UI tests only: how many commands the menu bar has carried out ("ipad.commands" in the shell's readouts).
-/// With `--busy-after-command` each command also holds the main thread for 1.5 s before it sleeps, as a screen that is
-/// slow to open does; the key then counts as held although it was let go.
+/// 84 · One press of a panel's key, one command. iPadOS repeats the command of a held key, and a key let go while the
+/// studio is still opening the panel counts as held: one ⌘I opened the inspector and closed it again.
+/// `buttonRepeatBehavior` asks the menu bar not to; this holds whether or not the menu bar listens, and for any other
+/// second run of the same press.
+@MainActor enum TabletPress {
+    /// What a second run takes back, and nobody presses twice in half a second. Space, M, S, the number keys, ⌘D and
+    /// paste are not here: two quick presses of those are two commands.
+    private static let once: Set<TabletShortcut.Action> = [.inspector, .sidebar, .keyboard, .drumTake, .loop, .focusSection]
+    private static var held: TabletShortcut.Action?
+    private static var release: Task<Void, Never>?
+
+    /// Whether `action` has already run for this press. Any other command ends the hold.
+    static func repeats(_ action: TabletShortcut.Action) -> Bool {
+        release?.cancel()
+        let again = held == action
+        held = once.contains(action) ? action : nil
+        guard held != nil else { return false }
+        // Four short waits, not one long one: a main thread busy with the panel uses up only one of them, and the
+        // repeat that waited behind it is the next thing to run.
+        release = Task {
+            for _ in 0..<4 { try? await Task.sleep(for: .milliseconds(150)) }
+            if !Task.isCancelled { held = nil }
+        }
+        return again
+    }
+}
+
+/// 84 · For UI tests only: what the menu bar did with the keys, in the shell's readouts. `carriedOut` counts the
+/// commands, `heldBack` the runs that belonged to a press already carried out (`TabletPress`), `recent` names the last
+/// eight with their time in milliseconds ("-" in front: held back). With `--busy-after-command` each command also holds
+/// the main thread for 1.5 s before it sleeps, as a screen that is slow to open does; the key then counts as held
+/// although it was let go.
 @MainActor final class TabletCommandProbe: ObservableObject {
     static let shared = TabletCommandProbe()
     @Published private(set) var carriedOut = 0
+    @Published private(set) var heldBack = 0
+    @Published private(set) var recent: [String] = []
+    private let start = ContinuousClock.now
     private let busy = ProcessInfo.processInfo.arguments.contains("--busy-after-command")
 
-    func commandRan() {
+    func note(_ action: TabletShortcut.Action, heldBack again: Bool) {
         guard Luz.uiTesting else { return }
+        let time = Int((ContinuousClock.now - start) / .milliseconds(1))
+        recent = Array((recent + ["\(again ? "-" : "")\(action.rawValue) \(time)"]).suffix(8))
+        if again { heldBack += 1; return }
         carriedOut += 1
         guard busy else { return }
         let stall = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, 0) { _, _ in
@@ -200,7 +235,9 @@ enum TabletKeys {
     private static func request(_ change: (inout TabletRequests) -> Void) { TabletRequestCenter.shared.request(change) }
 
     static func perform(_ action: TabletShortcut.Action, session: Session, state: TabletState) {
-        TabletCommandProbe.shared.commandRan()
+        let again = TabletPress.repeats(action)
+        TabletCommandProbe.shared.note(action, heldBack: again)
+        if again { return }
         if let degree = action.degree {
             request { requests in requests.chordDegree = degree; requests.chord += 1 }
             return

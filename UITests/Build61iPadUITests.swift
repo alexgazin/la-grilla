@@ -123,10 +123,13 @@ final class Build61iPadUITests: XCTestCase {
         app.typeKey("1", modifierFlags: .command)
         XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens Grid")
         XCTAssertTrue(firstChord(app).waitForExistence(timeout: 10))
-        app.typeKey("i", modifierFlags: .command)
-        XCTAssertTrue(any(app, "ipad.inspector").waitForExistence(timeout: 10), "⌘I opens the inspector")
-        app.typeKey("i", modifierFlags: .command)
-        XCTAssertTrue(eventually { !self.any(app, "ipad.inspector").exists }, "and closes it")
+        let opened = app.pressOnce("i", .command)
+        XCTAssertEqual(opened.ran, 1, "one ⌘I is one command: \(app.commandLog)")
+        XCTAssertTrue(any(app, "ipad.inspector").exists, "⌘I opens the inspector, and it stays: \(app.commandLog)")
+        let closed = app.pressOnce("i", .command)
+        XCTAssertEqual(closed.ran, 1, "one more ⌘I, one more command: \(app.commandLog)")
+        XCTAssertTrue(eventually { !self.any(app, "ipad.inspector").exists }, "and closes it: \(app.commandLog)")
+        XCTContext.runActivity(named: "KEYREPEAT in use ⌘I held=\(opened.held), \(closed.held) | \(app.commandLog)") { _ in }
     }
 
     // 6
@@ -139,7 +142,7 @@ final class Build61iPadUITests: XCTestCase {
             app.typeKey("3", modifierFlags: .command)
             XCTAssertTrue(eventually { app.buttons["Mixer"].firstMatch.isSelected }, "⌘3 opens the Mixer")
             app.typeKey("1", modifierFlags: .command)
-            XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid from the Mixer")
+            XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid from the Mixer: \(app.commandLog)")
             let timeline = any(app, "grid.timeline")
             XCTAssertTrue(timeline.waitForExistence(timeout: 10))
             for _ in 0..<6 { timeline.swipeUp(velocity: .slow) }

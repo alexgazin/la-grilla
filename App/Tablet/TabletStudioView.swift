@@ -189,19 +189,31 @@ private struct TabletStudioCompanions: ViewModifier {
     }
 }
 
-/// UI tests read the launch time and the held-preview state here (the iPhone has the same two readouts), and how many
-/// commands the menu bar has carried out.
+/// UI tests read the launch time and the held-preview state here (the iPhone has the same two readouts), and what the menu
+/// bar did with the keys: the commands carried out, the repeats held back, and a line for the tests' messages.
 private struct TabletTestReadouts: View {
     let session: Session
     @ObservedObject private var probe = TabletCommandProbe.shared
+    @ObservedObject private var center = TabletRequestCenter.shared
+    @ObservedObject private var state = TabletState.shared
 
     var body: some View {
-        Text(verbatim: "\(session.launchMilliseconds)").font(.caption2).foregroundStyle(Color.clear).frame(width: 2, height: 2).clipped()
-            .allowsHitTesting(false).accessibilityIdentifier("studio.launch-ms")
-        Text(verbatim: "\(session.holdPreviews) \(session.holdSounding ? "on" : "off")").font(.caption2).foregroundStyle(Color.clear).frame(width: 2, height: 2).clipped()
-            .allowsHitTesting(false).accessibilityIdentifier("studio.hold")
-        Text(verbatim: "\(probe.carriedOut)").font(.caption2).foregroundStyle(Color.clear).frame(width: 2, height: 2).clipped()
-            .allowsHitTesting(false).accessibilityIdentifier("ipad.commands")
+        readout("\(session.launchMilliseconds)", "studio.launch-ms")
+        readout("\(session.holdPreviews) \(session.holdSounding ? "on" : "off")", "studio.hold")
+        readout("\(probe.carriedOut)", "ipad.commands")
+        readout("\(probe.heldBack)", "ipad.commands.held")
+        readout(commands, "ipad.commands.log")
+    }
+
+    /// The requests the panels got, the workspace, what makes the menus rest, then the last commands with their times.
+    private var commands: String {
+        "inspector \(center.requests.inspector), sidebar \(center.requests.sidebar), tab \(session.tab), \(state.layout.rawValue), "
+            + "sheet \(state.sheetOpen), typing \(state.musicalTyping) | \(probe.recent.joined(separator: ", "))"
+    }
+
+    private func readout(_ text: String, _ identifier: String) -> some View {
+        Text(verbatim: text).font(.caption2).foregroundStyle(Color.clear).frame(width: 2, height: 2).clipped()
+            .allowsHitTesting(false).accessibilityIdentifier(identifier)
     }
 }
 

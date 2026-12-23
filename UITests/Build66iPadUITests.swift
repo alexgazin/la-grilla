@@ -71,11 +71,11 @@ final class Build66iPadUITests: XCTestCase {
         XCTAssertTrue(toggle.isHittable, "and the sidebar button, to hide it again")
         shoot("ipad-66-sidebar")
 
-        app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertTrue(eventually { !self.shown(part) }, "⌃⌘S hides the sidebar")
+        XCTAssertEqual(app.pressOnce("s", [.command, .control]).ran, 1, "one ⌃⌘S is one command: \(app.commandLog)")
+        XCTAssertTrue(eventually { !self.shown(part) }, "⌃⌘S hides the sidebar: \(app.commandLog)")
         XCTAssertTrue(eventually { self.firstChord(app).isHittable })
-        app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertTrue(eventually { self.shown(part) }, "and ⌃⌘S shows it")
+        XCTAssertEqual(app.pressOnce("s", [.command, .control]).ran, 1, "one more ⌃⌘S, one more command: \(app.commandLog)")
+        XCTAssertTrue(eventually { self.shown(part) }, "and ⌃⌘S shows it: \(app.commandLog)")
         toggle.tap()
         XCTAssertTrue(eventually { !self.shown(part) }, "the sidebar button hides it")
     }
@@ -100,35 +100,39 @@ final class Build66iPadUITests: XCTestCase {
 
     /// 84: one press runs its command once, also while the studio is busy with what the command opened: the key then counts
     /// as held, and iPadOS repeats a held key's command unless told not to (⌘I opened the inspector and closed it again).
-    /// `--busy-after-command` holds the main thread for 1.5 s after each command.
-    @MainActor func testOnePressRunsACommandOnce() throws {
-        // TEMPORARY control: what the system does without `buttonRepeatBehavior`. It only prints.
-        for system in [true, false] {
-            let app = try launch("grid", ["--busy-after-command"] + (system ? ["--system-key-repeat"] : []))
-            app.wakeShortcuts()
-            app.typeKey("1", modifierFlags: .command)
-            XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid")
-            RunLoop.current.run(until: Date().addingTimeInterval(2))
-            let count = app.staticTexts["ipad.commands"]
-            XCTAssertTrue(count.waitForExistence(timeout: 10))
-            var last = Int(count.label) ?? -1
-            for (key, flags, name) in [("i", XCUIElement.KeyModifierFlags.command, "⌘I"), ("s", [.command, .control], "⌃⌘S")] {
-                for press in 1...4 {
-                    app.typeKey(key, modifierFlags: flags)
-                    RunLoop.current.run(until: Date().addingTimeInterval(3))
-                    let now = Int(count.label) ?? -1
-                    print("KEYREPEAT system=\(system) \(name) press=\(press) ran=\(now - last) inspector=\(any(app, "ipad.inspector").exists) sidebar=\(shown(any(app, "ipad.sidebar.part.0")))")
-                    if !system {
-                        XCTAssertEqual(now - last, 1, "\(name) \(press) runs once")
-                        let on = press % 2 == 1
-                        XCTAssertEqual(name == "⌘I" ? any(app, "ipad.inspector").exists : shown(any(app, "ipad.sidebar.part.0")), on, "\(name) \(press)")
-                    }
-                    last = now
-                }
+    @MainActor func testOnePressRunsACommandOnce() throws { try pressEachKeyOnce(systemRepeats: false) }
+
+    /// The same while the menu bar is not told: the studio's own hold (`TabletPress`) stands alone.
+    @MainActor func testOnePressRunsACommandOnceByTheHoldAlone() throws { try pressEachKeyOnce(systemRepeats: true) }
+
+    /// `--busy-after-command` holds the main thread for 1.5 s after each command. Every press leaves a line in the job log:
+    /// `ran` is what the studio did, `held` that something ran the command again.
+    @MainActor private func pressEachKeyOnce(systemRepeats: Bool) throws {
+        continueAfterFailure = true // the whole table, also after a line that fails
+        let app = try launch("grid", ["--busy-after-command"] + (systemRepeats ? ["--system-key-repeat"] : []))
+        // Before the shortcuts are registered: the first ⌘1 is lost ("degree1" in the log: only its digit arrived), the second should run.
+        for press in 1...2 { report("KEYFIRST press=\(press) \(app.pressOnce("1", .command)) | \(app.commandLog)") }
+        app.wakeShortcuts()
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid: \(app.commandLog)")
+        for (key, flags, name) in [("i", XCUIElement.KeyModifierFlags.command, "⌘I"), ("s", [.command, .control], "⌃⌘S")] {
+            for press in 1...4 {
+                let result = app.pressOnce(key, flags)
+                let on = name == "⌘I" ? any(app, "ipad.inspector").exists : shown(any(app, "ipad.sidebar.part.0"))
+                report("KEYREPEAT system=\(systemRepeats) \(name) press=\(press) ran=\(result.ran) held=\(result.held) on=\(on) | \(app.commandLog)")
+                XCTAssertEqual(result.ran, 1, "\(name) \(press) runs once: \(app.commandLog)")
+                XCTAssertEqual(on, press % 2 == 1, "\(name) \(press) opens or closes its panel: \(app.commandLog)")
             }
-            app.terminate()
+        }
+        // The studio does not hold Space back (two quick presses are two commands): what it runs is what the menu bar repeats. Only reported.
+        for press in 1...2 {
+            let result = app.pressOnce(" ", [])
+            report("KEYREPEAT system=\(systemRepeats) Space press=\(press) ran=\(result.ran) held=\(result.held) | \(app.commandLog)")
         }
     }
+
+    /// A measurement in the job log and in the result bundle: XCTest writes the name of every activity to both.
+    @MainActor private func report(_ line: String) { XCTContext.runActivity(named: line) { _ in } }
 
     // 3
     /// The inspector column is not a sheet: it has one close, its own, and the panels inside leave out their sheet's

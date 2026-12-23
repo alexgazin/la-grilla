@@ -49,10 +49,10 @@ extension XCUIApplication {
     }
 
     /// 84 · Before the first ⌘ key of a launch. XCTest plugs its keyboard in for each key and pulls it out again, and an
-    /// app launched without a keyboard registers its shortcuts with iPadOS about half a second after the first key. A ⌘ key
-    /// before that never reaches the app: nobody takes ⌘1, and the home screen takes ⌃⌘S (system logs of builds 82 and 83; only
-    /// the run's first launch still has a keyboard). Return (Back to start, which changes nothing here) plugs it in, and
-    /// ⌘2 is pressed until Jam opens. The keys under test come after this, each pressed once.
+    /// app launched without a keyboard registers its shortcuts with iPadOS about half a second after the first key. Before
+    /// that its ⌘ keys are not matched: of ⌘1 only the digit reaches the app, and the home screen takes ⌃⌘S (system logs of
+    /// builds 82 and 83; only the run's first launch still has a keyboard). Return (Back to start, which changes nothing
+    /// here) plugs it in, and ⌘2 is pressed until Jam opens. The keys under test come after this, each pressed once.
     @MainActor func wakeShortcuts(file: StaticString = #filePath, line: UInt = #line) {
         let jam = buttons["Jam"].firstMatch
         for _ in 0..<4 {
@@ -65,7 +65,32 @@ extension XCUIApplication {
                 RunLoop.current.run(until: Date().addingTimeInterval(0.2))
             } while Date() < deadline
         }
-        XCTFail("⌘2 opens Jam", file: file, line: line)
+        XCTFail("⌘2 opens Jam: \(commandLog)", file: file, line: line)
+    }
+
+    /// 84 · What the menu bar did with the last keys (`TabletTestReadouts`), for the messages of the key tests: the panels'
+    /// requests, the workspace, what makes the menus rest, then the last commands with their time in milliseconds
+    /// ("-" in front: held back as a repeat of the same press).
+    @MainActor var commandLog: String {
+        let log = staticTexts["ipad.commands.log"].firstMatch
+        return log.exists ? log.label : "no readout"
+    }
+
+    /// 84 · Presses a key once and waits until the counts have stood still for two seconds. `ran`: the commands the press
+    /// carried out; `held`: its repeats that were held back.
+    @MainActor func pressOnce(_ key: String, _ flags: XCUIElement.KeyModifierFlags) -> (ran: Int, held: Int) {
+        let ran = staticTexts["ipad.commands"].firstMatch, held = staticTexts["ipad.commands.held"].firstMatch
+        XCTAssertTrue(ran.waitForExistence(timeout: 10), "the shell counts its commands")
+        let before = (Int(ran.label) ?? -1, Int(held.label) ?? -1)
+        typeKey(key, modifierFlags: flags)
+        var now = before, changed = Date()
+        let deadline = Date().addingTimeInterval(15)
+        repeat {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            let next = (Int(ran.label) ?? -1, Int(held.label) ?? -1)
+            if next != now { now = next; changed = Date() }
+        } while Date().timeIntervalSince(changed) < 2 && Date() < deadline
+        return (now.0 - before.0, now.1 - before.1)
     }
 
     /// Whether `element` can be tapped inside `band` (its centre, and up to 22 pt around it).
