@@ -16,31 +16,18 @@ on:
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 concurrency:
-  # 83: a [device-only] push builds the iPhone archive alone, so it has a group of its own: it neither cancels a test
-  # run that is still going nor waits for it.
-  group: ios-${{ github.ref }}${{ contains(github.event.head_commit.message, '[device-only]') && '-device' || '' }}
+  # 83: a [device-only] push builds the iPhone archive alone and an [ipad-only] push runs the iPad tests alone, so each
+  # has a group of its own: it neither cancels a full run that is still going nor waits for it.
+  group: ios-${{ github.ref }}${{ contains(github.event.head_commit.message, '[device-only]') && '-device' || contains(github.event.head_commit.message, '[ipad-only]') && '-ipad' || '' }}
   cancel-in-progress: true
 jobs:
-  ios:
-    if: "!contains(github.event.head_commit.message, '[device-only]')"
-    # Use the current macOS ARM image after macOS 15 runner acquisition and
-    # Intel Simulator preparation failures. Execution still needs actual PASS.
+  ios-domain:
+    # 83: the domain suite, the export readers and the audits took 25 of the 125 minutes of the `ios` job, before the
+    # first UI test. They run once here, beside the parts of the UI suite; `ios` below needs both.
+    if: "!contains(github.event.head_commit.message, '[device-only]') && !contains(github.event.head_commit.message, '[ipad-only]')"
     runs-on: macos-26
-    # Main 8bc finished all 73 methods 0.385s before the former 60-minute
-    # supervisor deadline; XCTest finalization was interrupted, leaving no
-    # xcresult Info.plist. Keep every case limit, allow 95 minutes for the full
-    # command and reserve 10 minutes for evidence in this 125-minute job.
-    # Build 46 grew the suite past the former 65-minute bound (84 cases ended
-    # at 64:58 once, then 55 of 84 at 63:26): every case still runs.
-    timeout-minutes: 125
+    timeout-minutes: 75
     steps:
-      - name: Reserve time for native evidence preservation
-        run: |
-          python3 - <<'PY'
-          import os,time
-          with open(os.environ['GITHUB_ENV'],'a') as output:
-              output.write(f'GRILLA_NATIVE_DEADLINE_EPOCH={time.time()+115*60}\n')
-          PY
       - uses: actions/checkout@v4
       - name: Verify current App Store toolchain
         run: python3 scripts/release/assert_sdk.py
@@ -62,6 +49,7 @@ jobs:
           python3 scripts/release/test_audit_binary.py
           python3 scripts/ci/test_run_native.py
           python3 scripts/ci/test_native_scope.py
+          python3 scripts/ci/test_merge_native_parts.py
           python3 scripts/ci/test_simulator_macho.py
           swiftc AudioRuntime/TiltFilterMapping.swift scripts/test_tilt_filter.swift -o /tmp/grilla-tilt-contracts
           /tmp/grilla-tilt-contracts
@@ -70,6 +58,44 @@ jobs:
         run: python3 scripts/audit_presentation.py && python3 scripts/audit_menus.py && plutil -lint Resources/en.lproj/Localizable.strings Resources/ru.lproj/Localizable.strings
       - name: Screenshot collector regression
         run: python3 scripts/test_collect_native_screenshots.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 5
+        with:
+          name: ios-domain-verification
+          path: ExportFixtures
+
+  ios-ui:
+    # 83: the whole suite needs more than five hours on one machine. The former `ios` job ran the classes in alphabetical
+    # order and was cut off after 95 minutes, so 291 of its 402 tests never started (from Build59VoiceUITests on). The
+    # suite runs in six parts side by side (scripts/ci/native_scope.py inventory_part) with every per-case limit
+    # unchanged; `captures` takes the Store and compact screenshots, and a focused run ([integration-only], only_testing,
+    # …) is one job, as before. The job `ios` below joins the receipts.
+    if: "!contains(github.event.head_commit.message, '[device-only]') && !contains(github.event.head_commit.message, '[ipad-only]')"
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON((contains(github.event.head_commit.message, '[integration-only]') || contains(github.event.head_commit.message, '[ru-capture]') || contains(github.event.head_commit.message, '[input-diagnostic]') || contains(github.event.head_commit.message, '[piano-zoom]') || contains(github.event.head_commit.message, '[assistant23-only]') || (inputs.only_testing || '') != '') && '["focused"]' || (contains(github.event.head_commit.message, '[ui-only]') && !contains(github.event.head_commit.message, '[compact-capture]')) && '["1","2","3","4","5","6"]' || '["1","2","3","4","5","6","captures"]') }}
+    env:
+      GRILLA_PART: ${{ matrix.part }}
+      GRILLA_PARTS: '6'
+    # Use the current macOS ARM image after macOS 15 runner acquisition and
+    # Intel Simulator preparation failures. Execution still needs actual PASS.
+    runs-on: macos-26
+    # A part has 95 minutes for its tests (about 55 are needed) and 10 for its evidence in this 125-minute job; XCTest
+    # finalization that is interrupted leaves no xcresult Info.plist.
+    timeout-minutes: 125
+    steps:
+      - name: Reserve time for native evidence preservation
+        run: |
+          python3 - <<'PY'
+          import os,time
+          with open(os.environ['GITHUB_ENV'],'a') as output:
+              output.write(f'GRILLA_NATIVE_DEADLINE_EPOCH={time.time()+115*60}\n')
+          PY
+      - uses: actions/checkout@v4
+      - name: Verify current App Store toolchain
+        run: python3 scripts/release/assert_sdk.py
       # 61: the C++ audio tests run in their own macOS job (audio-macos.yml, every failure listed), so a real-time
       # check that a busy runner misses can no longer stop the app build and the UI tests before they start.
       - name: Record host-native Simulator toolchain
@@ -108,8 +134,10 @@ jobs:
           path.write_text(json.dumps(receipt,indent=2)+'\n');print(json.dumps(receipt,indent=2))
           PY
       - name: Package simulator app
+        if: matrix.part == 'captures' || matrix.part == 'focused'
         run: ditto -c -k --sequesterRsrc --keepParent DerivedData/Build/Products/Debug-iphonesimulator/LaGrilla.app LaGrilla-Simulator.zip
       - name: Save simulator build
+        if: matrix.part == 'captures' || matrix.part == 'focused'
         uses: actions/upload-artifact@v4
         with:
           name: simulator-build
@@ -204,7 +232,6 @@ jobs:
         env:
           GRILLA_REQUIRE_MIC_INPUT: '1'
           TEST_RUNNER_GRILLA_REQUIRE_MIC_INPUT: '1'
-          GRILLA_UI_ONLY: ${{ contains(github.event.head_commit.message, '[ui-only]') && '1' || '0' }}
           GRILLA_INTEGRATION_ONLY: ${{ contains(github.event.head_commit.message, '[integration-only]') && '1' || '0' }}
           GRILLA_INPUT_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[input-diagnostic]') && '1' || '0' }}
           TEST_RUNNER_GRILLA_INPUT_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[input-diagnostic]') && '1' || '0' }}
@@ -222,7 +249,21 @@ jobs:
           INVENTORY=(--functional-inventory UITests)
           # 61, 66: the iPad layout's tests run in the ipad job below (scripts/ci/native_scope.py IPAD_ONLY_CLASSES).
           FILTER=(-skip-testing:LaGrillaUITests/ScreenshotTests/testCaptureCompactScreens -skip-testing:LaGrillaUITests/Build61iPadUITests -skip-testing:LaGrillaUITests/Build66iPadUITests)
-          if test "$GRILLA_UI_ONLY" = 1; then FILTER=(-skip-testing:LaGrillaUITests/ScreenshotTests -skip-testing:LaGrillaUITests/Build61iPadUITests -skip-testing:LaGrillaUITests/Build66iPadUITests); SCOPE=ui-only; fi
+          if test "$GRILLA_PART" = captures; then
+            SCOPE=captures
+            GRILLA_NATIVE_LABEL=native-captures
+            FILTER=(-only-testing:LaGrillaUITests/ScreenshotTests/testCaptureNativeScreens -only-testing:LaGrillaUITests/ScreenshotTests/testCaptureStoreScreens)
+            INVENTORY=(--require-test ScreenshotTests/testCaptureNativeScreens --require-test ScreenshotTests/testCaptureStoreScreens)
+          elif test "$GRILLA_PART" != focused; then
+            SCOPE=part
+            GRILLA_NATIVE_LABEL="native-ui-part-$GRILLA_PART"
+            FILTER=()
+            for class_name in $(python3 scripts/ci/native_scope.py --part-classes "$GRILLA_PART/$GRILLA_PARTS" UITests); do
+              FILTER+=("-only-testing:LaGrillaUITests/$class_name")
+            done
+            test "${#FILTER[@]}" -gt 0
+            INVENTORY=(--functional-inventory UITests --inventory-part "$GRILLA_PART/$GRILLA_PARTS")
+          fi
           if test "$GRILLA_INTEGRATION_ONLY" = 1; then
             FILTER=(-only-testing:LaGrillaUITests/ArrangementUITests -only-testing:LaGrillaUITests/AudioRuntimeContinuityTests -only-testing:LaGrillaUITests/DrumRuntimeContinuityTests -only-testing:LaGrillaUITests/LiveEditingTests -only-testing:LaGrillaUITests/VoiceReviewUITests)
             SCOPE=integration-only
@@ -283,12 +324,12 @@ jobs:
           PYASSISTANT
           fi
           python3 scripts/ci/run_native.py --timeout-seconds "$GRILLA_NATIVE_TIMEOUT_SECONDS" --deadline-env GRILLA_NATIVE_DEADLINE_EPOCH --label "$GRILLA_NATIVE_LABEL" --scope "$SCOPE" "${INVENTORY[@]}" --log uitests.log --status native-process-status.json -- xcodebuild "${FILTER[@]}" -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult ARCHS="$GRILLA_SIMULATOR_ARCH" ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
-      - name: Preserve exact-source functional scope receipt
+      - name: Preserve this part's receipt for the job that joins them
         if: always()
         timeout-minutes: 2
         uses: actions/upload-artifact@v4
         with:
-          name: native-acceptance-scope
+          name: native-part-${{ matrix.part }}
           path: native-process-status.json
       - name: Preserve native crash reports and partial device log
         if: always()
@@ -313,7 +354,7 @@ jobs:
         timeout-minutes: 5
         uses: actions/upload-artifact@v4
         with:
-          name: native-process-evidence
+          name: native-process-evidence-${{ matrix.part }}
           path: |
             uitests.log
             native-process-status.json
@@ -331,7 +372,7 @@ jobs:
           set -o pipefail
           bash scripts/log_ci_audio_tcc.sh | tee -a ci-audio.log
       - name: Compact iPhone screenshots
-        if: always() && !cancelled() && !contains(github.event.head_commit.message, '[input-diagnostic]') && steps.simulator_build.outcome == 'success' && (!contains(github.event.head_commit.message, '[ui-only]') || contains(github.event.head_commit.message, '[ru-capture]') || contains(github.event.head_commit.message, '[compact-capture]'))
+        if: always() && !cancelled() && steps.simulator_build.outcome == 'success' && (matrix.part == 'captures' || contains(github.event.head_commit.message, '[ru-capture]'))
         env:
           GRILLA_RU_RECAPTURE: ${{ contains(github.event.head_commit.message, '[ru-capture]') && '1' || '0' }}
           TEST_RUNNER_GRILLA_RU_RECAPTURE: ${{ contains(github.event.head_commit.message, '[ru-capture]') && '1' || '0' }}
@@ -340,7 +381,7 @@ jobs:
         if: always() && !cancelled()
         timeout-minutes: 2
         env:
-          GRILLA_CAPTURE_OPTION: ${{ (contains(github.event.head_commit.message, '[input-diagnostic]') || (contains(github.event.head_commit.message, '[ui-only]') && !contains(github.event.head_commit.message, '[ru-capture]'))) && '--allow-empty' || '' }}
+          GRILLA_CAPTURE_OPTION: ${{ matrix.part != 'captures' && !contains(github.event.head_commit.message, '[ru-capture]') && '--allow-empty' || '' }}
         run: |
           GRILLA_ATTACHMENTS_FAILED=0
           if test -d TestResults.xcresult; then
@@ -355,16 +396,16 @@ jobs:
           # Store preparation or distribution.
           exit "$GRILLA_ATTACHMENTS_FAILED"
       - name: Prepare validated App Store screenshots
-        # A focused rerun (only_testing) never captures the Store set, so there is nothing to prepare.
-        if: success() && inputs.only_testing == '' && !contains(github.event.head_commit.message, '[input-diagnostic]') && (!contains(github.event.head_commit.message, '[ui-only]') || contains(github.event.head_commit.message, '[ru-capture]'))
+        # Only the part that captured the Store set can prepare it.
+        if: success() && (matrix.part == 'captures' || contains(github.event.head_commit.message, '[ru-capture]'))
         run: python3 scripts/release/prepare_store_screenshots.py Screenshots/OriginalVision Screenshots/AppStore
       - name: Save simulator screenshots
         if: always()
         timeout-minutes: 3
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-screenshots
-          path: Screenshots/**/*.png
+          name: simulator-screenshots-${{ matrix.part }}
+          path: Screenshots/OriginalVision/*.png
       - name: Collect app crash reports
         if: always()
         timeout-minutes: 1
@@ -375,10 +416,9 @@ jobs:
         if: always()
         timeout-minutes: 5
         with:
-          name: ios-verification
+          name: ios-verification-${{ matrix.part }}
           path: |
-            Screenshots/**/*.png
-            ExportFixtures
+            Screenshots/OriginalVision/*.png
             build.log
             uitests.log
             native-process-status.json
@@ -396,6 +436,56 @@ jobs:
             NativeAttachments
             LaGrilla.xcodeproj
             LaGrilla-Simulator.zip
+
+  ios:
+    # The release check (scripts/release/require_native_acceptance.py) reads this job and its receipt: the domain checks
+    # and every part of the UI suite passed, and the parts together are all functional tests of this source. The run's
+    # summary names each test that failed or never started.
+    if: "!cancelled() && !contains(github.event.head_commit.message, '[device-only]') && !contains(github.event.head_commit.message, '[ipad-only]')"
+    needs: [ios-domain, ios-ui]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the newest receipt of every part
+        # A part that passed is not run again when only the failed jobs are, so its receipt can come from an earlier attempt.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p NativeParts
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" --jq '[.artifacts[] | select((.name | startswith("native-part-")) and .expired == false)] | group_by(.name) | map(max_by(.id))[] | "\(.id) \(.name)"' > native-parts.txt
+          cat native-parts.txt
+          while read -r id name; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$name.zip"
+            unzip -q -o "$name.zip" native-process-status.json -d "NativeParts/$name"
+          done < native-parts.txt
+      - name: Join the receipts
+        env:
+          GRILLA_SCOPE: ${{ contains(github.event.head_commit.message, '[ui-only]') && 'ui-only' || 'full' }}
+        run: |
+          if test -f NativeParts/native-part-focused/native-process-status.json; then
+            cp NativeParts/native-part-focused/native-process-status.json native-process-status.json
+          else
+            python3 scripts/ci/merge_native_parts.py --receipts NativeParts --parts 6 --inventory UITests --scope "$GRILLA_SCOPE" --output native-process-status.json --summary "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Preserve exact-source functional scope receipt
+        if: always()
+        timeout-minutes: 2
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-acceptance-scope
+          path: native-process-status.json
+      - name: Require the domain checks and every part
+        if: always()
+        env:
+          GRILLA_DOMAIN: ${{ needs.ios-domain.result }}
+          GRILLA_UI: ${{ needs.ios-ui.result }}
+        run: |
+          echo "ios-domain: $GRILLA_DOMAIN, ios-ui: $GRILLA_UI"
+          test "$GRILLA_DOMAIN" = success && test "$GRILLA_UI" = success
 
   ipad:
     # 61 · I: the iPad layout (BUILD61_DESIGN §4.10, §12) on both iPad simulators. The iPhone run above leaves
@@ -464,6 +554,7 @@ jobs:
             iPadAttachments
 
   iphone:
+    if: "!contains(github.event.head_commit.message, '[ipad-only]')"
     # Generic iPhone builds cross-compile arm64; reserve ARM hosts for native UI.
     runs-on: macos-15-intel
     # 61: the speech and stems engines doubled the compile; 15 minutes was no longer enough on this host.
@@ -483,6 +574,7 @@ jobs:
           path: iphone-build.log
 
   release-archive:
+    if: "!contains(github.event.head_commit.message, '[ipad-only]')"
     # 83: back on the Intel host, which is always available: on 23 December this job was cancelled again and again with
     # "The job was not acquired by Runner" while it waited for an ARM one. The optimized build of the domain module is
     # slow (its optimizer is single-threaded: 69 of the job's 77 minutes on ARM), so the job gets nearly six hours.

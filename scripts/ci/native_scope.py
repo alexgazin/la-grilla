@@ -44,6 +44,37 @@ def ipad_inventory(directory):
     return sorted(tests)
 
 
+def inventory_part(tests, part, count):
+    """The functional tests that part `part` of `count` runs (parts are counted from 1).
+
+    83: one machine needs over five hours for the whole suite and its job is cut off after 95 minutes, so two thirds of
+    the tests never started. ios.yml runs the parts side by side. A class is never divided; the largest go first, each to
+    the part with the fewest tests, so every checkout of one source divides the suite the same way.
+    """
+    if type(part) is not int or type(count) is not int or not 1 <= part <= count:
+        raise ValueError("A part of the suite is a number from 1 to the count of parts.")
+    sizes = {}
+    for test in tests:
+        name = test.split("/", 1)[0]
+        sizes[name] = sizes.get(name, 0) + 1
+    if len(sizes) < count:
+        raise ValueError("There are more parts than test classes.")
+    loads, owner = [0] * count, {}
+    for name, size in sorted(sizes.items(), key=lambda item: (-item[1], item[0])):
+        lightest = min(range(count), key=lambda index: (loads[index], index))
+        loads[lightest] += size
+        owner[name] = lightest + 1
+    return sorted(test for test in tests if owner[test.split("/", 1)[0]] == part)
+
+
+def parse_part(value):
+    """"2/6" as (2, 6)."""
+    match = re.fullmatch(r"([1-9]\d?)/([1-9]\d?)", value)
+    if not match or int(match[1]) > int(match[2]):
+        raise ValueError("A part of the suite is written like 2/6.")
+    return int(match[1]), int(match[2])
+
+
 def observed_outcomes(output):
     outcomes = {}
     for match in re.finditer(r"Test Case '-\[([^\s\]]+) ([^\]\s]+)\]' (passed|failed|skipped)", output):
@@ -78,5 +109,9 @@ if __name__ == "__main__":
     # `native_scope.py --ipad-inventory UITests` prints the iPad job's required tests, one per line.
     if len(sys.argv) == 3 and sys.argv[1] == "--ipad-inventory":
         print("\n".join(ipad_inventory(sys.argv[2])))
+    # `native_scope.py --part-classes 2/6 UITests` prints the classes of that part of the iPhone suite, one per line.
+    elif len(sys.argv) == 4 and sys.argv[1] == "--part-classes":
+        selected = inventory_part(functional_inventory(sys.argv[3]), *parse_part(sys.argv[2]))
+        print("\n".join(sorted({test.split("/", 1)[0] for test in selected})))
     else:
-        raise SystemExit("usage: native_scope.py --ipad-inventory <UITests directory>")
+        raise SystemExit("usage: native_scope.py --ipad-inventory <UITests directory> | --part-classes <K/N> <UITests directory>")

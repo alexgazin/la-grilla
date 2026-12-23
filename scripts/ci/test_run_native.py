@@ -269,6 +269,24 @@ sys.exit(code)
         self.assertFalse(state["functionalInventoryVerified"])
         self.assertEqual(state["scopeStatus"],"not-accepted")
 
+    def test_a_part_requires_only_its_own_tests_and_never_claims_the_whole_suite(self):
+        for name in ("First", "Second"):
+            (self.root/f"{name}.swift").write_text(f"final class {name}Case:XCTestCase {{func testRequested(){{}}}}")
+        line="Test Case '-[Fixture.FirstCase testRequested]' passed (1.000 seconds)."
+        extra=("--scope","part","--functional-inventory",str(self.root),"--inventory-part")
+        result,state=self.invoke(f"print({line!r})",extra=(*extra,"1/2"))
+        self.assertEqual(result.returncode,0)
+        self.assertEqual((state["scopeStatus"],state["functionalInventoryVerified"],state["inventoryPart"]),("part-pass",False,"1/2"))
+        self.assertEqual(state["expectedFunctionalTests"],["FirstCase/testRequested"])
+        result,state=self.invoke(f"print({line!r})",extra=(*extra,"2/2"))
+        self.assertEqual(result.returncode,1)
+        self.assertEqual((state["scopeStatus"],state["requiredTestOutcomes"]),("not-accepted",{"SecondCase/testRequested":"not-observed"}))
+
+    def test_a_part_without_its_number_or_a_number_without_the_part_scope_is_refused(self):
+        for extra in (("--scope","part","--functional-inventory",str(self.root)),("--scope","full","--functional-inventory",str(self.root),"--inventory-part","1/2")):
+            with self.subTest(extra=extra):
+                self.assertEqual(subprocess.run(self.command("print()",extra=extra),capture_output=True,timeout=8).returncode,2)
+
     def assert_process_not_running(self, pid):
         # Linux container PID1 can leave a dead descendant briefly as a zombie;
         # it cannot execute or retain the pipe. macOS reaps it immediately.

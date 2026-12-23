@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 import traceback
-from native_scope import functional_inventory, observed_outcomes
+from native_scope import functional_inventory, inventory_part, observed_outcomes, parse_part
 
 
 def utc_now():
@@ -85,6 +85,9 @@ def run(arguments):
         except (KeyError, ValueError):
             raise ValueError("The configured evidence-preservation deadline is absent or invalid.") from None
         effective_limit = min(effective_limit, deadline - time.time())
+    expected = functional_inventory(arguments.functional_inventory) if arguments.functional_inventory else []
+    if arguments.inventory_part:
+        expected = inventory_part(expected, *parse_part(arguments.inventory_part))
     state = {
         "schemaVersion": 1, "label": arguments.label,
         "executable": Path(arguments.command[0]).name,
@@ -99,7 +102,7 @@ def run(arguments):
         "repository": os.environ.get("GITHUB_REPOSITORY"), "sourceSHA": os.environ.get("GITHUB_SHA"),
         "runID": os.environ.get("GITHUB_RUN_ID"), "runAttempt": os.environ.get("GITHUB_RUN_ATTEMPT"),
         "scope": arguments.scope, "scopeStatus": "not-accepted", "functionalInventoryVerified": False,
-        "expectedFunctionalTests": functional_inventory(arguments.functional_inventory) if arguments.functional_inventory else [],
+        "inventoryPart": arguments.inventory_part, "expectedFunctionalTests": expected,
     }
 
     def persist():
@@ -230,6 +233,9 @@ def run(arguments):
                     diagnostic("Focused native selection did not pass every required test; original process exit retained.")
             if exit_code == 0 and state["expectedFunctionalTests"] and arguments.scope in ("full", "ui-only"):
                 state.update(functionalInventoryVerified=True, scopeStatus="full-functional-pass")
+            elif exit_code == 0 and state["expectedFunctionalTests"] and arguments.scope == "part":
+                # Accepted only together with the other parts: merge_native_parts.py joins their receipts.
+                state["scopeStatus"] = "part-pass"
             elif exit_code == 0 and required:
                 state["scopeStatus"] = "focused-pass"
             state.update(status="completed", receivedSignal=received_signal, subprocessExitCode=code, exitCode=exit_code, endedAtUTC=utc_now())
@@ -279,8 +285,9 @@ def main():
     parser.add_argument("--status", required=True)
     parser.add_argument("--label", default="native-tests")
     parser.add_argument("--require-test", action="append", default=[], help="Required actual XCTest Class/method PASS; rejects zero-test focused success")
-    parser.add_argument("--scope", choices=("full", "ui-only", "integration-only", "input-diagnostic", "ru-capture", "focused"), default="focused")
+    parser.add_argument("--scope", choices=("full", "ui-only", "part", "captures", "integration-only", "input-diagnostic", "ru-capture", "focused"), default="focused")
     parser.add_argument("--functional-inventory", type=Path, help="Require every functional XCTest declared by this source directory")
+    parser.add_argument("--inventory-part", help="K/N: require only that part of the functional inventory (scope part)")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     arguments = parser.parse_args()
     if arguments.command[:1] == ["--"]:
@@ -289,8 +296,10 @@ def main():
         parser.error("a real subprocess command is required after --")
     if Path(arguments.log).resolve() == Path(arguments.status).resolve():
         parser.error("log and status must be different files")
-    if arguments.scope in ("full", "ui-only") and not arguments.functional_inventory:
+    if arguments.scope in ("full", "ui-only", "part") and not arguments.functional_inventory:
         parser.error("full scope requires an actual functional source inventory")
+    if (arguments.scope == "part") != bool(arguments.inventory_part):
+        parser.error("scope part and --inventory-part belong together")
     try:
         return run(arguments)
     except ValueError as error:
