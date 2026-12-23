@@ -12,6 +12,21 @@ private final class Held {
     func leave() -> Double? { hold.leave() }
 }
 
+/// The view around it (`SteadySlider`) by a clock of its own: every word of the system starts the wait anew, and what is taken after it is an
+/// end of the drag: an Undo step, a jump of the song.
+private final class Told {
+    private var hold = SliderHold(), due = Double.infinity
+    private(set) var ends: [Double] = []
+    /// A drag up to `time` that has been told, and a finger, or the system's echo, `back` seconds after it.
+    init(dragUntil time: Double, back: Double) {
+        touch(true, at: time - 1); move(to: 0.2, at: time - 0.5); touch(false, at: time); touch(true, at: time + back); pass(to: time + max(back, 0.1))
+        ends = []
+    }
+    func pass(to time: Double) { if due <= time { due = .infinity; if let value = hold.take() { ends.append(value) } } }
+    func touch(_ on: Bool, at time: Double) { pass(to: time); if let wait = hold.touch(on, at: time) { due = time + wait } }
+    func move(to value: Double, at time: Double) { pass(to: time); if let wait = hold.move(to: value, at: time) { due = time + wait } }
+}
+
 /// 84 · The place a finger chose on a slider counts, in every order in which iOS 26 reports the touch.
 @Suite struct Build84SliderTests {
     @Test func aDragCountsOnceWhenTheFingerHasLeft() {
@@ -107,6 +122,33 @@ private final class Held {
         }
         #expect(hold.touch(false, at: 15.8) == SliderHold.rest)
         #expect(hold.take() == 15.5 / 20 && hold.take() == nil, "One value, once")
+    }
+
+    /// It may also rest for longer than the doubt lasts, to listen, before its first movement or after it: every stop it made from then on was
+    /// told as the end of a drag.
+    @Test(arguments: [0, 20], [2.5, 6]) func aCorrectedDragWithALongRestStaysOneDrag(moved: Int, rest: Double) {
+        let slider = Told(dragUntil: 10, back: 0.3)
+        var time = 10.32, value = 0.2
+        func push(_ steps: Int, every pace: Double) { for _ in 0..<steps { value += 0.002; slider.move(to: value, at: time); time += pace } }
+        push(moved, every: 0.016)
+        time += rest
+        // Seen before the rest, it may go on so slowly that each value comes alone.
+        if moved > 0 { push(6, every: 0.3) }
+        for stop in [0.1, 0.2, 0.5, 0.1, 0.2, 0.5] { push(8, every: 0.016); time += stop }
+        slider.touch(false, at: time); slider.pass(to: time + 5)
+        #expect(slider.ends.last == value)
+        #expect(slider.ends.count == (moved > 0 ? 2 : 1), "Once while it rested, and when it left: \(slider.ends)")
+    }
+
+    /// Steps without a finger each count at once after an echo, also when the system hands every one of them over twice.
+    @Test(arguments: [1, 2]) func stepsAfterAnEchoStayStepsOfTheirOwn(times: Int) {
+        let slider = Told(dragUntil: 10, back: 0.004)
+        for step in 0..<5 {
+            let time = 20 + Double(step) * 0.4, value = 0.3 + Double(step) / 10
+            for turn in 0..<times { slider.move(to: value, at: time + Double(turn) / 1000) }
+            slider.pass(to: time + 0.1)
+            #expect(slider.ends.last == value && slider.ends.count == step + 1, "Step \(step + 1): \(slider.ends)")
+        }
     }
 
     /// The word "on it" may come after the first movement: the value is held on, not taken in the middle of the drag.

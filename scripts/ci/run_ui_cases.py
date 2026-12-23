@@ -8,6 +8,9 @@ never got an answer again: the 13 tests after it failed on every try after 150 s
 65 minutes of the machine. Nothing in a test can prevent that. So the run ends at the crash, the simulator starts anew, and a new xcodebuild
 with a result bundle of its own takes the test that crashed and those that were not decided yet. The log holds all of it one after another:
 the last attempt counts (`native_scope.observed_outcomes`), and run_native.py names every test that needed more than one.
+
+The same evening another simulator, minutes after its first boot, did not answer the test runner at all: "Timed out waiting for AX loaded
+notification", and xcodebuild ended before the first test. It starts anew too.
 """
 import os
 import re
@@ -19,6 +22,7 @@ from native_scope import observed_attempts
 
 # Only this line says it. "kAXErrorServerNotFound" also stands in the log of tests that pass.
 CRASH = re.compile(rb"The system shell \(SpringBoard:\d+\) probably crashed")
+UNHEARD = "The test runner failed to initialize for UI testing"
 RESTARTS = 2
 # After an interrupt xcodebuild still writes its result bundle: the recordings of the tests before the crash.
 PATIENCE = [(signal.SIGINT, 120), (signal.SIGTERM, 20), (signal.SIGKILL, 10)]
@@ -112,11 +116,13 @@ def main(arguments, patience=PATIENCE):
     command, failed, code = original, False, 1
     for run in range(1, RESTARTS + 2):
         code, crashed, output = run_once(command, patience)
-        if stopped or not crashed:
+        unheard = not crashed and code != 0 and UNHEARD in output  # xcodebuild has ended by itself
+        if stopped or not (crashed or unheard):
             break
         cases, lost = undecided(cases, output, tries)
         failed, code = failed or lost, code or 1
-        say(f"The simulator's system shell crashed (run {run}): {len(cases)} tests are not decided.")
+        what = "The simulator did not answer the test runner" if unheard else "The simulator's system shell crashed"
+        say(f"{what} (run {run}): {len(cases)} tests are not decided.")
         if run > RESTARTS or not cases:
             break
         if not restart_simulator(device) or stopped:

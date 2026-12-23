@@ -24,6 +24,9 @@ def end(*_):
     print("** TEST INTERRUPTED **", flush=True)
     sys.exit(75)
 signal.signal(signal.SIGINT, signal.SIG_IGN if os.environ.get("STUBBORN") else end)
+if number < int(os.environ.get("UNHEARD", "0")):
+    print("LaGrillaUITests-Runner (36132) encountered an error (The test runner failed to initialize for UI testing. (Underlying Error: Timed out waiting for AX loaded notification))\n** TEST EXECUTE FAILED **", flush=True)
+    sys.exit(65)
 code = 0
 for word in sys.argv[1:]:
     if not word.startswith("-only-testing:"): continue
@@ -113,6 +116,16 @@ class ShellCrashTests(unittest.TestCase):
     def test_an_xcodebuild_that_ignores_the_interrupt_is_ended(self):
         code, _, _ = self.invoke({"BTests/testThree": [["crash"], ["passed"]]}, STUBBORN="1")
         self.assertEqual((code, len(self.runs())), (0, 2))
+
+    def test_a_simulator_that_never_answered_the_runner_starts_anew_with_all_tests(self):
+        code, output, _ = self.invoke({}, UNHEARD="1")
+        self.assertEqual((code, self.runs()), (0, [(CASES, "TestResults.xcresult"), (CASES, "TestResults-2.xcresult")]))
+        self.assertEqual(len(self.restarts()), 3)
+        self.assertIn("did not answer the test runner (run 1): 5 tests are not decided", output)
+
+    def test_a_simulator_that_never_answers_fails(self):
+        code, _, _ = self.invoke({}, UNHEARD="9")
+        self.assertEqual((code, len(self.runs())), (65, 3))
 
     def supervised(self, plan, seconds):
         """Under run_native.py, as in the workflow."""

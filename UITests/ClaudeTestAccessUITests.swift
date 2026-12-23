@@ -27,10 +27,12 @@ final class ClaudeTestAccessUITests: XCTestCase {
     }
 
     /// 84: Settings are a form, and a form holds only the rows on the screen. Asked before the sheet was open, a row was missing, and the
-    /// twelve swipes that followed went past it for good.
-    @MainActor private func show(_ row: XCUIElement, in settings: XCUIApplication) {
-        XCTAssertTrue(settings.navigationBars["Settings"].waitForExistence(timeout: 15), "Settings are open")
+    /// twelve swipes that followed went past it for good. A row that is not found fails here: at another place of the form nothing can be said
+    /// about the rows beside it.
+    @MainActor private func show(_ row: XCUIElement, in settings: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(settings.navigationBars["Settings"].waitForExistence(timeout: 15), "Settings are open", file: file, line: line)
         settings.reach(row, in: settings.sheetBand())
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The row is there", file: file, line: line)
     }
 
     @MainActor func testATesterLinkTurnsOnClaudeWithoutAKey() throws {

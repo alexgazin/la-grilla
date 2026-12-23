@@ -11,8 +11,10 @@ public struct SliderHold: Equatable, Sendable {
     /// A finger is on the slider, as far as the system says.
     public private(set) var down = false
     private var left = -Double.infinity
-    /// "A finger is on it" came so soon that it may be the system's echo, or a finger that corrects what it has just done.
-    private var doubtful = false
+    /// What "a finger is on it" means when it comes this soon after "it has left". Nobody knows at first. Values close together say a finger
+    /// that corrects what it has just done, until it leaves; two quiet seconds before any of them say the system's echo.
+    private enum Second { case unknown, finger, echo }
+    private var second: Second?
     /// The last word of the system, or the last movement.
     private var heard = -Double.infinity
 
@@ -23,8 +25,10 @@ public struct SliderHold: Equatable, Sendable {
     /// The same while a second finger may be on the slider: it stops here and there on its way, and each stop was taken for the end of a
     /// drag, with an Undo step of its own or a jump of the song.
     public static let doubt: TimeInterval = 1
-    /// 84: nothing for this long, and there was no second finger: a step of VoiceOver minutes after an echo counts at once again.
+    /// 84: nothing for this long and no sign of a second finger: a step of VoiceOver minutes after an echo counts at once again.
     public static let forgets: TimeInterval = 2
+    /// 84: two values this close together are the movement of a finger. A step without one comes alone.
+    public static let moving: TimeInterval = 0.1
 
     public init() {}
 
@@ -32,24 +36,26 @@ public struct SliderHold: Equatable, Sendable {
     public mutating func touch(_ on: Bool, at now: TimeInterval) -> TimeInterval? {
         heard = now
         if on {
-            doubtful = now - left < Self.echo
-            if !doubtful { down = true }
+            second = now - left < Self.echo ? .unknown : nil
+            if second == nil { down = true }
             return nil
         }
         left = now
         down = false
-        doubtful = false
+        second = nil
         return Self.rest
     }
 
     /// The slider's new value (a finger's, or one step of VoiceOver). A time: as in `touch`.
     public mutating func move(to new: Double, at now: TimeInterval) -> TimeInterval? {
+        let quiet = now - heard, other = value != nil && value != new
         value = new
-        if now - heard > Self.forgets { doubtful = false }
         heard = now
         guard !down else { return nil }
         // The last value of the drag before comes right after "it has left"; a later one is moved by a finger.
-        return doubtful && now - left > Self.rest ? Self.doubt : Self.rest
+        guard second != nil, now - left > Self.rest else { return Self.rest }
+        if other, quiet < Self.moving { second = .finger } else if second == .unknown, quiet > Self.forgets { second = .echo }
+        return second == .echo ? Self.rest : Self.doubt
     }
 
     /// The value that counts, once. Nil while a finger is on the slider or when nothing was moved.
