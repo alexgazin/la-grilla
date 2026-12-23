@@ -55,6 +55,7 @@ struct ClaudeComposerView: View {
     /// A melody or a recording the musician made: then the AI never rewrites the form. 84: a melody the app wrote is not the musician's
     /// (`AppMusic`): a second song asked for in the same project used to keep the first one's parts, chords and band.
     private var hasOwnMusic: Bool { AppMusic.hasOwn(session.project) }
+    private var appsSong: Bool { AppMusic.wroteWhole(session.project) }
     private var brief: BackingBrief {
         let styleText = (genres.map { $0.title } + [style]).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.joined(separator: ", ")
         var brief = BackingBrief(style: styleText, mood: mood, keepKeyAndTempo: keepKeyAndTempo, form: form, lockedSections: locked, variation: variation)
@@ -94,11 +95,14 @@ struct ClaudeComposerView: View {
             refreshConnection()
             guard !started else { return }
             started = true
-            locked = BackingBrief.lockingWrittenChords(session.project)
+            // 84: over a song that is still as the app wrote it nothing is kept, or every next song asked for from Tools is a copy of the
+            // last one (parts, chords, tempo, band). A chord or a hit changed by hand makes it the musician's again.
+            locked = appsSong ? [] : BackingBrief.lockingWrittenChords(session.project)
             // 67 · Andrey: every new song kept the first one's key and tempo (the project had chords, so
             // "Keep key and tempo" started on, and Claude was told to keep C major at 120 BPM). A new song
             // described in words chooses its own; the toggle still keeps them when the musician wants.
             keepKeyAndTempo = initialText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && session.project.patterns.contains { !$0.chords.isEmpty }
+                && !(appsSong && AppMusic.choseKeyAndTempo(session.project))
             startFromWords()
             if hasOwnMusic, form == .free { form = .keep }
         }
@@ -370,7 +374,7 @@ struct ClaudeComposerView: View {
             mood = String(words.prefix(MusicianWords.limit))
             session.composerIdea = ""
         }
-        if !hasOwnMusic, !words.isEmpty || !keepKeyAndTempo { form = .free }
+        if !hasOwnMusic, !words.isEmpty || !keepKeyAndTempo || appsSong { form = .free }
     }
 
     private func toggle(_ genre: BeatPreset.Genre) {

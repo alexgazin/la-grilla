@@ -703,7 +703,7 @@ public enum ClaudeBacking {
             if !repairs.contains(note) { repairs.append(note) }
         }
         result.removeUnusedPatterns()
-        AppMusic.record(&result, since: project)
+        AppMusic.record(&result, since: project, choseKeyAndTempo: !brief.keepKeyAndTempo)
         try result.validate()
         return Result(project: result, changes: changes, repairs: repairs, instruments: playing, upgrades: upgrades,
                       held: brief.form == .free ? [] : AutoLevels.held(before: project, after: result))

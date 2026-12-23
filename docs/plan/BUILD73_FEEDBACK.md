@@ -225,6 +225,8 @@ The system log inside the iPad results shows where each of the 15 ⌘ keys of bu
   stop" would play, stop, play. Now only undo, redo, bar back and forward and zoom repeat; everything else runs once per press
   (`TabletShortcut.Action.repeatsWhileHeld`, `buttonRepeatBehavior`), in the menu bar, the iPhone's hidden keys and backing mode.
 - New iPad test `testOnePressRunsACommandOnce`: the app is held busy for 1.5 s after each command, and the commands carried out are counted.
+  On the server (iPad Pro 13-inch) every press ran once; with iPadOS allowed to repeat, it did repeat a command, and the app let only the first
+  one through.
 - **Tests of the room nearby never worked.** Twelve tests tapped "studio.projects", an identifier the app never had. They now tap "Projects".
 - **The pinch test asked for the wrong thing.** XCTest starts its two fingers 6.4 pt apart, and iOS 26 counts the pinch from there: "1.1" arrives
   as 2.4, bar 4 grows past the right edge, and the test read that as a failure in 79, 82 and 83. The Grid was right each time: the same musical
@@ -280,6 +282,10 @@ The app took its own melody for the musician's own music, so the next song asked
 and master ("repeats the same tricks and timbres"). The project now remembers what the app wrote and which sounds it chose (`AppMusic`,
 fingerprints only), and a new song starts from an empty form. A changed note, lyrics, a recording, a sound picked by hand or a locked track are
 the musician's and stay. Checked in ten styles: the second song equals the same song made in a new project.
+
+The composer opened from Tools, without words, still locked the written chords and kept the key and the tempo, whoever had written them. The song now
+remembers the chords and the beats the app wrote as well (`AppMusic.wroteWhole`): over a song nobody has changed the next one starts from an empty
+form. One changed chord or hit, and the chords are kept again; a tempo or a key set by hand is kept too.
 
 ## 84 · Leaving the app, the lock screen, other apps
 

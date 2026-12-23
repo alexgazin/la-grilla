@@ -13,10 +13,18 @@ public enum AppMusic {
 
     /// Remembers every melody, all lyrics and every track's sound of `project` that `before` did not have as the app's (all of them
     /// without `before`), and forgets the ones that are no longer in the song.
-    public static func record(_ project: inout Project, since before: Project? = nil) {
+    /// `choseKeyAndTempo`: the app was free to choose them, so they are its own even where they came out as before.
+    public static func record(_ project: inout Project, since before: Project? = nil, choseKeyAndTempo: Bool = false) {
         func all(_ song: Project) -> Set<Int> { prints(song).union(song.tracks.map(sound)) }
         let theirs = before.map { song in all(song).subtracting(song.appMusic ?? []) } ?? []
-        project.appMusic = Array(all(project).subtracting(theirs).sorted().prefix(limit))
+        var written = Set(all(project).subtracting(theirs).sorted().prefix(limit))
+        // The chords, the beats, the key and the tempo as well (`wroteWhole`), when all of them find room beside the rest.
+        func whole(_ song: Project) -> Set<Int> { frame(song).union([keyAndTempo(song)]) }
+        let kept = before.map { song in whole(song).subtracting(song.appMusic ?? []) } ?? []
+        var more = whole(project).subtracting(kept)
+        if choseKeyAndTempo { more.insert(keyAndTempo(project)) }
+        if written.count + more.count <= limit { written.formUnion(more) }
+        project.appMusic = written.sorted()
     }
 
     /// True when the song holds music of the musician's own: a recording, or lyrics or a melody that the app did not write or that
@@ -86,7 +94,7 @@ public enum AppMusic {
     }
 
     /// FNV-1a over the values, cut to 52 bits: JSON readers keep such a number exactly.
-    private static func hash(_ values: [Int]) -> Int {
+    static func hash(_ values: [Int]) -> Int {
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325
         for value in values {
             var rest = UInt64(bitPattern: Int64(value))

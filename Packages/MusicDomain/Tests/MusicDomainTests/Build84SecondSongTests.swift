@@ -76,6 +76,74 @@ import Testing
         #expect(AppMusic.hasOwn(backed), "the melody is still the musician's after a backing was written under it")
     }
 
+    // MARK: Is the whole song the app's?
+
+    static func pattern(_ role: TrackRole, _ project: Project) throws -> Int {
+        let used = Set(try #require(project.tracks.first { $0.role == role }).clips.map(\.patternID))
+        return try #require(project.patterns.firstIndex { used.contains($0.id) && (role == .drums ? !$0.drums.isEmpty : !$0.chords.isEmpty) })
+    }
+
+    @Test(arguments: ["handpan ambient with a soft beat", "heavy metal like Metallica", "London jazz"]) func aSongLeftAsItWasWrittenNeedsNoKeeping(_ style: String) throws {
+        let song = try Self.song(style, over: Self.blank()).project
+        #expect(AppMusic.wroteWhole(song) && AppMusic.choseKeyAndTempo(song))
+        #expect(AppMusic.wroteWhole(try ProjectDocument.decode(JSONEncoder().encode(song))), "saved and opened again too")
+        #expect((song.appMusic ?? []).count <= AppMusic.limit)
+        // The mix and the levels are no music.
+        var mixed = song
+        for index in mixed.tracks.indices { mixed.tracks[index].gain -= 3 }
+        mixed.mastering = Mastering(target: .custom, customLUFS: AutoMaster.targetLUFS, glue: .medium, gainDB: 14)
+        #expect(AppMusic.wroteWhole(mixed))
+        // The next song asked for without words is written on an empty form, and the one after it as well.
+        let second = try Self.song("techno", over: song).project
+        #expect(AppMusic.wroteWhole(second) && AppMusic.choseKeyAndTempo(second))
+    }
+
+    @Test func aChordAHitOrATempoChangedByHandIsTheMusicians() throws {
+        let song = try Self.song("London jazz", over: Self.blank()).project
+        var chord = song
+        let harmony = try Self.pattern(.harmony, chord)
+        chord.patterns[harmony].chords[0].chord = try Chord.parse("Ebmaj7")
+        #expect(!AppMusic.wroteWhole(chord) && !AppMusic.hasOwn(chord), "the chords are kept, the melody is still the app's")
+        var voicing = song
+        voicing.patterns[harmony].chords[0].velocity = 41
+        #expect(!AppMusic.wroteWhole(voicing))
+        var hit = song
+        let drums = try Self.pattern(.drums, hit)
+        hit.patterns[drums].drums.removeLast()
+        #expect(!AppMusic.wroteWhole(hit))
+        var tempo = song
+        tempo.bpm += 7
+        #expect(AppMusic.wroteWhole(tempo) && !AppMusic.choseKeyAndTempo(tempo), "a new song, at the tempo they set")
+        var moved = song
+        moved.keyRoot = (moved.keyRoot + 1) % 12
+        #expect(!AppMusic.choseKeyAndTempo(moved))
+        var older = song
+        older.appMusic = nil
+        #expect(!AppMusic.wroteWhole(older) && !AppMusic.choseKeyAndTempo(older))
+    }
+
+    @Test func chordsOfTheMusicianStayTheirsUnderABacking() throws {
+        var mine = try Self.blank()
+        #expect(!AppMusic.wroteWhole(mine), "there is nothing in it yet")
+        for (bar, symbol) in ["Dm7", "G7", "Cmaj7", "A7"].enumerated() {
+            try BackingEditor.setChord(Chord.parse(symbol), atBeat: bar * 4, beats: 4, sectionID: mine.sections[0].id, in: &mine)
+        }
+        var brief = BackingBrief(style: "London jazz", mood: "", keepKeyAndTempo: true, form: .keep, lockedSections: BackingBrief.lockingWrittenChords(mine))
+        brief.installedPacks = Set(InstrumentCatalog.all.compactMap { $0.full?.packID })
+        let backed = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: mine), brief: brief, project: mine).project
+        #expect(!AppMusic.hasOwn(backed) && !AppMusic.wroteWhole(backed), "so the next one is written under them again")
+        #expect(!AppMusic.choseKeyAndTempo(backed), "and in their key and tempo")
+    }
+
+    /// The composer opened without words over a starter: a song of its own, not the starter's chords with another band.
+    @Test(arguments: SongStarter.allCases) func aStarterIsTheAppsSong(_ starter: SongStarter) throws {
+        var opened = try SongStarters.make(starter)
+        AppMusic.record(&opened)
+        #expect(AppMusic.wroteWhole(opened) && AppMusic.choseKeyAndTempo(opened))
+        let quick = try QuickTrack.make(from: Self.blank(), genre: starter.genre, seed: 3).project
+        #expect(AppMusic.wroteWhole(quick) && AppMusic.choseKeyAndTempo(quick))
+    }
+
     // MARK: The second song
 
     @Test(arguments: styles) func theSecondSongIsWrittenAsOnANewProject(_ style: String) throws {
