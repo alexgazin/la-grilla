@@ -65,7 +65,11 @@ public enum StyleBand {
     ///
     /// Styles the genres do not tell apart, most specific first. A key is a phrase of whole words;
     /// a word ending in "*" may start a longer word («баллад*»: «баллада», «балладу»).
-    static let styles: [(keys: [String], band: Band)] = {
+    static let styles: [(keys: [String], band: Band)] = styleTable()
+
+    /// Read once, so there is nothing to optimize, and optimizing it is what made the release build slow: the time grows
+    /// with the cube of the number of appends (5 styles 0.8 s, 15 styles 5.6 s, all 41 over two minutes in one pass).
+    @_optimize(none) private static func styleTable() -> [Style] {
         var t: [Style] = []
         t.append((["metal ballad", "метал баллад*", "металл баллад*"],
                   Band("metal-ballad", chords: [i("grand-steinway"), i("electric-clean"), i("nylon-guitar-v2"), i("strings-ensemble")],
@@ -228,7 +232,7 @@ public enum StyleBand {
         t.append((["edm", "эдм", "электронн*", "электроник*"],
                   Band("edm", chords: [pad, pluck, softLead, i("piano-v2")], bass: [synthBass, i("bass-finger")], lead: [pluck, softLead, i("glockenspiel")], genre: .house)))
         return t
-    }()
+    }
 
     /// Every genre's band (a switch, so a new genre must choose): bands play recorded
     /// instruments, electronic styles their synths; kits stay the genre's (`RecordedKits`).
