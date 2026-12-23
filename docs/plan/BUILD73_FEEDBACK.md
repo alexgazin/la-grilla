@@ -347,3 +347,23 @@ Most of these came out when parts of the interface suite ran for the first time 
 A request that wrote its chords and named no key ("chords C, Bb, G, Ab") got a key picked by its letters: G major in English, E flat in Russian.
 The header showed it, a flute intro played in it and every later line was written in it. The chords decide now (`ChordKeyFinder`): which key holds
 their notes, where the progression begins, which chord leads home.
+A mode in the words ("in minor", «в миноре») counts even when no note is named with it: "sad, in minor, chords C Em Am F" is A minor. "Major
+seventh chords" and "minor thirds" say nothing about the key.
+
+## 84 · What the independent review found in this build's own changes
+
+Three readers went through the second half of the build (the engine, the screens with menus, the controls) before it was sent out. Nothing in this
+list ever reached a tester.
+
+- Key: "in minor" beside written chords was ignored (above).
+- Jam: "Undo pass" was grey while there was something to take back, and stayed active after it had been used. The words about headphones and the
+  microphone's stereo switch did not follow a changed route. The Tape's level meter, the MIDI counters and the seconds in "Voice to MIDI" redrew
+  their whole screen thirty times a second, which is what makes an open menu hang.
+- Tape: Pause on the lock screen left the song under the tape playing and started the stopped tapes. Pause is silence now; Play brings back what was
+  heard.
+- "What changed … One Undo brings it back" went away after two seconds instead of four when a short toast came just before it.
+- A slider touched again within half a second counted every stop of the finger: several Undo steps for one drag, or a jump of the song under it.
+- «Listen»: a plan put away while a finger held its position slider started to play again.
+- First run: a starter that was stopped by hand while its recordings were decoded began to play again by itself.
+- "Another one" (quick track) no longer breaks in on a performance or a recording that began while the next track was written.
+- VoiceOver said "Kept N notes" twice.
