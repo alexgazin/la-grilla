@@ -9,7 +9,7 @@ enum Host {
 // The two waits of XCTest under their own names: inside the test target these come before the library's, so every test follows the
 // machine without writing it down.
 extension XCUIElement {
-    @MainActor func waitForExistence(timeout: TimeInterval) -> Bool {
+    func waitForExistence(timeout: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if exists { return true }
