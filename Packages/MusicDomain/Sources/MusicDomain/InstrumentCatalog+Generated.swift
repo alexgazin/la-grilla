@@ -5,7 +5,10 @@
 
 extension InstrumentCatalog {
     /// Every pipeline-built instrument, in catalog order. Ids already in `legacy` are ignored.
-    static let generated: [InstrumentEntry] = [
+    static let generated: [InstrumentEntry] = generatedTable()
+
+    /// Read once: optimizing this one literal took over a minute of every release build.
+    @_optimize(none) private static func generatedTable() -> [InstrumentEntry] { [
         .generated(
             id: "accordion", kind: "melodic", family: "keys", tier: "looped", roles: ["harmony", "melody"], gmProgram: 21,
             range: 47...82, comfortable: 48...79, articulations: ["sustain", "loop", "release"], bendPolicy: "vibratoOnly", releaseSeconds: 0.1, chokeGroups: nil,
@@ -1050,5 +1053,5 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/xylophone.m4a", manifest: "core/xylophone.json", format: "LGS3", sha256: "2c016027ead70e6ae3d2731e8f7dca898b05fd34680e6860e32c749e0ea79bd8", bytes: 138119, ramBytes: 709760, layers: 2, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "mallets-full", file: "xylophone.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 2780172, zoneCount: 16, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
-    ]
+    ] }
 }

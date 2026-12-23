@@ -118,7 +118,10 @@ def swift(table: list[dict]) -> str:
         "",
         "extension InstrumentCatalog {",
         "    /// Every pipeline-built instrument, in catalog order. Ids already in `legacy` are ignored.",
-        "    static let generated: [InstrumentEntry] = [",
+        "    static let generated: [InstrumentEntry] = generatedTable()",
+        "",
+        "    /// Read once: optimizing this one literal took over a minute of every release build.",
+        "    @_optimize(none) private static func generatedTable() -> [InstrumentEntry] { [",
     ]
     for row in table:
         core = row.get("core")
@@ -151,7 +154,7 @@ def swift(table: list[dict]) -> str:
             f"            source: SourceCredit(collection: {_swift_string(src['collection'])}, url: {_swift_string(src['url'])}, "
             f"version: {_swift_string(src['commit'])}, license: {_swift_string(src['licence'])}, credit: {credit})),",
         ]
-    lines += ["    ]", "}", ""]
+    lines += ["    ] }", "}", ""]
     return "\n".join(lines)
 
 
