@@ -303,7 +303,10 @@
   "worstErrorDB": -38.0,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "7ba17c350eb5b07ecb6b95f1bf74fb247b270b072b9f4f4af03fe7bc0b7e0988"
+  }
  },
  "zones": [
   {
@@ -315,11 +318,12 @@
    "frames": 126400,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "lead_40_rr1.flac",
    "sourceSha256": "50f2494fa50e63c417641f888de33cf6ea1142fa537617da39d03d953717ac30",
-   "collection": "eg-ipt-lead"
+   "collection": "eg-ipt-lead",
+   "libraryCents": 0.0
   },
   {
    "pitch": 41,
@@ -330,11 +334,12 @@
    "frames": 125600,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -6.0,
    "gainDB": 0.0,
    "source": "lead_41_rr1.flac",
    "sourceSha256": "1f24dbb4a68076432410d3e9dec328fb5668c7ba11b6bc868657fafda972fa57",
-   "collection": "eg-ipt-lead"
+   "collection": "eg-ipt-lead",
+   "libraryCents": 0.0
   },
   {
    "pitch": 43,
@@ -375,11 +380,12 @@
    "frames": 120800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "lead_47_rr1.flac",
    "sourceSha256": "91cf7986b43a302398749124157c0dcbf9c6b848e74b0f06318fbe8ef9b0913e",
-   "collection": "eg-ipt-lead"
+   "collection": "eg-ipt-lead",
+   "libraryCents": 0.0
   },
   {
    "pitch": 49,
@@ -420,11 +426,12 @@
    "frames": 116000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "lead_53_rr1.flac",
    "sourceSha256": "d78b5d85515a7590ca584cbf72565299fa3a8dbaa1dc9a99767284844ebaeec3",
-   "collection": "eg-ipt-lead"
+   "collection": "eg-ipt-lead",
+   "libraryCents": 0.0
   },
   {
    "pitch": 55,

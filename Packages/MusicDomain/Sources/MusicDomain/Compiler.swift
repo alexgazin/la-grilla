@@ -15,8 +15,8 @@ public enum Compiler {
         let root=chord.bassPitchClass
         return (root==0 ? 36:24+root)+register*12
     }
-    /// 65 · The lowest note the derived bass plays: its catalog instrument's (E1 for most basses, A♯1
-    /// for the finger bass, whose recordings start there), E1 for the stand-in synth
+    /// 65 · The lowest note the derived bass plays: its catalog instrument's (E1 for most basses, A2
+    /// for the solo cello, whose recordings start there), E1 for the stand-in synth
     /// (`AudibleArrangement`); nil for a classic bass, which plays exactly as before.
     public static func bassFloor(_ track:Track)->Int? {
         if let entry=InstrumentCatalog.entry(track.studioSound),!entry.isKit{return entry.range.lowerBound}

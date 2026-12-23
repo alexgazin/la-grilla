@@ -56,7 +56,34 @@
  "parse": {
   "type": "sfz",
   "collection": "freepats-guitar-clean",
-  "program": "EGuitarFSBS-clean bridge 20260807.sfz"
+  "program": "EGuitarFSBS-clean bridge 20260807.sfz",
+  "fileTune": {
+   "C2_s1_soft_01.flac": -4,
+   "C2_s1_soft_03.flac": 4,
+   "C2_s1_soft_04.flac": 4,
+   "C2_s1_02.flac": 8,
+   "C2_s1_04.flac": 5,
+   "E2_s1_03.flac": -6,
+   "E2_s1_04.flac": -6,
+   "A2_s2_01.flac": 23,
+   "A2_s2_02.flac": 22,
+   "A2_s2_03.flac": 13,
+   "A2_s2_04.flac": 14,
+   "C3_s2_03.flac": 6,
+   "D3_s3_02.flac": 5,
+   "D3_s3_03.flac": 4,
+   "D3_s3_04.flac": 6,
+   "E3_s3_01.flac": 5,
+   "E3_s3_02.flac": 5,
+   "E3_s3_03.flac": 5,
+   "E3_s3_04.flac": 6,
+   "G3_s4_soft_01.flac": 4,
+   "G3_s4_01.flac": 5,
+   "G3_s4_02.flac": 5,
+   "G3_s4_03.flac": 6,
+   "G3_s4_04.flac": 5,
+   "C#4_s5_02.flac": 4
+  }
  },
  "full": {
   "maxSeconds": 12.0,

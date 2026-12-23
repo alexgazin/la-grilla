@@ -72,7 +72,10 @@
   "worstErrorDB": -47.1,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "ca1b28971795975c7b32ddda19d8483b71e581ff77238ea304fb10c02895888e"
+  }
  },
  "zones": [
   {
@@ -84,11 +87,12 @@
    "frames": 57875,
    "loopStart": 32708,
    "loopEnd": 57875,
-   "tuneCents": 0.0,
+   "tuneCents": -28.0,
    "gainDB": 0.0,
    "source": "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass1_D#4_Slow_1_Main.wav",
    "sourceSha256": "6cdc2f602fac912a768561b3831ebb9099c884cb5ea76c88befedf545bab1997",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 78,
@@ -99,11 +103,12 @@
    "frames": 61440,
    "loopStart": 24916,
    "loopEnd": 61440,
-   "tuneCents": 0.0,
+   "tuneCents": 12.0,
    "gainDB": 0.0,
    "source": "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass2_F#4_Slow_1_Main.wav",
    "sourceSha256": "a6dea146ee3b11fb1d667742ac4a3c16f0bdb567103ef5602cdf3df163b52080",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 82,
@@ -114,11 +119,12 @@
    "frames": 58030,
    "loopStart": 20200,
    "loopEnd": 58030,
-   "tuneCents": 0.0,
+   "tuneCents": -54.0,
    "gainDB": 0.0,
    "source": "Idiophones/Friction Idiophones/Wine Glasses/Sustains/Slow/glass3_A#4_Slow_1_Main.wav",
    "sourceSha256": "b35da8d5c9ea4e24b33508094e3cb3e736e7ff5ea4517335844023f82c9bb503",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   }
  ]
 }

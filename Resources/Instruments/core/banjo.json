@@ -182,7 +182,10 @@
   "worstErrorDB": -34.4,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "599a43869e4eb62259490b2b0460a67846d692fe5287e4dd1277cff7eb2e2fe9"
+  }
  },
  "zones": [
   {
@@ -194,11 +197,12 @@
    "frames": 44349,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -27.0,
+   "tuneCents": -31.0,
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - D#3.wav",
    "sourceSha256": "c2448880433c4ef4cf3d0f4de6bfac5dda17e5b7eaeacb28e8c91322efccb186",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -213,7 +217,8 @@
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - E3.wav",
    "sourceSha256": "f2f72ceca428b717b60af936d0616eec98d3cf1d838ab32f94a03dbf3ef35cb5",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 43,
@@ -228,7 +233,8 @@
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - G3.wav",
    "sourceSha256": "9a2ea983af8e54e970dc8e4577656ff978f3f927f87648d1fcd727b5c6560d2d",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 46,
@@ -243,7 +249,8 @@
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - A#3.wav",
    "sourceSha256": "7060b2e293692c1128b7e788410f145610aeaba3bf079924b549fc59ebfe8c18",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 49,
@@ -258,7 +265,8 @@
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - C#4.wav",
    "sourceSha256": "070cd8c909036d6dd48bdabeabb832ed8c640dfc10eab67f19a6d845e1613ec0",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 52,
@@ -273,7 +281,8 @@
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - E4.wav",
    "sourceSha256": "c5d755bd77593b58f1b0eb7c4eb6a73ffa3a1015ff6b1a35cd99ae4b99f60c94",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 55,
@@ -288,7 +297,8 @@
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - G4.wav",
    "sourceSha256": "548f5ad1d45cd4243cee1acc511ffe258db990eebe52f2bfc41fa1e8438a18cd",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 58,
@@ -299,11 +309,12 @@
    "frames": 26734,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -29.38,
+   "tuneCents": -24.0,
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - A#4.wav",
    "sourceSha256": "58eb20472e647f731ce77167a1dfb7eb1f2a207fbb7b7e6413f7d06f5f66b641",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 61,
@@ -318,7 +329,8 @@
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - C#5.wav",
    "sourceSha256": "22a2168943ac0224b9a27f2574cb7825c1d2d6795a57e666f3eeaa6bafe8e321",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 63,
@@ -329,11 +341,12 @@
    "frames": 44448,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -16.5,
+   "tuneCents": -14.0,
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - D#5_2.wav",
    "sourceSha256": "c3a5b0dc0d8c373afb5bd4c4c4690da8734cb4a998b71a43f94a1407c98bbdfe",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 67,
@@ -344,11 +357,12 @@
    "frames": 14765,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -7.5,
+   "tuneCents": -2.0,
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - G5.wav",
    "sourceSha256": "0d10f756de3e96f692a485719b434c65626608bdd8de0a2432adec094eb8bbe2",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 70,
@@ -359,11 +373,12 @@
    "frames": 40268,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -46.0,
+   "tuneCents": -51.0,
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - A#5.wav",
    "sourceSha256": "2af149184e943a66b0913950946170db0ce7af0d8f9efafdbbfd820b2bd3ba93",
-   "collection": "ganjo"
+   "collection": "ganjo",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -374,7 +389,7 @@
    "frames": 24595,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -6.9,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Common/Banjo_Common - B5.wav",
    "sourceSha256": "45f1f6755c1d892786bde903c789b0051ffafc167dbf282cf1b87eb2a12e76ae",

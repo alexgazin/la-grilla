@@ -54,7 +54,10 @@
   "root": "Idiophones/Struck Idiophones/Vibraphone/Hard Mallets",
   "include": "\\.wav$",
   "pattern": "_hard_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "Vibes_hard_A2_v2_rr1_Main.wav": 0
+  }
  },
  "core": {
   "step": 3,

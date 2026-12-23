@@ -54,7 +54,25 @@
    "root": "Chordophones/Zithers/Grand Piano, Kawai/Sustains",
    "include": "\\.wav$",
    "pattern": "GPiano_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)_Player",
-   "octaveOffset": 1
+   "octaveOffset": 1,
+   "keycenter": {
+    "_A#-1_": 21
+   },
+   "exclude": "GPiano_sus_(A#4_v2|B4_v3|F#6_v3|G6_v[12])_",
+   "fileTune": {
+    "GPiano_sus_A#-1_v2_rr1_Player.wav": -5,
+    "GPiano_sus_A#-1_v3_rr1_Player.wav": -5,
+    "GPiano_sus_A#-1_v4_rr1_Player.wav": -10,
+    "GPiano_sus_D#0_v1_rr1_Player.wav": 8,
+    "GPiano_sus_D#0_v2_rr1_Player.wav": 8,
+    "GPiano_sus_D#0_v3_rr1_Player.wav": 8,
+    "GPiano_sus_D#0_v4_rr1_Player.wav": 7,
+    "GPiano_sus_D3_v2_rr1_Player.wav": 6,
+    "GPiano_sus_C1_v1_rr1_Player.wav": 6,
+    "GPiano_sus_C1_v2_rr1_Player.wav": 6,
+    "GPiano_sus_C1_v3_rr1_Player.wav": 6,
+    "GPiano_sus_C1_v4_rr1_Player.wav": 6
+   }
   },
   {
    "type": "folder",
@@ -63,8 +81,12 @@
    "include": "\\.wav$",
    "pattern": "GPiano_rel_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)_Player",
    "octaveOffset": 1,
-   "release": "."
+   "release": ".",
+   "keycenter": {
+    "_A#-1_": 21
+   }
   }
  ],
- "packOnly": true
+ "packOnly": true,
+ "notes": "84: the file named A♯-1 holds A0, the lowest string of the piano. Four notes lack some of the four dynamics, so a loud take stood in for a soft one (B4, F♯6 as the files are named) or a soft one for a loud one (A♯4, G6), 20 to 30 dB off their neighbours: those takes are left out and the notes beside them play instead."
 }

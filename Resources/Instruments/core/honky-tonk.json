@@ -380,7 +380,10 @@
   "worstErrorDB": -27.2,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "d54a299b874ffb74a69f3f1cde5e033e6132d470e087a8e15b6ca69dc2fd1976"
+  }
  },
  "zones": [
   {
@@ -407,7 +410,7 @@
    "frames": 82752,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -27.92,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "samples/A#0.flac",
    "sourceSha256": "fe507b0d02304190033484a410352a499b1f4100d9c1c899ab29bafd597c71b5",
@@ -437,7 +440,7 @@
    "frames": 80096,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -15.5,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "samples/E1.flac",
    "sourceSha256": "54b08180d7348810f88f707d821cc0fbc3799ab3969e327a76a7fdcc9f55c005",
@@ -452,7 +455,7 @@
    "frames": 78784,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -16.62,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "samples/G1.flac",
    "sourceSha256": "b0d8fa618cc75b612d881f2b7e146cd307ee9607e06b2d37663b5dc60da321a6",
@@ -482,7 +485,7 @@
    "frames": 76128,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -28.75,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "samples/C#2.flac",
    "sourceSha256": "1044f6109b0e45eefaa1e38233c5e080c0ad3c17ee89b3080d835f337e12229e",
@@ -516,7 +519,8 @@
    "gainDB": 0.0,
    "source": "samples/G#2.flac",
    "sourceSha256": "ae89db94d07a41545bfdd86a94ff3699b9b24b764524ff4a4a9494584ebfe7ee",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 46,
@@ -546,7 +550,8 @@
    "gainDB": 0.0,
    "source": "samples/C#3.flac",
    "sourceSha256": "759de453299dcc4d83f4f2828725244c083f7977d5907cfd48957c12eda402ea",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 52,
@@ -561,7 +566,8 @@
    "gainDB": 0.0,
    "source": "samples/E3.flac",
    "sourceSha256": "bcc17e114107aa26f0f27c402c290748ac678141e4e0bd810a962bea31cb7542",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 55,
@@ -576,7 +582,8 @@
    "gainDB": 0.0,
    "source": "samples/G3.flac",
    "sourceSha256": "213aa7ec49e37d4cd481116dbe2c292f2f05c2e3fd97cfdb65de019a8a4c9111",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 58,
@@ -591,7 +598,8 @@
    "gainDB": 0.0,
    "source": "samples/A#3.flac",
    "sourceSha256": "317a0a135f91f3999cddb028c7002f81b08616f80036bb60cf87f69deaa155cc",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 61,
@@ -606,7 +614,8 @@
    "gainDB": 0.0,
    "source": "samples/C#4.flac",
    "sourceSha256": "13d214635140acde87e4943b86114d8706602db1f6188c7220c8875c019729c9",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 64,
@@ -621,7 +630,8 @@
    "gainDB": 0.0,
    "source": "samples/E4.flac",
    "sourceSha256": "af24c880c11714f47c34d4587cdaf5efd53f7bbb48d685c8f4ddc99efeda763b",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 67,
@@ -636,7 +646,8 @@
    "gainDB": 0.0,
    "source": "samples/G4.flac",
    "sourceSha256": "c96fd7a3dab9bf8cd130f7b626ad16f2787357a3ea5a0a51352dbd7ad2bb6fb8",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 69,
@@ -651,7 +662,8 @@
    "gainDB": 0.0,
    "source": "samples/A4.flac",
    "sourceSha256": "986ec1e0eb495442d1c61cc9ed23f515e9b4e0b3088d755abe70a92fa2eb7e8a",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 73,
@@ -666,7 +678,8 @@
    "gainDB": 0.0,
    "source": "samples/C#5.flac",
    "sourceSha256": "d6bfd0b4815cfa73a044d7983b4c0089940744e5f739b6023578e3501e1392ca",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 76,
@@ -681,7 +694,8 @@
    "gainDB": 0.0,
    "source": "samples/E5.flac",
    "sourceSha256": "210098b0a5215b21e23c5870755504837569b4e3dd64259fb53eac0cc0eb1510",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 79,
@@ -696,7 +710,8 @@
    "gainDB": 0.0,
    "source": "samples/G5.flac",
    "sourceSha256": "467befd264b03fa6f5088c0830215a6db7df866527ab73b1ef9a236dac31c3d1",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 82,
@@ -711,7 +726,8 @@
    "gainDB": 0.0,
    "source": "samples/A#5.flac",
    "sourceSha256": "a5adf25b5ad28a544ee4ed510b39a7163d40f0371289f500e3294e448080f27d",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 85,
@@ -726,7 +742,8 @@
    "gainDB": 0.0,
    "source": "samples/C#6.flac",
    "sourceSha256": "9d276eefdb93851d9f4bcf54b03be8e294f1844f9d03c90d099766ef69617d99",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 88,
@@ -741,7 +758,8 @@
    "gainDB": 0.0,
    "source": "samples/E6.flac",
    "sourceSha256": "7589e7824d12b6609b27ea5204621737b4e046a87bdfb2f95aa4f97d53937224",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 91,
@@ -756,7 +774,8 @@
    "gainDB": 0.0,
    "source": "samples/G6.flac",
    "sourceSha256": "0f9024fcb59b37866488f4cdba65db947374dbec99327105ad0af3105ca7ef98",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 94,
@@ -786,7 +805,8 @@
    "gainDB": 0.0,
    "source": "samples/C#7.flac",
    "sourceSha256": "f5a7094fc7157a28705676ad53b325f5597f4f40f9f70e596470b292562858b1",
-   "collection": "freepats-honky-tonk"
+   "collection": "freepats-honky-tonk",
+   "libraryCents": 0.0
   },
   {
    "pitch": 99,
@@ -812,7 +832,7 @@
    "frames": 32030,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -19.52,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "samples/G7.flac",
    "sourceSha256": "23ad916204c3350fd45ec3919f69fbd0286b43b445cca344069902275c377c20",

@@ -50,7 +50,10 @@
  "parse": {
   "type": "sfz",
   "collection": "karoryfer-weresax",
-  "program": "Programs/Sax.sfz"
+  "program": "Programs/Sax.sfz",
+  "fileTune": {
+   "ab4_p_rr1_dnm.wav": 0
+  }
  },
  "core": {
   "step": 3,

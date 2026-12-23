@@ -160,7 +160,10 @@
   "worstErrorDB": -36.1,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "813048b1c12dab8f8f64aa686c9c57bfa0f711c4ae09da21389814911022a564"
+  }
  },
  "zones": [
   {
@@ -172,11 +175,12 @@
    "frames": 43313,
    "loopStart": 23728,
    "loopEnd": 43313,
-   "tuneCents": -5.0,
+   "tuneCents": -20.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN B3.flac",
    "sourceSha256": "11e244ea131b3080cacb2d88257720ed37e8b3140bf298661f10a7e295d1c48b",
-   "collection": "freepats-accordion"
+   "collection": "freepats-accordion",
+   "libraryCents": -34.0
   },
   {
    "pitch": 50,
@@ -187,11 +191,12 @@
    "frames": 39376,
    "loopStart": 26320,
    "loopEnd": 39376,
-   "tuneCents": -38.0,
+   "tuneCents": -26.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN D4.flac",
    "sourceSha256": "47a5c2e7cc5591980f5a5436a79ea0c6a39c60d6a1deecc7fca29601e07605ba",
-   "collection": "freepats-accordion"
+   "collection": "freepats-accordion",
+   "libraryCents": -38.0
   },
   {
    "pitch": 54,
@@ -202,11 +207,12 @@
    "frames": 40011,
    "loopStart": 26772,
    "loopEnd": 40011,
-   "tuneCents": -23.0,
+   "tuneCents": -10.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN F#4.flac",
    "sourceSha256": "c0579dc3b83a6045a4d7b7c20f5a0800cddcd3b0c8161922f7073379b03c6d0a",
-   "collection": "freepats-accordion"
+   "collection": "freepats-accordion",
+   "libraryCents": -23.0
   },
   {
    "pitch": 57,
@@ -217,11 +223,12 @@
    "frames": 41154,
    "loopStart": 20608,
    "loopEnd": 41154,
-   "tuneCents": -29.0,
+   "tuneCents": -21.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN A4.flac",
    "sourceSha256": "9fa7cee44c82c3f0f8b3a30a950ade0449bf3b28231914b0df785064f200f001",
-   "collection": "freepats-accordion"
+   "collection": "freepats-accordion",
+   "libraryCents": -32.0
   },
   {
    "pitch": 60,
@@ -232,11 +239,12 @@
    "frames": 41281,
    "loopStart": 21636,
    "loopEnd": 41281,
-   "tuneCents": -28.0,
+   "tuneCents": -17.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN C5.flac",
    "sourceSha256": "24f31789d716aac1a77d2e496989497510b0a7be9fcc234a83b1f62740c8e60d",
-   "collection": "freepats-accordion"
+   "collection": "freepats-accordion",
+   "libraryCents": -28.0
   },
   {
    "pitch": 62,
@@ -247,11 +255,12 @@
    "frames": 41535,
    "loopStart": 23856,
    "loopEnd": 41535,
-   "tuneCents": -33.0,
+   "tuneCents": -25.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN D5.flac",
    "sourceSha256": "c3a8c7305e61a8aacb310e99cb37c2cb42c89313e05687a833991a560e61180e",
-   "collection": "freepats-accordion"
+   "collection": "freepats-accordion",
+   "libraryCents": -26.0
   },
   {
    "pitch": 66,
@@ -262,11 +271,12 @@
    "frames": 39503,
    "loopStart": 25612,
    "loopEnd": 39503,
-   "tuneCents": -26.0,
+   "tuneCents": -18.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN F#5.flac",
    "sourceSha256": "0c1acd40d37acaad3e69364173f684e69ac29dfb0d78c2d0cbe16e7303df1919",
-   "collection": "freepats-accordion"
+   "collection": "freepats-accordion",
+   "libraryCents": -26.0
   },
   {
    "pitch": 69,
@@ -277,7 +287,7 @@
    "frames": 41789,
    "loopStart": 30148,
    "loopEnd": 41789,
-   "tuneCents": -27.0,
+   "tuneCents": -20.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN A5.flac",
    "sourceSha256": "62ab39cbfd471b97ad0505231f72d9f2ae164eda75ecdb20b9c69efe3592e1c6",
@@ -292,11 +302,12 @@
    "frames": 41408,
    "loopStart": 26008,
    "loopEnd": 41408,
-   "tuneCents": -10.0,
+   "tuneCents": -20.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN C6.flac",
    "sourceSha256": "5ed816a960b2d9abc9dc6e18ec35105ec725055e882da1b16a1d9dc859a7fbea",
-   "collection": "freepats-accordion"
+   "collection": "freepats-accordion",
+   "libraryCents": -26.0
   },
   {
    "pitch": 74,
@@ -307,7 +318,7 @@
    "frames": 43042,
    "loopStart": 36335,
    "loopEnd": 43042,
-   "tuneCents": -8.0,
+   "tuneCents": -16.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN D6.flac",
    "sourceSha256": "20f3c0f9266f0ee7deb7e77f840557c659b7e764b0ca1523b0f0c4a7ecd6dfa7",
@@ -322,11 +333,12 @@
    "frames": 41281,
    "loopStart": 23052,
    "loopEnd": 41281,
-   "tuneCents": 1.0,
+   "tuneCents": -6.0,
    "gainDB": 0.0,
    "source": "Button Accordion HN G6.flac",
    "sourceSha256": "2e5875bf952fdacea75f6e62401c3968badd67bd3cc72903dfc9a401a32f015a",
-   "collection": "freepats-accordion"
+   "collection": "freepats-accordion",
+   "libraryCents": -10.0
   }
  ]
 }

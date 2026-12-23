@@ -57,7 +57,10 @@
   "type": "folder",
   "collection": "tanpura",
   "include": "\\.flac$",
-  "pattern": "tanpura_(?P<midi>\\d+)"
+  "pattern": "tanpura_(?P<midi>\\d+)",
+  "fileTune": {
+   "tanpura_50.flac": -4
+  }
  },
  "core": {
   "step": 1,
@@ -68,5 +71,6 @@
    7.5
   ]
  },
+ "soundsAt": -12,
  "notes": "80: a tanpura recorded in each of the twelve keys (CC BY 4.0); a key plays the drone of its own tonic. 22 s in the pack, 7.5 s in the app."
 }

@@ -58,7 +58,17 @@
   "type": "folder",
   "collection": "carbonthief-amped",
   "include": "\\.flac$",
-  "pattern": "palm_highgain_(?P<midi>\\d+)"
+  "pattern": "palm_highgain_(?P<midi>\\d+)",
+  "fileTune": {
+   "palm_highgain_23.flac": 13,
+   "palm_highgain_24.flac": 9,
+   "palm_highgain_25.flac": 8,
+   "palm_highgain_26.flac": 8,
+   "palm_highgain_27.flac": 5,
+   "palm_highgain_28.flac": 6,
+   "palm_highgain_30.flac": 8,
+   "palm_highgain_42.flac": -4
+  }
  },
  "notes": "80: Carbonthief's clean seven-string power chords (CC0), one recording per semitone from B0 to G2, through derive.py's high-gain valve amplifier (amp.py, voice highgain) and a Mesa 4x12 / Celestion V30 cabinet measured from EG-IPT (CC BY 4.0). One note plays the whole power chord.",
  "claudeVisible": false,
@@ -68,10 +78,11 @@
   "layers": 1,
   "rr": 1,
   "seconds": [
-   0.9,
-   0.9
+   1.4,
+   1.4
   ]
  },
+ "fadeMs": 250,
  "full": {
   "maxSeconds": 6.0,
   "autoTune": false

@@ -52,6 +52,54 @@ def note_from_name(name: str, octave_offset: int = 0) -> int:
     return pitch
 
 
+NOTE_IN_NAME = re.compile(r"(?:^|[_\-\s])([A-Ga-g](?:#|b|s|♯|♭)?-?\d)(?=v\d|[_\-\s.]|$)")
+
+
+def named_note(path: str) -> int | None:
+    """The note a file's name says ("c4_pp_rr1.wav", "DCClar_susLong_F#5_v1.wav"), with C4 = 60, or None. Collections
+    count octaves their own way: compare it only with other files of the same one."""
+    match = NOTE_IN_NAME.search(Path(path).name)
+    return note_from_name(match.group(1)) if match else None
+
+
+def recorded_note(spec: dict, path: str) -> int | None:
+    """The MIDI note a recipe states for a file (`parse.keycenter`, a pattern on the file's name), or None."""
+    for pattern, note in spec.get("keycenter", {}).items():
+        if re.search(pattern, Path(path).name):
+            return int(note)
+    return None
+
+
+def file_gain(patterns: dict | None, path: str) -> float | None:
+    """The level a recipe gives a file (`fileGain`: a pattern on the file's name → dB; the first that answers), or None."""
+    return next((float(gain) for pattern, gain in (patterns or {}).items() if re.search(pattern, Path(path).name)), None)
+
+
+FOLDER_INCLUDE = r"\.(wav|flac|ogg)$"
+
+
+def accepts(spec: dict, path: str) -> bool:
+    """Whether a parse spec takes this file of its collection, by the filters a recipe writes (root, include, exclude,
+    pattern). An SFZ program names its own files, so for one of those only the filters are judged."""
+    if spec["type"] == "folder":
+        root = spec.get("root", "").strip("/")
+        if root and not path.startswith(root + "/"):
+            return False
+        path = path[len(root) + 1:] if root else path
+        if not re.search(spec.get("include", FOLDER_INCLUDE), path, re.I) or (spec.get("pattern") and not re.search(spec["pattern"], path)):
+            return False
+    elif spec.get("include") and not re.search(spec["include"], path):
+        return False
+    return not (spec.get("exclude") and re.search(spec["exclude"], path))
+
+
+def left_out(layers: dict | None, path: str, top: int) -> bool:
+    """Whether a recipe keeps a file out of the velocity layer that ends at `top` (parse.layerExclude: {velocity top:
+    file pattern}), though another layer may play it."""
+    pattern = (layers or {}).get(str(top))
+    return bool(pattern and re.search(pattern, path))
+
+
 # MARK: SFZ
 
 def _cc_ok(region: dict, defaults: dict[int, int]) -> bool:
@@ -68,6 +116,20 @@ def _cc_ok(region: dict, defaults: dict[int, int]) -> bool:
         if match.group(1) == "hi" and current > limit:
             return False
     return True
+
+
+def _at_rest(region: dict, name: str, defaults: dict[int, int]) -> float:
+    """An opcode with the controllers where the program leaves them (set_cc, else 0): `<name>_onccN` adds its amount times
+    the controller's position, 0…1, or −1…1 on the bipolar curve 1. Read for `pan` (84): the packs of the brush kit and the
+    African drums, built without it, hold their drums in the left channel only. The Karoryfer kits move `tune` the same way;
+    the recipes state that one ("tune": 1200), so it is not read here."""
+    value = float(region.get(name, 0))
+    for key, amount in region.items():
+        match = re.fullmatch(rf"{name}_(?:on)?cc(\d+)", key)
+        if match:
+            position = defaults.get(int(match.group(1)), 0) / 127
+            value += float(amount) * (2 * position - 1 if region.get(f"{name}_curvecc{match.group(1)}") == "1" else position)
+    return value
 
 
 def from_sfz(collection_root: Path, program: str, spec: dict) -> list[Region]:
@@ -109,6 +171,14 @@ def from_sfz(collection_root: Path, program: str, spec: dict) -> list[Region]:
         key = note("key")
         lokey = note("lokey", key)
         hikey = note("hikey", key)
+        pitched = float(region.get("pitch_keytrack", 100)) != 0
+        if key is None and "pitch_keycenter" not in region and lokey != hikey and pitched and "padMap" not in spec \
+                and recorded_note(spec, relative) is None:
+            # 84: the note recorded was guessed here (the lowest key), and six instruments played C4 a semitone sharp:
+            # their programs leave the opcode out for the keys 59…61, because its default is 60.
+            keys = f"{0 if lokey is None else lokey}…{127 if hikey is None else hikey}"
+            raise ValueError(f"{program}: {relative} plays the keys {keys} and the program does not say which note it is "
+                             f"(no key, no pitch_keycenter): state it in the recipe's parse.keycenter")
         centre = note("pitch_keycenter", key if key is not None else lokey)
         if centre is None:
             centre = 60
@@ -129,11 +199,11 @@ def from_sfz(collection_root: Path, program: str, spec: dict) -> list[Region]:
             rr=max(0, seq - 1) if seq else 0, kind=1 if trigger == "release" else 0,
             offset=int(float(region.get("offset", 0))), end=int(float(region.get("end", 0))),
             loop=loop, tune=float(region.get("tune", 0)) + 100 * float(region.get("transpose", 0)),
-            volume=float(region.get("volume", 0)), pitched=float(region.get("pitch_keytrack", 100)) != 0,
+            volume=float(region.get("volume", 0)), pitched=pitched,
             extra={"lorand": float(region.get("lorand", 0)), "hirand": float(region.get("hirand", 1)),
                    "group": region.get("group"), "off_by": region.get("off_by"),
                    "ampeg_release": float(region["ampeg_release"]) if "ampeg_release" in region else None,
-                   "order": region["_order"], "pan": float(region.get("pan", 0)),
+                   "order": region["_order"], "pan": _at_rest(region, "pan", defaults),
                    "seq_length": int(region.get("seq_length", 0) or 0)},
         ))
     if spec.get("stack"):
@@ -161,6 +231,10 @@ def _stack(regions: list[Region], spec: dict) -> list[Region]:
             gain = member.volume + sum(v for pattern, v in gains.items() if pattern.search(member.file))
             stack.append({"file": member.file, "gainDB": gain, "pan": member.extra["pan"], "offset": member.offset,
                           "end": member.end})
+        sides = {-1 if item["pan"] <= -99 else 1 if item["pan"] >= 99 else 0 for item in stack}
+        if len(sides) == 1 and 0 not in sides:   # 84: a drum in one ear; all of the brush kit but the bass drum went out so
+            raise ValueError(f"{first.file}: every microphone of the hit is panned hard to one side ({stack[0]['pan']:+.0f}), it would "
+                             f"play in one ear only; a pan controller moves it back: state its value in the recipe's parse.cc")
         first.extra["stack"] = stack
         first.volume = 0.0
         out.append(first)
@@ -200,7 +274,7 @@ def from_folder(collection_root: Path, spec: dict) -> list[Region]:
     indices (soft → hard); `pads` maps a token to a pad number for kits; `notes` maps a token to a
     MIDI note for files without note names."""
     base = collection_root / spec.get("root", "")
-    include = re.compile(spec.get("include", r"\.(wav|flac|ogg)$"), re.I)
+    include = re.compile(spec.get("include", FOLDER_INCLUDE), re.I)
     exclude = re.compile(spec["exclude"]) if spec.get("exclude") else None
     pattern = re.compile(spec["pattern"]) if spec.get("pattern") else None
     layer_map = {str(k): v for k, v in spec.get("layers", {}).items()}
@@ -307,9 +381,6 @@ def load(collection_root: Path, spec: dict) -> list[Region]:
     if "gainDB" in spec:   # 65: a level the source's own program applies (Accurate-Salamander plays its release samples at −21 dB)
         for region in regions:
             region.volume += float(spec["gainDB"])
-    if spec.get("detectPitch"):
-        for region in regions:
-            region.extra["detectPitch"] = True
     if spec.get("filter"):   # 73: an ffmpeg -af chain applied to this spec's source files when they are decoded
         for region in regions:
             region.extra["filter"] = spec["filter"]

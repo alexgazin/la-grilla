@@ -569,7 +569,10 @@
   "worstErrorDB": -28.2,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "c12cbe68d9eb9fe08096fb08377bc960f0611959da6d60dd85df611a3667bf89"
+  }
  },
  "zones": [
   {
@@ -585,7 +588,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringLowE_Vel01Finger_E2_01.ogg",
    "sourceSha256": "145ce2503392ccf2d042e3f4cdbcebeec8acf45178850eae8ab1988e6fafb623",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -596,11 +600,12 @@
    "frames": 70720,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringLowE_Vel02Pick_E2_01.ogg",
    "sourceSha256": "e09f5cc4f8dd171e467fcfdfab52a5439797f933b3187369657da83825471bc5",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -615,7 +620,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringLowE_Vel03Pick_E2_01.ogg",
    "sourceSha256": "38e9e6d8b1a1700c6aefb11610d83319b009fcb1fb2168cebb5a157de4ab7619",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 41,
@@ -630,7 +636,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringLowE_Vel01Finger_F2_01.ogg",
    "sourceSha256": "f1d8c42a1e2e49aab669082d2282ea7e27f09e99a320141a99e52f22429307f2",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 41,
@@ -641,11 +648,12 @@
    "frames": 70080,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringLowE_Vel02Pick_F2_01.ogg",
    "sourceSha256": "0ff74dacbb302fdb0e7b5efc7818d43b734870c23bf9f11530be7b108446c14e",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 41,
@@ -660,7 +668,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringLowE_Vel03Pick_F2_01.ogg",
    "sourceSha256": "e0785cfabc2721ea3eba14f7fec20a00e25f690650da6133b7895dabaffe1f01",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 44,
@@ -675,7 +684,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringLowE_Vel01Finger_Gs2_01.ogg",
    "sourceSha256": "06737bc5a2613b343b14418d2454a56615b9d5b06e2538fdafa8c858efee29d5",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 44,
@@ -705,7 +715,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringLowE_Vel03Pick_Gs2_01.ogg",
    "sourceSha256": "c0332e28e92ad839aacc4e212227f9ecd6b1cff877b1d92a7dfe7de1abb38d57",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 47,
@@ -750,7 +761,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringA_Vel03Pick_B2_01.ogg",
    "sourceSha256": "1b3ea9d3783ae77be4d6dddf7d9936e6329abe0e329eda963c698434c811c590",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 50,
@@ -795,7 +807,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringD_Vel03Pick_D3_01.ogg",
    "sourceSha256": "eb2633044c0482bcce2a40f2b5f1c2e45eb655c4d38942212e614853d2195ff8",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 53,
@@ -810,7 +823,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringD_Vel01Finger_F3_01.ogg",
    "sourceSha256": "284562ba17dc0737e6b6a461de228bfe74621067dfb6f4133f7092aa9e824c53",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 53,
@@ -825,7 +839,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringD_Vel02Pick_F3_01.ogg",
    "sourceSha256": "891fdb7a05db0892997f0172d3394d07dfef0a983aa285c99b6d7f934e72dcfb",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 53,
@@ -836,11 +851,12 @@
    "frames": 73536,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 7.0,
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringD_Vel03Pick_F3_01.ogg",
    "sourceSha256": "a532471f609c47c090470f341797bda43f6d10ebd00f99dcd72ca86959af2195",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 56,
@@ -870,7 +886,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringG_Vel02Pick_Gs3_01.ogg",
    "sourceSha256": "c09574df87bca835e2b7b4a1f87471307542ccefc4f163b334f57e1784f3a495",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 56,
@@ -900,7 +917,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringG_Vel01Finger_B3_01.ogg",
    "sourceSha256": "0059878659ba5fd0168345d471ea1f811958b863d149f3b0ed9dd28f6fe9d2d2",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -915,7 +933,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringG_Vel02Pick_B3_01.ogg",
    "sourceSha256": "dd7506f8f3fff8fe06e30da3302263309cf3631e8bf7aabdb96bfc21209f0261",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -930,7 +949,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringG_Vel03Pick_B3_01.ogg",
    "sourceSha256": "52edc161188c0d955b23ecd5cadd284d1007259689d4972180a369f9fe0b674e",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -945,7 +965,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringB_Vel01Finger_D4_01.ogg",
    "sourceSha256": "8421ff65db84f4ab166fb95a9b44805245601e49f36f59cd64e99de905c0faee",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -960,7 +981,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringB_Vel02Pick_D4_01.ogg",
    "sourceSha256": "cc49f6c06ce11bdd752cbdfca8614a80edf727e6089b24175f1a9b24a60244b3",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -975,7 +997,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringB_Vel03Pick_D4_01.ogg",
    "sourceSha256": "3eb8c93299a935a9d205d867ee3b7da813274c5104c1ef33bf4f5d8f5de8c954",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 65,
@@ -990,7 +1013,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel01Finger_F4_01.ogg",
    "sourceSha256": "70c3bfc3830a5faff48b4d714d2fa5782c5fc9d2fa3e201c4bf1e912d999b7a0",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 65,
@@ -1005,7 +1029,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel02Pick_F4_01.ogg",
    "sourceSha256": "a59f97da015a54beaf5497e701256e7aad56735a7fe4372e4269611c976c0ddb",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 65,
@@ -1020,7 +1045,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel03Pick_F4_01.ogg",
    "sourceSha256": "39e8273710baac6449617d089bd2511c91567cf81153c5bc04c6a2f5759e1a6a",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 68,
@@ -1035,7 +1061,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel01Finger_Gs4_01.ogg",
    "sourceSha256": "36a2694582dee670e11257f9a924398ecff2e3c08bb850bbd060bea1d1c1a76a",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 68,
@@ -1050,7 +1077,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel02Pick_Gs4_01.ogg",
    "sourceSha256": "96b47b2624f24d030867fec20812eb4ffe85e97a0ebf02313717d219a4472be1",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 68,
@@ -1065,7 +1093,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel03Pick_Gs4_01.ogg",
    "sourceSha256": "3624a87c7887977487ac5e3926474c3fd0c4c34ec147a895972a4b17c0bcd597",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -1076,11 +1105,12 @@
    "frames": 51104,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 14.5,
+   "tuneCents": 16.0,
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel01Finger_B4_01.ogg",
    "sourceSha256": "e432ba2c6f43464c964b254186827a3087c89661513eb306ddc8cbbdfc37f43c",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -1095,7 +1125,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel02Pick_B4_01.ogg",
    "sourceSha256": "696991a367361b169688835484f794a9284e36c8cc51c3d919587becc354a31d",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -1110,7 +1141,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel03Pick_B4_01.ogg",
    "sourceSha256": "246e7874f56370c49d36af5bfb3cfc08419212d49ae29b77f30117eb02db5f19",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 74,
@@ -1121,11 +1153,12 @@
    "frames": 48130,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 28.86,
+   "tuneCents": 29.0,
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel01Finger_D5_01.ogg",
    "sourceSha256": "ff4de1840951cf2e628622581b89d22cd926dbe983a8368abdbce8fdbf325edd",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 74,
@@ -1140,7 +1173,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel02Pick_D5_01.ogg",
    "sourceSha256": "e05a71362854c6f003cdf2334fd9d840304c7779130c2a4039ac60f144dcc0f1",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 74,
@@ -1155,7 +1189,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel03Pick_D5_01.ogg",
    "sourceSha256": "9abc4b8d030a6088eff5b2f37af4e161733c2a4eede8b77a6d8b89483ef473a3",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 77,
@@ -1166,11 +1201,12 @@
    "frames": 47328,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 24.58,
+   "tuneCents": 25.0,
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel01Finger_F5_01.ogg",
    "sourceSha256": "4bca4cfbc5c53b9541d4129c7ff1525c3249a0799eef73bc121fcf93338a8b63",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 77,
@@ -1185,7 +1221,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel02Pick_F5_01.ogg",
    "sourceSha256": "7b59d7cb3cfa83fea3ca7f9448b97e0bb4edaf6c51328dfff3b2d4906bd893f0",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 77,
@@ -1200,7 +1237,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel03Pick_F5_01.ogg",
    "sourceSha256": "02ece80c4ddbe0575a42722002f40c6d66b8db904a89e77a74e1302996c10ec9",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 80,
@@ -1211,11 +1249,12 @@
    "frames": 38691,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 26.0,
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel01Finger_Gs5_01.ogg",
    "sourceSha256": "775cc5a4642c51b8987b78d9fbda884b3e8464fa1d54c578b84d9609c215ff71",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 80,
@@ -1230,7 +1269,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel02Pick_Gs5_01.ogg",
    "sourceSha256": "02331a668dacddb525cd07c0bf6de1159dcbd6ad82d6bbf4b89071067a08e3c0",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 80,
@@ -1245,7 +1285,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel03Pick_Gs5_01.ogg",
    "sourceSha256": "d10372ee0aa203f360081ffe84c3ea689a403f81d106dd8d26ab51cfc7f2d962",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 83,
@@ -1256,11 +1297,12 @@
    "frames": 43520,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 38.0,
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel01Finger_B5_01.ogg",
    "sourceSha256": "3c6a7deb256f9a54fad4e3967ba9d364415ffb6fd02f5717ec713b0ebcb2c558",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 83,
@@ -1275,7 +1317,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel02Pick_B5_01.ogg",
    "sourceSha256": "353a57c288876202c134c297db3760d53be4f47050602086444dfa4d6799d960",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   },
   {
    "pitch": 83,
@@ -1290,7 +1333,8 @@
    "gainDB": 0.0,
    "source": "systems/instruments/meta-nylon-guitar/ogg/INSGuitarNylon_StringHighE_Vel03Pick_B5_01.ogg",
    "sourceSha256": "68b98884e26e99f2bf0cb4e43538b5758a5b786ab5d5e15bca966fbefe05e4ee",
-   "collection": "meta-open-sound"
+   "collection": "meta-open-sound",
+   "libraryCents": 0.0
   }
  ]
 }

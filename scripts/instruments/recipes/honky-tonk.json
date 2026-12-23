@@ -43,6 +43,7 @@
  "bendPolicy": "none",
  "ringsOut": false,
  "loop": false,
+ "autoTune": false,
  "expression": {
   "releaseSeconds": 0.5
  },
@@ -79,5 +80,6 @@
    2.6,
    1.4
   ]
- }
+ },
+ "notes": "84: this piano is out of tune by design and keeps its strings as recorded. fileTune holds the 17 notes that build 74 brought to pitch; autoTune is off, because it had moved five more notes by a wrong reading, up to 29 cents flat of their neighbours."
 }

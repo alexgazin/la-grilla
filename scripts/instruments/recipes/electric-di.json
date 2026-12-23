@@ -46,7 +46,38 @@
  "parse": {
   "type": "sfz",
   "collection": "freepats-guitar-direct",
-  "program": "EGuitarFSBS-direct bridge 20220911.sfz"
+  "program": "EGuitarFSBS-direct bridge 20220911.sfz",
+  "fileTune": {
+   "C2_s1_soft_01.wav": -7,
+   "C2_s1_soft_02.wav": -5,
+   "C2_s1_03.wav": -6,
+   "E2_s1_soft_01.wav": 6,
+   "E2_s1_soft_02.wav": 5,
+   "E2_s1_soft_03.wav": 10,
+   "E2_s1_02.wav": -4,
+   "A2_s2_soft_01.wav": 17,
+   "A2_s2_soft_02.wav": 16,
+   "A2_s2_01.wav": -5,
+   "A2_s2_02.wav": -4,
+   "A2_s2_03.wav": -4,
+   "D3_s3_soft_01.wav": 4,
+   "D3_s3_soft_02.wav": 4,
+   "D3_s3_soft_03.wav": 4,
+   "D3_s3_soft_04.wav": 4,
+   "E3_s3_01.wav": -4,
+   "E3_s3_02.wav": -6,
+   "E3_s3_03.wav": -4,
+   "E3_s3_04.wav": -7,
+   "G3_s4_01.wav": 5,
+   "B3_s5_soft_01.wav": -4,
+   "B3_s5_soft_02.wav": -4,
+   "B3_s5_soft_03.wav": -5,
+   "B3_s5_soft_04.wav": -4,
+   "D5_s6_01.wav": -4,
+   "D5_s6_02.wav": -4,
+   "D5_s6_03.wav": -4,
+   "D5_s6_soft_01.wav": -5
+  }
  },
  "packOnly": true
 }

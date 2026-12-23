@@ -36,17 +36,6 @@
  "digest": {
   "zones": [
    {
-    "peakDB": -42.67,
-    "lufs": -77.16,
-    "f0": 0.0,
-    "measuredCents": null,
-    "seam": -1.0,
-    "errorDB": -88.1,
-    "seamBurstDB": 0.0,
-    "seamJump": 0.0,
-    "seamDipDB": 0.0
-   },
-   {
     "peakDB": -27.71,
     "lufs": -37.43,
     "f0": 329.34,
@@ -105,24 +94,12 @@
   "worstErrorDB": -42.0,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "02a490af32ad77a3c9b4b3cf241614b46916ef1a88c02957a50fc5e42ffe4474"
+  }
  },
  "zones": [
-  {
-   "pitch": 57,
-   "velocityTop": 127,
-   "variant": 0,
-   "kind": 0,
-   "offset": 2048,
-   "frames": 64,
-   "loopStart": 0,
-   "loopEnd": 0,
-   "tuneCents": 0.0,
-   "gainDB": 0.0,
-   "source": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A2_rr1_Main.wav",
-   "sourceSha256": "4c2a8cdbfaa4ee77c9f948cae7b764ce9b316a4eb24ea58f17c45072bf12264f",
-   "collection": "vcsl"
-  },
   {
    "pitch": 64,
    "velocityTop": 127,

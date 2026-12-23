@@ -138,7 +138,10 @@
   "worstErrorDB": -34.0,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "af7997ff7397a3bfb262ee41934b52656e5fba738b0ea1931ea6e12d262bd2c8"
+  }
  },
  "zones": [
   {
@@ -150,11 +153,12 @@
    "frames": 43440,
    "loopStart": 30168,
    "loopEnd": 43440,
-   "tuneCents": 0.0,
+   "tuneCents": -3.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Oboe/Vib/Oboe_Vib_A#2_v3_Main.wav",
    "sourceSha256": "713a7e20c4ae920ec871107e3b5fdabd0f8ed0539e0a1fe25f19bdc4aeb18434",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -184,7 +188,8 @@
    "gainDB": 0.0,
    "source": "Woodwinds/Oboe/Vib/Oboe_Vib_F3_v3_Main.wav",
    "sourceSha256": "72ca108efbe96d7e19cb93c5ad2532e91e3372be02afce92dbae5bccc640745f",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 70,
@@ -195,7 +200,7 @@
    "frames": 40519,
    "loopStart": 28664,
    "loopEnd": 40519,
-   "tuneCents": -5.57,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Oboe/Vib/Oboe_Vib_A#3_v3_Main.wav",
    "sourceSha256": "2cd7ec2634bd595fc5398a3f2d3c3f4035f685972a680632a829f6665a2d09ce",
@@ -210,11 +215,12 @@
    "frames": 41281,
    "loopStart": 27728,
    "loopEnd": 41281,
-   "tuneCents": 3.27,
+   "tuneCents": -2.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Oboe/Vib/Oboe_Vib_D4_v3_Main.wav",
    "sourceSha256": "3d45ff8573ad67eb27406c44d5b2056f7892ecdf35f0aac791a988daf5b70e0f",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 77,
@@ -255,11 +261,12 @@
    "frames": 42297,
    "loopStart": 19896,
    "loopEnd": 42297,
-   "tuneCents": 7.99,
+   "tuneCents": 5.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Oboe/Vib/Oboe_Vib_D5_v3_Main.wav",
    "sourceSha256": "1edd84fb5a1827d786d172e5fc76ea2ebff88cfc1ee2acc43ab8fd75a4b9151b",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 89,

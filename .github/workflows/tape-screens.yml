@@ -14,6 +14,7 @@ on:
       - '.github/workflows/tape-screens.yml'
 permissions:
   contents: read
+# 84: on an Intel machine. An ARM one was often not to be had, and the job then ended without having started.
 concurrency:
   group: tape-screens-${{ github.ref }}
   cancel-in-progress: true
@@ -21,31 +22,36 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 jobs:
   tape-screens:
-    runs-on: macos-26
-    timeout-minutes: 75
+    runs-on: macos-26-intel
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v4
       - name: Build for testing
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: |
           set -o pipefail
           python3 scripts/generate_project.py
           git diff --exit-code -- LaGrilla.xcodeproj
-          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=arm64 ONLY_ACTIVE_ARCH=YES -configuration Debug -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build-for-testing 2>&1 | tee tape-build.log | grep -E "error:|BUILD" || true
+          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES -configuration Debug -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build-for-testing 2>&1 | tee tape-build.log | grep -E "error:|BUILD" || true
           test "${PIPESTATUS[0]}" = 0
       - name: Host audio for the simulator
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: bash scripts/setup_ci_audio.sh
       - name: Boot the simulator
-        timeout-minutes: 7
+        timeout-minutes: 20
         env:
           GRILLA_CAPTURE_SCREENS: '0'
+          GRILLA_BOOT_SECONDS: '780'
         run: bash scripts/screenshots.sh
       - name: Open the tape and capture it
-        timeout-minutes: 35
+        timeout-minutes: 60
+        env:
+          TEST_RUNNER_GRILLA_INTEL_HOST: '1'
         run: |
+          # Without this the step was green on 23 December (51389553042) although a test had failed: the pipe reported the end of `tail`.
+          set -o pipefail
           DEVICE=$(cat /tmp/grilla-simulator-id)
-          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TapeResults.xcresult -parallel-testing-enabled NO -only-testing:LaGrillaUITests/Build71TapeUITests -only-testing:LaGrillaUITests/Build72TapeUITests ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building 2>&1 | tee tape-test.log | tail -40
+          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TapeResults.xcresult -parallel-testing-enabled NO -only-testing:LaGrillaUITests/Build71TapeUITests -only-testing:LaGrillaUITests/Build72TapeUITests ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building 2>&1 | tee tape-test.log | tail -40
       - name: Export the screenshots
         if: always()
         timeout-minutes: 3

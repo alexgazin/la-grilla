@@ -304,7 +304,10 @@
   "worstErrorDB": -28.9,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "54d1fc23b142d3b08a20bef0a35dac987c008bf3fec8794a2bd21147f334f44a"
+  }
  },
  "zones": [
   {
@@ -646,7 +649,7 @@
    "frames": 34158,
    "loopStart": 15140,
    "loopEnd": 34158,
-   "tuneCents": -4.48,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Samples/alto/ab4_p_rr1_dnm.wav",
    "sourceSha256": "141a56795774e9bf9965f35a4a6136f93e92aa77c0c1c64d3b1d0b9923e22ea1",

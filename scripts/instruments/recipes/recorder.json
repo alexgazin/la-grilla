@@ -52,7 +52,15 @@
   "root": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain",
   "include": "\\.wav$",
   "pattern": "_Sus_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "AltRecorder_Sus_C4_rr1_Main.wav": -3,
+   "AltRecorder_Sus_D4_rr1_Main.wav": -1,
+   "AltRecorder_Sus_F#4_rr1_Main.wav": -5,
+   "AltRecorder_Sus_G#4_rr1_Main.wav": -4,
+   "AltRecorder_Sus_D5_rr1_Main.wav": -2,
+   "AltRecorder_Sus_C5_rr1_Main.wav": -3
+  }
  },
  "core": {
   "step": 3,

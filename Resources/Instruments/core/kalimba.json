@@ -138,7 +138,10 @@
   "worstErrorDB": -31.0,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "11557773991f20251c2f14344c3a5fae376046e6e324f99a25f63a6c456fe483"
+  }
  },
  "zones": [
   {
@@ -150,11 +153,12 @@
    "frames": 48000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 9.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_B2_k8_vl3_rr2.wav",
    "sourceSha256": "b4bd2db5c868be7398e2028ec818a3edc3979e49df620f2250b786f2e45b3905",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 61,
@@ -165,11 +169,12 @@
    "frames": 48000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -20.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_C#3_k7_vl3_rr2.wav",
    "sourceSha256": "3ba8ac79db31fbdb68f907de7c59da0c64ae48bc75350a4f7f0c957f72c420cc",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 63,
@@ -180,11 +185,12 @@
    "frames": 48000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 3.32,
+   "tuneCents": -2.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_D#3_k6_vl3_rr2.wav",
    "sourceSha256": "429e2a4797dcd79905cbd9cd13a8a221bf0f4dace5c8ff4290aa70087f08a7ce",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -210,11 +216,12 @@
    "frames": 48000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -4.82,
+   "tuneCents": -10.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_B3_k12_vl3_rr2.wav",
    "sourceSha256": "42a57057cfd5516545cb82c74b8512cc5d83fb2302c3c765eeae03031793e1eb",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 73,
@@ -225,11 +232,12 @@
    "frames": 48000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -3.44,
+   "tuneCents": -20.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_C#4_k2_vl3_rr2.wav",
    "sourceSha256": "79643a37ffc158acb9995390c3c20aa8d0246375e074e2ea38661313e58b6a5f",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 75,
@@ -240,11 +248,12 @@
    "frames": 48000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -28.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_D#4_k13_vl3_rr2.wav",
    "sourceSha256": "25cee2aabafa43a0acac052a93f95e43b61f12686c0b0f47176f80a06e10deee",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 78,
@@ -255,11 +264,12 @@
    "frames": 48000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -43.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_F#4_k14_vl3_rr2.wav",
    "sourceSha256": "534754f601c2a16577bd26e87b8c8241b5d76c53a01ed196e54bf53f22cea7bc",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 81,
@@ -270,11 +280,12 @@
    "frames": 48000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 38.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Kalimba, Kenya/Mbira6_Normal_MainSpirit_A4_k1_vl3_rr2.wav",
    "sourceSha256": "153c55100dc25cdbec013b1153018e78fa094e5c0ee0b9f050ee57c2b198a500",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   }
  ]
 }

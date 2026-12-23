@@ -149,7 +149,10 @@
   "worstErrorDB": -33.8,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "1e52dd8363f5c29aff57804eadf5952d24cbc0a08bf9ca367ace80b3b94d5e1c"
+  }
  },
  "zones": [
   {
@@ -161,11 +164,12 @@
    "frames": 57524,
    "loopStart": 45536,
    "loopEnd": 57524,
-   "tuneCents": 12.08,
+   "tuneCents": 1.0,
    "gainDB": 0.0,
    "source": "Samples/f0_sus_cnd.wav",
    "sourceSha256": "94e998475076ce23d7741267191d19b0f7cb75c3ac0013d2404c3d113a48d848",
-   "collection": "karoryfer-war-tuba"
+   "collection": "karoryfer-war-tuba",
+   "libraryCents": 0.0
   },
   {
    "pitch": 32,
@@ -221,7 +225,7 @@
    "frames": 61404,
    "loopStart": 49788,
    "loopEnd": 61404,
-   "tuneCents": -9.63,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Samples/f1_sus_cnd.wav",
    "sourceSha256": "e582d542e805d15dbbc779747a0139d6c00ae8f7233ede32599c403955f4f835",

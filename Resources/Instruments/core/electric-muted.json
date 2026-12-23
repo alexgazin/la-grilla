@@ -226,7 +226,10 @@
   "worstErrorDB": -30.0,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "dd93395ed3b904509d49da1bd96306f517976ce92e4d9d1549d48d7a5c348b0f"
+  }
  },
  "zones": [
   {
@@ -238,11 +241,12 @@
    "frames": 22400,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -21.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_e3_rr1.wav",
    "sourceSha256": "41fc0bb4e913021b8c418dfde0a76bdf2fab81e936b957cc90d3826219eaf2b7",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 41,
@@ -253,11 +257,12 @@
    "frames": 22272,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 43.0,
+   "tuneCents": -2.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_f3_rr1.wav",
    "sourceSha256": "95a6cfc5b60ea514673937bd5e11a4d2e3abc2210a0866672e84b86301a3397e",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 44,
@@ -268,11 +273,12 @@
    "frames": 21067,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -18.62,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_ab3_rr1.wav",
    "sourceSha256": "2d7b02edeb5ec303f9d9222d4778361e6394573e231a3596e1a0222c246c7ca3",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 47,
@@ -283,11 +289,12 @@
    "frames": 20692,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -9.66,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_b3_rr1.wav",
    "sourceSha256": "684ad27b649a7a1c5076237cac6c45ba883f089213eaeacfe5bb1c6e0ef276a3",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 50,
@@ -298,11 +305,12 @@
    "frames": 20049,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -9.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_d4_rr1.wav",
    "sourceSha256": "1d9680a0b3e9e60652ec45799505d4d3811b7da52b39dd77998a71f7b2b38884",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 53,
@@ -313,11 +321,12 @@
    "frames": 20576,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 28.25,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_f4_rr1.wav",
    "sourceSha256": "8d5f7859f109cb9e0aa8d52959ba1b25172ed8fcb98e58c340df4a1c8ff790b5",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 56,
@@ -328,11 +337,12 @@
    "frames": 17075,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -21.76,
+   "tuneCents": -9.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_ab4_rr1.wav",
    "sourceSha256": "3300aba40ef8d00ac9d9482de0f75d7ae442e00bab23ce8f652d3d413bde33b9",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -343,11 +353,12 @@
    "frames": 19381,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -6.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_b4_rr1.wav",
    "sourceSha256": "dd57ab3865544df5470341440061ae997a90a5776afad2ce4e0db99f3098e4bc",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -358,11 +369,12 @@
    "frames": 16926,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -7.87,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_d5_rr1.wav",
    "sourceSha256": "a2c1937f6c4b00fe5b2dad942ba362e4a1f2c2ec043e487d12a9fb8fa1fde788",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 65,
@@ -377,7 +389,8 @@
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_f5_rr1.wav",
    "sourceSha256": "233a6542e4b4465f82312d7aa4cd891ac5d7db230b64ed4b0a80d1ec3f4f32e8",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 68,
@@ -388,11 +401,12 @@
    "frames": 16910,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_ab5_rr1.wav",
    "sourceSha256": "23a3dce2c3ad6b42115ede7f3f8254815324c1787d5a25f606b35f81d0a15714",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -403,11 +417,12 @@
    "frames": 18080,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_b5_rr1.wav",
    "sourceSha256": "9a41715cb17a3179dbcea18f4735b21536e930babe0200c179ce531730c3d1a6",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 74,
@@ -418,11 +433,12 @@
    "frames": 17664,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_d6_rr1.wav",
    "sourceSha256": "f38859e94eeb6a6861bb288ebb6caa77db250a5b0c2d3f5e0b3de5b38bb9d432",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 77,
@@ -437,7 +453,8 @@
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_f6_rr1.wav",
    "sourceSha256": "2c1541343f199af0c4d4f6b3d3e41565a10fc3928ba71a32287bf39dd74a347d",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 80,
@@ -448,11 +465,12 @@
    "frames": 16832,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 7.67,
+   "tuneCents": 12.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_ab6_rr1.wav",
    "sourceSha256": "19e10b4b0cdbaf7ea2ab0a18ab84a76063887e0eba50e0b38f22010f25e0de8e",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 83,
@@ -467,7 +485,8 @@
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_b6_rr1.wav",
    "sourceSha256": "9a580bceb1095ffbd9ccb5c12ff62e6f71c025c045df7d819debe0b616944944",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   },
   {
    "pitch": 86,
@@ -478,11 +497,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -11.16,
+   "tuneCents": 5.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_d7_rr1.wav",
    "sourceSha256": "245826c66e3fdfa2b3c8266ed434702662769aa0a94adfb38566dc95b92dbbd5",
-   "collection": "karoryfer-black-and-green"
+   "collection": "karoryfer-black-and-green",
+   "libraryCents": 0.0
   }
  ]
 }

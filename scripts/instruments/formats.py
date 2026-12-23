@@ -9,6 +9,9 @@
   (GrillaKernel.cpp sampleFrame): the last 256 frames before loopEnd crossfade into
   [loopStart, loopStart + 256) and playback continues at loopStart + 256; the loop material was
   found and crossfaded for exactly that, so a v3 kernel must keep the 256-frame convention.
+  Rows also carry their provenance (source, sourceSha256, collection) and, where the recipe or a
+  measurement changed the library's own tuning, that tuning as `libraryCents` (84); the app reads
+  none of these. Two layers may share one take (the same offset and frames, their own gainDB).
 - `Resources/Instruments/manifest.json`: one entry per core bank with provenance and level.
 - Pack container `<packID>-v<version>.tar`: an uncompressed POSIX ustar archive, flat names,
   `pack.json` first, then per instrument `<id>.m4a` + `<id>.json`, then `LICENSES/<collection>.txt`.
@@ -30,10 +33,13 @@ KIND_NOTE, KIND_RELEASE = 0, 1
 PACK_CONTAINER = "tar"
 PACKS_BASE_URL = "https://packs-production-6306167c.up.railway.app/v1/"
 GAP_FRAMES = 2048
+# The shortest zone that is a recording (84). lgs_lab prep leaves 2 ms of a file with nothing but noise in it, and
+# until 84 those passed as takes and played as silent notes.
+MIN_ZONE_SECONDS = 0.05
 
 
 def zone(pitch, velocity_top, variant, kind, offset, frames, loop_start=0, loop_end=0, tune_cents=0.0, gain_db=0.0,
-         source=None, source_sha256=None, collection=None) -> dict:
+         source=None, source_sha256=None, collection=None, library_cents=None) -> dict:
     record = {
         "pitch": int(pitch), "velocityTop": int(velocity_top), "variant": int(variant), "kind": int(kind),
         "offset": int(offset), "frames": int(frames), "loopStart": int(loop_start), "loopEnd": int(loop_end),
@@ -44,6 +50,9 @@ def zone(pitch, velocity_top, variant, kind, offset, frames, loop_start=0, loop_
         record["sourceSha256"] = source_sha256
         if collection:
             record["collection"] = collection
+    # 84: the library's own tuning, kept where the row plays another one: `retune` adds a new correction to this.
+    if library_cents is not None and round(float(library_cents), 2) != record["tuneCents"]:
+        record["libraryCents"] = round(float(library_cents), 2)
     return record
 
 

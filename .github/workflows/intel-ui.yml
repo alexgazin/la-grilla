@@ -57,6 +57,13 @@ jobs:
           GRILLA_BOOT_SECONDS: '780'
           GRILLA_SIMULATOR_SELECTION_INVENTORY: simulator-inventory-at-selection.json
         run: bash scripts/screenshots.sh
+      # As in ios.yml. Without it the first drag of a clip waits for the service to start, and on this slower machine it answered after the
+      # finger was up (ArrangementUITests, 23 December). Diagnostic only: the cases below decide.
+      - name: Start the simulator's drag service
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          python3 scripts/ci/prepare_simulator_drag_service.py --device "$(cat /tmp/grilla-simulator-id)" --output-dir SimulatorDragReadiness --start-confirmed-system-app --start-confirmed-daemon
       # The time allowances written in the tests are for the ARM machines and do not apply here (UITests/Host.swift).
       - name: Selected user flows
         timeout-minutes: 125
@@ -66,6 +73,7 @@ jobs:
         run: |
           set -o pipefail
           DEVICE=$(cat /tmp/grilla-simulator-id)
+          # run_ui_cases.py: when the simulator's system shell crashes, the simulator starts anew and the undecided cases go on.
           # Every fourth case. xcodebuild runs them by class and name, whatever their order here; when a machine runs out of time, the
           # classes late in the alphabet are the ones reported as not observed.
           FILTER=(); REQUIRED=(); INDEX=0
@@ -78,12 +86,14 @@ jobs:
           if [ "${#FILTER[@]}" -eq 0 ]; then echo "No case for this machine."; exit 0; fi
           bash scripts/ci/watch_busy_app.sh BusySamples & WATCH=$!
           trap 'kill $WATCH 2>/dev/null || true' EXIT
-          python3 scripts/ci/run_native.py --timeout-seconds 7200 --deadline-env GRILLA_NATIVE_DEADLINE_EPOCH --label intel-selected --scope focused "${REQUIRED[@]}" --log uitests.log --status native-process-status.json -- xcodebuild "${FILTER[@]}" -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled NO -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
+          python3 scripts/ci/run_native.py --timeout-seconds 7200 --deadline-env GRILLA_NATIVE_DEADLINE_EPOCH --label intel-selected --scope focused "${REQUIRED[@]}" --log uitests.log --status native-process-status.json -- python3 scripts/ci/run_ui_cases.py "$DEVICE" -- xcodebuild "${FILTER[@]}" -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled NO -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
       - name: Export the attachments
         if: always() && !cancelled()
         timeout-minutes: 5
         run: |
-          if test -d TestResults.xcresult; then xcrun xcresulttool export attachments --path TestResults.xcresult --output-path NativeAttachments || true; fi
+          for BUNDLE in TestResults*.xcresult; do
+            if test -d "$BUNDLE"; then xcrun xcresulttool export attachments --path "$BUNDLE" --output-path "NativeAttachments${BUNDLE//[!0-9]/}" || true; fi
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         timeout-minutes: 10
@@ -96,6 +106,7 @@ jobs:
             simulator-runtimes.json
             simulator-inventory-at-selection.json
             ci-audio.log
-            NativeAttachments
+            SimulatorDragReadiness
+            NativeAttachments*
             BusySamples
-            TestResults.xcresult
+            TestResults*.xcresult

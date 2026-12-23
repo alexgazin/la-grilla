@@ -53,7 +53,23 @@
   "root": "Brass/F Horn/sus",
   "include": "\\.wav$",
   "pattern": "_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "MOHorn_sus_A0_v1_1.wav": 5,
+   "MOHorn_sus_C1_v1_1.wav": 1,
+   "MOHorn_sus_D#1_v1_1.wav": 1,
+   "MOHorn_sus_D#1_v3_1.wav": 0,
+   "MOHorn_sus_G1_v1_1.wav": 0,
+   "MOHorn_sus_A#1_v2_1.wav": 4,
+   "MOHorn_sus_A#1_v3_1.wav": 0,
+   "MOHorn_sus_D2_v1_1.wav": 0,
+   "MOHorn_sus_F2_v1_1.wav": 2,
+   "MOHorn_sus_F2_v3_1.wav": 1,
+   "MOHorn_sus_A2_v1_1.wav": 4,
+   "MOHorn_sus_A2_v3_1.wav": 1,
+   "MOHorn_sus_C3_v4_1.wav": 3,
+   "MOHorn_sus_A#1_v1_1.wav": -3
+  }
  },
  "core": {
   "step": 3,

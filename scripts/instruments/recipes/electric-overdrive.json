@@ -55,7 +55,17 @@
   "type": "folder",
   "collection": "eg-ipt-lead",
   "include": "\\.flac$",
-  "pattern": "lead_(?P<midi>\\d+)_rr(?P<rr>\\d)"
+  "pattern": "lead_(?P<midi>\\d+)_rr(?P<rr>\\d)",
+  "fileTune": {
+   "lead_40_rr1.flac": -5,
+   "lead_41_rr1.flac": -6,
+   "lead_42_rr1.flac": -4,
+   "lead_44_rr1.flac": -4,
+   "lead_46_rr1.flac": -4,
+   "lead_47_rr1.flac": -5,
+   "lead_53_rr1.flac": -4,
+   "lead_63_rr2.flac": -4
+  }
  },
  "core": {
   "step": 2,

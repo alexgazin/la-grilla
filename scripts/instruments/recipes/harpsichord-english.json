@@ -47,7 +47,19 @@
    "root": "Chordophones/Zithers/Harpsichord, English/Sustains",
    "include": "\\.wav$",
    "pattern": "ZuckermannKitHarpsi_Normal_Sus_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
-   "octaveOffset": 1
+   "octaveOffset": 1,
+   "fileTune": {
+    "ZuckermannKitHarpsi_Normal_Sus_A#0_rr1.wav": 4,
+    "ZuckermannKitHarpsi_Normal_Sus_G#1_rr1.wav": 6,
+    "ZuckermannKitHarpsi_Normal_Sus_A#1_rr1.wav": 5,
+    "ZuckermannKitHarpsi_Normal_Sus_C2_rr1.wav": -7,
+    "ZuckermannKitHarpsi_Normal_Sus_F#4_rr1.wav": 4,
+    "ZuckermannKitHarpsi_Normal_Sus_G#4_rr1.wav": 4,
+    "ZuckermannKitHarpsi_Normal_Sus_A#4_rr1.wav": 8,
+    "ZuckermannKitHarpsi_Normal_Sus_C5_rr1.wav": 5,
+    "ZuckermannKitHarpsi_Normal_Sus_D5_rr1.wav": -11,
+    "ZuckermannKitHarpsi_Normal_Sus_E5_rr1.wav": 6
+   }
   },
   {
    "type": "folder",

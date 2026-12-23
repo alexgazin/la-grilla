@@ -326,7 +326,10 @@
   "worstErrorDB": -23.0,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "334c88374b097ebaa6b532cdcf12aafd1861cb9049cd4310e716777e5d5b556f"
+  }
  },
  "zones": [
   {
@@ -342,7 +345,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/B1_mf_1.wav",
    "sourceSha256": "2a3398f54916fbc6a618cc90ad6cbe86abb4578ad52cd524d700ed39c2aaabe5",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 47,
@@ -368,11 +372,12 @@
    "frames": 47264,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -15.0,
+   "tuneCents": -6.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/D#2_mf_1.wav",
    "sourceSha256": "982bdfa49a1cedbfb1c9e142f597b580b7024905fd6d405b9f5211c7101cae38",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 51,
@@ -383,11 +388,12 @@
    "frames": 55616,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -33.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/D#2_f_1.wav",
    "sourceSha256": "439cce06c37f949486d488087b861d21a2c3e9831d10a8d6634300cc37cafcf4",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 54,
@@ -398,11 +404,12 @@
    "frames": 46016,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -3.25,
+   "tuneCents": 1.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/F#2_mf_1.wav",
    "sourceSha256": "94cd0320b44d8c2de26f97254029a714559e9c86912a1e8037d6cc2fcc2ad1a2",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 54,
@@ -413,11 +420,12 @@
    "frames": 54144,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -22.55,
+   "tuneCents": -22.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/F#2_f_1.wav",
    "sourceSha256": "45685d2f39a01531bdc16182fe7658ff8737a602ed3f1f8b53f7ff02dc00800a",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 56,
@@ -428,11 +436,12 @@
    "frames": 45216,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -13.71,
+   "tuneCents": -8.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/G#2_mf_1.wav",
    "sourceSha256": "201f24411976a2ed6b6954d8e56aea4e28187cfc50cc4731a8c868a657328221",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 56,
@@ -443,11 +452,12 @@
    "frames": 53184,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -25.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/G#2_f_1.wav",
    "sourceSha256": "a280d0766287b3cbe6fe700b60d9a629c3d864959d870504f819ffff8b69b0d4",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -458,11 +468,12 @@
    "frames": 51680,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "tuneCents": -25.0,
+   "gainDB": -10.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/B2_f_1.wav",
    "sourceSha256": "ca40d095c4410f98a4e26e9dc90c678ea975cebc3acbd61094dfbfdfb75f9925",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -473,11 +484,12 @@
    "frames": 51680,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -25.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/B2_f_1.wav",
    "sourceSha256": "ca40d095c4410f98a4e26e9dc90c678ea975cebc3acbd61094dfbfdfb75f9925",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 63,
@@ -488,11 +500,12 @@
    "frames": 42272,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -9.79,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/D#3_mf_1.wav",
    "sourceSha256": "9995e1e0c4279780ad4ec1cdc0b9ffede9cfd9239639f60de5906e002830c100",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 63,
@@ -503,11 +516,12 @@
    "frames": 49728,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -19.87,
+   "tuneCents": -18.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/D#3_f_1.wav",
    "sourceSha256": "2432788259f73fbfc5b1cb2d91938b6e52d88585fc29a1d9200ee65157c70a91",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -518,11 +532,12 @@
    "frames": 41024,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 9.88,
+   "tuneCents": 11.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/F#3_mf_1.wav",
    "sourceSha256": "bf57662192fdf0cdaccffdaf40dc0c0b1008e7d02ee5452a2584fcc91248bfa5",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -533,11 +548,12 @@
    "frames": 48256,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 3.32,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/F#3_f_1.wav",
    "sourceSha256": "c7007738a2202fce50d71b000ab56863ec7edc510429037d98c89772a694bf71",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 68,
@@ -578,11 +594,12 @@
    "frames": 38912,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -9.47,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/B3_mf_1.wav",
    "sourceSha256": "df91841b4552f2367334ceafaf5a4d839bd5aa57721f0e360ccebd94d7b70c53",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -593,11 +610,12 @@
    "frames": 45792,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -11.27,
+   "tuneCents": 2.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/B3_f_1.wav",
    "sourceSha256": "8c16a56d6203ea19d3293ca92fd3f06f87cbf79d43ceca7c9b428801cdc0851d",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 75,
@@ -608,11 +626,12 @@
    "frames": 37248,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -6.65,
+   "tuneCents": -6.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/D#4_mf_1.wav",
    "sourceSha256": "aa65c890fc7ecbaba2a02cdd51a5a32ce695eff901280fdabbd9e6829996c68a",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 75,
@@ -623,11 +642,12 @@
    "frames": 43808,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -7.15,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/D#4_f_1.wav",
    "sourceSha256": "f851b91afc5b20e85ee22d6a645a6716bd319b3aaf071d3f4d096a13465886c0",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 78,
@@ -642,7 +662,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/F#4_mf_1.wav",
    "sourceSha256": "16fa2a1e4702c7045efa3db2db1cf3fe8cf0dbf76608befbbec12a7496949646",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 78,
@@ -653,11 +674,12 @@
    "frames": 42336,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 5.36,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/F#4_f_1.wav",
    "sourceSha256": "1ab085779be1d32283a9bb15802011a7f629e91780e98538fa47cb94359908ae",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 80,
@@ -668,11 +690,12 @@
    "frames": 35136,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -6.08,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/G#4_mf_1.wav",
    "sourceSha256": "e45ed24defd9851a56f4752c684cb13812a77686f7b9baf5bf20f51fe106f243",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 80,
@@ -713,11 +736,12 @@
    "frames": 39872,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 8.78,
+   "tuneCents": 10.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Dan Tranh/Normal/B4_f_1.wav",
    "sourceSha256": "c9cc1e39ef54bd25d428f7eee720126675f3c713ab61ea650cd2a20bf1e8e64a",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   }
  ]
 }

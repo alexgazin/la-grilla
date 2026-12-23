@@ -32,7 +32,11 @@ import Testing
             #expect(Set(notes.map(\.velocityTop)).count == core.layers, "\(entry.id)")
             // What the table is for: the recorded pitch, level and place reach the kernel.
             #expect(notes.contains { $0.velocityTop == 127 }, "\(entry.id)")
-            #expect(zip(table.zones, table.zones.dropFirst()).allSatisfy { $0.start < $1.start }, "\(entry.id)")
+            // The places in the stream never overlap; two rows may share one take (the concert marimba's soft layer borrows
+            // two medium takes, quieter), and no row is a take of a few milliseconds, which plays as a silent note.
+            let places = Set(table.zones.map { [$0.start, Int64($0.frames)] }).sorted { $0[0] < $1[0] }
+            #expect(zip(places, places.dropFirst()).allSatisfy { $0[0] + $0[1] <= $1[0] }, "\(entry.id)")
+            #expect(notes.allSatisfy { Int($0.frames) * 20 >= table.rate }, "\(entry.id)")
         }
     }
 

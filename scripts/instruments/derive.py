@@ -273,9 +273,10 @@ TABLA = {   # stroke in the file name → sample name, level of its loudest 30 m
 
 
 def tabla(parents: dict[str, Path], out: Path) -> None:
-    """Single strokes of a tabla pair tuned to C♯: of the fifty takes of each stroke, the six whose spectrum is closest to the
-    stroke's typical one and that are not clipped. The bayan's glide (`geglide`) is a real open stroke whose speed rises as the
-    heel of the hand presses the skin: the data set has no recorded glides."""
+    """Single strokes of a tabla pair whose right-hand drum sounds near C (kit-tabla's fileTune brings its strokes to one C):
+    of the fifty takes of each stroke, the six whose spectrum is closest to the stroke's typical one and that are not clipped.
+    The bayan's glide (`geglide`) is a real open stroke whose speed rises as the heel of the hand presses the skin: the data
+    set has no recorded glides."""
     np = _numpy()
     for stroke, (name, loud) in TABLA.items():
         takes = []

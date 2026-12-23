@@ -30,7 +30,7 @@
   "offsetDB": 0.0,
   "levelTop": 127,
   "levelZones": [
-   57
+   69
   ],
   "window": 1.0
  },
@@ -40,7 +40,7 @@
     "peakDB": -28.36,
     "lufs": -38.68,
     "f0": 130.92,
-    "measuredCents": 1201.4,
+    "measuredCents": 1.4,
     "seam": 0.9899,
     "errorDB": -39.7,
     "seamBurstDB": -1.48,
@@ -51,7 +51,7 @@
     "peakDB": -14.19,
     "lufs": -26.93,
     "f0": 130.72,
-    "measuredCents": 1198.8,
+    "measuredCents": -1.2,
     "seam": 0.9866,
     "errorDB": -43.0,
     "seamBurstDB": 0.48,
@@ -62,7 +62,7 @@
     "peakDB": -27.11,
     "lufs": -41.39,
     "f0": 155.65,
-    "measuredCents": 1200.9,
+    "measuredCents": 0.9,
     "seam": 0.9965,
     "errorDB": -36.4,
     "seamBurstDB": -2.12,
@@ -73,7 +73,7 @@
     "peakDB": -18.13,
     "lufs": -28.49,
     "f0": 155.84,
-    "measuredCents": 1203.1,
+    "measuredCents": 3.1,
     "seam": 0.9935,
     "errorDB": -41.7,
     "seamBurstDB": -0.28,
@@ -84,7 +84,7 @@
     "peakDB": -34.13,
     "lufs": -49.28,
     "f0": 185.12,
-    "measuredCents": 1201.1,
+    "measuredCents": 1.1,
     "seam": 0.9863,
     "errorDB": -33.0,
     "seamBurstDB": -0.13,
@@ -95,7 +95,7 @@
     "peakDB": -18.88,
     "lufs": -31.75,
     "f0": 185.26,
-    "measuredCents": 1202.4,
+    "measuredCents": 2.4,
     "seam": 0.9787,
     "errorDB": -37.8,
     "seamBurstDB": -2.05,
@@ -106,7 +106,7 @@
     "peakDB": -26.42,
     "lufs": -36.54,
     "f0": 220.03,
-    "measuredCents": 1200.2,
+    "measuredCents": 0.2,
     "seam": 0.9947,
     "errorDB": -42.3,
     "seamBurstDB": -3.19,
@@ -117,7 +117,7 @@
     "peakDB": -18.24,
     "lufs": -26.34,
     "f0": 220.09,
-    "measuredCents": 1200.7,
+    "measuredCents": 0.7,
     "seam": 0.9931,
     "errorDB": -44.1,
     "seamBurstDB": -1.87,
@@ -128,7 +128,7 @@
     "peakDB": -28.09,
     "lufs": -41.47,
     "f0": 261.93,
-    "measuredCents": 1202.0,
+    "measuredCents": 2.0,
     "seam": 0.9798,
     "errorDB": -35.2,
     "seamBurstDB": -3.12,
@@ -139,7 +139,7 @@
     "peakDB": -19.88,
     "lufs": -29.8,
     "f0": 261.56,
-    "measuredCents": 1199.5,
+    "measuredCents": -0.5,
     "seam": 0.9754,
     "errorDB": -37.9,
     "seamBurstDB": -1.96,
@@ -150,7 +150,7 @@
     "peakDB": -30.44,
     "lufs": -45.05,
     "f0": 312.06,
-    "measuredCents": 1205.2,
+    "measuredCents": 5.2,
     "seam": 0.9937,
     "errorDB": -35.3,
     "seamBurstDB": -3.93,
@@ -161,7 +161,7 @@
     "peakDB": -16.91,
     "lufs": -27.57,
     "f0": 312.11,
-    "measuredCents": 1205.5,
+    "measuredCents": 5.5,
     "seam": 0.9942,
     "errorDB": -42.2,
     "seamBurstDB": -1.28,
@@ -172,7 +172,7 @@
     "peakDB": -34.84,
     "lufs": -46.75,
     "f0": 370.96,
-    "measuredCents": 1204.5,
+    "measuredCents": 4.5,
     "seam": 0.9907,
     "errorDB": -34.8,
     "seamBurstDB": -4.32,
@@ -183,7 +183,7 @@
     "peakDB": -18.42,
     "lufs": -28.81,
     "f0": 369.72,
-    "measuredCents": 1198.7,
+    "measuredCents": -1.3,
     "seam": 0.9895,
     "errorDB": -41.3,
     "seamBurstDB": -1.16,
@@ -194,7 +194,7 @@
     "peakDB": -45.55,
     "lufs": -55.98,
     "f0": 439.44,
-    "measuredCents": 1197.8,
+    "measuredCents": -2.2,
     "seam": 0.9378,
     "errorDB": -29.7,
     "seamBurstDB": -3.66,
@@ -205,7 +205,7 @@
     "peakDB": -23.7,
     "lufs": -33.0,
     "f0": 439.44,
-    "measuredCents": 1197.8,
+    "measuredCents": -2.2,
     "seam": 0.9629,
     "errorDB": -37.3,
     "seamBurstDB": -0.04,
@@ -216,7 +216,7 @@
     "peakDB": -36.05,
     "lufs": -46.64,
     "f0": 522.71,
-    "measuredCents": 1298.2,
+    "measuredCents": -1.8,
     "seam": 0.9961,
     "errorDB": -35.6,
     "seamBurstDB": -3.66,
@@ -227,7 +227,7 @@
     "peakDB": -16.82,
     "lufs": -25.27,
     "f0": 521.53,
-    "measuredCents": 1294.3,
+    "measuredCents": -5.7,
     "seam": 0.9975,
     "errorDB": -42.6,
     "seamBurstDB": -1.15,
@@ -238,7 +238,7 @@
     "peakDB": -35.73,
     "lufs": -46.6,
     "f0": 621.19,
-    "measuredCents": 1197.0,
+    "measuredCents": -3.0,
     "seam": 0.9653,
     "errorDB": -33.5,
     "seamBurstDB": -6.29,
@@ -249,7 +249,7 @@
     "peakDB": -20.19,
     "lufs": -29.59,
     "f0": 624.99,
-    "measuredCents": 1207.6,
+    "measuredCents": 7.6,
     "seam": 0.9919,
     "errorDB": -41.8,
     "seamBurstDB": -0.98,
@@ -260,7 +260,7 @@
     "peakDB": -34.88,
     "lufs": -45.32,
     "f0": 740.2,
-    "measuredCents": 1200.5,
+    "measuredCents": 0.5,
     "seam": 0.9771,
     "errorDB": -35.5,
     "seamBurstDB": -4.26,
@@ -271,7 +271,7 @@
     "peakDB": -17.4,
     "lufs": -27.27,
     "f0": 742.59,
-    "measuredCents": 1206.1,
+    "measuredCents": 6.1,
     "seam": 0.9936,
     "errorDB": -41.3,
     "seamBurstDB": -1.22,
@@ -282,7 +282,7 @@
     "peakDB": -41.43,
     "lufs": -50.72,
     "f0": 219.5,
-    "measuredCents": -1203.9,
+    "measuredCents": -2403.9,
     "seam": 0.9641,
     "errorDB": -30.6,
     "seamBurstDB": -1.32,
@@ -293,7 +293,7 @@
     "peakDB": -20.14,
     "lufs": -29.57,
     "f0": 879.5,
-    "measuredCents": 1199.0,
+    "measuredCents": -1.0,
     "seam": 0.9709,
     "errorDB": -38.4,
     "seamBurstDB": -1.95,
@@ -304,7 +304,7 @@
     "peakDB": -34.99,
     "lufs": -45.29,
     "f0": 1045.66,
-    "measuredCents": 1198.6,
+    "measuredCents": -1.4,
     "seam": 0.9314,
     "errorDB": -34.7,
     "seamBurstDB": -5.85,
@@ -315,7 +315,7 @@
     "peakDB": -20.99,
     "lufs": -32.43,
     "f0": 1038.12,
-    "measuredCents": 1186.1,
+    "measuredCents": -13.9,
     "seam": 0.9892,
     "errorDB": -42.1,
     "seamBurstDB": -3.43,
@@ -324,13 +324,16 @@
    }
   ],
   "worstErrorDB": -29.7,
-  "medianSemitoneOffset": 12,
+  "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "0b4bbff0eabfa5c45c4135a445553683791ba7c6500490a83c57395fd517c044"
+  }
  },
  "zones": [
   {
-   "pitch": 36,
+   "pitch": 48,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -345,7 +348,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 36,
+   "pitch": 48,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -360,7 +363,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 39,
+   "pitch": 51,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -375,7 +378,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 39,
+   "pitch": 51,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -383,14 +386,15 @@
    "frames": 45537,
    "loopStart": 32184,
    "loopEnd": 45537,
-   "tuneCents": 0.0,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "Samples/sus/Eb2_f_d.wav",
    "sourceSha256": "3399ebcc266066739f8aa0dc259a111b704d8785d2adc4ec6af63bc624ef4318",
-   "collection": "karoryfer-bigcat-cello"
+   "collection": "karoryfer-bigcat-cello",
+   "libraryCents": 0.0
   },
   {
-   "pitch": 42,
+   "pitch": 54,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -405,7 +409,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 42,
+   "pitch": 54,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -420,7 +424,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 45,
+   "pitch": 57,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -429,13 +433,13 @@
    "loopStart": 22744,
    "loopEnd": 36951,
    "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "gainDB": -9.0,
    "source": "Samples/sus/A2_p_d.wav",
    "sourceSha256": "64ad554ec2603424f9659738aad4e907840570c96a77cb32226d3d3c15649c6a",
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 45,
+   "pitch": 57,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -444,13 +448,13 @@
    "loopStart": 29288,
    "loopEnd": 42345,
    "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "gainDB": -5.5,
    "source": "Samples/sus/A2_f_d.wav",
    "sourceSha256": "723a64efc2005e8404ad547710258a825adb020fae3c677a0094b7b4a92cdf2c",
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 48,
+   "pitch": 60,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -465,7 +469,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 48,
+   "pitch": 60,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -480,7 +484,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 51,
+   "pitch": 63,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -488,14 +492,15 @@
    "frames": 39327,
    "loopStart": 24400,
    "loopEnd": 39327,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Samples/sus/Eb3_p_d.wav",
    "sourceSha256": "6a70b548d88714bc7074d2d65073509d89718fcb3df20bf730dffeb31fd76f55",
-   "collection": "karoryfer-bigcat-cello"
+   "collection": "karoryfer-bigcat-cello",
+   "libraryCents": 0.0
   },
   {
-   "pitch": 51,
+   "pitch": 63,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -503,14 +508,15 @@
    "frames": 46468,
    "loopStart": 33320,
    "loopEnd": 46468,
-   "tuneCents": 0.0,
+   "tuneCents": -7.0,
    "gainDB": 0.0,
    "source": "Samples/sus/Eb3_f_d.wav",
    "sourceSha256": "323aec951c67c784236e00b41b5f1daaa8d08c7ea2a8714e1e13cb50f2558c1d",
-   "collection": "karoryfer-bigcat-cello"
+   "collection": "karoryfer-bigcat-cello",
+   "libraryCents": 0.0
   },
   {
-   "pitch": 54,
+   "pitch": 66,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -518,14 +524,15 @@
    "frames": 35547,
    "loopStart": 20288,
    "loopEnd": 35547,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Samples/sus/Gb3_p_d.wav",
    "sourceSha256": "87739994c6bf7aad7ec380e77f3c62ca6ff75e3bf2f512b0b08b5164cdf0dab9",
-   "collection": "karoryfer-bigcat-cello"
+   "collection": "karoryfer-bigcat-cello",
+   "libraryCents": 0.0
   },
   {
-   "pitch": 54,
+   "pitch": 66,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -540,7 +547,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 57,
+   "pitch": 69,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -555,7 +562,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 57,
+   "pitch": 69,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -570,7 +577,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 59,
+   "pitch": 72,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -578,14 +585,15 @@
    "frames": 37599,
    "loopStart": 21088,
    "loopEnd": 37599,
-   "tuneCents": 0.0,
+   "tuneCents": 3.0,
    "gainDB": 0.0,
    "source": "Samples/sus/C4_p_d.wav",
    "sourceSha256": "23378308c3f1350ef55caec06320efb264cf9157d4d12af13c70f77102c3a771",
-   "collection": "karoryfer-bigcat-cello"
+   "collection": "karoryfer-bigcat-cello",
+   "libraryCents": 0.0
   },
   {
-   "pitch": 59,
+   "pitch": 72,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -593,14 +601,15 @@
    "frames": 43941,
    "loopStart": 15256,
    "loopEnd": 43941,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Samples/sus/C4_f_d.wav",
    "sourceSha256": "a8c6866e98eded0e497d5192109ce0baeb189566e46c5015e845a845e4b7d5b8",
-   "collection": "karoryfer-bigcat-cello"
+   "collection": "karoryfer-bigcat-cello",
+   "libraryCents": 0.0
   },
   {
-   "pitch": 63,
+   "pitch": 75,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -615,7 +624,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 63,
+   "pitch": 75,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -623,14 +632,15 @@
    "frames": 44473,
    "loopStart": 31288,
    "loopEnd": 44473,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Samples/sus/Eb4_f_d.wav",
    "sourceSha256": "c6e7b87304933cc7c647c95722f9fc0ff503c46c1de911082e9b0d7967e5dac4",
-   "collection": "karoryfer-bigcat-cello"
+   "collection": "karoryfer-bigcat-cello",
+   "libraryCents": 0.0
   },
   {
-   "pitch": 66,
+   "pitch": 78,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -645,7 +655,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 66,
+   "pitch": 78,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -660,7 +670,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 69,
+   "pitch": 81,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -675,7 +685,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 69,
+   "pitch": 81,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -690,7 +700,7 @@
    "collection": "karoryfer-bigcat-cello"
   },
   {
-   "pitch": 72,
+   "pitch": 84,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -698,14 +708,15 @@
    "frames": 39543,
    "loopStart": 26408,
    "loopEnd": 39543,
-   "tuneCents": 0.0,
+   "tuneCents": 10.0,
    "gainDB": 0.0,
    "source": "Samples/sus/C5_p_d.wav",
    "sourceSha256": "45737c612dcff5b6f59746d91dd3b59c7ed3b3af0cf1e8056eb2f2502fed14e3",
-   "collection": "karoryfer-bigcat-cello"
+   "collection": "karoryfer-bigcat-cello",
+   "libraryCents": 0.0
   },
   {
-   "pitch": 72,
+   "pitch": 84,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -713,11 +724,12 @@
    "frames": 43409,
    "loopStart": 20484,
    "loopEnd": 43409,
-   "tuneCents": 0.0,
+   "tuneCents": -2.0,
    "gainDB": 0.0,
    "source": "Samples/sus/C5_f_d.wav",
    "sourceSha256": "346f2f0d57663ee2703baa4b1d007e56e84229570089bdf972ed26927344150b",
-   "collection": "karoryfer-bigcat-cello"
+   "collection": "karoryfer-bigcat-cello",
+   "libraryCents": 0.0
   }
  ]
 }

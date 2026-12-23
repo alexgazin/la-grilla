@@ -260,7 +260,7 @@
     "peakDB": -30.39,
     "lufs": -36.08,
     "f0": 1396.63,
-    "measuredCents": -100.4,
+    "measuredCents": -0.4,
     "seam": 0.9863,
     "errorDB": -40.4,
     "seamBurstDB": -1.82,
@@ -271,7 +271,7 @@
     "peakDB": -21.74,
     "lufs": -28.11,
     "f0": 1391.18,
-    "measuredCents": -107.1,
+    "measuredCents": -7.1,
     "seam": 0.9984,
     "errorDB": -44.7,
     "seamBurstDB": -1.24,
@@ -282,7 +282,10 @@
   "worstErrorDB": -32.6,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "8e6b0ed55a9252f231b70522be73a35152db947e704de4d148c85deccecaa274"
+  }
  },
  "zones": [
   {
@@ -298,7 +301,8 @@
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_D2_v1_rr1_sum.wav",
    "sourceSha256": "359344f125ee42ea30b1143ef7ad3ea0d8a19f871d400a07bf784bd691b1a72a",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 50,
@@ -313,7 +317,8 @@
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_D2_v3_rr1_sum.wav",
    "sourceSha256": "346775f54394b9cf5e9513a4ab8292274f20370f2ac4cd47cea6319c1fa494ff",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 53,
@@ -343,7 +348,8 @@
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_F2_v3_rr1_sum.wav",
    "sourceSha256": "7049e55a73851574d5e11a518aeaa3c646bdd0f2323780a10abc379410dad2cf",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 58,
@@ -384,11 +390,12 @@
    "frames": 33430,
    "loopStart": 21112,
    "loopEnd": 33430,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_D3_v1_rr1_sum.wav",
    "sourceSha256": "74ba0ec6cb0698f314b07cee2f63cd309d5fd30db262d10d1f69e6aec9cd5896",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -444,11 +451,12 @@
    "frames": 33014,
    "loopStart": 8864,
    "loopEnd": 33014,
-   "tuneCents": 0.0,
+   "tuneCents": -3.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#3_v1_rr1_sum.wav",
    "sourceSha256": "c314aa26ec148ffa30afe988d7f4f178941a38ca401f487ea2633ce635e78d3f",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 70,
@@ -478,7 +486,8 @@
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v1_rr1_sum.wav",
    "sourceSha256": "61ff877d4b500c2e1b6b51f693cd1ea8df05c7473c2ea458a207b1450495e430",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 74,
@@ -523,7 +532,8 @@
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_F4_v3_rr1_sum.wav",
    "sourceSha256": "8d9bcdf56ed0c2adebb38242d7b5bb0e2da6884fa9f42a6d4226fb21c1bc7f68",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 82,
@@ -534,11 +544,12 @@
    "frames": 34990,
    "loopStart": 23508,
    "loopEnd": 34990,
-   "tuneCents": 0.0,
+   "tuneCents": -3.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#4_v1_rr1_sum.wav",
    "sourceSha256": "9669ede565f46af967a1ff72cb106a14736e0325680aa3b62ee148f8750efd88",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 82,
@@ -549,11 +560,12 @@
    "frames": 41916,
    "loopStart": 27188,
    "loopEnd": 41916,
-   "tuneCents": -5.31,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#4_v3_rr1_sum.wav",
    "sourceSha256": "6867f47637a3a869504911814be53dbc5e01fa52c2705a87afee20d2b71fc5aa",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 86,
@@ -568,7 +580,8 @@
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_D5_v1_rr1_sum.wav",
    "sourceSha256": "0ed79db13dc312c9f5adaf11492f6fd871a5619a9e452434043c33d7a1608697",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 86,
@@ -586,7 +599,7 @@
    "collection": "vsco2ce"
   },
   {
-   "pitch": 90,
+   "pitch": 89,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -601,7 +614,7 @@
    "collection": "vsco2ce"
   },
   {
-   "pitch": 90,
+   "pitch": 89,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -609,11 +622,12 @@
    "frames": 43440,
    "loopStart": 27428,
    "loopEnd": 43440,
-   "tuneCents": 0.0,
+   "tuneCents": 2.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_F#5_v3_rr1_sum.wav",
    "sourceSha256": "13355ccf2ead9ed98142c0062682aecf3ed3c443df619e94a9b3ec7ef523f057",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   }
  ]
 }

@@ -61,5 +61,6 @@
  },
  "minLoop": 0.3,
  "attack": 0.1,
- "autoTune": false
+ "autoTune": false,
+ "soundsAt": -12
 }

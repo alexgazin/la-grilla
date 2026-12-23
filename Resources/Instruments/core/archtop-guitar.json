@@ -569,7 +569,10 @@
   "worstErrorDB": -10.5,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "77cb5ceed1e4ed75e2049412ff62445a22569dcc1ac420c0491d76d4f4fe7384"
+  }
  },
  "zones": [
   {
@@ -600,7 +603,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/db2_vl3_rr1_1.wav",
    "sourceSha256": "732d620deafbe554032fc06f815dcb1eb63b7bc33f0443fddb9b125023754a94",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 37,
@@ -615,7 +619,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/db2_vl4_rr1_1.wav",
    "sourceSha256": "9fb5c2773fa21c39a9c6f7367349c628a50a515fe1d47030f0db37a38951a871",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -626,11 +631,12 @@
    "frames": 63552,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 3.72,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Samples/acoustic/e2_vl1_rr1_1.wav",
    "sourceSha256": "12565c71ce02d60e251a10cf6ac3e1b0a57004684ad3e7a887a306dec1406691",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -660,7 +666,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/e2_vl4_rr1_1.wav",
    "sourceSha256": "49e491307f5c9fde6629766d37b6e926e43f149053193dd0ea8b675a1d00ab64",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 45,
@@ -690,7 +697,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/a2_vl3_rr1_1.wav",
    "sourceSha256": "2eec9cdc43a79058401158c6fe29362c2ec10208c8a8c52bb321de980eb6eba9",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 45,
@@ -701,11 +709,12 @@
    "frames": 71360,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.7,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Samples/acoustic/a2_vl4_rr1_1.wav",
    "sourceSha256": "9c99ffc7051083d40141ed1b677f1b387329e98f2be646ea21918b162c10b3bb",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 48,
@@ -720,7 +729,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/c3_vl1_rr1_1.wav",
    "sourceSha256": "c65d671baf2d297219b032a41a1d9fac6f22a62eca18d9862e7b485fdb762378",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 48,
@@ -735,7 +745,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/c3_vl3_rr1_1.wav",
    "sourceSha256": "ec242d1c0a1aca8aa4507d24d4fc58c46c13a0a20b54ef9f3560aecdf438663e",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 48,
@@ -750,7 +761,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/c3_vl4_rr1_1.wav",
    "sourceSha256": "e8a8b01b6d9fb465f32cbfa4627383bc870f89111537a2bd7370796453c30b51",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 51,
@@ -795,7 +807,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/eb3_vl4_rr1_1.wav",
    "sourceSha256": "8e9a74f82f4256591b4aaa49a4bb3bda6ae91d198f69c4ad8be428d03ed6fe4d",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 54,
@@ -840,7 +853,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/gb3_vl4_rr1_1.wav",
    "sourceSha256": "1895a1d27b5144868b8cb305fe68cdbef057e38d599e9d2e64d6672d3648423b",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 57,
@@ -855,7 +869,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/a3_vl1_rr1_1.wav",
    "sourceSha256": "67017c9fb0fe7a83762c499d28865b5105a210588fbdb702ad15982901abcea1",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 57,
@@ -896,11 +911,12 @@
    "frames": 51968,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Samples/acoustic/c4_vl1_rr1_1.wav",
    "sourceSha256": "b7572a9c94c676ae407e1bbe06e6494d7ce76c69687bfba21ba487e8e36a535e",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 60,
@@ -930,7 +946,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/c4_vl4_rr1_1.wav",
    "sourceSha256": "713db2d000c5adb612b6e7898112f1f1f83f961842f01fe4382fef9810d36c8d",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 63,
@@ -960,7 +977,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/eb4_vl3_rr1_1.wav",
    "sourceSha256": "d9bfb23d3fbe40915843e4cdfe8c5341214b1ee602589dac6b18fa1d56d0457f",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 63,
@@ -975,7 +993,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/eb4_vl4_rr1_1.wav",
    "sourceSha256": "f6965dfec30193a74168641dbee4e0624b9ce0afd8b727f4826cb750000fc3bf",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -990,7 +1009,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/gb4_vl1_rr1_1.wav",
    "sourceSha256": "efdaa0c0b4c6e91dfd07890f220483b88767bc74b00d085a4448c7a067430c2f",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -1005,7 +1025,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/gb4_vl3_rr1_1.wav",
    "sourceSha256": "0f58455166afa02e564ba2138e4f653c911a2923baef5ec075a629f289003ac2",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -1020,7 +1041,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/gb4_vl4_rr1_1.wav",
    "sourceSha256": "8888486aeb89d2ac0a92d6a8184a837fd5b48b10f0cd8ff9e0b8b1c3fc7c7803",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 69,
@@ -1076,11 +1098,12 @@
    "frames": 45024,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 3.22,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Samples/acoustic/c5_vl1_rr1_1.wav",
    "sourceSha256": "ef8c0cb2071e927022e010f3ce98a5ecd3aaaea2991655e1316accc5c79a5b90",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -1095,7 +1118,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/c5_vl3_rr1_1.wav",
    "sourceSha256": "40ce5a6ecb73699e90810ce9c11f0f1106df621dfb9a837ab9ec3fb44ba40c09",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -1110,7 +1134,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/c5_vl4_rr1_1.wav",
    "sourceSha256": "6865f50da674c7ca0fabf04c26ff4f5358fa17e6fcef8878dbe416e9cae3fd5f",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 75,
@@ -1136,11 +1161,12 @@
    "frames": 43264,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -7.36,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Samples/acoustic/eb5_vl3_rr1_1.wav",
    "sourceSha256": "9c405ad2d5a4859a8cbb66526d70bc277a1682bd17cd7296cfa81f0610c208de",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 75,
@@ -1155,7 +1181,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/eb5_vl4_rr1_1.wav",
    "sourceSha256": "e8becce8a87abef591baed4f8e07379e40ee6f0c4fee8361fe298f54c1ccaada",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 78,
@@ -1185,7 +1212,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/gb5_vl3_rr1_1.wav",
    "sourceSha256": "635456c316f2c86997702eee00a68decb04f67d2e63c2dc3c30b3689595e60b4",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 78,
@@ -1200,7 +1228,8 @@
    "gainDB": 0.0,
    "source": "Samples/acoustic/gb5_vl4_rr1_1.wav",
    "sourceSha256": "bd9ecf9b46b13ae9ccabfb4e5ed0c3ee89cd919a16cbfe2ff8cf828bbbc38b0c",
-   "collection": "karoryfer-shinyguitar"
+   "collection": "karoryfer-shinyguitar",
+   "libraryCents": 0.0
   },
   {
    "pitch": 81,

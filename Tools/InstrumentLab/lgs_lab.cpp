@@ -362,8 +362,9 @@ int cmdMeasure(int argc, char **argv) {
     return 0;
 }
 
-// Renders notes through the kernel with an LGS2 bank made from `stream` + zones.
-// zones.txt: pitch top variant offset frames loopStart   notes.txt: tick duration pitch velocity pad
+// Renders notes through the kernel with an LGS3 bank made from `stream` + zones, as the app loads a bundled bank:
+// every zone at its own tuning and gain (84: LGS2 banks have neither, so previews played untuned takes).
+// zones.txt: pitch top variant offset frames loopStart loopEnd tuneCents gainDB   notes.txt: tick duration pitch velocity pad
 int cmdRender(int argc, char **argv) {
     if (argc < 7) return 2;
     const auto stream = readPCM(argv[2]);
@@ -372,15 +373,17 @@ int cmdRender(int argc, char **argv) {
     const std::string outPath = argv[6];
     const auto o = options(argc, argv, 7);
     const double seconds = opt(o, "seconds", 4), outRate = opt(o, "rate", 48000), bpm = opt(o, "bpm", 120);
-    const int flags = int(opt(o, "flags", 0));
-    const bool kit = opt(o, "kit", 0) > 0;
-    std::vector<LGSampleZone2> zones;
+    const int flags = int(opt(o, "flags", 0));   // LG_V3_*
+    const bool kit = (flags & LG_V3_KIT) != 0;
+    std::vector<LGSampleZone3> zones;
     std::string line;
     while (std::getline(zoneFile, line)) {
         if (line.empty()) continue;
         std::istringstream f(line);
-        LGSampleZone2 z{};
-        f >> z.pitch >> z.velocityTop >> z.variant >> z.offset >> z.frames >> z.loopStart;
+        LGSampleZone3 z{};
+        f >> z.pitch >> z.velocityTop >> z.variant >> z.offset >> z.frames >> z.loopStart >> z.loopEnd >> z.tuneCents >> z.gainDB;
+        z.kind = LG_ZONE_NOTE;
+        z.residentFrames = z.frames;
         zones.push_back(z);
     }
     std::vector<LGNote> notes;
@@ -392,8 +395,11 @@ int cmdRender(int argc, char **argv) {
         n.track = 0; n.instrument = kit ? 1 : 0;
         notes.push_back(n);
     }
-    auto *bank = lg_sample_create_v2(rate, zones.data(), int(zones.size()), stream.data(), int(stream.size()), flags);
+    int16_t *pcm = nullptr;
+    auto *bank = lg_sample_alloc_v3(rate, zones.data(), int(zones.size()), int(stream.size()), flags, &pcm);
     if (!bank) { std::printf("{\"error\":\"bank refused\"}\n"); return 3; }
+    std::copy(stream.begin(), stream.end(), pcm);
+    if (!lg_sample_seal(bank)) { std::printf("{\"error\":\"bank not sealed\"}\n"); return 3; }
     auto *k = lg_create(outRate);
     std::array<LGSampleBank *, 8> instruments{};
     std::array<LGSampleBank *, 16> pads{};

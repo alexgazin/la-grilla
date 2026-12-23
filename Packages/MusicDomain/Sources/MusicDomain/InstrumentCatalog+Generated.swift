@@ -43,11 +43,11 @@ extension InstrumentCatalog {
             tags: ["banjo", "guitjo", "country", "bluegrass", "банджо", "кантри", "блюграсс"],
             genres: ["acoustic", "world", "pop"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/banjo.m4a", manifest: "core/banjo.json", format: "LGS3", sha256: "638b974802b7368aeccdefe671a5af6f8a6cebde829adcfb57e6a47c7e3da969", bytes: 139980, ramBytes: 722640, layers: 1, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "world-full", file: "banjo.lgs3", layers: 1, roundRobin: 11, releaseSamples: false, installBytes: 8393528, zoneCount: 58, stereo: true),
+            full: PackRef(packID: "world-full", file: "banjo.lgs3", layers: 1, roundRobin: 11, releaseSamples: false, installBytes: 8328472, zoneCount: 57, stereo: true),
             source: SourceCredit(collection: "ganjo", url: "https://github.com/sfzinstruments/ganjo", version: "ccff5cd5cd3b513873a48994c07724d9d3c39e1c", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "bass-finger", kind: "melodic", family: "bass", tier: "standard", roles: ["bass"], gmProgram: 33,
-            range: 34...67, comfortable: 34...55, articulations: [], bendPolicy: "full", releaseSeconds: 0.12, chokeGroups: nil,
+            range: 28...57, comfortable: 28...55, articulations: [], bendPolicy: "full", releaseSeconds: 0.12, chokeGroups: nil,
             fallback: "synth-finger-bass", titleKey: "instrument.bass-finger", title: "Finger bass",
             tags: ["bass", "electric bass", "finger", "jazz bass", "бас", "бас-гитара", "пальцами", "бас пальцами"],
             genres: ["pop", "funk", "rnb", "rock", "jazz"], claudeVisible: true, padLabelKeys: nil,
@@ -110,7 +110,7 @@ extension InstrumentCatalog {
             source: SourceCredit(collection: "vsco2ce", url: "https://versilian-studios.com/vsco-community/", version: "440300901dfe9275fd84e0b7763af1f8443ae62e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "cello-solo", kind: "melodic", family: "strings", tier: "looped", roles: ["melody", "bass", "harmony"], gmProgram: 42,
-            range: 36...75, comfortable: 36...76, articulations: ["sustain", "loop"], bendPolicy: "vibratoOnly", releaseSeconds: 0.4, chokeGroups: nil,
+            range: 45...84, comfortable: 45...79, articulations: ["sustain", "loop"], bendPolicy: "vibratoOnly", releaseSeconds: 0.4, chokeGroups: nil,
             fallback: "synth-string-pad", titleKey: "instrument.cello-solo", title: "Solo cello",
             tags: ["cello", "solo", "bowed", "lead", "струнные", "оркестр", "виолончель соло"],
             genres: ["pop", "rnb", "world"], claudeVisible: true, padLabelKeys: nil,
@@ -168,8 +168,8 @@ extension InstrumentCatalog {
             fallback: "marimba", titleKey: "instrument.concert-marimba", title: "Marimba",
             tags: ["marimba", "mallets", "wood", "маримба", "малеты"],
             genres: ["pop", "world", "lofi", "jazz"], claudeVisible: true, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/concert-marimba.m4a", manifest: "core/concert-marimba.json", format: "LGS3", sha256: "7e9fa11dcaaaee085ae709d3bdc68b6f88ba28fe1fbb2dbb35d68fd87b7ba61f", bytes: 357486, ramBytes: 1959362, layers: 3, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "mallets-full", file: "concert-marimba.lgs3", layers: 3, roundRobin: 1, releaseSamples: false, installBytes: 13202248, zoneCount: 28, stereo: true),
+            core: CoreAsset(folder: "Instruments", file: "core/concert-marimba.m4a", manifest: "core/concert-marimba.json", format: "LGS3", sha256: "7e9fa11dcaaaee085ae709d3bdc68b6f88ba28fe1fbb2dbb35d68fd87b7ba61f", bytes: 357486, ramBytes: 2140418, layers: 3, roundRobin: 1, rate: 32000),
+            full: PackRef(packID: "mallets-full", file: "concert-marimba.lgs3", layers: 3, roundRobin: 1, releaseSamples: false, installBytes: 15752580, zoneCount: 30, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "contrabass", kind: "melodic", family: "strings", tier: "looped", roles: ["bass", "harmony"], gmProgram: 43,
@@ -191,12 +191,12 @@ extension InstrumentCatalog {
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "didgeridoo", kind: "melodic", family: "world", tier: "looped", roles: ["bass", "melody"], gmProgram: 111,
-            range: 30...42, comfortable: 33...42, articulations: ["sustain", "loop"], bendPolicy: "full", releaseSeconds: 0.3, chokeGroups: nil,
+            range: 31...43, comfortable: 33...43, articulations: ["sustain", "loop", "roundRobin"], bendPolicy: "full", releaseSeconds: 0.3, chokeGroups: nil,
             fallback: "synth-808-sub", titleKey: "instrument.didgeridoo", title: "Didgeridoo",
             tags: ["didgeridoo", "drone", "australian", "диджериду", "дрон", "австралия"],
             genres: ["world"], claudeVisible: true, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/didgeridoo.m4a", manifest: "core/didgeridoo.json", format: "LGS3", sha256: "050f605a1c63fe615b60920bf0bab122815eb7a5e211288639df6b32ecc00e02", bytes: 83632, ramBytes: 404892, layers: 1, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "world-full", file: "didgeridoo.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 5336568, zoneCount: 3, stereo: true),
+            core: CoreAsset(folder: "Instruments", file: "core/didgeridoo.m4a", manifest: "core/didgeridoo.json", format: "LGS3", sha256: "050f605a1c63fe615b60920bf0bab122815eb7a5e211288639df6b32ecc00e02", bytes: 83632, ramBytes: 404892, layers: 1, roundRobin: 3, rate: 32000),
+            full: PackRef(packID: "world-full", file: "didgeridoo.lgs3", layers: 1, roundRobin: 3, releaseSamples: false, installBytes: 5336568, zoneCount: 3, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "electric-clean", kind: "melodic", family: "guitar", tier: "standard", roles: ["harmony", "melody"], gmProgram: 27,
@@ -205,7 +205,7 @@ extension InstrumentCatalog {
             tags: ["guitar", "electric", "clean", "strat", "funk", "электрогитара", "чистая", "фанк", "чистая электрогитара"],
             genres: ["pop", "funk", "rnb", "rock"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/electric-clean.m4a", manifest: "core/electric-clean.json", format: "LGS3", sha256: "975f5b127fd88b2692fd40553783f7b62cd0b8a1a1ccc81f69d790cc86e7f820", bytes: 1040452, ramBytes: 5177918, layers: 3, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "electric-guitars-full", file: "electric-clean.lgs3", layers: 4, roundRobin: 5, releaseSamples: false, installBytes: 75472614, zoneCount: 221, stereo: false),
+            full: PackRef(packID: "electric-guitars-full", file: "electric-clean.lgs3", layers: 4, roundRobin: 3, releaseSamples: false, installBytes: 75408774, zoneCount: 216, stereo: false),
             source: SourceCredit(collection: "karoryfer-emilyguitar", url: "https://shop.karoryfer.com/pages/free-emilyguitar", version: "b4920dc662fd9cad6dcaccdeecffdd91c8725d8c", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "electric-clean-amp", kind: "melodic", family: "guitar", tier: "standard", roles: ["harmony", "melody"], gmProgram: 27,
@@ -222,7 +222,7 @@ extension InstrumentCatalog {
             fallback: "nylon-guitar", titleKey: "instrument.electric-crunch-open", title: "Crunch power chords, open",
             tags: ["guitar", "electric", "distortion", "power chord", "riff", "rock", "metal", "электрогитара", "дисторшн", "квинты", "рифф", "рок", "метал", "гитара кранч: квинты, открытые"],
             genres: ["rock"], claudeVisible: false, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/electric-crunch-open.m4a", manifest: "core/electric-crunch-open.json", format: "LGS3", sha256: "44ffd46b1bc4a36f7f9c7b65aa6b7066ee271882ca62f4d53033622cd9452fb2", bytes: 418240, ramBytes: 1920000, layers: 1, roundRobin: 1, rate: 32000),
+            core: CoreAsset(folder: "Instruments", file: "core/electric-crunch-open.m4a", manifest: "core/electric-crunch-open.json", format: "LGS3", sha256: "a2d5fdfab9f142dab6ae3cb6c52fc31a8206a8ae90f57d64440e6b0b9fdbc83e", bytes: 698864, ramBytes: 3392000, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "crunch-guitar-full", file: "electric-crunch-open.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 12096000, zoneCount: 21, stereo: false),
             source: SourceCredit(collection: "carbonthief-amped", url: "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html", version: "v1-power-chords", license: "CC-BY-4.0", credit: nil)),
         .generated(
@@ -231,7 +231,7 @@ extension InstrumentCatalog {
             fallback: "nylon-guitar", titleKey: "instrument.electric-crunch-palm", title: "Crunch power chords, palm-muted",
             tags: ["guitar", "electric", "distortion", "power chord", "palm mute", "chug", "riff", "rock", "metal", "электрогитара", "дисторшн", "квинты", "глушение", "рифф", "рок", "метал", "гитара кранч: квинты, глушёные"],
             genres: ["rock"], claudeVisible: false, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/electric-crunch-palm.m4a", manifest: "core/electric-crunch-palm.json", format: "LGS3", sha256: "1e6670b9be5ec48d7478b568e6b1bb1656864854a8a3f8d93c559514b9ec5780", bytes: 130792, ramBytes: 633292, layers: 1, roundRobin: 1, rate: 32000),
+            core: CoreAsset(folder: "Instruments", file: "core/electric-crunch-palm.m4a", manifest: "core/electric-crunch-palm.json", format: "LGS3", sha256: "53622d57e40a24280ce52d478b5461d960cddad2155957ec168d523038513918", bytes: 182788, ramBytes: 938074, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "crunch-guitar-full", file: "electric-crunch-palm.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 3742416, zoneCount: 21, stereo: false),
             source: SourceCredit(collection: "carbonthief-amped", url: "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html", version: "v1-power-chords", license: "CC-BY-4.0", credit: nil)),
         .generated(
@@ -267,7 +267,7 @@ extension InstrumentCatalog {
             fallback: "nylon-guitar", titleKey: "instrument.electric-power-open", title: "Power chords, open",
             tags: ["guitar", "electric", "distortion", "power chord", "riff", "rock", "metal", "электрогитара", "дисторшн", "квинты", "рифф", "рок", "метал", "гитара: квинты, открытые"],
             genres: ["rock"], claudeVisible: false, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/electric-power-open.m4a", manifest: "core/electric-power-open.json", format: "LGS3", sha256: "9e87b179fed98b35b7fec226bf830be800e4aa5f3fa72e6e754395ff880d2b0e", bytes: 870218, ramBytes: 3665472, layers: 1, roundRobin: 1, rate: 32000),
+            core: CoreAsset(folder: "Instruments", file: "core/electric-power-open.m4a", manifest: "core/electric-power-open.json", format: "LGS3", sha256: "650df2ee2927b222465de2c72c0d35860ddff18c3d9aa4c9fd5e61aa895476dd", bytes: 1372652, ramBytes: 5962496, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "power-guitar-full", file: "electric-power-open.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 12096000, zoneCount: 21, stereo: false),
             source: SourceCredit(collection: "carbonthief-amped", url: "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html", version: "v1-power-chords", license: "CC-BY-4.0", credit: nil)),
         .generated(
@@ -276,7 +276,7 @@ extension InstrumentCatalog {
             fallback: "nylon-guitar", titleKey: "instrument.electric-power-palm", title: "Power chords, palm-muted",
             tags: ["guitar", "electric", "distortion", "power chord", "palm mute", "chug", "riff", "rock", "metal", "электрогитара", "дисторшн", "квинты", "глушение", "рифф", "рок", "метал", "гитара: квинты, приглушённые"],
             genres: ["rock"], claudeVisible: false, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/electric-power-palm.m4a", manifest: "core/electric-power-palm.json", format: "LGS3", sha256: "087b75ad0477454a3b424efe4e09ac032f09e6745d1f4b8ad01b09365885873d", bytes: 261663, ramBytes: 1209292, layers: 1, roundRobin: 1, rate: 32000),
+            core: CoreAsset(folder: "Instruments", file: "core/electric-power-palm.m4a", manifest: "core/electric-power-palm.json", format: "LGS3", sha256: "34b54e6a1d5f68a655acdbb5fec39b15cf2297adc677dd5e68ba42b4b3f10e1e", bytes: 374645, ramBytes: 1832712, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "power-guitar-full", file: "electric-power-palm.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 3742416, zoneCount: 21, stereo: false),
             source: SourceCredit(collection: "carbonthief-amped", url: "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html", version: "v1-power-chords", license: "CC-BY-4.0", credit: nil)),
         .generated(
@@ -322,7 +322,7 @@ extension InstrumentCatalog {
             tags: ["piano", "grand", "kawai", "bright", "рояль", "кавай", "фортепиано", "рояль kawai"],
             genres: ["pop", "jazz", "rnb"], claudeVisible: true, padLabelKeys: nil,
             core: nil,
-            full: PackRef(packID: "pianos-full", file: "grand-kawai.lgs3", layers: 4, roundRobin: 1, releaseSamples: true, installBytes: 329374528, zoneCount: 227, stereo: true),
+            full: PackRef(packID: "pianos-full", file: "grand-kawai.lgs3", layers: 4, roundRobin: 1, releaseSamples: true, installBytes: 326399152, zoneCount: 210, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "grand-salamander", kind: "melodic", family: "keys", tier: "hero", roles: ["harmony", "melody"], gmProgram: 0,
@@ -340,7 +340,7 @@ extension InstrumentCatalog {
             tags: ["piano", "grand", "steinway", "acoustic", "classical", "рояль", "фортепиано", "стейнвей", "классика", "концертный рояль"],
             genres: ["pop", "jazz", "rnb", "acoustic"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/grand-steinway.m4a", manifest: "core/grand-steinway.json", format: "LGS3", sha256: "1355518f7a5f4d2146210ff3cc3e06ba3638e094bd7057bd9b3e19e02ae61ae9", bytes: 2757568, ramBytes: 14636574, layers: 3, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "steinway-full", file: "grand-steinway.lgs3", layers: 3, roundRobin: 1, releaseSamples: true, installBytes: 309720184, zoneCount: 193, stereo: true),
+            full: PackRef(packID: "steinway-full", file: "grand-steinway.lgs3", layers: 3, roundRobin: 1, releaseSamples: true, installBytes: 309717016, zoneCount: 184, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "hand-chimes", kind: "melodic", family: "mallets", tier: "standard", roles: ["harmony", "melody"], gmProgram: 14,
@@ -376,7 +376,7 @@ extension InstrumentCatalog {
             tags: ["harpsichord", "baroque", "clavecin", "early music", "клавесин", "барокко", "старинная"],
             genres: ["world", "pop"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/harpsichord.m4a", manifest: "core/harpsichord.json", format: "LGS3", sha256: "88db66b6f16162e9cf620d0f0a2d3438b8fed3828be2e1f68a7c0ce6c5ee70bc", bytes: 474785, ramBytes: 2352960, layers: 1, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "keys-full", file: "harpsichord.lgs3", layers: 1, roundRobin: 2, releaseSamples: true, installBytes: 58611796, zoneCount: 58, stereo: true),
+            full: PackRef(packID: "keys-full", file: "harpsichord.lgs3", layers: 1, roundRobin: 2, releaseSamples: true, installBytes: 58611412, zoneCount: 57, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "harpsichord-english", kind: "melodic", family: "keys", tier: "standard", roles: ["harmony", "melody"], gmProgram: 6,
@@ -412,7 +412,7 @@ extension InstrumentCatalog {
             tags: ["guitar", "hollowbody", "twang", "surf", "electric", "гитара", "полуакустика", "твэнг", "сёрф", "полуакустическая гитара"],
             genres: ["rock", "jazz", "pop"], claudeVisible: true, padLabelKeys: nil,
             core: nil,
-            full: PackRef(packID: "electric-guitars-full", file: "hollowbody-guitar.lgs3", layers: 3, roundRobin: 4, releaseSamples: true, installBytes: 218942246, zoneCount: 692, stereo: false),
+            full: PackRef(packID: "electric-guitars-full", file: "hollowbody-guitar.lgs3", layers: 3, roundRobin: 4, releaseSamples: true, installBytes: 218941542, zoneCount: 688, stereo: false),
             source: SourceCredit(collection: "karoryfer-black-and-green", url: "https://shop.karoryfer.com/pages/free-black-and-green-guitars", version: "b3b3249d37dc977a1a297bd2dc053e6d9b6b805c", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "honky-tonk", kind: "melodic", family: "keys", tier: "standard", roles: ["harmony", "melody"], gmProgram: 3,
@@ -456,8 +456,8 @@ extension InstrumentCatalog {
             fallback: "brushes", titleKey: "instrument.kit-brushes", title: "Jazz brushes",
             tags: ["drums", "brushes", "jazz", "indie", "soft", "барабаны", "щётки", "джаз", "инди", "джазовые щётки"],
             genres: ["jazz", "acoustic", "lofi", "rnb"], claudeVisible: true, padLabelKeys: [0: "pad.kit-brushes.0", 1: "pad.kit-brushes.1", 2: "pad.kit-brushes.2", 3: "pad.kit-brushes.3", 5: "pad.kit-brushes.5", 6: "pad.kit-brushes.6", 7: "pad.kit-brushes.7", 8: "pad.kit-brushes.8", 9: "pad.kit-brushes.9", 10: "pad.kit-brushes.10", 12: "pad.kit-brushes.12", 15: "pad.kit-brushes.15"],
-            core: CoreAsset(folder: "Instruments", file: "core/kit-brushes.m4a", manifest: "core/kit-brushes.json", format: "LGS3", sha256: "ac9040b316ca58fab403d51c9010553c0cd34cef22cf587682336315808c2e63", bytes: 1543711, ramBytes: 7091366, layers: 3, roundRobin: 3, rate: 32000),
-            full: PackRef(packID: "kit-brushes-full", file: "kit-brushes.lgs3", layers: 8, roundRobin: 16, releaseSamples: false, installBytes: 227251920, zoneCount: 592, stereo: true),
+            core: CoreAsset(folder: "Instruments", file: "core/kit-brushes.m4a", manifest: "core/kit-brushes.json", format: "LGS3", sha256: "ac9040b316ca58fab403d51c9010553c0cd34cef22cf587682336315808c2e63", bytes: 1543711, ramBytes: 7005242, layers: 3, roundRobin: 3, rate: 32000),
+            full: PackRef(packID: "kit-brushes-full", file: "kit-brushes.lgs3", layers: 8, roundRobin: 12, releaseSamples: false, installBytes: 221827272, zoneCount: 552, stereo: true),
             source: SourceCredit(collection: "karoryfer-swirly-drums", url: "https://karoryfer-samples.myshopify.com/pages/free-swirly-drums", version: "c40dafe0011cb2e54c0c220ff0fa308a11fc60f5", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "kit-cajon", kind: "kit", family: "percussion", tier: "percussion", roles: ["drums"], gmProgram: 0,
@@ -556,7 +556,7 @@ extension InstrumentCatalog {
             tags: ["guitar", "nylon", "classical", "spanish", "bossa", "гитара", "нейлон", "классическая", "испанская", "босса", "нейлоновая гитара"],
             genres: ["acoustic", "pop", "world", "lofi"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/nylon-guitar-v2.m4a", manifest: "core/nylon-guitar-v2.json", format: "LGS3", sha256: "099e8fb8240d7283569b6f1bb0e189757e436ba18f0c2ec671eaa85dca7c79f8", bytes: 1140287, ramBytes: 5846666, layers: 3, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "acoustic-guitars-full", file: "nylon-guitar-v2.lgs3", layers: 4, roundRobin: 16, releaseSamples: false, installBytes: 490965186, zoneCount: 958, stereo: false),
+            full: PackRef(packID: "acoustic-guitars-full", file: "nylon-guitar-v2.lgs3", layers: 4, roundRobin: 12, releaseSamples: false, installBytes: 414218854, zoneCount: 800, stereo: false),
             source: SourceCredit(collection: "meta-open-sound", url: "https://github.com/facebookincubator/Meta-open-sound", version: "514c926efecdb3c7812bf00eedf8e5c8d61dd681", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "nyunga-nyunga", kind: "melodic", family: "world", tier: "standard", roles: ["harmony", "melody"], gmProgram: 108,
@@ -736,7 +736,7 @@ extension InstrumentCatalog {
             tags: ["guitar", "steel", "гитара", "акустическая гитара"],
             genres: [], claudeVisible: true, padLabelKeys: nil,
             core: nil,
-            full: PackRef(packID: "acoustic-guitars-full", file: "steel-guitar.lgs3", layers: 3, roundRobin: 6, releaseSamples: false, installBytes: 378943970, zoneCount: 513, stereo: false),
+            full: PackRef(packID: "acoustic-guitars-full", file: "steel-guitar.lgs3", layers: 3, roundRobin: 6, releaseSamples: false, installBytes: 377055778, zoneCount: 508, stereo: false),
             source: SourceCredit(collection: "meta-open-sound", url: "https://github.com/facebookincubator/Meta-open-sound", version: "514c926efecdb3c7812bf00eedf8e5c8d61dd681", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "steel-pan", kind: "melodic", family: "world", tier: "standard", roles: ["melody", "harmony"], gmProgram: 114,
@@ -780,8 +780,8 @@ extension InstrumentCatalog {
             fallback: "synth-string-pad", titleKey: "instrument.strings-tremolo", title: "Tremolo strings",
             tags: ["strings", "tremolo", "trem", "tension", "струнные", "оркестр", "струнные тремоло"],
             genres: ["pop", "rnb", "world"], claudeVisible: true, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/strings-tremolo.m4a", manifest: "core/strings-tremolo.json", format: "LGS3", sha256: "ce267a9d1219979a6912cedc997dc85292e9f8bea85ca5d9361fbd3fd8097b4a", bytes: 351153, ramBytes: 1691840, layers: 2, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "strings-full", file: "strings-tremolo.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 41704648, zoneCount: 29, stereo: true),
+            core: CoreAsset(folder: "Instruments", file: "core/strings-tremolo.m4a", manifest: "core/strings-tremolo.json", format: "LGS3", sha256: "ce267a9d1219979a6912cedc997dc85292e9f8bea85ca5d9361fbd3fd8097b4a", bytes: 351153, ramBytes: 1522656, layers: 2, roundRobin: 1, rate: 32000),
+            full: PackRef(packID: "strings-full", file: "strings-tremolo.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 40455772, zoneCount: 28, stereo: true),
             source: SourceCredit(collection: "vsco2ce", url: "https://versilian-studios.com/vsco-community/", version: "440300901dfe9275fd84e0b7763af1f8443ae62e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "strumstick", kind: "melodic", family: "plucked", tier: "standard", roles: ["harmony", "melody"], gmProgram: 25,
@@ -825,8 +825,8 @@ extension InstrumentCatalog {
             fallback: "ambientPad", titleKey: "instrument.tex-bowed-vibes", title: "Bowed vibraphone",
             tags: ["bowed vibraphone", "vibes", "drone", "ambient", "вибрафон", "смычок", "эмбиент", "вибрафон смычком"],
             genres: ["world", "lofi", "pop"], claudeVisible: true, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/tex-bowed-vibes.m4a", manifest: "core/tex-bowed-vibes.json", format: "LGS3", sha256: "e159f55f680639c357898944eb82c8287abdd020ed259c429eaa54b3c9a717e6", bytes: 109086, ramBytes: 587552, layers: 1, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "textures-full", file: "tex-bowed-vibes.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 10268964, zoneCount: 6, stereo: true),
+            core: CoreAsset(folder: "Instruments", file: "core/tex-bowed-vibes.m4a", manifest: "core/tex-bowed-vibes.json", format: "LGS3", sha256: "e159f55f680639c357898944eb82c8287abdd020ed259c429eaa54b3c9a717e6", bytes: 109086, ramBytes: 587424, layers: 1, roundRobin: 1, rate: 32000),
+            full: PackRef(packID: "textures-full", file: "tex-bowed-vibes.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 8545852, zoneCount: 5, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "tex-flexatone", kind: "texture", family: "texture", tier: "percussion", roles: ["harmony", "melody"], gmProgram: nil,
@@ -893,12 +893,12 @@ extension InstrumentCatalog {
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "timpani", kind: "melodic", family: "mallets", tier: "standard", roles: ["drums", "bass"], gmProgram: 47,
-            range: 36...59, comfortable: 38...57, articulations: [], bendPolicy: "none", releaseSeconds: 0.5, chokeGroups: nil,
+            range: 38...60, comfortable: 40...58, articulations: [], bendPolicy: "none", releaseSeconds: 0.5, chokeGroups: nil,
             fallback: "synth-808-sub", titleKey: "instrument.timpani", title: "Timpani",
             tags: ["timpani", "kettle drum", "orchestra", "cinematic", "литавры", "оркестр", "кино"],
             genres: ["world", "pop", "trap"], claudeVisible: true, padLabelKeys: nil,
-            core: CoreAsset(folder: "Instruments", file: "core/timpani.m4a", manifest: "core/timpani.json", format: "LGS3", sha256: "926749c77cb9a8e90259b475ccaf3ec06447aefb8a2ebfd5eb34ce8dcaf6975e", bytes: 480381, ramBytes: 2539212, layers: 3, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "orchestral-percussion-full", file: "timpani.lgs3", layers: 3, roundRobin: 5, releaseSamples: false, installBytes: 37690304, zoneCount: 62, stereo: true),
+            core: CoreAsset(folder: "Instruments", file: "core/timpani.m4a", manifest: "core/timpani.json", format: "LGS3", sha256: "926749c77cb9a8e90259b475ccaf3ec06447aefb8a2ebfd5eb34ce8dcaf6975e", bytes: 480381, ramBytes: 1839606, layers: 3, roundRobin: 1, rate: 32000),
+            full: PackRef(packID: "orchestral-percussion-full", file: "timpani.lgs3", layers: 3, roundRobin: 4, releaseSamples: false, installBytes: 24998132, zoneCount: 40, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "trombone", kind: "melodic", family: "brass", tier: "looped", roles: ["melody", "harmony", "bass"], gmProgram: 57,
@@ -997,7 +997,7 @@ extension InstrumentCatalog {
             tags: ["piano", "upright", "yamaha", "пианино", "ямаха", "пианино yamaha"],
             genres: ["pop", "lofi", "acoustic"], claudeVisible: true, padLabelKeys: nil,
             core: nil,
-            full: PackRef(packID: "pianos-full", file: "upright-yamaha.lgs3", layers: 3, roundRobin: 3, releaseSamples: true, installBytes: 120370096, zoneCount: 76, stereo: true),
+            full: PackRef(packID: "pianos-full", file: "upright-yamaha.lgs3", layers: 3, roundRobin: 2, releaseSamples: true, installBytes: 117592280, zoneCount: 71, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "vibes", kind: "melodic", family: "mallets", tier: "standard", roles: ["harmony", "melody"], gmProgram: 11,
@@ -1033,7 +1033,7 @@ extension InstrumentCatalog {
             tags: ["violin", "pizzicato", "solo", "plucked", "скрипка", "пиццикато", "скрипка пиццикато"],
             genres: ["pop", "world"], claudeVisible: true, padLabelKeys: nil,
             core: CoreAsset(folder: "Instruments", file: "core/violin-solo-pizz.m4a", manifest: "core/violin-solo-pizz.json", format: "LGS3", sha256: "7a5b76543ae0e4b686103ada0cf9b51a0869ba88573bcea15c68a1f685e1b993", bytes: 94776, ramBytes: 489344, layers: 1, roundRobin: 1, rate: 32000),
-            full: PackRef(packID: "strings-full", file: "violin-solo-pizz.lgs3", layers: 2, roundRobin: 2, releaseSamples: false, installBytes: 11516816, zoneCount: 43, stereo: true),
+            full: PackRef(packID: "strings-full", file: "violin-solo-pizz.lgs3", layers: 2, roundRobin: 2, releaseSamples: false, installBytes: 11283556, zoneCount: 41, stereo: true),
             source: SourceCredit(collection: "vsco2ce", url: "https://versilian-studios.com/vsco-community/", version: "440300901dfe9275fd84e0b7763af1f8443ae62e", license: "CC0-1.0", credit: nil)),
         .generated(
             id: "violins", kind: "melodic", family: "strings", tier: "looped", roles: ["harmony", "melody"], gmProgram: 40,

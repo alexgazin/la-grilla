@@ -419,3 +419,108 @@ The check "the exported file is what is heard" for Audio Unit instruments never 
 it pressed Play in the first block its engine ever rendered, before the plug-in's slot had started, so the built-in sound played note 1 there.
 It plays the song as the app does now, counts the notes that reach the plug-in and compares every window. A package test renders the whole demo
 song with a hosted instrument live and to a file (`HostedKernelTests.theFileHoldsWhatIsHeardLive`): every sample within 0.00001.
+
+## 84 · Every recorded note in tune
+
+Every take of every melodic instrument was measured: 1,746 notes in the bundled banks and 8,808 in the packs on the server (105 instruments),
+with two methods that fail differently (partials in two time windows, and autocorrelation) and a third one as a check. A take was corrected
+only where they agree. Nothing was judged by ear.
+
+- **Wrong notes.** The finger bass played an octave too low and the solo cello an octave too high, in the bundled banks and the packs, since
+  build 59: their collections count octaves another way. **A song that uses them changes octave with this build; it now sounds as it is written.**
+  C4 was a semitone sharp in six instruments: these two, the clean electric guitar, the flatwound bass and the plucked and bowed upright bass
+  (the sampler programs leave the note out when it is C4, and our reader took the lowest key of the group instead). 40 of the 62 timpani strokes
+  sounded an octave too high and eight more on another wrong note, the didgeridoo's one drone stood on three notes, and the clarinet's top
+  note was a semitone low.
+- **Takes out of tune.** Build 74 had tuned the bundled takes and few others. In the packs 1,448 of the 7,896 notes that can be judged were more
+  than 10 cents off, not counting the wrong octaves above; now it is 193, and 161 of those are pianos (below). In the bundled banks it was 98
+  of 1,515, now 33 of 1,542. Worst were the lowest C of the upright Yamaha (four of its five takes 125 to 161 cents flat), the dan tranh (up to
+  70), the vintage bass (62), the wine glasses (54), the flatwound bass (53), the banjo (52, most takes about 40 sharp), the muted guitar (45),
+  kalimba and mbira (43), the upright bass (39) and the nylon guitar (575 of its 958 takes were off, by up to 38).
+- **Strokes that did not belong.** A note recorded several times takes these recordings by turns, and some packs had strangers among them. A
+  third of the nylon guitar's hardest strokes were soft finger strokes, up to 21 dB quieter. Up to a third of the brush kit's bass drum strokes
+  were another drum with the snare buzzing along, 8 to 21 dB quieter (in the app nearly as loud, but much brighter). The upright Yamaha had four
+  quiet takes, the steel guitar five loud, dull ones. On the timpani a repeated G2 or G♯2 jumped by up to half a semitone, because two of the
+  drums ring in two tones; on F3 and G3, where two or three drums share the note, it jumped by 6 to 10 dB; and one of the two drums on A♯2 is a D
+  drum: a tuner reads its loudest tone, but the others (74, 148, 185 and 222 Hz) are those of a D2. These takes are out. What is left was played
+  30 to 40 times in a row through the app's own engine: a hard bass drum with brushes now varies by 3 dB (9 before), a hard E5 of the nylon guitar
+  by 0.6 dB (21.5 before), a soft C4 of the Yamaha by 0.1 dB (16 before).
+- **Soft notes at full force.** Where a collection has no soft take of a note, the loud one played in its place at full level: a soft G♯2 and F3
+  of the timpani, and one note each of the glockenspiel, the dan tranh and the tremolo strings. They play 10 to 12 dB softer now. The tremolo
+  strings' lowest C is still the loudest of its soft notes: 12 dB is the most a take can be lowered.
+- **Drums in one ear.** With their full packs installed, all of the African drums and all of the brush kit but its bass drum played in the left ear
+  only, since build 65 keeps the stereo picture of a pack: the packs hold these drums in the left channel. (Most likely the library pans every
+  microphone aside and brings it back with a controller that our reader skipped, as it does with the tuning; the collection is not at hand to
+  look.) The app's engine now puts a recording that sounds in one channel only in the centre, as loud as it was at the side: the packs people have
+  play right without a download. In the brush kit these drums were also 3.7 dB lower against the bass drum than in the app; its new pack makes up
+  for that. The reader follows pan controllers now, and a kit with a drum in one ear does not build.
+- **Notes that stood out in level.** Played note by note through the app's engine:
+  - The brass section's trombone (up to D♯3) was 16 to 18 dB weaker than the horn that goes on from E3, 7 dB at full force, so a bass line of the
+    section all but vanished. It plays 12 dB louder, the most a take can be raised, and is within about 6 dB of the horn, in the app and the pack.
+  - The A3 of the solo cello was 5 to 9 dB louder than the notes beside it, in the app and the pack.
+  - In A♯3, G♯6, A♯6 and C7 of the Steinway and the hard A6 of the upright piano the two channels cancel each other, which left them up to 9 dB
+    weak in the app and the pack. The same fault made the bowed vibes up to C4 13 dB weak in the pack: that recording is out there too now, and the
+    E4 plays its notes, 10 to 12 dB louder than before.
+  - The hang's soft strokes had been lowered twice in the pack, by 6 dB instead of 3.
+  - The corrected timpani strokes land on other keys than before, and from C3 up they would have been 8 to 9 dB louder than in the app. The new pack
+    keeps to the app's level there within 3 dB (at full force E3 and the notes from G3 up are 5 to 8 dB louder: the app has only their medium
+    strokes). Below B2 it stays 3 to 6 dB softer at medium strength, because there the app has only the hard stroke.
+- **Silent takes.** Files with only noise in them became "recordings" of two milliseconds and played as silent notes: soft notes of the grand
+  Kawai, the hollowbody guitar and the marimba, two takes of the plucked violin and one of the soft brushed hi-hat, the bowed vibes' A3 in the
+  app. They are out and a neighbour plays instead; the marimba's soft layer borrows the medium strokes, 9.5 dB quieter. Nothing shorter than
+  0.05 s passes as a note any more.
+- **Tabla.** The right-hand drum drifted between the recordings, from 70 cents under C to 77 over, and one of the six takes of Na lay a semitone
+  and a half from the others. Na, Tin, Tu, Dha and Dhin now share one C, and Tun is tuned with them: its upper modes lie where theirs do, but
+  this open stroke lets the drum's lowest mode ring and is heard as a D (294 Hz). The left-hand drum and the strokes without a pitch stay as
+  recorded.
+- **Power chords end by themselves.** The bundled ones stopped dead (still at -2 to -5 dB 20 ms before their end). Muted chugs now last up to
+  1.4 s with a 0.25 s fade, open chords 4 to 5 s with a 0.9 s fade. This is the only audio that was encoded again.
+- **Packs.** Twenty-two get a new version with the same audio and corrected tables. Whoever has an old one hears the bundled recording of the 25
+  instruments it played plainly wrong until the update is in, and that update starts by itself on Wi-Fi (`InstrumentResolver.tablesSince`).
+  Until then these instruments also play at the level of the bundled recording. For most that is within about 7 dB of the pack. The plucked solo
+  violin is 16 dB louder up to medium strength and the softest notes of the balafon are too, the solo cello is 14 to 15 dB softer at medium
+  strength, the glockenspiel 9 dB softer there, and the didgeridoo 9 dB louder. The brush kit is not among them: its bundled drums are 8 to 14 dB
+  louder than the pack, which a finished song would hear more than the second bass drum. Its update and the others wait for the button. The packs
+  must be on the server before the build goes out.
+- **How it stays this way.** The corrections are in the recipes (`parse.fileTune`, `parse.keycenter`, `parse.fileGain`, `parse.exclude`,
+  `parse.layerExclude`, `layerFillDB`, and `full.fileGain` for the level of a pack alone), and `build.py retune` puts them into finished tables
+  without the source collections; with `--packs` it also writes the new versions into the pack list of the repository. A second run changes nothing
+  (`retable-packs` used to lower the hang's soft strokes by 3 dB with every run). A program that leaves the note out stops the build. `verify` and
+  `check-packs` fail on a take that is too short, on a file name that contradicts its note and on a table that differs from its recipe in a note, a
+  tuning or a level. `verify` also fails on a bank that is off as a whole by more than 15 cents, `check-packs` on a take that plays another note than
+  in the app or lies more than 10 cents from it, and on a correction for a file that does not exist. `verify` cannot tell that one unless the recipe
+  itself leaves the file out: the repository has no list of the recordings that only the packs hold, so `check-packs` has to run before every
+  upload. Tried on a copy: with such faults put back (C4 a semitone off, the violins 40 cents sharp, one take 40 cents away from its recipe) both
+  fail; before this change neither did. **What neither can see**, because the packs carry no measurements of their own: a wrong tuning of a pack
+  take that neither its recipe names nor the app holds (3,602 of 8,562 notes; 75 of them have a tuning, and an independent check read each of
+  those), and a take that was simply recorded too quietly. The seven instruments whose recordings are at hand (tabla, tanpura, overdrive, power
+  chords) were built again from scratch and came out the same as the corrected tables. The tests (`scripts/instruments/test_tuning.py`) run in CI
+  with every change of the sound library.
+
+Left as recorded, on purpose:
+
+- Acoustic pianos are tuned wide at both ends by nature. Only takes more than about 6 cents away from the instrument's own curve were changed,
+  so 142 notes in the packs still read 10 to 44 cents off, all of them below C3 or above B5. In the app the widest are the top notes of the
+  upright piano, up to 41 cents sharp at A7. Honky-tonk is out of tune by design: build 74 brought 17 of its notes to pitch, and the rest plays as
+  recorded, also in the app now (there a wrong automatic reading had moved five more notes by 16 to 29 cents). The Tanzanian kalimba and the
+  nyunga-nyunga keep their own tunings.
+- The timpani are right to about 15 cents, not better: the partials of one drum do not agree. The hardest steel pan strokes make the neighbouring
+  notes ring, and from D4 to A4 they begin 15 to 50 cents sharp and settle within a third of a second; they are tuned where they settle.
+- A hard-plucked slack string starts sharp and falls. The vintage and the flatwound bass are tuned to the first part of the note, so 35 of their 446
+  takes, all hard ones from A1 down, are 20 to 48 cents flat after one and a half seconds. The upright bass's A2 starts flat and reaches its pitch
+  after 0.3 s. One loud G6 of the solo violin wanders within the take, and the mbira's highest key rings with its neighbours.
+- One hard pizzicato E5 of the violins, the soft G6 of the solo violin and one hard A3 of the staccato trumpet: careful readings of each differ by
+  more than the few cents a correction would move it.
+- 674 notes in the packs and 195 in the bundled banks give no reading that two methods agree on (bells, gongs, noise textures, muted strokes,
+  the lowest strings). They were not touched unless the raw spectrum was clear.
+- E5, F♯5, A♯6 and C7 of the soprano recorder start 8 to 12 cents sharp and settle after 1.5 to 3 seconds. Half of that is taken off, so that
+  long notes do not end flat.
+- The strings of a guitar are not equally loud: in the full nylon and steel guitars the same note on another string is often 5 to 12 dB louder or
+  softer (a soft D♯4 of the nylon 18 dB). Takes 8 to 15 dB apart also remain in the studio kit (soft rimshot and toms), the hand percussion, the
+  frame drums, the African kit, the brush kit (swirl, hi-hats), the plucked strings (D3, A4), the mbira's G♯4 and the softest layer of the steel
+  pan; the faintest brushed bass drum strokes (velocity 16 and below) lie up to 18 dB apart.
+- The brush kit's pack as a whole plays each recording about 10 dB softer than the app does, because the level of every instrument is set by the
+  strokes of strength 100, and the two have different ones there. Raising it would change the songs of everybody who has the pack.
+- The pitch of the other kits and the metal needed nothing.
+- Previews of instruments that exist only in a pack are the old ones, because making them needs the source collections. The notes they play moved by
+  8 cents at most (steel pan 11).

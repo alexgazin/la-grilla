@@ -47,7 +47,10 @@
   "root": "Aerophones/Edge-blown Aerophones/Renaissance Organ/8'",
   "include": "\\.wav$",
   "pattern": "RenOrgan_8foot_Room_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "RenOrgan_8foot_Room_C1_rr1.wav": 4
+  }
  },
  "packOnly": true,
  "minLoop": 0.4,

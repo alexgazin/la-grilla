@@ -47,7 +47,10 @@
   "root": "Aerophones/Reed Aerophones/Saxello/Non-Vibrato",
   "include": "\\.wav$",
   "pattern": "_SusNV_MainSpirit_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "BrettSaxello_SusNV_MainSpirit_D3_vl3_rr1.wav": 4
+  }
  },
  "packOnly": true,
  "minLoop": 0.35,

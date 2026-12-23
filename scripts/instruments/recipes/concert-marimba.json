@@ -57,6 +57,16 @@
    "soft": 0,
    "med": 1,
    "loud": 2
+  },
+  "fileTune": {
+   "Marimba_hit_Outrigger_C2_med_01.wav": -2,
+   "Marimba_hit_Outrigger_C2_loud_01.wav": -3,
+   "Marimba_hit_Outrigger_G2_loud_01.wav": 2,
+   "Marimba_hit_Outrigger_C4_soft_01.wav": -4,
+   "Marimba_hit_Outrigger_C4_med_01.wav": -5,
+   "Marimba_hit_Outrigger_C4_loud_01.wav": -5,
+   "Marimba_hit_Outrigger_C6_med_01.wav": -1,
+   "Marimba_hit_Outrigger_C6_loud_01.wav": -1
   }
  },
  "core": {
@@ -67,5 +77,9 @@
    1.0
   ]
  },
- "maxGap": 4
+ "maxGap": 4,
+ "layerFillDB": {
+  "60": -9.5
+ },
+ "notes": "84: two of the soft takes hold no sound; where the soft layer has no take near a note, the medium one plays at layerFillDB, the median of the level steps measured between the two layers (5, 9 and 13 dB)."
 }

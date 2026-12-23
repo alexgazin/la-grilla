@@ -282,7 +282,7 @@
     "peakDB": -36.38,
     "lufs": -45.84,
     "f0": 261.7,
-    "measuredCents": 100.5,
+    "measuredCents": 0.5,
     "seam": 0.9954,
     "errorDB": -35.7,
     "seamBurstDB": -1.02,
@@ -293,7 +293,7 @@
     "peakDB": -32.36,
     "lufs": -41.37,
     "f0": 261.16,
-    "measuredCents": 96.9,
+    "measuredCents": -3.1,
     "seam": 0.995,
     "errorDB": -36.8,
     "seamBurstDB": -1.59,
@@ -370,7 +370,10 @@
   "worstErrorDB": -29.1,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "a181c72d341d37a982522c663a930bb81b047ac1a08d7b9399645a9f2f6a4682"
+  }
  },
  "zones": [
   {
@@ -382,11 +385,12 @@
    "frames": 49814,
    "loopStart": 33716,
    "loopEnd": 49814,
-   "tuneCents": 16.8,
+   "tuneCents": 23.0,
    "gainDB": 0.0,
    "source": "Samples/arco_looped/eb1_vl1_down.wav",
    "sourceSha256": "0ed417f747124d71a98fc07b6688e4070c338244f235032e9c00d27202fb5d15",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 27,
@@ -401,7 +405,8 @@
    "gainDB": 0.0,
    "source": "Samples/arco_looped/eb1_vl3_down.wav",
    "sourceSha256": "f39e3bb66115514141855d070f140005912ee53438f8cccfb9f6b7b3442710ce",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 30,
@@ -412,11 +417,12 @@
    "frames": 50614,
    "loopStart": 35796,
    "loopEnd": 50614,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Samples/arco_looped/gb1_vl1_down.wav",
    "sourceSha256": "2c628d5ce912703057d1525dc4f7c32d0eb5c0555ab60fe523f3304425f11549",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 30,
@@ -427,7 +433,7 @@
    "frames": 57330,
    "loopStart": 44616,
    "loopEnd": 57330,
-   "tuneCents": -5.5,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Samples/arco_looped/gb1_vl3_down.wav",
    "sourceSha256": "f87e7afb4f76da58f69e7eecc845a258efbacb042cd7ee62d92e8b1eb630911b",
@@ -442,11 +448,12 @@
    "frames": 50134,
    "loopStart": 33552,
    "loopEnd": 50134,
-   "tuneCents": -11.3,
+   "tuneCents": 3.0,
    "gainDB": 0.0,
    "source": "Samples/arco_looped/a1_vl1_down.wav",
    "sourceSha256": "3eb8c3f91993970deebae2e3a30bea99f18acd2858db4d2c00a7e11caf5807fd",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 33,
@@ -476,7 +483,8 @@
    "gainDB": 0.0,
    "source": "Samples/arco_looped/c2_vl1_down.wav",
    "sourceSha256": "597b4a9a08bdf01a733eb80b21e35192d2296329775d3c3e71c1072c088c7cc9",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 36,
@@ -487,11 +495,12 @@
    "frames": 60434,
    "loopStart": 47004,
    "loopEnd": 60434,
-   "tuneCents": -13.2,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Samples/arco_looped/c2_vl3_down.wav",
    "sourceSha256": "cf9796734b4f8b4094ec745c3d8ad79424215c983d070ce1c9dfa6cccffaa411",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 39,
@@ -506,7 +515,8 @@
    "gainDB": 0.0,
    "source": "Samples/arco_looped/eb2_vl1_down.wav",
    "sourceSha256": "40b1d3af6c77d95fc7f7bacbd2ceb5e5847027866e6c322623ac3ee41b8722bc",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 39,
@@ -536,7 +546,8 @@
    "gainDB": 0.0,
    "source": "Samples/arco_looped/gb2_vl1_down.wav",
    "sourceSha256": "2fbec8bfa40b4d4a5482e3dbcd6aa442fb735740de75a2ac10de48801d326f57",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 42,
@@ -551,7 +562,8 @@
    "gainDB": 0.0,
    "source": "Samples/arco_looped/gb2_vl3_down.wav",
    "sourceSha256": "7ee674b278f1af2c83d85988912677eb5067595d0513a36cc4b9f28b172e01b5",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 45,
@@ -562,11 +574,12 @@
    "frames": 46774,
    "loopStart": 19664,
    "loopEnd": 46774,
-   "tuneCents": 0.0,
+   "tuneCents": 5.0,
    "gainDB": 0.0,
    "source": "Samples/arco_looped/a2_vl1_down.wav",
    "sourceSha256": "5bf70f83f6ebc2c9345369c91b1e0415b48c626fd9fa298d127a3e7c7070bbb6",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 45,
@@ -596,7 +609,8 @@
    "gainDB": 0.0,
    "source": "Samples/arco_looped/c3_vl1_down.wav",
    "sourceSha256": "dcdb0994f6bbdc6da1c74bb6b7e6600e68e3618b5614114eee11a62abf614603",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 48,
@@ -637,11 +651,12 @@
    "frames": 59270,
    "loopStart": 47476,
    "loopEnd": 59270,
-   "tuneCents": 6.8,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Samples/arco_looped/eb3_vl3_down.wav",
    "sourceSha256": "1ee74eaf8a1800e48abe74f3a304cfc250478bce403572dd3993f794e85b076a",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 54,
@@ -686,7 +701,8 @@
    "gainDB": 0.0,
    "source": "Samples/arco_looped/a3_vl1_down.wav",
    "sourceSha256": "2162a9f35e1868e0fcac4e80abc3cbad57f1ac3e7d332f9faf7996feda7646ea",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 57,
@@ -704,7 +720,7 @@
    "collection": "karoryfer-meatbass"
   },
   {
-   "pitch": 59,
+   "pitch": 60,
    "velocityTop": 88,
    "variant": 0,
    "kind": 0,
@@ -712,14 +728,14 @@
    "frames": 50774,
    "loopStart": 37944,
    "loopEnd": 50774,
-   "tuneCents": -100.0,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Samples/arco_looped/c4_vl1_down.wav",
    "sourceSha256": "70d4c9ca5d86f4ec643ef40e5d7eba6f2c11ed207b391779935bc212b5844928",
    "collection": "karoryfer-meatbass"
   },
   {
-   "pitch": 59,
+   "pitch": 60,
    "velocityTop": 127,
    "variant": 0,
    "kind": 0,
@@ -727,11 +743,12 @@
    "frames": 60822,
    "loopStart": 47948,
    "loopEnd": 60822,
-   "tuneCents": -99.0,
+   "tuneCents": 1.0,
    "gainDB": 0.0,
    "source": "Samples/arco_looped/c4_vl3_down.wav",
    "sourceSha256": "c532342996d653058172857ee8b18848a5845c67e29e94fa890061441c575e40",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 63,
@@ -746,7 +763,8 @@
    "gainDB": 0.0,
    "source": "Samples/arco_looped/eb4_vl1_down.wav",
    "sourceSha256": "8468b5bf9d05a89541d3c44bee6ec95f8c29d000b993fdee9c465c0c3f8c3bd0",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 63,
@@ -757,11 +775,12 @@
    "frames": 55584,
    "loopStart": 42312,
    "loopEnd": 55584,
-   "tuneCents": 11.3,
+   "tuneCents": 7.0,
    "gainDB": 0.0,
    "source": "Samples/arco_looped/eb4_vl3_down.wav",
    "sourceSha256": "76da62061eb22c85855e3d5b8ca31502a0df9ae953fb5ef72ac73a079161267a",
-   "collection": "karoryfer-meatbass"
+   "collection": "karoryfer-meatbass",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,

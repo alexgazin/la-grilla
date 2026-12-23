@@ -568,7 +568,10 @@
   "worstErrorDB": -28.4,
   "medianSemitoneOffset": null,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "9799ecb2137bfe7298680571cd1edec9d5385a38e75cc46160b3f1c70b7b0b71"
+  }
  },
  "zones": [
   {
@@ -625,11 +628,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 66.0,
    "gainDB": 0.0,
    "source": "na_rr1.flac",
    "sourceSha256": "3d05347ecaaa957165778eaf20e6fe4ce6cbd7e4b044b76f10413250806f685a",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 1,
@@ -640,11 +644,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 71.0,
    "gainDB": 0.0,
    "source": "na_rr2.flac",
    "sourceSha256": "5261e5b8689194384a3d0093afcc33befb179024012aa6563acecb5f938d6cd3",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 1,
@@ -655,11 +660,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 68.0,
    "gainDB": 0.0,
    "source": "na_rr3.flac",
    "sourceSha256": "42d17708d50f58d65a8bbb8ecad2545d4715fd2f08e96ce5531c79782219ee5b",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 2,
@@ -715,11 +721,12 @@
    "frames": 15999,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -34.0,
    "gainDB": 0.0,
    "source": "tun_rr1.flac",
    "sourceSha256": "cde6f20444d5739ed309a74266663bfb3d826d8d3c23ee9a72ed539be8f34dd8",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 3,
@@ -730,11 +737,12 @@
    "frames": 15999,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -31.0,
    "gainDB": 0.0,
    "source": "tun_rr2.flac",
    "sourceSha256": "0a97b5aa882b35850deee07c7f79665c2677f66cab12416be1a8f63771a7c040",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 3,
@@ -745,11 +753,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -31.0,
    "gainDB": 0.0,
    "source": "tun_rr3.flac",
    "sourceSha256": "6e6eb6295d193392147b2f8fd8e81ed6c503d06ed883d5f50370fdec073611fb",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 4,
@@ -760,11 +769,12 @@
    "frames": 15999,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 12.0,
    "gainDB": 0.0,
    "source": "dha_rr1.flac",
    "sourceSha256": "8c8e368238c05149806924bcf4900854b0a07f6b43e08209cdd76c03d683d44b",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 4,
@@ -775,11 +785,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 12.0,
    "gainDB": 0.0,
    "source": "dha_rr2.flac",
    "sourceSha256": "8cf4047080e59f4723cbb6c1939f323b255a7ab295b0f37218721819c5a67af2",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 4,
@@ -790,11 +801,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "dha_rr3.flac",
    "sourceSha256": "d8fb8367adbc1b07862da5f37790b0a1a128d40d1700b2a0514c18b0703598a2",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 5,
@@ -895,11 +907,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -10.0,
    "gainDB": 0.0,
    "source": "dhin_rr1.flac",
    "sourceSha256": "cdc4d43f7359a65f079f0f5900148e0dc5f556f778962679aacc34bff35d7452",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 7,
@@ -910,11 +923,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -15.0,
    "gainDB": 0.0,
    "source": "dhin_rr2.flac",
    "sourceSha256": "7cedae0ff087e4b0a491ae3e97ee19fe8c62d6db469a2881af28753ec508712b",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 7,
@@ -925,11 +939,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -16.0,
    "gainDB": 0.0,
    "source": "dhin_rr3.flac",
    "sourceSha256": "c28f6c0cf846f939ec9b8d6e75133eb867981c648387b991f6e21a357e96e7b2",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 8,
@@ -940,11 +955,12 @@
    "frames": 15999,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 14.0,
    "gainDB": 0.0,
    "source": "tu_rr1.flac",
    "sourceSha256": "1424e8f9ef65324577e260ea145de0f7715386161ea31b6480b0e237d2b0ea5b",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 8,
@@ -955,11 +971,12 @@
    "frames": 6402,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 15.0,
    "gainDB": 0.0,
    "source": "tu_rr2.flac",
    "sourceSha256": "5b9e2655ca2dc4c09195317eb63844e1a587f4c906a0113e33f19ae6fb96b257",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 8,
@@ -970,11 +987,12 @@
    "frames": 15999,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 16.0,
    "gainDB": 0.0,
    "source": "tu_rr3.flac",
    "sourceSha256": "d938460ece825530b3b25cb0913dc18a9e68dd2877022e75070be2f9b0c66f1c",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 9,
@@ -985,11 +1003,12 @@
    "frames": 15999,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 12.0,
    "gainDB": 0.0,
    "source": "dha_rr1.flac",
    "sourceSha256": "8c8e368238c05149806924bcf4900854b0a07f6b43e08209cdd76c03d683d44b",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 9,
@@ -1000,11 +1019,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 12.0,
    "gainDB": 0.0,
    "source": "dha_rr2.flac",
    "sourceSha256": "8cf4047080e59f4723cbb6c1939f323b255a7ab295b0f37218721819c5a67af2",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 9,
@@ -1015,11 +1035,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "dha_rr3.flac",
    "sourceSha256": "d8fb8367adbc1b07862da5f37790b0a1a128d40d1700b2a0514c18b0703598a2",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 10,
@@ -1120,11 +1141,12 @@
    "frames": 15999,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 14.0,
    "gainDB": 0.0,
    "source": "tu_rr1.flac",
    "sourceSha256": "1424e8f9ef65324577e260ea145de0f7715386161ea31b6480b0e237d2b0ea5b",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 12,
@@ -1135,11 +1157,12 @@
    "frames": 6402,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 15.0,
    "gainDB": 0.0,
    "source": "tu_rr2.flac",
    "sourceSha256": "5b9e2655ca2dc4c09195317eb63844e1a587f4c906a0113e33f19ae6fb96b257",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 12,
@@ -1150,11 +1173,12 @@
    "frames": 15999,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 16.0,
    "gainDB": 0.0,
    "source": "tu_rr3.flac",
    "sourceSha256": "d938460ece825530b3b25cb0913dc18a9e68dd2877022e75070be2f9b0c66f1c",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 13,
@@ -1165,11 +1189,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -65.0,
    "gainDB": 0.0,
    "source": "nasoft_rr1.flac",
    "sourceSha256": "63dcff8c569887f39d1d1aaf748f9d4a428ff612af49af8befe95869d659175e",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 13,
@@ -1180,11 +1205,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -67.0,
    "gainDB": 0.0,
    "source": "nasoft_rr2.flac",
    "sourceSha256": "17432ba2a87c1686def3b20631755e809a3e0e919435cbc7f46d0458e42202b9",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 13,
@@ -1195,11 +1221,12 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -65.0,
    "gainDB": 0.0,
    "source": "nasoft_rr3.flac",
    "sourceSha256": "d173658e970c011fd69b8aa2e43d3822a4af46c624e89b179cad20306701c9f2",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 14,
@@ -1255,11 +1282,12 @@
    "frames": 15084,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -28.0,
    "gainDB": 0.0,
    "source": "tin_rr1.flac",
    "sourceSha256": "7ac7dd081c50bd7c92b86410533675e5cc9807be33a9af9b6600f16390f27d00",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 15,
@@ -1270,11 +1298,12 @@
    "frames": 15689,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -29.0,
    "gainDB": 0.0,
    "source": "tin_rr2.flac",
    "sourceSha256": "f5f26591dde1609f07a471b20fd6abe4b8d69d7d847477dbc9e83ac5e4a8c6b2",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   },
   {
    "pitch": 15,
@@ -1285,11 +1314,12 @@
    "frames": 15532,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -29.0,
    "gainDB": 0.0,
    "source": "tin_rr3.flac",
    "sourceSha256": "ca8078a96c63f8b0f4569ef98fa58b9b6c14bea76690933d28f1f681b063a6cf",
-   "collection": "tabla"
+   "collection": "tabla",
+   "libraryCents": 0.0
   }
  ]
 }

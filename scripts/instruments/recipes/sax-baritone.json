@@ -58,7 +58,10 @@
    "p": 0,
    "f": 1
   },
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "g2_looped_f.wav": 1
+  }
  },
  "core": {
   "step": 3,

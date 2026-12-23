@@ -48,7 +48,13 @@
   "root": "Idiophones/Friction Idiophones/Wine Glasses/Sustains",
   "include": "\\.wav$",
   "pattern": "glass\\d_(?P<note>[A-G]#?-?\\d)_Slow_\\d_[Mm]ain",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "glass1_D#4_Slow_1_Main.wav": -28,
+   "glass2_F#4_Slow_1_Main.wav": 12,
+   "glass3_A#4_Slow_1_Main.wav": -54,
+   "glass4_D5_Slow_2_Main.wav": -6
+  }
  },
  "core": {
   "step": 3,

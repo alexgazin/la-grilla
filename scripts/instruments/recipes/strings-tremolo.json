@@ -55,7 +55,16 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 0,
-   "maxPitch": 54
+   "maxPitch": 54,
+   "exclude": "trem_B1_v1_1\\.wav$",
+   "fileTune": {
+    "trem_C1_v2_1.wav": 6,
+    "trem_E1_v1_1.wav": 9,
+    "trem_E1_v2_1.wav": 15,
+    "trem_G1_v1_1.wav": 10,
+    "trem_F2_v1_1.wav": 4,
+    "trem_F2_v2_1.wav": -4
+   }
   },
   {
    "type": "folder",
@@ -65,7 +74,11 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 55,
-   "maxPitch": 64
+   "maxPitch": 64,
+   "fileTune": {
+    "Violas_trem_G2_v1_rr1.wav": 4,
+    "Violas_trem_B2_v1_rr1.wav": 3
+   }
   },
   {
    "type": "folder",
@@ -75,7 +88,12 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)",
    "octaveOffset": 1,
    "minPitch": 65,
-   "maxPitch": 127
+   "maxPitch": 127,
+   "exclude": "VlnEns_Trem_F#3_v1\\.wav$",
+   "fileTune": {
+    "VlnEns_Trem_A3_v2.wav": 6,
+    "VlnEns_Trem_C4_v1.wav": -3
+   }
   }
  ],
  "core": {
@@ -84,5 +102,10 @@
   "seconds": 1.4
  },
  "minLoop": 0.4,
- "attack": 0.3
+ "attack": 0.3,
+ "maxGap": 5,
+ "layerFillDB": {
+  "88": -12
+ },
+ "notes": "84: two notes were recorded only softly, about 20 to 30 dB under their neighbours, and played those takes however hard the key was struck: the cellos' B1 and the violins' F♯3 (as the files are named). They are left out; the notes beside them play instead. layerFillDB: the lowest C was recorded only loudly, about 36 dB over the soft notes beside it; soft playing gets that take 12 dB down, the most a zone can be lowered."
 }

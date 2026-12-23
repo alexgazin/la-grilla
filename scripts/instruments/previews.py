@@ -1,9 +1,10 @@
 """4-second previews rendered through the app's kernel (lgs_lab render links GrillaKernel.cpp).
 
-Each core bank is decoded (as the app does), built into an LGS2 bank and played with a short phrase
-that suits its kind: an arpeggio and chord for keys and plucked sounds, a slow line for sustained
-sounds, a bass figure, a two-bar beat for kits, two long notes for textures. The render is set to
-−16 LUFS (K-weighted, peak ≤ −1 dBFS), downmixed to mono and encoded as AAC 64 kbps at 32 kHz.
+Each core bank is decoded and built into an LGS3 bank as the app does it, every take at its own tuning
+and gain, and played with a short phrase that suits its kind: an arpeggio and chord for keys and plucked
+sounds, a slow line for sustained sounds, a bass figure, a two-bar beat for kits, two long notes for
+textures. The render is set to −16 LUFS (K-weighted, peak ≤ −1 dBFS), downmixed to mono and encoded as
+AAC 64 kbps at 32 kHz.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 import audio
+import formats
 import recipes
 
 REPO = Path(__file__).resolve().parents[2]
@@ -77,7 +79,8 @@ def _bank_files(table: dict, folder: Path, bank: Path) -> tuple[Path, Path]:
     raw = folder / "stream.raw"
     audio.decode_m4a(bank, raw, table["rate"], table["channels"])
     zones = folder / "zones.txt"
-    zones.write_text("".join(f"{z['pitch']} {z['velocityTop']} {z['variant']} {z['offset']} {z['frames']} {z['loopStart']}\n"
+    zones.write_text("".join(f"{z['pitch']} {z['velocityTop']} {z['variant']} {z['offset']} {z['frames']} {z['loopStart']} "
+                             f"{z['frames'] if z['loopStart'] else 0} {z.get('tuneCents', 0)} {z.get('gainDB', 0)}\n"
                              for z in table["zones"] if z["kind"] == 0))
     return raw, zones
 
@@ -87,9 +90,8 @@ def _render(table: dict, bank: Path, notes, seconds: float, gain: float, folder:
     note_file = folder / "notes.txt"
     note_file.write_text("".join(f"{t} {d} {p} {v} {pad}\n" for t, d, p, v, pad in notes))
     has_loops = any(z["loopStart"] for z in table["zones"])
-    flags = 1 if (table["flags"] & 1) and not has_loops else 0
-    kit = 1 if table["kind"] == "kit" else 0
-    return audio.lab("render", raw, table["rate"], zones, note_file, out, f"seconds={seconds}", f"flags={flags}", f"kit={kit}",
+    flags = table["flags"] & ~(formats.FLAG_RINGS_OUT if has_loops else 0)
+    return audio.lab("render", raw, table["rate"], zones, note_file, out, f"seconds={seconds}", f"flags={flags}",
                      f"gain={gain:.6f}", "window=" + str(seconds))
 
 

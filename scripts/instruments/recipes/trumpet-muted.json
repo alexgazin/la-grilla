@@ -52,7 +52,14 @@
   "root": "Brass/Trumpet/straightM-sus",
   "include": "\\.wav$",
   "pattern": "-sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "Sum_SHTrumpet_straightM-sus_A#2_v1_rr1.wav": 6,
+   "Sum_SHTrumpet_straightM-sus_A#2_v3_rr1.wav": 0,
+   "Sum_SHTrumpet_straightM-sus_C3_v3_rr1.wav": 0,
+   "Sum_SHTrumpet_straightM-sus_G3_v3_rr1.wav": 1,
+   "Sum_SHTrumpet_straightM-sus_F4_v3_rr1.wav": 0
+  }
  },
  "core": {
   "step": 3,

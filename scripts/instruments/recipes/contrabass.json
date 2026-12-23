@@ -52,7 +52,13 @@
   "root": "Strings/Solo Contrabass/SusVib",
   "include": "\\.wav$",
   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "BKCtbss_SusVib_G0_v1_rr1.wav": 2,
+   "BKCtbss_SusVib_G#1_v1_rr1.wav": 0,
+   "BKCtbss_SusVib_G#2_v3_rr1.wav": 1,
+   "BKCtbss_SusVib_B2_v3_rr1.wav": 0
+  }
  },
  "core": {
   "step": 3,

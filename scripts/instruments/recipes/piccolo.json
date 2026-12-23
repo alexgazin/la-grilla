@@ -54,11 +54,11 @@
   "pattern": "piccolo_(?P<note>[A-G]#?-?\\d)_sustain(?P<rr>\\d)",
   "octaveOffset": 1,
   "fileTune": {
-   "piccolo_G4_sustain1.wav": -6.9,
-   "piccolo_C5_sustain1.wav": 5.2,
-   "piccolo_G5_sustain1.wav": -7.9,
-   "piccolo_C6_sustain1.wav": -10.2,
-   "piccolo_G6_sustain1.wav": -5.5
+   "piccolo_G4_sustain1.wav": 1,
+   "piccolo_C5_sustain1.wav": 3,
+   "piccolo_G5_sustain1.wav": -4,
+   "piccolo_C6_sustain1.wav": -6,
+   "piccolo_G6_sustain1.wav": 3
   }
  },
  "core": {

@@ -53,7 +53,22 @@
   "root": "Strings/Cello Section/susvib",
   "include": "\\.wav$",
   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "susvib_C1_v1_1.wav": 0,
+   "susvib_E1_v1_1.wav": 4,
+   "susvib_E1_v3_1.wav": 4,
+   "susvib_B1_v1_1.wav": 0,
+   "susvib_B1_v3_1.wav": -1,
+   "susvib_F2_v1_1.wav": 0,
+   "susvib_F2_v3_1.wav": 0,
+   "susvib_C3_v1_1.wav": 0,
+   "susvib_C3_v3_1.wav": 2,
+   "susvib_G3_v1_1.wav": -1,
+   "susvib_D4_v1_1.wav": -1,
+   "susvib_D4_v3_1.wav": -1,
+   "susvib_F4_v3_1.wav": 0
+  }
  },
  "core": {
   "step": 3,

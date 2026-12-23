@@ -46,6 +46,8 @@ MAX_LAYERS = 16
 # 65: a pack plan entry chooses its codec: "aac" (the default, every pack up to build 64) or "flac" (lossless 16-bit).
 CODECS = {"aac", "flac"}
 MAX_VARIANTS = 16
+MAX_GAIN_DB, MAX_TUNE_CENTS = 12, 2400
+MAX_APART_CENTS = 10   # 84: how far a take's tuning may lie from the same take's in the app's bank
 DEFAULT_HEAD_MS = 200
 
 
@@ -76,6 +78,8 @@ def kernel_problems(table: dict, head_ms: int = DEFAULT_HEAD_MS) -> list[str]:
             same = (z["pitch"], z["velocityTop"]) == (last["pitch"], last["velocityTop"])
             if z["variant"] != (last["variant"] + 1 if same else 0):
                 problems.append(f"zone {index}: variant {z['variant']} after {last['variant']} (pitch {z['pitch']}, top {z['velocityTop']})")
+        if abs(z.get("gainDB", 0)) > MAX_GAIN_DB or abs(z.get("tuneCents", 0)) > MAX_TUNE_CENTS:
+            problems.append(f"zone {index}: {z.get('gainDB')} dB and {z.get('tuneCents')} cents (at most ±{MAX_GAIN_DB} dB, ±{MAX_TUNE_CENTS} cents)")
         previous[kind] = z
         tops[kind].add(z["velocityTop"])
     for kind, name in ((0, "note"), (1, "release")):
@@ -174,8 +178,10 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path, codec: str = "aac"
     full = dict(recipe.get("full", {}))
     if full.get("parse"):   # the full version can read a richer program (e.g. stereo samples)
         recipe = dict(recipe, parse=full["parse"])
-    regions = core.load_regions(recipe)
+    regions = core.load_regions(recipe, full=True)
     chosen = pick.full_zones(regions, full, kit)
+    if full.get("fileGain"):   # 84: measured on the pack's earlier audio; this build sets its level and its microphones anew
+        print(f"  {rid}: full.fileGain was measured on the pack's last audio: measure the levels again (recipes/{rid}.json)", flush=True)
     rate, channels = _source_format([r for r, _, _ in chosen])
     max_seconds = float(full.get("maxSeconds", 12.0 if recipe.get("loop") else 20.0))
     stats = []
@@ -187,7 +193,9 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path, codec: str = "aac"
         loop_recipe["attack"] = max(0.3, float(recipe.get("attack", 0.25)))
         seconds = max_seconds if region.kind == 0 else min(4.0, max_seconds)
         stats.append(core._prep_zone(work, index, region, loop_recipe, seconds, rate, channels))
-    keep = [i for i, s in enumerate(stats) if s["sourcePeakDB"] >= -55 and s["frames"] >= 64]
+    stays = pick.sounding([(r.kind, r.pitch, top) for r, top, _ in chosen],
+                          [s["sourcePeakDB"] < -55 or s["frames"] < formats.MIN_ZONE_SECONDS * rate for s in stats])
+    keep = [i for i, stay in enumerate(stays) if stay and stats[i]["frames"] >= 64]
     chosen = [chosen[i] for i in keep]
     stats = [stats[i] for i in keep]
     # The same level as the core bank (pipeline-matched: the core's gain applies to the pack).
@@ -212,7 +220,8 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path, codec: str = "aac"
         notes = [i for i, (r, t, v) in enumerate(chosen) if r.kind == 0 and t == level_top and v == 0]
         candidates = [min(notes, key=lambda i: abs(chosen[i][0].pitch - level_pitch))] if notes else []
     candidates = candidates or [0]
-    measured = 10 * math.log10(sum(10 ** ((stats[i]["lufs"] + chosen[i][0].volume) / 10) for i in candidates) / len(candidates))
+    measured = 10 * math.log10(sum(10 ** ((stats[i]["lufs"] + chosen[i][0].volume + chosen[i][0].extra["fileGain"]) / 10)
+                                   for i in candidates) / len(candidates))
     if rid in recipes.LEGACY_IDS and not kit:
         # A build-58 instrument: its full version matches the bank songs already play (the 58
         # zone nearest the level note, middle layer), not the 59 reference.
@@ -245,8 +254,11 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path, codec: str = "aac"
         # Opt-in (full.autoTune): the measured tuning the core applies, measured the same way (source_cents).
         tune = core.auto_tune(region, core.source_cents(source, region), recipe) if full.get("autoTune") and not kit else region.tune
         zones.append(formats.zone(region.pitch, top, variant, region.kind, start, s["frames"], s["loopStart"],
-                                  s["loopEnd"] if s["loopEnd"] else 0, tune, makeup,
-                                  source=region.file, source_sha256=sources.file_sha(source, region.file), collection=source["id"]))
+                                  s["loopEnd"] if s["loopEnd"] else 0, tune, makeup + region.extra["fileGain"],
+                                  source=region.file, source_sha256=sources.file_sha(source, region.file), collection=source["id"],
+                                  library_cents=region.extra.get("libraryTune")))
+    if recipe.get("layerFillDB"):
+        zones = pick.ordered(pick.fill_layers(zones, recipe["layerFillDB"]))
     flags = formats.FLAG_HERMITE | (formats.FLAG_KIT if kit else 0) | (formats.FLAG_RINGS_OUT if recipe.get("ringsOut") else 0) | \
         (formats.FLAG_STEREO if channels == 2 else 0)
     tops = sorted({z["velocityTop"] for z in zones if z["kind"] == 0})
@@ -257,7 +269,7 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path, codec: str = "aac"
         zones=zones, tier="full", kind=recipe["kind"],
         level={"reference": "piano-v2", "gainDB": round(applied, 2), "makeupDB": makeup, "offsetDB": round(applied + makeup - wanted, 2),
                "matchedTo": "piano-v2 (as the core)"},
-        digest={"worstErrorDB": worst, "clipped": concat["clipped"]})
+        digest={"worstErrorDB": worst, "clipped": concat["clipped"], "recipeSha256": recipes.sha256(rid), **_layer_gain_note(chosen)})
     table, changes = fit_table(table)
     for change in changes:
         print(f"  {rid}: {change}", flush=True)
@@ -268,6 +280,12 @@ def build_instrument(recipe: dict, out_dir: Path, work: Path, codec: str = "aac"
     for path in work.glob("*.raw"):
         path.unlink()
     return table
+
+
+def _layer_gain_note(chosen: list) -> dict:
+    """The digest's word that the stream holds the recipe's layer trims (`layerGainDB`), so that `retable` does not put
+    them into the rows on top (84)."""
+    return {"layerGainInAudio": True} if any("layerGainDB" in region.extra for region, _, _ in chosen) else {}
 
 
 def _table_flags(recipe: dict, channels: int) -> int:
@@ -288,7 +306,8 @@ def _finish_flac(recipe: dict, full: dict, chosen: list, stats: list, rate: int,
         source = known[region.extra["collection"]]
         tune = core.auto_tune(region, core.source_cents(source, region), recipe) if full.get("autoTune") and not kit else region.tune
         z = formats.zone(region.pitch, top, variant, region.kind, position, s["frames"], s["loopStart"], s["loopEnd"] if s["loopEnd"] else 0,
-                         tune, makeup, source=region.file, source_sha256=sources.file_sha(source, region.file), collection=source["id"])
+                         tune, makeup + region.extra["fileGain"], source=region.file, source_sha256=sources.file_sha(source, region.file), collection=source["id"],
+                         library_cents=region.extra.get("libraryTune"))
         z["_index"] = index
         zones.append(z)
         position += s["frames"]
@@ -319,7 +338,8 @@ def _finish_flac(recipe: dict, full: dict, chosen: list, stats: list, rate: int,
         pcm_sha256=pcm_sha, flags=_table_flags(recipe, channels), layers=tops, zones=kept, tier="full", kind=recipe["kind"],
         level={"reference": "piano-v2", "gainDB": round(applied, 2), "makeupDB": makeup, "offsetDB": round(applied + makeup - wanted, 2),
                "matchedTo": "piano-v2 (as the core)"},
-        digest={"lossless": True, "clipped": concat["clipped"], "fitted": changes})
+        digest={"lossless": True, "clipped": concat["clipped"], "fitted": changes, "recipeSha256": recipes.sha256(rid),
+                **_layer_gain_note(chosen)})
     problems = kernel_problems(table)
     if problems:
         raise ValueError(f"{rid} (pack): the kernel would refuse the table: {problems[0]}")
@@ -435,13 +455,40 @@ def round_mb(value: float) -> float:
     return math.floor(value / 1e5) / 10
 
 
+def bank_problems(table: dict, bank: dict) -> list[str]:
+    """84: a musician hears the app's own bank until the pack is in, and the pack from then on. A take the two share must
+    sound the same note, in tune alike (`MAX_APART_CENTS`), or the song changes when the download ends. The two were
+    tuned apart, so a slip in one of them shows here."""
+    ours = {(z.get("collection"), z.get("source"), z["pitch"]): z["tuneCents"] for z in bank["zones"] if z["kind"] == 0}
+    notes: dict[tuple, set[int]] = {}
+    for collection, source, pitch in ours:
+        notes.setdefault((collection, source), set()).add(pitch)
+    problems = []
+    for z in table["zones"]:
+        take = (z.get("collection"), z.get("source"))
+        if z["kind"] != 0 or take not in notes:
+            continue
+        if z["pitch"] not in notes[take]:
+            problems.append(f"{z['source']} plays note {z['pitch']} here and {sorted(notes[take])} in the app's bank")
+        elif abs(z["tuneCents"] - ours[(*take, z["pitch"])]) > MAX_APART_CENTS:
+            problems.append(f"{z['source']} plays {z['tuneCents']:+g} cents here and {ours[(*take, z['pitch'])]:+g} in the app's bank")
+    return problems
+
+
 def check(root: Path) -> list[str]:
     """Reads every pack as a minimal installer would (raw ustar headers, no tarfile): the file's
     size and sha256 against packs.json, pack.json first and its sha256, every member's sha256 and
-    each zone table against its stream. Returns the problems found."""
+    each zone table against its stream. Model packs hold no zone tables and are not kept here: skipped.
+    84: then what a musician hears of each table: against the kernel's rules, its recipe and the app's own bank.
+    Returns the problems found."""
+    import retune
+    from verify import take_problems
     problems = []
+    recorded: dict[str, set] = {}
     catalog = json.loads((root / "packs.json").read_text())
     for pack in catalog["packs"]:
+        if pack.get("kind") == "model":
+            continue
         path = root / pack["file"]
         if not path.exists():
             problems.append(f"{pack['file']}: missing")
@@ -475,8 +522,18 @@ def check(root: Path) -> list[str]:
                 problems.append(f"{pack['file']}: {instrument['id']} table and stream disagree")
             # Build 61: six packs passed every check above and still failed on the iPhone ("Download failed"):
             # the kernel refused their tables. Check them by the kernel's own rules too.
-            for problem in kernel_problems(table, manifest.get("headMs", DEFAULT_HEAD_MS)):
+            # 84: and by what a listener hears of a table: no silent take, no take on another note than its own, every
+            # correction of the recipe in it, and the same notes as the bank in the app.
+            recipe, bank = recipes.load(instrument["id"]), core.CORE / f"{instrument['id']}.json"
+            app = json.loads(bank.read_text()) if bank.exists() else {"zones": []}
+            recorded.setdefault(instrument["id"], set()).update(
+                (z.get("collection"), z.get("source")) for z in table["zones"] + app["zones"])
+            for problem in kernel_problems(table, manifest.get("headMs", DEFAULT_HEAD_MS)) + \
+                    take_problems(table, recipes.pack_specs(recipe)) + retune.recipe_problems(table, recipe, full=True) + \
+                    bank_problems(table, app):
                 problems.append(f"{pack['file']}: {instrument['id']}: {problem}")
+    for rid, files in sorted(recorded.items()):
+        problems += [f"recipes/{rid}.json: {problem}" for problem in retune.idle_entries(recipes.load(rid), files)]
     return problems
 
 
@@ -558,15 +615,16 @@ def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
     point into the same stream. Zones whose source the recipe now excludes go; pitch, velocityTop and variants come from
     the recipe's regions (layer → `full.tops`, round robins in region order, as `pick.full_zones` would give
     them); tuning is measured where the recipe asks (`full.autoTune`, `core.source_cents` → `core.auto_tune`);
-    a layer trim (`layerGainDB`, baked into the audio by a full build) becomes zone gainDB. Release zones are
-    kept as they are. Returns the table and what changed."""
+    the level is the recipe's (`core.row_gain`: `fileGain`, and a layer trim the audio does not hold), whatever the row
+    played before, so a second run changes nothing (84: until then every run took a layer trim off once more). Release
+    zones are kept as they are. Returns the table and what changed."""
     if recipe["kind"] == "kit":
         raise ValueError(f"{recipe['id']}: retable handles melodic tables")
     full = dict(recipe.get("full", {}))
     if full.get("parse"):
         recipe = dict(recipe, parse=full["parse"])
     known = sources.load_sources()
-    regions = [r for r in core.load_regions(recipe) if r.kind == 0]
+    regions = [r for r in core.load_regions(recipe, full=True) if r.kind == 0]
     by_source: dict[tuple, list] = {}
     for region in regions:
         by_source.setdefault((region.extra["collection"], region.file), []).append(region)
@@ -581,6 +639,7 @@ def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
         raise ValueError(f"{recipe['id']}: {len(layers)} layers but full.tops {tops}")
     top_of = dict(zip(layers, tops))
     notes, dropped, moved = [], [], 0
+    remapped = dict(table, digest=dict(table.get("digest", {}), retabled={"recipeSha256": recipes.sha256(table["id"])}))
     for z in table["zones"]:
         if z["kind"] != 0:
             continue
@@ -589,13 +648,19 @@ def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
             dropped.append(z.get("source"))
             continue
         region = next((r for r in found if top_of.get(r.layer) == z["velocityTop"]), found[0])
+        if not pick.plays(region, top_of[region.layer]):
+            dropped.append(z.get("source"))
+            continue
         moved += region.pitch != z["pitch"]
         source = known[region.extra["collection"]]
         tune = core.auto_tune(region, core.source_cents(source, region), recipe) if full.get("autoTune") else region.tune
-        gain = z["gainDB"] + region.extra.get("layerGainDB", 0.0)
+        gain = core.row_gain(remapped, region.extra["fileGain"], region.extra.get("layerGainDB", 0.0))
         # The zone sits on its region's centre, as a full build places it (a recipe keycenter moves it).
-        notes.append((region, dict(z, pitch=region.pitch, velocityTop=top_of[region.layer], tuneCents=round(float(tune), 2),
-                                   gainDB=round(gain, 2))))
+        row = dict(z, pitch=region.pitch, velocityTop=top_of[region.layer], tuneCents=round(float(tune), 2), gainDB=gain)
+        row.pop("libraryCents", None)
+        if round(float(region.extra["libraryTune"]), 2) != row["tuneCents"]:
+            row["libraryCents"] = round(float(region.extra["libraryTune"]), 2)
+        notes.append((region, row))
     notes.sort(key=lambda item: (item[1]["pitch"], item[1]["velocityTop"], item[0].layer, item[0].rr, item[0].file))
     ordered = [z for _, z in notes]
     previous = None
@@ -606,10 +671,8 @@ def retable(table: dict, recipe: dict) -> tuple[dict, list[str]]:
     releases = [dict(z) for z in table["zones"] if z["kind"] == 1]
     # Ringing out is a table flag, so it follows the recipe as a full build would set it.
     flags = (table["flags"] & ~formats.FLAG_RINGS_OUT) | (formats.FLAG_RINGS_OUT if recipe.get("ringsOut") else 0)
-    fitted = dict(table, zones=ordered + releases, layers=sorted({z["velocityTop"] for z in ordered}), flags=flags)
-    digest = dict(table.get("digest", {}))
-    digest["retabled"] = {"recipeSha256": recipes.sha256(table["id"]), "droppedSources": sorted(dropped)}
-    fitted["digest"] = digest
+    fitted = dict(remapped, zones=ordered + releases, layers=sorted({z["velocityTop"] for z in ordered}), flags=flags)
+    fitted["digest"]["retabled"]["droppedSources"] = sorted(dropped)
     changes = [f"{len(dropped)} zones dropped (excluded sources)", f"layers {fitted['layers']}",
                f"round robin {1 + max((z['variant'] for z in ordered), default=0)}",
                f"tuned {sum(1 for z in ordered if z['tuneCents'])} of {len(ordered)} zones"]

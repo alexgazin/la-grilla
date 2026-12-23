@@ -51,7 +51,7 @@
   "collection": "karoryfer-swirly-drums",
   "program": "Programs/Full_kit.sfz",
   "stack": true,
-  "exclude": "wetter/",
+  "exclude": "wetter/|buzz_kick|snare_edge_vl1_rr1_",
   "padMap": {
    "36": 0,
    "38": 1,
@@ -90,6 +90,11 @@
    "14": 0.5,
    "15": 0.9,
    "default": 0.9
+  }
+ },
+ "full": {
+  "fileGain": {
+   "^(?!marching_kick)": 3.7
   }
  },
  "padLabels": {
@@ -149,5 +154,6 @@
   ]
  ],
  "gmProgram": 40,
- "autoTune": false
+ "autoTune": false,
+ "notes": "84: left out: the kick recorded with the snare's buzz (a different sound, 8 to 21 dB quieter, that took every third or fourth bass drum stroke) and one ghost stroke of the snare's edge 13 dB under its fellows. In the pack's audio every drum but the bass drum is in the left channel only and 3.7 dB weaker against the bass drum than in the app's bank; most likely the SFZ pans them to the side and back with a controller, as it does with tune, and the pipeline did not read pan controllers until 84. The player puts such a take in the centre (GrillaKernel placeVoice), full.fileGain gives the level back. A new build of the pack reads the controller, or stops if a drum still sits in one ear: then full.fileGain has to go."
 }

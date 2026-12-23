@@ -27,12 +27,12 @@
  ],
  "gmProgram": 47,
  "range": [
-  36,
-  59
+  38,
+  60
  ],
  "comfortable": [
-  38,
-  57
+  40,
+  58
  ],
  "roles": [
   "drums",
@@ -54,16 +54,85 @@
   "include": "\\.wav$",
   "pattern": "Timpani(?P<drum>\\d[AB])_hit_v(?P<layer>\\d)_rr(?P<rr>\\d)_main",
   "defaultPitch": 48,
-  "detectPitch": true
+  "keycenter": {
+   "^Timpani(2A|7B)_": 43,
+   "^Timpani7A_": 44,
+   "^Timpani2B_": 45,
+   "^Timpani3A_": 46,
+   "^Timpani3B_": 48,
+   "^Timpani6B_": 52,
+   "^Timpani(4A|6A|8A)_": 53,
+   "^Timpani(5A|8B)_": 55
+  },
+  "exclude": "Timpani(5B_|8A_hit_v(2_rr[23]|5_rr1)_|7A_hit_v(2_rr[12]|3_rr1)_|7B_hit_v(2_rr2|3_rr[12]|5_rr1)_|1B_|6A_hit_v(2_rr2|3_rr[12])_|8B_hit_v3_)",
+  "fileTune": {
+   "Timpani2A_hit_v2_rr1_main.wav": -18,
+   "Timpani7B_hit_v2_rr1_main.wav": 18,
+   "Timpani2A_hit_v2_rr2_main.wav": -28,
+   "Timpani2A_hit_v3_rr1_main.wav": -28,
+   "Timpani7B_hit_v5_rr2_main.wav": -75,
+   "Timpani7A_hit_v5_rr1_main.wav": -76,
+   "Timpani7A_hit_v3_rr2_main.wav": 21,
+   "Timpani7A_hit_v5_rr2_main.wav": -58,
+   "Timpani2B_hit_v2_rr1_main.wav": -35,
+   "Timpani2B_hit_v2_rr2_main.wav": -35,
+   "Timpani2B_hit_v3_rr2_main.wav": -35,
+   "Timpani3A_hit_v2_rr1_main.wav": -16,
+   "Timpani3A_hit_v2_rr2_main.wav": -16,
+   "Timpani3A_hit_v3_rr1_main.wav": -16,
+   "Timpani3A_hit_v3_rr2_main.wav": -16,
+   "Timpani3B_hit_v2_rr1_main.wav": -5,
+   "Timpani3B_hit_v2_rr2_main.wav": -5,
+   "Timpani3B_hit_v3_rr1_main.wav": -5,
+   "Timpani3B_hit_v3_rr2_main.wav": -5,
+   "Timpani3B_hit_v5_rr1_main.wav": -15,
+   "Timpani3B_hit_v5_rr2_main.wav": -17,
+   "Timpani6B_hit_v2_rr1_main.wav": 7,
+   "Timpani6B_hit_v5_rr1_main.wav": -35,
+   "Timpani4A_hit_v2_rr1_main.wav": -31,
+   "Timpani6A_hit_v5_rr1_main.wav": -33,
+   "Timpani8A_hit_v2_rr1_main.wav": 25,
+   "Timpani4A_hit_v2_rr2_main.wav": -31,
+   "Timpani6A_hit_v2_rr1_main.wav": -33,
+   "Timpani4A_hit_v3_rr1_main.wav": -31,
+   "Timpani8A_hit_v3_rr1_main.wav": 57,
+   "Timpani4A_hit_v3_rr2_main.wav": -31,
+   "Timpani8A_hit_v5_rr2_main.wav": 21,
+   "Timpani6A_hit_v5_rr2_main.wav": -43,
+   "Timpani5A_hit_v2_rr1_main.wav": -18,
+   "Timpani5A_hit_v2_rr2_main.wav": -18,
+   "Timpani5A_hit_v3_rr1_main.wav": -18,
+   "Timpani5A_hit_v3_rr2_main.wav": -18,
+   "Timpani8B_hit_v5_rr1_main.wav": -43,
+   "Timpani8B_hit_v5_rr2_main.wav": -43
+  }
  },
  "core": {
   "step": 3,
   "layers": 3,
-  "seconds": 2.2
+  "seconds": 2.2,
+  "pitches": [
+   44,
+   48,
+   52,
+   53,
+   55
+  ]
+ },
+ "full": {
+  "fileGain": {
+   "^Timpani(3B|4A|5A|6A|6B|8A|8B)_": -8.4,
+   "^Timpani7[AB]_hit_v5_": -8.4
+  }
  },
  "level": {
-  "pitch": 48
+  "pitch": 44
  },
  "autoTune": false,
- "maxGap": 5
+ "maxGap": 6,
+ "soundsAt": -12,
+ "layerFillDB": {
+  "60": -12
+ },
+ "notes": "84: the files number eight drums (1…8, A and B) and say no note, and a pitch detector had filed 40 of the 62 strokes an octave under the note they sound and eight more on another wrong note. parse.keycenter holds the notes read by hand from each drum's principal (1,1) mode, fileTune the rest; the tuning is good to about ±15 cents, a drum's partials do not agree better. Left out: drums 1B and 5B (another mode is louder than the principal one: 1B, tones at 74, 114, 148, 185 and 222 Hz, is a D drum that a tuner reads as A♯2), two takes of 8A, and seven strokes of 7A and 7B: on those two drums the principal mode is split into two tones 90 to 100 cents apart, and these seven ring in both alike, so a repeated stroke jumped by up to half a semitone; the strokes that stay ring clearly in one. F3 has three drums, G2 and G3 have two, and a repeated stroke takes them by turns: five strokes that are 6 to 10 dB apart from the others of their note (6A soft, 6A and 8B medium, 8A hard) are left out too. layerFillDB: in the bank in the app the soft layer of G♯2 and F3 has only a hard stroke to play. full.fileGain: the same recordings are 8.4 dB louder in the pack than in the app's bank. −8.4 on the drums from C3 up and on the hard strokes of G2 and G♯2 brings those back to it; the soft and medium strokes below C3 were recorded that much weaker and are in line as they are."
 }

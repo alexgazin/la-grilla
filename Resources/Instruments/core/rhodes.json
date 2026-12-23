@@ -536,7 +536,10 @@
   "worstErrorDB": -35.8,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "245fcef7e56b167783b2bbf0de69c51246a1509f3d45487d59d4bf2f52679fe5"
+  }
  },
  "zones": [
   {
@@ -552,7 +555,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_029__F1_5.flac",
    "sourceSha256": "3ecd3c83a8c69b59ce4fd13c09fff0e3739380b93f2a0b33c36351c5244c33d1",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 29,
@@ -567,7 +571,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_029__F1_3.flac",
    "sourceSha256": "28a618bacb292c247cda9c093fc62a302fc80b81fba42a6b4144142adb84f38e",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 29,
@@ -582,7 +587,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_029__F1_1.flac",
    "sourceSha256": "c4875a604b2cd8e5afdb0d51f1414886f23705a4e4d25fa5382a3d1f342d8b4e",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 35,
@@ -597,7 +603,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_035__B1_5.flac",
    "sourceSha256": "d85c0c43514c14c231380ed8f8b0e61a22598a887f1d26f58b7d0ff763cfd483",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 35,
@@ -612,7 +619,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_035__B1_3.flac",
    "sourceSha256": "7d520eda8b23cddc6b6e116508a18b4fc07bb6bd5d51a881fc29fd59e1674834",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 35,
@@ -642,7 +650,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_040__E2_5.flac",
    "sourceSha256": "1afb865ef15251e77a998b34631050ab6f0999f6a6b884d678c23eb91fffbf91",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -657,7 +666,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_040__E2_3.flac",
    "sourceSha256": "4bc2f8fc117f499b1ec372ca10b507c8aa4cb677f1b32abb654ec7b0093d9183",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -672,7 +682,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_040__E2_1.flac",
    "sourceSha256": "60397dc6310d9d12d2cccc35502b1e1b42785bff554e6f5eee9a6bcdbd5d7a1a",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 45,
@@ -698,11 +709,12 @@
    "frames": 72480,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_045__A2_3.flac",
    "sourceSha256": "72b514adce89a298a92f01ff3769bd1cf98fbd63bb1561e79d35329ba76e56c9",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 45,
@@ -732,7 +744,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_050__D3_5.flac",
    "sourceSha256": "593cc2903dbf73407022c037b7858ba43dc49a4dabfb721d2379f8fbcc25b920",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 50,
@@ -747,7 +760,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_050__D3_3.flac",
    "sourceSha256": "4a53ea8d27ff13ab851d52ed47f4653332c8b58127566816ca66638035e3bdcf",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 50,
@@ -777,7 +791,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_055__G3_5.flac",
    "sourceSha256": "38067883e2fbeb3eaa40f214628a064982d04ede173c7659ef01baefa8707c8b",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 55,
@@ -792,7 +807,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_055__G3_3.flac",
    "sourceSha256": "d60baba22a8a1385746c4f9741744dacc0eec27cf26f6fadc98ff51b2f68a240",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 55,
@@ -807,7 +823,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_055__G3_1.flac",
    "sourceSha256": "a84ff9da081c4db21a87a7b79f58f65acf9f9d43bb709db6b23fef5c7ccfcc73",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -867,7 +884,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_062__D4_5.flac",
    "sourceSha256": "056cad8829503aede551123e327a0eca0429ac5c0e4e6cbecfad17d1e4778659",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -882,7 +900,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_062__D4_3.flac",
    "sourceSha256": "80526fdb708accd386699e1cc9201a2103dbc3bf1e58bf12e27d8c8073645037",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -897,7 +916,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_062__D4_1.flac",
    "sourceSha256": "156dce96f304de710029b83661769c6a429c225e6ad394f2206fdae70f9caf09",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 65,
@@ -957,7 +977,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_071__B4_5.flac",
    "sourceSha256": "f281ba23dc81b40497792faeb7f74b10f83960252371f86bea61e062768711eb",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -972,7 +993,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_071__B4_4.flac",
    "sourceSha256": "90880f068fac5cabb212e989f8caa7853863f87def80b2fbb3876e2d636360f9",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -987,7 +1009,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_071__B4_1.flac",
    "sourceSha256": "9be6df42d3a83f998f368142230ab6bc5c08dd40f6894020f53e9f01e43f06ab",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 76,
@@ -1002,7 +1025,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_076__E5_5.flac",
    "sourceSha256": "3e6e051e7db242155e6ee148d48e5924f8c923f5efcd8c023c28abdaed8bc6e6",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 76,
@@ -1017,7 +1041,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_076__E5_4.flac",
    "sourceSha256": "80fcb37424c3f68aaeef750c2eb3f77eccd75ac80347b9d1d43161276e853569",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 76,
@@ -1032,7 +1057,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_076__E5_1.flac",
    "sourceSha256": "751204353bcb824d06ffa4a9e61ec64ad21242764d7467115267044143c4a726",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 81,
@@ -1047,7 +1073,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_081__A5_5.flac",
    "sourceSha256": "1e1bb62e5651557f647bd51597333dfe65f950a1b2f88461f20147aef7a9bca8",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 81,
@@ -1062,7 +1089,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_081__A5_4.flac",
    "sourceSha256": "16b763c27364166700f920cef191371d12498209293dd218cb90e94aa70e8924",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 81,
@@ -1077,7 +1105,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_081__A5_2.flac",
    "sourceSha256": "2b29129dd82e24755b4dbb851c94e76aeebf8ceaf4d191b16279257099c8754e",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 86,
@@ -1092,7 +1121,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_086__D6_5.flac",
    "sourceSha256": "f9415ac0880734ff1e6d1901b50cb3f7df61bb8146bf867dda4d359e0b6d9278",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 86,
@@ -1107,7 +1137,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_086__D6_4.flac",
    "sourceSha256": "57f8619c7f7527e88dcfbd70e04d19b21f75cb49e5f3e09b8a8779ef815d10d3",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 86,
@@ -1122,7 +1153,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_086__D6_2.flac",
    "sourceSha256": "f12abb2f6d56e603424fa57c62697c8c3c2a5fa1abdb1f4b7d39f5bfae6858f2",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 91,
@@ -1137,7 +1169,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_091__G6_5.flac",
    "sourceSha256": "c04626381b4429bd6393c6d8ad6bd549c91d6d15aa07f9efe3d7d1adaa17169e",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 91,
@@ -1152,7 +1185,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_091__G6_4.flac",
    "sourceSha256": "e63d6b216c77b25c60691dd35a07b4aed8917d291a24c3923c8a796eb9f30896",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 91,
@@ -1167,7 +1201,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_091__G6_2.flac",
    "sourceSha256": "818bc35bb8b13cd77fe2ca087b6e19bc7d4525f6448ff72996c14f6568399486",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 96,
@@ -1182,7 +1217,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_096__C7_5.flac",
    "sourceSha256": "3e308dcb2add9ef08a892cdb63e1800f0843f83c12055f394c95309b25bc0d05",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 96,
@@ -1197,7 +1233,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_096__C7_4.flac",
    "sourceSha256": "288ed6e78699dd97c73d2c2f0bce9d52b7321175d1ab91dfd9c306026a9db220",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   },
   {
    "pitch": 96,
@@ -1212,7 +1249,8 @@
    "gainDB": 0.0,
    "source": "jRhodes3d-mono/A_096__C7_2.flac",
    "sourceSha256": "af9d566a5370a9d24d72cba4d7f8e5cbb9d341795c2ff9165b9704c42c212f2b",
-   "collection": "jrhodes3d"
+   "collection": "jrhodes3d",
+   "libraryCents": 0.0
   }
  ]
 }

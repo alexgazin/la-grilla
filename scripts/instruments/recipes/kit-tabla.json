@@ -78,7 +78,15 @@
    "collection": "tabla",
    "include": "\\.flac$",
    "pattern": "^na_rr(?P<rr>\\d)",
-   "pad": 1
+   "pad": 1,
+   "fileTune": {
+    "na_rr1.flac": 66,
+    "na_rr2.flac": 71,
+    "na_rr3.flac": 68,
+    "na_rr4.flac": 70,
+    "na_rr5.flac": 69,
+    "na_rr6.flac": -78
+   }
   },
   {
    "type": "folder",
@@ -92,14 +100,30 @@
    "collection": "tabla",
    "include": "\\.flac$",
    "pattern": "^tun_rr(?P<rr>\\d)",
-   "pad": 3
+   "pad": 3,
+   "fileTune": {
+    "tun_rr1.flac": -34,
+    "tun_rr2.flac": -31,
+    "tun_rr3.flac": -31,
+    "tun_rr4.flac": -31,
+    "tun_rr5.flac": -31,
+    "tun_rr6.flac": -32
+   }
   },
   {
    "type": "folder",
    "collection": "tabla",
    "include": "\\.flac$",
    "pattern": "^dha_rr(?P<rr>\\d)",
-   "pad": 4
+   "pad": 4,
+   "fileTune": {
+    "dha_rr1.flac": 12,
+    "dha_rr2.flac": 12,
+    "dha_rr3.flac": 6,
+    "dha_rr4.flac": 7,
+    "dha_rr5.flac": 8,
+    "dha_rr6.flac": 8
+   }
   },
   {
    "type": "folder",
@@ -120,21 +144,45 @@
    "collection": "tabla",
    "include": "\\.flac$",
    "pattern": "^dhin_rr(?P<rr>\\d)",
-   "pad": 7
+   "pad": 7,
+   "fileTune": {
+    "dhin_rr1.flac": -10,
+    "dhin_rr2.flac": -15,
+    "dhin_rr3.flac": -16,
+    "dhin_rr4.flac": -15,
+    "dhin_rr5.flac": -15,
+    "dhin_rr6.flac": -18
+   }
   },
   {
    "type": "folder",
    "collection": "tabla",
    "include": "\\.flac$",
    "pattern": "^tu_rr(?P<rr>\\d)",
-   "pad": 8
+   "pad": 8,
+   "fileTune": {
+    "tu_rr1.flac": 14,
+    "tu_rr2.flac": 15,
+    "tu_rr3.flac": 16,
+    "tu_rr4.flac": 23,
+    "tu_rr5.flac": 14,
+    "tu_rr6.flac": 23
+   }
   },
   {
    "type": "folder",
    "collection": "tabla",
    "include": "\\.flac$",
    "pattern": "^dha_rr(?P<rr>\\d)",
-   "pad": 9
+   "pad": 9,
+   "fileTune": {
+    "dha_rr1.flac": 12,
+    "dha_rr2.flac": 12,
+    "dha_rr3.flac": 6,
+    "dha_rr4.flac": 7,
+    "dha_rr5.flac": 8,
+    "dha_rr6.flac": 8
+   }
   },
   {
    "type": "folder",
@@ -155,14 +203,30 @@
    "collection": "tabla",
    "include": "\\.flac$",
    "pattern": "^tu_rr(?P<rr>\\d)",
-   "pad": 12
+   "pad": 12,
+   "fileTune": {
+    "tu_rr1.flac": 14,
+    "tu_rr2.flac": 15,
+    "tu_rr3.flac": 16,
+    "tu_rr4.flac": 23,
+    "tu_rr5.flac": 14,
+    "tu_rr6.flac": 23
+   }
   },
   {
    "type": "folder",
    "collection": "tabla",
    "include": "\\.flac$",
    "pattern": "^nasoft_rr(?P<rr>\\d)",
-   "pad": 13
+   "pad": 13,
+   "fileTune": {
+    "nasoft_rr1.flac": -65,
+    "nasoft_rr2.flac": -67,
+    "nasoft_rr3.flac": -65,
+    "nasoft_rr4.flac": -64,
+    "nasoft_rr5.flac": -67,
+    "nasoft_rr6.flac": -64
+   }
   },
   {
    "type": "folder",
@@ -176,7 +240,15 @@
    "collection": "tabla",
    "include": "\\.flac$",
    "pattern": "^tin_rr(?P<rr>\\d)",
-   "pad": 15
+   "pad": 15,
+   "fileTune": {
+    "tin_rr1.flac": -28,
+    "tin_rr2.flac": -29,
+    "tin_rr3.flac": -29,
+    "tin_rr4.flac": -29,
+    "tin_rr5.flac": -22,
+    "tin_rr6.flac": -29
+   }
   }
  ],
  "padLabels": {
@@ -244,5 +316,6 @@
    "en": "Tin",
    "ru": "Тин"
   }
- }
+ },
+ "notes": "Tabla strokes (Subodh Deolekar, CC BY 4.0). The right-hand drum drifted between the recordings: its second and third modes lie at 506…550 and 753…818 Hz, from 70 cents under to 77 cents over C. parse.fileTune brings every pitched right-hand stroke (Na, Tin, Tu, Tun, Dha, Dhin) to one tuning: modes near 523 and 785 Hz, a C and its fifth. Tun, the open stroke, is heard as a D all the same: it lets the drum's first mode ring at 294 Hz, 28 dB and more over the other two. Ti, Te, Tet and Tr have no pitch to measure, and the left-hand strokes stay as recorded."
 }

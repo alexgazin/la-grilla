@@ -393,7 +393,7 @@ import Foundation
         #expect(bass(upright) == [37, 38, 39, 28], "nothing under E1, the upright's lowest note")
         var finger = project
         finger.tracks[2].studioSound = "bass-finger"
-        #expect(bass(finger).allSatisfy { $0 >= 34 }, "the finger bass's recordings start at A♯1")
+        #expect(bass(finger) == [37, 38, 39, 28], "nothing under E1, the finger bass's lowest string")
         var standIn = project
         standIn.tracks[2].synth = AudibleArrangement.bassSynth
         #expect(bass(standIn) == [37, 38, 39, 28])

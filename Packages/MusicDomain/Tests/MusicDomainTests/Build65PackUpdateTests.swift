@@ -11,7 +11,7 @@ struct Build65PackUpdateTests {
     static let guitars = SoundPack(id: "electric-guitars-full", version: 2,
                                    instruments: ["electric-clean", "electric-muted", "archtop-guitar", "hollowbody-guitar", "electric-di"],
                                    downloadBytes: 159_160_320, installBytes: 917_156_158, manifestSha256: "", minAppBuild: 59)
-    static let world = SoundPack(id: "world-full", version: 2, instruments: ["concert-harp", "kalimba", "hang"],
+    static let world = SoundPack(id: "world-full", version: 2, instruments: ["concert-harp", "strumstick", "hang"],
                                  downloadBytes: 53_647_360, installBytes: 311_826_400, manifestSha256: "", minAppBuild: 59)
     /// An update that changes nothing about how its instruments play.
     static let keys = SoundPack(id: "keys-full", version: 2, instruments: ["rhodes"], downloadBytes: 240_000_000,
@@ -40,17 +40,17 @@ struct Build65PackUpdateTests {
     // MARK: What plays
 
     @Test func anOlderInstallPlaysTheFixedCoreOfTheInstrumentsItPlaysWrong() {
-        for id in ["archtop-guitar", "hang", "electric-clean", "kalimba"] {
+        for id in ["archtop-guitar", "hang", "strumstick"] {
             #expect(InstrumentCatalog.entry(id)?.core != nil && InstrumentCatalog.entry(id)?.full != nil, "\(id) has both versions")
         }
         let old = Self.availability([Self.guitars.id: .updateAvailable(installed: 1, latest: 2), Self.world.id: .installed(version: 1)])
         #expect(InstrumentResolver.resolve("archtop-guitar", availability: old)?.tier == .core, "The bayan of v1 is gone at once")
         #expect(InstrumentResolver.resolve("archtop-guitar", availability: old)?.tier == .core)
         #expect(InstrumentResolver.resolve("hang", availability: old)?.tier == .core)
-        #expect(InstrumentResolver.resolve("electric-clean", availability: old)?.tier == .full, "The pack's other instruments keep their full version")
-        #expect(InstrumentResolver.resolve("kalimba", availability: old)?.tier == .full)
+        #expect(InstrumentResolver.resolve("hollowbody-guitar", availability: old)?.tier == .full, "The pack's other instruments keep their full version")
+        #expect(InstrumentResolver.resolve("strumstick", availability: old)?.tier == .full)
         let new = Self.availability([Self.guitars.id: .installed(version: 2), Self.world.id: .installed(version: 2)])
-        for id in ["archtop-guitar", "hang", "electric-clean"] {
+        for id in ["archtop-guitar", "hang", "hollowbody-guitar"] {
             #expect(InstrumentResolver.resolve(id, availability: new) == InstrumentResolution(id: id, tier: .full, packID: InstrumentCatalog.entry(id)?.full?.packID, packVersion: 2))
         }
         #expect(InstrumentResolver.fixes(Self.guitars, installed: 1, latest: 2) && InstrumentResolver.fixes(Self.world, installed: 1, latest: 2))
@@ -58,23 +58,23 @@ struct Build65PackUpdateTests {
     }
 
     @Test func theSongSaysTheFullVersionNeedsTheUpdate() throws {
-        let project = try Self.song(["archtop-guitar", "electric-clean"])
-        let overdrive = project.tracks[0].id, clean = project.tracks[project.tracks.count - 1].id
+        let project = try Self.song(["archtop-guitar", "hollowbody-guitar"])
+        let archtop = project.tracks[0].id, hollowbody = project.tracks[project.tracks.count - 1].id
         let waiting = InstrumentResolver.notice(project, availability: Self.availability([Self.guitars.id: .updateAvailable(installed: 1, latest: 2)]))
-        #expect(waiting.lightTracks == [overdrive] && waiting.lightInstruments == ["archtop-guitar"])
-        #expect(waiting.tiers[clean] == .full)
+        #expect(waiting.lightTracks == [archtop] && waiting.lightInstruments == ["archtop-guitar"])
+        #expect(waiting.tiers[hollowbody] == .full)
         #expect(waiting.packsToDownload == [Self.guitars.id] && waiting.downloadBytes == Self.guitars.downloadBytes && waiting.canDownload)
         #expect(ExportTier.choices(waiting) == [.downloadFull, .exportNow])
-        // While the update downloads, v1 keeps playing the clean guitar; the overdrive waits for v2.
+        // While the update downloads, v1 keeps playing the hollowbody; the archtop waits for v2.
         var machine = Self.launched(Self.guitars, installed: 1)
         _ = machine.send(.download, to: Self.guitars, context: Self.wifi)
         let downloading = machine.instrumentAvailability(for: [Self.guitars], streaming: true)
-        #expect(InstrumentResolver.resolve("electric-clean", availability: downloading)?.tier == .full)
+        #expect(InstrumentResolver.resolve("hollowbody-guitar", availability: downloading)?.tier == .full)
         let during = InstrumentResolver.notice(project, availability: downloading)
-        #expect(during.lightTracks == [overdrive] && during.packsInProgress == [Self.guitars.id] && during.packsToDownload.isEmpty && during.canWait)
+        #expect(during.lightTracks == [archtop] && during.packsInProgress == [Self.guitars.id] && during.packsToDownload.isEmpty && during.canWait)
         // No newer version known (offline, no list): light, and nothing to download.
         let offline = InstrumentResolver.notice(project, availability: Self.availability([Self.guitars.id: .installed(version: 1)]))
-        #expect(offline.lightTracks == [overdrive] && offline.packsToDownload.isEmpty && offline.packsInProgress.isEmpty)
+        #expect(offline.lightTracks == [archtop] && offline.packsToDownload.isEmpty && offline.packsInProgress.isEmpty)
         // Up to date: nothing to say.
         #expect(!InstrumentResolver.notice(project, availability: Self.availability([Self.guitars.id: .installed(version: 2)])).isNeeded)
     }
@@ -83,8 +83,32 @@ struct Build65PackUpdateTests {
         let entry = try #require(InstrumentCatalog.entry("archtop-guitar"))
         let old = Self.availability([Self.guitars.id: .updateAvailable(installed: 1, latest: 2)])
         #expect(TierBadgeState.make(entry, availability: old) == .lightFullAvailable(downloadBytes: Self.guitars.downloadBytes))
-        let clean = try #require(InstrumentCatalog.entry("electric-clean"))
-        #expect(TierBadgeState.make(clean, availability: old) == .updateAvailable, "Full v1 plays: the update is offered")
+        let hollowbody = try #require(InstrumentCatalog.entry("hollowbody-guitar"))
+        #expect(TierBadgeState.make(hollowbody, availability: old) == .updateAvailable, "Full v1 plays: the update is offered")
+    }
+
+    /// 84: twenty-five instruments more (the finger bass of `basses-full` v6 an octave too low, the solo cello of
+    /// `strings-full` v3 an octave too high, a silent soft marimba). An instrument on the list needs a bundled recording to
+    /// play meanwhile and an update to wait for: the version it names is in the pack list of the repository. The brush kit
+    /// is not on it: the bundled one plays most drums 8 to 14 dB louder than the installed pack, and a finished song would
+    /// hear that more than the stray bass drum strokes the update takes out.
+    @Test func everyInstrumentOnTheListPlaysItsCoreUntilAnUpdateThatExists() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../Resources/Instruments/packs.json")
+            .standardizedFileURL
+        let packs = try PackCatalog.decode(Data(contentsOf: file)).packs
+        #expect(InstrumentResolver.tablesSince.count >= 27)
+        #expect(InstrumentResolver.tablesSince["kit-brushes"] == nil && packs.contains { $0.id == "kit-brushes-full" && $0.version >= 2 })
+        for (id, since) in InstrumentResolver.tablesSince {
+            let entry = try #require(InstrumentCatalog.entry(id), "\(id)")
+            let full = try #require(entry.full, "\(id) has a pack")
+            #expect(entry.core != nil, "\(id): without a core it would play as another instrument")
+            let pack = try #require(packs.first { $0.id == full.packID }, "\(id): \(full.packID)")
+            #expect(pack.instruments.contains(id) && since > 1 && pack.version >= since, "\(id): \(pack.id) is at v\(pack.version)")
+            #expect(InstrumentResolver.fixes(pack, installed: since - 1, latest: pack.version), "\(id): its update starts on its own")
+            let old = InstrumentAvailability(states: [pack.id: .updateAvailable(installed: since - 1, latest: since)], streaming: true)
+            let new = InstrumentAvailability(states: [pack.id: .installed(version: since)], streaming: true)
+            #expect(InstrumentResolver.resolve(id, availability: old)?.tier == .core && InstrumentResolver.resolve(id, availability: new)?.tier == .full, "\(id)")
+        }
     }
 
     // MARK: The update comes on its own

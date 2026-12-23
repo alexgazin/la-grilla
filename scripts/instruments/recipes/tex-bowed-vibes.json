@@ -48,6 +48,7 @@
   "root": "Idiophones/Struck Idiophones/Vibraphone/Bowed",
   "include": "\\.wav$",
   "pattern": "_bowed_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
+  "exclude": "_bowed_A2_",
   "octaveOffset": 1
  },
  "core": {
@@ -57,5 +58,7 @@
  },
  "minLoop": 0.6,
  "attack": 0.6,
- "autoTune": false
+ "autoTune": false,
+ "maxGap": 11,
+ "notes": "84: left out: the A3 bow. Its two channels cancel each other: the app's mono bank had a silent note there and the pack one 13 dB weaker than the notes beside it. E4 plays down to its place."
 }

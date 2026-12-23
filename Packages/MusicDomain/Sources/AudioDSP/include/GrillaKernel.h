@@ -275,7 +275,8 @@ int lg_track_expression(LGKernel *k, const LGTrackExpression *tracks, int count)
 // follows the track's fader, equalizer, sidechain duck and performance repeat:
 // - width (0…1): an LGS3 stereo bank keeps this share of its recorded side (1 = as recorded), mid
 //   and side scaled together to the energy of the voice's mean (its zone's side energy and side–mid
-//   correlation over the first 250 ms, measured at seal);
+//   correlation over the first 250 ms, measured at seal). A zone with sound in one channel only is a mono
+//   recording (84): it has no side and plays in the centre at the same energy;
 // - keySpread (−1…1): melodic sample voices sit across the stereo field by pitch, as a piano or a
 //   harp is heard from the player's seat: the side is the voice × keySpread × clamp((64 − pitch) / 36,
 //   −1, 1) (positive: low left, high right; negative: high left, as a string section from the hall),

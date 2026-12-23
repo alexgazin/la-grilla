@@ -53,7 +53,16 @@
   "root": "Strings/Violin Section/susVib",
   "include": "\\.wav$",
   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "VlnEns_susVib_B2_v1.wav": 1,
+   "VlnEns_susVib_D3_v2.wav": -1,
+   "VlnEns_susVib_F#3_v1.wav": 0,
+   "VlnEns_susVib_F#3_v2.wav": -1,
+   "VlnEns_susVib_A3_v1.wav": 3,
+   "VlnEns_susVib_B4_v1.wav": 0,
+   "VlnEns_susVib_D5_v1.wav": 0
+  }
  },
  "core": {
   "step": 3,

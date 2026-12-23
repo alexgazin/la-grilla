@@ -171,7 +171,10 @@
   "worstErrorDB": -38.4,
   "medianSemitoneOffset": -12,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "265ee1c660c4b0489dd4c481ee1c76f237eb64a47782fa75c3cd1e7f3b562d32"
+  }
  },
  "zones": [
   {
@@ -213,11 +216,12 @@
    "frames": 240000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "tanpura_50.flac",
    "sourceSha256": "7b0848b045d68fee9022d96127b87ae3e9ae124298017d94ee571eb72071a34d",
-   "collection": "tanpura"
+   "collection": "tanpura",
+   "libraryCents": 0.0
   },
   {
    "pitch": 51,

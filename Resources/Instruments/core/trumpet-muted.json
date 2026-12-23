@@ -216,7 +216,10 @@
   "worstErrorDB": -27.7,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "a2ee38e03f5820a207814b546c3141040127962dba8409f9c21800e777b8b19b"
+  }
  },
  "zones": [
   {
@@ -228,11 +231,12 @@
    "frames": 33943,
    "loopStart": 22252,
    "loopEnd": 33943,
-   "tuneCents": 3.19,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_A#2_v1_rr1.wav",
    "sourceSha256": "fabf6aed537c385608db8c0c98866233dc8e28e03e9064e503f133f6f1aaa643",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 58,
@@ -243,7 +247,7 @@
    "frames": 38847,
    "loopStart": 24864,
    "loopEnd": 38847,
-   "tuneCents": 12.13,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_A#2_v3_rr1.wav",
    "sourceSha256": "df6a1a0e2f619759acebabeee8ede7b25ea907d45b90677c5a5e423b9edce9b3",
@@ -273,7 +277,7 @@
    "frames": 35947,
    "loopStart": 18316,
    "loopEnd": 35947,
-   "tuneCents": 5.39,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_C3_v3_rr1.wav",
    "sourceSha256": "43d821be3aaf029edc9aca5c2e5c57a7e9e0633ae3fb94e731f2458daa4475f7",
@@ -322,7 +326,8 @@
    "gainDB": 0.0,
    "source": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_G3_v1_rr1.wav",
    "sourceSha256": "8c530a84c6d208e0cbbf2e308bc5c247759b6af2f6bda37b1151c24aff427072",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 67,
@@ -333,11 +338,12 @@
    "frames": 36527,
    "loopStart": 11520,
    "loopEnd": 36527,
-   "tuneCents": -4.33,
+   "tuneCents": 1.0,
    "gainDB": 0.0,
    "source": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_G3_v3_rr1.wav",
    "sourceSha256": "ecb636d72581b41efce533ce83218200503185ff708e2429f41ff34862b7fce6",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 70,
@@ -397,7 +403,8 @@
    "gainDB": 0.0,
    "source": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_D4_v3_rr1.wav",
    "sourceSha256": "a55df85d86a744ecbc1c8071557658d5d01157a793746d60e2d6634e96b26cf9",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 77,
@@ -412,7 +419,8 @@
    "gainDB": 0.0,
    "source": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_F4_v1_rr1.wav",
    "sourceSha256": "eac609e884505c0954db5849f4da1214befc006c92586f80277cda8c21390de4",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 77,
@@ -423,7 +431,7 @@
    "frames": 37571,
    "loopStart": 15588,
    "loopEnd": 37571,
-   "tuneCents": 4.15,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_F4_v3_rr1.wav",
    "sourceSha256": "193cbb3ef460116ec575dd96fa4241adce90c7d7bbb24ef9b01ef444259548c7",

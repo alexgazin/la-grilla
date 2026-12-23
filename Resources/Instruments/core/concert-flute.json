@@ -149,7 +149,10 @@
   "worstErrorDB": -35.8,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "758b39165f4c2e1ae1a5801ee5358b6b9e9cd7128827faaa40de2ca5970a8a06"
+  }
  },
  "zones": [
   {
@@ -191,11 +194,12 @@
    "frames": 43694,
    "loopStart": 30408,
    "loopEnd": 43694,
-   "tuneCents": 4.16,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Flute/susvib/LDFlute_susvib_A3_v1_1.wav",
    "sourceSha256": "4ea04a7a2ba152752e1b475798619a62f2546f54972caa6ddcd88f29a2046c81",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -221,7 +225,7 @@
    "frames": 41662,
    "loopStart": 23908,
    "loopEnd": 41662,
-   "tuneCents": 5.07,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav",
    "sourceSha256": "83d4eed0c54ebfe25fe9dfb0475fb90a88a43d11777bc2afac879b8b695e494c",
@@ -251,11 +255,12 @@
    "frames": 39249,
    "loopStart": 26368,
    "loopEnd": 39249,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Flute/susvib/LDFlute_susvib_C5_v1_1.wav",
    "sourceSha256": "ecb78c59069866ea7c3327594851827cd2f50c5d411aad422269a88e53614fbe",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 88,

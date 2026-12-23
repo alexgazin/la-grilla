@@ -53,7 +53,16 @@
   "root": "Idiophones/Struck Idiophones/Hand Chimes",
   "include": "\\.wav$",
   "pattern": "sus_(?P<note>[A-G]#?-?\\d)_r(?P<rr>\\d+)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "sus_C3_r01_main.wav": -15,
+   "sus_D3_r01_main.wav": -12,
+   "sus_E3_r01_main.wav": -8,
+   "sus_F#3_r01_main.wav": -12,
+   "sus_F#4_r01_main.wav": -5,
+   "sus_E5_r01_main.wav": -4,
+   "sus_G#5_r01_main.wav": -5
+  }
  },
  "core": {
   "step": 3,

@@ -127,7 +127,10 @@
   "worstErrorDB": -34.4,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "36adb0a18d1951f14a65842d7679ee4438896aa3aa6c5864478bb44ccc02d030"
+  }
  },
  "zones": [
   {
@@ -139,11 +142,12 @@
    "frames": 61248,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -6.82,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck/BowedPsaltery_A#3_Main_Pluck_rr1.wav",
    "sourceSha256": "7787947ce936636260ad05ed55465e8299359b7f5c376769a93607d161274eb6",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -169,7 +173,7 @@
    "frames": 57600,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.04,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck/BowedPsaltery_D4_Main_Pluck_rr1.wav",
    "sourceSha256": "dde20bc47d52e8bff451b3060b27f40e4568697402dc8bab5f63cca964f3d6b0",
@@ -184,7 +188,7 @@
    "frames": 53952,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -3.62,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck/BowedPsaltery_F#4_Main_Pluck_rr1.wav",
    "sourceSha256": "747b40dbd3a5ef04ea9d629e32564bdb84d15d86cc0d9b786e61fe48e76850d3",
@@ -229,7 +233,7 @@
    "frames": 46624,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -6.35,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck/BowedPsaltery_D5_Main_Pluck_rr1.wav",
    "sourceSha256": "7ff1e40a19ad16a5a23ada877af8113aeaf7939e25d5bcae7e801b69ad47bf9f",
@@ -244,7 +248,7 @@
    "frames": 44800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -3.67,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck/BowedPsaltery_E5_Main_Pluck_rr1.wav",
    "sourceSha256": "18443cd4031d1ddaf9c7f69c8aa821f931daeb675e1b7a59432cab349b594511",

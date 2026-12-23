@@ -58,6 +58,31 @@
   "layers": {
    "mf": 0,
    "f": 1
+  },
+  "fileTune": {
+   "C#2_mf_1.wav": -16,
+   "C#2_f_1.wav": -27,
+   "D#2_mf_1.wav": -6,
+   "D#2_f_1.wav": -33,
+   "F#2_mf_1.wav": 1,
+   "F#2_f_1.wav": -22,
+   "G#2_mf_1.wav": -8,
+   "G#2_f_1.wav": -25,
+   "B2_f_1.wav": -25,
+   "C#3_mf_1.wav": -39,
+   "C#3_f_1.wav": -70,
+   "D#3_mf_1.wav": -5,
+   "D#3_f_1.wav": -18,
+   "F#3_mf_1.wav": 11,
+   "F#3_f_1.wav": 4,
+   "B3_mf_1.wav": -1,
+   "B3_f_1.wav": 2,
+   "C#4_mf_1.wav": 6,
+   "D#4_mf_1.wav": -6,
+   "D#4_f_1.wav": -4,
+   "F#4_f_1.wav": 4,
+   "G#4_mf_1.wav": -5,
+   "B4_f_1.wav": 10
   }
  },
  "core": {
@@ -68,5 +93,9 @@
    1.8,
    1.2
   ]
- }
+ },
+ "layerFillDB": {
+  "88": -10
+ },
+ "notes": "84: layerFillDB: in the bank in the app the soft layer of B3 has only the loud take, 10 dB louder than the soft notes beside it."
 }

@@ -51,7 +51,13 @@
   "root": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains",
   "include": "\\.wav$",
   "pattern": "StdOcarina_Sus_(?P<note>[A-G]#?-?\\d)\\.wav",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "StdOcarina_Sus_E4.wav": -1,
+   "StdOcarina_Sus_G#4.wav": -4,
+   "StdOcarina_Sus_A4.wav": -4,
+   "StdOcarina_Sus_C#5.wav": -4
+  }
  },
  "core": {
   "step": 3,

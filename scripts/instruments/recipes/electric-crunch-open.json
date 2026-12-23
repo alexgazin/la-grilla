@@ -55,7 +55,20 @@
   "type": "folder",
   "collection": "carbonthief-amped",
   "include": "\\.flac$",
-  "pattern": "open_crunch_(?P<midi>\\d+)"
+  "pattern": "open_crunch_(?P<midi>\\d+)",
+  "fileTune": {
+   "open_crunch_23.flac": 8,
+   "open_crunch_24.flac": 6,
+   "open_crunch_25.flac": 8,
+   "open_crunch_26.flac": 6,
+   "open_crunch_28.flac": -5,
+   "open_crunch_32.flac": -4,
+   "open_crunch_33.flac": -4,
+   "open_crunch_34.flac": -5,
+   "open_crunch_35.flac": -4,
+   "open_crunch_42.flac": -6,
+   "open_crunch_43.flac": -5
+  }
  },
  "notes": "80: Carbonthief's clean seven-string power chords (CC0), one recording per semitone from B0 to G2, through derive.py's crunch valve amplifier (amp.py, voice crunch) and a Mesa 4x12 / Celestion V30 cabinet measured from EG-IPT (CC BY 4.0). One note plays the whole power chord.",
  "claudeVisible": false,
@@ -65,10 +78,11 @@
   "layers": 1,
   "rr": 1,
   "seconds": [
-   3.0,
-   2.4
+   5.0,
+   4.6
   ]
  },
+ "fadeMs": 900,
  "full": {
   "maxSeconds": 6.0,
   "autoTune": false

@@ -586,7 +586,11 @@ struct LGKernel {
         v.sideWidth=0;v.sidePosition=0;v.stereoGain=1;
         if(v.track<0||v.track>=MaxTracks||!v.sample)return;
         const auto &r=realism[size_t(v.track)];
-        if(r.width>0&&v.v3&&v.stereo)v.sideWidth=r.width;
+        // 84 · A take that sounds in one channel only is a mono recording its pack holds panned to one side
+        // (all of the African drums, the brush kit but for its bass drum): its side is its mid, plus or
+        // minus. It plays in the centre, as loud as it did at the side.
+        const bool oneSided=v.z3&&std::abs(v.z3->sideShare-1)<1e-3f&&std::abs(v.z3->sideCross)>0.999f;
+        if(r.width>0&&v.v3&&v.stereo&&!oneSided)v.sideWidth=r.width;
         if(r.keySpread!=0&&v.pad<0)v.sidePosition=r.keySpread*float(std::clamp((64-v.pitch)/36.0,-1.0,1.0));
         if(v.sideWidth>0||v.sidePosition!=0){
             const double p=v.sidePosition,w=v.sideWidth,share=w>0&&v.z3?v.z3->sideShare:0,cross=w>0&&v.z3?v.z3->sideCross:0;

@@ -193,7 +193,10 @@
   "worstErrorDB": -37.3,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "f2b4e9a77b136ceabf6677e690b39d593eba9430b2ffc48a7cd99af289a6715f"
+  }
  },
  "zones": [
   {
@@ -205,11 +208,12 @@
    "frames": 76800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -15.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Hand Chimes/sus_C3_r01_main.wav",
    "sourceSha256": "47bec5759eb7b435c255dd7df38fbbd41306b75a4000a890b951b3640f0af50a",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -220,11 +224,12 @@
    "frames": 76800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -12.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Hand Chimes/sus_D3_r01_main.wav",
    "sourceSha256": "fc9e1ee181909bf8b1d82b31e26af6379c3a84def609befd98db1752e260a561",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 64,
@@ -235,11 +240,12 @@
    "frames": 76800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -8.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Hand Chimes/sus_E3_r01_main.wav",
    "sourceSha256": "7bfca4820f7eb14582354809ef297622c60c5f2cda1071859b5f6b9a093b239d",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 68,
@@ -355,11 +361,12 @@
    "frames": 76800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Hand Chimes/sus_E5_r01_main.wav",
    "sourceSha256": "2da4e4cbad54362ab0363f5cd54f447cbf86ae7f7130ad0a38fc9e98a8e9fe37",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 92,
@@ -370,11 +377,12 @@
    "frames": 76800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Hand Chimes/sus_G#5_r01_main.wav",
    "sourceSha256": "73d64199cd073ebce1e45b7405ec1aa834e3b2264a3f4db2492c41759c5784ee",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 94,

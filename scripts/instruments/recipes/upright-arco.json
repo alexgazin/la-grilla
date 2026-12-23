@@ -50,21 +50,35 @@
   "type": "sfz",
   "collection": "karoryfer-meatbass",
   "program": "Programs/arco_looped_basic_map.sfz",
+  "keycenter": {
+   "^c4_": 60
+  },
   "fileTune": {
-   "eb1_vl1_down.wav": 16.8,
+   "c1_vl1_down.wav": 18,
+   "c1_vl2_down.wav": 17,
+   "c1_vl3_down.wav": 18,
+   "eb1_vl1_down.wav": 23,
+   "eb1_vl2_down.wav": 22,
    "eb1_vl3_down.wav": 16.7,
-   "gb1_vl3_down.wav": -5.5,
-   "a1_vl1_down.wav": -11.3,
+   "gb1_vl1_down.wav": 4,
+   "gb1_vl3_down.wav": 0,
+   "a1_vl1_down.wav": 3,
    "c2_vl1_down.wav": -4.5,
-   "c2_vl3_down.wav": -13.2,
+   "c2_vl3_down.wav": -4,
    "eb2_vl1_down.wav": 2.8,
+   "gb2_vl2_down.wav": -4,
    "gb2_vl3_down.wav": -4.0,
+   "a2_vl1_down.wav": 5,
+   "a2_vl2_down.wav": -5,
    "c3_vl1_down.wav": -4.9,
-   "eb3_vl3_down.wav": 6.8,
-   "c4_vl1_down.wav": -100.0,
-   "c4_vl3_down.wav": -99.0,
+   "eb3_vl3_down.wav": 4,
+   "c4_vl1_down.wav": 0,
+   "c4_vl3_down.wav": 1,
    "eb4_vl1_down.wav": -5.4,
-   "eb4_vl3_down.wav": 11.3
+   "eb4_vl2_down.wav": -6,
+   "eb4_vl3_down.wav": 7,
+   "gb4_vl2_down.wav": -4,
+   "a4_vl2_down.wav": -7
   }
  },
  "core": {
@@ -75,5 +89,6 @@
  "level": {
   "pitch": 40
  },
- "xfadeMs": 200
+ "xfadeMs": 200,
+ "notes": "84: the program leaves pitch_keycenter out of its C4 group (keys 59…61; the SFZ default is C4), so the C4 takes were filed on B3 and played a semitone sharp; parse.keycenter puts them on C4."
 }

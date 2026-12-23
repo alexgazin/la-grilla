@@ -52,14 +52,21 @@
   "collection": "freepats-accordion",
   "program": "PRESET Button Accordion HN tuned.sfz",
   "fileTune": {
-   "Button Accordion HN B3.flac": 29.0,
-   "Button Accordion HN A4.flac": 3.0,
-   "Button Accordion HN D5.flac": -7.0,
-   "Button Accordion HN F#5.flac": 0.0,
-   "Button Accordion HN A5.flac": -7.0,
-   "Button Accordion HN C6.flac": 16.0,
-   "Button Accordion HN D6.flac": 8.0,
-   "Button Accordion HN G6.flac": 11.0
+   "Button Accordion HN B3.flac": 14,
+   "Button Accordion HN D4.flac": 12,
+   "Button Accordion HN F#4.flac": 13,
+   "Button Accordion HN G4.flac": 7,
+   "Button Accordion HN A4.flac": 11,
+   "Button Accordion HN C5.flac": 11,
+   "Button Accordion HN D5.flac": 1,
+   "Button Accordion HN E5.flac": 14,
+   "Button Accordion HN F#5.flac": 8,
+   "Button Accordion HN G5.flac": 12,
+   "Button Accordion HN A5.flac": 0,
+   "Button Accordion HN B5.flac": -6,
+   "Button Accordion HN C6.flac": 6,
+   "Button Accordion HN D6.flac": 0,
+   "Button Accordion HN G6.flac": 4
   }
  },
  "core": {

@@ -282,7 +282,10 @@
   "worstErrorDB": -32.0,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "a7855d2ecd3a92ba64e1a994289a587bcedb55d1b898957328f22688a7720046"
+  }
  },
  "zones": [
   {
@@ -324,11 +327,12 @@
    "frames": 37167,
    "loopStart": 23824,
    "loopEnd": 37167,
-   "tuneCents": 16.13,
+   "tuneCents": 2.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_G0_v1_rr1.wav",
    "sourceSha256": "b73fed4cfd524f10eb2879032a44e079346d3b88ed6e5a7f776bc2a11103daab",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 31,
@@ -444,7 +448,7 @@
    "frames": 39651,
    "loopStart": 23984,
    "loopEnd": 39651,
-   "tuneCents": 6.33,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_G#1_v1_rr1.wav",
    "sourceSha256": "601eda5755db1d15efa3203d457a8c43eb26f85ffe19455bf4efa895ed54adc6",
@@ -553,7 +557,8 @@
    "gainDB": 0.0,
    "source": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_E2_v3_rr1.wav",
    "sourceSha256": "b21c1861b57c6b7b54270406c6050e20b10a243792595417c7905c44e719ba80",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 56,
@@ -579,11 +584,12 @@
    "frames": 42345,
    "loopStart": 20200,
    "loopEnd": 42345,
-   "tuneCents": 10.14,
+   "tuneCents": 1.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_G#2_v3_rr1.wav",
    "sourceSha256": "fefc88c63020db273d4ed7a27b48f00b70945b680e0c64ad7036969b44bf8274",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -609,7 +615,7 @@
    "frames": 42478,
    "loopStart": 10488,
    "loopEnd": 42478,
-   "tuneCents": 11.15,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_B2_v3_rr1.wav",
    "sourceSha256": "31b343087d55a947c0d7e13a9ac8cdeaf438da1115dcfd96f829ca0d2261ba52",

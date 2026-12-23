@@ -54,7 +54,13 @@
    "include": "\\.wav$",
    "pattern": "_Soft_(?P<note>[A-G]#?-?\\d)\\.wav",
    "octaveOffset": 1,
-   "layerOffset": 0
+   "layerOffset": 0,
+   "fileTune": {
+    "Hohner-Special20_Soft_C3.wav": 0,
+    "Hohner-Special20_Soft_E5.wav": 0,
+    "Hohner-Special20_Soft_G5.wav": -1,
+    "Hohner-Special20_Soft_C6.wav": -2
+   }
   },
   {
    "type": "folder",
@@ -63,7 +69,11 @@
    "include": "\\.wav$",
    "pattern": "_Normal_(?P<note>[A-G]#?-?\\d)\\.wav",
    "octaveOffset": 1,
-   "layerOffset": 1
+   "layerOffset": 1,
+   "fileTune": {
+    "Hohner-Special20_Normal_E5.wav": 2,
+    "Hohner-Special20_Normal_G5.wav": -2
+   }
   }
  ],
  "core": {
@@ -81,7 +91,13 @@
     "include": "\\.wav$",
     "pattern": "_Soft_(?P<note>[A-G]#?-?\\d)\\.wav",
     "octaveOffset": 1,
-    "layerOffset": 0
+    "layerOffset": 0,
+    "fileTune": {
+     "Hohner-Special20_Soft_C3.wav": 0,
+     "Hohner-Special20_Soft_E5.wav": 0,
+     "Hohner-Special20_Soft_G5.wav": -1,
+     "Hohner-Special20_Soft_C6.wav": -2
+    }
    },
    {
     "type": "folder",
@@ -90,7 +106,11 @@
     "include": "\\.wav$",
     "pattern": "_Normal_(?P<note>[A-G]#?-?\\d)\\.wav",
     "octaveOffset": 1,
-    "layerOffset": 1
+    "layerOffset": 1,
+    "fileTune": {
+     "Hohner-Special20_Normal_E5.wav": 2,
+     "Hohner-Special20_Normal_G5.wav": -2
+    }
    },
    {
     "type": "folder",

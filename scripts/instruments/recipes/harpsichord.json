@@ -52,7 +52,22 @@
   "root": "Chordophones/Zithers/Harpsichord, French/Sustains",
   "include": "\\.wav$",
   "pattern": "Harpsi2_Normal_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "Harpsi2_Normal_G#0_rr1_Main.wav": 0,
+   "Harpsi2_Normal_C1_rr1_Main.wav": 1,
+   "Harpsi2_Normal_G#1_rr1_Main.wav": 4,
+   "Harpsi2_Normal_A#1_rr1_Main.wav": 4,
+   "Harpsi2_Normal_C2_rr1_Main.wav": 2,
+   "Harpsi2_Normal_E2_rr1_Main.wav": 1,
+   "Harpsi2_Normal_F#2_rr1_Main.wav": 2,
+   "Harpsi2_Normal_C3_rr1_Main.wav": 2,
+   "Harpsi2_Normal_E3_rr1_Main.wav": 0,
+   "Harpsi2_Normal_A#3_rr1_Main.wav": -1,
+   "Harpsi2_Normal_C4_rr1_Main.wav": 1,
+   "Harpsi2_Normal_E4_rr1_Main.wav": 0,
+   "Harpsi2_Normal_C5_rr1_Main.wav": 1
+  }
  },
  "core": {
   "step": 3,
@@ -70,7 +85,22 @@
     "root": "Chordophones/Zithers/Harpsichord, French/Sustains",
     "include": "\\.wav$",
     "pattern": "Harpsi2_Normal_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
-    "octaveOffset": 1
+    "octaveOffset": 1,
+    "fileTune": {
+     "Harpsi2_Normal_G#0_rr1_Main.wav": 0,
+     "Harpsi2_Normal_C1_rr1_Main.wav": 1,
+     "Harpsi2_Normal_G#1_rr1_Main.wav": 4,
+     "Harpsi2_Normal_A#1_rr1_Main.wav": 4,
+     "Harpsi2_Normal_C2_rr1_Main.wav": 2,
+     "Harpsi2_Normal_E2_rr1_Main.wav": 1,
+     "Harpsi2_Normal_F#2_rr1_Main.wav": 2,
+     "Harpsi2_Normal_C3_rr1_Main.wav": 2,
+     "Harpsi2_Normal_E3_rr1_Main.wav": 0,
+     "Harpsi2_Normal_A#3_rr1_Main.wav": -1,
+     "Harpsi2_Normal_C4_rr1_Main.wav": 1,
+     "Harpsi2_Normal_E4_rr1_Main.wav": 0,
+     "Harpsi2_Normal_C5_rr1_Main.wav": 1
+    }
    },
    {
     "type": "folder",
