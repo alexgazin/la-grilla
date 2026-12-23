@@ -533,6 +533,7 @@
 "PROPOSED FORM" = "Новая форма";
 "Play whole song" = "Играть всю песню";
 "Recording stopped because the input could not be saved fast enough. Your previous draft is preserved." = "Запись остановлена: не удалось вовремя сохранить входящий звук. Предыдущий черновик сохранён.";
+"Recording stopped early. Everything up to that moment was kept." = "Запись остановилась раньше времени. Всё, что было до этого, сохранено.";
 "Resize clip" = "Изменить длину клипа";
 "Review against current project" = "Сверить с текущим проектом";
 "Rhythm and melody source" = "Источник ритма и мелодии";

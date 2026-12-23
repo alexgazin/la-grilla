@@ -158,6 +158,7 @@ final class SketchGenerationTests:XCTestCase {
         let generate = app.buttons["assistant.generate"]
         revealInList(generate, app: app)
         generate.tap()
+        waitForScore(app)
 
         let expectedHarmony: [Int: [String]]
         let inheritance: Set<Int>
@@ -229,6 +230,7 @@ final class SketchGenerationTests:XCTestCase {
             let idea = app.descendants(matching: .any).matching(identifier: "builder.idea").firstMatch
             let score = app.staticTexts["builder.score.title"]
             XCTAssertTrue(score.waitForExistence(timeout: 10))
+            waitForScore(app)
             revealInList(idea, app: app)
             XCTAssertEqual((idea.value as? String)?.lowercased(), input)
             let inherited = app.staticTexts["builder.part.2.inheritance"]
@@ -288,7 +290,8 @@ final class SketchGenerationTests:XCTestCase {
         suggest.tap()
         let feedback = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Local suggestions")).firstMatch
         XCTAssertTrue(feedback.waitForExistence(timeout: 10))
-        for _ in 0..<5 { if idea.isHittable { break }; app.swipeDown() }
+        // 84: a swipe down on a page that is at its top closes the sheet, and a field under the title bar's glass counts as hittable.
+        revealInList(idea, app: app)
         idea.tap()
         idea.typeText(" in D minor")
         XCTAssertTrue(app.staticTexts["builder.unreviewed"].waitForExistence(timeout: 8))
@@ -388,6 +391,12 @@ final class SketchGenerationTests:XCTestCase {
         XCTAssertTrue(title.waitForExistence(timeout: 15))
         XCTAssertEqual(title.label, "Score")
         return title
+    }
+
+    /// 84: the score at the top of the builder is drawn a moment after the page opens, and the rows below may move then: a row that was read
+    /// before that was gone from the list when it was read again.
+    @MainActor private func waitForScore(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["builder.score.sectionsMenu"].waitForExistence(timeout: 20), "The score is drawn")
     }
 
     /// 58-LG: the builder's Form and Claude's list run on to the bottom edge. XCTest calls a row

@@ -47,7 +47,7 @@ enum VoiceLiveAvailability: Equatable {
     }
 }
 
-/// The follower itself, fed on the microphone's drain worker; events go to the main actor.
+/// The follower itself, fed on the voice analysis queue (`VoiceAnalysisFeed`); events go to the main actor.
 final class VoiceLiveWorker: @unchecked Sendable {
     private let lock = NSLock()
     private var follower: OpaquePointer?
@@ -60,7 +60,7 @@ final class VoiceLiveWorker: @unchecked Sendable {
     }
     deinit { if let follower { lg_voice_follow_destroy(follower) } }
 
-    /// Mono microphone PCM at the input rate (the drain worker, never the audio thread).
+    /// Mono microphone PCM at the input rate (never on the audio thread).
     func push(_ samples: UnsafeBufferPointer<Float>) {
         guard let base = samples.baseAddress, !samples.isEmpty else { return }
         lock.lock()

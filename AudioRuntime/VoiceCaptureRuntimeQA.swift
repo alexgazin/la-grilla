@@ -44,7 +44,7 @@ import MusicDomain
         }
         func check()throws {
             if let failure{throw failure}
-            try VoiceCaptureRuntimeQA.require(Date()<deadline,"Production voice-capture lifecycle exceeded 33 seconds")
+            try VoiceCaptureRuntimeQA.require(Date()<deadline,"Production voice-capture lifecycle exceeded \(Int(33*AudioRuntimeQA.pace)) seconds")
             audio.refreshClock()
             let sameKernel=audio.withKernel{$0==kernel} ?? false
             try VoiceCaptureRuntimeQA.require(sameKernel && audio.sampleRate==rate && audio.midiHub===midiHub,"Voice lifecycle replaced the DSP kernel, sample rate or MIDI hub")
@@ -141,7 +141,7 @@ import MusicDomain
         let physicalMicrophoneIndicatorVerified=false
     }
     static func run(_ session:Session,reusePreparedReference:Bool=false)async throws->String {
-        let started=Date(),deadline=started.addingTimeInterval(33)
+        let started=Date(),deadline=started.addingTimeInterval(33*AudioRuntimeQA.pace)
         if reusePreparedReference{try validatePreparedReference(session)}
         else{try await prepareReference(session,deadline:deadline)}
         let permissionBefore=permissionName(AVAudioApplication.shared.recordPermission)
@@ -274,6 +274,7 @@ import MusicDomain
             if states.last != state{states.append(state)}
             if capture.state == .analyzing{session.endMicrophone(owner)}
             if let error=capture.error{throw Failure(message:error)}
+            if capture.state == .interrupted{throw Failure(message:"The input ended by itself after \(capture.keptSeconds) s of the take")}
             try await Task.sleep(for:.milliseconds(20))
         }
         states.append("ready");session.endMicrophone(owner)

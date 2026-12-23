@@ -2,8 +2,8 @@ import SwiftUI
 import MusicDomain
 
 /// 61 · The room strip under the studio header (BUILD61_DESIGN §2.5; group J owns this file): participant badges,
-/// the room's name and status, one button that opens the room panel. Its own glass capsule inside the top bar's
-/// container, never interactive glass; solid over Jam. Empty without a room, so the top bar is exactly as before.
+/// the room's name and status, one button that opens the room panel. Its own glass capsule beside the top bar's
+/// container (84: outside it, because it comes and goes), never interactive glass; solid over Jam. Empty without a room, so the top bar is exactly as before.
 struct RoomStrip: View {
     let session: Session
     @Environment(\.verticalSizeClass) private var verticalSize

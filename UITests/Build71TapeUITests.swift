@@ -9,56 +9,63 @@ final class Build71TapeUITests: XCTestCase {
         for (language, locale) in [("ru", "ru_RU"), ("en", "en_US")] {
             XCUIDevice.shared.orientation = .portrait
             let app = XCUIApplication()
-            app.launchArguments = ["--uitesting", "--sheet", "tapeLooper", "--tape-demo", "-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+            app.launchArguments = XCUIApplication.tapeArguments(language: language, locale: locale)
+            app.keepLogQuiet()
             app.launch()
             let main = app.buttons["tape.main"]
             guard main.waitForExistence(timeout: 30) else { XCTFail("The tape screen did not open (\(language))"); continue }
             Thread.sleep(forTimeInterval: 2.5)
             shot("Tape-\(language)-1-ring")
-            let generative = app.buttons["tape.preset.generative"]
-            if generative.waitForExistence(timeout: 5) {
-                // The chip may sit past the edge of the preset strip: scroll the strip first.
-                var tries = 0
-                while !generative.isHittable && tries < 6 { if app.buttons["tape.preset.phasing"].isHittable { app.buttons["tape.preset.phasing"].swipeLeft() } else { app.swipeUp(velocity: .slow) }; tries += 1 }
-                generative.tap()
-            }
-            Thread.sleep(forTimeInterval: 2)
+            choose("generative", in: app, language)
+            Thread.sleep(forTimeInterval: 1)
             shot("Tape-\(language)-2-generative")
-            app.swipeUp()
-            Thread.sleep(forTimeInterval: 1)
             let head = app.buttons["tape.head.1"]
-            if head.waitForExistence(timeout: 5) { head.tap() }
-            Thread.sleep(forTimeInterval: 1)
+            app.reach(head, in: app.tapeBand())
+            head.tap()
+            XCTAssertTrue(becomes(head, NSPredicate(format: "selected == true")), "The second head is chosen (\(language))")
             shot("Tape-\(language)-3-heads")
-            app.swipeUp()
-            Thread.sleep(forTimeInterval: 1)
-            let sceneA = app.buttons["tape.scene.A"]
-            if sceneA.waitForExistence(timeout: 5), sceneA.isHittable {
-                sceneA.tap()
-                let surprise = app.buttons["tape.surprise"]
-                if surprise.exists, surprise.isHittable { surprise.tap() }
-                if app.buttons["tape.scene.B"].isHittable { app.buttons["tape.scene.B"].tap() }
-            }
-            Thread.sleep(forTimeInterval: 1)
+            // A stored scene says so; with both stored the tape can glide between them.
+            let sceneA = app.buttons["tape.scene.A"], sceneB = app.buttons["tape.scene.B"]
+            app.reach(sceneA, in: app.tapeBand())
+            let empty = sceneB.value as? String ?? ""
+            sceneA.tap()
+            XCTAssertTrue(becomes(sceneA, NSPredicate(format: "value != %@", empty)), "Scene A is stored (\(language))")
+            sceneB.tap()
+            XCTAssertTrue(becomes(sceneB, NSPredicate(format: "value != %@", empty)), "Scene B is stored (\(language))")
+            XCTAssertTrue(app.sliders["tape.morph"].isEnabled, "The tape can glide from A to B (\(language))")
             shot("Tape-\(language)-4-scenes")
-            app.swipeUp()
+            app.reach(app.descendants(matching: .any)["tape.sync"].firstMatch, in: app.tapeBand())
             Thread.sleep(forTimeInterval: 1)
             shot("Tape-\(language)-5-knobs")
-            app.swipeUp(); app.swipeUp()
+            app.reach(app.buttons["tape.print"], in: app.tapeBand())
             Thread.sleep(forTimeInterval: 1)
             shot("Tape-\(language)-6-keep")
-            app.swipeDown(); app.swipeDown(); app.swipeDown(); app.swipeDown(); app.swipeDown()
-            let shimmer = app.buttons["tape.preset.shimmer"]
-            if shimmer.waitForExistence(timeout: 3) {
-                var tries = 0
-                while !shimmer.isHittable && tries < 6 { if app.buttons["tape.preset.unison"].isHittable { app.buttons["tape.preset.unison"].swipeLeft() } else { app.swipeUp(velocity: .slow) }; tries += 1 }
-                if shimmer.isHittable { shimmer.tap() }
-            }
-            Thread.sleep(forTimeInterval: 2)
+            choose("shimmer", in: app, language)
+            app.reach(main, in: app.tapeBand())
+            Thread.sleep(forTimeInterval: 1)
             shot("Tape-\(language)-7-shimmer")
-            XCTAssertTrue(main.exists)
+            XCTAssertTrue(main.isHittable, "The big button is back in sight (\(language))")
             app.terminate()
         }
+    }
+
+    /// Taps a preset: the page is brought to the strip of presets by its title, then the strip to the preset.
+    @MainActor private func choose(_ preset: String, in app: XCUIApplication, _ language: String) {
+        let chip = app.buttons["tape.preset.\(preset)"], window = app.windows.firstMatch.frame
+        app.reach(app.staticTexts[language == "ru" ? "ПРЕСЕТЫ" : "PRESETS"], in: app.tapeBand())
+        for _ in 0..<10 {
+            let frame = chip.frame
+            if frame.minX >= window.minX + 8 && frame.maxX <= window.maxX - 8 { break }
+            let ahead = frame.midX > window.midX, y = (frame.midY - window.minY) / window.height
+            app.coordinate(withNormalizedOffset: CGVector(dx: ahead ? 0.8 : 0.2, dy: y))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: ahead ? 0.25 : 0.75, dy: y)), withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        chip.tap()
+        XCTAssertTrue(becomes(chip, NSPredicate(format: "selected == true")), "The preset \(preset) is on the tape (\(language))")
+    }
+
+    @MainActor private func becomes(_ element: XCUIElement, _ state: NSPredicate) -> Bool {
+        XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: state, object: element)], timeout: 5) == .completed
     }
 
     @MainActor private func shot(_ name: String) {
@@ -66,5 +73,20 @@ final class Build71TapeUITests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+}
+
+/// The Tape screen for its tests (71, 72).
+extension XCUIApplication {
+    /// Opens the Tape with the demo phrase playing. The ring turns for as long as it plays: on a slow host it is drawn as in Low
+    /// Power Mode, because at the full rate the drawing left the queries no time and they gave up (84).
+    static func tapeArguments(language: String, locale: String) -> [String] {
+        ["--uitesting", "--sheet", "tapeLooper", "--tape-demo", "-AppleLanguages", "(\(language))", "-AppleLocale", locale] + (Host.pace > 1 ? ["--low-power"] : [])
+    }
+
+    /// Where a control of the Tape can be tapped. The screen has no bars: its header scrolls away with the rest.
+    @MainActor func tapeBand() -> ClosedRange<CGFloat> {
+        let window = windows.firstMatch.frame
+        return (window.minY + 60)...(window.maxY - XCUIApplication.homeIndicatorStrip)
     }
 }

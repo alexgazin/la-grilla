@@ -638,7 +638,11 @@ struct AudioTracksView: View {
         guard let lane = tracks.firstIndex(where: { $0.id == trackID }) else { return }
         let stereo = tracks[lane].input == .stereo
         let maximum = min(AudioAssetRecord.audio2MaximumDuration - 0.25, TakeStore.roomSeconds(channels: stereo ? 2 : 1) ?? 600)
-        guard maximum >= 5 else { take.error = TakeSinkError.write.localizedDescription; return }
+        guard maximum >= 5 else { // 84: it said that the sound could not be saved fast enough
+            take.error = String(format: NSLocalizedString("Not enough space: free up %@ more", comment: "Audio take"),
+                                ByteCountFormatter.string(fromByteCount: TakeStore.missingBytes(channels: stereo ? 2 : 1), countStyle: .file))
+            return
+        }
         // 84: the take goes on behind another app or a locked screen, like the song it is recorded over.
         guard let owner = session.beginMicrophone(goesOn: true, stop: { take.stop() }) else { return }
         lease = owner

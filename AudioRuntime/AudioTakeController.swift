@@ -242,8 +242,12 @@ enum TakePlacement {
     var duration: Double { get }
     var channels: Int { get }
     var startHostTime: UInt64 { get }
+    /// 84 · Why the input ended by itself, or nil. What came before is in the file.
+    var cutShort: String? { get }
     func stop() throws
 }
+
+extension TakeInput { var cutShort: String? { nil } }
 
 extension LiveMicrophone: TakeInput {}
 
@@ -480,7 +484,8 @@ private final class FixtureFeed: @unchecked Sendable {
                                             shareWithListeners: true, schedule: scheduled, scheduleDuration: duration, receiver: receiver,
                                             onFailure: { [weak self] message in
                                                 guard let self, self.generation == attempt, self.isCapturing else { return }
-                                                self.fail(message)
+                                                // 84: ten minutes of singing are not dropped for the moment that could not be saved.
+                                                if self.state == .recording { self.complete() } else { self.fail(message) }
                                             })
             }
             input = stream; sink = madeSink; finish = finished; self.dropped = dropped; channels = stream.channels
@@ -498,11 +503,7 @@ private final class FixtureFeed: @unchecked Sendable {
         if state == .waiting, waitingSeconds <= 0 { state = .recording; noteCapturing() }
         elapsed = input.elapsed; level = input.level
         if elapsed == 0, input.secondsSinceStart > 2 { fail(LiveInputError.unavailable.localizedDescription); return }
-        if input.complete {
-            // Loop takes only end at the limit; a take planned past the limit was cut by it.
-            if let plan { limitReached = plan.mode == .loop || plan.duration > plannedDuration + 0.05 }
-            complete()
-        }
+        if input.complete { complete(atLimit: true) }
     }
 
     /// Stop early: what was recorded so far becomes the take; before the start nothing is kept.
@@ -533,10 +534,13 @@ private final class FixtureFeed: @unchecked Sendable {
 
     private func letGo() { let told = dropped; dropped = nil; told?() }
 
-    private func complete() {
+    private func complete(atLimit: Bool = false) {
         guard state != .finishing, let plan else { return }
         // 84: the file is closed before the output comes back. During a call iOS refuses the output, and that must not cost the take.
         do { try input?.stop() } catch { if sink?.file == nil { fail(error.localizedDescription); return } }
+        let cut = input?.cutShort != nil
+        // Loop takes only end at the limit; a take planned past the limit was cut by it.
+        if atLimit, !cut { limitReached = plan.mode == .loop || plan.duration > plannedDuration + 0.05 }
         holdLowLatency(false)
         input = nil; timer?.invalidate(); timer = nil; state = .finishing
         noteCapturing()
@@ -549,12 +553,21 @@ private final class FixtureFeed: @unchecked Sendable {
                 guard generation == attempt else { return }
                 let done = finish
                 state = .idle; finish = nil; dropped = nil
+                if cut { error = cutNotice }
                 done?(RecordedTake(file: file, record: record, plan: plan, keep: keep))
             } catch {
                 guard generation == attempt else { return }
                 fail(error.localizedDescription)
             }
         }
+    }
+
+    /// 84: a take that ended by itself. The cause may be a slow or full disk or broken sound from the microphone; only a full disk can be
+    /// told for certain, and the musician can do something about it.
+    private var cutNotice: String {
+        let kept = NSLocalizedString("Recording stopped early. Everything up to that moment was kept.", comment: "Audio take"), missing = TakeStore.missingBytes(channels: channels)
+        guard missing > 0 else { return kept }
+        return kept + " " + String(format: NSLocalizedString("Not enough space: free up %@ more", comment: "Audio take"), ByteCountFormatter.string(fromByteCount: missing, countStyle: .file)) + "."
     }
 
     private func fail(_ message: String) {

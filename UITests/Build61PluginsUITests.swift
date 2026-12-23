@@ -31,10 +31,6 @@ final class Build61PluginsUITests: XCTestCase {
         return condition()
     }
 
-    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 { if element.exists && element.isHittable { break }; app.swipeUp() }
-    }
-
     @MainActor private func shoot(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
@@ -47,17 +43,23 @@ final class Build61PluginsUITests: XCTestCase {
     @MainActor private func openSound(_ app: XCUIApplication, role: String = "harmony") {
         app.buttons["Mixer"].tap()
         let sound = trackSound(app, role)
-        XCTAssertTrue(sound.waitForExistence(timeout: 10)); sound.tap()
+        XCTAssertTrue(sound.waitForExistence(timeout: 10))
+        // 84: the melody's strip is the fourth. Its Sound button lay under the floating transport, and the tap started the song.
+        XCTAssertTrue(app.reach(sound, in: app.clearStudioBand()), "the track's Sound button comes clear of the transport")
+        sound.tap()
         XCTAssertTrue(app.navigationBars["Sound"].waitForExistence(timeout: 10))
     }
 
     /// Sound → AUv3 plugins → AUSampler → Use.
     @MainActor private func useSampler(_ app: XCUIApplication) {
+        // The instrument card is the last of the page and runs on under the floating Apply; the tile is the last of the browser's.
         let card = app.buttons["sound.banks"]
-        XCTAssertTrue(card.waitForExistence(timeout: 10)); card.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.reach(card, above: app.buttons["sound.apply"]), "The instrument card comes clear of Apply")
+        card.tap()
         let tile = app.buttons["sound-bank.family.plugins"]
-        reveal(tile, in: app)
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "The browser offers the AUv3 family")
+        XCTAssertTrue(app.reach(tile, above: app.buttons["sound-bank.apply"]), "The AUv3 family can be reached")
         tile.tap()
         let sampler = app.buttons["sound-bank.row.plugin.aumu-samp-appl"]
         XCTAssertTrue(sampler.waitForExistence(timeout: 15), "Apple's AUSampler is an instrument unit on every simulator")
@@ -73,12 +75,14 @@ final class Build61PluginsUITests: XCTestCase {
         openSound(app)
         useSampler(app)
         let card = app.buttons["sound.banks"]
-        XCTAssertTrue(eventually(20) { (card.value as? String)?.contains("AUSampler") == true }, "The track's card names the plug-in: \(String(describing: card.value))")
+        XCTAssertTrue(eventually(20) { card.exists && (card.value as? String)?.contains("AUSampler") == true }, "The track's card names the plug-in: \(String(describing: card.value))")
         XCTAssertTrue(app.buttons["sound.plugin.open"].exists && app.buttons["sound.plugin.remove"].exists)
         XCTAssertTrue(any(app, "sound.plugin.latency").exists, "The latency line sits on the card")
         shoot("61-plugin-assigned")
         app.buttons["sound.plugin.remove"].tap()
         XCTAssertTrue(eventually { !app.buttons["sound.plugin.open"].exists }, "Remove plugin brings the built-in sound back")
+        // 84: the sheet took its own Remove for a change from outside, and nothing in it answered any more.
+        XCTAssertTrue(eventually { card.exists && card.isEnabled }, "The sheet goes on: another instrument can be chosen at once")
     }
 
     // 2
@@ -89,15 +93,21 @@ final class Build61PluginsUITests: XCTestCase {
         XCTAssertTrue(open.waitForExistence(timeout: 20)); open.tap()
         let keyboard = any(app, "plugin.keyboard")
         XCTAssertTrue(keyboard.waitForExistence(timeout: 20), "The keyboard is on by default")
-        let content = [any(app, "plugin.view"), any(app, "plugin.no-screen"), any(app, "plugin.loading")]
-        XCTAssertTrue(eventually(20) { content.contains { $0.exists } }, "The plug-in's view, or its no-screen line, is above the keyboard")
-        let shown = content.first { $0.exists }!
-        XCTAssertLessThanOrEqual(shown.frame.maxY, keyboard.frame.minY + 0.5, "The keyboard pushes the plug-in's view up instead of covering it")
+        // 84: the plug-in's own view or the line in its place. "Loading" gives way to one of them, and says nothing about the plug-in's room.
+        let view = any(app, "plugin.view"), line = any(app, "plugin.no-screen")
+        XCTAssertTrue(eventually(20) { view.exists || line.exists }, "The plug-in's view, or its no-screen line, is above the keyboard")
+        let shown = (view.exists ? view : line).frame
+        XCTAssertGreaterThan(shown.height, 1, "It has room on the screen")
+        XCTAssertLessThanOrEqual(shown.maxY, keyboard.frame.minY + 0.5, "The keyboard pushes the plug-in's view up instead of covering it")
         shoot("61-plugin-screen")
         app.buttons["plugin.keys"].tap()
         XCTAssertTrue(eventually { !keyboard.exists }, "The keyboard switch hides the keyboard")
-        app.buttons["plugin.close"].tap()
+        let close = app.buttons["plugin.close"]
+        close.tap()
+        // The Sound sheet lies under the plug-in's screen all the time: only the screen's own Close says that it has left.
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), "Close leaves the plug-in's screen")
         XCTAssertTrue(app.navigationBars["Sound"].waitForExistence(timeout: 10))
+        XCTAssertTrue(eventually { open.exists && open.isEnabled }, "The Sound sheet goes on after the plug-in's settings are kept")
     }
 
     // 3
@@ -112,9 +122,18 @@ final class Build61PluginsUITests: XCTestCase {
         line.tap()
         let detail = any(app, "plugin.latency.detail")
         XCTAssertTrue(detail.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Plugin 42 ms'")).firstMatch.exists, "Plugin 42 ms + iPhone audio …")
+        let sum = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Plugin 42 ms'")).firstMatch
+        XCTAssertTrue(sum.exists, "Plugin 42 ms + iPhone audio …")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'The plugin adds'")).firstMatch.exists, "Over 40 ms warns about live playing")
         shoot("61-plugin-latency")
+        // 84: the bubble was too low for its text: it cut off the first line, and the switch at the end was not to be seen.
+        let lowLatency = any(app, "settings.audio.low-latency")
+        XCTAssertTrue(lowLatency.waitForExistence(timeout: 5), "The detail ends with the low-latency switch")
+        let bubble = app.popovers.firstMatch
+        XCTAssertTrue(bubble.exists, "The detail opens in a bubble")
+        XCTAssertGreaterThanOrEqual(sum.frame.minY, bubble.frame.minY, "The first line stands inside the bubble")
+        XCTAssertLessThanOrEqual(lowLatency.frame.maxY, bubble.frame.maxY, "The switch at the end stands inside the bubble")
+        XCTAssertLessThanOrEqual(lowLatency.frame.maxY, line.frame.minY, "The switch does not run down over the line that opened the bubble")
     }
 
     // 4
@@ -154,12 +173,14 @@ final class Build61PluginsUITests: XCTestCase {
         app.sheetClose("pianoroll").tap()
         openSound(app, role: "melody")
         useSampler(app)
-        let freeze = app.switches["sound.plugin.freeze"]
+        let freeze = app.switches["sound.plugin.freeze"], apply = app.buttons["sound.apply"]
         XCTAssertTrue(freeze.waitForExistence(timeout: 20))
-        app.flip(freeze, in: app.sheetBand())
-        XCTAssertTrue(eventually(120) { (freeze.value as? String) == "1" && !any(app, "sound.plugin.freeze.progress").exists }, "The plug-in's sound is kept in the song")
+        XCTAssertTrue(app.reach(freeze, above: apply), "The switch comes clear of Apply")
+        app.flip(freeze, in: app.sheetBand(above: apply))
+        XCTAssertTrue(eventually(120) { freeze.exists && (freeze.value as? String) == "1" && !any(app, "sound.plugin.freeze.progress").exists }, "The plug-in's sound is kept in the song")
         XCTAssertFalse(app.buttons["sound.plugin.freeze.refresh"].exists, "A fresh frozen sound is current")
         app.buttons["sound.cancel"].tap()
+        XCTAssertTrue(app.navigationBars["Sound"].waitForNonExistence(timeout: 10), "The Sound sheet closes")
         // A note edit makes the frozen sound out of date.
         app.buttons["Grid"].firstMatch.tap()
         XCTAssertTrue(notes.waitForExistence(timeout: 15)); notes.tap()
@@ -168,8 +189,8 @@ final class Build61PluginsUITests: XCTestCase {
         app.sheetClose("pianoroll").tap()
         openSound(app, role: "melody")
         let refresh = app.buttons["sound.plugin.freeze.refresh"]
-        reveal(refresh, in: app)
         XCTAssertTrue(refresh.waitForExistence(timeout: 10), "The sound is out of date after edits · Update")
+        XCTAssertTrue(app.reach(refresh, above: apply), "Update can be reached")
         shoot("61-plugin-freeze-stale")
     }
 }

@@ -50,7 +50,10 @@ import Testing
                 #expect(layout.copies == nil && layout.residentFrames == table.frames && layout.zones.count == table.zones.count, "\(entry.id)")
             } else {
                 let copies = try #require(layout.copies)
-                #expect(copies.count == layout.zones.count && copies.reduce(0) { $0 + $1.frames } == layout.residentFrames, "\(entry.id)")
+                #expect(copies.reduce(0) { $0 + $1.frames } == layout.residentFrames, "\(entry.id)")
+                // Every take is copied once, and every row finds the whole of its take there, also when two rows share one.
+                #expect(Set(copies.map(\.start)).count == copies.count, "\(entry.id)")
+                #expect(layout.zones.allSatisfy { zone in copies.contains { $0.offset == Int(zone.offset) && $0.frames == Int(zone.frames) } }, "\(entry.id)")
                 #expect(copies.allSatisfy { $0.start + $0.frames <= table.frames && $0.offset + $0.frames <= layout.residentFrames }, "\(entry.id)")
                 #expect(layout.residentFrames <= table.frames && layout.zones.allSatisfy { $0.variant == 0 }, "\(entry.id)")
             }

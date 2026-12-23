@@ -102,6 +102,8 @@ private struct TapeLooperContent: View {
         }
         .sheet(isPresented: $sources) { TapeSourcesSheet(model: model) }
         .sheet(isPresented: $pedals) { TapePedalSheet(model: model) }
+        // 84: a downward swipe must not stop the tapes on stage, nor lose a take, as in the backing mode. Close stays.
+        .interactiveDismissDisabled(model.stage || model.running)
     }
 
     private var scroll: some View {
@@ -228,115 +230,157 @@ private struct TapeNotice: View {
 
 /// The tape as a ring: the phrase drawn round it, each head's window as an arc on its own lane, the heads as glowing
 /// dots with a short trail, the record head as a bright line. The big button sits in the middle.
+///
+/// 84: the tape is a picture of its own, drawn again only when the phrase or a window changes. The heads alone are drawn
+/// with the display, and only while something turns and the ring is in sight: the Tape stays open for a whole concert.
 struct TapeRingView: View {
     @Bindable var model: TapeLooperModel
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var inSight = true
 
     var body: some View {
         ZStack {
-            TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { timeline in
-                Canvas { context, size in
-                    draw(&context, size: size, time: timeline.date.timeIntervalSinceReferenceDate)
-                }
-            }
-            .accessibilityHidden(true)
+            TapeRingTape(bins: model.waveform, heads: model.settings.heads, recording: model.mode == .recording || model.mode == .armed)
+            TapeRingHeads(model: model, inSight: inSight)
             TapeMainButton(model: model)
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityElement(children: .contain)
+        .onScrollVisibilityChange(threshold: 0.01) { inSight = $0 }
+    }
+}
+
+/// The measures the two pictures of the ring share.
+private struct TapeRingMeasures {
+    let side: CGFloat
+    let center: CGPoint
+
+    init(_ size: CGSize) {
+        side = min(size.width, size.height)
+        center = CGPoint(x: size.width / 2, y: size.height / 2)
     }
 
-    private func draw(_ context: inout GraphicsContext, size: CGSize, time: Double) {
-        let side = min(size.width, size.height)
-        let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let outer = side * 0.47
-        let wave = side * 0.36
-        let recording = model.mode == .recording || model.mode == .armed
+    var outer: CGFloat { side * 0.47 }
+    var wave: CGFloat { side * 0.36 }
+    func lane(_ index: Int) -> CGFloat { outer - CGFloat(index) * side * 0.022 }
+    func point(_ r: CGFloat, _ angle: Double) -> CGPoint { CGPoint(x: center.x + r * cos(angle), y: center.y + r * sin(angle)) }
+    func circle(_ r: CGFloat) -> Path { disc(center, r) }
+    func disc(_ c: CGPoint, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)) }
+    func arc(_ r: CGFloat, from: Double, to: Double) -> Path {
+        var path = Path()
+        path.addArc(center: center, radius: r, startAngle: .radians(from * 2 * .pi - .pi / 2), endAngle: .radians(to * 2 * .pi - .pi / 2), clockwise: false)
+        return path
+    }
+}
+
+/// What does not move: the reel's glow, the tape with the phrase round it, each head's window.
+private struct TapeRingTape: View {
+    let bins: [Float]
+    let heads: [TapeHead]
+    let recording: Bool
+
+    var body: some View {
+        Canvas { context, size in draw(&context, TapeRingMeasures(size)) }
+            .accessibilityHidden(true)
+    }
+
+    private func draw(_ context: inout GraphicsContext, _ ring: TapeRingMeasures) {
+        let side = ring.side, wave = ring.wave
         // The reel's glow.
         let glow = Gradient(colors: [TapePalette.tape.opacity(0.13), .clear])
-        context.fill(Path(ellipseIn: CGRect(x: center.x - outer, y: center.y - outer, width: outer * 2, height: outer * 2)),
-                     with: .radialGradient(glow, center: center, startRadius: wave * 0.6, endRadius: outer))
+        context.fill(ring.circle(ring.outer), with: .radialGradient(glow, center: ring.center, startRadius: wave * 0.6, endRadius: ring.outer))
         // The tape itself: a thin ring and the waveform round it.
-        context.stroke(circle(center, wave), with: .color(TapePalette.tape.opacity(0.18)), lineWidth: 1)
+        context.stroke(ring.circle(wave), with: .color(TapePalette.tape.opacity(0.18)), lineWidth: 1)
         // The band the tape runs in, so the heads read as crossing a strip of tape.
-        context.stroke(circle(center, wave + side * 0.02), with: .color(TapePalette.tape.opacity(0.05)), lineWidth: side * 0.14)
-        let bins = model.waveform
-        let count = bins.count
-        if count > 0 {
-            for index in 0..<count {
-                let value = CGFloat(bins[index])
-                guard value > 0.002 else { continue }
-                let angle = Double(index) / Double(count) * 2 * .pi - .pi / 2
-                let length = max(1.5, min(side * 0.1, value.squareRoot() * side * 0.1))
-                var bar = Path()
-                bar.move(to: point(center, wave - length * 0.45, angle))
-                bar.addLine(to: point(center, wave + length, angle))
-                let hue = recording ? TapePalette.record : TapePalette.tape
-                context.stroke(bar, with: .color(hue.opacity(0.55 + Double(value) * 0.45)), style: StrokeStyle(lineWidth: max(1.2, side * 0.006), lineCap: .round))
+        context.stroke(ring.circle(wave + side * 0.02), with: .color(TapePalette.tape.opacity(0.05)), lineWidth: side * 0.14)
+        let hue = recording ? TapePalette.record : TapePalette.tape
+        for (index, bin) in bins.enumerated() {
+            let value = CGFloat(bin)
+            guard value > 0.002 else { continue }
+            let angle = Double(index) / Double(bins.count) * 2 * .pi - .pi / 2
+            let length = max(1.5, min(side * 0.1, value.squareRoot() * side * 0.1))
+            var bar = Path()
+            bar.move(to: ring.point(wave - length * 0.45, angle))
+            bar.addLine(to: ring.point(wave + length, angle))
+            context.stroke(bar, with: .color(hue.opacity(0.55 + Double(value) * 0.45)), style: StrokeStyle(lineWidth: max(1.2, side * 0.006), lineCap: .round))
+        }
+        // Four lanes: each head's window as an arc.
+        for (index, head) in heads.enumerated() {
+            context.stroke(ring.arc(ring.lane(index), from: head.start, to: head.start + head.length),
+                           with: .color(TapePalette.heads[index % TapePalette.heads.count].opacity(head.on ? 0.28 : 0.08)),
+                           style: StrokeStyle(lineWidth: side * 0.012, lineCap: .round))
+        }
+    }
+}
+
+/// What moves: the heads with their trails, the record head, the breathing ring of an armed tape.
+private struct TapeRingHeads: View {
+    let model: TapeLooperModel
+    let inSight: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let mode = model.mode, heads = model.settings.heads, hasLoop = model.hasLoop
+        let turning = mode != .empty && mode != .stopped
+        // A tape at rest is drawn from what the model read last: its heads move only when they are sent back to the start.
+        let resting = turning ? nil : model.positions
+        TimelineView(.animation(minimumInterval: interval, paused: !turning || !inSight)) { timeline in
+            Canvas { context, size in
+                draw(&context, TapeRingMeasures(size), mode: mode, heads: hasLoop ? heads : [], positions: resting ?? model.headsNow,
+                     time: turning && !reduceMotion ? timeline.date.timeIntervalSinceReferenceDate : nil)
             }
         }
-        // Four lanes: each head's window as an arc, the head as a glowing dot with a comet tail.
-        for index in 0..<TapeLooper.headCount {
-            let head = model.settings.heads[index]
-            let color = TapePalette.heads[index]
-            let lane = outer - CGFloat(index) * side * 0.022
-            let start = head.start, end = head.start + head.length
-            context.stroke(arc(center, lane, from: start, to: end), with: .color(color.opacity(head.on ? 0.28 : 0.08)),
-                           style: StrokeStyle(lineWidth: side * 0.012, lineCap: .round))
-            guard head.on, model.hasLoop else { continue }
-            let position = model.positions[index]
-            let angle = position * 2 * .pi - .pi / 2
+        .accessibilityHidden(true)
+    }
+
+    /// Reduce Motion: the heads step four times a second, as the mixer's meters do. Low Power Mode: as often as levels are read there.
+    private var interval: Double { reduceMotion ? 0.25 : Luz.ecoMode ? 1 / EcoMode.meterRate(lowPower: true) : 1 / 60 }
+
+    /// `time` is nil when nothing should pulse or breathe.
+    private func draw(_ context: inout GraphicsContext, _ ring: TapeRingMeasures, mode: TapeLooper.Mode, heads: [TapeHead], positions: [Double], time: Double?) {
+        let side = ring.side, wave = ring.wave
+        for (index, head) in heads.enumerated() where head.on && index < positions.count {
+            let color = TapePalette.heads[index % TapePalette.heads.count]
+            let lane = ring.lane(index)
+            let angle = positions[index] * 2 * .pi - .pi / 2
+            // The head as a glowing dot with a comet tail.
             let direction: Double = head.reverse ? 1 : -1
             let tail = min(0.12, 0.035 * head.speed)
             for step in 1...6 {
                 let back = angle + direction * tail * Double(step) / 6 * 2 * .pi / 4
-                let radius = side * (0.014 - 0.0016 * CGFloat(step))
-                let p = point(center, lane, back)
-                context.fill(Path(ellipseIn: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2)),
-                             with: .color(color.opacity(0.5 - Double(step) * 0.07)))
+                context.fill(ring.disc(ring.point(lane, back), side * (0.014 - 0.0016 * CGFloat(step))), with: .color(color.opacity(0.5 - Double(step) * 0.07)))
             }
             // The head as a slit across the tape, with ghosts of where it just was.
             for ghost in 0...3 {
                 let back = angle + direction * tail * Double(ghost) / 3 * 2 * .pi / 4
                 var slit = Path()
-                slit.move(to: point(center, wave - side * 0.075, back))
-                slit.addLine(to: point(center, lane + side * 0.012, back))
+                slit.move(to: ring.point(wave - side * 0.075, back))
+                slit.addLine(to: ring.point(lane + side * 0.012, back))
                 let strength = ghost == 0 ? 1.0 : 0.38 - 0.1 * Double(ghost)
                 context.stroke(slit, with: .color(color.opacity(strength)),
                                style: StrokeStyle(lineWidth: ghost == 0 ? max(2, side * 0.007) : max(1.2, side * 0.004), lineCap: .round))
             }
-            let p = point(center, lane, angle)
-            let pulse = 1 + 0.12 * sin(time * 6 + Double(index))
+            let p = ring.point(lane, angle)
+            let pulse = 1 + 0.12 * (time.map { sin($0 * 6 + Double(index)) } ?? 0)
             let halo = side * 0.04 * pulse * CGFloat(0.5 + head.level)
-            context.fill(Path(ellipseIn: CGRect(x: p.x - halo, y: p.y - halo, width: halo * 2, height: halo * 2)),
-                         with: .radialGradient(Gradient(colors: [color.opacity(0.7), .clear]), center: p, startRadius: 0, endRadius: halo))
+            context.fill(ring.disc(p, halo), with: .radialGradient(Gradient(colors: [color.opacity(0.7), .clear]), center: p, startRadius: 0, endRadius: halo))
             let dot = side * 0.016
-            context.fill(Path(ellipseIn: CGRect(x: p.x - dot, y: p.y - dot, width: dot * 2, height: dot * 2)), with: .color(color))
-            context.fill(Path(ellipseIn: CGRect(x: p.x - dot * 0.4, y: p.y - dot * 0.4, width: dot * 0.8, height: dot * 0.8)), with: .color(.white.opacity(0.9)))
+            context.fill(ring.disc(p, dot), with: .color(color))
+            context.fill(ring.disc(p, dot * 0.4), with: .color(.white.opacity(0.9)))
         }
         // The record head.
-        if model.mode == .recording || model.mode == .overdubbing || model.mode == .playing {
-            let fraction = model.mode == .recording ? model.recordFraction : model.recordFraction
-            let angle = fraction * 2 * .pi - .pi / 2
+        if mode == .recording || mode == .overdubbing || mode == .playing {
+            let angle = model.recordHeadNow * 2 * .pi - .pi / 2
             var line = Path()
-            line.move(to: point(center, wave - side * 0.06, angle))
-            line.addLine(to: point(center, outer + side * 0.01, angle))
-            let live = model.mode != .playing
+            line.move(to: ring.point(wave - side * 0.06, angle))
+            line.addLine(to: ring.point(ring.outer + side * 0.01, angle))
+            let live = mode != .playing
             context.stroke(line, with: .color(live ? TapePalette.record : TapePalette.ink.opacity(0.35)), style: StrokeStyle(lineWidth: live ? 2.5 : 1.2, lineCap: .round))
         }
         // Waiting for the first note: a breathing ring.
-        if model.mode == .armed {
-            let breath = 0.5 + 0.5 * sin(time * 3)
-            context.stroke(circle(center, wave * (0.92 + 0.04 * breath)), with: .color(TapePalette.record.opacity(0.25 + 0.35 * breath)), lineWidth: 3)
+        if mode == .armed {
+            let breath = 0.5 + 0.5 * (time.map { sin($0 * 3) } ?? 1)
+            context.stroke(ring.circle(wave * (0.92 + 0.04 * breath)), with: .color(TapePalette.record.opacity(0.25 + 0.35 * breath)), lineWidth: 3)
         }
-    }
-
-    private func circle(_ c: CGPoint, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)) }
-    private func point(_ c: CGPoint, _ r: CGFloat, _ angle: Double) -> CGPoint { CGPoint(x: c.x + r * cos(angle), y: c.y + r * sin(angle)) }
-    private func arc(_ c: CGPoint, _ r: CGFloat, from: Double, to: Double) -> Path {
-        var path = Path()
-        path.addArc(center: c, radius: r, startAngle: .radians(from * 2 * .pi - .pi / 2), endAngle: .radians(to * 2 * .pi - .pi / 2), clockwise: false)
-        return path
     }
 }
 
@@ -520,6 +564,7 @@ private struct TapePresetStrip: View {
                 .foregroundStyle(selected ? TapePalette.ink : TapePalette.dim)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -578,6 +623,7 @@ private struct TapeHeadsPanel: View {
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(TapeCopy.text(TapeHead(semitones: step).intervalName))
+                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
                         }
                     }
@@ -633,6 +679,7 @@ private struct TapeHeadsPanel: View {
         .simultaneousGesture(LongPressGesture().onEnded { _ in model.toggle(head: index) })
         .accessibilityLabel(TapeCopy.format("Head %d", index + 1))
         .accessibilityValue(head.on ? TapeCopy.text(head.intervalName) : TapeCopy.text("off"))
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("tape.head.\(index)")
     }
 }

@@ -212,7 +212,7 @@ struct SpeechStatus: View {
     @ViewBuilder private var examples: some View {
         let key: String? = switch entry {
         case .assistant: "Say, for example: “make the chorus fuller and add strings”"
-        case .commands: "Listening… say an action, for example “tempo ninety”"
+        case .commands: "Tap the microphone and say an action, for example “tempo ninety”"
         case .chord: "Say a chord: “D minor seven”, “make it major”, “add the ninth”, “bass E”"
         default: nil
         }
@@ -347,7 +347,7 @@ struct HeardCommandRow: View {
             if heard.undoable {
                 fill("Undo", id: "speech.heard.undo") { listener.undoHeard() }
             }
-            if !listener.shownOffOnce {
+            if !listener.shownOffOnce, HandsFreeListener.enabled { // 84: next to an action said in the search there is nothing to turn off
                 fill("Turn off", id: "speech.heard.off") { HandsFreeListener.setEnabled(false); listener.dismissHeard() }
             }
         }

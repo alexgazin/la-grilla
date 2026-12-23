@@ -10,11 +10,11 @@ import XCTest
 final class Build60PlayersLoopsUITests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
-    @MainActor private func launch(_ extra: [String] = []) -> XCUIApplication {
+    @MainActor private func launch(_ extra: [String] = [], screen: String = "grid") -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--ai-fixture", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-                               "--screen", "grid"] + extra
+                               "--screen", screen] + extra
         app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
@@ -86,7 +86,9 @@ final class Build60PlayersLoopsUITests: XCTestCase {
         let knob = any(app, "player.drums.complexity")
         XCTAssertTrue(knob.waitForExistence(timeout: 10), "The drummer's card sits on top of the Rhythm page")
         XCTAssertEqual(knob.value as? String, "as before")
-        knob.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: knob.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        // 84: five detents over 100 pt of drag. A share of the element's height, which holds the caption too, was 37.9 pt and turned two.
+        let middle = knob.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -25)), withVelocity: .slow, thenHoldForDuration: 0.2)
         XCTAssertTrue(eventually { (knob.value as? String) == "4 of 5" }, "One detent up: \(knob.value as? String ?? "")")
         shoot("60-player-drums")
         let undo = app.buttons["backing.undo"]
@@ -113,12 +115,17 @@ final class Build60PlayersLoopsUITests: XCTestCase {
         XCTAssertTrue(room.waitForExistence(timeout: 10))
         XCTAssertFalse(room.isEnabled, "Nothing to make room for without a voice or a melody")
         app.terminate()
-        app = launch(["--audio-fixture=take"])
+        // 84: the take comes with the audio tracks' screen, which opens over the Grid; with the Grid's own there was none.
+        app = launch(["--audio-fixture=take"], screen: "audio-tracks")
+        XCTAssertTrue(any(app, "audio.clip.0.0").waitForExistence(timeout: 20), "The take is on its track")
+        let close = app.sheetClose("audio")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), "The audio tracks close")
         openBacking(app, page: 3)
         let withVoice = app.switches["player.bass.room"]
         sheetReveal(withVoice, in: app)
         XCTAssertTrue(withVoice.waitForExistence(timeout: 10))
-        XCTAssertTrue(withVoice.isEnabled, "A take on an audio track is a voice to make room for")
+        XCTAssertTrue(eventually { withVoice.isEnabled }, "A take on an audio track is a voice to make room for")
     }
 
     @MainActor func testGridPlayerShortcut() {

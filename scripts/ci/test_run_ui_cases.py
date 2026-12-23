@@ -33,8 +33,8 @@ for word in sys.argv[1:]:
         print("Test Case '" + name + "' started.", flush=True)
         if outcome == "slow": time.sleep(30)
         if outcome == "crash":
-            print("error = The system shell (SpringBoard:30624) probably crashed.", flush=True)
-            print("Test Case '" + name + "' failed (38.741 seconds).", flush=True)
+            # One write: on a busy machine the interrupt came between the two lines.
+            print("error = The system shell (SpringBoard:30624) probably crashed.\nTest Case '" + name + "' failed (38.741 seconds).", flush=True)
             time.sleep(30)
         print("Test Case '" + name + "' " + outcome + " (1.000 seconds).", flush=True)
         code = 65 if outcome == "failed" else 0 if outcome == "passed" else code

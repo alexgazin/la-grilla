@@ -226,6 +226,7 @@ struct TapeDeckStrip: View {
         }
         .accessibilityLabel(TapeCopy.format("Tape %d", index + 1))
         .accessibilityValue(TapeLength.text(tape) + (muted ? ", " + TapeCopy.text("muted") : ""))
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("tape.tape.\(index)")
     }
 

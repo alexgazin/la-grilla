@@ -139,12 +139,16 @@ private struct InputSessionLease {
 struct LiveInputReceiver:Sendable {
     let receive:@Sendable(AVAudioPCMBuffer)throws->Void
     let finish:@Sendable()throws->Void
+    /// 84 · A take: when the input ends by itself, the sound before that is delivered and `finish` closes the file over it.
+    var keepsCut=false
 }
 
 /// 60: the record ring, 1 or 2 channels (2 keeps both, interleaved) and up to 600.25 s
 /// (`lg_input_create2`, group K). Until the kernel offers stereo or long rings it falls back to
 /// mono and then to the 54 limit of 120.25 s, so recording keeps working; `channels` and `limit`
 /// say what was granted. The input callback is the `AVAudioSinkNode` of `MonitorInput`.
+/// 84: the ring holds 20 s (3.8 MB at 48 kHz mono; 5.5 s at 192 kHz, the kernel's largest ring). It held 2 s, and a phone that
+/// did not give the worker or the disk those two seconds ended the take.
 final class InputRingHandle:@unchecked Sendable {
     let pointer:OpaquePointer
     let channels:Int
@@ -155,8 +159,9 @@ final class InputRingHandle:@unchecked Sendable {
         var attempts:[(channels:Int,seconds:Double)]=[(requested,wanted)]
         if requested==2{attempts.append((1,wanted))}
         if wanted>120.25{attempts.append((requested,120.25));if requested==2{attempts.append((1,120.25))}}
+        let capacity=UInt32(min(1_048_576,ceil(rate*20)))
         for attempt in attempts {
-            if let made=lg_input_create2(rate,UInt32(attempt.channels),UInt32(ceil(rate*2)),UInt64.max,ticks,UInt64(ceil(rate*attempt.seconds))) {
+            if let made=lg_input_create2(rate,UInt32(attempt.channels),capacity,UInt64.max,ticks,UInt64(ceil(rate*attempt.seconds))) {
                 pointer=made;channels=attempt.channels;limit=attempt.seconds;return
             }
         }
@@ -184,6 +189,11 @@ private final class InputDrain:@unchecked Sendable {
     private var timer:DispatchSourceTimer?
     private var stopped=false
     private var failed:Error?
+    private var closedFile=false
+    /// 84: the receiver has all the sound there is and has closed its file.
+    var delivered:Bool{queue.sync{closedFile}}
+    /// 84: why the input ended by itself, or nil.
+    var cutShort:String?{queue.sync{failed?.localizedDescription}}
     init(ring:InputRingHandle,format:AVAudioFormat,receiver:LiveInputReceiver,onFailure:@escaping @Sendable(String)->Void){
         self.ring=ring;self.format=format;self.receiver=receiver;self.onFailure=onFailure
         scratch=UnsafeMutablePointer<Float>.allocate(capacity:4096*max(1,ring.channels))
@@ -197,8 +207,6 @@ private final class InputDrain:@unchecked Sendable {
     }
     private func drain()throws {
         let state=lg_input_state(ring.pointer)
-        if state.overflow != 0{throw LiveInputError.overflow}
-        if state.invalidInput != 0{throw LiveInputError.invalidSamples}
         let channels=ring.channels
         while true {
             // 60: a stereo ring pops interleaved frames (capacity and count in frames).
@@ -210,10 +218,18 @@ private final class InputDrain:@unchecked Sendable {
             else{for frame in 0..<Int(count){for channel in 0..<channels{destination[channel][frame]=scratch[frame*channels+channel]}}}
             try receiver.receive(buffer)
         }
+        // 84: either of the two closes the ring; what it holds is whole up to there and has just been delivered. It was thrown away.
+        if state.overflow != 0{throw LiveInputError.overflow}
+        if state.invalidInput != 0{throw LiveInputError.invalidSamples}
     }
     private func drainAndReport(){
         guard !stopped,failed==nil else{return}
-        do{try drain()}catch{failed=error;lg_input_close(ring.pointer);timer?.cancel();onFailure(error.localizedDescription)}
+        do{try drain()}catch{failed=error;lg_input_close(ring.pointer);timer?.cancel();keepCut();onFailure(error.localizedDescription)}
+    }
+    /// 84: a take that ended by itself keeps what came before.
+    private func keepCut(){
+        guard receiver.keepsCut,!closedFile else{return}
+        do{try receiver.finish();closedFile=true}catch{}
     }
     func finish()throws {
         try queue.sync {
@@ -222,7 +238,7 @@ private final class InputDrain:@unchecked Sendable {
             stopped=true
             defer{lg_input_close(ring.pointer)}
             if let failed{throw failed}
-            do{try drain();try receiver.finish()}catch{failed=error;throw error}
+            do{try drain();try receiver.finish();closedFile=true}catch{failed=error;keepCut();throw error}
         }
     }
 }
@@ -451,5 +467,9 @@ private final class InputResources:@unchecked Sendable {
     }
     deinit{let resources=resources;Task{@MainActor in try? resources.stop()}}
     func stop()throws{try resources.stop()}
+    /// 84 · After `stop`, whatever it threw (iOS refuses the output during a call): the receiver has the whole take and has closed its file.
+    var delivered:Bool{resources.worker.delivered}
+    /// 84 · Why the input ended by itself (the file could not keep up, the microphone gave broken sound), or nil.
+    var cutShort:String?{resources.worker.cutShort}
     var stopMetrics:LiveInputStopMetrics?{resources.stopMetrics}
 }

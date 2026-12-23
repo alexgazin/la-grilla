@@ -186,8 +186,15 @@ struct PluginSoundSection: View {
     @State private var host = PluginInstrumentHost.shared
     @State private var screen = false
     @State private var latency = false
+    /// 84: the song as the plug-in's own screen left it. The Sound sheet takes every later song for a change from outside and disables
+    /// what it holds; the settings kept by that screen, closed or swiped down, are none.
+    @State private var keptRevision: Int?
 
     private var track: Track? { session.project.tracks.first { candidate in candidate.id == trackID } }
+    private var usable: Bool {
+        enabled || (keptRevision == session.project.revision && !session.performance.contextActive && !session.recording && !session.armed)
+    }
+    private func browse() { keptRevision = nil; change() }
 
     var body: some View {
         if let track, let plugin = track.instrumentPlugin {
@@ -195,17 +202,21 @@ struct PluginSoundSection: View {
                 card(track, plugin)
                 state(track, plugin)
                 buttons(track)
-                PluginFreezeRow(session: session, trackID: trackID, enabled: enabled)
+                PluginFreezeRow(session: session, trackID: trackID, enabled: usable)
                 advice
             }
-            .sheet(isPresented: $screen) { PluginScreen(session: session, trackID: trackID) }
+            .sheet(isPresented: $screen) {
+                PluginScreen(session: session, trackID: trackID, kept: { before in
+                    if enabled || keptRevision == before { keptRevision = session.project.revision }
+                })
+            }
         }
     }
 
     private func card(_ track: Track, _ plugin: PluginReference) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             // The card names what plays (id and value kept from 59's instrument card); it opens the plug-in browser.
-            Button { change() } label: {
+            Button { browse() } label: {
                 HStack(spacing: 12) {
                     LuzArtTile(asset: "family-plugins", symbol: "puzzlepiece.extension", shape: RoundedRectangle(cornerRadius: 10, style: .continuous), side: 52)
                     VStack(alignment: .leading, spacing: 4) {
@@ -218,7 +229,7 @@ struct PluginSoundSection: View {
                 .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(StudioQuietButtonStyle(radius: Luz.Radius.card)).disabled(!enabled)
+            .buttonStyle(StudioQuietButtonStyle(radius: Luz.Radius.card)).disabled(!usable)
             .accessibilityLabel(Text(verbatim: plugin.title))
             .accessibilityValue(Text(verbatim: plugin.name))
             .accessibilityIdentifier("sound.banks")
@@ -266,12 +277,12 @@ struct PluginSoundSection: View {
         HStack(spacing: 8) {
             Button { screen = true } label: { Text(verbatim: PluginCopy.text("Plugin screen")) }
                 .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("sound.plugin.open")
-            Button { change() } label: { Text(verbatim: PluginCopy.text("Change")) }
+            Button { browse() } label: { Text(verbatim: PluginCopy.text("Change")) }
                 .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("sound.plugin.change")
             Button { session.removeInstrumentPlugin(trackID) } label: { Text(verbatim: PluginCopy.text("Remove plugin")) }
                 .buttonStyle(StudioActionStyle(prominent: false)).accessibilityIdentifier("sound.plugin.remove")
         }
-        .disabled(!enabled)
+        .disabled(!usable)
     }
 
     @ViewBuilder private var advice: some View {
@@ -351,7 +362,9 @@ struct PluginLatencyDetail: View {
             LowLatencySettingsToggle()
         }
         .padding(16)
-        .frame(maxWidth: 360, alignment: .leading)
+        // 84: one width for measuring and for drawing. A popover asks for the size without a width; with only an upper limit
+        // the height came from texts on one line, and the wrapped ones lost their first line and the switch at the end.
+        .frame(width: 320, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("plugin.latency.detail")
@@ -394,22 +407,24 @@ struct PluginScreen: View {
     private let fixedUnit: AVAudioUnit?
     private let fixedTitle: String?
     private let save: ((Data?) -> Void)?
+    private let kept: ((Int) -> Void)?
     @State private var model = PluginViewModel()
     @State private var keys = true
     @State private var octave = 4
     @State private var latency = false
+    @State private var closed = false
     @State private var host = PluginInstrumentHost.shared
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSize
 
-    /// An instrument plug-in on a track (the live unit).
-    init(session: Session, trackID: UUID) {
-        self.session = session; self.trackID = trackID; fixedUnit = nil; fixedTitle = nil; save = nil
+    /// An instrument plug-in on a track (the live unit). `kept` hears that its settings went into the song, with the revision before.
+    init(session: Session, trackID: UUID, kept: ((Int) -> Void)? = nil) {
+        self.session = session; self.trackID = trackID; fixedUnit = nil; fixedTitle = nil; save = nil; self.kept = kept
     }
     /// A unit without a track (master effects, the 54 bounce).
     init(unit: AVAudioUnit, title: String, save: @escaping (Data?) -> Void) {
-        session = nil; trackID = nil; fixedUnit = unit; fixedTitle = title; self.save = save
+        session = nil; trackID = nil; fixedUnit = unit; fixedTitle = title; self.save = save; kept = nil
     }
 
     private var track: Track? { trackID.flatMap { id in session?.project.tracks.first { candidate in candidate.id == id } } }
@@ -432,6 +447,8 @@ struct PluginScreen: View {
         .presentationDetents([.large])
         .luzSheet(.content)
         .task(id: unit.map { value in ObjectIdentifier(value) }) { model.load(unit) }
+        // 84: swiped down, the screen keeps the plug-in's settings as Close does.
+        .onDisappear { if !closed { keep() } }
     }
 
     @ViewBuilder private var stage: some View {
@@ -446,21 +463,23 @@ struct PluginScreen: View {
     }
 
     private var pluginArea: some View {
-        GeometryReader { proxy in
+        GeometryReader { whole in
             VStack(spacing: 8) {
-                if let preferred = model.preferredSize, preferred.width > proxy.size.width + 1 {
+                if let preferred = model.preferredSize, preferred.width > whole.size.width + 1 {
                     LuzNotice(kind: .info, symbol: "rotate.right", text: LocalizedStringKey(PluginCopy.text("The plugin's screen is wider; turn your iPhone.")))
                         .padding(.horizontal, 12).accessibilityIdentifier("plugin.rotate-hint")
                 }
-                pluginView(in: proxy.size)
+                // 84: measured below the notice. The plug-in gets what is left; with the whole height its lower edge went under the keyboard.
+                GeometryReader { rest in pluginView(in: rest.size) }
             }
-            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            .frame(width: whole.size.width, height: whole.size.height, alignment: .top)
         }
     }
 
     @ViewBuilder private func pluginView(in size: CGSize) -> some View {
         if let controller = model.controller {
-            let fitted = model.fitted(in: size)
+            // One point is the line for VoiceOver above it.
+            let fitted = model.fitted(in: CGSize(width: size.width, height: max(1, size.height - 1)))
             VStack(spacing: 0) {
                 // VoiceOver hears this before the plug-in's own view, which we do not control (design §9).
                 Color.clear.frame(height: 1)
@@ -567,9 +586,19 @@ struct PluginScreen: View {
         .accessibilityIdentifier("plugin.more")
     }
 
-    private func finish() {
+    /// The plug-in's settings go into the song.
+    private func keep() {
         if let save, let unit = fixedUnit { save(PluginHost.state(of: unit)) }
-        else if let session, let trackID { session.saveInstrumentPluginState(trackID) }
+        else if let session, let trackID {
+            let before = session.project.revision
+            session.saveInstrumentPluginState(trackID)
+            if session.project.revision != before { kept?(before) }
+        }
+    }
+
+    private func finish() {
+        keep()
+        closed = true
         dismiss()
     }
 }

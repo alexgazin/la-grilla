@@ -35,7 +35,9 @@ struct StudioView: View {
     // U64 · 58-LG: one workspace with floating bars that change on rotation, so the workspace (its
     // selection, scroll, zoom and open sheets) is the same view in portrait and landscape. The
     // content scrolls under the bars; each bar has its own GlassEffectContainer (one container for the
-    // whole screen tripped SwiftUI's SDF layer in the build-58 UI run).
+    // whole screen tripped SwiftUI's SDF layer in the build-58 UI run). 84: and a bar's container holds only glass
+    // that is always there. The console's crashed there again as a sheet closed; a row had just joined it, the likely cause. What comes and
+    // goes (that row, the loop chip, the room strip) stands outside with glass of its own.
     private var studioLayout: some View {
         workspaceStage
             .safeAreaBar(edge:.top,spacing:0){topBar}
@@ -46,25 +48,23 @@ struct StudioView: View {
     /// which is what most of its texts are about.
     @State private var headerHeight:CGFloat=0
     private var topBar: some View {
-        GlassEffectContainer(spacing:LuzGlass.spacing){
-            VStack(spacing:6){
+        VStack(spacing:6){
+            GlassEffectContainer(spacing:LuzGlass.spacing){
                 if landscape{compactHeader}
                 else{header.disabled(recordLocked).opacity(recordLocked ? 0.45:1)}
-                tourCard
-                RoomStrip(session:session)   // 61 · J: the room strip under the header (empty without a room)
             }
+            tourCard
+            RoomStrip(session:session)   // 61 · J: the room strip under the header (empty without a room)
         }.modifier(StudioChrome(solid:solidChrome,edge:.top))
         .onGeometryChange(for:CGFloat.self){$0.size.height}action:{headerHeight=$0}
     }
     @ViewBuilder private var bottomBar: some View {
-        if !landscape{GlassEffectContainer(spacing:LuzGlass.spacing){dock}.modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
+        if !landscape{dock.modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
         // 65: in landscape the loop chip floats at the bottom (the sidebar column has no height to spare). 84: with the song's slider and
         // volume over the Grid, as in portrait.
-        else if session.partLoop != nil || session.tab==0{GlassEffectContainer(spacing:LuzGlass.spacing){
-                HStack(spacing:LuzGlass.gap){
-                    if session.partLoop != nil{TransportLoopChip(session:session).frame(maxWidth:420)}
-                    if session.tab==0{TransportScrubber(session:session)}
-                }
+        else if session.partLoop != nil || session.tab==0{HStack(spacing:LuzGlass.gap){
+                if session.partLoop != nil{TransportLoopChip(session:session).frame(maxWidth:420)}
+                if session.tab==0{TransportScrubber(session:session)}
             }
             .padding(.horizontal,8).padding(.bottom,4).modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
     }
@@ -406,16 +406,21 @@ struct StudioView: View {
             }
         }.padding(.top,density.space(4))
     }
-    /// The console: one-hand bar, quick bar, transport and tabs, each floating on its own glass.
+    /// The console: one-hand bar, quick bar, transport and tabs, each floating on its own glass. 84: the transport and the
+    /// tabs share a container; the rows that come and go stand outside it with glass of their own (see `studioLayout`).
     private var dock: some View {
         VStack(spacing:LuzGlass.gap){
-            if oneHand{oneHandBar}
+            if oneHand{GlassEffectContainer(spacing:LuzGlass.spacing){oneHandBar}}
             HeardCommandRow(session:session) // 60 · G: "Heard …" with Undo, the console's top row (not an overlay)
             QuickBar(session:session).disabled(recordLocked)
             TransportLoopChip(session:session) // 65: "⟲ Intro · 1–4 · Play on" while a loop holds part of the song
-            TransportScrubber(session:session) // 77 · drag to any second of the song; Stop keeps the place
-            transport
-            StudioTabBar(session:session,puck:tabPuck)
+            GlassEffectContainer(spacing:LuzGlass.spacing){
+                VStack(spacing:LuzGlass.gap){
+                    TransportScrubber(session:session) // 77 · drag to any second of the song; Stop keeps the place
+                    transport
+                    StudioTabBar(session:session,puck:tabPuck)
+                }
+            }
         }.padding(.horizontal,8).padding(.top,6).padding(.bottom,4)
         .animation(Luz.Motion.glass(Luz.Motion.glassIn,reduceMotion:reduceMotion || Luz.uiTesting),value:session.partLoop)
     }

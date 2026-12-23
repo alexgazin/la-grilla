@@ -163,6 +163,8 @@ struct TapePerformance: Sendable {
     var bpm: Double { session.project.bpm }
     func loopFrames(_ tape: TapeSettings) -> Int? { tape.loopFrames(bpm: bpm, rate: TapeEngine.rate) }
     var hasLoop: Bool { loopSeconds > 0 }
+    /// 84: something is heard, recorded or waits to be, as `refresh` read it last.
+    var running: Bool { recording || backing || modes.prefix(deck.tapes.count).contains { $0 != .empty && $0 != .stopped } }
     var anyLoop: Bool { engine.loopers.prefix(deck.tapes.count).contains { $0.currentLoopFrames > 0 } }
     var scale: [Int] { TapeHarmony.scaleIntervals(minor: session.project.minor, scale: session.project.scale) }
     var safeIntervals: [Int] { TapeHarmony.safeIntervals(scale: scale) }
@@ -279,7 +281,7 @@ struct TapePerformance: Sendable {
         canUndo = looper.canUndo
         braking = looper.braking
         passes = looper.passCount
-        bar = engine.clock.bars
+        bar = engine.clock.bars.rounded(.down)
         var input: Float = 0, output: Float = 0
         for tape in engine.loopers.prefix(deck.tapes.count) {
             let peaks = tape.takePeaks()
@@ -305,6 +307,11 @@ struct TapePerformance: Sendable {
         restWhenSilent()
     }
     @ObservationIgnored private var lastPasses = 0
+
+    /// 84: where the heads and the record head are at this moment, for a picture drawn with the display. `refresh` reads them thirty
+    /// times a second, which shows as steps.
+    var headsNow: [Double] { engine.looper.headPositions() }
+    var recordHeadNow: Double { engine.looper.recordFraction }
 
     // MARK: The big button (as a loop pedal)
 

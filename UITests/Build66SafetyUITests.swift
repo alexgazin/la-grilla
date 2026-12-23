@@ -14,6 +14,7 @@ final class Build66SafetyUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "--screen", "grid"] + extra
+        app.keepLogQuiet()
         app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
@@ -136,7 +137,8 @@ final class Build66SafetyUITests: XCTestCase {
         for reason in ["Offensive or hateful", "Harassment or threats", "Sexual content", "Someone else's work without permission", "Something else"] {
             XCTAssertTrue(app.buttons[reason].exists || app.staticTexts[reason].exists, "\(reason) is a reason")
         }
-        app.buttons["Harassment or threats"].firstMatch.tap()
+        let harassment = app.buttons["Harassment or threats"].firstMatch
+        (harassment.exists ? harassment : app.staticTexts["Harassment or threats"].firstMatch).tap()
         let contact = any(app, "report.contact")
         reveal(contact, in: app)
         XCTAssertTrue(contact.exists, "the published contact")

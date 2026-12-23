@@ -43,3 +43,12 @@ extension Host {
         pace > 1 ? kinds : [kinds.reduce(into: XCUIAccessibilityAuditType()) { $0.formUnion($1) }]
     }
 }
+
+extension XCUIApplication {
+    /// 84 · Before `launch()`: on the Intel machines the app logs nothing. Xcode copies the whole system log of the app, several lines for every
+    /// element XCTest reads, through a pipe to xcodebuild. When xcodebuild got no processor time there, the pipe was full and the app stood still
+    /// in the middle of a line until the query gave up (a menu that opens, the tape that turns). Its own prints and crash reports stay.
+    func keepLogQuiet() {
+        if Host.pace > 1 { launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
+    }
+}

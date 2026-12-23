@@ -164,7 +164,7 @@ import UIKit
             guard Date().timeIntervalSince(lastUnsure) > HandsFreePolicy.unsureIntervalSeconds else { return }
             lastUnsure = Date()
             unsure = true
-            Task { @MainActor in try? await Task.sleep(for: .seconds(3)); unsure = false }
+            Task { @MainActor in try? await Task.sleep(for: .seconds(Luz.stay(3))); unsure = false }
         case .run(let command):
             lastCommand = Date()
             let recordingVocal = context.recordingVocal
@@ -172,6 +172,8 @@ import UIKit
                 // The vocal take ends 0.1 s before the word began (group A's take controller observes this).
                 NotificationCenter.default.post(name: .handsFreeStopTake, object: nil, userInfo: ["onset": onset])
                 trimmedTake = true
+                // 84: read after the "Heard …" row has gone, then it goes too. It stayed over the transport until the app was closed.
+                Task { @MainActor in try? await Task.sleep(for: .seconds(Luz.stay(8))); trimmedTake = false }
             }
             let result = session.runHandsFree(command)
             heard = Heard(text: utterance.text.trimmingCharacters(in: CharacterSet(charactersIn: " .!?")), result: result, undoable: command.changesTheSong)
@@ -179,7 +181,7 @@ import UIKit
             let shown = heard?.id
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(400)); flash = false
-                try? await Task.sleep(for: .milliseconds(3600)); if heard?.id == shown { heard = nil; shownOffOnce = true }
+                try? await Task.sleep(for: .seconds(Luz.stay(3.6))); if heard?.id == shown { heard = nil; shownOffOnce = true }
             }
             if command == .stopListening { status = .off }
         }
@@ -189,7 +191,7 @@ import UIKit
     func announce(text: String, result: String, undoable: Bool) {
         heard = Heard(text: text.trimmingCharacters(in: CharacterSet(charactersIn: " .!?")), result: result, undoable: undoable)
         let shown = heard?.id
-        Task { @MainActor in try? await Task.sleep(for: .seconds(4)); if heard?.id == shown { heard = nil } }
+        Task { @MainActor in try? await Task.sleep(for: .seconds(Luz.stay(4))); if heard?.id == shown { heard = nil } }
     }
 
     func dismissHeard() { heard = nil; shownOffOnce = true }

@@ -10,6 +10,12 @@ import SwiftUI
         let args=ProcessInfo.processInfo.arguments
         return args.contains("--uitesting") && args.contains("--audio-runtime-qa")
     }
+    /// How many times longer a check may take on a slow test machine: the tests pass the pace of their host.
+    static let pace:Double={
+        let args=ProcessInfo.processInfo.arguments
+        guard let index=args.firstIndex(of:"--audio-runtime-pace"),args.indices.contains(index+1),let value=Double(args[index+1])else{return 1}
+        return min(max(value,1),5)
+    }()
     private struct Failure:LocalizedError {
         let message:String
         var errorDescription:String?{message}
@@ -18,13 +24,35 @@ import SwiftUI
         guard condition else{throw Failure(message:message)}
     }
     private static func wait(_ audio:AudioController,timeout:Double=5,_ condition:()->Bool)async throws {
-        let deadline=Date().addingTimeInterval(timeout)
-        while Date()<deadline {
+        let deadline=Date().addingTimeInterval(timeout*pace)
+        while true {
             audio.poll()
             if condition(){return}
+            // The last look comes after the deadline: the test's own look at the screen may have held this actor until then.
+            guard Date()<deadline else{throw Failure(message:"Timed out waiting for an actual audio callback")}
             try await Task.sleep(for:.milliseconds(20))
         }
-        throw Failure(message:"Timed out waiting for an actual audio callback")
+    }
+    /// The level of one track, read beside the main actor. A preview note is over in a second, and one look of the test at
+    /// the screen can hold that actor for longer. `early` is what sounded before the pending song was adopted.
+    private final class LevelWatch:@unchecked Sendable {
+        private let lock=NSLock(),timer:DispatchSourceTimer
+        private var before:Float=0,after:Float=0
+        var early:Float{lock.withLock{before}}
+        var peak:Float{lock.withLock{after}}
+        init(_ kernel:KernelHandle,track:Int){
+            let generation=lg_revision(kernel.pointer)
+            timer=DispatchSource.makeTimerSource(queue:DispatchQueue(label:"audio.runtime.level",qos:.userInteractive))
+            timer.schedule(deadline:.now(),repeating:.milliseconds(10))
+            timer.setEventHandler{[weak self] in
+                // The level first: when it already belongs to the new song, so does the generation read after it.
+                let level=lg_meter(kernel.pointer,Int32(track)),adopted=lg_revision(kernel.pointer) != generation
+                self?.note(level,adopted:adopted)
+            }
+            timer.resume()
+        }
+        private func note(_ level:Float,adopted:Bool){lock.withLock{if adopted{after=max(after,level)}else{before=max(before,level)}}}
+        deinit{timer.cancel()}
     }
     private static func fixture(_ audio:AudioController)async throws->Project {
         try audio.prepare()
@@ -46,7 +74,7 @@ import SwiftUI
         let before=AVAudioApplication.shared.recordPermission
         guard let initialEngine=audio.captureEngine else{throw Failure(message:"No cold-start output engine")}
         let initialKernel=try pointer(audio)
-        try await VoiceCaptureRuntimeQA.prepareReference(session,deadline:Date().addingTimeInterval(10))
+        try await VoiceCaptureRuntimeQA.prepareReference(session,deadline:Date().addingTimeInterval(10*pace))
         let clockBefore=audio.clock
         var peak:Float=0
         try await wait(audio){
@@ -98,13 +126,19 @@ import SwiftUI
     }
     static func snapshots(_ session:Session)async throws->String {
         let audio=session.audio
-        let acceptanceDeadline=Date().addingTimeInterval(30)
+        let acceptanceDeadline=Date().addingTimeInterval(30*pace)
         var project=try await fixture(audio)
         defer{audio.stop()}
         let kernel=try pointer(audio)
         guard let engine=audio.captureEngine else{throw Failure(message:"No live engine")}
-        // Stage away from a boundary so the test can inspect the pending bus.
-        audio.seek(240);try await Task.sleep(for:.milliseconds(60));audio.refreshClock()
+        // Stage away from a boundary so the test can inspect the pending bus. Two of the largest blocks later the engine has taken the
+        // seek; when a look of the test at the screen held this actor for too long, the place is no longer early in the bar: once more.
+        for _ in 0..<10 {
+            audio.refreshClock();let asked=audio.clock
+            audio.seek(240);try await wait(audio){audio.clock>=asked+8192}
+            audio.refreshClock()
+            if audio.tick<1440{break}
+        }
         let startClock=audio.clock,startTick=audio.tick
         try project.addMelody();project.revision+=1
         let added=project.tracks.count-1
@@ -113,17 +147,30 @@ import SwiftUI
         var controls=project;controls.tracks[added].gain = -9;controls.tracks[added].pan = -0.6
         controls.masterFX=MasterFX(filter:-0.2,delayWet:0.125)
         try require(audio.mix(controls),"Pending-generation mixer transaction was rejected")
+        guard let live=audio.hostedKernel else{throw Failure(message:"No live kernel")}
+        let level=LevelWatch(live,track:added)
         audio.previewNote(74,track:added)
         try require(audio.pendingSnapshot,"New track was not staged for a musical boundary")
         try require(audio.withKernel{lg_gain_target($0,Int32(added))==0}==true,"New track gain leaked into the old layout")
         try await wait(audio){audio.appliedRevision==project.revision && !audio.pendingSnapshot}
         try require(audio.withKernel{abs(lg_gain_target($0,Int32(added))-powf(10,-9/20))<0.0001 && abs(lg_pan_target($0,Int32(added))+0.6)<0.0001}==true,"Pending generation lost its latest gain/pan")
         try require(audio.withKernel{lg_filter_target($0) == -0.2 && lg_delay_target($0)==0.125}==true,"Pending generation lost its latest FX")
-        try await wait(audio,timeout:1){audio.meters.indices.contains(added) && audio.meters[added]>0.001}
+        try await wait(audio){level.peak>0.001}
+        try require(level.early<0.001,"The deferred preview sounded before the new track was adopted")
+        // The levels the interface shows have the new track as well. The first note may be over by now, so it is played again.
+        var again=Date()
+        try await wait(audio){
+            if audio.meters[added]>0.001{return true}
+            if Date()>=again{audio.previewNote(74,track:added);again=Date().addingTimeInterval(0.5)}
+            return false
+        }
         audio.refreshClock()
-        let expected=Double(audio.clock-startClock)*240*Double(ppq)/(60*audio.sampleRate)
-        let actual=(audio.tick-startTick+Double(project.length)).truncatingRemainder(dividingBy:Double(project.length))
-        try require(abs(actual-expected)<128,"Live structural editing changed musical phase")
+        // The loop is four seconds long: on a slow host it may have come round meanwhile.
+        let loop=Double(project.length)
+        let expected=(Double(audio.clock-startClock)*240*Double(ppq)/(60*audio.sampleRate)).truncatingRemainder(dividingBy:loop)
+        let actual=(audio.tick-startTick+loop).truncatingRemainder(dividingBy:loop)
+        let drift=abs(actual-expected)
+        try require(min(drift,loop-drift)<128,"Live structural editing changed musical phase")
         try require(try pointer(audio)==kernel && audio.captureEngine===engine && audio.playing,"Live editing replaced or stopped the engine")
         // Empty melody clips compile to the same note array. Preset changes and
         // channel/order changes still have to publish a new musical generation.
@@ -157,7 +204,7 @@ import SwiftUI
         @MainActor func previewWait(_ stage:String,_ condition:()->Bool)async throws {
             let remaining=acceptanceDeadline.timeIntervalSinceNow
             try require(remaining>0,"Preview acceptance deadline exceeded: "+stage)
-            do{try await wait(audio,timeout:min(3,remaining),condition)}
+            do{try await wait(audio,timeout:min(3,remaining/pace),condition)}
             catch{throw Failure(message:"Preview acceptance ("+stage+"): "+error.localizedDescription)}
         }
         try await previewWait("Session source adoption"){audio.playing && !audio.pendingSnapshot}

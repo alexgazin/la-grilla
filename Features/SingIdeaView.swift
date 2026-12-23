@@ -116,6 +116,7 @@ struct SingIdeaCaptureView: View {
                         if full { Text("60 seconds: enough for a chorus and a verse.", tableName: "Voice").font(.caption).accessibilityIdentifier("song.melody.limit") }
                     }
                 }
+                if capture.state == .interrupted { kept }
                 if capture.state == .analyzing { ProgressView() }
                 if let error = capture.error { Text(verbatim: error).font(.footnote).foregroundStyle(Color.record).accessibilityIdentifier("voice.notice.error") }
                 if let idea { result(idea) }
@@ -127,8 +128,15 @@ struct SingIdeaCaptureView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button { capture.stop(); dismiss() } label: { Text("Cancel", tableName: "Voice") } } }
         .onChange(of: capture.resultVersion) { _, _ in build() }
-        .onDisappear { capture.stop() }
+        .onDisappear { capture.stop(); capture.dropInterrupted() }
         .accessibilityIdentifier("idea.sing")
+    }
+
+    /// 84: the input ended by itself: what was hummed before that waits, as in Voice to MIDI. Record above starts a new take.
+    private var kept: some View {
+        LuzNotice(kind: .caution, text: LocalizedStringKey(String(format: NSLocalizedString("Recording was interrupted. %@ was kept; analyse it?", comment: "Voice"), VoiceToMIDIView.clock(capture.keptSeconds))),
+                  actions: [("Analyse", { capture.analyzeInterrupted() })])
+            .accessibilityIdentifier("voice.notice.interrupted")
     }
 
     private var recordButton: some View {

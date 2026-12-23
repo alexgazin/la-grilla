@@ -238,6 +238,9 @@ import UIKit
     /// What each place understood from its last phrase ("On this iPhone: tempo 90", "Got it: Dm7").
     var understood: [VoiceEntry: String] = [:]
 
+    /// What the last spoken action did, until the search has closed over it (`searchClosed`).
+    @ObservationIgnored private var saidAction: (text: String, result: String, undoable: Bool, at: Date)?
+
     /// "Say an action": the 59 rule runs a clear match at once, with the "Heard …" row and Undo; anything else
     /// stays a list for a tap, or says it did not understand.
     func paletteHeard(_ transcript: String, run: (CommandMatch) -> Void) {
@@ -245,11 +248,22 @@ import UIKit
         if let best = VoiceCommandPolicy.autoRun(matches) {
             var result = NSLocalizedString(CommandCatalog.descriptor(best.command).title, comment: "Command")
             if case .bpm(let bpm)? = best.argument { result = String(format: NSLocalizedString("tempo %@", tableName: "Voice", comment: ""), String(bpm)) }
-            handsFree?.announce(text: transcript, result: result, undoable: true)
+            let edits = session?.history.commits
             run(best)
+            // 84: Undo stands only next to an action that changed the song. Next to "play" or "open the mixer" it took back an earlier edit.
+            saidAction = (transcript, result, session?.history.commits != edits, Date())
         } else if (matches.first?.score ?? 0) < 0.6 {
             failure = .unknown(transcript)
         }
+    }
+
+    /// 84: the search has closed: the "Heard …" row comes now. Glass that joined the console in the same update as the closing sheet
+    /// made iOS 26 stop the app (`SDFLayer.finishUpdatingStyle`).
+    func searchClosed() {
+        guard let said = saidAction else { return }
+        saidAction = nil
+        guard Date().timeIntervalSince(said.at) < Luz.stay(4) else { return }
+        handsFree?.announce(text: said.text, result: said.result, undoable: said.undoable)
     }
 
     /// "Change by voice": the chord fields change and the chord plays; Apply is still needed.

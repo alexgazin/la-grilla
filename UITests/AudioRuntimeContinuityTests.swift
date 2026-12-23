@@ -6,10 +6,13 @@ import XCTest
 /// evidenced absence of host input can skip, after output continuity passes.
 final class AudioRuntimeContinuityTests:XCTestCase {
     override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
+    /// Every look at the screen holds the app's main actor, where these checks run: on a slow host for seconds. There the
+    /// looks come further apart, so that the check has the time between them.
+    private let look:TimeInterval=Host.pace>1 ? 2:0.1
 
     @MainActor private func run(microphone:Bool,midiPolicy:Bool=false,voiceCapture:Bool=false,inputDiagnostic:Bool=false)throws {
         let app=XCUIApplication()
-        app.launchArguments=["--uitesting","--audio-runtime-qa","-AppleLanguages","(en)","-AppleLocale","en_US"]
+        app.launchArguments=["--uitesting","--audio-runtime-qa","--audio-runtime-pace",String(Host.pace),"-AppleLanguages","(en)","-AppleLocale","en_US"]
         if ProcessInfo.processInfo.environment["GRILLA_RUNTIME_TRACE"]=="1"{app.launchArguments.append("--runtime-trace")}
         if microphone{app.launchArguments.append("--audio-runtime-microphone")}
         if midiPolicy{app.launchArguments.append("--audio-runtime-midi-policy")}
@@ -53,7 +56,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
         while Date()<deadline {
             allowMicrophonePrompt()
             if result.exists,result.label == "PASS" || result.label == "FAIL" || result.label == "UNAVAILABLE" || (inputDiagnostic && result.label == "DIAGNOSTIC"){break}
-            RunLoop.current.run(until:Date().addingTimeInterval(0.1))
+            RunLoop.current.run(until:Date().addingTimeInterval(look))
         }
         let details=app.staticTexts["audio.runtime.details"].label
         let report=XCTAttachment(string:details);report.name=inputDiagnostic ? "Diagnostic-only-input-lifecycle-controls":voiceCapture ? "Native-production-voice-capture-lifecycle":midiPolicy ? "Native-immediate-MIDI-policy":microphone ? "Native-microphone-engine-continuity":"Native-live-snapshot-continuity";report.lifetime = .keepAlways;add(report)
@@ -104,7 +107,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
         for key in ["storedSourceMatches","storedProjectReopened","oneUndoRestoresBaseline","redoRestoresExactSourceAndNotes","sourceUnchangedAfterReview","sameEngineAndKernel","backingClockAdvanced"]{XCTAssertEqual(report[key] as? Bool,true,key)}
         XCTAssertGreaterThan(report["continuitySamples"] as? Int ?? 0,10)
         XCTAssertLessThan(report["maximumPhaseErrorTicks"] as? Double ?? .infinity,128)
-        XCTAssertLessThan(report["elapsedSeconds"] as? Double ?? .infinity,35)
+        XCTAssertLessThan(report["elapsedSeconds"] as? Double ?? .infinity,35 * Host.pace)
         let baseline=try XCTUnwrap(report["outputHostTimingBaseline"] as? [String:Any])
         let timing=try XCTUnwrap(report["outputHostTiming"] as? [String:Any])
         XCTAssertGreaterThan(timing["epoch"] as? Int ?? 0,0)
@@ -119,7 +122,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
         let app=XCUIApplication(),springboard=XCUIApplication(bundleIdentifier:"com.apple.springboard")
         app.terminate()
         app.resetAuthorizationStatus(for:.microphone)
-        app.launchArguments=["--uitesting","--audio-runtime-qa","--audio-runtime-output-privacy","-AppleLanguages","(en)","-AppleLocale","en_US"]
+        app.launchArguments=["--uitesting","--audio-runtime-qa","--audio-runtime-output-privacy","--audio-runtime-pace",String(Host.pace),"-AppleLanguages","(en)","-AppleLocale","en_US"]
         var allowExplicitRequest=false,earlyMicrophoneAlert=false,requestedAlertObserved=false
         func handleMicrophoneAlert(_ alert:XCUIElement)->Bool {
             let text=([alert.label]+alert.staticTexts.allElementsBoundByIndex.map(\.label)).joined(separator:" ")
@@ -149,7 +152,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
         while Date()<phaseOneDeadline {
             for alert in springboard.alerts.allElementsBoundByIndex{_ = handleMicrophoneAlert(alert)}
             if result.exists,result.label=="READY" || result.label=="FAIL"{break}
-            RunLoop.current.run(until:Date().addingTimeInterval(0.1))
+            RunLoop.current.run(until:Date().addingTimeInterval(look))
         }
         for alert in springboard.alerts.allElementsBoundByIndex{_ = handleMicrophoneAlert(alert)}
         let privacyDetails=app.staticTexts["audio.runtime.details"].label
@@ -188,7 +191,7 @@ final class AudioRuntimeContinuityTests:XCTestCase {
         while Date()<phaseTwoDeadline {
             for alert in springboard.alerts.allElementsBoundByIndex{_ = handleMicrophoneAlert(alert)}
             if result.exists,result.label=="PASS" || result.label=="FAIL" || result.label=="UNAVAILABLE"{break}
-            RunLoop.current.run(until:Date().addingTimeInterval(0.1))
+            RunLoop.current.run(until:Date().addingTimeInterval(look))
         }
         let captureDetails=app.staticTexts["audio.runtime.details"].label
         let captureAttachment=XCTAttachment(string:captureDetails);captureAttachment.name="Cold-first-use-production-voice-capture-lifecycle";captureAttachment.lifetime = .keepAlways;add(captureAttachment)

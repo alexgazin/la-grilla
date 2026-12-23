@@ -56,6 +56,7 @@ struct CommandPaletteView: View {
         }
         .tint(.mint)
         .onAppear { focused = true }
+        .onDisappear { session.speech.searchClosed() }
         .presentationDetents([.medium, .large])
     }
 

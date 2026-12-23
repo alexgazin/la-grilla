@@ -62,6 +62,8 @@ struct ArrangementClipControl:UIViewRepresentable {
     let makePayload:(CGPoint)->String?
     let resize:(UIGestureRecognizer.State,CGFloat)->Void
     let activate:()->Void
+    /// 84 · The clip's drag is over, dropped or cancelled.
+    let dragEnded:()->Void
     func makeUIView(context:Context)->ArrangementClipControlView{ArrangementClipControlView(frame:.zero)}
     func updateUIView(_ view:ArrangementClipControlView,context:Context){
         let previousIdentifier=view.accessibilityIdentifier
@@ -69,7 +71,7 @@ struct ArrangementClipControl:UIViewRepresentable {
         view.accessibilityLabel=label;view.accessibilityValue=value;view.accessibilityHint=hint;view.accessibilityIdentifier=identifier
         view.accessibilityTraits=enabled ? .button:[.button,.notEnabled]
         view.acceptsInput=enabled;view.isUserInteractionEnabled=enabled
-        view.makePayload=makePayload;view.resize=resize;view.activate=activate
+        view.makePayload=makePayload;view.resize=resize;view.activate=activate;view.dragEnded=dragEnded
         view.noteRepresentableUpdate(previousIdentifier:previousIdentifier,inputChanged:inputChanged)
     }
     static func dismantleUIView(_ view:ArrangementClipControlView,coordinator:Void){view.recordDiagnostic("dismantle")}
@@ -80,6 +82,7 @@ final class ArrangementClipControlView:UIView,UIGestureRecognizerDelegate,UIDrag
     var makePayload:((CGPoint)->String?)?
     var resize:((UIGestureRecognizer.State,CGFloat)->Void)?
     var activate:(()->Void)?
+    var dragEnded:(()->Void)?
     private let resizePan=UIPanGestureRecognizer()
     private let tap=UITapGestureRecognizer()
     private var initialTouchPoint:CGPoint?
@@ -179,10 +182,12 @@ final class ArrangementClipControlView:UIView,UIGestureRecognizerDelegate,UIDrag
     }
     func dragInteraction(_ interaction:UIDragInteraction,session:UIDragSession,willEndWith operation:UIDropOperation){
         recordDiagnostic("willEnd operation=\(operation.rawValue) current=\(session.location(in:self))")
+        // A drop is still on its way to the lane; a cancelled drag has nothing left to wait for.
+        if operation == .cancel || operation == .forbidden{dragEnded?()}
     }
     func dragInteraction(_ interaction:UIDragInteraction,session:UIDragSession,didEndWith operation:UIDropOperation){
         recordDiagnostic("didEnd operation=\(operation.rawValue) current=\(session.location(in:self))")
-        dragInFlight=false;initialTouchPoint=nil
+        dragInFlight=false;initialTouchPoint=nil;dragEnded?()
     }
     func dragInteraction(_ interaction:UIDragInteraction,willAnimateLiftWith animator:UIDragAnimating,session:UIDragSession){
         guard ArrangementDragDiagnostics.enabled else{return}

@@ -49,9 +49,10 @@ final class Build60VoiceUITests: XCTestCase {
         XCTAssertTrue(app.buttons["assistant.generate"].exists, "Nothing is sent until Ask Claude is tapped")
     }
 
-    // 3. "Say an action": a clear match runs with the Heard row and Undo.
+    // 3. "Say an action": a clear match runs with the Heard row and Undo. (84: the row stays four seconds, less than one look at the
+    // screen takes on the Intel machines, so the tests that read it ask for longer notices.)
     @MainActor func testSayAnActionRunsWithUndo() throws {
-        let app = launch(["--speech-fixture=tempo 92"])
+        let app = launch(["--speech-fixture=tempo 92", "--notices-stay"])
         let tempo = app.staticTexts["studio.tempo"]
         let before = tempo.label
         app.buttons["commands.open"].tap()
@@ -64,6 +65,17 @@ final class Build60VoiceUITests: XCTestCase {
         XCTAssertTrue(heard.label.contains("Heard"))
         app.buttons["speech.heard.undo"].tap()
         XCTAssertTrue(waitFor(tempo, "label == '\(before)'"))
+    }
+
+    // 84: an action that changes nothing in the song has no Undo next to it: Undo took back the edit before it.
+    @MainActor func testSayPlayOffersNoUndo() throws {
+        let app = launch(["--speech-fixture=play", "--notices-stay"])
+        app.buttons["commands.open"].tap()
+        let talk = app.descendants(matching: .any)["speech.talk.commands"]
+        XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        talk.tap()
+        XCTAssertTrue(app.staticTexts["speech.heard"].waitForExistence(timeout: 8), "The row stands over the studio once the search has closed")
+        XCTAssertFalse(app.buttons["speech.heard.undo"].exists, "Nothing was changed, so there is nothing to take back")
     }
 
     // 4. Not an action: nothing runs, the list stays.
@@ -140,7 +152,7 @@ final class Build60VoiceUITests: XCTestCase {
 
     // 9. Hands-free with headphones: the indicator listens, a command runs with Undo; the status stays "PLAYING".
     @MainActor func testHandsFreeCommands() throws {
-        let app = launch(["--speech-hands-free", "--route-fixture=wired", "--speech-fixture=louder drums"])
+        let app = launch(["--speech-hands-free", "--route-fixture=wired", "--speech-fixture=louder drums", "--notices-stay"])
         app.buttons["Play"].firstMatch.tap()
         let indicator = app.descendants(matching: .any)["speech.hands-free.indicator"]
         XCTAssertTrue(indicator.waitForExistence(timeout: 5))
@@ -150,7 +162,7 @@ final class Build60VoiceUITests: XCTestCase {
         XCTAssertTrue(heard.label.contains("drums +3 dB"))
         XCTAssertTrue(app.staticTexts["PLAYING"].exists)
         app.buttons["speech.heard.undo"].tap()
-        XCTAssertFalse(heard.waitForExistence(timeout: 1))
+        XCTAssertTrue(heard.waitForNonExistence(timeout: 1), "Undo takes the row away")
     }
 
     // 10. Without headphones hands-free pauses and says why.
@@ -166,7 +178,7 @@ final class Build60VoiceUITests: XCTestCase {
 
     // 12. "Stop listening" turns hands-free off.
     @MainActor func testStopListening() throws {
-        let app = launch(["--speech-hands-free", "--route-fixture=wired", "--speech-fixture=stop listening"])
+        let app = launch(["--speech-hands-free", "--route-fixture=wired", "--speech-fixture=stop listening", "--notices-stay"])
         app.buttons["Play"].firstMatch.tap()
         let heard = app.staticTexts["speech.heard"]
         XCTAssertTrue(heard.waitForExistence(timeout: 6))
@@ -197,16 +209,50 @@ final class Build60VoiceUITests: XCTestCase {
         let remove = app.buttons["speech.settings.remove"]
         app.reach(remove, in: app.sheetBand())
         remove.tap()
-        XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: 3) || app.alerts.firstMatch.exists)
+        // 84: found by its words: whether XCTest takes such a question for a sheet or for an alert changes with the system.
+        let question = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Remove the speech model?'")).firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 3) || app.sheets.firstMatch.exists || app.alerts.firstMatch.exists, "Removing the model asks first")
     }
 
-    // 18. Accessibility audit of the listening Assistant, the download card and Settings › Voice.
+    // 18. Accessibility audit of the Assistant with the download card open.
     @MainActor func testSpeechAccessibilityAudit() throws {
-        let app = launch(["--speech-pack=none"], screen: "assistant")
+        let app = openCard()
+        guard Host.pace > 1 else {
+            try app.performAccessibilityAudit(for: [.dynamicType, .sufficientElementDescription, .hitRegion])
+            return
+        }
+        for kinds in Host.audits(.sufficientElementDescription, .hitRegion) { try app.performAccessibilityAudit(for: kinds) }
+        app.terminate()
+        // 84: the audit of the text size goes through all twelve sizes within the 15 s that Xcode gives an audit. The Intel machines need
+        // 1.5 to 2 s for each and were at the eighth when the time was over, so there the card's own texts are measured at two sizes.
+        // The texts of the whole screen are covered by the audit above, on the ARM machines only.
+        let usual = try cardTexts(at: "UICTContentSizeCategoryL"), large = try cardTexts(at: "UICTContentSizeCategoryAccessibilityL")
+        XCTAssertGreaterThanOrEqual(usual.count, 4, "The title, what it does and the words of the sizes: \(usual)")
+        for (text, height) in usual { XCTAssertGreaterThan(large[text] ?? 0, height * 1.4, "“\(text)” grows with the text size") }
+    }
+
+    /// The Assistant with the download card of the speech model, opened by its microphone.
+    @MainActor private func openCard(_ arguments: [String] = []) -> XCUIApplication {
+        let app = launch(["--speech-pack=none"] + arguments, screen: "assistant")
         let talk = app.descendants(matching: .any)["speech.talk.assistant"]
         XCTAssertTrue(talk.waitForExistence(timeout: 5))
+        app.reach(talk, in: app.sheetBand())
         talk.tap()
         XCTAssertTrue(app.descendants(matching: .any)["speech.pack.offer"].waitForExistence(timeout: 3))
-        for kinds in Host.audits(.dynamicType, .sufficientElementDescription, .hitRegion) { try app.performAccessibilityAudit(for: kinds) }
+        return app
+    }
+
+    /// The height of each text of the card at one text size, by its words. A text in a row of the least height for a finger (44 pt) can
+    /// report the row's height, so only the others are measured.
+    @MainActor private func cardTexts(at size: String) throws -> [String: CGFloat] {
+        let app = openCard(["-UIPreferredContentSizeCategoryName", size])
+        defer { app.terminate() }
+        var heights: [String: CGFloat] = [:]
+        var pending: [any XCUIElementSnapshot] = [try app.descendants(matching: .any)["speech.pack.offer"].firstMatch.snapshot()]
+        while let node = pending.popLast() {
+            if node.elementType == .staticText, !node.label.isEmpty { heights[node.label] = node.frame.height }
+            pending += node.children
+        }
+        return size == "UICTContentSizeCategoryL" ? heights.filter { $0.value < 44 } : heights
     }
 }

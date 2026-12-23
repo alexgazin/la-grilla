@@ -9,15 +9,16 @@ final class Build72TapeUITests: XCTestCase {
         for (language, locale) in [("ru", "ru_RU"), ("en", "en_US")] {
             XCUIDevice.shared.orientation = .portrait
             let app = XCUIApplication()
-            app.launchArguments = ["--uitesting", "--sheet", "tapeLooper", "--tape-demo", "-AppleLanguages", "(\(language))", "-AppleLocale", locale]
+            app.launchArguments = XCUIApplication.tapeArguments(language: language, locale: locale)
+            app.keepLogQuiet()
             app.launch()
             let main = app.buttons["tape.main"]
             guard main.waitForExistence(timeout: 30) else { XCTFail("The tape screen did not open (\(language))"); continue }
             Thread.sleep(forTimeInterval: 2)
             let add = app.buttons["tape.add-tape"]
             if add.waitForExistence(timeout: 5) { add.tap() }
-            Thread.sleep(forTimeInterval: 1.5)
             XCTAssertTrue(app.buttons["tape.tape.1"].waitForExistence(timeout: 5), "A second tape appears")
+            Thread.sleep(forTimeInterval: 1)
             shot("Tape72-\(language)-1-tapes")
             app.buttons["tape.tape.0"].tap()
             reveal(app, "tape.claude.field")
@@ -32,42 +33,36 @@ final class Build72TapeUITests: XCTestCase {
             shot("Tape72-\(language)-5-timing")
             reveal(app, "tape.calibrate")
             shot("Tape72-\(language)-6-latency")
-            for _ in 0..<12 { app.swipeDown() }
-            let more = app.buttons["tape.more"]
-            if more.waitForExistence(timeout: 5) {
-                more.tap()
-                let pedals = app.buttons[language == "ru" ? "Педали и клавиши" : "Pedals and keys"]
-                if pedals.waitForExistence(timeout: 5) {
-                    pedals.tap()
-                    Thread.sleep(forTimeInterval: 1.5)
-                    shot("Tape72-\(language)-7-pedals")
-                    let done = app.navigationBars.buttons.element(boundBy: 0)
-                    if done.exists { done.tap() }
-                    Thread.sleep(forTimeInterval: 1)
-                }
-            }
-            if more.waitForExistence(timeout: 5) {
-                more.tap()
-                let stage = app.buttons[language == "ru" ? "Экран сцены" : "Stage screen"]
-                if stage.waitForExistence(timeout: 5) {
-                    stage.tap()
-                    XCTAssertTrue(app.descendants(matching: .any)["tape.stage.main"].waitForExistence(timeout: 8) || app.buttons[language == "ru" ? "Тормоз" : "Brake"].waitForExistence(timeout: 2), "The stage screen opens")
-                    Thread.sleep(forTimeInterval: 1.5)
-                    shot("Tape72-\(language)-8-stage")
-                }
-            }
+            command(language == "ru" ? "Педали и клавиши" : "Pedals and keys", in: app)
+            let done = app.navigationBars.buttons[language == "ru" ? "Готово" : "Done"]
+            XCTAssertTrue(done.waitForExistence(timeout: 10), "The pedals open (\(language))")
+            Thread.sleep(forTimeInterval: 1)
+            shot("Tape72-\(language)-7-pedals")
+            if done.exists { done.tap() }
+            XCTAssertTrue(done.waitForNonExistence(timeout: 5), "The pedals close (\(language))")
+            command(language == "ru" ? "Экран сцены" : "Stage screen", in: app)
+            XCTAssertTrue(app.descendants(matching: .any)["tape.stage.main"].waitForExistence(timeout: 8) || app.buttons[language == "ru" ? "Тормоз" : "Brake"].waitForExistence(timeout: 2), "The stage screen opens")
+            Thread.sleep(forTimeInterval: 1.5)
+            shot("Tape72-\(language)-8-stage")
+            // 84: on stage a downward swipe does not close the tape and stop the sound.
+            app.swipeDown()
+            XCTAssertTrue(app.buttons[language == "ru" ? "Тормоз" : "Brake"].waitForExistence(timeout: 5), "A swipe leaves the stage screen open (\(language))")
             app.terminate()
         }
     }
 
-    /// Scrolls down until the element is on screen.
+    /// Picks a command of the «…» menu, which stands in the header at the top of the page.
+    @MainActor private func command(_ title: String, in app: XCUIApplication) {
+        let more = app.buttons["tape.more"], item = app.buttons[title]
+        app.reach(more, in: app.tapeBand(), attempts: 24)
+        more.tap()
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "«\(title)» is in the menu")
+        if item.exists { item.tap() }
+    }
+
+    /// Scrolls the page until the element is on screen.
     @MainActor private func reveal(_ app: XCUIApplication, _ id: String) {
-        let element = app.descendants(matching: .any)[id]
-        var tries = 0
-        let screen = app.windows.firstMatch.frame.insetBy(dx: 0, dy: 80)
-        while !(element.exists && screen.intersects(element.frame) && element.frame.minY < screen.maxY - 60) && tries < 24 {
-            app.swipeUp(); tries += 1
-        }
+        XCTAssertTrue(app.reach(app.descendants(matching: .any)[id].firstMatch, in: app.tapeBand(), attempts: 24), "\(id) is on the page")
         Thread.sleep(forTimeInterval: 1)
     }
 

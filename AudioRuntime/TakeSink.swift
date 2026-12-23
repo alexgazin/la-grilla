@@ -45,6 +45,8 @@ final class CAFInt24Writer {
     let channels: Int
     let maximumFrames: Int64
     private(set) var frames: Int64 = 0
+    /// 84: the frames that have reached the file; the last ones wait in `buffer`.
+    private var stored: Int64 = 0
     private var handle: FileHandle?
     private var buffer: [UInt8]
     private var used = 0
@@ -117,14 +119,14 @@ final class CAFInt24Writer {
             try handle.truncate(atOffset: end + UInt64(allowed) * UInt64(channels * Self.bytesPerSample))
             _ = try handle.seekToEnd()
         } catch { throw TakeSinkError.write }
-        frames += allowed
+        frames += allowed; stored += allowed
     }
 
     private func flush() throws {
         guard used > 0 else { return }
         guard let handle else { throw TakeSinkError.write }
         do { try handle.write(contentsOf: buffer[0..<used]) } catch { throw TakeSinkError.write }
-        used = 0
+        stored += Int64(used / (channels * Self.bytesPerSample)); used = 0
     }
 
     /// Writes the real data size, closes the file and renames it into place.
@@ -132,7 +134,12 @@ final class CAFInt24Writer {
         guard let handle else { throw TakeSinkError.write }
         defer { self.handle = nil }
         do {
-            try flush()
+            do { try flush() } catch {
+                // 84: the disk is full. The take ends with what has reached it.
+                guard stored > 0 else { throw error }
+                try handle.truncate(atOffset: UInt64(Self.headerBytes) + UInt64(stored) * UInt64(channels * Self.bytesPerSample))
+                frames = stored; used = 0
+            }
             guard frames > 0 else { throw TakeSinkError.empty }
             try handle.seek(toOffset: 56)
             var size = [UInt8](repeating: 0, count: 8)
@@ -185,7 +192,7 @@ final class TakeSink: @unchecked Sendable {
     /// The receiver for `LiveMicrophone` (or the fixture microphone) and the sink that knows the file.
     nonisolated static func receiver(url: URL, input: AVAudioFormat, maximumSeconds: Double) throws -> (LiveInputReceiver, TakeSink) {
         let sink = try TakeSink(url: url, input: input, maximumSeconds: maximumSeconds)
-        return (LiveInputReceiver(receive: { @Sendable [sink] buffer in try sink.append(buffer) }, finish: { @Sendable [sink] in try sink.finish() }), sink)
+        return (LiveInputReceiver(receive: { @Sendable [sink] buffer in try sink.append(buffer) }, finish: { @Sendable [sink] in try sink.finish() }, keepsCut: true), sink)
     }
 
     /// The finished file, once the microphone has stopped (nil before or after a failure).
@@ -216,7 +223,7 @@ final class TakeSink: @unchecked Sendable {
                 var failure: NSError?
                 let status = converter.convert(to: tail, error: &failure) { _, state in state.pointee = .endOfStream; return nil }
                 if status == .error { break }
-                if tail.frameLength > 0 { try write(tail) }
+                if tail.frameLength > 0 { do { try write(tail) } catch { break } } // 84: a full disk; the writer closes the file over what it has
                 if status == .endOfStream || tail.frameLength == 0 { break }
             }
         }

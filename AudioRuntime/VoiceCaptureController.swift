@@ -17,8 +17,8 @@ struct VoiceAnalysisJob:Sendable {
     let freeTake:Bool
     let bpm:Double
     let calibration:BeatboxCalibration?
-    let session:VoiceAnalysisSession?
-    static let melody=VoiceAnalysisJob(mode:.melody,freeTake:false,bpm:120,calibration:nil,session:nil)
+    let heard:VoiceAnalysisFeed?
+    static let melody=VoiceAnalysisJob(mode:.melody,freeTake:false,bpm:120,calibration:nil,heard:nil)
 }
 private enum VoiceSourceIO {
     nonisolated static func write(_ samples:[Float],to url:URL)throws {
@@ -63,9 +63,13 @@ private enum VoiceSourceIO {
         progress(0.3)
         // The analyzer heard the take while it was recorded; a file without one (a fixture, a
         // retry) is analysed now. Without group E's DSP both run the Swift fallback.
-        let session=job.session ?? {let fresh=VoiceAnalysisSession(inputRate:rate,mode:job.mode);fresh.push(samples);return fresh}()
-        try Task.checkCancellation()
-        let signal=session.finish()
+        let signal:VoiceSignal
+        if let heard=job.heard{signal=heard.finish()}
+        else{
+            let fresh=VoiceAnalysisSession(inputRate:rate,mode:job.mode);fresh.push(samples)
+            try Task.checkCancellation()
+            signal=fresh.finish()
+        }
         progress(0.8)
         var transcription=VoiceTranscriber.transcribe(signal,mode:job.mode,bpm:job.bpm,freeTake:job.freeTake,calibration:job.calibration)
         // The stored source is the reference: its exact length, whatever rate the input had.
@@ -137,7 +141,7 @@ final class VoicePCMSink:@unchecked Sendable {
     }
     nonisolated static func receiver(url:URL,input:AVAudioFormat)throws->LiveInputReceiver {
         let sink=try VoicePCMSink(url:url,input:input)
-        return LiveInputReceiver(receive:{ @Sendable [sink] buffer in try sink.append(buffer)},finish:{ @Sendable [sink] in try sink.finish()})
+        return LiveInputReceiver(receive:{ @Sendable [sink] buffer in try sink.append(buffer)},finish:{ @Sendable [sink] in try sink.finish()},keepsCut:true)
     }
     private func append(_ buffer:AVAudioPCMBuffer)throws {
         guard let file else{throw VoiceAnalysisError.invalidInput}
@@ -199,7 +203,9 @@ final class VoicePCMSink:@unchecked Sendable {
         schedule: (@MainActor (Double) -> Double?)? = nil,
         scheduleDuration: (@MainActor () -> Double?)? = nil
     ) async {
-        guard !isCapturing,state != .analyzing else{return};stopOriginal();state = .preparing;plannedDuration=0;waitingSeconds=0;elapsed=0;level=0;error=nil;trace=VoiceLiveTrace.Snapshot();keptSeconds=0;generation+=1;let attempt=generation
+        guard !isCapturing,state != .analyzing else{return}
+        if state == .interrupted{clearActive()} // 84: a new take instead of the one that waited
+        stopOriginal();state = .preparing;plannedDuration=0;waitingSeconds=0;elapsed=0;level=0;error=nil;trace=VoiceLiveTrace.Snapshot();keptSeconds=0;generation+=1;let attempt=generation
         let permission=await MicrophoneAccess.request() // 66 · K: after the one-button primer, the first time
         guard attempt==generation else{return}
         guard permission else{error=NSLocalizedString("Microphone access was denied. You can still write notes in Piano roll.",comment:"");state=result==nil ? .idle:.ready;return}
@@ -218,23 +224,25 @@ final class VoicePCMSink:@unchecked Sendable {
             }
             let limit=min(VoiceTake.maximumSeconds,duration)
             self.live=live
-            var session:VoiceAnalysisSession?
+            var heard:VoiceAnalysisFeed?
             var tracer:VoiceLiveTrace?
             let stream=try LiveMicrophone(audio:audio,delay:0.2+bar,duration:limit,maximum:VoiceTake.maximumSeconds,schedule:schedule,scheduleDuration:scheduleDuration,receiver:{format in
                 // 59: the take goes to the file, to the analyzer (while it records), to the live
-                // trace and, when asked, to the live follower: all on the input's drain worker.
+                // trace and, when asked, to the live follower. 84: the input's drain worker only writes the file (`VoiceAnalysisFeed`).
                 let sink=try VoicePCMSink.receiver(url:url,input:format)
                 let analysis=VoiceAnalysisSession(inputRate:format.sampleRate,mode:mode)
                 let trace=VoiceLiveTrace(inputRate:format.sampleRate,mode:mode,bpm:bpm)
                 let follower=mode == .melody ? live?.makeWorker(inputRate:format.sampleRate):nil
-                session=analysis;tracer=trace
-                return VoiceTee.receiver(sink:sink,analysis:analysis,trace:trace,follower:follower)
+                let feed=VoiceAnalysisFeed(analysis:analysis,trace:trace,follower:follower)
+                heard=feed;tracer=trace
+                return VoiceTee.receiver(sink:sink,feed:feed)
             },onFailure:{[weak self] message in
-                guard let self,self.generation==attempt,self.isCapturing else{return};self.fail(message)
+                guard let self,self.generation==attempt,self.isCapturing else{return}
+                if self.state == .recording{self.finish(attempt:attempt)}else{self.fail(message)}
             })
             microphone=stream
             self.tracer=tracer
-            job=VoiceAnalysisJob(mode:mode,freeTake:freeTake,bpm:bpm,calibration:calibration,session:session)
+            job=VoiceAnalysisJob(mode:mode,freeTake:freeTake,bpm:bpm,calibration:calibration,heard:heard)
             if let player=countPlayer {
                 let untilClick=stream.secondsUntilStart-bar
                 guard untilClick>0,player.play(atTime:player.deviceCurrentTime+untilClick)else{throw VoiceAnalysisError.invalidInput}
@@ -271,11 +279,23 @@ final class VoicePCMSink:@unchecked Sendable {
     /// stops.
     func interrupt(){
         guard state == .recording,!calibrating else{stop();return}
+        guard endInput() else{return}
+        hold()
+    }
+    /// Stops the input. 84: the take's file is closed before the output comes back. iOS refuses the output during a call, and that must not cost
+    /// the take; it did here. False, after `fail`, only when there is no whole file.
+    private func endInput()->Bool {
+        do{try microphone?.stop()}catch{
+            guard microphone?.delivered==true else{fail(error.localizedDescription);return false}
+        }
+        return true
+    }
+    /// What was recorded waits for "Analyse" or "Record anew". `reason` is said when nothing was.
+    private func hold(_ reason:String?=nil){
         recordedAt=microphone?.recordedAt ?? recordedAt
         keptSeconds=microphone?.elapsed ?? elapsed
-        do{try microphone?.stop()}catch{fail(error.localizedDescription);return}
         microphone=nil;countPlayer?.stop();countPlayer=nil;timer?.invalidate();timer=nil;endLive()
-        if keptSeconds<0.25{clearActive();state=result==nil ? .idle:.ready;return}
+        if keptSeconds<0.25{clearActive();error=reason;state=result==nil ? .idle:.ready;return}
         state = .interrupted
     }
     /// "Analyse" after an interruption.
@@ -298,12 +318,14 @@ final class VoicePCMSink:@unchecked Sendable {
     private var calibrating=false
     private func finish(attempt:Int){
         guard let url=activeURL,state != .analyzing else{return}
-        recordedAt=microphone?.recordedAt ?? recordedAt
         if calibrating {
             calibrating=false;try? microphone?.stop();microphone=nil;countPlayer?.stop();countPlayer=nil;timer?.invalidate();timer=nil;endLive();clearActive()
             state=result==nil ? .idle:.ready;return
         }
-        do{try microphone?.stop()}catch{fail(error.localizedDescription);return}
+        guard endInput() else{return}
+        // 84: the input ended by itself (the file could not keep up, the microphone gave broken sound): what came before waits, as after a call.
+        if let reason=microphone?.cutShort{hold(reason);return}
+        recordedAt=microphone?.recordedAt ?? recordedAt
         microphone=nil;state = .analyzing;countPlayer?.stop();countPlayer=nil;timer?.invalidate();timer=nil;progress=0;endLive()
         analyze(url,attempt:attempt)
     }
@@ -312,7 +334,7 @@ final class VoicePCMSink:@unchecked Sendable {
         let progress:@Sendable(Double)->Void={ [weak self] value in Task { @MainActor in guard let self,self.generation==attempt else{return};self.progress=value } }
         let date=recordedAt,latency=inputLatency,bpm=tempoBPM,kind=origin,job=job
         // The live analyzer is used once; a later re-analysis reads the file.
-        self.job=VoiceAnalysisJob(mode:job.mode,freeTake:job.freeTake,bpm:job.bpm,calibration:job.calibration,session:nil)
+        self.job=VoiceAnalysisJob(mode:job.mode,freeTake:job.freeTake,bpm:job.bpm,calibration:job.calibration,heard:nil)
         let task=Task.detached(priority:.userInitiated){try VoiceSourceIO.analyze(url,recordedAt:date,inputLatency:latency,tempoBPM:bpm,origin:kind,job:job,progress:progress)};worker=task
         Task{do{let value=try await task.value;guard generation==attempt else{return};if let old=result?.sourceURL.deletingLastPathComponent(){try? FileManager.default.removeItem(at:old)};result=value;activeURL=nil;state = .ready;worker=nil}
             catch{guard generation==attempt else{return};if !(error is CancellationError){fail(error.localizedDescription)}}}
@@ -321,7 +343,7 @@ final class VoicePCMSink:@unchecked Sendable {
     func reanalyze(mode:VoiceMode,calibration:BeatboxCalibration?){
         guard let current=result,!isCapturing,state != .analyzing,current.transcription.source != .fixture else{return}
         generation+=1;let attempt=generation
-        job=VoiceAnalysisJob(mode:mode,freeTake:current.freeTake,bpm:job.bpm,calibration:calibration,session:nil)
+        job=VoiceAnalysisJob(mode:mode,freeTake:current.freeTake,bpm:job.bpm,calibration:calibration,heard:nil)
         recordedAt=current.record.recordedAt;inputLatency=current.record.inputLatencySeconds;tempoBPM=current.record.tempoBPM;origin=current.record.origin
         state = .analyzing;progress=0
         let progress:@Sendable(Double)->Void={ [weak self] value in Task { @MainActor in guard let self,self.generation==attempt else{return};self.progress=value } }
@@ -334,7 +356,7 @@ final class VoicePCMSink:@unchecked Sendable {
     func loadFixture(named name:String,bpm:Double,calibration:BeatboxCalibration?)async {
         guard !isCapturing,let fixture=VoiceFixtures.make(name,bpm:bpm)else{return}
         generation+=1;let attempt=generation;origin = .syntheticFixture;state = .analyzing;error=nil
-        job=VoiceAnalysisJob(mode:fixture.mode,freeTake:fixture.freeTake,bpm:bpm,calibration:calibration,session:nil)
+        job=VoiceAnalysisJob(mode:fixture.mode,freeTake:fixture.freeTake,bpm:bpm,calibration:calibration,heard:nil)
         do {
             let folder=FileManager.default.temporaryDirectory.appendingPathComponent("VoiceFixture-"+UUID().uuidString)
             try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
@@ -360,15 +382,29 @@ final class VoicePCMSink:@unchecked Sendable {
     func discard(){generation+=1;worker?.cancel();worker=nil;try? microphone?.stop();microphone=nil;timer?.invalidate();timer=nil;countPlayer?.stop();countPlayer=nil;endLive();stopOriginal();clearActive();if let folder=result?.sourceURL.deletingLastPathComponent(){try? FileManager.default.removeItem(at:folder)};result=nil;state = .idle}
 }
 
-/// 59 · One input buffer to the take's file, its analyzer, the live trace and the live follower,
-/// on the drain worker (never the audio thread). The file comes first: if it fails, the take fails.
+/// 84 · The analyzer, the live trace and the live follower hear the take on a queue of their own. They ran on the worker that writes the
+/// file, and an analysis slower than the singing filled the input's buffer and ended the take.
+final class VoiceAnalysisFeed:@unchecked Sendable {
+    private let queue=DispatchQueue(label:"com.alexgazin.LaGrilla.voice-analysis",qos:.userInitiated)
+    private let analysis:VoiceAnalysisSession
+    private let trace:VoiceLiveTrace
+    private let follower:VoiceLiveWorker?
+    init(analysis:VoiceAnalysisSession,trace:VoiceLiveTrace,follower:VoiceLiveWorker?){self.analysis=analysis;self.trace=trace;self.follower=follower}
+    func push(_ samples:[Float]){
+        queue.async{ [self] in samples.withUnsafeBufferPointer{analysis.push($0);trace.push($0);follower?.push($0)} }
+    }
+    /// What the analyzer made of the whole take. It waits for the sound still in the queue: never call it on the main actor.
+    func finish()->VoiceSignal{queue.sync{analysis.finish()}}
+}
+
+/// 59 · One input buffer to the take's file and then to those who listen to it, on the drain worker (never the audio thread). The file
+/// comes first: if it fails, the take ends.
 enum VoiceTee {
-    nonisolated static func receiver(sink:LiveInputReceiver,analysis:VoiceAnalysisSession,trace:VoiceLiveTrace,follower:VoiceLiveWorker?)->LiveInputReceiver {
+    nonisolated static func receiver(sink:LiveInputReceiver,feed:VoiceAnalysisFeed)->LiveInputReceiver {
         LiveInputReceiver(receive:{ @Sendable buffer in
             try sink.receive(buffer)
             guard let channel=buffer.floatChannelData?[0] else{return}
-            let samples=UnsafeBufferPointer(start:channel,count:Int(buffer.frameLength))
-            analysis.push(samples);trace.push(samples);follower?.push(samples)
-        },finish:sink.finish)
+            feed.push(Array(UnsafeBufferPointer(start:channel,count:Int(buffer.frameLength))))
+        },finish:sink.finish,keepsCut:sink.keepsCut)
     }
 }

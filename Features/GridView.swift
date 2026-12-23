@@ -242,7 +242,7 @@ struct GridView: View {
                 .scrollDisabled(pinchActive || pinchReference != nil)
                 // 58-LG: dense lanes keep a crisp border where they pass under the floating panels.
                 .scrollEdgeEffectStyle(.hard,for:.all)
-                .safeAreaBar(edge:.bottom,spacing:0){bottomPanels}
+                .modifier(GridFloats(panels:bottomPanels,catching:catchButton))
             .onAppear{configureViewport(geometry.size)}.onChange(of:geometry.size){_,size in cancelTimelineGesture();configureViewport(size)}.onChange(of:session.project.id){_,_ in
                 cancelTimelineGesture();zoomed=false;detailBarWidth=nil;timelinePosition.scrollTo(edge:.leading);configureViewport(geometry.size)
             }.onChange(of:session.audio.playing){_,playing in if playing{follow.motion.resume()};follow.catchPlayhead.reset();catchShown=false}.onChange(of:gridCovered){_,covered in if !covered{follow.motion.reacquire()}}.onChange(of:session.displayProject.length){_,_ in cancelTimelineGesture();configureViewport(geometry.size)}.onChange(of:clipMode){_,mode in cancelTimelineGesture();if !mode{selecting=false;picked=[]};if detailBarWidth != nil{configureViewport(geometry.size)}}
@@ -275,19 +275,26 @@ struct GridView: View {
                 }.glassEffectID("grid.tools",in:gridGlass)
             }
         }
-        .overlay(alignment:.topTrailing){
-            // 66 · «К плейхеду» floats just above the panels (it never changes their height or the bars' insets).
+        .padding(.horizontal,12).padding(.top,panelsTop).padding(.bottom,7)
+        .modifier(TabletCentered())
+        .modifier(GridGlassTransition())
+        .animation(panelMotion,value:barSelection == nil)
+    }
+    /// The panels' own room above their glass.
+    private let panelsTop:CGFloat=6
+    /// 66 · «К плейхеду» floats just above the panels (it never changes their height or the bars' insets): `GridFloats`.
+    private var catchButton:some View {
+        ZStack{
             if catchShown{
                 CatchPlayheadButton(ahead:catchAhead){catchPlayhead()}
-                    .alignmentGuide(.top){dimensions in dimensions[.bottom]+LuzGlass.gap}
                     .transition(.opacity.combined(with:.scale(scale:0.92)))
             }
         }
         .animation(reduceMotion ? nil:Luz.Motion.snap,value:catchShown)
-        .padding(.horizontal,12).padding(.top,6).padding(.bottom,7)
+        .frame(maxWidth:.infinity,alignment:.trailing)
+        .padding(.horizontal,12).padding(.bottom,LuzGlass.gap-panelsTop)
         .modifier(TabletCentered())
         .modifier(GridGlassTransition())
-        .animation(panelMotion,value:barSelection == nil)
     }
     private var panelMotion:Animation?{
         guard !Luz.uiTesting else{return nil}
@@ -638,7 +645,8 @@ struct GridView: View {
         }.foregroundStyle(Color.mint)
     }
     private var clipTimeline:some View {
-        let project=session.displayProject,notes=Compiler.notes(project)
+        // 84: compiled once per musical change, as in the chord lanes (a pinch or a clip's corner redraws this every frame).
+        let project=session.displayProject,notes=compiled.notes(project)
         return VStack(spacing:0) {
             ruler
             if let track=project.tracks.first(where:{$0.role == .harmony}) {clipLane(track,height:harmonyHeight,notes:notes)}
@@ -708,6 +716,9 @@ struct GridView: View {
                     if picked.contains(clip.id){picked.remove(clip.id)}else{picked.insert(clip.id)}
                     Luz.Haptics.selection()
                 }else{clipSelection=ClipEditorSelection(trackID:track.id,clipID:clip.id)}
+            },dragEnded:{
+                // 84: the lane is not told when a drag over it is cancelled; it stayed lit, and the bars no longer followed the playhead.
+                targetTrack=nil
             }).frame(width:width,height:clipHeight)
         }.frame(width:width,height:clipHeight)
             .modifier(TabletHover())
@@ -1438,6 +1449,16 @@ struct GridView: View {
             var bottom=Path();bottom.move(to:CGPoint(x:0,y:height));bottom.addLine(to:CGPoint(x:size.width,y:height))
             context.stroke(bottom,with:.color(.outline.opacity(0.65)),lineWidth:0.75)
         }
+    }
+}
+
+/// What floats over the bars: the panels in the scroll view's bottom bar and, over the bars that end there, «К плейхеду».
+/// 84: hung on the panels with an alignment guide, iOS 26 laid it on them: while it showed, Claude and More could not be pressed.
+private struct GridFloats<Panels:View,Catching:View>:ViewModifier {
+    let panels:Panels
+    let catching:Catching
+    func body(content:Content)->some View {
+        content.overlay(alignment:.bottom){catching}.safeAreaBar(edge:.bottom,spacing:0){panels}
     }
 }
 

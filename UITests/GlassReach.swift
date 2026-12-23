@@ -154,3 +154,33 @@ extension XCUIApplication {
         return isClear(element, in: band)
     }
 }
+
+// 84 · Bars that float inside a screen, above its own lower edge. Content runs on under them too: a stem's label under the Grid's chips
+// opened Backing, a track's Sound button under the transport started the song.
+extension XCUIApplication {
+    /// `studioBand()` above everything that floats there: the Grid's row of chips (Backing … More) and the song's slider over the transport.
+    @MainActor func clearStudioBand() -> ClosedRange<CGFloat> {
+        let band = studioBand(), middle = windows.firstMatch.frame.midY
+        var bottom = band.upperBound
+        for bar in [buttons["backing.open"].firstMatch, sliders["transport.scrubber"].firstMatch] where bar.exists {
+            let frame = bar.frame
+            if !frame.isEmpty, frame.minY > middle { bottom = min(bottom, frame.minY - 12) }
+        }
+        return band.lowerBound...max(band.lowerBound + 1, bottom)
+    }
+
+    /// `sheetBand()` above `bar`, the button that floats at the lower edge of an open sheet. A bar that is not there changes nothing.
+    @MainActor func sheetBand(above bar: XCUIElement) -> ClosedRange<CGFloat> {
+        let band = sheetBand()
+        guard bar.exists else { return band }
+        let frame = bar.frame
+        guard !frame.isEmpty, frame.minY > band.lowerBound + 120 else { return band }
+        return band.lowerBound...min(band.upperBound, frame.minY - 4)
+    }
+
+    /// Brings a row of an open sheet clear above `bar`. Measured twice: a sheet at half height grows with the first drag.
+    @MainActor @discardableResult func reach(_ element: XCUIElement, above bar: XCUIElement) -> Bool {
+        reach(element, in: sheetBand(above: bar))
+        return reach(element, in: sheetBand(above: bar))
+    }
+}

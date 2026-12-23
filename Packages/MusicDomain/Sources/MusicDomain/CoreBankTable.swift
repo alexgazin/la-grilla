@@ -86,8 +86,14 @@ public struct CoreBankTable: Decodable, Equatable, Sendable {
         let notes = zones.indices.filter { zones[$0].kind == Int32(LG_ZONE_NOTE) }
         let kept = InstrumentEviction.liteZones(notes.map { (Int(zones[$0].pitch), Int(zones[$0].velocityTop), Int(zones[$0].variant)) }, step: step)
             .map { zones[notes[$0]] }
-        var result = Layout(zones: [], copies: [], residentFrames: 0)
+        var result = Layout(zones: [], copies: [], residentFrames: 0), places: [Int: Int] = [:]
         for zone in kept {
+            // Two rows may share one take (the concert marimba's soft layer borrows medium ones): it is copied once.
+            if let place = places[Int(zone.start)] {
+                result.zones.append(kernelZone(zone, at: place))
+                continue
+            }
+            places[Int(zone.start)] = result.residentFrames
             result.zones.append(kernelZone(zone, at: result.residentFrames))
             result.copies?.append((Int(zone.start), Int(zone.frames), result.residentFrames))
             result.residentFrames += Int(zone.frames)

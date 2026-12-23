@@ -531,6 +531,7 @@
 "PROPOSED FORM" = "Proposed form";
 "Play whole song" = "Play whole song";
 "Recording stopped because the input could not be saved fast enough. Your previous draft is preserved." = "Recording stopped because the input could not be saved fast enough. Your previous draft is preserved.";
+"Recording stopped early. Everything up to that moment was kept." = "Recording stopped early. Everything up to that moment was kept.";
 "Resize clip" = "Resize clip";
 "Review against current project" = "Review against current project";
 "Rhythm and melody source" = "Rhythm and melody source";

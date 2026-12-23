@@ -130,7 +130,9 @@ struct TrackSoundPicker:View {
     }
     private var track:Track?{session.project.tracks.first{$0.id==trackID}}
     private var locked:Bool{session.performance.contextActive || session.recording || session.armed}
-    private var contextMatches:Bool{session.project.id==sourceID && session.project.revision==sourceRevision && track != nil}
+    /// 84: while a plug-in plays the track the sheet holds no choice of its own that could be out of date: its controls act on the song
+    /// as it is, and its own Remove, freeze and saved plug-in settings are edits too (they said "The project changed").
+    private var contextMatches:Bool{session.project.id==sourceID && (session.project.revision==sourceRevision || track?.instrumentPlugin != nil) && track != nil}
     private var canChange:Bool{contextMatches && !locked && !instrument.applying}
     private var canApply: Bool { canChange && track?.appliesPalette(selectedVersion) == true }
     /// 63: an instrument plays the track and no palette is picked: the bar's action only closes the
@@ -232,6 +234,8 @@ struct TrackSoundPicker:View {
             // 63: the sheet cannot be swiped away while the instrument is being put on the track.
             .interactiveDismissDisabled(instrument.applying)
             .onChange(of: path.count) { _, count in if count == 0 { refreshContext() } }
+            // 84: the plug-in taken off here: the palettes and the instrument card come back alive.
+            .onChange(of: track?.instrumentPlugin == nil) { _, _ in refreshContext() }
             .sheet(isPresented: $showSamples, onDismiss: refreshContext) {
                 DrumSamplePicker(session: session, trackID: trackID, sourceID: sourceID)
             }
