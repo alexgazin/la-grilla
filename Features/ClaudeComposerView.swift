@@ -501,9 +501,11 @@ struct ClaudeSettingsSection: View {
             // 59: the build's access code or a linked one is in use (the code itself is never shown).
             // 66 · Guideline 2.2: neutral words, nothing that reads as a test or beta build.
             if testAccess {
-                // 84: the seal is a picture beside the sentence; VoiceOver read it first, as "Verified".
-                Label { Text(AIStrings.t(ownAccessCode ? "Claude connected · access code" : "Claude connected · built-in access")) } icon: { Image(systemName: "checkmark.seal").accessibilityHidden(true) }
-                    .font(.footnote).foregroundStyle(Color.mint).accessibilityIdentifier("ai.test-access")
+                // 84: one element that says the sentence. Hiding the seal inside the label did not help: it still came first, as "Verified".
+                let connected = AIStrings.t(ownAccessCode ? "Claude connected · access code" : "Claude connected · built-in access")
+                Label(connected, systemImage: "checkmark.seal").font(.footnote).foregroundStyle(Color.mint)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(connected).accessibilityAddTraits(.isStaticText)
+                    .accessibilityIdentifier("ai.test-access")
             }
             Picker("Connection", selection: $settings.route) {
                 ForEach(ClaudeRoute.allCases) { route in Text(LocalizedStringKey(route.title)).tag(route) }
