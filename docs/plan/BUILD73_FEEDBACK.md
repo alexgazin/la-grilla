@@ -235,9 +235,11 @@ The system log inside the iPad results shows where each of the 15 ⌘ keys of bu
 
 - **None of the 92 recordings in the app ever opened, from build 56 to 83.** The app had its own reader of their tables with two field names
   the pipeline never wrote (`top`, `start` instead of `velocityTop`, `offset`), and it compared the stream's name with its path. Without a
-  downloaded pack every one of those instruments played its stand-in: a simple synthetic voice, or the synthetic kit. The two recordings of
-  build 58 (studio piano, steel-string guitar) and the downloaded packs were not affected. "After downloading the libraries it became livelier"
-  (Andrey, 21 December) is this.
+  downloaded pack every one of those instruments played its stand-in: a simple synthetic voice, the synthetic kit, or for 21 of them the old
+  recorded nylon guitar (17) or piano (4). The two recordings of build 58 (studio piano, steel-string guitar) did open. "After downloading the
+  libraries it became livelier" (Andrey, 21 December) is this.
+- **The song that opens at launch played stand-ins even with every pack downloaded**, until something made its instruments load again: «Listen»,
+  an export, the instrument picked once more. The same went for a song that was open while a pack was downloading (last point below).
 - The server's own report said so in every run (92 errors), but the test looked only at the two that open. It now asks for all 92 without an
   error, and that their notes start where the tables say after Apple's decoder.
 - The reader is now in the domain module (`CoreBankTable`), and `CoreBankTableTests` opens every real table and builds its bank in the sound
@@ -245,3 +247,42 @@ The system log inside the iPad results shows where each of the 15 ⌘ keys of bu
 - **An instrument that did not open was given up for the session.** At launch the song opens before the installed packs are known, so an
   instrument that exists only in a pack failed once and stayed on its stand-in, also after its pack was downloaded with the song open. Now a
   change of the installed packs gives every such instrument another try (`InstrumentLibrary.packsChanged`, `Session.refreshInstrumentTiers`).
+
+## 84 · Listen sounds like the finished song
+
+- **«Listen» was about 20 dB quieter than the song it became.** Mix and master were worked out only after Apply. The parts, the master and the
+  limiter are now measured on a short render before the first «Listen» (a few seconds, the button says so) and go into the song with Apply, in
+  the same step of Undo (`AutoLevels`, `SongLevels`). A sketch of the track builder gets the same.
+- **Bass and heavy guitars were under their place** (some 10 dB and 3 to 8 dB): the balance could move a part by 12 dB at most. It is 15 dB now, the
+  drums make room when a part still does not reach its place, and the two tracks of a heavy guitar (open and palm-muted) share one fader.
+  Measured on whole renders: rock −13.6 LUFS, metal −12.6, lo-fi −13.2, true peak −1.4 dB; bass 4 dB under the drums, open power chords 1 dB.
+- Faders and a master somebody set are not touched; a backing around them is levelled to them.
+- Not levelled yet: the demo song, the starters and quick tracks.
+
+## 84 · A second song in the same project
+
+The app took its own melody for the musician's own music, so the next song asked for in words kept the first one's parts, chords, length, band
+and master ("repeats the same tricks and timbres"). The project now remembers what the app wrote and which sounds it chose (`AppMusic`,
+fingerprints only), and a new song starts from an empty form. A changed note, lyrics, a recording, a sound picked by hand or a locked track are
+the musician's and stay. Checked in ten styles: the second song equals the same song made in a new project.
+
+## 84 · Leaving the app, the lock screen, other apps
+
+- The screen no longer locks by itself while a draft plays, a take records or the microphone is on.
+- A long «Listen» (eight bars or more), a recording over the song and a sounding Tape go on behind another app or a locked screen; the lock
+  screen names what plays and stops it, moves by parts and has a slider. With nobody at the screen a looping draft plays to its end once.
+- Claude's answer gets the background time iOS allows, and a request that was cut off is asked again when the app is back.
+- Another app's music (a reference to compare with) goes on when La Grilla is opened, until something of ours plays. Control Center no longer
+  ends a sound's preview.
+- None of this can be tested in the simulator beyond "it starts and stops": it needs a phone.
+
+## 84 · The player and long descriptions
+
+- The slider to any second and the volume are also there in landscape on the Grid and in the iPad console. Past the end of a part's loop the
+  song plays on from there. Reset of the volume is 0 dB, as in the Mixer.
+- Stop under «Listen» is silence and keeps the place for the next «Listen».
+- One limit of 2,000 characters for every description (it was 200 for a style, 300, 400 or 1,500 elsewhere), shared by the text field, the
+  prompt and the offline composer (`MusicianWords`). The count appears after 200 characters; a pasted text that is longer says that its end did
+  not fit instead of losing it silently.
+- An export names an instrument whose recording did not open: the file holds a simple sound in its place.
+- Interface tests: `Build84PlayerUITests` (slider, volume, both ways up; a draft's slider, parts, Stop, and Apply with its levels in one step).
