@@ -45,7 +45,8 @@ struct ClaudeComposerView: View {
 
     enum Phase {
         case idle
-        case working
+        /// `onDevice`: the offline composer writes, nothing leaves the iPhone.
+        case working(onDevice: Bool)
         case failed(String)
         /// `claude`: the plan came from Claude (or its UI-test answer), not the offline composer.
         case ready(ClaudeBacking.Result, explanation: String, usage: ClaudeUsage?, baseRevision: Int, claude: Bool)
@@ -211,13 +212,13 @@ struct ClaudeComposerView: View {
                     Text(verbatim: message).font(.footnote).foregroundStyle(Color.record).accessibilityIdentifier("ai.error")
                     Button { composeOffline() } label: { Label("Use the offline composer", systemImage: "iphone") }.accessibilityIdentifier("ai.offline")
                 }
-                if case .working = phase {
+                if case .working(let onDevice) = phase {
                     // 66: who works on it and what it does for this task, then Stop.
-                    AIOriginMark(origin: .claude)
+                    AIOriginMark(origin: onDevice ? .onDevice : .claude)
                     HStack(spacing: 10) {
                         ProgressView()
                         TimelineView(.periodic(from: startedAt, by: 0.5)) { context in
-                            Text(verbatim: AIStrings.t(AIWorkingCard.status(onDevice: false, started: startedAt, now: context.date))).font(.subheadline)
+                            Text(verbatim: AIStrings.t(AIWorkingCard.status(onDevice: onDevice, started: startedAt, now: context.date))).font(.subheadline)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -379,7 +380,7 @@ struct ClaudeComposerView: View {
     private func compose() {
         let brief = claudeBrief, snapshot = session.project, settings = settings
         guard canUseClaude else { composeOffline(); return }
-        phase = .working
+        phase = .working(onDevice: false)
         startedAt = Date(); change = nil
         task?.cancel()
         task = Task { @MainActor in
@@ -396,14 +397,22 @@ struct ClaudeComposerView: View {
         }
     }
 
+    /// 84: off the main thread. A long description is read word by word, which held the whole screen still for seconds.
     private func composeOffline() {
         let brief = brief, snapshot = session.project
-        do {
-            let plan = RulesBackingComposer.plan(brief, project: snapshot)
-            let result = try ClaudeBacking.candidate(plan, brief: brief, project: snapshot)
-            change = nil
-            phase = .ready(result, explanation: plan.explanation, usage: nil, baseRevision: snapshot.revision, claude: false)
-        } catch { phase = .failed(error.localizedDescription) }
+        phase = .working(onDevice: true)
+        startedAt = Date(); change = nil
+        task?.cancel()
+        task = Task { @MainActor in
+            do {
+                let written = try await Task.detached(priority: .userInitiated) {
+                    let plan = RulesBackingComposer.plan(brief, project: snapshot)
+                    return (result: try ClaudeBacking.candidate(plan, brief: brief, project: snapshot), explanation: plan.explanation)
+                }.value
+                guard !Task.isCancelled else { return }
+                phase = .ready(written.result, explanation: written.explanation, usage: nil, baseRevision: snapshot.revision, claude: false)
+            } catch { if !Task.isCancelled { phase = .failed(error.localizedDescription) } }
+        }
     }
 
     /// Plays the plan, or (66, A) the song as it is; the same button again stops. 84: the plan plays with its levels, so the first tap may

@@ -350,6 +350,14 @@ their notes, where the progression begins, which chord leads home.
 A mode in the words ("in minor", «в миноре») counts even when no note is named with it: "sad, in minor, chords C Em Am F" is A minor. "Major
 seventh chords" and "minor thirds" say nothing about the key.
 
+## 84 · A new song, or a change of the open one
+
+- «Сделай подложку под хэндпан», «хочу трек в духе Korn», "write something like Portico Quartet" typed to the Assistant rewrote the first four
+  bars of the open song. They open the composer now, like «сочини трек…» (`AssistantRoute.isNewSong`, with tests of 27 requests and 31 edits).
+  «Сделай припев в стиле метал», «напиши бас в стиле фанк», "write jazz chords" went the other way, to a new song; they change the open one.
+- In a song with nothing in it, words that are no command describe the song that is wanted.
+- The offline composer works beside the screen, with a line that says so and Stop. A long description used to hold the screen still for seconds.
+
 ## 84 · What the independent review found in this build's own changes
 
 Three readers went through the second half of the build (the engine, the screens with menus, the controls) before it was sent out. Nothing in this
