@@ -153,7 +153,9 @@ private struct TapeHeader: View {
                 Text(verbatim: subtitle).font(.caption.monospacedDigit()).foregroundStyle(TapePalette.dim).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            TapeMeter(level: model.inputLevel, color: model.microphone ? TapePalette.heads[2] : TapePalette.dim, symbol: model.microphone ? "mic.fill" : "mic.slash")
+            LiveReading({ model.inputLevel }) { level in
+                TapeMeter(level: level, color: model.microphone ? TapePalette.heads[2] : TapePalette.dim, symbol: model.microphone ? "mic.fill" : "mic.slash")
+            }
                 .accessibilityLabel(TapeCopy.text("Microphone level"))
             Menu {
                 Button(TapeCopy.text("Load the demo phrase"), systemImage: "sparkles") { model.loadDemo() }

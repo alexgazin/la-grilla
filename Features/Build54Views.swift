@@ -865,8 +865,8 @@ private struct AudioTrackCard: View {
 
     @ViewBuilder private var inputButtons: some View {
         Button(VocalCopy.text("Mono — voice")) { setInput(stereo: false) }
-        Button(VocalCopy.text("Stereo — instrument")) { setInput(stereo: true) }.disabled(!MonitorInput.stereoInputAvailable())
-        if !MonitorInput.stereoInputAvailable() { Text(VocalCopy.text("For stereo, connect a USB interface with two inputs.")) }
+        Button(VocalCopy.text("Stereo — instrument")) { setInput(stereo: true) }.disabled(!MonitorInput.stereoInputAvailable(session.audio))
+        if !MonitorInput.stereoInputAvailable(session.audio) { Text(VocalCopy.text("For stereo, connect a USB interface with two inputs.")) }
     }
 
     /// From the next take on; earlier takes keep what they were.

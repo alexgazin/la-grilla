@@ -214,7 +214,10 @@ assert pictures_used==square_pictures,'square_pictures in scripts/audit_presenta
 # 84 · Engine rule. The playhead, the levels and the pad hits change thirty times a second, and a view whose drawing code reads one of them is drawn
 # again each time with everything in it. An open menu was then built again and again until the app stopped answering (the Grid's tools menu). So a view
 # that holds a menu, a picker or a text field leaves them to a small view of its own: `LiveReading`, `onEngineChange`, a leaf (Features/LiveReadings.swift).
-engine_value=re.compile(r'\baudio\.(?:tick|clock|meters|peakHolds|padHits|countRemaining)\b|\btake\.(?:elapsed|waitingSeconds|level)\b|\bruntimeTrace(?:Report|CurrentState)\b')
+# The performance's clock, the tape's input level, the MIDI counters and a capture's level are written as often. A view that builds such a holder with a
+# closure builds it anew with every drawing too: SwiftUI cannot tell that a closure is the same.
+engine_value=re.compile(r'\baudio\.(?:tick|clock|meters|peakHolds|padHits|countRemaining)\b|\btake\.(?:elapsed|waitingSeconds|level)\b|\bruntimeTrace(?:Report|CurrentState)\b'
+                        r'|\b(?:live|performance)\.(?:seconds|beatsToLaunch)\b|\bmodel\.inputLevel\b|\bmidi\.(?:outputSent|lastMessage|fixtureReceivedNotes)\b|\bcapture\.(?:elapsed|waitingSeconds|trace)\b')
 held_control=re.compile(r'\b(?:Menu|Picker|TextField|TextEditor|ControlGroup)\s*[({]|\.contextMenu\b')
 def code_only(source):
     """The source with its comments and strings blanked, the code inside interpolations kept; every place stays where it was."""
@@ -242,6 +245,8 @@ def drawing_only(code):
     def blank(start,end):
         for place in range(start,end):
             if out[place]!='\n':out[place]=' '
+    # A graph takes the playhead as a closure and reads it in a small view of its own (VocalPlayhead).
+    for argument in re.finditer(r'\bplayhead\s*:\s*(?=\{)',code):blank(argument.end(),balanced(code,argument.end()))
     later=r'\.(?:onTapGesture|onLongPressGesture|accessibilityAction|accessibilityAdjustableAction|onChange|onAppear|onDisappear|task|onReceive|onEnded|onChanged|refreshable|onSubmit|onKeyPress)'
     for call in re.finditer(r'\bLiveReading(?=\()|\.onEngineChange(?=\()|\b(?:Task|IconButton|Button)(?=\s*[({])|'+later+r'\b',code):
         end=call.end();name=call[0].lstrip('.')
@@ -270,8 +275,22 @@ def engine_readers(sources):
                 # A function that gives nothing back is an action, whoever calls it.
                 if found[4] and '->' not in found[6]:continue
                 held['members'].setdefault(found[2] or found[5],[]).append((name,code.count('\n',0,start+found.start())+1,text))
-                if found[1] or 'some View' in found[6]:held['draws'].add(found[2] or found[5])
+                # What gives a view or a toolbar back is drawn; a plain value counts where one of those reads it.
+                if re.search(r'\bsome\s+\w*(?:View|Content|Commands)\b',found[3] or found[6] or ''):held['draws'].add(found[2] or found[5])
                 if found[4]:held['functions'].add(found[5])
+    def children(held):
+        """The views of the app that its drawing code builds with a closure of their own, trailing or between the brackets."""
+        for key in held['draws']:
+            for _,_,text in held['members'].get(key,[]):
+                for call in re.finditer(r'(?<![\w.])([A-Z]\w+)\s*(?=[({])',text):
+                    if 'body' not in types.get(call[1],{'members':{}})['members']:continue
+                    end=balanced(text,call.end());inside=text[call.end():end]
+                    if '{' in inside or re.match(r'\s*\{',text[end:]):yield call[1]
+    grown=True
+    while grown:
+        grown=False
+        for held in types.values():
+            if not held['controls'] and any(types[child]['controls'] for child in children(held)):held['controls']=grown=True
     fast={(owner,key) for owner,held in types.items() for key,places in held['members'].items() if any(engine_value.search(text) for _,_,text in places)}
     grown=True
     while grown:

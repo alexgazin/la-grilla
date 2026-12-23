@@ -128,7 +128,7 @@ struct JamView: View {
     }
     /// 57: Pads · Steps · Scale as one choice.
     private var surface:Binding<Int>{Binding(get:{steps ? 1:(scaleMap ? 2:0)},set:{value in steps = value == 1;scaleMap = value == 2})}
-    private var recordingStatus:some View{HStack(spacing:9){Image(systemName:session.armed ? "record.circle":"record.circle.fill").font(.caption);Text(LocalizedStringKey(session.armed ? "Count-in · get ready":"Recording drums · tap Record to finish")).font(.caption.weight(.medium));Spacer(minLength:0);if session.recording{Button{session.undoPass()}label:{Label("Undo pass",systemImage:"arrow.uturn.backward").font(.caption.weight(.semibold)).frame(minHeight:44)}.disabled(!session.canUndoPass).accessibilityIdentifier("jam.undo-pass")}}.foregroundStyle(Color.record).padding(10).background(Color.record.opacity(0.08),in:RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous))}
+    private var recordingStatus:some View{HStack(spacing:9){Image(systemName:session.armed ? "record.circle":"record.circle.fill").font(.caption);Text(LocalizedStringKey(session.armed ? "Count-in · get ready":"Recording drums · tap Record to finish")).font(.caption.weight(.medium));Spacer(minLength:0);if session.recording{JamUndoPassButton(session:session)}}.foregroundStyle(Color.record).padding(10).background(Color.record.opacity(0.08),in:RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous))}
     private var recordingGuide:some View {VStack(alignment:.leading,spacing:0){
         Button{withAnimation(Luz.Motion.morph){showGuide.toggle()}}label:{HStack(spacing:10){Image(systemName:session.overdub ? "square.stack.3d.up":"arrow.triangle.2.circlepath").font(.system(size:16,weight:.medium)).foregroundStyle(Color.drums).frame(width:28);SmallHeading(text:"RECORD MODE");Spacer(minLength:4);Text(LocalizedStringKey(session.overdub ? "Overdub":"Replace")).font(.caption.weight(.semibold)).foregroundStyle(Color.studioText);Image(systemName:showGuide ? "chevron.up":"chevron.down").font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.muted)}.frame(minHeight:52)}.buttonStyle(StudioQuietButtonStyle()).accessibilityLabel("Recording guide").accessibilityValue(LocalizedStringKey(showGuide ? "Expanded":"Collapsed")).accessibilityIdentifier("jam.recording-guide")
         if showGuide{VStack(alignment:.leading,spacing:8){
@@ -166,7 +166,7 @@ struct JamView: View {
     }
     private var accessiblePads:some View {ScrollView{
         LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:10){ForEach(0..<16,id:\.self){pad in
-            Button{session.hit(pad)}label:{HStack(spacing:10){Text(String(format:"%02d",pad+1)).font(.caption.monospaced()).foregroundStyle(Color.drums).accessibilityHidden(true);Text(LocalizedStringKey(Compiler.padNames[pad])).font(.headline);Spacer(minLength:0)}.frame(maxWidth:.infinity,minHeight:72).padding(12).background(Color.panel,in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous)).overlay{RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous).strokeBorder(Color.drums.opacity(0.3),lineWidth:0.8)}}.buttonStyle(StudioQuietButtonStyle()).foregroundStyle(Color.studioText)
+            Button{session.hit(pad)}label:{HStack(spacing:10){Text(String(format:"%02d",pad+1)).font(.caption.monospaced()).foregroundStyle(Color.drums).accessibilityHidden(true);Text(LocalizedStringKey(Compiler.padNames[pad])).font(.headline);Spacer(minLength:0)}.frame(maxWidth:.infinity,minHeight:72).padding(12).background(Color.panel,in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous)).overlay{RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous).strokeBorder(Color.drums.opacity(0.3),lineWidth:0.8)}}.buttonStyle(StudioQuietButtonStyle()).foregroundStyle(Color.studioText).accessibilityIdentifier("jam.pad.\(pad)")
         }}
     }.frame(minHeight:240).disabled(session.performance.replaying)}
     /// I25 · I27: set a lit step's chance or ratchet (one Undo).
@@ -458,6 +458,11 @@ private struct StepPlayhead:View {
 }
 
 /// Reads the transport tick in isolation from the rest of Jam.
+/// 84: follows every recorded hit on its own; Jam with its menus is not drawn again for it.
+private struct JamUndoPassButton:View {
+    let session:Session
+    var body:some View{Button{session.undoPass()}label:{Label("Undo pass",systemImage:"arrow.uturn.backward").font(.caption.weight(.semibold)).frame(minHeight:44)}.disabled(!session.canUndoPass).accessibilityIdentifier("jam.undo-pass")}
+}
 private struct JamBeatIndicator:View {
     @Bindable var session:Session
     var body:some View{

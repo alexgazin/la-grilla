@@ -312,10 +312,15 @@ private enum AudioRender {
         }
     }
     var isPrepared: Bool { engine?.isRunning == true }
+    /// 84: counts the changes of the audio route. The system's own route is not observed, so whoever reads it reads this with it: a screen
+    /// that says "put on wired headphones" follows when they are put on, also while the song plays.
+    private(set) var routeVersion=0
+    func routeDidChange(){routeVersion &+= 1}
     /// U16: output port types of the current route, first first.
-    var outputPortTypes:[String]{AVAudioSession.sharedInstance().currentRoute.outputs.map{$0.portType.rawValue}}
+    var outputPortTypes:[String]{_ = routeVersion;return AVAudioSession.sharedInstance().currentRoute.outputs.map{$0.portType.rawValue}}
     var wirelessOutput:Bool {
-        AVAudioSession.sharedInstance().currentRoute.outputs.contains{[AVAudioSession.Port.bluetoothA2DP,.bluetoothHFP,.bluetoothLE,.airPlay].contains($0.portType)}
+        _ = routeVersion
+        return AVAudioSession.sharedInstance().currentRoute.outputs.contains{[AVAudioSession.Port.bluetoothA2DP,.bluetoothHFP,.bluetoothLE,.airPlay].contains($0.portType)}
     }
     var captureEngine:AVAudioEngine? {engine}
     var pendingSnapshot:Bool {guard let k=handle?.pointer else{return false};return generation != Int(lg_revision(k))}

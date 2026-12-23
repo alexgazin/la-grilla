@@ -109,9 +109,11 @@ struct SingIdeaCaptureView: View {
                 Text("Hum a melody and the song grows around it, note for note.", tableName: "Voice").font(.footnote).foregroundStyle(Color.muted)
                 recordButton
                 if capture.state == .recording {
-                    Text(verbatim: String(format: "%d:%02d", Int(capture.elapsed) / 60, Int(capture.elapsed) % 60)).font(.title3.monospacedDigit())
-                    if capture.elapsed >= SungIdea.maximumSeconds - 0.5 {
-                        Text("60 seconds: enough for a chorus and a verse.", tableName: "Voice").font(.caption).accessibilityIdentifier("song.melody.limit")
+                    LiveReading({ Int(capture.elapsed) }) { seconds in
+                        Text(verbatim: String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title3.monospacedDigit())
+                    }
+                    LiveReading({ capture.elapsed >= SungIdea.maximumSeconds - 0.5 }) { full in
+                        if full { Text("60 seconds: enough for a chorus and a verse.", tableName: "Voice").font(.caption).accessibilityIdentifier("song.melody.limit") }
                     }
                 }
                 if capture.state == .analyzing { ProgressView() }

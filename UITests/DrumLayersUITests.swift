@@ -77,6 +77,33 @@ final class DrumLayersUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Take 1"].waitForExistence(timeout: 5), "One Undo brings the take back")
     }
 
+    /// 84: "Undo pass" follows the pass: grey before the first hit, ready after it, grey again when the hits are taken back. With large type
+    /// the pads are plain buttons and nothing else on the screen changes with a hit: there it stayed grey until the loop came round.
+    @MainActor func testUndoPassFollowsTheHitsAlsoWithLargeType() {
+        XCUIDevice.shared.orientation = .portrait
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--screen", "jam", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launch()
+        XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
+        app.buttons["Record drums"].tap()
+        let undo = app.buttons["jam.undo-pass"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 8 * Host.pace))
+        XCTAssertFalse(undo.isEnabled, "Nothing is recorded yet")
+        let kick = app.buttons["jam.pad.0"]
+        for _ in 0..<6 { if kick.exists, kick.isHittable { break }; app.scrollViews.firstMatch.swipeUp(velocity: .slow) }
+        kick.tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: undo)], timeout: 5 * Host.pace), .completed,
+                       "A recorded hit can be taken back at once")
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "84-undo-pass-large-type"; shot.lifetime = .keepAlways; add(shot)
+        for _ in 0..<6 { if undo.isHittable { break }; app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
+        undo.tap()
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: undo)], timeout: 5 * Host.pace), .completed,
+                       "Nothing is left to take back")
+        app.buttons["Finish drum take"].tap()
+    }
+
     /// U8: a deleted take waits in Recently deleted and comes back in one step.
     @MainActor func testDeletedTakeComesBackFromRecentlyDeleted() {
         XCUIDevice.shared.orientation = .portrait

@@ -31,7 +31,7 @@ import Observation
     var padVelocityFromTouch=false
     /// I01/I02: measured click-to-tap offset per output route (ms), applied to recorded hits only.
     var routeLatency:[String:Double]=(UserDefaults.standard.dictionary(forKey:"studio.routeLatency") as? [String:Double]) ?? [:]
-    var currentRouteKey:String{AVAudioSession.sharedInstance().currentRoute.outputs.first.map{$0.portType.rawValue} ?? "unknown"}
+    var currentRouteKey:String{_ = audio.routeVersion;return AVAudioSession.sharedInstance().currentRoute.outputs.first.map{$0.portType.rawValue} ?? "unknown"}
     func saveRouteLatency(_ milliseconds:Double?){
         routeLatency[currentRouteKey]=milliseconds
         UserDefaults.standard.set(routeLatency,forKey:"studio.routeLatency")
@@ -1128,7 +1128,8 @@ import Observation
     /// I8: while recording, the first tap discards what was played in the current
     /// pass; with an empty pass it removes the previous committed pass. The loop
     /// and the recording keep going.
-    var canUndoPass:Bool{recording && (!(drumPass?.events.isEmpty ?? true) || drumDraft?.canUndoPass == true)}
+    /// 84: `rawHits` holds the hits of the pass that is not committed yet, as `drumPass` does, and it is observed: the button follows them.
+    var canUndoPass:Bool{recording && (!rawHits.isEmpty || drumDraft?.canUndoPass == true)}
     func undoPass() {
         guard recording,var draft=drumDraft else{return}
         drainPadRecordingInputs()
@@ -2819,6 +2820,7 @@ import Observation
     /// 79 · The audio route changed. A song that is playing (no take, no microphone) goes on when a device joins, and pauses where
     /// it is when the old one goes (headphones pulled, a speaker lost), as iOS asks; anything else is reset as before.
     func routeChanged(oldDeviceLost:Bool,reason raw:UInt){
+        audio.routeDidChange()
         if audio.playing,!recording,!armed,microphoneOwner == nil,!performance.contextActive{
             if oldDeviceLost{if harmonyPreview{stopPreview()}else{audio.stop()};Luz.Haptics.transportStop()}
             runtimeTrace("route.kept reason=\(raw) lost=\(oldDeviceLost)")

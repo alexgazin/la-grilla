@@ -472,7 +472,7 @@ private final class FixtureFeed: @unchecked Sendable {
             let stream: any TakeInput
             if let fixture {
                 origin = .syntheticFixture
-                stream = try FixtureMicrophone(samples: FixtureMicrophone.samples(fixture, bpm: bpm), channels: requested == 2 && MonitorInput.stereoInputAvailable() ? 2 : 1,
+                stream = try FixtureMicrophone(samples: FixtureMicrophone.samples(fixture, bpm: bpm), channels: requested == 2 && MonitorInput.stereoInputAvailable(audio) ? 2 : 1,
                                                delay: 0.3, maximum: maximum, schedule: scheduled, scheduleDuration: duration, receiver: receiver)
             } else {
                 origin = .microphone

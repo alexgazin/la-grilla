@@ -120,7 +120,8 @@ enum MonitorInput {
     }
 
     /// Whether the input can record two channels (a 2-input interface or a stereo built-in mic).
-    @MainActor static func stereoInputAvailable() -> Bool {
+    @MainActor static func stereoInputAvailable(_ audio: AudioController) -> Bool {
+        _ = audio.routeVersion
         if let fixture = Build60Launch.current.routeFixture { return fixture == "usb-stereo" }
         let session = AVAudioSession.sharedInstance()
         if session.currentRoute.inputs.contains(where: { ($0.channels?.count ?? 0) >= 2 }) || session.maximumInputNumberOfChannels >= 2 { return true }

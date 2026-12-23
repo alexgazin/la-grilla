@@ -255,10 +255,10 @@ extension VoiceToMIDIView {
         switch capture.state {
         case .preparing:ProgressView("Preparing microphone…").tint(.record)
         case .waiting:
-            HStack{ProgressView().tint(.record);Text("Waiting for the recording start…");Spacer();Text(String(format:NSLocalizedString("%.1f s",comment:"Countdown seconds"),capture.waitingSeconds)).monospacedDigit()}
+            HStack{ProgressView().tint(.record);Text("Waiting for the recording start…");Spacer();LiveReading({capture.waitingSeconds}){seconds in Text(String(format:NSLocalizedString("%.1f s",comment:"Countdown seconds"),seconds)).monospacedDigit()}}
                 .font(.callout).accessibilityIdentifier("voice.waiting")
         case .countIn:countdown
-        case .recording:recordingPanel
+        case .recording:VoiceRecordingPanel(mode:mode,capture:capture)
         case .interrupted:interruptedNotice
         case .analyzing:
             if slowAnalysis{LoadingSkeleton(caption:"Collecting notes…")}
@@ -275,26 +275,6 @@ extension VoiceToMIDIView {
         .frame(maxWidth:.infinity).accessibilityElement(children:.combine).accessibilityIdentifier("voice.countdown")
     }
 
-    var recordingPanel:some View {
-        VStack(alignment:.leading,spacing:12){
-            HStack{
-                Image(systemName:"record.circle.fill").foregroundStyle(Color.record).symbolEffect(.pulse,isActive:true).accessibilityHidden(true)
-                Text(verbatim:Self.clock(capture.elapsed)+" / "+Self.clock(capture.plannedDuration)).font(.title2.monospaced()).accessibilityIdentifier("voice.elapsed")
-                Spacer()
-            }
-            LuzLevelMeter(level:capture.trace.level,hint:capture.trace.hint).accessibilityIdentifier("voice.level")
-            Text(LocalizedStringKey(recordingHint)).font(.caption).foregroundStyle(capture.trace.hint == .good ? Color.muted:Color.studioText)
-            VoiceLiveTraceView(mode:mode,snapshot:capture.trace).accessibilityIdentifier("voice.live")
-            Button{capture.stop()}label:{Label("Stop",systemImage:"stop.fill")}.buttonStyle(StudioActionStyle(color:.record)).accessibilityIdentifier("voice.stop")
-        }
-    }
-
-    var recordingHint:String {
-        let left=capture.plannedDuration-capture.elapsed
-        if capture.trace.hint == .good,left<=10,left>0{return "10 s left"}
-        return LuzLevelMeter.hintKey(capture.trace.hint)
-    }
-
     static func clock(_ seconds:Double)->String {
         let whole=max(0,Int(seconds.rounded(.down)))
         return String(format:"%d:%02d",whole/60,whole%60)
@@ -304,6 +284,32 @@ extension VoiceToMIDIView {
         LuzNotice(kind:.caution,text:LocalizedStringKey(String(format:NSLocalizedString("Recording was interrupted. %@ was kept; analyse it?",comment:"Voice"),Self.clock(capture.keptSeconds))),
                   actions:[("Analyse",{capture.analyzeInterrupted()}),("Record anew",{capture.dropInterrupted();record()})])
             .accessibilityIdentifier("voice.notice.interrupted")
+    }
+}
+
+/// 84: the time, the level and the live trace move many times a second; the screen with its menus stays as it is while they do.
+private struct VoiceRecordingPanel:View {
+    let mode:VoiceMode
+    let capture:VoiceCaptureController
+
+    var body:some View {
+        VStack(alignment:.leading,spacing:12){
+            HStack{
+                Image(systemName:"record.circle.fill").foregroundStyle(Color.record).symbolEffect(.pulse,isActive:true).accessibilityHidden(true)
+                Text(verbatim:VoiceToMIDIView.clock(capture.elapsed)+" / "+VoiceToMIDIView.clock(capture.plannedDuration)).font(.title2.monospaced()).accessibilityIdentifier("voice.elapsed")
+                Spacer()
+            }
+            LuzLevelMeter(level:capture.trace.level,hint:capture.trace.hint).accessibilityIdentifier("voice.level")
+            Text(LocalizedStringKey(hint)).font(.caption).foregroundStyle(capture.trace.hint == .good ? Color.muted:Color.studioText)
+            VoiceLiveTraceView(mode:mode,snapshot:capture.trace).accessibilityIdentifier("voice.live")
+            Button{capture.stop()}label:{Label("Stop",systemImage:"stop.fill")}.buttonStyle(StudioActionStyle(color:.record)).accessibilityIdentifier("voice.stop")
+        }
+    }
+
+    private var hint:String {
+        let left=capture.plannedDuration-capture.elapsed
+        if capture.trace.hint == .good,left<=10,left>0{return "10 s left"}
+        return LuzLevelMeter.hintKey(capture.trace.hint)
     }
 }
 
