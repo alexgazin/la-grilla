@@ -7,6 +7,7 @@ import Testing
     @Test(arguments: [
         "подложка под хэндпан, спокойная, ре минор", "сделай подложку под хэндпан", "напиши подложку, хэндпан соло поверх", "дай подложку в ля миноре", "Сделай минусовку для саксофона",
         "нужна подложка под ханг в ре миноре 90 bpm", "make a backing for handpan", "backing for handpan, 6/8, calm", "handpan backing in D minor",
+        "make a backing in C minor: sax, beat, double bass, marimba", "сделай подложку в до миноре: саксофон, бит, контрабас, маримба",
         "сделай как GoGo Penguin", "сделай как у Metallica", "хочу трек в духе Korn", "хочу что-то похожее на Portico Quartet", "сделай что-нибудь в духе Hang Massive",
         "write something like Portico Quartet", "make something like Portico Quartet", "a track like Massive Attack", "I want a track in the style of Bonobo",
         "сделай бит", "сделай песню про море", "сделай грустный трек", "сделай трек грустный", "дай мне бит под рэп", "сделай музыку для медитации с хэндпаном",
@@ -24,6 +25,8 @@ import Testing
         "сделай как было", "сделай как в начале", "make it like Korn", "сделай эту песню в духе Korn", "нужно больше баса в треке",
         "напиши бас в стиле фанк", "write a funky bass line", "напиши аккорды как у Radiohead", "write jazz chords", "сделай барабаны в стиле джаз", "сделай бас как у RHCP",
         "add a melody track", "add a beat in the style of trap", "add a solo in the style of Slash",
+        // The tester's own requests for the chosen part (build 65).
+        Build65BarEditTests.backing, Build65BarEditTests.backingEnglish, Build65BarEditTests.ambient, Build65BarEditTests.ambientEnglish, Build65BarEditTests.strict,
     ]) func aChangeOfTheOpenSongStaysOne(_ text: String) throws {
         #expect(!AssistantRoute.isNewSong(text))
         let song = try AssistantRouteTests.song()

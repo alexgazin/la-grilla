@@ -185,8 +185,9 @@ public enum AssistantRoute: Equatable, Sendable {
         let made = ["под", "для", "про", "for", "about"].contains(next)
         guard !made else { return true }
         guard asked || article || backing else { return false }
-        // "a backing in D minor" is a new one; "the song in D minor" is the open one in another key.
-        if backing, ["in", "в"].contains(next) { return !after.dropFirst().prefix(2).contains { token in sectionKinds.contains { kind in has([token.word], kind) } } }
+        // "make a backing in D minor", "handpan backing in D minor" ask for a new one. «Подложка в до миноре: саксофон, бит…» with nothing before it is
+        // how the tester asks for the chosen part (build 65), and "the song in D minor" is the open one in another key.
+        if backing, ["in", "в"].contains(next) { return (asked || before.contains { !["a", "an", "some"].contains($0) }) && !after.dropFirst().prefix(2).contains { token in sectionKinds.contains { kind in has([token.word], kind) } } }
         return ["о", "об", "с", "со", "на", "из", "где", "with", "at", "from", "of"].contains(next) || next.first?.isNumber == true
             || ["ый", "ий", "ую", "юю", "ое"].contains { ending in next.hasSuffix(ending) } || RulesBackingComposer.genre(for: next) != nil
     }
