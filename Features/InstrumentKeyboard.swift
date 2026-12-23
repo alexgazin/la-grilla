@@ -520,7 +520,6 @@ private struct InstrumentKeyboard: View {
         capture.clear()
         Luz.Haptics.selection()
         let kept = OnboardingCopy.format("Kept %lld notes. Undo takes them back.", inserted.count)
-        UIAccessibility.post(notification: .announcement, argument: kept)
         session.showToast(kept)
     }
 

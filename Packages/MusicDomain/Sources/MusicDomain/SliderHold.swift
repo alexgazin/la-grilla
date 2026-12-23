@@ -11,29 +11,38 @@ public struct SliderHold: Equatable, Sendable {
     /// A finger is on the slider, as far as the system says.
     public private(set) var down = false
     private var left = -Double.infinity
+    /// "A finger is on it" came so soon that it may be the system's echo, or a finger that corrects what it has just done.
+    private var doubtful = false
 
-    /// "A finger is on it" this soon after "it has left" is the system's echo. A real second touch in that time still moves the slider.
+    /// "A finger is on it" this soon after "it has left" can be the system's echo.
     public static let echo: TimeInterval = 0.5
     /// How long nothing may come before the value counts.
     public static let rest: TimeInterval = 0.08
+    /// The same while a second finger may be on the slider: it stops here and there on its way, and each stop was taken for the end of a
+    /// drag, with an Undo step of its own or a jump of the song.
+    public static let doubt: TimeInterval = 1
 
     public init() {}
 
-    /// The slider's `onEditingChanged`. True: take the value after `rest`, if nothing else comes.
-    public mutating func touch(_ on: Bool, at now: TimeInterval) -> Bool {
+    /// The slider's `onEditingChanged`. A time: take the value after it, if nothing else comes.
+    public mutating func touch(_ on: Bool, at now: TimeInterval) -> TimeInterval? {
         if on {
-            if now - left >= Self.echo { down = true }
-            return false
+            doubtful = now - left < Self.echo
+            if !doubtful { down = true }
+            return nil
         }
         left = now
         down = false
-        return true
+        doubtful = false
+        return Self.rest
     }
 
-    /// The slider's new value (a finger's, or one step of VoiceOver). True: as in `touch`.
-    public mutating func move(to new: Double) -> Bool {
+    /// The slider's new value (a finger's, or one step of VoiceOver). A time: as in `touch`.
+    public mutating func move(to new: Double, at now: TimeInterval) -> TimeInterval? {
         value = new
-        return !down
+        guard !down else { return nil }
+        // The last value of the drag before comes right after "it has left"; a later one is moved by a finger.
+        return doubtful && now - left > Self.rest ? Self.doubt : Self.rest
     }
 
     /// The value that counts, once. Nil while a finger is on the slider or when nothing was moved.

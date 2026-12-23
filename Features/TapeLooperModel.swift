@@ -187,9 +187,9 @@ struct TapePerformance: Sendable {
             guard let self else { return }
             silentSince = nil
             engine.wake()
-            // A tape that is still recording its first pass ends it; otherwise every tape stops or plays.
-            let first = engine.loopers.prefix(deck.tapes.count).filter { [.recording, .armed, .counting].contains($0.currentMode) }
-            if first.isEmpty { stopAll() } else { for looper in first { looper.stop() } }
+            // Pause means silence: a first pass that is being recorded ends and is kept, and the tapes and the song under them stop. Play
+            // starts what was heard: the tapes that hold a loop and the song.
+            if turning || engine.backingPlaying { stopAll() } else { playAll() }
         }
         microphone = engine.microphone
         showCard()
@@ -324,11 +324,17 @@ struct TapePerformance: Sendable {
     func playStop() {
         if mode == .playing || mode == .overdubbing { engine.looper.stop() } else { engine.looper.play() }
     }
-    /// Every tape stops (or plays) together.
-    func stopAll() {
-        let playing = engine.loopers.prefix(deck.tapes.count).contains { $0.currentMode == .playing || $0.currentMode == .overdubbing }
-        for looper in engine.loopers.prefix(deck.tapes.count) where looper.currentLoopFrames > 0 { playing ? looper.stop() : looper.play() }
-        if backing { engine.playBacking(!playing) }
+    /// 84: the lock screen stopped the song under the tape: its switch says so, and Play there brings it back with the tapes.
+    @ObservationIgnored private var songWaits = false
+    /// Every tape and the song under them stop together, or play together (the lock screen).
+    private func stopAll() {
+        for looper in engine.loopers.prefix(deck.tapes.count) where looper.currentMode != .empty && looper.currentMode != .stopped { looper.stop() }
+        if backing { songWaits = true; backing = false }
+        engine.playBacking(false)
+    }
+    private func playAll() {
+        for looper in engine.loopers.prefix(deck.tapes.count) where looper.currentLoopFrames > 0 { looper.play() }
+        if songWaits { songWaits = false; backing = true; engine.playBacking(true) }
     }
     func undoLayer() { engine.looper.undoLayer(); waveformStale = true }
     func restart() { engine.looper.restart() }
@@ -441,6 +447,7 @@ struct TapePerformance: Sendable {
     // MARK: 72 · The song underneath
 
     func setBacking(_ on: Bool) async {
+        songWaits = false
         backing = on
         if !on { engine.playBacking(false); return }
         if !backingReady {

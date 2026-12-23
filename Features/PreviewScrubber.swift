@@ -24,7 +24,8 @@ struct PreviewScrubber: View {
             HStack(spacing: StudioMetrics.tight) {
                 Text(verbatim: TransportScrubber.clock(current, bpm: song.bpm)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
                     .frame(minWidth: 38, alignment: .trailing)
-                SteadySlider(value: current, in: 0...total, hold: $hold) { place in jump(to: Int(place)) }
+                // Put away under a finger (Change the request, Close), the plan keeps the place and stays silent.
+                SteadySlider(value: current, in: 0...total, hold: $hold, leaves: { place in session.previewPlace = clamped(Int(place)) }) { place in jump(to: Int(place)) }
                 .tint(Color.mint)
                 .accessibilityLabel(Text("Song position"))
                 .accessibilityValue(Text(verbatim: TransportScrubber.clock(current, bpm: song.bpm) + " / " + TransportScrubber.clock(total, bpm: song.bpm)))
@@ -51,8 +52,10 @@ struct PreviewScrubber: View {
         }
     }
 
+    private func clamped(_ tick: Int) -> Int { max(0, min(max(0, song.length - 1), tick)) }
+
     private func jump(to tick: Int) {
-        let target = max(0, min(max(0, song.length - 1), tick))
+        let target = clamped(tick)
         if session.harmonyPreview {
             session.jumpPreview(to: target)
         } else {

@@ -5,14 +5,8 @@ import MusicDomain
 extension Session {
     /// 66 · "What changed" after an AI result is applied: the toast says which bars and parts
     /// changed (worked out from the two songs, not taken from the answer) and that one Undo brings
-    /// the song back. It stays longer than a short toast so it can be read.
-    func showChangeSummary(_ text: String) {
-        toast = text
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(4))
-            if toast == text { toast = nil }
-        }
-    }
+    /// the song back. It stays four seconds at least so it can be read, whatever short toast came just before it.
+    func showChangeSummary(_ text: String) { showToast(text, atLeast: 4) }
 
     /// Applies a whole-song candidate as one Undo when the song hasn't changed since it was made.
     /// Returns false (and says why) when it has.

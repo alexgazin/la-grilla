@@ -640,11 +640,11 @@ import Observation
     @ObservationIgnored private var toastEnd:Task<Void,Never>?
     /// 84 · A toast stays as long as it takes to read. It was 1.2 s for every text: "Master ready" went away while the sheet
     /// was still closing over it, and a whole sentence was gone before it could be read. The same words again start anew.
-    func showToast(_ text:String){
+    func showToast(_ text:String,atLeast seconds:Double=0){
         toast=text;toastEnd?.cancel()
         let words=NSLocalizedString(text,comment:"")
         AccessibilityNotification.Announcement(words).post()
-        let stay=min(4.5,1.4+Double(words.count)/20)
+        let stay=max(seconds,min(4.5,1.4+Double(words.count)/20))
         toastEnd=Task{@MainActor [weak self] in
             try? await Task.sleep(for:.seconds(stay))
             guard !Task.isCancelled,let self else{return}
@@ -981,8 +981,11 @@ import Observation
             }
         }
     }
+    /// 84: how often Play or Stop was asked for. What starts the song by itself after a wait looks whether a person was there first.
+    @ObservationIgnored private(set) var playTouches=0
     func togglePlay() {
         runtimeTrace("togglePlay.before");defer{runtimeTrace("togglePlay.after")}
+        playTouches &+= 1
         if performance.contextActive{if performance.playing || performance.starting{Task{await performance.stop();pollPerformance()}}else if performance.replaying,let take=performance.replayTake{replayPerformance(take)}else{startPerformance(record:false)};return}
         // 84: Play (or a spoken "stop") while a draft is heard ends it as its own Stop does; it used to fall silent and count as playing.
         // Slow practice keeps going: its Play and Stop are these.
@@ -1648,6 +1651,8 @@ import Observation
         let id=project.id,revision=project.revision,seed=current.seed &+ 1
         do {
             let track=try await writtenQuickTrack(current.genre,seed:seed,over:empty)
+            // Someone performs or records by now: the track stays as it is, and nothing breaks in on them. Undo would end the performance.
+            guard !performance.contextActive,!recording,!armed else{return false}
             guard project.id==id,project.revision==revision else{throw SampleError.stale}
             undo()
             guard project.id==id,project.tracks==empty.tracks,project.sections==empty.sections,project.patterns==empty.patterns else{throw SampleError.stale}

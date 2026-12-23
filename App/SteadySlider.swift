@@ -5,7 +5,8 @@ import MusicDomain
 /// (`SliderHold`). Use it wherever something happens when the finger lets go: a jump in the song, the end of an Undo step, a new preview.
 ///
 /// `moves` runs while the finger is on it, at most once every `pace` seconds (0: every movement). `settles` runs once per drag with the value
-/// the finger left, a moment after it did. Pass `hold` when something beside the slider shows the value under the finger.
+/// the finger left, a moment after it did. Pass `hold` when something beside the slider shows the value under the finger, and `leaves` when the
+/// value does something else if the slider goes away under it (a preview that was put away must not start again).
 struct SteadySlider<Caption: View, End: View>: View {
     private let value: Double
     private let range: ClosedRange<Double>
@@ -13,6 +14,7 @@ struct SteadySlider<Caption: View, End: View>: View {
     private let pace: TimeInterval
     private let moves: ((Double) -> Void)?
     private let settles: (Double) -> Void
+    private let leaves: ((Double) -> Void)?
     private let caption: Caption
     private let low: End
     private let high: End
@@ -21,9 +23,9 @@ struct SteadySlider<Caption: View, End: View>: View {
     @State private var written = -Double.infinity
 
     init(value: Double, in range: ClosedRange<Double>, hold: Binding<SliderHold>? = nil, pace: TimeInterval = 0,
-         moves: ((Double) -> Void)? = nil, settles: @escaping (Double) -> Void,
+         moves: ((Double) -> Void)? = nil, leaves: ((Double) -> Void)? = nil, settles: @escaping (Double) -> Void,
          @ViewBuilder caption: () -> Caption, @ViewBuilder low: () -> End, @ViewBuilder high: () -> End) {
-        self.value = value; self.range = range; outside = hold; self.pace = pace; self.moves = moves; self.settles = settles
+        self.value = value; self.range = range; outside = hold; self.pace = pace; self.moves = moves; self.leaves = leaves; self.settles = settles
         self.caption = caption(); self.low = low(); self.high = high()
     }
 
@@ -38,7 +40,7 @@ struct SteadySlider<Caption: View, End: View>: View {
             .onDisappear {
                 waiting?.cancel()
                 var last = hold
-                if let chosen = last.leave() { hold = last; settles(chosen) }
+                if let chosen = last.leave() { hold = last; (leaves ?? settles)(chosen) }
             }
     }
 
@@ -46,24 +48,24 @@ struct SteadySlider<Caption: View, End: View>: View {
         var next = hold
         let resting = next.touch(on, at: ProcessInfo.processInfo.systemUptime)
         hold = next
-        if resting { rest() }
+        if let resting { rest(for: resting) }
     }
 
     private func move(to new: Double) {
-        var next = hold
-        let resting = next.move(to: new)
-        hold = next
-        if resting { rest() }
         let now = ProcessInfo.processInfo.systemUptime
+        var next = hold
+        let resting = next.move(to: new, at: now)
+        hold = next
+        if let resting { rest(for: resting) }
         guard let moves, now - written >= pace else { return }
         written = now
         moves(new)
     }
 
-    private func rest() {
+    private func rest(for seconds: TimeInterval) {
         waiting?.cancel()
         waiting = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(SliderHold.rest))
+            try? await Task.sleep(for: .seconds(seconds))
             guard !Task.isCancelled else { return }
             var next = hold
             guard let chosen = next.take() else { return }
@@ -75,8 +77,8 @@ struct SteadySlider<Caption: View, End: View>: View {
 
 extension SteadySlider where Caption == EmptyView, End == EmptyView {
     init(value: Double, in range: ClosedRange<Double>, hold: Binding<SliderHold>? = nil, pace: TimeInterval = 0,
-         moves: ((Double) -> Void)? = nil, settles: @escaping (Double) -> Void) {
-        self.init(value: value, in: range, hold: hold, pace: pace, moves: moves, settles: settles,
+         moves: ((Double) -> Void)? = nil, leaves: ((Double) -> Void)? = nil, settles: @escaping (Double) -> Void) {
+        self.init(value: value, in: range, hold: hold, pace: pace, moves: moves, leaves: leaves, settles: settles,
                   caption: { EmptyView() }, low: { EmptyView() }, high: { EmptyView() })
     }
 }

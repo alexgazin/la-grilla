@@ -39,9 +39,10 @@ extension Session {
         tab = 0
         guard play, !audio.playing else { return true }
         // 84: the first sound is the recorded instruments, not the stand-ins that play until they are decoded (a second or two).
-        let id = project.id
+        let id = project.id, touches = playTouches
         await SongLevels.decoded(for: project, base: audio.samples)
-        if project.id == id, !audio.playing, sheet == nil { togglePlay() }
+        // Played and stopped by hand in the meantime, it stays stopped.
+        if project.id == id, touches == playTouches, !audio.playing, sheet == nil { togglePlay() }
         return true
     }
 
