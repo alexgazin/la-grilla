@@ -54,12 +54,12 @@
   "include": "\\.wav$",
   "pattern": "_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
   "octaveOffset": 1,
+  "exclude": "_sus_G1_",
   "fileTune": {
    "MOHorn_sus_A0_v1_1.wav": 5,
    "MOHorn_sus_C1_v1_1.wav": 1,
    "MOHorn_sus_D#1_v1_1.wav": 1,
    "MOHorn_sus_D#1_v3_1.wav": 0,
-   "MOHorn_sus_G1_v1_1.wav": 0,
    "MOHorn_sus_A#1_v2_1.wav": 4,
    "MOHorn_sus_A#1_v3_1.wav": 0,
    "MOHorn_sus_D2_v1_1.wav": 0,
@@ -69,6 +69,12 @@
    "MOHorn_sus_A2_v3_1.wav": 1,
    "MOHorn_sus_C3_v4_1.wav": 3,
    "MOHorn_sus_A#1_v1_1.wav": -3
+  },
+  "fileGain": {
+   "_sus_A#1_v1_": 4,
+   "_sus_A#1_v2_": 11,
+   "_sus_A#1_v3_": 9,
+   "_sus_D2_v1_": 8
   }
  },
  "core": {
@@ -78,5 +84,6 @@
  },
  "minLoop": 0.35,
  "attack": 0.25,
- "maxGap": 7
+ "maxGap": 7,
+ "notes": "84: all three takes of G2 (named G1) slide up from one to two semitones below for a third of a second at full level, so a short G2 sounded as F♯ or F. They are left out; A♯2 and D♯2 play instead. The takes of A♯2, which now also play from G2 up, were recorded 4 to 12 dB weaker than the notes around them, and the softest one of D3 8 dB: parse.fileGain makes up for it."
 }

@@ -87,17 +87,19 @@ struct Build65PackUpdateTests {
         #expect(TierBadgeState.make(hollowbody, availability: old) == .updateAvailable, "Full v1 plays: the update is offered")
     }
 
-    /// 84: twenty-five instruments more (the finger bass of `basses-full` v6 an octave too low, the solo cello of
+    /// 84: twenty-four instruments more (the finger bass of `basses-full` v6 an octave too low, the solo cello of
     /// `strings-full` v3 an octave too high, a silent soft marimba). An instrument on the list needs a bundled recording to
     /// play meanwhile and an update to wait for: the version it names is in the pack list of the repository. The brush kit
-    /// is not on it: the bundled one plays most drums 8 to 14 dB louder than the installed pack, and a finished song would
-    /// hear that more than the stray bass drum strokes the update takes out.
+    /// and the plucked solo violin are not on it: the bundled ones play most drums 8 to 14 dB louder than the installed pack
+    /// and the violin's notes up to medium strength 16 dB, and a finished song would hear that more than what the updates
+    /// mend. The violin's update still comes on its own: the solo cello is in the same pack.
     @Test func everyInstrumentOnTheListPlaysItsCoreUntilAnUpdateThatExists() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../../Resources/Instruments/packs.json")
             .standardizedFileURL
         let packs = try PackCatalog.decode(Data(contentsOf: file)).packs
-        #expect(InstrumentResolver.tablesSince.count >= 27)
+        #expect(InstrumentResolver.tablesSince.count >= 26)
         #expect(InstrumentResolver.tablesSince["kit-brushes"] == nil && packs.contains { $0.id == "kit-brushes-full" && $0.version >= 2 })
+        #expect(InstrumentResolver.tablesSince["violin-solo-pizz"] == nil && packs.contains { $0.id == "strings-full" && $0.instruments.contains("violin-solo-pizz") })
         for (id, since) in InstrumentResolver.tablesSince {
             let entry = try #require(InstrumentCatalog.entry(id), "\(id)")
             let full = try #require(entry.full, "\(id) has a pack")

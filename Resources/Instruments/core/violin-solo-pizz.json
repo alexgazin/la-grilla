@@ -151,7 +151,7 @@
   "clipped": 0,
   "timeScale": 1.0,
   "retuned": {
-   "recipeSha256": "aafd753eb6ae458c47d18a27e71eb831455a0454556bb4b9090155f230d94b22"
+   "recipeSha256": "0797001a911fe22edc9d441d0a6130a430231bca2cbd89fc9fcb0d7a94b1cea4"
   }
  },
  "zones": [
@@ -293,7 +293,7 @@
    "loopStart": 0,
    "loopEnd": 0,
    "tuneCents": 2.0,
-   "gainDB": 0.0,
+   "gainDB": 11.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_E6_f_RR1.wav",
    "sourceSha256": "37a372a0a56301179b2dfc3e25ccf7b3b392617d512da57214ab8b85e66d264a",
    "collection": "vsco2ce",

@@ -49,6 +49,11 @@
   "type": "sfz",
   "collection": "karoryfer-black-and-green",
   "program": "Programs/04-green_twang.sfz",
+  "fileGain": {
+   "^release_": -12,
+   "^twang_(f6|ab6|c7)_p_": 10.5,
+   "^twang_(a5|gb6|a6|db7)_p_": 9
+  },
   "fileTune": {
    "twang_e3_p_rr1.wav": -4,
    "twang_e3_p_rr2.wav": -4,
@@ -403,5 +408,6 @@
    "twang_d7_f_rr2.wav": 13
   }
  },
- "packOnly": true
+ "packOnly": true,
+ "notes": "84: the sound of letting go of a string was recorded at one strength only: after a soft note it was up to 28 dB louder than the note itself. parse.fileGain takes it 12 dB down, the most a recording can be lowered. Seven of the highest soft notes were recorded 20 to 26 dB under the medium ones of the same key and play 9 to 10.5 dB louder, so that they come through at all."
 }

@@ -89,6 +89,12 @@
    "LLVln_Pizz_A6_f_RR1.wav": 12,
    "LLVln_Pizz_A6_f_RR2.wav": 9,
    "LLVln_Pizz_C5_f_RR2.wav": 6
+  },
+  "fileGain": {
+   "_Pizz_A4_p_RR1": 11,
+   "_Pizz_A4_p_RR2": 12,
+   "_Pizz_E6_f_RR1": 11,
+   "_Pizz_E6_f_RR2": 9
   }
  },
  "core": {
@@ -100,6 +106,9 @@
    0.6
   ]
  },
+ "layerFillDB": {
+  "88": -11
+ },
  "maxGap": 4,
- "notes": "84: one soft take of A3 is left out: it is 11 dB under the softest of its neighbours and all but silent."
+ "notes": "84: one soft take of A3 is left out: it is 11 dB under the softest of its neighbours and all but silent. The soft A4 and the hard E6 were recorded 12 to 18 dB weaker than the notes beside them and play 9 to 12 dB louder. There is no soft E6 or A6: a soft note there is the hard one 11 dB quieter."
 }

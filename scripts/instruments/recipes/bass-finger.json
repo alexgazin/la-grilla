@@ -93,8 +93,8 @@
    "e2_f_rr3.wav": -25,
    "e2_f_rr4.wav": -25,
    "e2_ff_rr1.wav": -49,
-   "e2_ff_rr2.wav": -58,
-   "e2_ff_rr3.wav": -58,
+   "e2_ff_rr2.wav": -52,
+   "e2_ff_rr3.wav": -52,
    "e2_ff_rr4.wav": -46,
    "gb2_p_rr1.wav": 4,
    "gb2_p_rr2.wav": 5,
@@ -121,7 +121,7 @@
    "c3_p_rr3.wav": 4,
    "c3_p_rr4.wav": 8,
    "c3_f_rr1.wav": 5,
-   "c3_f_rr2.wav": 17,
+   "c3_f_rr2.wav": 10,
    "c3_f_rr3.wav": 9,
    "c3_f_rr4.wav": 8,
    "c3_ff_rr1.wav": -3,
@@ -224,5 +224,5 @@
  "level": {
   "pitch": 28
  },
- "notes": "84: the collection names and keys its files an octave above the sound (its db2 is C♯1, 34.6 Hz), and the finger bass had played an octave too low since build 59. parse.keycenter holds the notes measured in the recordings: C♯1…C4, the range of the instrument."
+ "notes": "84: the collection names and keys its files an octave above the sound (its db2 is C♯1, 34.6 Hz), and the finger bass had played an octave too low since build 59. parse.keycenter holds the notes measured in the recordings: C♯1…C4, the range of the instrument. A hard E1 or C♯1 starts sharp and falls while it rings, by 30 to 50 cents within two seconds: fileTune sets the loud first part, so a long one ends 20 to 40 cents flat."
 }

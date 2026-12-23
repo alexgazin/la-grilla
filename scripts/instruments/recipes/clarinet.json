@@ -57,6 +57,7 @@
   "keycenter": {
    "_F#5_": 89
   },
+  "exclude": "_susLong_(D4_v1|F4_v2)_rr1_",
   "fileTune": {
    "DCClar_susLong_A#4_v3_rr1_sum.wav": -1,
    "DCClar_susLong_F#5_v3_rr1_sum.wav": 2,
@@ -70,7 +71,10 @@
   "layers": 2,
   "seconds": 1.4
  },
+ "layerFillDB": {
+  "104": -4
+ },
  "minLoop": 0.35,
  "attack": 0.25,
- "notes": "84: the highest take is named F♯5 (F♯6 the way this collection counts octaves) and sounds F6, a semitone lower: parse.keycenter puts it on 89."
+ "notes": "84: the highest take is named F♯5 (F♯6 the way this collection counts octaves) and sounds F6, a semitone lower: parse.keycenter puts it on 89. The soft D5 and the medium F5 (named D4 and F4) speak a fifth of a second late and are left out; the takes beside them play instead. The medium F♯5 of the pack is the hard F5 4 dB quieter."
 }

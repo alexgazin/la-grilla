@@ -2,10 +2,12 @@
 // synthetic banks played through the kernel: range coverage finds a missing zone, the peak meter
 // sees clipping, the K-weighted level of a velocity-100 note tracks the bank gain within ±0.1 dB
 // and stays within ±1.5 dB of a reference bank of the same loudness, a loop seam that lines up
-// passes and one with a phase jump clicks, and two renders are identical. File sha256 against the
-// manifest is checked by scripts/instruments/build.py verify (it needs the committed files).
+// passes and one with a phase jump clicks, and two renders are identical. 84: a take tells which key
+// it sounds (its partials). File sha256 against the manifest is checked by scripts/instruments/build.py
+// verify (it needs the committed files).
 #include "GrillaKernel.h"
 #include "../Tools/InstrumentLab/InstrumentMetrics.hpp"
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
@@ -137,6 +139,25 @@ int main() {
     // 5. Determinism: two renders of one bank are identical.
     const auto again = render(grid(48, 72, 3, 0.2), centre, 1.5);
     assert(again.size() == reference.size() && std::memcmp(again.data(), reference.data(), again.size() * sizeof(float)) == 0);
+
+    // 6. Partials (84): a note of eight harmonics holds the first six of its key and nothing between them. On a key two
+    // octaves lower (the clavisynth's fault) the same take holds none of the key's first three and its strongest partial lies
+    // 24 semitones up; on a key an octave higher the partials between the harmonics are the strong ones. The channels are
+    // out of phase: they count by energy, a sum would be silent.
+    std::vector<float> take(size_t(BankRate * lgmetrics::PartialsSeconds) * 2);
+    for (size_t i = 0; i < take.size() / 2; i++) {
+        double x = 0;
+        for (int h = 1; h <= 8; h++) x += std::sin(2 * lgmetrics::Pi * hz(60) * h * double(i) / BankRate) / h;
+        take[i * 2] = float(0.2 * x);
+        take[i * 2 + 1] = float(-0.2 * x);
+    }
+    const auto own = lgmetrics::partials(take, 2, BankRate, hz(60));
+    assert(std::abs(own.at) < 0.1 && own.level[0] > -0.1 && *std::min_element(own.level.begin(), own.level.end()) > -17);
+    assert(*std::max_element(own.between.begin(), own.between.end()) < -40);
+    const auto twoDown = lgmetrics::partials(take, 2, BankRate, hz(36));
+    assert(std::abs(twoDown.at - 24) < 0.1 && std::max({twoDown.level[0], twoDown.level[1], twoDown.level[2]}) < -40 && twoDown.level[3] > -0.1);
+    const auto oneUp = lgmetrics::partials(take, 2, BankRate, hz(72));
+    assert(oneUp.between[0] > oneUp.level[0] + 5 && oneUp.level[0] > oneUp.level[1]);
 
     std::puts("instrument contract metrics ok");
     return 0;

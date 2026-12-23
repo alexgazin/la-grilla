@@ -228,7 +228,7 @@
   "clipped": 0,
   "timeScale": 1.0,
   "retuned": {
-   "recipeSha256": "dd93395ed3b904509d49da1bd96306f517976ce92e4d9d1549d48d7a5c348b0f"
+   "recipeSha256": "637f73561975cb59f4b9e1f6da2ae9b1a13fe025595f1a7fb88d9bae4f06f651"
   }
  },
  "zones": [
@@ -257,7 +257,7 @@
    "frames": 22272,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -2.0,
+   "tuneCents": -13.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_f3_rr1.wav",
    "sourceSha256": "95a6cfc5b60ea514673937bd5e11a4d2e3abc2210a0866672e84b86301a3397e",
@@ -273,7 +273,7 @@
    "frames": 21067,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.0,
+   "tuneCents": -14.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_ab3_rr1.wav",
    "sourceSha256": "2d7b02edeb5ec303f9d9222d4778361e6394573e231a3596e1a0222c246c7ca3",
@@ -289,7 +289,7 @@
    "frames": 20692,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -1.0,
+   "tuneCents": -10.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_b3_rr1.wav",
    "sourceSha256": "684ad27b649a7a1c5076237cac6c45ba883f089213eaeacfe5bb1c6e0ef276a3",
@@ -321,7 +321,7 @@
    "frames": 20576,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -1.0,
+   "tuneCents": -8.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_f4_rr1.wav",
    "sourceSha256": "8d5f7859f109cb9e0aa8d52959ba1b25172ed8fcb98e58c340df4a1c8ff790b5",
@@ -337,7 +337,7 @@
    "frames": 17075,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -9.0,
+   "tuneCents": -14.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_ab4_rr1.wav",
    "sourceSha256": "3300aba40ef8d00ac9d9482de0f75d7ae442e00bab23ce8f652d3d413bde33b9",
@@ -369,7 +369,7 @@
    "frames": 16926,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 4.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Samples/green/stac/staccato_d5_rr1.wav",
    "sourceSha256": "a2c1937f6c4b00fe5b2dad942ba362e4a1f2c2ec043e487d12a9fb8fa1fde788",

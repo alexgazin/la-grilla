@@ -50,7 +50,11 @@
    "INSPiano_Vel02_C8_01.ogg": -8,
    "INSPiano_Vel03_C8_01.ogg": -8,
    "INSPiano_Vel04_C8_01.ogg": -8
+  },
+  "fileGain": {
+   "_Vel01_A3_": 12
   }
  },
- "packOnly": true
+ "packOnly": true,
+ "notes": "84: the softest A3 was recorded 15 dB weaker than the notes beside it and plays 12 dB louder."
 }

@@ -60,6 +60,10 @@
     "Upright1_Sus_C0_vl2_rr1.wav": 159,
     "Upright1_Sus_C0_vl3_rr1.wav": 161,
     "Upright1_Sus_C0_vl3_rr2.wav": 14
+   },
+   "fileGain": {
+    "_Sus_C2_vl1_rr1": 12,
+    "_Sus_C2_vl1_rr2": 5
    }
   },
   {
@@ -73,5 +77,5 @@
   }
  ],
  "packOnly": true,
- "notes": "84: four of the five takes of the lowest C were recorded a semitone and a half flat (partials every 29.5 Hz, not 32.7: the string had slipped) and the fifth 36 cents flat, so their fileTune is above 100 cents on purpose; all five end at -20 cents, where a piano's lowest C belongs. Four takes are left out, each 8 to 16 dB quieter than the other take of its key and layer, which plays alone instead: soft C4, C6 and G6, and one hard G6 that is also cut short."
+ "notes": "84: four of the five takes of the lowest C were recorded a semitone and a half flat (partials every 29.5 Hz, not 32.7: the string had slipped) and the fifth 36 cents flat, so their fileTune is above 100 cents on purpose; all five end at -20 cents, where a piano's lowest C belongs. Four takes are left out, each 8 to 16 dB quieter than the other take of its key and layer, which plays alone instead: soft C4, C6 and G6, and one hard G6 that is also cut short. The two takes of the soft C3 were recorded 17 and 8 dB weaker than the notes beside them and play 12 and 5 dB louder."
 }

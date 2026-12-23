@@ -85,8 +85,8 @@
    "minPitch": 55,
    "maxPitch": 64,
    "fileTune": {
-    "Violas_spic_G2_v1_rr1.wav": 3,
-    "Violas_spic_G2_v1_rr2.wav": 10,
+    "Violas_spic_G2_v1_rr1.wav": -7,
+    "Violas_spic_G2_v1_rr2.wav": 3,
     "Violas_spic_G2_v2_rr1.wav": -0.6,
     "Violas_spic_G2_v2_rr2.wav": 3,
     "Violas_spic_B2_v1_rr1.wav": -2.6,

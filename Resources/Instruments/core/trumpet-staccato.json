@@ -262,7 +262,7 @@
   "clipped": 0,
   "timeScale": 1.0,
   "retuned": {
-   "recipeSha256": "8ed7510470d037e3ec937b18766fd93b00b33478b65aa71cab85ef21523ba91b"
+   "recipeSha256": "92b6aae6bf25b1b967473ccc15e1bb2a96b69a70206f00e6fb7f4b407ff0418c"
   }
  },
  "zones": [
@@ -275,7 +275,7 @@
    "frames": 13600,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -10.0,
+   "tuneCents": -7.0,
    "gainDB": 0.0,
    "source": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_F2_v1_rr1.wav",
    "sourceSha256": "5779d53d96b9755b516b64315ac314aaa3f036a4d80b7ae6991e59a59c347f69",
@@ -291,7 +291,7 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -12.0,
+   "tuneCents": -3.0,
    "gainDB": 0.0,
    "source": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_F2_v3_rr1.wav",
    "sourceSha256": "9a411dab4e2da66f2226bd848b7a037350d7275919f935580bd0ea60e0a100ad",
@@ -353,7 +353,7 @@
    "frames": 16000,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -18.0,
+   "tuneCents": -8.0,
    "gainDB": 0.0,
    "source": "Brass/Trumpet/stac/Sum_SHTrumpet_stac_C3_v3_rr1.wav",
    "sourceSha256": "6ee12d20bfc94165d3d900e40274c8d4343e683fed2fee64f1bfcb5e94d99aa4",

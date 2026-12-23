@@ -71,6 +71,9 @@
    "EWHarp_Normal_E4_v2_RR1.wav": 6,
    "EWHarp_Normal_E4_v3_RR1.wav": 5,
    "EWHarp_Normal_F#4_v3_RR1.wav": -4
+  },
+  "fileGain": {
+   "_Normal_C1_v2_": 10
   }
  },
  "core": {
@@ -81,5 +84,6 @@
    2.2,
    1.4
   ]
- }
+ },
+ "notes": "84: the soft C2 was recorded 11 dB weaker than the strings beside it and plays 10 dB louder."
 }

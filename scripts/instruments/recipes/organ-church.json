@@ -62,6 +62,10 @@
     "NT5_Man3Quiet_C4_rr1.wav": 4,
     "NT5_Man3Quiet_D#5_rr1.wav": 8,
     "NT5_Man3Quiet_F#5_rr1.wav": 4
+   },
+   "fileGain": {
+    "Man3Quiet_(C|F#)1_": 12,
+    "Man3Quiet_D#1_": 6
    }
   },
   {
@@ -87,5 +91,6 @@
  },
  "minLoop": 0.4,
  "attack": 0.35,
- "autoTune": false
+ "autoTune": false,
+ "notes": "84: the quiet stop all but vanished on its lowest notes: C2 and F♯2 were recorded 28 to 32 dB under the loud one and play 12 dB louder now, D♯2 6 dB."
 }

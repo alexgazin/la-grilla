@@ -1,9 +1,10 @@
 """Manifest, contract checks and the size report for the committed instrument outputs.
 
 `verify` needs no sources: it checks the committed core banks, zone tables (by their own rules and
-against their recipes), previews, manifest, packs.json, licences and the generated catalog. With ffmpeg it decodes every bank again; with
---render (needs a C++ compiler) it renders the level and clipping checks through the kernel; with
---rebuild it re-encodes from the source cache and compares sha256 (deterministic rebuild check).
+against their recipes), previews, manifest, packs.json, licences and the generated catalog. With ffmpeg and a C++ compiler
+it decodes every bank again and listens for the key of every take (84, `key_problems`); with --render it renders the level
+and clipping checks through the kernel; with --rebuild it re-encodes from the source cache and compares sha256
+(deterministic rebuild check).
 """
 from __future__ import annotations
 
@@ -31,6 +32,9 @@ PEAK_LIMIT_DB = -1.0
 LGS2_MAX_ZONES, LGS2_MAX_FRAMES, MAX_LAYERS, MAX_VARIANTS = 384, 8_000_000, 8, 16
 MAX_ZONE_GAIN_DB = 12   # GrillaKernel.cpp checkZones3
 MAX_BANK_CENTS = 15     # 84: how far a bank as a whole may sound from its notes (`bank_cents`)
+# 84: a take's partials (`key_problems`): how far under its strongest one a harmonic counts as missing, how far under
+# another as faint and as strong, and the share of an instrument's takes that shows where the whole of it sounds.
+MISSING_PARTIAL_DB, FAINT_PARTIAL_DB, STRONG_PARTIAL_DB, OCTAVE_SHARE = 30, 20, 6, 1 / 3
 MIN_SEAM_DIP_DB, MAX_SEAM_BURST_DB, MAX_SEAM_JUMP = -3.0, 3.0, 1.5   # InstrumentMetrics.hpp
 
 
@@ -142,6 +146,41 @@ def take_problems(table: dict, specs: list[dict]) -> list[str]:
     return problems
 
 
+def partials(table: dict, source: Path, member: tuple[int, int] | None = None) -> list[dict]:
+    """What the take of every note row holds of its key, read off the audio (`audio.partials`)."""
+    takes = [(z["offset"], z["frames"], 440 * 2 ** ((z["pitch"] - 69) / 12 - z["tuneCents"] / 1200)) for z in table["zones"] if z["kind"] == formats.KIND_NOTE]
+    return audio.partials(source, takes, table["rate"], table["channels"], member)
+
+
+def key_problems(table: dict, takes: list[dict], sounds_at: int = 0) -> list[str]:
+    """Takes that do not sound the key they stand on (84), asked of the recording itself (`audio.partials`, one entry per
+    note row). The clavisynth played every key two octaves up and passed everything else here: its files were named so, its
+    table followed the names, and names, table and recipe agreed with one another. So first: does each take hold one of
+    the first three harmonics of its key? The limit lies between what was measured in every bank and pack: the notes that
+    are right and have least of them (the vibraphone's F3, the lowest strings of the pianos) keep them 20 to 29 dB under
+    their strongest partial, the clavisynth's lay 32 to 57 under. Then: does the instrument as a whole hold what a sound on
+    its keys must? A single take may lack the odd harmonics by nature (a bell, a muted fifth, a fifth of them at most);
+    where a third does, the sound lies an octave or a twelfth higher, and where the partials between the harmonics are the
+    strong ones, an octave lower, unless the recipe says that this sound reads elsewhere (`soundsAt`)."""
+    if table["kind"] != "melodic" or not takes:
+        return []
+    rows = list(zip((z for z in table["zones"] if z["kind"] == formats.KIND_NOTE), takes))
+
+    def level(take, *harmonics):
+        return max(take["levels"][h - 1] for h in harmonics)
+
+    empty = [(z, take) for z, take in rows if level(take, 1, 2, 3) < -MISSING_PARTIAL_DB]
+    if len(empty) > OCTAVE_SHARE * len(rows):
+        away = sorted(take["strongest"] for _, take in empty)[len(empty) // 2]
+        return [f"{len(empty)} of {len(rows)} takes hold none of the first three harmonics of their notes; their strongest partial lies {away:+.0f} semitones away"]
+    problems = [f"{z['source']} plays as note {z['pitch']} and holds none of its first three harmonics; its strongest partial lies "
+                f"{take['strongest']:+.0f} semitones away" for z, take in empty]
+    counts = {"an octave above": sum(level(take, 1, 3, 5) < level(take, 2) - FAINT_PARTIAL_DB for take in takes),
+              "a twelfth above": sum(level(take, 1, 2, 4, 5) < level(take, 3) - FAINT_PARTIAL_DB for take in takes),
+              "an octave below": 0 if sounds_at else sum(max(take["between"][:2]) > level(take, 1, 2, 3, 4, 5, 6) - STRONG_PARTIAL_DB for take in takes)}
+    return problems + [f"{count} of {len(takes)} takes sound {where} their notes" for where, count in counts.items() if count > OCTAVE_SHARE * len(takes)]
+
+
 def bank_cents(table: dict, sounds_at: int = 0) -> float:
     """How far a bank as a whole sounds from its notes, in cents: the median of what the build read in each take plus the
     tuning the take plays with. One reading can sit on a wrong partial, so only those within 75 cents of the note count,
@@ -238,8 +277,8 @@ def check_caps(rid: str, recipe: dict, table: dict, f: Findings) -> None:
         f.fail(f"{rid}: {formats.ram_bytes(table) / 1e6:.2f} MB RAM over the {recipe['tier']} cap {ram_cap} MB")
 
 
-def check_decoded(rid: str, table: dict, f: Findings) -> None:
-    """Decode the committed bank: it must hold every zone, peak under −0.3 dBFS and keep its seams."""
+def check_decoded(rid: str, table: dict, f: Findings, sounds_at: int = 0) -> None:
+    """Decode the committed bank: it must hold every zone, peak under −0.3 dBFS, keep its seams and sound its keys."""
     with tempfile.TemporaryDirectory() as folder:
         raw = Path(folder) / "decoded.raw"
         audio.decode_m4a(CORE / table["file"], raw, table["rate"], table["channels"])
@@ -260,6 +299,9 @@ def check_decoded(rid: str, table: dict, f: Findings) -> None:
         level = audio.lab("measure", raw, table["channels"], table["rate"])
         if level["peakDB"] > -0.3:
             f.fail(f"{rid}: decoded stream peaks at {level['peakDB']} dBFS")
+        if table["kind"] == "melodic":
+            for problem in key_problems(table, partials(table, raw), sounds_at):
+                f.fail(f"{rid}: {problem}")
 
 
 def check_render(rid: str, recipe: dict, table: dict, reference_lufs: float, f: Findings) -> None:
@@ -322,7 +364,7 @@ def run(rebuild=None, render=False, strict=False) -> int:
             f.fail(f"{rid}: {problem}")
         check_caps(rid, recipe, table, f)
         if have_ffmpeg:
-            check_decoded(rid, table, f)
+            check_decoded(rid, table, f, recipe.get("soundsAt", 0))
         if render:
             check_render(rid, recipe, table, reference_lufs, f)
         total += table["bytes"] + table_path.stat().st_size + (preview.stat().st_size if preview.exists() else 0)

@@ -50,9 +50,9 @@
    "file": "pianos-full-v4.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/pianos-full-v4.tar",
    "bytes": 183244800,
-   "sha256": "fd208fac872c12a69afcb9e63af654abd48519df3e18f38cd51be9ba09f48380",
-   "manifestSha256": "7d62f8110db64c8fde9d62a4d693104a337743d5f7fcce8609b70a68d3c812be",
-   "installBytes": 1082261428,
+   "sha256": "68b4ff20c92e96f445db3580bcad2eec2d17125ff6637b4fcbeddb3868c7c510",
+   "manifestSha256": "d030360819b1e912884bddd2f7d945da4dbe88b36586b17ce2feed59ebae353f",
+   "installBytes": 1082261780,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -89,11 +89,11 @@
      "id": "grand-kawai",
      "layers": 4,
      "roundRobin": 1,
-     "zones": 210,
-     "releaseZones": 75,
+     "zones": 211,
+     "releaseZones": 76,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 326399152
+     "installBytes": 326399504
     },
     {
      "id": "upright-yamaha",
@@ -126,8 +126,8 @@
    "file": "keys-full-v4.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/keys-full-v4.tar",
    "bytes": 67194880,
-   "sha256": "6c7a786d10e34163c1ad452ccf1aaf5b4659b36aaf7f8b251b284207d9d86c1c",
-   "manifestSha256": "e6c4196d0ad8b038119f973f37b04d4f15d99c5429217bf65665f4e31b53cfde",
+   "sha256": "cfd76ab4532e4401952165adbef04d222cc5659bf3767efb2c2cbf7113e167fb",
+   "manifestSha256": "a317769eb75d0a1e1164d390f10a950801fdae2a010dd47d3418a3c81d6bea64",
    "installBytes": 364059388,
    "minAppBuild": 59,
    "instruments": [
@@ -306,8 +306,8 @@
    "file": "electric-guitars-full-v6.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/electric-guitars-full-v6.tar",
    "bytes": 159180800,
-   "sha256": "c1e2b167bcfdf4bd4eebc5cce9790cdc9aa6c6e80370a9525fb23a368811940b",
-   "manifestSha256": "ca7c2905fdecefcf2112e21a70b36f47e13e5b2cd123f5c498acd4d1a06c5f42",
+   "sha256": "34e657c9838c68458b38381fdef14b9d29c4dbd7b6bfae95cbdfce604455eeb8",
+   "manifestSha256": "6b2ab7567fc6ee73f9152cadbd895c6a0faaa84f18196c3520484375bd7c6aad",
    "installBytes": 917091614,
    "minAppBuild": 59,
    "instruments": [
@@ -394,8 +394,8 @@
    "file": "basses-full-v7.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/basses-full-v7.tar",
    "bytes": 80957440,
-   "sha256": "84a57e6959359a17957de937f404f6afc610875027a56bbf54fab59e13cf99af",
-   "manifestSha256": "4ff77235aa402824ba484ba2c3ba7e6b243f9d4e3da60d16117ce6deb0795947",
+   "sha256": "710275ce4c9339fa6ea03a13fb3a6210abda45e6a22de250b52e82e48d921238",
+   "manifestSha256": "f85897dae7cdf3f2b503722e38fb941c79a419bd06fdd2ab0d965655b2d2064b",
    "installBytes": 423000442,
    "minAppBuild": 59,
    "instruments": [
@@ -471,9 +471,9 @@
    "file": "strings-full-v4.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/strings-full-v4.tar",
    "bytes": 72273920,
-   "sha256": "5695ffec367d2edf9cf10c3da70953191b0a929f914bfb29e9f385a75b46137a",
-   "manifestSha256": "1ca3b6f53ff03721c20ed011f3dc2867f3bed989a71eca5b9590de00e84636e2",
-   "installBytes": 385446454,
+   "sha256": "c732f36e4cad0e013f05da75aea8f0331329cf74842af2bd3a2b3c92cd771d7c",
+   "manifestSha256": "936fab8181a649e7803bd0bebb75601641aa29d039607d8eafb6a3fecb3de5ff",
+   "installBytes": 385562102,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -544,7 +544,7 @@
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 40455772
+     "installBytes": 39947112
     },
     {
      "id": "strings-spiccato",
@@ -570,11 +570,11 @@
      "id": "violin-solo-pizz",
      "layers": 2,
      "roundRobin": 2,
-     "zones": 41,
+     "zones": 45,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 11283556
+     "installBytes": 11907864
     },
     {
      "id": "cello-solo",
@@ -605,10 +605,10 @@
    },
    "file": "brass-full-v3.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/brass-full-v3.tar",
-   "bytes": 38840320,
-   "sha256": "951bfbc548276c0536c8f55424fae83ba081cc3f8974bce23f4bc85f0da76aed",
-   "manifestSha256": "290c726930290ef042a94225717d4bd3f4101f36d12e7d5a0c4357b13b66828e",
-   "installBytes": 222365224,
+   "bytes": 38830080,
+   "sha256": "e21361f811de84a3196c0c61bdd3f516aaf8d998162be9864810f65b6e35a478",
+   "manifestSha256": "8150cccc230c86fb12c9687e2a237d419d0b49f4a2a17bf12804ff7a8ab60e08",
+   "installBytes": 218781160,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -655,11 +655,11 @@
      "id": "french-horn",
      "layers": 4,
      "roundRobin": 1,
-     "zones": 29,
+     "zones": 26,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 40617148
+     "installBytes": 37033084
     },
     {
      "id": "brass-section",
@@ -701,9 +701,9 @@
    "file": "woodwinds-full-v4.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/woodwinds-full-v4.tar",
    "bytes": 76400640,
-   "sha256": "a062d615906c365d91535b2eedf17f0448416ae0e66226424c22ce8084a45d93",
-   "manifestSha256": "91b8f9fdd18ba2c19e327b611459457c33a668faf4b6ab0fb49b8b75b6a13780",
-   "installBytes": 332349406,
+   "sha256": "cdad9cad0df3a5e72b85ebfd0e55dec97dd01eef6a5d47b0b82e92dcd2b343cc",
+   "manifestSha256": "86ad0c76ee5edfb1f40f939f83fc1ca216756a106f7d8890e1f29297da67c686",
+   "installBytes": 330228410,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -730,11 +730,11 @@
      "id": "clarinet",
      "layers": 3,
      "roundRobin": 1,
-     "zones": 33,
+     "zones": 32,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 51001324
+     "installBytes": 49327708
     },
     {
      "id": "oboe",
@@ -754,7 +754,7 @@
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 30367492
+     "installBytes": 29920112
     },
     {
      "id": "sax-alto",
@@ -868,8 +868,8 @@
    "file": "mallets-full-v3.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/mallets-full-v3.tar",
    "bytes": 23859200,
-   "sha256": "d71477f925f1bf97ab49bd972298ecc21b0c010d01987f7e4dbf513afe7dd004",
-   "manifestSha256": "c4ed586a3378378d774bbe9ca02914e62151571698206c0f5a95db4aa41d74d8",
+   "sha256": "6cc3bc278db413e130386cf56e2b50bf7545e5387475ac8e95962c67a8642bef",
+   "manifestSha256": "0e84cc261e3dac277c11050fb1e90a2dfa5324010785fb897453605267e2d6e4",
    "installBytes": 143704508,
    "minAppBuild": 59,
    "instruments": [
@@ -962,8 +962,8 @@
    "file": "world-full-v5.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/world-full-v5.tar",
    "bytes": 53647360,
-   "sha256": "b0c3057e8af9407c556cf3d548d19b845643e6ad277a1974eba68b1813f903a6",
-   "manifestSha256": "8bca8191b19c83d1f2ba27d35cb6485bf65b5eda31dfd0aa68afdbc979d75a5a",
+   "sha256": "f36b6d58f8a51d681c2a8d27ee95671c890f36c146dce00c0743acffa1a44897",
+   "manifestSha256": "9c8587cccbfb78188b8f89d09527a835575e22473ef8d4c83e9039fd5ffff0cf",
    "installBytes": 311761344,
    "minAppBuild": 59,
    "instruments": [
@@ -1581,8 +1581,8 @@
    "file": "black-and-blue-basses-full-v2.tar",
    "url": "https://packs-production-6306167c.up.railway.app/v1/black-and-blue-basses-full-v2.tar",
    "bytes": 74383360,
-   "sha256": "d8c3524190a862480de6f79a42ae31be3962439beb31ae6c54a9901ee28b470f",
-   "manifestSha256": "4966e017c93247b55752549640737a4386db8a9ef6e18b2130430af2638bcdfe",
+   "sha256": "799b63d7374683d98fb15915f21e3cc1dd9513482a6e4baff1854e55f6358b82",
+   "manifestSha256": "810578d2a1b3838ea7715d2c12bdcf6de4eb3a1fef1a1297bd32bf15b0029caa",
    "installBytes": 524040860,
    "minAppBuild": 65,
    "instruments": [
@@ -1897,7 +1897,7 @@
  ],
  "totals": {
   "packs": 29,
-  "bytes": 1317068800,
-  "installBytes": 7602708698
+  "bytes": 1317058560,
+  "installBytes": 7597119638
  }
 }

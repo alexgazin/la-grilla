@@ -5,20 +5,22 @@
 Commands:
   build.py fetch [ids…]                 fetch pinned collections outside the repo (sources.json)
   build.py core [ids…] [-j N]           core banks → Resources/Instruments/core/, then manifest + catalog
-  build.py previews [ids…] [-j N]       4 s previews through the kernel → Resources/Instruments/previews/
+  build.py previews [ids…] [-j N]       4 s previews through the kernel → Resources/Instruments/previews/ (of an
+                                        instrument that only a pack holds: from the pack in $LG_SOUND_PACKS)
   build.py pack [P01 …] [-j N]          full packs → $LG_SOUND_PACKS (default /home/user/sound-packs) + packs.json
   build.py manifest                     Resources/Instruments/manifest.json and LICENSES/ from the core tables
   build.py catalog                      InstrumentCatalog+Generated.swift and Instruments.strings
   build.py verify [--rebuild ids|all] [--render] [--strict]
                                         check committed outputs (no sources needed), every table against its
-                                        recipe too; --rebuild re-encodes from the source cache and compares the
-                                        rows and sha256 (deterministic rebuild)
+                                        recipe and every take against the key it stands on; --rebuild re-encodes
+                                        from the source cache and compares the rows and sha256 (deterministic rebuild)
   build.py report                       size report against the caps (fails on any cap)
   build.py ci-packs [P01 …] --delete-sources
                                         CI: fetch, pack and delete sources pack by pack (14 GB runners)
   build.py collections P07              the collections a pack reads
-  build.py check-packs [--dir D]        read the built packs like the installer: every sha256, and every table
-                                        against the kernel's rules, its recipe and the bank in the app
+  build.py check-packs [--dir D]        read the built packs like the installer: every sha256, every table against
+                                        the kernel's rules, its recipe and the bank in the app, and every take
+                                        against the key it stands on (that one listens to 16 hours of audio)
   build.py retable-packs ids… [--dir D] re-map those instruments' pack tables to their recipes (layers, tuning, levels,
                                         excluded takes; no re-encode) → each pack as its next version
   build.py retune [ids…] [--was COMMIT] put the recipes' recorded notes, per-file tuning, levels and excluded takes into
@@ -224,7 +226,7 @@ def cmd_retune(args) -> int:
         path.write_text(json.dumps(catalog, indent=1, ensure_ascii=False) + "\n")
     print("\n".join(e["file"] for e in entries) or "these packs already play what their recipes say")
     cmd_catalog(args)   # the generated catalog quotes the packs' rows and sizes
-    problems = packs.check(root)
+    problems = packs.check(root, hear={e["id"] for e in entries})
     print("\n".join(problems) or "every pack reads, and every file matches packs.json and pack.json")
     return 1 if problems else 0
 

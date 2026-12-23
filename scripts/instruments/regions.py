@@ -70,6 +70,58 @@ def recorded_note(spec: dict, path: str) -> int | None:
     return None
 
 
+def folder_note(spec: dict, inner: str) -> int | None:
+    """The MIDI note a folder spec reads off a file's name with its `pattern`: `note` ("C#4", `octaveOffset` octaves up),
+    `midi` (plus `midiOffset`) or `token` (through `notes`). `inner` is the path under the spec's root. None where the name
+    says nothing, and where the key is not read from it at all (a kit's pads, one key per texture)."""
+    if any(key in spec for key in ("pad", "pads", "padMap", "sequentialFrom")) or not spec.get("pattern"):
+        return None
+    match = re.search(spec["pattern"], inner)
+    groups = match.groupdict() if match else {}
+    if groups.get("note"):
+        return note_from_name(groups["note"].replace("♯", "#"), int(spec.get("octaveOffset", 0)))
+    if groups.get("midi"):
+        return int(groups["midi"]) + int(spec.get("midiOffset", 0))
+    return {str(token): int(note) for token, note in spec.get("notes", {}).items()}.get(groups.get("token") or "")
+
+
+def folder_layer(spec: dict, inner: str) -> int | None:
+    """The dynamic a folder spec reads off a file's name (`layer` in its `pattern`), 0 the softest: through `layers`, else the
+    number itself, else 0. None where the spec's `layers` do not list it: the file is left out."""
+    match = re.search(spec["pattern"], inner) if spec.get("pattern") else None
+    token = (match.groupdict().get("layer") if match else None) or ""
+    if spec.get("layers"):
+        layer = {str(name): index for name, index in spec["layers"].items()}.get(token)
+        return None if layer is None else int(layer)
+    return int(token) - 1 if token.isdigit() else 0
+
+
+def _inner(spec: dict, path: str) -> str:
+    """A file's path under the spec's root, the part a folder spec's patterns read."""
+    root = spec.get("root", "").strip("/")
+    return path[len(root) + 1:] if root and path.startswith(root + "/") else path
+
+
+def stated_note(spec: dict, path: str) -> int | None:
+    """The note a recipe puts a file on: the one it states (`recorded_note`), else, for a folder, the one it reads off the
+    name (`folder_note`, moved by `pitchShift`), as a build does. None where only the library's program knows it (SFZ)."""
+    note = recorded_note(spec, path)
+    if note is None and spec["type"] == "folder":
+        note = folder_note(spec, _inner(spec, path))
+        note = None if note is None else note + int(spec.get("pitchShift", 0))
+    return note
+
+
+def release_layers(spec: dict, files: list[tuple[str, int]]) -> list[int]:
+    """The dynamics of a folder of release samples (`releaseLayers`), one per (path, note) in `files`, stretched over the
+    layers the folder has as `from_folder` does it; 0 for all of them where the recipe does not ask for layers."""
+    if spec["type"] != "folder" or not spec.get("releaseLayers"):
+        return [0] * len(files)
+    found = [Region(file=path, pitch=note, layer=folder_layer(spec, _inner(spec, path)) or 0, kind=1) for path, note in files]
+    _stretch_releases(found)
+    return [region.layer for region in found]
+
+
 def file_gain(patterns: dict | None, path: str) -> float | None:
     """The level a recipe gives a file (`fileGain`: a pattern on the file's name → dB; the first that answers), or None."""
     return next((float(gain) for pattern, gain in (patterns or {}).items() if re.search(pattern, Path(path).name)), None)
@@ -277,11 +329,8 @@ def from_folder(collection_root: Path, spec: dict) -> list[Region]:
     include = re.compile(spec.get("include", FOLDER_INCLUDE), re.I)
     exclude = re.compile(spec["exclude"]) if spec.get("exclude") else None
     pattern = re.compile(spec["pattern"]) if spec.get("pattern") else None
-    layer_map = {str(k): v for k, v in spec.get("layers", {}).items()}
     pad_map = {str(k): v for k, v in spec.get("pads", {}).items()}
-    note_map = {str(k): v for k, v in spec.get("notes", {}).items()}
     release = re.compile(spec["release"]) if spec.get("release") else None
-    octave = int(spec.get("octaveOffset", 0))
     out: list[Region] = []
     for path in sorted(base.rglob("*")):
         if not path.is_file():
@@ -294,13 +343,7 @@ def from_folder(collection_root: Path, spec: dict) -> list[Region]:
         if pattern and not match:
             continue
         groups = match.groupdict() if match else {}
-        pitch = None
-        if groups.get("note"):
-            pitch = note_from_name(groups["note"].replace("♯", "#"), octave)
-        elif groups.get("midi"):
-            pitch = int(groups["midi"]) + int(spec.get("midiOffset", 0))
-        elif groups.get("token") and groups["token"] in note_map:
-            pitch = note_map[groups["token"]]
+        pitch = folder_note(spec, inner)
         pad = None
         if "pad" in spec:   # one folder spec per kit pad
             pitch = int(spec["pad"])
@@ -316,13 +359,9 @@ def from_folder(collection_root: Path, spec: dict) -> list[Region]:
             if spec.get("defaultPitch") is None:
                 continue
             pitch = int(spec["defaultPitch"])
-        layer_token = groups.get("layer") or ""
-        if layer_map:
-            if layer_token not in layer_map:
-                continue
-            layer = int(layer_map[layer_token])
-        else:
-            layer = int(layer_token) - 1 if layer_token.isdigit() else 0
+        layer_token, layer = groups.get("layer") or "", folder_layer(spec, inner)
+        if layer is None:
+            continue
         rr_token = groups.get("rr") or ""
         rr = int(re.sub(r"\D", "", rr_token) or 1) - 1 if rr_token else 0
         kind = 1 if (release and release.search(inner)) else 0
@@ -332,7 +371,7 @@ def from_folder(collection_root: Path, spec: dict) -> list[Region]:
     if spec.get("releaseLayers") and out and all(r.kind == 1 for r in out):
         # 65: a folder of release samples recorded at several dynamics keeps them as layers (stretched over
         # their own count); without the key they fold into one layer as before.
-        stretch_layers(out, most=max(len({r.layer for r in out if r.pitch == p}) for p in {r.pitch for r in out}))
+        _stretch_releases(out)
     else:
         stretch_layers(out)
     # Renumber RR densely per (pitch, layer, kind) so variants are 0, 1, 2… as the kernel expects.
@@ -344,6 +383,10 @@ def from_folder(collection_root: Path, spec: dict) -> list[Region]:
         for index, member in enumerate(members):
             member.rr = index
     return out
+
+
+def _stretch_releases(regions: list[Region]) -> None:
+    stretch_layers(regions, most=max(len({r.layer for r in regions if r.pitch == p}) for p in {r.pitch for r in regions}))
 
 
 def stretch_layers(regions: list[Region], most: int | None = None) -> None:

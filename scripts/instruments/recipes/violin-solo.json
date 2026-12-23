@@ -72,8 +72,11 @@
    "LLVln_ArcoVib_E6_f.wav": -12,
    "LLVln_ArcoVib_G6_p.wav": 0,
    "LLVln_ArcoVib_A6_f.wav": -6,
-   "LLVln_ArcoVib_C7_f.wav": 0,
+   "LLVln_ArcoVib_C7_f.wav": 8,
    "LLVln_ArcoVib_G6_f.wav": 3
+  },
+  "fileGain": {
+   "_ArcoVib_A3_p\\.": 11
   }
  },
  "core": {
@@ -83,5 +86,5 @@
  },
  "minLoop": 0.4,
  "attack": 0.3,
- "notes": "84: in the loud G6 take the player wanders between 29 cents under and 21 over the note. fileTune puts its mean on the note; the wander stays."
+ "notes": "84: in the loud G6 take the player wanders between 29 cents under and 21 over the note. fileTune puts its mean on the note; the wander stays. The loud C7 wanders too, between 20 and 90 cents under the note in its first half second; its loud part is on the note. The soft A3 was recorded 12 dB weaker than its neighbours and plays 11 dB louder."
 }

@@ -4,20 +4,27 @@
 """
 from __future__ import annotations
 
+import array
 import json
+import math
+import os
+import shutil
 import sys
 import tarfile
 import tempfile
 import unittest
+import wave
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import audio  # noqa: E402
 import core  # noqa: E402
 import formats  # noqa: E402
 import packs  # noqa: E402
 import pick  # noqa: E402
+import previews  # noqa: E402
 import recipes  # noqa: E402
 import regions  # noqa: E402
 import retune  # noqa: E402
@@ -133,6 +140,14 @@ class SilentTakes(unittest.TestCase):
         self.assertEqual([(z["pitch"], z["velocityTop"], z["source"], z["gainDB"]) for z in filled],
                          [(48, 60, "a", 0), (48, 127, "b", 1), (60, 60, "c", -8.5), (60, 104, "c", 1), (60, 127, "c", 1)])
         self.assertEqual(pick.fill_layers(rows, None), rows)
+
+    def test_a_key_that_two_soft_notes_leave_between_them_borrows_too(self):
+        # 63 lies three keys from 60, but key 64 is four from both soft notes: the kernel played the hard 63 there at full level.
+        soft, hard = [row(p, 88, source=f"s{p}") for p in (56, 60, 68)], [row(p, 127, source=f"h{p}") for p in (56, 60, 63, 68)]
+        filled = pick.fill_layers(soft + hard, {"88": -7})
+        self.assertEqual([(z["pitch"], z["source"], z["gainDB"]) for z in filled[7:]], [(63, "h63", -7)])
+        whole = [row(p, 88, source=f"s{p}") for p in (57, 60, 66)]   # every key from 57 to 66 has a soft note within three
+        self.assertEqual(len(pick.fill_layers(whole + hard, {"88": -7})), 7)
 
 
 class LayerExclude(unittest.TestCase):
@@ -270,6 +285,35 @@ class Retune(unittest.TestCase):
         self.assertEqual(changes, [])
 
 
+    def test_a_changed_octave_in_the_recipe_moves_the_takes(self):
+        # The clavisynth: files named two octaves under what they sound.
+        named = dict(type="folder", pattern=r"_(?P<note>[A-G]#?-?\d)_vl(?P<layer>\d)")
+        rows = [row(36, source="Clavisynth_C2_vl1.wav"), row(40, source="Clavisynth_E2_vl1.wav")]
+        self.assertEqual(retuned(rows, recipe(**named), full=True)[1], [])
+        moved, changes = retuned(rows, recipe(**named, octaveOffset=2), full=True)
+        self.assertEqual([z["pitch"] for z in moved["zones"]], [60, 64])
+        self.assertEqual(changes, ["recorded notes 36→60, 40→64"])
+        stated = regions.stated_note(dict(recipe(**named, octaveOffset=2)["parse"], keycenter={"_E2_": 65}, pitchShift=1), "Clavisynth_E2_vl1.wav")
+        self.assertEqual(stated, 65, "a note the recipe states was read off the recording: nothing is added to it")
+        self.assertIsNone(regions.stated_note(dict(recipe(**named)["parse"], pad=3), "Clavisynth_E2_vl1.wav"), "a pad is not a note")
+
+    def test_key_ups_play_after_notes_of_their_own_strength(self):
+        # Recorded at three strengths and taken by turns: a soft note could end louder than it began.
+        sustains = {"type": "folder", "collection": "lab", "root": "Sus", "pattern": r"sus_(?P<note>[A-G]\d)_v(?P<layer>\d)"}
+        key_ups = {"type": "folder", "collection": "lab", "root": "Rel", "pattern": r"rel_(?P<note>[A-G]\d)_v(?P<layer>\d)", "release": "."}
+        def kawai(**more):
+            return dict(recipe(full={"releaseTops": [72, 104, 127]}), parse=[sustains, dict(key_ups, **more)])
+        rows = [row(60, source="Sus/sus_C4_v1.wav")] + [row(60, 127, i, f"Rel/rel_C4_v{i + 2}.wav", kind=1) for i in range(3)] + \
+            [row(62, 127, i, f"Rel/rel_D4_v{i + 2}.wav", kind=1) for i in range(2)] + [row(64, 127, 0, "Rel/rel_E4_v4.wav", kind=1)]
+        self.assertEqual(retuned(rows, kawai(), full=True)[1], [])
+        laid, changes = retuned(rows, kawai(releaseLayers=True), full=True)
+        self.assertEqual([(z["pitch"], z["velocityTop"], z["variant"], z["source"][-6:-4]) for z in laid["zones"] if z["kind"] == 1],
+                         [(60, 72, 0, "v2"), (60, 104, 0, "v3"), (60, 127, 0, "v4"), (62, 72, 0, "v2"), (62, 127, 0, "v3"), (64, 127, 0, "v4")])
+        self.assertEqual(changes, ["3 key-ups on the layer they were recorded at"])
+        self.assertEqual(laid["layers"], [127], "the layers of a table are those of its notes")
+        self.assertEqual(retuned(laid["zones"], kawai(releaseLayers=True), full=True)[1], [], "a second run changes nothing")
+
+
 class PackVersions(unittest.TestCase):
     AUDIO = {"lab.m4a": b"the audio", "other.m4a": b"other audio"}
 
@@ -332,6 +376,12 @@ class RecipeAndTable(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertIn("c4_f.wav plays note 59 at +0 cents and +0 dB, the recipe says 60 at +0 and +0", found[0])
 
+    def test_a_note_an_octave_from_the_one_the_recipe_reads_off_the_name_fails(self):
+        named = dict(type="folder", pattern=r"_(?P<note>[A-G]#?-?\d)_vl(?P<layer>\d)")
+        rows = [row(36, source="Clavisynth_C2_vl1.wav")]
+        self.assertEqual(self.problems(rows, recipe(**named), full=True), [])
+        self.assertIn("plays note 36 at +0 cents and +0 dB, the recipe says 60", self.problems(rows, recipe(**named, octaveOffset=2), full=True)[0])
+
     def test_an_entry_that_changed_after_the_table_was_written_fails(self):
         for full in (False, True):
             rows = [row(60, source="c4_f.wav", tune=7, library=0)]
@@ -371,6 +421,102 @@ class RecipeAndTable(unittest.TestCase):
         read = [3, -2, 1, 0, 4, 2380, -1, 2]
         self.assertEqual(failures(0, read), [], "one reading on a wrong partial says nothing")
         self.assertIn("+41 cents off", failures(40, read)[0])
+
+
+class HeardKeys(unittest.TestCase):
+    """What `verify` and `check-packs` ask of the audio itself: does a take sound the key it stands on?"""
+    OWN = {"levels": [-3, 0, -6, -10, -12, -20], "between": [-60, -58, -61], "strongest": 12.0}
+    TWO_UP = {"levels": [-47, -52, -40, 0, -50, -45], "between": [-60, -58, -61], "strongest": 24.0}    # the clavisynth
+    OCTAVE_UP = {"levels": [-45, 0, -50, -6, -48, -10], "between": [-60, -58, -61], "strongest": 12.0}
+    TWELFTH_UP = {"levels": [-45, -50, 0, -44, -48, -6], "between": [-60, -58, -61], "strongest": 19.0}
+    OCTAVE_DOWN = {"levels": [-8, -14, -20, -26, -30, -40], "between": [0, -9, -15], "strongest": 0.0}
+
+    def problems(self, *takes, kind="melodic", sounds_at=0):
+        return verify.key_problems(table([row(60 + i, source=f"{i}.wav") for i in range(len(takes))], kind=kind), list(takes), sounds_at)
+
+    def test_a_table_two_octaves_under_its_sound_fails(self):
+        self.assertEqual(self.problems(*[self.OWN] * 9), [])
+        self.assertEqual(self.problems(*[self.TWO_UP] * 9), ["9 of 9 takes hold none of the first three harmonics of their notes; "
+                                                             "their strongest partial lies +24 semitones away"])
+        one = self.problems(*[self.OWN] * 8, self.TWO_UP)
+        self.assertEqual(len(one), 1)
+        self.assertIn("8.wav plays as note 68 and holds none of its first three harmonics", one[0])
+
+    def test_a_table_an_octave_or_a_twelfth_off_fails_but_not_a_few_takes_of_it(self):
+        for off, where in ((self.OCTAVE_UP, "an octave above"), (self.TWELFTH_UP, "a twelfth above"), (self.OCTAVE_DOWN, "an octave below")):
+            self.assertEqual(self.problems(*[off] * 9), [f"9 of 9 takes sound {where} their notes"])
+            self.assertEqual(self.problems(*[self.OWN] * 7, off, off), [], "a bell or a muted fifth may lack the odd harmonics")
+
+    def test_a_sound_that_reads_elsewhere_by_nature_and_sounds_without_a_note_pass(self):
+        self.assertEqual(self.problems(*[self.OCTAVE_DOWN] * 9, sounds_at=-12), [], "a 16-foot organ stop")
+        for kind in ("kit", "texture"):
+            self.assertEqual(self.problems(*[self.TWO_UP] * 9, kind=kind), [])
+
+    @unittest.skipUnless(audio.have_ffmpeg() and shutil.which(os.environ.get("CXX", "c++")), "needs ffmpeg and a C++ compiler")
+    def test_the_audio_of_a_bank_and_of_a_pack_is_read_where_the_table_says(self):
+        def tone(pitch, cents=0.0, seconds=1.0):
+            hertz = 440 * 2 ** ((pitch - 69) / 12 + cents / 1200)
+            return [0.2 * sum(math.sin(2 * math.pi * hertz * h * i / RATE) / h for h in range(1, 7)) for i in range(int(seconds * RATE))]
+        rest = [0.0] * 4_000
+        takes = [rest, tone(60), rest, tone(67, cents=-40), rest, tone(72)]
+        samples = array.array("h", (round(32_767 * x) for take in takes for x in take for _ in range(2)))
+        at = [sum(map(len, takes[:i])) for i in (1, 3, 5)]
+        rows = [row(60, offset=at[0], source="own.wav"), row(67, offset=at[1], tune=40, source="flat.wav"), row(48, offset=at[2], source="wrong.wav")]
+        made = dict(table(rows), channels=2)
+        with tempfile.TemporaryDirectory() as folder:
+            bank, pack = Path(folder) / "bank.wav", Path(folder) / "pack.tar"
+            with wave.open(str(bank), "wb") as file:
+                file.setnchannels(2), file.setsampwidth(2), file.setframerate(RATE)
+                file.writeframes(samples.tobytes() if sys.byteorder == "little" else samples.byteswap() or samples.tobytes())
+            pack.write_bytes(b"x" * 1_536 + bank.read_bytes() + b"x" * 700)
+            for heard in (verify.partials(made, bank), verify.partials(made, pack, (1_536, 1_536 + bank.stat().st_size))):
+                for take in heard[:2]:
+                    self.assertLess(abs(take["strongest"]), 0.2)
+                    self.assertGreater(min(take["levels"]), -17)
+                    self.assertLess(max(take["between"]), -40)
+                self.assertAlmostEqual(heard[2]["strongest"], 24, delta=0.2)
+                self.assertEqual([p.split()[0] for p in verify.key_problems(made, heard)], ["wrong.wav"])
+
+
+class PackPreviews(unittest.TestCase):
+    """An instrument that only a pack holds is heard in the library before the pack is in: it must sound as the pack plays."""
+
+    @unittest.skipUnless(audio.have_ffmpeg(), "needs ffmpeg")
+    def test_the_preview_plays_the_packs_own_takes(self):
+        # Every take is a level of its own, so a frame of the cut stream tells the take it came from.
+        rows, stream = [], array.array("h")
+        for pitch in (48, 60, 66, 72, 84):
+            for top in (60, 104, 127):
+                looped, frames = (pitch, top) == (66, 104), 6 * RATE if pitch in (60, 66) and top == 104 else RATE // 10
+                rows.append(row(pitch, top, source=f"{pitch}_{top}.wav", offset=len(stream) // 2, frames=frames, tune=pitch / 10, gain=-3.0))
+                rows[-1].update(loopStart=RATE if looped else 0, loopEnd=frames if looped else 0)
+                stream.extend(array.array("h", [pitch * 100 + top]) * (2 * frames))
+        rows.append(row(60, 127, source="key-up.wav", kind=1))
+        made = dict(table(rows, codec="flac"), channels=2, flags=formats.FLAG_HERMITE | formats.FLAG_STEREO | formats.FLAG_STREAMED)
+        clav = dict(recipe(), id="lab", family="keys", range=[48, 84])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "lab.pcm").write_bytes(stream.tobytes() if sys.byteorder == "little" else stream.byteswap() or stream.tobytes())
+            audio.encode_flac(root / "lab.pcm", root / "lab.flac", RATE, 2)
+            items = [{"id": "lab", "file": "lab.flac", "zonesFile": "lab.json"}]
+            formats.write_pack_tar(root / "lab-full-v2.tar", [("pack.json", json.dumps({"instruments": items}).encode()),
+                                                              ("lab.flac", root / "lab.flac"), ("lab.json", json.dumps(made).encode())])
+            (root / "packs.json").write_text(json.dumps({"packs": [{"id": "voice", "kind": "model"},
+                                                                   {"id": "lab-full", "file": "lab-full-v2.tar", "instruments": items}]}))
+            with mock.patch.dict(os.environ, {"LG_SOUND_PACKS": folder}):
+                played, raw = previews.from_pack(clav, root)
+                self.assertIsNone(previews.from_pack(dict(clav, id="other"), root))
+            heard = array.array("h", raw.read_bytes())
+            if sys.byteorder != "little":
+                heard.byteswap()
+        # The phrase plays C4, E4, G4 and C5 at strengths 92 to 104: the layer that ends at 104, and the hardest for the bank's sake.
+        self.assertEqual([(z["pitch"], z["velocityTop"]) for z in played["zones"]], [(p, top) for p in (60, 66, 72) for top in (104, 127)])
+        for z in played["zones"]:
+            self.assertEqual(set(heard[z["offset"]:z["offset"] + z["frames"]]), {z["pitch"] * 100 + z["velocityTop"]}, z["source"])
+            self.assertEqual((z["tuneCents"], z["gainDB"]), (z["pitch"] / 10, -3.0))
+        self.assertEqual([z["frames"] for z in played["zones"] if z["velocityTop"] == 104], [5 * RATE, 6 * RATE, RATE // 10],
+                         "no longer than the preview, but a loop stays whole")
+        self.assertEqual((played["channels"], played["flags"], played["frames"]), (1, formats.FLAG_HERMITE, len(heard)))
 
 
 class Checks(unittest.TestCase):

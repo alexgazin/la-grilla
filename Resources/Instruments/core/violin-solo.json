@@ -162,7 +162,7 @@
   "clipped": 0,
   "timeScale": 1.0,
   "retuned": {
-   "recipeSha256": "bee6a3a41946f410345bb64bf6caa79881aa0d97be7472e4cc76a9711f60c4f3"
+   "recipeSha256": "6a015e067eec4451ddbf0b2e36a4db6877a3c6dde087006f57ebc01bb887a60d"
   }
  },
  "zones": [
@@ -332,11 +332,12 @@
    "frames": 42079,
    "loopStart": 26576,
    "loopEnd": 42079,
-   "tuneCents": 0.0,
+   "tuneCents": 8.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_C7_f.wav",
    "sourceSha256": "f8223aed62911ef3f6937111bf3cdcc36fc25a636d4f99480b97029c4d28f393",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   }
  ]
 }

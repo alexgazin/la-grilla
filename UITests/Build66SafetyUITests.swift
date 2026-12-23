@@ -188,8 +188,8 @@ final class Build66SafetyUITests: XCTestCase {
         XCTAssertTrue(block.exists)
         block.tap()
         XCTAssertTrue(eventually(15) { !guest.exists }, "Bot is out of the room")
-        let done = any(app, "room-panel.done")
-        if done.exists { done.tap() }
+        let close = any(app, "room-panel.close")   // 84: it asked for "room-panel.done", which no screen has, and typed under the sheet
+        XCTAssertTrue(close.waitForExistence(timeout: 5)); close.tap()
         command("settings", in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         let row = any(app, "safety.blocked.0")

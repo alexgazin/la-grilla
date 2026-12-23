@@ -504,7 +504,7 @@
   "clipped": 0,
   "timeScale": 0.858,
   "retuned": {
-   "recipeSha256": "19b09daa5008195a6bca38426beb569ea8bbdb5086bd02f9b7078ec59030b02f"
+   "recipeSha256": "c9b3d3c7e56e86a9dc9e3185836a47682b70f191743b9372fbcee08e1f609c64"
   }
  },
  "zones": [
@@ -518,7 +518,7 @@
    "loopStart": 17224,
    "loopEnd": 38629,
    "tuneCents": 8.0,
-   "gainDB": 0.0,
+   "gainDB": 12.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C1_rr1.wav",
    "sourceSha256": "daad4df8c2cd9444a6ff04269149ea92dace2326c481cc6a07da67d7a2e5e76d",
    "collection": "vcsl",
@@ -550,7 +550,7 @@
    "loopStart": 21912,
    "loopEnd": 37781,
    "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "gainDB": 6.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#1_rr1.wav",
    "sourceSha256": "f92037a1ad643c330b22257484e591a3712532e577ce10d0eb9dda2b45a63d41",
    "collection": "vcsl"
@@ -581,7 +581,7 @@
    "loopStart": 26756,
    "loopEnd": 40537,
    "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "gainDB": 12.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#1_rr1.wav",
    "sourceSha256": "0a85d53636f262c91730a808ef2c38ae0a8d2bd9fe1b39795526a77e062de29e",
    "collection": "vcsl"

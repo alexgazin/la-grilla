@@ -57,6 +57,18 @@ jobs:
           GRILLA_BOOT_SECONDS: '780'
           GRILLA_SIMULATOR_SELECTION_INVENTORY: simulator-inventory-at-selection.json
         run: bash scripts/screenshots.sh
+      # Two of four simulators did not answer the test runner in the minutes after their first boot (23 December): the machine was still busy
+      # with it. This waits for a quiet minute, six at most, and decides nothing. `run_ui_cases.py` restarts a simulator that stays deaf.
+      - name: Let the simulator settle
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          for TURN in $(seq 1 24); do
+            LOAD=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date +%T) load $LOAD"
+            if [ "$LOAD" -lt 8 ]; then break; fi
+            sleep 15
+          done
       # As in ios.yml. Without it the first drag of a clip waits for the service to start, and on this slower machine it answered after the
       # finger was up (ArrangementUITests, 23 December). Diagnostic only: the cases below decide.
       - name: Start the simulator's drag service

@@ -59,6 +59,11 @@
     "_A#-1_": 21
    },
    "exclude": "GPiano_sus_(A#4_v2|B4_v3|F#6_v3|G6_v[12])_",
+   "fileGain": {
+    "_v1_": 12,
+    "_F#4_v2_": 6,
+    "_G#4_v2_": 11
+   },
    "fileTune": {
     "GPiano_sus_A#-1_v2_rr1_Player.wav": -5,
     "GPiano_sus_A#-1_v3_rr1_Player.wav": -5,
@@ -79,14 +84,23 @@
    "collection": "vcsl",
    "root": "Chordophones/Zithers/Grand Piano, Kawai/Releases",
    "include": "\\.wav$",
+   "exclude": "GPiano_rel_(C4_v2|D4_v2|F#4_v2|G#4_v2|A#4_v2|C5_v[23])_",
    "pattern": "GPiano_rel_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)_Player",
    "octaveOffset": 1,
    "release": ".",
    "keycenter": {
     "_A#-1_": 21
-   }
+   },
+   "releaseLayers": true
   }
  ],
  "packOnly": true,
- "notes": "84: the file named A♯-1 holds A0, the lowest string of the piano. Four notes lack some of the four dynamics, so a loud take stood in for a soft one (B4, F♯6 as the files are named) or a soft one for a loud one (A♯4, G6), 20 to 30 dB off their neighbours: those takes are left out and the notes beside them play instead."
+ "notes": "84: the file named A♯-1 holds A0, the lowest string of the piano. Four notes lack some of the four dynamics, so a loud take stood in for a soft one (B4, F♯6 as the files are named) or a soft one for a loud one (A♯4, G6), 20 to 30 dB off their neighbours: those takes are left out and the notes beside them play instead. The key-ups were recorded at three strengths and took turns whatever the note's strength, so a soft note could end louder than it began; parse.releaseLayers and full.releaseTops let each play after a note of its own strength. Seven of them are files of 2 ms without a sound and are left out by name, so that they do not count as a strength of their key. The softest takes lie 30 dB under the medium ones and play 12 dB louder (parse.fileGain, the most a take can be raised). In the next layer G♯5 and F♯5 lie 13 and 10 dB under the notes beside them and play 11 and 6 dB louder.",
+ "full": {
+  "releaseTops": [
+   72,
+   104,
+   127
+  ]
+ }
 }

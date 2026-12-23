@@ -85,7 +85,8 @@
   },
   "fileGain": {
    "^A2_p_": -9,
-   "^A2_(mp|mf|f)_": -5.5
+   "^A2_(mp|mf|f)_": -5.5,
+   "^A3_p_": 8
   }
  },
  "core": {
@@ -113,5 +114,5 @@
  "level": {
   "pitch": 69
  },
- "notes": "84: the collection names and keys its files an octave under the sound (its C2 is C3, 130.3 Hz), and the solo cello had played an octave too high since build 59. parse.keycenter holds the notes measured in the recordings: A2…C6. fileGain: its A3 was recorded 5 to 9 dB louder than the notes beside it."
+ "notes": "84: the collection names and keys its files an octave under the sound (its C2 is C3, 130.3 Hz), and the solo cello had played an octave too high since build 59. parse.keycenter holds the notes measured in the recordings: A2…C6. fileGain: its A3 was recorded 5 to 9 dB louder than the notes beside it. Its softest A4 (named A3) was recorded about 10 dB weaker than the notes beside it and plays 8 dB louder."
 }

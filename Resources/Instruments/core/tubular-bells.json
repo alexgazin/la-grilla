@@ -194,7 +194,10 @@
   "worstErrorDB": -32.6,
   "medianSemitoneOffset": -24,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "a0dbed2ba2b52e1fe9bce6f2dab0aa7048204337f6d9a5e27fcc8854d2ed5db9"
+  }
  },
  "zones": [
   {
@@ -207,7 +210,7 @@
    "loopStart": 0,
    "loopEnd": 0,
    "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "gainDB": 9.0,
    "source": "Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_C4_v2_1.wav",
    "sourceSha256": "a0a3cb432ed46c166ee5228c67b8a8a88a06fe24550a5b954547ef1528ffb0fd",
    "collection": "vcsl"
@@ -327,7 +330,7 @@
    "loopStart": 0,
    "loopEnd": 0,
    "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "gainDB": 11.0,
    "source": "Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_C5_v2_1.wav",
    "sourceSha256": "816b398d78d7bb0881c88e64ba781aaec4a1816495401f9ff4674854f4b70bec",
    "collection": "vcsl"

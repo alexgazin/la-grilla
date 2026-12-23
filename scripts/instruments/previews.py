@@ -3,7 +3,8 @@
 Each core bank is decoded and built into an LGS3 bank as the app does it, every take at its own tuning
 and gain, and played with a short phrase that suits its kind: an arpeggio and chord for keys and plucked
 sounds, a slow line for sustained sounds, a bass figure, a two-bar beat for kits, two long notes for
-textures. The render is set to −16 LUFS (K-weighted, peak ≤ −1 dBFS), downmixed to mono and encoded as
+textures. 84: an instrument that only a pack holds plays from that pack (`from_pack`). The render is set to
+−16 LUFS (K-weighted, peak ≤ −1 dBFS), downmixed to mono and encoded as
 AAC 64 kbps at 32 kHz.
 """
 from __future__ import annotations
@@ -75,9 +76,42 @@ def phrase(recipe: dict, table: dict) -> list[tuple[int, int, int, int, int]]:
     return arpeggio + chord
 
 
+def from_pack(recipe: dict, folder: Path) -> tuple[dict, Path] | None:
+    """84: a pack-only instrument as its pack plays it, as far as its preview goes: the takes nearest to the phrase's keys in
+    the layers its strengths fall into (and in the hardest one, which every bank must have), no longer than the preview, as
+    a mono stream of their own. A bank holds 16 million frames, a piano's pack ten times that. None without the pack."""
+    import packs
+    found = packs.instrument(packs.packs_root(), recipe["id"])
+    if found is None:
+        return None
+    table, archive, member = found
+    notes = phrase(recipe, table)
+    rows = [z for z in table["zones"] if z["kind"] == formats.KIND_NOTE]
+    tops = sorted({z["velocityTop"] for z in rows})
+    near = set()
+    for top in {tops[-1]} | {next(t for t in tops if t >= velocity) for _, _, _, velocity, _ in notes}:
+        pitches = {z["pitch"] for z in rows if z["velocityTop"] == top}
+        for key in {pitch if pad < 0 else pad for _, _, pitch, _, pad in notes}:
+            distance = min(abs(p - key) for p in pitches)
+            near |= {(top, p) for p in pitches if abs(p - key) == distance}
+    longest = int((SECONDS + 1) * table["rate"])   # a take played a few semitones higher runs out sooner
+    kept = [dict(z, frames=z["frames"] if z["loopStart"] else min(z["frames"], longest)) for z in rows if (z["velocityTop"], z["pitch"]) in near]
+    ends: dict[int, int] = {}
+    for z in kept:   # a layer filled from a harder one plays the same frames
+        ends[z["offset"]] = max(ends.get(z["offset"], 0), z["offset"] + z["frames"])
+    spans, starts, at = sorted(ends.items()), {}, 0
+    for start, end in spans:
+        starts[start], at = at, at + end - start
+    raw = folder / "pack.raw"
+    audio.cut(archive, spans, table["rate"], raw, member)
+    return dict(table, channels=1, flags=table["flags"] & ~(formats.FLAG_STEREO | formats.FLAG_STREAMED), frames=at,
+                zones=[dict(z, offset=starts[z["offset"]]) for z in kept]), raw
+
+
 def _bank_files(table: dict, folder: Path, bank: Path) -> tuple[Path, Path]:
-    raw = folder / "stream.raw"
-    audio.decode_m4a(bank, raw, table["rate"], table["channels"])
+    raw = bank if bank.suffix == ".raw" else folder / "stream.raw"
+    if raw != bank:
+        audio.decode_m4a(bank, raw, table["rate"], table["channels"])
     zones = folder / "zones.txt"
     zones.write_text("".join(f"{z['pitch']} {z['velocityTop']} {z['variant']} {z['offset']} {z['frames']} {z['loopStart']} "
                              f"{z['frames'] if z['loopStart'] else 0} {z.get('tuneCents', 0)} {z.get('gainDB', 0)}\n"
@@ -101,9 +135,12 @@ def render(rid: str) -> dict:
     target = PREVIEWS / f"{rid}.m4a"
     with tempfile.TemporaryDirectory() as name:
         folder = Path(name)
-        if recipe.get("packOnly"):
-            # Pack-only instruments have no core bank: their preview comes from the same sources,
-            # built the core way into a temporary folder (needs the source cache).
+        packed = from_pack(recipe, folder) if recipe.get("packOnly") else None
+        if packed:
+            table, bank = packed
+        elif recipe.get("packOnly"):
+            # Without its pack at hand a pack-only instrument has no bank: its preview comes from the same
+            # sources, built the core way into a temporary folder (needs the source cache).
             import core
             table = core.build(recipe, folder / "bank")
             bank = folder / "bank" / table["file"]

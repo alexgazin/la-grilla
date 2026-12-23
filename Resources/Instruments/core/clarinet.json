@@ -169,17 +169,6 @@
     "seamDipDB": 0.12
    },
    {
-    "peakDB": -34.46,
-    "lufs": -43.2,
-    "f0": 588.59,
-    "measuredCents": 3.7,
-    "seam": 0.9991,
-    "errorDB": -41.5,
-    "seamBurstDB": -2.38,
-    "seamJump": 0.62,
-    "seamDipDB": 0.1
-   },
-   {
     "peakDB": -26.27,
     "lufs": -35.95,
     "f0": 587.92,
@@ -284,7 +273,7 @@
   "clipped": 0,
   "timeScale": 1.0,
   "retuned": {
-   "recipeSha256": "8e6b0ed55a9252f231b70522be73a35152db947e704de4d148c85deccecaa274"
+   "recipeSha256": "7217a7ba2fbc4758cd9240caa62e2f9358e5678bdeb64af740e53a74c0d88668"
   }
  },
  "zones": [
@@ -472,22 +461,6 @@
    "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_A#3_v3_rr1_sum.wav",
    "sourceSha256": "29fc72eb3b93cc297095d6cdeb54b3d819de8e4070855c565302bb0a471b0a5c",
    "collection": "vsco2ce"
-  },
-  {
-   "pitch": 74,
-   "velocityTop": 88,
-   "variant": 0,
-   "kind": 0,
-   "offset": 483702,
-   "frames": 36966,
-   "loopStart": 23656,
-   "loopEnd": 36966,
-   "tuneCents": -3.7,
-   "gainDB": 0.0,
-   "source": "Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v1_rr1_sum.wav",
-   "sourceSha256": "61ff877d4b500c2e1b6b51f693cd1ea8df05c7473c2ea458a207b1450495e430",
-   "collection": "vsco2ce",
-   "libraryCents": 0.0
   },
   {
    "pitch": 74,

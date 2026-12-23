@@ -328,7 +328,7 @@
   "clipped": 0,
   "timeScale": 1.0,
   "retuned": {
-   "recipeSha256": "0b4bbff0eabfa5c45c4135a445553683791ba7c6500490a83c57395fd517c044"
+   "recipeSha256": "eb41435ee910bcdaae0f7840a844b011e8841379ae30dc7a28c90103fe9dee2f"
   }
  },
  "zones": [
@@ -556,7 +556,7 @@
    "loopStart": 24456,
    "loopEnd": 37599,
    "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "gainDB": 8.0,
    "source": "Samples/sus/A3_p_d.wav",
    "sourceSha256": "4fedd725fb92c21949351c5075ece0a901a2c194aa69376cf7a6fc58f7746dac",
    "collection": "karoryfer-bigcat-cello"

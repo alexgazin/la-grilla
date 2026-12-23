@@ -1,7 +1,7 @@
-"""Corrections without re-encoding (84): a recipe's recorded notes (`keycenter`), per-file tuning (`fileTune`), levels
-(`fileGain`) and excluded takes put into a zone table that exists already, each row by its source file. The stream is
-untouched, and no source collection is needed, so the bundled banks and the packs on the server get the same numbers a
-full build would give them.
+"""Corrections without re-encoding (84): a recipe's recorded notes (`keycenter`, or the note a folder's pattern reads off
+the file name, `octaveOffset` included), per-file tuning (`fileTune`), levels (`fileGain`), excluded takes and the layers of
+key-ups put into a zone table that exists already, each row by its source file. The stream is untouched, and no source
+collection is needed, so the bundled banks and the packs on the server get the same numbers a full build would give them.
 
 A row's tuning is the library's own (an SFZ program's `tune`) plus the recipe's entry for the file. In a table written
 since 84 a row that plays anything else than the library's says so in `libraryCents`, so a second run adds nothing
@@ -13,7 +13,8 @@ A row's level is counted anew from what the table and the recipe say (`core.row_
 A take the recipe leaves out goes, from the whole table (`exclude`) or from one velocity layer (`layerExclude`). A take
 shorter than `formats.MIN_ZONE_SECONDS` holds no sound and goes too (`pick.sounding`), a layer that lacks notes after
 that takes them from the next harder one (`layerFillDB`, `pick.fill_layers`). Where two notes of a bundled table turn
-out to be one, the note keeps the recipe's number of takes (`_own_takes`).
+out to be one, the note keeps the recipe's number of takes (`_own_takes`). Key-ups recorded at several strengths go to
+layers of their own where the recipe asks for them (`releaseLayers`, `_release_tops`).
 """
 from __future__ import annotations
 
@@ -66,6 +67,26 @@ def library_cents(z: dict, spec: dict, says: bool, measured: float | None, given
     return 0.0 if _built_in(z, measured) else float(z["tuneCents"])
 
 
+def _release_tops(rows: list[dict], specs: list[dict], tops: list[int] | None) -> list[int]:
+    """The velocity top of every row, with the key-ups on the layers they were recorded at where the recipe keeps those
+    (`releaseLayers`, `full.releaseTops`), as `pick.full_zones` lays them out. The packs' Kawai was built without the key:
+    its soft and loud key-ups took turns whatever the note's strength. A key-up without a sound still counts as a
+    strength of its key, so the recipe has to leave it out by name (`exclude`), or a second run would move its neighbours."""
+    out = [z["velocityTop"] for z in rows]
+    ups = [i for i, z in enumerate(rows) if z["kind"] == 1]
+    if not ups or not any(spec.get("releaseLayers") for spec in specs):
+        return out
+    layer: dict[int, int] = {}
+    for spec in specs:
+        own = [i for i in ups if _spec(specs, rows[i]) is spec]
+        layer.update(zip(own, regions.release_layers(spec, [(rows[i]["source"], rows[i]["pitch"]) for i in own])))
+    found = sorted(set(layer.values()))
+    top_of = dict(zip(found, tops or pick.tops_for(min(8, len(found)))))
+    for i in ups:
+        out[i] = top_of.get(layer[i], 127)
+    return out
+
+
 def _own_takes(rows: list[dict], most: int) -> list[dict]:
     """At most `most` takes per note and layer. A bundled bank lends a note its nearest dynamic where a layer was not
     recorded; when two notes of the table turn out to be the same one, a layer's own takes (files that serve fewer of
@@ -96,7 +117,7 @@ def retune_table(table: dict, recipe: dict, full: bool = False, was: dict | None
             excluded.append(z.get("source"))
             continue
         row, detail = dict(z), None if detail is None else dict(detail)
-        note = regions.recorded_note(spec, z.get("source") or "")
+        note = regions.stated_note(spec, z.get("source") or "")
         if note is not None and note != z["pitch"]:
             moved[z["pitch"]] = row["pitch"] = note
             if detail and detail.get("measuredCents") is not None:
@@ -128,6 +149,11 @@ def retune_table(table: dict, recipe: dict, full: bool = False, was: dict | None
         rows.append(row)
     if not rows:   # an older pack still holds the instrument as another collection recorded it; the recipe is not about that one
         return table, []
+    relaid = 0
+    if full:   # a bundled bank holds no key-ups
+        for z, top in zip(rows, _release_tops(rows, specs, recipe.get("full", {}).get("releaseTops"))):
+            relaid += z["velocityTop"] != top
+            z["velocityTop"] = top
     stay = pick.sounding([(z["kind"], z["pitch"], z["velocityTop"]) for z in rows], [z["frames"] < limit for z in rows])
     heard = [z for z, keep in zip(rows, stay) if keep]
     own = _own_takes(heard, int(recipe["_core"].get("rr", 1))) if moved and not full else heard
@@ -162,6 +188,8 @@ def retune_table(table: dict, recipe: dict, full: bool = False, was: dict | None
         changes.append(f"{len(heard) - len(own)} lent takes dropped")
     if len(filled) > len(own):
         changes.append(f"{len(filled) - len(own)} notes filled from a harder layer")
+    if relaid:
+        changes.append(f"{relaid} key-ups on the layer they were recorded at")
     if levelled:
         changes.append(f"{levelled} takes at the recipe's level")
     if excluded:

@@ -53,7 +53,8 @@
   "root": "Woodwinds/Bassoon/sus",
   "include": "\\.wav$",
   "pattern": "PSBassoon_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "exclude": "_D#3_v1_1\\.wav$"
  },
  "core": {
   "step": 3,
@@ -63,7 +64,11 @@
  "level": {
   "pitch": 48
  },
+ "layerFillDB": {
+  "88": -7
+ },
  "minLoop": 0.35,
  "attack": 0.25,
- "maxGap": 4
+ "maxGap": 4,
+ "notes": "84: the soft D♯4 (D#3 as the file is named) is all but silent for its first quarter of a second and is left out; the takes beside it play instead. E4 is out of reach of the soft ones, so in the pack the hard D♯4 plays there 7 dB quieter."
 }

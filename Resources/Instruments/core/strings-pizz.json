@@ -372,7 +372,7 @@
   "clipped": 0,
   "timeScale": 1.0,
   "retuned": {
-   "recipeSha256": "d245a4c7e24aa5075c8f43d9536c3ed2f01cf3ba4f4d940bee4b7a2415dabcc9"
+   "recipeSha256": "e222ec4d5a00d0b04b0caa9ebae0ae37bc66517940cb6fbd5402f653387ae373"
   }
  },
  "zones": [
@@ -730,7 +730,7 @@
    "frames": 18642,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 11.0,
+   "tuneCents": 8.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_E4_v1_rr1.wav",
    "sourceSha256": "415fce1c81bcaad3a0eac27d328f0c9c0963f7a639823faba9f430bf6d8d5f81",

@@ -211,12 +211,15 @@ def fill_layers(zones: list[dict], fill_db: dict | None) -> list[dict]:
         harder = min((z["velocityTop"] for z in out if z["kind"] == 0 and z["velocityTop"] > top), default=None)
         lenders = [z for z in out if z["kind"] == 0 and z["velocityTop"] == harder]
         have = {z["pitch"] for z in layer}
+        # Keys between the layer's own notes that none of them reaches: the kernel would play the harder take there at full level.
+        bare = [k for k in range(min(have), max(have) + 1) if min(abs(p - k) for p in have) > LAYER_REACH] if have else []
         for z in lenders:
             gain = round(z["gainDB"] + float(level), 2)
             for lent in layer:
                 if lent["pitch"] == z["pitch"] and lent.get("source") == z.get("source"):
                     lent["gainDB"] = gain
-            if have and min(abs(p - z["pitch"]) for p in have) > LAYER_REACH:
+            if have and z["pitch"] not in have and (min(abs(p - z["pitch"]) for p in have) > LAYER_REACH
+                                                    or any(abs(k - z["pitch"]) <= LAYER_REACH for k in bare)):
                 out.append(dict(z, velocityTop=top, gainDB=gain))
     return out
 

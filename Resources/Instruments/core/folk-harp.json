@@ -482,7 +482,7 @@
   "clipped": 0,
   "timeScale": 1.0,
   "retuned": {
-   "recipeSha256": "b158da36344d7046416d4997d286daea32ace74ad7374d6d91e8ceefec9f0e1a"
+   "recipeSha256": "5b667e4a244f4b7b0ee5f79cddf39091651aeca8f0b4585ff2dea0fca813f92d"
   }
  },
  "zones": [
@@ -496,7 +496,7 @@
    "loopStart": 0,
    "loopEnd": 0,
    "tuneCents": -9.0,
-   "gainDB": 0.0,
+   "gainDB": 10.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C1_v2_RR1.wav",
    "sourceSha256": "c0a493380a5c12bff2e114882d90bd0844e14b9255ba2a4d1420475b75299fa8",
    "collection": "vcsl",

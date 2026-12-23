@@ -746,7 +746,7 @@
   "clipped": 0,
   "timeScale": 1.0,
   "retuned": {
-   "recipeSha256": "53795afb1a43f413baf41eea2f23882e5d25d69c897bae1452d53e2f35b6f547"
+   "recipeSha256": "0dfd79dd429481f3a21e7a470b2659da84d8ffd4abf474f5060108dd0bb44e3c"
   }
  },
  "zones": [
@@ -1139,7 +1139,7 @@
    "frames": 12256,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 3.0,
+   "tuneCents": -7.0,
    "gainDB": 0.0,
    "source": "Strings/Viola Section/spic/Violas_spic_G2_v1_rr1.wav",
    "sourceSha256": "d70fe8d86a36ae346e12ddaeac16027c4341f918175f9f553098a31501e67c5d",
@@ -1155,7 +1155,7 @@
    "frames": 12256,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 10.0,
+   "tuneCents": 3.0,
    "gainDB": 0.0,
    "source": "Strings/Viola Section/spic/Violas_spic_G2_v1_rr2.wav",
    "sourceSha256": "0c634882e1940f733bb73369a7eabba5455b8cc02879b596c26b1042628373a6",

@@ -23,7 +23,7 @@ env:
 jobs:
   tape-screens:
     runs-on: macos-26-intel
-    timeout-minutes: 130
+    timeout-minutes: 195
     steps:
       - uses: actions/checkout@v4
       - name: Build for testing
@@ -43,8 +43,21 @@ jobs:
           GRILLA_CAPTURE_SCREENS: '0'
           GRILLA_BOOT_SECONDS: '780'
         run: bash scripts/screenshots.sh
+      # As in intel-ui.yml: a simulator answers slowly in the minutes after its first boot.
+      - name: Let the simulator settle
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          for TURN in $(seq 1 24); do
+            LOAD=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date +%T) load $LOAD"
+            if [ "$LOAD" -lt 8 ]; then break; fi
+            sleep 15
+          done
       - name: Open the tape and capture it
-        timeout-minutes: 60
+        # 84: on 23 December (51445034971) the machine was three to four times slower than usual: the first test passed in 31 minutes,
+        # the hour cut the second one short after 25.
+        timeout-minutes: 110
         env:
           TEST_RUNNER_GRILLA_INTEL_HOST: '1'
         run: |

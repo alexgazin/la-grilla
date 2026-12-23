@@ -455,12 +455,15 @@
    "include": "\\.wav$",
    "pattern": "darkblack_(?P<note>[a-g]b?\\d)_rel_rr(?P<rr>\\d)\\.wav$",
    "octaveOffset": -1,
-   "release": "."
+   "release": ".",
+   "fileGain": {
+    "_rel_": -8
+   }
   }
  ],
  "full": {
   "maxSeconds": 12.0
  },
  "packOnly": true,
- "notes": "Black And Blue Basses (Karoryfer, CC0): the dark black Washburn AB-95 5-string, fingers, neck pickup. Every semitone B0-E4, 4 dynamic layers x 4 round robins, release noises (4 round robins). The samples are named an octave above the sounding pitch (darkblack_b1 is B0, 30.9 Hz), so octaveOffset -1. Mono pickup recordings (44.1 kHz/24)."
+ "notes": "Black And Blue Basses (Karoryfer, CC0): the dark black Washburn AB-95 5-string, fingers, neck pickup. Every semitone B0-E4, 4 dynamic layers x 4 round robins, release noises (4 round robins). The samples are named an octave above the sounding pitch (darkblack_b1 is B0, 30.9 Hz), so octaveOffset -1. Mono pickup recordings (44.1 kHz/24). 84: the release noises were recorded at one strength only and were as loud as a soft note or up to 8 dB louder; parse.fileGain takes them 8 dB down."
 }

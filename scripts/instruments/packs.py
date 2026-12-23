@@ -13,7 +13,8 @@ fitted to the kernel first, then only the kept zones are joined gaplessly (no pr
 (every zone's frames in table order, Int16 LE interleaved), which the installer checks against the cache
 lg_pack_decode writes (build 59's FLAC path: no format change, old packs load as before). A licence whose
 evidence is a PDF is shipped as a generated text notice; the licence member's sha256 is that of the bytes
-written. Pack-only instruments still need a committed preview (`build.py previews <id>`).
+written. Pack-only instruments still need a committed preview (`build.py previews <id>`; 84: made from the pack itself
+where it is in $LG_SOUND_PACKS, so that it sounds as the pack plays).
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ import json
 import math
 import os
 import shutil
+import tarfile
 import tempfile
 from pathlib import Path
 
@@ -475,15 +477,31 @@ def bank_problems(table: dict, bank: dict) -> list[str]:
     return problems
 
 
-def check(root: Path) -> list[str]:
+def instrument(root: Path, rid: str) -> tuple[dict, Path, tuple[int, int]] | None:
+    """84: an instrument as the packs in `root` have it (packs.json says which version is there): its zone table, the
+    archive and where its stream lies in it (first byte, past the last). None where no pack there holds it."""
+    listed = root / "packs.json"
+    for pack in json.loads(listed.read_text())["packs"] if listed.exists() else []:
+        if pack.get("kind") == "model" or all(item["id"] != rid for item in pack["instruments"]) or not (root / pack["file"]).exists():
+            continue
+        with tarfile.open(root / pack["file"]) as tar:
+            item = next(i for i in json.load(tar.extractfile("pack.json"))["instruments"] if i["id"] == rid)
+            stream = tar.getmember(item["file"])
+            return json.load(tar.extractfile(item["zonesFile"])), root / pack["file"], (stream.offset_data, stream.offset_data + stream.size)
+    return None
+
+
+def check(root: Path, hear: set[str] | None = None) -> list[str]:
     """Reads every pack as a minimal installer would (raw ustar headers, no tarfile): the file's
     size and sha256 against packs.json, pack.json first and its sha256, every member's sha256 and
     each zone table against its stream. Model packs hold no zone tables and are not kept here: skipped.
-    84: then what a musician hears of each table: against the kernel's rules, its recipe and the app's own bank.
-    Returns the problems found."""
+    84: then what a musician hears of each table: against the kernel's rules, its recipe and the app's own bank, and
+    every melodic take against the key it stands on, asked of the audio itself (`hear`: only in these packs; all of them
+    hold 16 hours). Returns the problems found."""
     import retune
-    from verify import take_problems
-    problems = []
+    from verify import key_problems, partials, take_problems
+    listens = audio.have_ffmpeg() and shutil.which(os.environ.get("CXX", "c++")) is not None
+    problems = [] if listens else ["ffmpeg or a C++ compiler is missing: no take was checked against the key it stands on"]
     recorded: dict[str, set] = {}
     catalog = json.loads((root / "packs.json").read_text())
     for pack in catalog["packs"]:
@@ -497,7 +515,7 @@ def check(root: Path) -> list[str]:
         if len(data) != pack["bytes"] or hashlib.sha256(data).hexdigest() != pack["sha256"]:
             problems.append(f"{pack['file']}: size or sha256 differs from packs.json")
             continue
-        members, at = [], 0
+        members, lies, at = [], {}, 0
         while at + 512 <= len(data) and data[at:at + 512] != b"\0" * 512:
             header = data[at:at + 512]
             name = header[0:100].rstrip(b"\0").decode()
@@ -506,6 +524,7 @@ def check(root: Path) -> list[str]:
             if header[156:157] not in (b"0", b"\0"):
                 problems.append(f"{pack['file']}: {name} is not a regular file")
             members.append((f"{prefix}/{name}" if prefix else name, data[at + 512:at + 512 + size]))
+            lies[members[-1][0]] = (at + 512, at + 512 + size)
             at += 512 + (size + 511) // 512 * 512
         if not members or members[0][0] != "pack.json" or hashlib.sha256(members[0][1]).hexdigest() != pack["manifestSha256"]:
             problems.append(f"{pack['file']}: pack.json is not first or does not match manifestSha256")
@@ -528,9 +547,11 @@ def check(root: Path) -> list[str]:
             app = json.loads(bank.read_text()) if bank.exists() else {"zones": []}
             recorded.setdefault(instrument["id"], set()).update(
                 (z.get("collection"), z.get("source")) for z in table["zones"] + app["zones"])
+            asked = listens and table["kind"] == "melodic" and (hear is None or pack["id"] in hear)
+            heard = partials(table, path, lies[instrument["file"]]) if asked else []
             for problem in kernel_problems(table, manifest.get("headMs", DEFAULT_HEAD_MS)) + \
                     take_problems(table, recipes.pack_specs(recipe)) + retune.recipe_problems(table, recipe, full=True) + \
-                    bank_problems(table, app):
+                    bank_problems(table, app) + key_problems(table, heard, recipe.get("soundsAt", 0)):
                 problems.append(f"{pack['file']}: {instrument['id']}: {problem}")
     for rid, files in sorted(recorded.items()):
         problems += [f"recipes/{rid}.json: {problem}" for problem in retune.idle_entries(recipes.load(rid), files)]
