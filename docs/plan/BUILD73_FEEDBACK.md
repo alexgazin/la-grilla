@@ -192,13 +192,37 @@ judged by ear: tuning, loudness, spectrum and playing were measured.
 - **Tabla beats stay on the tabla.** A tabla cycle picked by hand in the beat machine got the congas (its pads are the tabla's strokes);
   it now brings `kit-tabla`. No style picks one for another kit, and the note loops leave them out, so `loops.json` keeps its bytes.
   Build 81 had broken `theGeneratorWritesTheSameBytes` in CI; it was skipped here (own `--scratch-path`) and now runs here too.
-- iPad, OPEN: ⌃⌘S and ⌘1 from the Mixer did nothing in run 51237737767 on both iPads; ⌘I failed once (13-inch) and passed on the 11-inch. Cause unknown.
+- iPad: ⌃⌘S and ⌘1 from the Mixer did nothing in run 51237737767 on both iPads; ⌘I failed once (13-inch) and passed on the 11-inch. Explained in 84.
 
 ## 83 · A swipe that starts on a card scrolls
 
 - Run 51243571613 confirmed the 82 search, Russian names and calibration fixes on the iPhone simulator. Its recording shows "New project"
   not moving through five swipes. Likely cause: `holdToPreview` (14 places: templates, genre cards, sounds, loops, projects) held the
   touch with a zero-distance drag. It is now UIKit's long press, which gives up when the finger moves. New test:
-  `testASwipeStartingOnAHoldCardScrolls`. Not yet confirmed by a run or on a device.
+  `testASwipeStartingOnAHoldCardScrolls`. Run 51277084105 confirmed the scroll on the iPhone simulator
+  (`testAssistantHintsAndDiscardLeaveTheSongAlone` passes). Not yet confirmed on a device.
 - The same run, not the app: the pinch test got a 2.37x pinch from XCTest where it asked for 1.1 (the anchor held, 2.6196 to 2.6202 bars);
   the first-use microphone test lost 28 s listing SpringBoard alerts and passed its 33 s limit. Both tests are unchanged.
+- **The release build waited an hour for one table.** 69 of the 77 minutes of build 82's archive went to the optimizer, on one thread, in
+  the domain module. A pass-by-pass timing of the same module on Linux showed one array pass busy for over two minutes with
+  `StyleBand.styles` alone; its time grows with the cube of the number of appends (5 styles 0.8 s, 15 styles 5.6 s, 41 over 125 s). The
+  table is now built by a function the optimizer skips (1.6 s). The generated instrument catalog, second with 73 s, is built the same way.
+- **Two thirds of the iPhone UI tests never started in CI.** The job ran the classes in alphabetical order on one machine and was cut off
+  after 95 minutes at `Build59VoiceUITests`: 109 to 113 of 402 tests ran in builds 79, 82 and 83. The suite now runs in six parts side by
+  side, and the job `ios` joins their receipts and names every test that failed or never started (`scripts/ci/merge_native_parts.py`).
+
+## 84 · One press, one command
+
+The system log inside the iPad results shows where each of the 15 ⌘ keys of builds 82 and 83 went (13-inch).
+
+- **⌘1 and ⌃⌘S were lost before the app, by the test keyboard.** XCTest plugs its keyboard in for one key and pulls it out again. An app
+  launched without a keyboard registers its shortcuts with iPadOS about half a second after the first key: 4 of 4 ⌘ keys before that were lost
+  (⌃⌘S went to the home screen), 11 of 11 after it arrived. Only the first launch of a run still has a keyboard, which is why the
+  screenshot test passed. The iPad tests now wake the keyboard first (`wakeShortcuts`) and press each key under test once.
+- **⌘I ran twice, and that is ours.** The key arrived, the inspector opened, and 0.17 s later it was closed again (recording of build 82).
+  iPadOS repeats the command of a held key by default (WWDC25, session 243), and a key let go while the screen is still opening counts as
+  held. The same goes for a person who holds Space, F or a number key a moment too long, and for a page-turner pedal under a foot: "Play or
+  stop" would play, stop, play. Now only undo, redo, bar back and forward and zoom repeat; everything else runs once per press
+  (`TabletShortcut.Action.repeatsWhileHeld`, `buttonRepeatBehavior`), in the menu bar, the iPhone's hidden keys and backing mode.
+- New iPad test `testOnePressRunsACommandOnce`: the app is held busy for 1.5 s after each command, and the commands carried out are counted.
+- **Tests of the room nearby never worked.** Thirteen tests tapped "studio.projects", an identifier the app never had. They now tap "Projects".

@@ -670,8 +670,8 @@ private struct StudioKeyCommands: View {
             Button("Start a drum take") { session.tab = 1; session.record() }.keyboardShortcut("r", modifiers: [])
             Button("Loop on or off") { session.toggleLoop() }.keyboardShortcut("l", modifiers: [])
             Button("Focus or leave the section") { session.toggleFocus() }.keyboardShortcut("f", modifiers: [])
-            Button("Undo the last change") { session.undo() }.keyboardShortcut("z", modifiers: .command)
-            Button("Redo the last change") { session.redo() }.keyboardShortcut("z", modifiers: [.command, .shift])
+            Button("Undo the last change") { session.undo() }.keyboardShortcut("z", modifiers: .command).buttonRepeatBehavior(.enabled)
+            Button("Redo the last change") { session.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).buttonRepeatBehavior(.enabled)
             Button("Repeat the last action") { session.run(.repeatLast) }.keyboardShortcut("y", modifiers: .command)
             // I53: page-turner pedals send Page Down / Page Up.
             Button("Start a drum take (pedal)") { session.tab = 1; session.record() }.keyboardShortcut(.pageDown, modifiers: [])
@@ -680,6 +680,8 @@ private struct StudioKeyCommands: View {
             Button("Open Jam") { session.tab = 1 }.keyboardShortcut("2", modifiers: .command)
             Button("Open Mixer") { session.tab = 2 }.keyboardShortcut("3", modifiers: .command)
         }
+        // 84: a key or a pedal held too long must not start a take and stop it again; only ⌘Z and ⇧⌘Z go on.
+        .buttonRepeatBehavior(.disabled)
         .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
         .disabled(session.sheet != nil)
     }

@@ -102,6 +102,7 @@ private struct TabletMenuItem: View {
     var body: some View {
         Button(TabletCopy.text(shortcut.title)) { TabletCommandActions.perform(shortcut.action, session: context.session, state: context.state) }
             .keyboardShortcut(TabletKeys.shortcut(shortcut, layout: context.state.layout))
+            .buttonRepeatBehavior(TabletKeys.repeating(shortcut))
             .disabled(TabletKeys.resting(shortcut, context: context))
     }
 }
@@ -117,6 +118,7 @@ private struct TabletNewWindowItem: View {
     var body: some View {
         Button(TabletCopy.text(shortcut.title)) { TabletWindows.shared.open(context.session.project.id, with: openWindow) }
             .keyboardShortcut(TabletKeys.shortcut(shortcut, layout: context.state.layout))
+            .buttonRepeatBehavior(TabletKeys.repeating(shortcut))
             .disabled(TabletKeys.resting(shortcut, context: context) || !UIApplication.shared.supportsMultipleScenes)
     }
 }
@@ -127,6 +129,13 @@ enum TabletKeys {
     @MainActor static func shortcut(_ shortcut: TabletShortcut, layout: TabletLayout) -> KeyboardShortcut? {
         if shortcut.action == .commands && !layout.isTablet { return nil }
         return KeyboardShortcut(equivalent(shortcut.key), modifiers: modifiers(shortcut.modifiers))
+    }
+
+    /// 84: a held key goes on only where that makes sense (`repeatsWhileHeld`); the system's default is to repeat.
+    static func repeating(_ shortcut: TabletShortcut) -> ButtonRepeatBehavior {
+        // TEMPORARY (one CI run): the control that shows what the system does by itself.
+        if Luz.uiTesting, ProcessInfo.processInfo.arguments.contains("--system-key-repeat") { return .automatic }
+        return shortcut.action.repeatsWhileHeld ? .enabled : .disabled
     }
 
     /// When an item is disabled (never hidden): Help and "Saves on its own" always answer; the rest wait while a sheet
@@ -162,6 +171,25 @@ enum TabletKeys {
     }
 }
 
+/// 84 · For UI tests only: how many commands the menu bar has carried out ("ipad.commands" in the shell's readouts).
+/// With `--busy-after-command` each command also holds the main thread for 1.5 s before it sleeps, as a screen that is
+/// slow to open does; the key then counts as held although it was let go.
+@MainActor final class TabletCommandProbe: ObservableObject {
+    static let shared = TabletCommandProbe()
+    @Published private(set) var carriedOut = 0
+    private let busy = ProcessInfo.processInfo.arguments.contains("--busy-after-command")
+
+    func commandRan() {
+        guard Luz.uiTesting else { return }
+        carriedOut += 1
+        guard busy else { return }
+        let stall = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, false, 0) { _, _ in
+            Thread.sleep(forTimeInterval: 1.5)
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), stall, .commonModes)
+    }
+}
+
 /// What each command does: the same calls as the studio's buttons and the iPhone's hidden key commands.
 @MainActor enum TabletCommandActions {
     /// Carried out by the tablet shell's workspaces only.
@@ -172,6 +200,7 @@ enum TabletKeys {
     private static func request(_ change: (inout TabletRequests) -> Void) { TabletRequestCenter.shared.request(change) }
 
     static func perform(_ action: TabletShortcut.Action, session: Session, state: TabletState) {
+        TabletCommandProbe.shared.commandRan()
         if let degree = action.degree {
             request { requests in requests.chordDegree = degree; requests.chord += 1 }
             return

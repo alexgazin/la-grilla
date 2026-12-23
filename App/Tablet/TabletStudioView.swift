@@ -189,15 +189,19 @@ private struct TabletStudioCompanions: ViewModifier {
     }
 }
 
-/// UI tests read the launch time and the held-preview state here (the iPhone has the same two readouts).
+/// UI tests read the launch time and the held-preview state here (the iPhone has the same two readouts), and how many
+/// commands the menu bar has carried out.
 private struct TabletTestReadouts: View {
     let session: Session
+    @ObservedObject private var probe = TabletCommandProbe.shared
 
     var body: some View {
         Text(verbatim: "\(session.launchMilliseconds)").font(.caption2).foregroundStyle(Color.clear).frame(width: 2, height: 2).clipped()
             .allowsHitTesting(false).accessibilityIdentifier("studio.launch-ms")
         Text(verbatim: "\(session.holdPreviews) \(session.holdSounding ? "on" : "off")").font(.caption2).foregroundStyle(Color.clear).frame(width: 2, height: 2).clipped()
             .allowsHitTesting(false).accessibilityIdentifier("studio.hold")
+        Text(verbatim: "\(probe.carriedOut)").font(.caption2).foregroundStyle(Color.clear).frame(width: 2, height: 2).clipped()
+            .allowsHitTesting(false).accessibilityIdentifier("ipad.commands")
     }
 }
 

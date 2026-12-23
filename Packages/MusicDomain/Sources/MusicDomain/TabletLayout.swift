@@ -248,6 +248,16 @@ public struct TabletShortcut: Equatable, Sendable, Identifiable {
 
         /// The number key's command for a degree (1–7).
         public static func degree(_ degree: Int) -> Action? { allCases.first { $0.degree == degree } }
+
+        /// 84: the commands that go on while their key is held: change after change, a bar or a zoom step at a time. All
+        /// others run once per press. iPadOS repeats a held key's command unless told not to, and a key counts as held while
+        /// the app is busy: one ⌘I opened the inspector and closed it again.
+        public var repeatsWhileHeld: Bool {
+            switch self {
+            case .undo, .redo, .barBack, .barForward, .zoomIn, .zoomOut: true
+            default: false
+            }
+        }
     }
 
     public let action: Action

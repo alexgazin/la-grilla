@@ -425,6 +425,8 @@ struct BackingModeView: View {
             Button(BackingCopy.text("Cue the next part (pedal)")) { transport.cueNext() }.keyboardShortcut(.pageUp, modifiers: [])
             Button(BackingCopy.text("Play or stop")) { transport.togglePlay() }.keyboardShortcut(.space, modifiers: [])
         }
+        // 84: a foot that stays on the pedal plays once, not play, stop, play.
+        .buttonRepeatBehavior(.disabled)
         .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
     }
 

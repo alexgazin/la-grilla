@@ -134,11 +134,12 @@ final class Build61iPadUITests: XCTestCase {
     @MainActor func testFloatingBarsDoNotCover() throws {
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             let app = try launch("notes-mixer", orientation: orientation)
-            // 66: the console is up before the launch fixture has switched to the Mixer; ⌘1 waits for it, or a ⌘1
-            // that lands first changes nothing and the fixture then leaves the Mixer on screen.
             XCTAssertTrue(app.buttons["mixer.mute.0"].waitForExistence(timeout: 10), "the fixture opens the Mixer")
+            app.wakeShortcuts()
+            app.typeKey("3", modifierFlags: .command)
+            XCTAssertTrue(eventually { app.buttons["Mixer"].firstMatch.isSelected }, "⌘3 opens the Mixer")
             app.typeKey("1", modifierFlags: .command)
-            XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected })
+            XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid from the Mixer")
             let timeline = any(app, "grid.timeline")
             XCTAssertTrue(timeline.waitForExistence(timeout: 10))
             for _ in 0..<6 { timeline.swipeUp(velocity: .slow) }
@@ -166,7 +167,7 @@ final class Build61iPadUITests: XCTestCase {
         XCTAssertTrue(any(app, "ipad.inspector").waitForExistence(timeout: 10))
         shoot("ipad-17-grid-inspector")
         app.buttons["ipad.inspector.close"].tap()
-        app.typeKey("2", modifierFlags: .command)
+        app.wakeShortcuts()
         XCTAssertTrue(any(app, "jam.pad.0").waitForExistence(timeout: 10))
         shoot("ipad-17-jam")
         app.typeKey("3", modifierFlags: .command)

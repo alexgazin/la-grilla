@@ -48,6 +48,26 @@ extension XCUIApplication {
         return top...max(top + 1, bottom)
     }
 
+    /// 84 · Before the first ⌘ key of a launch. XCTest plugs its keyboard in for each key and pulls it out again, and an
+    /// app launched without a keyboard registers its shortcuts with iPadOS about half a second after the first key. A ⌘ key
+    /// before that never reaches the app: nobody takes ⌘1, and the home screen takes ⌃⌘S (system logs of builds 82 and 83; only
+    /// the run's first launch still has a keyboard). Return (Back to start, which changes nothing here) plugs it in, and
+    /// ⌘2 is pressed until Jam opens. The keys under test come after this, each pressed once.
+    @MainActor func wakeShortcuts(file: StaticString = #filePath, line: UInt = #line) {
+        let jam = buttons["Jam"].firstMatch
+        for _ in 0..<4 {
+            typeKey(.return, modifierFlags: [])
+            RunLoop.current.run(until: Date().addingTimeInterval(1.2))
+            typeKey("2", modifierFlags: .command)
+            let deadline = Date().addingTimeInterval(4)
+            repeat {
+                if jam.isSelected { return }
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            } while Date() < deadline
+        }
+        XCTFail("⌘2 opens Jam", file: file, line: line)
+    }
+
     /// Whether `element` can be tapped inside `band` (its centre, and up to 22 pt around it).
     @MainActor func isClear(_ element: XCUIElement, in band: ClosedRange<CGFloat>) -> Bool {
         guard element.exists else { return false }

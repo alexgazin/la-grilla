@@ -48,6 +48,9 @@ final class Build66iPadUITests: XCTestCase {
     /// console and the sidebar button itself stay clear of it.
     @MainActor func testSidebarShowsPartsAndSongs() throws {
         let app = try launch("grid")
+        app.wakeShortcuts()
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid")
         let toggle = app.buttons["ipad.sidebar.toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10), "the top bar has the sidebar button")
         let part = any(app, "ipad.sidebar.part.0")
@@ -93,6 +96,38 @@ final class Build66iPadUITests: XCTestCase {
         shoot("ipad-66-number-keys")
         app.buttons["grid.quick.done"].tap()
         XCTAssertTrue(eventually { !bar.exists }, "Done closes quick entry")
+    }
+
+    /// 84: one press runs its command once, also while the studio is busy with what the command opened: the key then counts
+    /// as held, and iPadOS repeats a held key's command unless told not to (⌘I opened the inspector and closed it again).
+    /// `--busy-after-command` holds the main thread for 1.5 s after each command.
+    @MainActor func testOnePressRunsACommandOnce() throws {
+        // TEMPORARY control: what the system does without `buttonRepeatBehavior`. It only prints.
+        for system in [true, false] {
+            let app = try launch("grid", ["--busy-after-command"] + (system ? ["--system-key-repeat"] : []))
+            app.wakeShortcuts()
+            app.typeKey("1", modifierFlags: .command)
+            XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid")
+            RunLoop.current.run(until: Date().addingTimeInterval(2))
+            let count = app.staticTexts["ipad.commands"]
+            XCTAssertTrue(count.waitForExistence(timeout: 10))
+            var last = Int(count.label) ?? -1
+            for (key, flags, name) in [("i", XCUIElement.KeyModifierFlags.command, "⌘I"), ("s", [.command, .control], "⌃⌘S")] {
+                for press in 1...4 {
+                    app.typeKey(key, modifierFlags: flags)
+                    RunLoop.current.run(until: Date().addingTimeInterval(3))
+                    let now = Int(count.label) ?? -1
+                    print("KEYREPEAT system=\(system) \(name) press=\(press) ran=\(now - last) inspector=\(any(app, "ipad.inspector").exists) sidebar=\(shown(any(app, "ipad.sidebar.part.0")))")
+                    if !system {
+                        XCTAssertEqual(now - last, 1, "\(name) \(press) runs once")
+                        let on = press % 2 == 1
+                        XCTAssertEqual(name == "⌘I" ? any(app, "ipad.inspector").exists : shown(any(app, "ipad.sidebar.part.0")), on, "\(name) \(press)")
+                    }
+                    last = now
+                }
+            }
+            app.terminate()
+        }
     }
 
     // 3
