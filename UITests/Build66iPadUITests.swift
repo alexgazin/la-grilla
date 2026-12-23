@@ -119,7 +119,8 @@ final class Build66iPadUITests: XCTestCase {
         XCTAssertTrue(eq.waitForExistence(timeout: 10), "the Mixer's EQ")
         eq.tap()
         XCTAssertTrue(inspector.waitForExistence(timeout: 10), "the EQ stands in the column")
-        XCTAssertTrue(app.navigationBars["Parametric EQ"].waitForExistence(timeout: 5))
+        // The column draws no navigation bar of its own (build 82 run: the EQ is there, its bar is not), so look for its content.
+        XCTAssertTrue(app.buttons["eq.play"].waitForExistence(timeout: 5), "with the EQ inside")
         XCTAssertTrue(close.isHittable, "with the column's close")
         XCTAssertFalse(app.sheetCancel("eq").exists, "no Cancel: the column's edits apply as made, Undo takes them back")
         XCTAssertFalse(app.sheetDone("eq").exists, "no Done")
