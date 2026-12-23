@@ -108,6 +108,12 @@ extension XCUIApplication {
         return frame.midY - half >= band.lowerBound && frame.midY + half <= band.upperBound && element.isHittable
     }
 
+    /// 84 · Whether `element` stands on a navigation bar. Its name is looked up, not its place: rows run on under the bar's glass.
+    @MainActor private func standsOnABar(_ element: XCUIElement) -> Bool {
+        let name = element.identifier
+        return !name.isEmpty && navigationBars.descendants(matching: .any).matching(identifier: name).firstMatch.exists
+    }
+
     /// Drags the content under `band` slowly (a hold at the end, so nothing flings) until
     /// `element` is clear in it. A missing element is looked for further down. `x` is where the
     /// drag runs: a side margin, away from pads and cards that answer a press.
@@ -127,6 +133,8 @@ extension XCUIApplication {
                 let frame = element.frame
                 if !frame.isEmpty { current = frame.midY; distance = frame.midY - middle }
             }
+            // 84: a control on a navigation bar never scrolls, and a pull on content that is at its top pulls the sheet itself down.
+            if dragged == nil, let current, current < band.lowerBound, standsOnABar(element) { return element.isHittable }
             // A control on a bar that does not scroll (a toolbar, a floating action) stays put after a
             // drag: moving the content will not move it, so leave it where it is.
             if let current, let dragged, abs(current - dragged) < 2 { return false }

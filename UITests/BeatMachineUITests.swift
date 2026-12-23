@@ -63,7 +63,7 @@ final class BeatMachineUITests: XCTestCase {
         XCTAssertTrue(app.reach(apply, in: app.sheetBand(), x: 6), "Put the beat in stays clear of the bottom edge")
         apply.tap()
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.navigationBars["Beat machine"])
-        wait(for: [closed], timeout: 15)
+        wait(for: [closed], timeout: 15 * Host.pace)
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "145 BPM")
         app.buttons["Undo"].tap()
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "120 BPM", "One Undo takes the whole beat back")

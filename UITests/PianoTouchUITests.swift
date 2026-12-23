@@ -88,7 +88,7 @@ final class PianoTouchUITests:XCTestCase {
         let current = app.staticTexts["keyboard.current-sound"]
         let updated = NSPredicate(format: "label == %@", "Electric piano")
         expectation(for: updated, evaluatedWith: current)
-        waitForExpectations(timeout: 12)
+        waitForExpectations(timeout: 12 * Host.pace)
         let keyboard = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         keyboard.name = "Studio33-instrument-keyboard"
         keyboard.lifetime = .keepAlways

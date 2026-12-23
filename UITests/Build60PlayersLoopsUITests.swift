@@ -211,6 +211,11 @@ final class Build60PlayersLoopsUITests: XCTestCase {
         if clash.waitForExistence(timeout: 5) {
             let fit = app.buttons["loops.fit-chords"]
             XCTAssertTrue(fit.waitForExistence(timeout: 5))
+            // 84: a chosen loop brings the floating bar (With the song, Drop), and under the picture of the first visit the button lies
+            // behind it, where a tap goes to the bar.
+            let drop = any(app, "loops.add"), sheet = app.sheetBand()
+            let bar = drop.exists ? drop.frame.minY - 4 : sheet.upperBound
+            app.reach(fit, in: sheet.lowerBound...max(sheet.lowerBound + 1, min(sheet.upperBound, bar)))
             fit.tap()
             XCTAssertTrue(any(app, "loops.toast").waitForExistence(timeout: 10), "Fitted to your chords and dropped")
         } else {

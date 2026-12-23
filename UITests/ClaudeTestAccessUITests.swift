@@ -26,6 +26,13 @@ final class ClaudeTestAccessUITests: XCTestCase {
         return app
     }
 
+    /// 84: Settings are a form, and a form holds only the rows on the screen. Asked before the sheet was open, a row was missing, and the
+    /// twelve swipes that followed went past it for good.
+    @MainActor private func show(_ row: XCUIElement, in settings: XCUIApplication) {
+        XCTAssertTrue(settings.navigationBars["Settings"].waitForExistence(timeout: 15), "Settings are open")
+        settings.reach(row, in: settings.sheetBand())
+    }
+
     @MainActor func testATesterLinkTurnsOnClaudeWithoutAKey() throws {
         let app = launch(["--reset-claude-access"])
         app.open(try XCTUnwrap(URL(string: "lagrilla://claude?code=t9-uitest01")))
@@ -34,12 +41,13 @@ final class ClaudeTestAccessUITests: XCTestCase {
 
         let settings = launch(["--screen", "settings"])
         let badge = settings.descendants(matching: .any)["ai.test-access"].firstMatch
-        for _ in 0..<12 { if badge.exists { break }; settings.swipeUp() }
+        show(badge, in: settings)
         XCTAssertTrue(badge.waitForExistence(timeout: 5), "Settings say Claude is connected with the link's code")
         // 66 · Guideline 2.2: neutral words, nothing that reads as a test build.
         XCTAssertEqual(badge.label, "Claude connected · access code")
         XCTAssertFalse(settings.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "test access")).firstMatch.exists)
         let code = settings.textFields["ai.code"]
+        show(code, in: settings)
         XCTAssertTrue(code.exists)
         XCTAssertEqual(code.value as? String, "t9-uitest01", "The link's code is saved")
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = "59-claude-test-access"; shot.lifetime = .keepAlways; add(shot)
@@ -51,7 +59,7 @@ final class ClaudeTestAccessUITests: XCTestCase {
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         app.terminate()
         let settings = launch(["--screen", "settings"])
-        for _ in 0..<12 { if settings.descendants(matching: .any)["ai.route"].firstMatch.exists { break }; settings.swipeUp() }
+        show(settings.descendants(matching: .any)["ai.route"].firstMatch, in: settings)
         XCTAssertFalse(settings.descendants(matching: .any)["ai.test-access"].firstMatch.exists, "An invalid code is ignored")
     }
 
@@ -60,13 +68,13 @@ final class ClaudeTestAccessUITests: XCTestCase {
     @MainActor func testTheBuiltInCodeTurnsOnClaudeWithoutAKeyOrALink() {
         let settings = launch(["--reset-claude-access", "--builtin-claude", "--screen", "settings"])
         let badge = settings.descendants(matching: .any)["ai.test-access"].firstMatch
-        for _ in 0..<12 { if badge.exists { break }; settings.swipeUp() }
+        show(badge, in: settings)
         XCTAssertTrue(badge.waitForExistence(timeout: 5), "Settings say Claude is connected with built-in access")
         // 66 · Guideline 2.2: neutral words, nothing that reads as a test build.
         XCTAssertEqual(badge.label, "Claude connected · built-in access")
         XCTAssertFalse(settings.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "test access")).firstMatch.exists)
         let code = settings.textFields["ai.code"]
-        for _ in 0..<6 { if code.exists { break }; settings.swipeUp() }
+        show(code, in: settings)
         XCTAssertTrue(code.exists, "The connection is the La Grilla server")
         let value = code.value as? String ?? ""
         XCTAssertTrue(value.isEmpty || value == code.placeholderValue, "The built-in code stays out of the field: \(value.count) characters")

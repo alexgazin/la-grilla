@@ -61,7 +61,7 @@ final class SongEditUITests: XCTestCase {
         let state = app.staticTexts["assistant.preview-state"]
         let proposal = app.buttons["assistant.b"]; reveal(proposal, in: app); proposal.tap()
         expectation(for: NSPredicate(format: "value == 'Preview' OR value == 'Прослушать'"), evaluatedWith: state)
-        waitForExpectations(timeout: 8)
+        waitForExpectations(timeout: 8 * Host.pace)
         app.buttons["assistant.a"].tap()
         XCTAssertTrue(app.staticTexts["assistant.edit.window"].exists)
         let apply = app.buttons["assistant.apply"]; reveal(apply, in: app); apply.tap()

@@ -184,14 +184,18 @@ final class Build61StemsUITests: XCTestCase {
         let export = home.buttons["export.open"]
         XCTAssertTrue(export.waitForExistence(timeout: 10))
         export.tap()
-        let wav = home.buttons["format.wav"]
-        XCTAssertTrue(wav.waitForExistence(timeout: 10))
-        wav.tap()
+        // 84: the project copy comes first. The formats stand in a lazy grid at the top, and once the sheet is scrolled to the notice under
+        // the audio settings the grid is gone.
+        let copy = home.buttons["format.project"]
+        XCTAssertTrue(copy.waitForExistence(timeout: 10))
+        copy.tap()
+        let include = any(home, "export.include-stems")
+        XCTAssertTrue(include.waitForExistence(timeout: 5), "a project copy leaves stems out unless switched on")
+        home.buttons["format.wav"].tap()
+        XCTAssertTrue(eventually { !include.exists }, "the switch belongs to the project copy")
         let notice = any(home, "export.rights-notice")
         reach(notice, in: home)
         XCTAssertTrue(notice.exists, "audio from an imported recording is said before publishing")
-        home.buttons["format.project"].tap()
-        XCTAssertTrue(any(home, "export.include-stems").waitForExistence(timeout: 5), "a project copy leaves stems out unless switched on")
     }
 
     @MainActor func testVocalsBackingMode() {

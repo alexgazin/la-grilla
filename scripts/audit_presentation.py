@@ -316,6 +316,12 @@ search_issues=[f'{path.name}:{number}' for path in sorted((root/'UITests').glob(
                if re.search(r'\bfor _ in [^{]*\bwhere\b',line.split('//')[0])]
 assert not search_issues,'A search loop ends with `if found { break }`: '+', '.join(search_issues)
 
+# 84 · Every wait of the interface tests follows the machine: the server's Intel machines need two to four times as long. The waits of an element and of
+# XCTWaiter do so by themselves (UITests/Host.swift); the waits of a test case are XCTest's own and carry the factor where they are called, and so do deadlines.
+wait_issues=[f'{path.name}:{number}' for path in sorted((root/'UITests').glob('*.swift')) if path.name!='Host.swift' for number,line in enumerate(path.read_text().split('\n'),1)
+             if re.search(r'(?<![\w.])(?:self\.)?(?:wait\(for:|waitForExpectations\(|fulfillment\(of:)|XCTWaiter\(\)|[dD]eadline\s*=\s*Date\(\)',line.split('//')[0]) and 'Host.pace' not in line]
+assert not wait_issues,'A wait in the interface tests is given `* Host.pace`: '+', '.join(wait_issues)
+
 def luminance(hex_value):
     values=[int(hex_value[i:i+2],16)/255 for i in (0,2,4)]
     linear=[v/12.92 if v<=0.04045 else ((v+0.055)/1.055)**2.4 for v in values]

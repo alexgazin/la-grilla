@@ -110,6 +110,9 @@ final class Build66SafetyUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         let row = any(app, "safety.blocked.0")
         reveal(row, in: app)
+        // 84: Settings are a form that holds only the rows on the screen. With this row at the very bottom the one under it would be
+        // missing, and Unblock would be tapped in the strip of the home indicator, where no tap arrives.
+        app.reach(row, in: app.sheetBand())
         XCTAssertTrue(row.exists && row.staticTexts["Ana"].exists, "Ana is on the list")
         XCTAssertTrue(any(app, "safety.report").exists, "a report is one tap away")
         shoot("66-settings-blocked")

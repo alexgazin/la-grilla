@@ -81,8 +81,15 @@ final class Build60VocalUITests: XCTestCase {
         XCTAssertTrue(eventually(60) { number.label.contains("4") }, "The fourth pass begins")
         tap("audio.stop", in: app)
         XCTAssertTrue(any(app, "audio.after-take").waitForExistence(timeout: 30), "The take is saved")
-        XCTAssertTrue(any(app, "audio.stack.0.0").waitForExistence(timeout: 10), "The passes are a stack of takes")
+        showTheStack(app)
         return takes(app)
+    }
+
+    /// 84: under the unfolded recording card the takes of the track lie below the screen, where the list has no row yet.
+    @MainActor private func showTheStack(_ app: XCUIApplication) {
+        let stack = any(app, "audio.stack.0.0")
+        app.reach(stack, in: app.sheetBand())
+        XCTAssertTrue(stack.waitForExistence(timeout: 10), "The passes are a stack of takes")
     }
 
     /// The number in the stack's label ("… 3 takes …").
@@ -112,6 +119,7 @@ final class Build60VocalUITests: XCTestCase {
         choose(mode: 2, from: 2, to: 2, in: app)
         tap("audio.record.0", in: app)
         XCTAssertTrue(eventually(60) { self.any(app, "audio.after-take").exists && !self.any(app, "audio.stop").exists }, "The punch stops on its own")
+        showTheStack(app)
         XCTAssertTrue(eventually(10) { self.takes(app) == count + 1 }, "\(count) takes before; now: \(any(app, "audio.stack.0.0").label)")
     }
 

@@ -6,8 +6,9 @@ enum Host {
     static let pace: Double = ProcessInfo.processInfo.environment["GRILLA_INTEL_HOST"] == "1" ? 3 : 1
 }
 
-// The two waits of XCTest under their own names: inside the test target these come before the library's, so every test follows the
-// machine without writing it down.
+// The waits of an element and of a waiter under XCTest's own names: inside the test target these come before the library's, so every
+// test follows the machine without writing it down. The waits of a test case (`wait(for:timeout:)`, `waitForExpectations(timeout:)`)
+// stay XCTest's own and are given `* Host.pace` where they are called (a rule of scripts/audit_presentation.py).
 extension XCUIElement {
     func waitForExistence(timeout: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(timeout * Host.pace)
@@ -16,6 +17,16 @@ extension XCUIElement {
             RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         } while Date() < deadline
         return exists
+    }
+
+    /// 84: the same for an element that has to leave.
+    func waitForNonExistence(timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
+        repeat {
+            if !exists { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        } while Date() < deadline
+        return !exists
     }
 }
 

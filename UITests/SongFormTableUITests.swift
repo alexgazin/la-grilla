@@ -62,6 +62,6 @@ final class SongFormTableUITests: XCTestCase {
         XCTAssertTrue(create.isEnabled)
         create.tap()
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.navigationBars["Build a track"])
-        wait(for: [closed], timeout: 25)
+        wait(for: [closed], timeout: 25 * Host.pace)
     }
 }

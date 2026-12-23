@@ -176,14 +176,26 @@ final class Build60VoiceUITests: XCTestCase {
     // 17. Settings › Voice: language, hands-free, privacy, removing the model asks first.
     @MainActor func testSettingsVoice() throws {
         let app = launch([], screen: "settings")
+        // 84: Settings and Settings › Voice are lists that hold only the rows on the screen. Voice is some three screens down, so every
+        // row is scrolled to before it is read.
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10), "Settings are open")
         let voice = app.buttons["settings.voice"]
+        app.reach(voice, in: app.sheetBand())
         XCTAssertTrue(voice.waitForExistence(timeout: 10))
         voice.tap()
-        XCTAssertTrue(app.buttons["speech.settings.language.1"].waitForExistence(timeout: 5))
-        app.buttons["speech.settings.language.1"].tap()
-        XCTAssertTrue(app.switches["speech.settings.hands-free"].exists)
-        XCTAssertTrue(app.staticTexts["speech.settings.privacy"].label.contains("Audio stays on this iPhone"))
+        XCTAssertTrue(app.navigationBars["Voice"].waitForExistence(timeout: 5), "Settings › Voice is open")
+        let language = app.buttons["speech.settings.language.1"]
+        app.reach(language, in: app.sheetBand())
+        XCTAssertTrue(language.waitForExistence(timeout: 5))
+        language.tap()
+        let handsFree = app.switches["speech.settings.hands-free"]
+        app.reach(handsFree, in: app.sheetBand())
+        XCTAssertTrue(handsFree.exists)
+        let privacy = app.staticTexts["speech.settings.privacy"]
+        app.reach(privacy, in: app.sheetBand())
+        XCTAssertTrue(privacy.label.contains("Audio stays on this iPhone"))
         let remove = app.buttons["speech.settings.remove"]
+        app.reach(remove, in: app.sheetBand())
         remove.tap()
         XCTAssertTrue(app.sheets.firstMatch.waitForExistence(timeout: 3) || app.alerts.firstMatch.exists)
     }

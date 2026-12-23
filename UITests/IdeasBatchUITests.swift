@@ -47,7 +47,7 @@ final class IdeasBatchUITests: XCTestCase {
         XCTAssertTrue(apply.isEnabled)
         apply.tap()
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.navigationBars["Song dynamics"])
-        wait(for: [closed], timeout: 8)
+        wait(for: [closed], timeout: 8 * Host.pace)
         XCTAssertTrue(app.buttons["Undo"].isEnabled)
     }
 
