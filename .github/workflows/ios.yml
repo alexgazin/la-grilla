@@ -16,7 +16,9 @@ on:
 env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 concurrency:
-  group: ios-${{ github.ref }}
+  # 83: a [device-only] push builds the iPhone archive alone, so it has a group of its own: it neither cancels a test
+  # run that is still going nor waits for it.
+  group: ios-${{ github.ref }}${{ contains(github.event.head_commit.message, '[device-only]') && '-device' || '' }}
   cancel-in-progress: true
 jobs:
   ios:
@@ -481,10 +483,11 @@ jobs:
           path: iphone-build.log
 
   release-archive:
-    # 61: the optimized Release build of the domain module ran past 40 minutes on the Intel host (its optimizer is
-    # single-threaded); the ARM host is several times faster, and the job gets 90 minutes.
-    runs-on: macos-26
-    timeout-minutes: 90
+    # 83: back on the Intel host, which is always available: on 23 December this job was cancelled again and again with
+    # "The job was not acquired by Runner" while it waited for an ARM one. The optimized build of the domain module is
+    # slow (its optimizer is single-threaded: 69 of the job's 77 minutes on ARM), so the job gets nearly six hours.
+    runs-on: macos-15-intel
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - name: Verify current App Store toolchain
