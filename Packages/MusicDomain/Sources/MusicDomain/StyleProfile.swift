@@ -759,7 +759,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         guard shapesBeat else { return nil }
         var pool = curatedBeats.compactMap(BeatPreset.preset)
         if pool.isEmpty {
-            let all = BeatPreset.library.filter(fits)
+            let all = BeatPreset.library.filter { !$0.isTabla && fits($0) }
             let own = all.filter { $0.genre == genre }
             pool = !own.isEmpty ? own : feel == nil ? [] : like.map { like in all.filter { $0.genre == like.genre } } ?? all
             // 67: none of `like`'s genre has the feel: any beat that has it, but never a loud one

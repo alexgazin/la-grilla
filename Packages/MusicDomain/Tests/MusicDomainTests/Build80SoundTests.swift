@@ -53,6 +53,13 @@ import Testing
         try project.validate()
     }
 
+    /// 82 · A tabla cycle chosen by hand brings the tabla (it got the congas), and no style picks one for another kit.
+    @Test func aTablaCyclePlaysOnTheTablaOnly() {
+        let cycles = BeatPreset.library.filter(\.isTabla)
+        #expect(cycles.count == 3 && cycles.allSatisfy { $0.recordedKit == "kit-tabla" })
+        #expect(BeatPreset.presets(.world).contains { !$0.isTabla && $0.recordedKit != "kit-tabla" })
+    }
+
     @Test func aRefusedTablaIsNotPlayed() throws {
         #expect(!BeatPreset.asksForTabla("handpan, no tabla") && !BeatPreset.asksForTabla("rock") && !BeatPreset.asksForTabla("vegetable soup"))
     }

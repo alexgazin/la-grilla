@@ -190,3 +190,7 @@ judged by ear: tuning, loudness, spectrum and playing were measured.
   slowness is the whole cause is an assumption until they pass.
 - OPEN: `testAssistantHintsAndDiscardLeaveTheSongAlone` swipes five times on "New project" and the form stays at its top. Either the
   test's swipe or `holdToPreview` stopping a scroll that starts on a card; needs a check with a finger on a device.
+- **Tabla beats stay on the tabla.** A tabla cycle picked by hand in the beat machine got the congas (its pads are the tabla's strokes);
+  it now brings `kit-tabla`. No style picks one for another kit, and the note loops leave them out, so `loops.json` keeps its bytes.
+  Build 81 had broken `theGeneratorWritesTheSameBytes` in CI; it was skipped here (own `--scratch-path`) and now runs here too.
+- iPad, OPEN: ⌃⌘S and ⌘1 from the Mixer did nothing in run 51237737767 on both iPads; ⌘I failed once (13-inch) and passed on the 11-inch. Cause unknown.

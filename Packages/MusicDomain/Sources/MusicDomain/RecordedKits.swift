@@ -52,6 +52,8 @@ public enum RecordedKits {
     /// the brushes, every other beat its genre's kit.
     public static func kit(for preset: BeatPreset) -> String? {
         if machines.contains(preset.kit) { return nil }
+        // 82: a tabla cycle is written on the tabla's own strokes; on congas and a shaker they land on the wrong pads.
+        if preset.isTabla, let tabla = valid("kit-tabla") { return tabla }
         if preset.kit == .brushes, let brushes = valid("kit-brushes") { return brushes }
         return kit(for: preset.genre)
     }

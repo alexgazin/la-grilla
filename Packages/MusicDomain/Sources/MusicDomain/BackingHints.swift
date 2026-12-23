@@ -400,6 +400,9 @@ extension BeatPreset {
         }
     }
 
+    /// 82 · Written stroke by stroke for `kit-tabla`: no other kit has its pads, so a style or the loops never pick it.
+    var isTabla: Bool { id.hasPrefix("tabla-") }
+
     /// The tabla cycle for part `index` at a song's tempo: the slow fusion groove under 92 BPM, tintal when it is fast.
     static func tabla(part index: Int, bpm: Double) -> String {
         if bpm < 92 { return index % 3 == 1 ? "tabla-keherwa" : "tabla-fusion" }
