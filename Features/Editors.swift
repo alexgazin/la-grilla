@@ -126,7 +126,7 @@ struct ChordEditor: View {
         guard prepared()else{return}
         guard session.project.patterns.contains(where:{$0.id==selection.patternID})else{error=HarmonyError.stale.localizedDescription;return}
         let revision=session.project.revision
-        session.edit{p in guard let i=p.patterns.firstIndex(where:{$0.id==selection.patternID})else{throw HarmonyError.stale};p.patterns[i].chords.removeAll(where:{$0.tick<selection.tick+duration && $0.tick+$0.duration>selection.tick});p.patterns[i].chords.append(ChordEvent(tick:selection.tick,duration:duration,chord:chord))}
+        session.edit{p in guard let i=p.patterns.firstIndex(where:{$0.id==selection.patternID})else{throw HarmonyError.stale};p.patterns[i].writeChord(chord,tick:selection.tick,duration:duration,replacing:selection.id)}
         if session.project.revision>revision{session.tourEvent(.chordChanged);close()}
     }
 }
