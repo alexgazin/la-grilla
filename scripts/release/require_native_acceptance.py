@@ -5,7 +5,7 @@ from device_acceptance import DeviceAcceptanceError,validate_device_acceptance
 
 REQUIRED_JOBS=('ios','iphone','release-archive')
 VERIFICATION_WORKFLOW='.github/workflows/ios.yml'
-PARTIAL_FLAGS=('[integration-only]','[ru-capture]','[device-only]','[ipad-only]','[ios-only]','[input-diagnostic]')
+PARTIAL_FLAGS=('[integration-only]','[ru-capture]','[device-only]','[ipad-only]','[ios-only]','[intel-ui]','[domain-only]','[input-diagnostic]')
 CLASSIFICATIONS=('software-verified','internal-beta','release-ready')
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts/ci'))
