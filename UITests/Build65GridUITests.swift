@@ -67,7 +67,7 @@ final class Build65GridUITests: XCTestCase {
         XCTAssertTrue(build.waitForExistence(timeout: 5) && build.isEnabled)
         build.tap()
         let take = app.buttons["song.take"]
-        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45) && take.exists, "The song is built")
+        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45 * Host.pace) && take.exists, "The song is built")
         take.tap()
         XCTAssertTrue(eventually(20) { self.songBars(app) == "48 bars" }, "The 48-bar song is open: \(songBars(app))")
     }

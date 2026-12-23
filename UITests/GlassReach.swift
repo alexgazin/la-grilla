@@ -93,6 +93,12 @@ extension XCUIApplication {
         return (now.0 - before.0, now.1 - before.1)
     }
 
+    /// 84 · Presses a system switch on its knob, at the trailing edge of its row: a tap on the middle of the row does not flip it.
+    @MainActor func flip(_ toggle: XCUIElement, in band: ClosedRange<CGFloat>) {
+        reach(toggle, in: band)
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    }
+
     /// Whether `element` can be tapped inside `band` (its centre, and up to 22 pt around it).
     @MainActor func isClear(_ element: XCUIElement, in band: ClosedRange<CGFloat>) -> Bool {
         guard element.exists else { return false }

@@ -357,6 +357,8 @@ struct MixerView: View {
         .frame(minWidth: 260, idealWidth: 300)
         .tint(color)
         .disabled(session.performance.contextActive)
+        // A name on a bare stack replaces the names inside it.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("mixer.details")
     }
 

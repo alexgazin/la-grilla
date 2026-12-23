@@ -366,8 +366,8 @@ seventh chords" and "minor thirds" say nothing about the key.
 
 ## 84 · What the independent review found in this build's own changes
 
-Three readers went through the second half of the build (the engine, the screens with menus, the controls) before it was sent out. Nothing in this
-list ever reached a tester.
+Four readers went through the second half of the build (the engine, the screens with menus, the controls, the tests) before it was sent out.
+Nothing in this list ever reached a tester.
 
 - Key: "in minor" beside written chords was ignored (above).
 - Jam: "Undo pass" was grey while there was something to take back, and stayed active after it had been used. The words about headphones and the
@@ -381,3 +381,8 @@ list ever reached a tester.
 - First run: a starter that was stopped by hand while its recordings were decoded began to play again by itself.
 - "Another one" (quick track) no longer breaks in on a performance or a recording that began while the next track was written.
 - VoiceOver said "Kept N notes" twice.
+- Mixer, a channel's Details: the parts of the panel had lost their names for the tests; the panel's own name covered them.
+- The tests themselves, 14 places where one failed on a sound app or could not fail at all. Two tapped the middle of a switch's row, which does not
+  flip it. Two asked for exactly three loop takes, but Stop comes when the finger comes. The room's cut connection never saw an edit, because the
+  tempo is a stepper, not a text field. Notices that last two to four seconds were looked for after five: the tests that read one ask for
+  `--notices-stay` now. "Stems are not sent without asking" had no stems in its song. The waits of the new cases are longer on slow machines.

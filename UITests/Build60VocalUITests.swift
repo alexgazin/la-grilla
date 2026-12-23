@@ -71,8 +71,9 @@ final class Build60VocalUITests: XCTestCase {
         for _ in 0..<12 { guard Int(last.value as? String ?? "") ?? 0 < to else { break }; last.buttons.element(boundBy: 1).tap() }
     }
 
-    /// Three loop passes over bars 1–2, stopped as the fourth begins: a stack of three takes.
-    @MainActor private func recordThreePasses(_ app: XCUIApplication) {
+    /// Loop passes over bars 1–2, stopped once the fourth has begun. Returns how many takes the stack has: three at least; one more
+    /// for every four seconds between the look at the number and the tap on Stop.
+    @MainActor private func recordPasses(_ app: XCUIApplication) -> Int {
         choose(mode: 1, from: 1, to: 2, in: app)
         tap("audio.record.0", in: app)
         let number = any(app, "audio.take-number")
@@ -80,32 +81,38 @@ final class Build60VocalUITests: XCTestCase {
         XCTAssertTrue(eventually(60) { number.label.contains("4") }, "The fourth pass begins")
         tap("audio.stop", in: app)
         XCTAssertTrue(any(app, "audio.after-take").waitForExistence(timeout: 30), "The take is saved")
+        XCTAssertTrue(any(app, "audio.stack.0.0").waitForExistence(timeout: 10), "The passes are a stack of takes")
+        return takes(app)
+    }
+
+    /// The number in the stack's label ("… 3 takes …").
+    @MainActor private func takes(_ app: XCUIApplication) -> Int {
+        let words = any(app, "audio.stack.0.0").label.split { !$0.isLetter && !$0.isNumber }
+        guard let place = words.firstIndex(of: "takes"), place > 0 else { return 0 }
+        return Int(words[place - 1]) ?? 0
     }
 
     @MainActor func testLoopPassesBecomeTakesAndComp() {
         let app = launch()
-        recordThreePasses(app)
-        let stack = any(app, "audio.stack.0.0")
-        XCTAssertTrue(stack.waitForExistence(timeout: 10))
-        XCTAssertTrue(stack.label.contains("3 takes"), stack.label)
+        let count = recordPasses(app)
+        XCTAssertGreaterThanOrEqual(count, 3, any(app, "audio.stack.0.0").label)
         tap("audio.takes.0", in: app)
         let lane = any(app, "audio.comp.take.2")
         XCTAssertTrue(lane.waitForExistence(timeout: 10))
         app.reach(lane, in: app.sheetBand())
         lane.coordinate(withNormalizedOffset: CGVector(dx: 0.58, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: lane.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-        XCTAssertTrue(eventually { (self.any(app, "audio.comp.phrase.1").value as? String) == "take 2 of 3" }, "Phrase 2 plays take 2")
-        XCTAssertTrue(eventually { (self.any(app, "audio.comp.phrase.0").value as? String) == "take 3 of 3" }, "Phrase 1 keeps the newest pass")
+        XCTAssertTrue(eventually { (self.any(app, "audio.comp.phrase.1").value as? String) == "take 2 of \(count)" }, "Phrase 2 plays take 2")
+        XCTAssertTrue(eventually { (self.any(app, "audio.comp.phrase.0").value as? String) == "take \(count) of \(count)" }, "Phrase 1 keeps the newest pass")
     }
 
     @MainActor func testPunchInAddsATakeToTheGroup() {
         let app = launch()
-        recordThreePasses(app)
+        let count = recordPasses(app)
         choose(mode: 2, from: 2, to: 2, in: app)
         tap("audio.record.0", in: app)
         XCTAssertTrue(eventually(60) { self.any(app, "audio.after-take").exists && !self.any(app, "audio.stop").exists }, "The punch stops on its own")
-        let stack = any(app, "audio.stack.0.0")
-        XCTAssertTrue(eventually(10) { stack.label.contains("4 takes") }, stack.label)
+        XCTAssertTrue(eventually(10) { self.takes(app) == count + 1 }, "\(count) takes before; now: \(any(app, "audio.stack.0.0").label)")
     }
 
     @MainActor func testPresetRoomAndTuneOnTheTrack() {
@@ -119,9 +126,11 @@ final class Build60VocalUITests: XCTestCase {
         room.adjust(toNormalizedSliderPosition: 0.5)
         XCTAssertTrue(eventually { (room.value as? String ?? "").contains("50") }, "Half the room")
         openTheCard(app)
-        tap("audio.live-tune", in: app)
+        app.flip(any(app, "audio.live-tune"), in: app.sheetBand())
         XCTAssertTrue(eventually { (self.any(app, "audio.live-tune").value as? String) == "1" }, "Live tuning on")
+        app.reach(any(app, "audio.live-tune.hear"), in: app.sheetBand())
         XCTAssertEqual(any(app, "audio.live-tune.hear").value as? String, "1", "Once tuning is on, Hear with tuning starts on (BUILD60.md §3)")
+        app.reach(any(app, "audio.vocal.0"), in: app.sheetBand())
         XCTAssertTrue(eventually { (self.any(app, "audio.vocal.0").value as? String ?? "").hasPrefix("tuning") }, "The vocal studio row shows the tuning")
     }
 }

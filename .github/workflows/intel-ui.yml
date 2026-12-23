@@ -65,7 +65,8 @@ jobs:
         run: |
           set -o pipefail
           DEVICE=$(cat /tmp/grilla-simulator-id)
-          # Every fourth case, so that the first lines of the list run first on each machine.
+          # Every fourth case. xcodebuild runs them by class and name, whatever their order here; when a machine runs out of time, the
+          # classes late in the alphabet are the ones reported as not observed.
           FILTER=(); REQUIRED=(); INDEX=0
           while read -r case_id; do
             case "$case_id" in ''|'#'*) continue;; esac

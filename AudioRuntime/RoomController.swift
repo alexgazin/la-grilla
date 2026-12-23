@@ -338,7 +338,7 @@ import UIKit
     @discardableResult private func connect() -> Bool {
         guard let client else { return false }
         if isLoopback {
-            guard let transport = bot?.connect(appBuild: Self.appBuild) else { return false }
+            guard let transport = bot?.connect(appBuild: Self.appBuild, edited: client.hasUnconfirmedEdits) else { return false }
             client.connect(transport)
             return true
         }
@@ -607,7 +607,7 @@ import UIKit
     private func expire(_ notice: Notice, after seconds: Double) {
         let token = UUID()
         expiryTokens[notice.rawValue] = token
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + Luz.stay(seconds)) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.expiryTokens[notice.rawValue] == token else { return }
                 self.clear(notice)

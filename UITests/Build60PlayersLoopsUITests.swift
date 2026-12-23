@@ -136,7 +136,7 @@ final class Build60PlayersLoopsUITests: XCTestCase {
     // MARK: Loops
 
     @MainActor func testLoopDrop() {
-        let app = launch(["--loops-fixture=small"])
+        let app = launch(["--loops-fixture=small", "--notices-stay"])
         openLoops(app, role: 3)
         let row = app.buttons["loops.row.fx.chords.2"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The fixture's pop chord loop is listed under Chords")

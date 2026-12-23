@@ -107,12 +107,12 @@ final class Build61MasterUITests: XCTestCase {
 
     // 5
     @MainActor func testApplyUndo() {
-        let app = launch(["--master-fixture=quiet"])
+        let app = launch(["--master-fixture=quiet", "--notices-stay"])
         measure(app)
         let apply = app.buttons["master.apply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 5) && apply.isEnabled)
         apply.tap()
-        XCTAssertTrue(app.staticTexts["Master ready"].waitForExistence(timeout: 5) || app.otherElements["Master ready"].exists, "The toast says it")
+        XCTAssertTrue(any(app, "Master ready").waitForExistence(timeout: 10 * Host.pace), "The toast says it")
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5) && undo.isEnabled, "Apply is one step of history")
         undo.tap()

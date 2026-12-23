@@ -644,7 +644,7 @@ import Observation
         toast=text;toastEnd?.cancel()
         let words=NSLocalizedString(text,comment:"")
         AccessibilityNotification.Announcement(words).post()
-        let stay=max(seconds,min(4.5,1.4+Double(words.count)/20))
+        let stay=Luz.stay(max(seconds,min(4.5,1.4+Double(words.count)/20)))
         toastEnd=Task{@MainActor [weak self] in
             try? await Task.sleep(for:.seconds(stay))
             guard !Task.isCancelled,let self else{return}

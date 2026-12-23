@@ -50,11 +50,11 @@ final class Build60AudioUITests: XCTestCase {
         // Functional drawing (meters, take lanes) is decorative to VoiceOver; contrast is checked by the palette audit.
         // 84: at the largest text the rows low in the list leave the screen, and the audit calls a text it does not find at
         // every size "partially unsupported": "Room" in one try, "Vocal studio" in the next, both in the body style.
-        // Those rows are measured by `testRowsFollowTheTextSize` instead.
+        // Those rows are measured by `testRowsFollowTheTextSize` instead; a text of fixed size is "unsupported" and still fails.
         let middle = app.windows.firstMatch.frame.midY
         try app.performAccessibilityAudit(for: [.dynamicType, .sufficientElementDescription, .hitRegion]) { issue in
             guard let element = issue.element else { return false }
-            if issue.auditType == .dynamicType, element.frame.midY > middle { return true }
+            if issue.auditType == .dynamicType, issue.compactDescription.contains("partially"), element.frame.midY > middle { return true }
             return element.identifier.hasPrefix("audio.level") || element.identifier == "audio.comp.lane"
         }
     }
@@ -215,8 +215,8 @@ final class Build60AudioUITests: XCTestCase {
         tap("audio.record.0", in: app)
         let elapsed = any(app, "audio.elapsed")
         XCTAssertTrue(elapsed.waitForExistence(timeout: 30))
+        // The take ends by itself where the song does, so there may be no Stop left to press.
         XCTAssertTrue(elapsed.label.contains("/ 10:00"), elapsed.label)
-        tap("audio.stop", in: app)
         app.terminate()
         let low = launch(["--audio-fixture=low-storage", "--mic-fixture=sung-a"])
         tap("audio.how", in: low)

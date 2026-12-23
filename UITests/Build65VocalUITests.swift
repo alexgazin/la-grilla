@@ -64,7 +64,7 @@ final class Build65VocalUITests: XCTestCase {
         let build = app.buttons["song.build"]
         scroll(to: build, in: app)
         build.tap()
-        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45), "The song is built on this iPhone")
+        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45 * Host.pace), "The song is built on this iPhone")
         let voice = app.switches["song.guide-voice"]
         scroll(to: voice, in: app)
         XCTAssertTrue(voice.exists && voice.isEnabled, "The guide vocal gives the guide syllables to sing")

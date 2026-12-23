@@ -11,6 +11,10 @@ extension Luz {
     /// UI tests check behaviour, not motion: structural transitions are skipped so a
     /// snapshot never catches a half-faded duplicate of a control (like Reduce Motion).
     static let uiTesting = ProcessInfo.processInfo.arguments.contains("--uitesting")
+    /// 84 · With `--notices-stay` the short notices of the app stay long enough for XCTest, whose first look at a screen comes one
+    /// to five seconds after a tap. Only the tests that read a notice ask for it.
+    static let noticesStay = uiTesting && ProcessInfo.processInfo.arguments.contains("--notices-stay")
+    static func stay(_ seconds: Double) -> Double { noticesStay ? max(seconds, 45) : seconds }
     /// U63 · Eco mode: Low Power Mode is on (or a UI test asks with `--low-power`). The sound never changes.
     static var ecoMode: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.arguments.contains("--low-power") }
 

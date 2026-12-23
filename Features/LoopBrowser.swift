@@ -437,7 +437,7 @@ struct LoopsView: View {
     private func show(_ text: String) {
         toast = text
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(Luz.stay(3)))
             if toast == text { toast = nil }
         }
     }
