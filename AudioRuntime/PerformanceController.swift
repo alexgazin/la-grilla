@@ -25,12 +25,12 @@ struct PerformanceRefused:LocalizedError{var errorDescription:String?{NSLocalize
     var fx:MasterFX{runtimeProject?.masterFX ?? MasterFX()}
     func begin(_ project:Project,sectionID:UUID,record:Bool)throws {
         guard !starting,!stopping,!recording,takeReady==nil else{return}
-        var source=project;source.performanceTake=nil
+        var source=project
         if let old=runtimeProject,contextActive,!replaying,old.tracks.map(\.id)==source.tracks.map(\.id){
             for i in source.tracks.indices{source.tracks[i].gain=old.tracks[i].gain;source.tracks[i].pan=old.tracks[i].pan;source.tracks[i].mute=old.tracks[i].mute;source.tracks[i].solo=old.tracks[i].solo};source.master=old.master;source.masterFX=old.masterFX
+            for i in (source.audioTracks ?? []).indices{if let was=old.audioTracks?.first(where:{$0.id==source.audioTracks![i].id}){source.audioTracks![i].mute=was.mute;source.audioTracks![i].solo=was.solo}}
         }
-        let solo=source.tracks.contains(where: \.solo)
-        for i in source.tracks.indices{source.tracks[i].mute=source.tracks[i].mute || (solo && !source.tracks[i].solo);source.tracks[i].solo=false}
+        source=PerformanceTake.source(of:source)
         guard let section=source.sections.first(where:{$0.id==sectionID})else{throw MusicError.invalidProject}
         try source.validate();if record{guard try JSONEncoder().encode(source).count<=2_000_000 else{throw MusicError.tooDense}}
         _ = audio.drainPerformance();events=[];eventCount=0;error=nil;notice=nil;requestedSequence=0

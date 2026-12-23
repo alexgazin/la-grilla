@@ -369,12 +369,16 @@ seventh chords" and "minor thirds" say nothing about the key.
 Four readers went through the second half of the build (the engine, the screens with menus, the controls, the tests) before it was sent out.
 Nothing in this list ever reached a tester.
 
-- Key: "in minor" beside written chords was ignored (above).
+- Solo on a recorded voice or a stem left the drums, the bass and the chords playing in the app, while the exported file had the recording alone:
+  the live mix asked only the note tracks for a solo. (Before this build the button itself was refused.) One rule decides now for the mixer,
+  the Grid, VoiceOver, the live mix and the export (`AudioTrackEditing.audibleTracks`). A take recorded in Perform with such a solo exported
+  as silence, because a take's file holds the instruments and not the recordings; it holds the band now (`PerformanceTake.source`).
+- Key: "in minor" beside written chords was ignored (above). Beside two chords ("in minor; chords Am D") it could name a home chord nobody plays.
 - Jam: "Undo pass" was grey while there was something to take back, and stayed active after it had been used. The words about headphones and the
   microphone's stereo switch did not follow a changed route. The Tape's level meter, the MIDI counters and the seconds in "Voice to MIDI" redrew
   their whole screen thirty times a second, which is what makes an open menu hang.
 - Tape: Pause on the lock screen left the song under the tape playing and started the stopped tapes. Pause is silence now; Play brings back what was
-  heard.
+  heard, and not a song that was paused earlier when only the tapes have been used since.
 - "What changed … One Undo brings it back" went away after two seconds instead of four when a short toast came just before it.
 - A slider touched again within half a second counted every stop of the finger: several Undo steps for one drag, or a jump of the song under it.
 - «Listen»: a plan put away while a finger held its position slider started to play again.

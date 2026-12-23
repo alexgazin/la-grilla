@@ -46,6 +46,18 @@ public struct PerformanceTake:Codable,Equatable,Identifiable,Sendable {
     public var seed:UInt32=0x4c47524c
     public var durationSeconds:Double{Double(durationFrames)/sampleRate}
     public init(name:String="Performance",source:Project,sampleRate:Double,durationFrames:UInt64,events:[PerformanceEvent]){self.name=name;var frozen=source;frozen.performanceTake=nil;self.source=frozen;sourceRevision=source.revision;self.sampleRate=sampleRate;self.durationFrames=durationFrames;self.events=events}
+    /// What a performance plays of a song: its solos become mutes, which the Perform screen shows and a take can move.
+    /// 84: a solo of a note track silences the recorded tracks too. One on a recorded track alone is left out: the file of a take holds the
+    /// instruments, not the recordings, so with it the file was silent.
+    public static func source(of project:Project)->Project {
+        var source=project;source.performanceTake=nil
+        let solo=source.tracks.contains(where: \.solo)
+        for i in source.tracks.indices{source.tracks[i].mute=source.tracks[i].mute || (solo && !source.tracks[i].solo);source.tracks[i].solo=false}
+        for i in (source.audioTracks ?? []).indices{
+            source.audioTracks![i].mute=source.audioTracks![i].mute || (solo && !source.audioTracks![i].solo);source.audioTracks![i].solo=false
+        }
+        return source
+    }
     public func validate()throws {
         guard source.performanceTake==nil,source.revision==sourceRevision,seed==0x4c47524c,!name.isEmpty,name.count<=80,created.timeIntervalSinceReferenceDate.isFinite,sampleRate.isFinite,(8000...192000).contains(sampleRate),durationFrames>0,(1...16384).contains(events.count)else{throw MusicError.invalidProject}
         try source.validate()

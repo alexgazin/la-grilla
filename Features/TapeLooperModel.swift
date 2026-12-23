@@ -306,6 +306,7 @@ struct TapePerformance: Sendable {
     // MARK: The big button (as a loop pedal)
 
     func mainAction() {
+        songWaits = false
         let looper = engine.looper
         Luz.Haptics.selection()
         switch mode {
@@ -322,9 +323,11 @@ struct TapePerformance: Sendable {
     }
 
     func playStop() {
+        songWaits = false
         if mode == .playing || mode == .overdubbing { engine.looper.stop() } else { engine.looper.play() }
     }
-    /// 84: the lock screen stopped the song under the tape: its switch says so, and Play there brings it back with the tapes.
+    /// 84: the lock screen stopped the song under the tape: its switch says so, and Play there brings it back with the tapes, unless the
+    /// tapes were used in the app since.
     @ObservationIgnored private var songWaits = false
     /// Every tape and the song under them stop together, or play together (the lock screen).
     private func stopAll() {

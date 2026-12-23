@@ -156,7 +156,7 @@ final class Build61PluginsUITests: XCTestCase {
         useSampler(app)
         let freeze = app.switches["sound.plugin.freeze"]
         XCTAssertTrue(freeze.waitForExistence(timeout: 20))
-        freeze.tap()
+        app.flip(freeze, in: app.sheetBand())
         XCTAssertTrue(eventually(120) { (freeze.value as? String) == "1" && !any(app, "sound.plugin.freeze.progress").exists }, "The plug-in's sound is kept in the song")
         XCTAssertFalse(app.buttons["sound.plugin.freeze.refresh"].exists, "A fresh frozen sound is current")
         app.buttons["sound.cancel"].tap()

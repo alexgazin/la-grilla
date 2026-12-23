@@ -76,7 +76,12 @@ import Testing
         }
     }
 
-    @Test(arguments: [("House in minor; chords: Dm Bb F C", 2, true), ("Хаус в миноре; аккорды: Dm Bb F C", 2, true), ("House in major; chords: Dm Bb F C", 5, false)])
+    @Test(arguments: [
+        ("House in minor; chords: Dm Bb F C", 2, true), ("Хаус в миноре; аккорды: Dm Bb F C", 2, true), ("House in major; chords: Dm Bb F C", 5, false),
+        // Two chords with a major fourth step: the home is a chord that is played.
+        ("House in minor; chords: Am D Am D", 9, true), ("House in minor; chords: Dm7 G7 Dm7 G7", 2, true), ("Хаус в миноре; аккорды: Gm C", 7, true),
+        ("House in minor; chords: Em A", 4, true), ("House in minor; chords: C G Am F", 9, true), ("House in minor; chords: A5 F5 C5 G5", 9, true)
+    ])
     func aSketchNamesTheModeAndItsChordsTheNote(_ words: String, _ root: Int, _ minor: Bool) throws {
         let read = try TrackBrief().suggesting(words)
         #expect(read.root == root && read.minor == minor, "\(words): \(Chord.roots[read.root]) \(read.minor)")

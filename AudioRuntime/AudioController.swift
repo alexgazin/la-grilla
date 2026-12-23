@@ -754,9 +754,8 @@ private enum AudioRender {
     }
     /// 65: a level-matched track plays its voice's trim above its fader (`Project.voiceTrims`; 0 elsewhere).
     private func trackMix(_ p:Project,library:SampleLibrary)->[LGTrackMix]{
-        let solo=p.tracks.contains(where:\.solo)
-        let gains=p.playingGains(trims:p.voiceTrims(library))
-        return p.tracks.enumerated().map{index,track in LGTrackMix(gainDB:Float(gains[index]),pan:Float(track.pan),audible:!track.mute && (!solo || track.solo) ? 1:0)}
+        let gains=p.playingGains(trims:p.voiceTrims(library)),audible=AudioTrackEditing.audibleTracks(in:p)
+        return p.tracks.enumerated().map{index,track in LGTrackMix(gainDB:Float(gains[index]),pan:Float(track.pan),audible:audible[index] ? 1:0)}
     }
     /// `library`: the banks the last submit routed (an audition's own); nil is the live library.
     @discardableResult func mix(_ p: Project, library: SampleLibrary? = nil)->Bool {

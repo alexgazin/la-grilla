@@ -997,7 +997,7 @@ struct GridView: View {
         let tracks=session.displayProject.tracks
         guard let track=tracks.first(where:{$0.id==id})else{return 1}
         if track.mute{return 0.35}
-        if tracks.contains(where:\.solo),!track.solo{return 0.45}
+        if MixSolo.any(session.displayProject),!track.solo{return 0.45}
         return 1
     }
     /// 56 · The song's parts as blocks above the bar numbers, each with its calmer/denser glyph.
@@ -1390,7 +1390,7 @@ struct GridView: View {
                 for clip in track.clips{
                     let x=CGFloat(clip.start)/CGFloat(barTicks)*barWidth,width=max(4,CGFloat(clip.end(bpm:bpm)-clip.start)/CGFloat(barTicks)*barWidth)
                     let rect=CGRect(x:x+1,y:10,width:width-2,height:melodyHeight-20)
-                    context.fill(Path(roundedRect:rect,cornerRadius:6),with:.color(StemLane.color(track).opacity(track.mute ? 0.15:0.35)))
+                    context.fill(Path(roundedRect:rect,cornerRadius:6),with:.color(StemLane.color(track).opacity(AudioTrackEditing.audible(track,in:session.displayProject) ? 0.35:0.15)))
                     context.stroke(Path(roundedRect:rect,cornerRadius:6),with:.color(StemLane.color(track).opacity(0.8)),lineWidth:1)
                 }
             }

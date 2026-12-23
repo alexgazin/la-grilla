@@ -81,7 +81,8 @@ public enum OfflineRenderer {
         // 60: so do build-60 takes (group K; the stub changes nothing).
         AudioTrackKernel.startTakeStreaming(kernel, live: false)
         for (index,track) in project.tracks.enumerated(){_ = lg_preset_version(kernel,Int32(index),Int32(track.presetVersion))}
-        let anySolo=project.tracks.contains(where: \.solo) || (project.audioTracks ?? []).contains(where: \.solo)
+        // 84: a performance holds the instruments alone, so a recording heard alone silences nothing there.
+        let anySolo=project.tracks.contains(where: \.solo) || (performance == nil && (project.audioTracks ?? []).contains(where: \.solo))
         let audible=Set(project.tracks.enumerated().filter { _,track in !track.mute && (!anySolo || track.solo) && (isolatedTrack == nil || track.id==isolatedTrack) }.map(\.offset))
         // 58: the feel moves timing and velocity exactly as live playback does (decided on absolute
         // ticks before the range is cut out); a song on the grid compiles as before.
@@ -96,14 +97,12 @@ public enum OfflineRenderer {
             }
         }
         guard submitted != 0 else { throw ExportError.renderUnavailable }
-        let solo = project.tracks.contains(where: \.solo) || (project.audioTracks ?? []).contains(where: \.solo)
         // 54: recorded audio tracks play with the song (not in performance replays).
         if performance == nil { guard AudioTrackKernel.submit(project, range: range, kernel: kernel, takes: takes, isolated: isolatedTrack, live: false) else { throw ExportError.renderUnavailable } }
         // 65: a level-matched track plays its voice's trim above its fader (`voiceTrims`; 0 elsewhere).
         let trims = project.voiceTrims(samples), gains = project.playingGains(trims: trims)
         for (index, track) in project.tracks.enumerated() {
-            let audible = !track.mute && (!solo || track.solo) && (isolatedTrack == nil || isolatedTrack == track.id)
-            lg_mix(kernel, Int32(index), Float(gains[index]), Float(track.pan), audible ? 1 : 0)
+            lg_mix(kernel, Int32(index), Float(gains[index]), Float(track.pan), audible.contains(index) ? 1 : 0)
         }
         // Stems retain track gain and pan, but exclude master gain. Mute/solo are honored.
         lg_master(kernel, Float(isolatedTrack == nil ? project.master : 0))

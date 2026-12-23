@@ -134,6 +134,48 @@ struct Build84MixOfRecordingsTests {
         }
     }
 
+    /// S on a voice or a stem leaves the band out in the app as in the file (the live mix asked only the note tracks for a solo).
+    @Test func aRecordingHeardAloneSilencesTheBand() throws {
+        var song = try songWithStems()
+        song.tracks[2].mute = true
+        #expect(AudioTrackEditing.audibleTracks(in: song) == song.tracks.indices.map { $0 != 2 })
+        song.audioTracks![1].solo = true
+        #expect(!AudioTrackEditing.audibleTracks(in: song).contains(true), "the voice alone")
+        #expect(song.audioTracks!.map { AudioTrackEditing.audible($0, in: song) } == [false, true, false, false])
+        song.tracks[0].solo = true
+        #expect(AudioTrackEditing.audibleTracks(in: song) == song.tracks.indices.map { $0 == 0 }, "the chords with it")
+        song.audioTracks![1].solo = false
+        #expect(!song.audioTracks!.contains { AudioTrackEditing.audible($0, in: song) }, "the chords alone leave out the recordings")
+        MixSolo.unsoloAll(in: &song)
+        #expect(AudioTrackEditing.audibleTracks(in: song) == song.tracks.indices.map { $0 != 2 })
+    }
+
+    /// The file of a take holds the instruments: with a recording heard alone it was silent.
+    @Test func aPerformanceOfASongWithASoloedRecordingSounds() async throws {
+        var song = try songWithStems()
+        song.audioTracks![0].solo = true
+        let source = PerformanceTake.source(of: song)
+        #expect(!MixSolo.any(source) && AudioTrackEditing.audibleTracks(in: source) == song.tracks.map { !$0.mute }, "the band plays")
+        var drums = song; drums.audioTracks![0].solo = false; drums.tracks[1].solo = true
+        let alone = PerformanceTake.source(of: drums)
+        #expect(!MixSolo.any(alone) && AudioTrackEditing.audibleTracks(in: alone) == song.tracks.indices.map { $0 == 1 }, "the drums alone stay alone")
+        #expect(!alone.audioTracks!.contains { AudioTrackEditing.audible($0, in: alone) }, "without the recordings")
+
+        song.sections = [Section(name: "Part", start: 0, length: song.length)]
+        let chords = try #require(song.tracks[0].clips.first?.patternID), place = try #require(song.patterns.firstIndex { $0.id == chords })
+        song.patterns[place].chords = [ChordEvent(tick: 0, duration: barTicks, chord: Chord(root: 0))]
+        // A take kept before the repair still has the solo in its song.
+        for kept in [PerformanceTake.source(of: song), song] {
+            try kept.validate()
+            let take = PerformanceTake(source: kept, sampleRate: 48_000, durationFrames: 96_000,
+                                       events: [PerformanceEvent(frame: 0, kind: .section, sectionID: kept.sections[0].id)])
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".wav")
+            defer { try? FileManager.default.removeItem(at: url) }
+            let receipt = try await OfflineRenderer.renderPerformance(take, to: url)
+            #expect(receipt.peak > 0.001, "the export of the take was silent")
+        }
+    }
+
     /// What is not a mix still needs an ordinary edit, and a value no control can have is refused.
     @Test func musicAndRecordingsAreNotAMix() throws {
         let song = try songWithStems()

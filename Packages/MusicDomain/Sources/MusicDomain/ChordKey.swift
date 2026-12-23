@@ -7,14 +7,16 @@ public enum ChordKeyFinder {
     static let majorScale: Set<Int> = [0, 2, 4, 5, 7, 9, 11], minorScale: Set<Int> = [0, 2, 3, 5, 7, 8, 10]
 
     /// The major or minor key a progression is in, or nil without chords. Between two keys with the same notes the first chord decides.
-    /// `mode`: the words name it without a note ("a song in minor"): true for minor, false for major; only those keys are asked.
+    /// `mode`: the words name it without a note ("a song in minor"): true for minor, false for major; only those keys are asked, and of them
+    /// first the ones whose own chord is played: "in minor; Am D Am D" is in A minor, not in the E minor that holds the same notes.
     ///
     /// A song knows major and the natural minor, not Dorian: "Am D" round and round is G major here. A minor would hold an F under
     /// the F♯ of the D chord, and every line the app writes would rub against it.
     public static func key(of chords: [Chord], mode: Bool? = nil) -> (root: Int, minor: Bool)? {
         guard !chords.isEmpty else { return nil }
+        let homes = mode.map { mode in Set(chords.filter { isMinor($0) == mode }.map { (($0.root % 12) + 12) % 12 }) } ?? []
         var best: (root: Int, minor: Bool, score: Double)?
-        for root in 0..<12 {
+        for root in 0..<12 where homes.isEmpty || homes.contains(root) {
             for minor in mode.map({ [$0] }) ?? [false, true] {
                 let value = score(chords, root: root, minor: minor)
                 if value > (best?.score ?? -.infinity) + 1e-9 { best = (root, minor, value) }

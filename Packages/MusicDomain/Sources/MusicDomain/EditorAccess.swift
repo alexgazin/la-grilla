@@ -94,8 +94,8 @@ extension AccessibleGridTable {
     public static func matrix(_ project: Project, notes: [CompiledNote], spelling: (Chord) -> String = { $0.symbol }) -> Matrix {
         let barCount = max(1, project.length / barTicks)
         let audio = project.audioTracks ?? []
-        let anySolo = project.tracks.contains(where: \.solo) || audio.contains(where: \.solo)
-        func audible(mute: Bool, solo: Bool) -> Bool { anySolo ? solo : !mute }
+        let anySolo = MixSolo.any(project)
+        func audible(mute: Bool, solo: Bool) -> Bool { !mute && (!anySolo || solo) }
         // Starts and sounding bars of every MIDI track.
         var starts = Array(repeating: Array(repeating: 0, count: barCount), count: project.tracks.count)
         var sounding = Array(repeating: Array(repeating: false, count: barCount), count: project.tracks.count)

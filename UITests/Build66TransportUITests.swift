@@ -289,9 +289,9 @@ final class Build66TransportUITests: XCTestCase {
             for _ in 0..<12 { if toggle.exists && toggle.isHittable { break }; app.swipeUp() }
             XCTAssertTrue(toggle.exists && toggle.isHittable, "\(name) is in Settings")
             XCTAssertEqual(toggle.value as? String, "1", "\(name) starts on")
-            toggle.tap()
+            app.flip(toggle, in: app.sheetBand())
             XCTAssertTrue(eventually(5) { (toggle.value as? String) == "0" }, "\(name) turns off")
-            toggle.tap()
+            app.flip(toggle, in: app.sheetBand())
             XCTAssertTrue(eventually(5) { (toggle.value as? String) == "1" }, "\(name) turns back on")
         }
     }
