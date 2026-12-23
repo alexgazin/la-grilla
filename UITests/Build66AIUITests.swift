@@ -171,23 +171,23 @@ final class Build66AIUITests: XCTestCase {
     @MainActor func testSettingsListEachKindOfDataAndTakeItBack() {
         let app = launch("settings")
         let music = app.switches["ai.consent.scope.1"]
-        for _ in 0..<16 where !(music.exists && music.isHittable) { app.swipeUp() }
+        for _ in 0..<16 { if music.exists && music.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(music.waitForExistence(timeout: 5), "Each kind of data has its own switch")
         XCTAssertEqual(music.value as? String, "0", "Nothing is allowed before it is asked")
         for raw in [2, 4, 8, 16, 32] {
             let kind = app.switches["ai.consent.scope.\(raw)"]
-            for _ in 0..<4 where !kind.exists { app.swipeUp() }
+            for _ in 0..<4 { if kind.exists { break }; app.swipeUp() }
             XCTAssertTrue(kind.exists, "Kind \(raw)")
         }
         XCTAssertTrue(any(app, "ai.consent.policy").exists && any(app, "ai.consent.anthropic-policy").exists, "Both privacy policies")
-        for _ in 0..<6 where !music.isHittable { app.swipeDown() }
+        for _ in 0..<6 { if music.isHittable { break }; app.swipeDown() }
         switchOn(music)
         let withdraw = any(app, "ai.consent.withdraw")
-        for _ in 0..<8 where !withdraw.exists { app.swipeDown() }
+        for _ in 0..<8 { if withdraw.exists { break }; app.swipeDown() }
         XCTAssertTrue(withdraw.waitForExistence(timeout: 5), "Withdraw appears once something is allowed")
         shoot("66-ai-settings-consent")
         withdraw.tap()
-        for _ in 0..<16 where !(music.exists && music.isHittable) { app.swipeUp() }
+        for _ in 0..<16 { if music.exists && music.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(eventually { music.value as? String == "0" }, "Withdrawn: the switch is off again")
     }
 }

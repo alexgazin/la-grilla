@@ -43,7 +43,7 @@ final class IdeasBatchUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Song dynamics"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["dynamics.role.0"].exists)
         let apply = app.buttons["dynamics.apply"]
-        for _ in 0..<6 where !apply.isHittable { app.swipeUp() }
+        for _ in 0..<6 { if apply.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(apply.isEnabled)
         apply.tap()
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.navigationBars["Song dynamics"])

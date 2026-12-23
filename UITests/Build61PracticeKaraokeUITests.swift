@@ -187,7 +187,8 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 5))
         let before = line.label
         var changed = false
-        for _ in 0..<6 where !changed {
+        for _ in 0..<6 {
+            if changed { break }
             tap(app, "karaoke.forward")
             // Without motion the new line is there in the very next frame: no cross-fade with the old text.
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))

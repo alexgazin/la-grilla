@@ -80,7 +80,7 @@ final class Build66AccessUITests: XCTestCase {
         let button = app.buttons["notes.op.\(id)"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         // The operations scroll after the note buttons: bring them in.
-        for _ in 0..<3 where !button.isHittable { app.buttons["notes.add"].swipeLeft() }
+        for _ in 0..<3 { if button.isHittable { break }; app.buttons["notes.add"].swipeLeft() }
         XCTAssertTrue(button.isHittable, "notes.op.\(id) can be tapped")
         return button
     }

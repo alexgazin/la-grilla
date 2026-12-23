@@ -8,7 +8,7 @@ final class HistoryVersionsUITests: XCTestCase {
     @MainActor private func settingsEntry(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let button = app.buttons[identifier]
-        for _ in 0..<12 where !(button.exists && button.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if button.exists && button.isHittable { break }; app.swipeUp() }
         // 58-LG: the list runs on to the bottom edge; a row in the home-indicator strip takes no tap.
         app.reach(button, in: app.sheetBand())
         XCTAssertTrue(button.isHittable, identifier)

@@ -291,6 +291,12 @@ def engine_readers(sources):
 engine_issues=engine_readers({path.name:path.read_text() for path in ui_paths+runtime_paths})
 assert not engine_issues,'Engine rule: '+'; '.join(f'{name}:{line}: {owner}.{key} draws a view with a menu from the running engine' for name,line,owner,key in engine_issues)
 
+# 84 · A search in the interface tests stops when it has found: `for … in 0..<12 where !row.isHittable { swipe }` asks all twelve times, also when the
+# row was there from the start, and every question costs a second or two on the server (one test of the parts' table spent a minute on them).
+search_issues=[f'{path.name}:{number}' for path in sorted((root/'UITests').glob('*.swift')) for number,line in enumerate(path.read_text().split('\n'),1)
+               if re.search(r'\bfor _ in [^{]*\bwhere\b',line.split('//')[0])]
+assert not search_issues,'A search loop ends with `if found { break }`: '+', '.join(search_issues)
+
 def luminance(hex_value):
     values=[int(hex_value[i:i+2],16)/255 for i in (0,2,4)]
     linear=[v/12.92 if v<=0.04045 else ((v+0.055)/1.055)**2.4 for v in values]

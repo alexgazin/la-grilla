@@ -90,7 +90,7 @@ final class RemainingIdeasUITests: XCTestCase {
         XCTAssertTrue(edit.waitForExistence(timeout: 15))
         edit.tap()
         let voice = app.buttons["pad-editor.voice"]
-        for _ in 0..<6 where !voice.exists || !voice.isHittable { app.swipeUp() }
+        for _ in 0..<6 { guard !voice.exists || !voice.isHittable else { break }; app.swipeUp() }
         XCTAssertTrue(voice.exists, "Voice treatment in the pad editor")
         // 66: Pad samples now has its own Cancel too, so the editor's Cancel is found by identifier.
         app.buttons["pad-editor.cancel"].tap()
@@ -100,7 +100,7 @@ final class RemainingIdeasUITests: XCTestCase {
         library.tap()
         XCTAssertTrue(app.navigationBars["Sample library"].waitForExistence(timeout: 10))
         let layers = app.buttons["pad-library.layers"]
-        for _ in 0..<6 where !layers.isHittable { app.swipeUp() }
+        for _ in 0..<6 { if layers.isHittable { break }; app.swipeUp() }
         layers.tap()
         XCTAssertTrue(app.navigationBars["Layers on this pad"].waitForExistence(timeout: 8))
         XCTAssertTrue(any(app, "layers.mode").exists)
@@ -117,7 +117,7 @@ final class RemainingIdeasUITests: XCTestCase {
         let sampler = app.buttons["sound-bank.sampler"]
         XCTAssertTrue(sampler.waitForExistence(timeout: 15))
         // 59: "Your own sound" sits under the instrument browser's families, below the fold.
-        for _ in 0..<8 where !sampler.isHittable { app.swipeUp() }
+        for _ in 0..<8 { if sampler.isHittable { break }; app.swipeUp() }
         sampler.tap()
         XCTAssertTrue(app.navigationBars["Instrument from a sound"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.buttons["sampler.record"].exists)
@@ -193,12 +193,12 @@ final class RemainingIdeasUITests: XCTestCase {
         XCTAssertTrue(eventually { !example.exists })
         let scroll = app.scrollViews["assistant.review-scroll"]
         let generate = app.buttons["assistant.generate"]
-        for _ in 0..<8 where !generate.isHittable { scroll.swipeUp() }
+        for _ in 0..<8 { if generate.isHittable { break }; scroll.swipeUp() }
         generate.tap()
         XCTAssertTrue(any(app, "assistant.engine-badge").waitForExistence(timeout: 15))
         let reason = any(app, "assistant.why.0")
         let another = app.buttons["assistant.another"]
-        for _ in 0..<10 where !another.isHittable { scroll.swipeUp() }
+        for _ in 0..<10 { if another.isHittable { break }; scroll.swipeUp() }
         XCTAssertTrue(reason.exists, "Why this lists its reasons")
         let first = reason.label
         shoot("U19-why")

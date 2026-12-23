@@ -30,7 +30,7 @@ final class ChordImportUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         shot.name = "Stage5-chords-from-text"; shot.lifetime = .keepAlways; add(shot)
         let apply = app.buttons["chords.apply"]
-        for _ in 0..<4 where !apply.isHittable { app.swipeUp() }
+        for _ in 0..<4 { if apply.isHittable { break }; app.swipeUp() }
         apply.tap()
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: apply)], timeout: 5), .completed)
         XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled)

@@ -31,14 +31,15 @@ final class Build57AIUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     /// Scrolls the sheet whose page holds `anchor` until `element` can be tapped: up for rows
     /// below (a half-height sheet grows first), down for rows scrolled off the top.
     @MainActor private func sheetReveal(_ element: XCUIElement, anchor: String, in app: XCUIApplication) {
         let page = app.scrollViews.containing(.any, identifier: anchor).firstMatch
-        for _ in 0..<12 where !(element.exists && element.isHittable) {
+        for _ in 0..<12 {
+            if element.exists && element.isHittable { break }
             guard page.exists else { app.swipeUp(); continue }
             let above = element.exists && element.frame.maxY < page.frame.minY + 20
             if above { page.swipeDown() } else { page.swipeUp() }
@@ -84,7 +85,8 @@ final class Build57AIUITests: XCTestCase {
         XCTAssertTrue(label.waitForExistence(timeout: 5), "Tapping a bar number selects the bar")
         let button = app.buttons[identifier]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "\(identifier) is offered for the selection")
-        for _ in 0..<6 where !button.isHittable && clear.exists {
+        for _ in 0..<6 {
+            guard !button.isHittable && clear.exists else { break }
             let y = clear.frame.midY, origin = app.coordinate(withNormalizedOffset: .zero)
             origin.withOffset(CGVector(dx: clear.frame.minX - 16, dy: y))
                 .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: label.frame.maxX + 16, dy: y)))

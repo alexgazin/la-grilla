@@ -49,7 +49,7 @@ final class BeatMachineUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "BeatMachine-pattern"; shot.lifetime = .keepAlways; add(shot)
 
         let play = app.buttons["beat.play"]
-        for _ in 0..<8 where !play.isHittable { app.swipeUp() }
+        for _ in 0..<8 { if play.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(play.waitForExistence(timeout: 5) && play.isEnabled, "The kit and the 808 are ready")
         // 58-LG: the sheet's rows run on to the bottom edge; a tap in the home-indicator strip is lost.
         // The drags run in the side margin, where no ready-beat card answers a press.

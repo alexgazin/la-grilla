@@ -155,7 +155,7 @@ final class DeviceRecoveryTests: XCTestCase {
         // The name section sits below "Track in a minute" and "Start with a beat" (build 54).
         XCTAssertTrue(app.navigationBars["New project"].waitForExistence(timeout: 5))
         let name = app.textFields["project.name"]
-        for _ in 0..<5 where !(name.exists && name.isHittable) { app.swipeUp() }
+        for _ in 0..<5 { if name.exists && name.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Offline recovery")
@@ -280,7 +280,7 @@ final class DeviceRecoveryTests: XCTestCase {
         offline.tap()
         XCTAssertTrue(app.navigationBars["Build a track"].waitForExistence(timeout: 8))
         let chords = app.textFields["builder.chords"]
-        for _ in 0..<6 where !chords.isHittable { app.swipeUp() }
+        for _ in 0..<6 { if chords.isHittable { break }; app.swipeUp() }
         // 84: the builder writes its own changes every time (a new seed), so they are read, not compared with one line:
         // four chords, a bar each, and jazz ones, none a plain triad.
         let symbols = (chords.value as? String ?? "").split(separator: " ").map(String.init)

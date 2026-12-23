@@ -44,7 +44,7 @@ final class Build59PacksUITests: XCTestCase {
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<8 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     /// A button of a system dialog (action sheet or alert): by its identifier, else by its title, since

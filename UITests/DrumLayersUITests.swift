@@ -8,7 +8,7 @@ final class DrumLayersUITests: XCTestCase {
     @MainActor private func settingsEntry(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let button = app.buttons[identifier]
-        for _ in 0..<12 where !(button.exists && button.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if button.exists && button.isHittable { break }; app.swipeUp() }
         // 58-LG: the list runs on to the bottom edge; a row in the home-indicator strip takes no tap.
         app.reach(button, in: app.sheetBand())
         XCTAssertTrue(button.isHittable, identifier)
@@ -102,7 +102,7 @@ final class DrumLayersUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["trash.empty"].waitForExistence(timeout: 5))
         app.buttons["trash.close"].tap()
         let take = app.staticTexts["Take 1"]
-        for _ in 0..<10 where !take.exists { app.scrollViews.firstMatch.swipeUp() }
+        for _ in 0..<10 { if take.exists { break }; app.scrollViews.firstMatch.swipeUp() }
         XCTAssertTrue(take.waitForExistence(timeout: 5), "The take is back with its hits")
         XCTAssertTrue(app.buttons["jam.layer.mute.4"].exists)
     }

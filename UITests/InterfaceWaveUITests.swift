@@ -26,7 +26,7 @@ final class InterfaceWaveUITests: XCTestCase {
     }
 
     @MainActor private func reach(_ element: XCUIElement, in scroll: XCUIElement, up: Bool = true) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { up ? scroll.swipeUp() : scroll.swipeDown() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; up ? scroll.swipeUp() : scroll.swipeDown() }
         XCTAssertTrue(element.exists && element.isHittable, "\(element.identifier) should be reachable")
     }
 
@@ -73,7 +73,7 @@ final class InterfaceWaveUITests: XCTestCase {
         let previous = input.value as? String ?? ""
         input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + "Fmaj7\n")
         let apply = app.buttons["chord.apply"]
-        for _ in 0..<6 where !apply.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        for _ in 0..<6 { if apply.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
         apply.tap()
         XCTAssertTrue(step(3))
         // 3 · hum: Show me opens Voice to MIDI.
@@ -239,7 +239,7 @@ final class InterfaceWaveUITests: XCTestCase {
         let starter = app.buttons["project.template.starter"]
         // 84: the beat tiles are further down now, and a card scrolled under the sheet's bar still counts as hittable.
         let bar = app.navigationBars["New project"]
-        for _ in 0..<4 where !starter.isHittable || starter.frame.minY < bar.frame.maxY + 8 { app.swipeDown(velocity: .slow) }
+        for _ in 0..<4 { guard !starter.isHittable || starter.frame.minY < bar.frame.maxY + 8 else { break }; app.swipeDown(velocity: .slow) }
         XCTAssertGreaterThan(starter.frame.minY, bar.frame.maxY, "The card is below the sheet's bar")
         starter.press(forDuration: 1.5)
         XCTAssertTrue(eventually { (starter.value as? String ?? "") == "1 previews, not playing" }, starter.value as? String ?? "")

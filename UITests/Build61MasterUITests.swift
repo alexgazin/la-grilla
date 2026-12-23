@@ -33,7 +33,7 @@ final class Build61MasterUITests: XCTestCase {
 
     /// Scrolls the sheet until `element` can be tapped, clear of the floating bottom bar.
     @MainActor private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if element.exists && element.isHittable { break }; app.swipeUp() }
         _ = app.reach(element, in: app.sheetBand())
         XCTAssertTrue(element.isHittable, element.identifier)
     }

@@ -30,7 +30,7 @@ final class Build58SoundUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     @MainActor private func shoot(_ name: String) {
@@ -54,7 +54,7 @@ final class Build58SoundUITests: XCTestCase {
         let kurd = app.buttons["scale.kind.kurd"]
         // Kurd heads the handpan rows: after the list was scrolled down to the handpan-sound switch
         // below them, the (lazy) row is gone above the top, so look back up for it first.
-        for _ in 0..<6 where !kurd.waitForExistence(timeout: 1) { dragDown(app) }
+        for _ in 0..<6 { if kurd.waitForExistence(timeout: 1) { break }; dragDown(app) }
         XCTAssertTrue(kurd.waitForExistence(timeout: 10))
         // Up or down: the row may sit under the navigation bar or at the bottom edge.
         XCTAssertTrue(app.reach(kurd, in: app.sheetBand()), "Kurd can be tapped")
@@ -71,8 +71,8 @@ final class Build58SoundUITests: XCTestCase {
         if !search.waitForExistence(timeout: 3), app.navigationBars.buttons.count > 0 { app.navigationBars.buttons.element(boundBy: 0).tap() }
         XCTAssertTrue(search.waitForExistence(timeout: 10), "The browser's home")
         let tile = app.buttons["sound-bank.family.\(family)"]
-        for _ in 0..<8 where !(tile.exists && tile.isHittable) { app.swipeUp() }
-        for _ in 0..<8 where !(tile.exists && tile.isHittable) { app.swipeDown() }
+        for _ in 0..<8 { if tile.exists && tile.isHittable { break }; app.swipeUp() }
+        for _ in 0..<8 { if tile.exists && tile.isHittable { break }; app.swipeDown() }
         XCTAssertTrue(tile.waitForExistence(timeout: 5), "The \(family) family")
         tile.tap()
     }

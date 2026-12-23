@@ -116,7 +116,7 @@ final class SketchGenerationTests:XCTestCase {
         example.tap()
         app.buttons["Suggest settings"].tap()
         let repeatSource = app.staticTexts["Repeats the source part, including edits."]
-        for _ in 0..<10 where !repeatSource.isHittable { app.swipeUp() }
+        for _ in 0..<10 { if repeatSource.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(repeatSource.isHittable)
         XCTAssertTrue(app.staticTexts["25–32"].exists)
         keepScreenshot("SongForm39-workout-review")
@@ -288,7 +288,7 @@ final class SketchGenerationTests:XCTestCase {
         suggest.tap()
         let feedback = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Local suggestions")).firstMatch
         XCTAssertTrue(feedback.waitForExistence(timeout: 10))
-        for _ in 0..<5 where !idea.isHittable { app.swipeDown() }
+        for _ in 0..<5 { if idea.isHittable { break }; app.swipeDown() }
         idea.tap()
         idea.typeText(" in D minor")
         XCTAssertTrue(app.staticTexts["builder.unreviewed"].waitForExistence(timeout: 8))

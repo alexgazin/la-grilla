@@ -42,7 +42,7 @@ final class Build60PitchUITests: XCTestCase {
 
     /// Scrolls the studio until `element` can be tapped.
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.scrollViews.firstMatch.swipeUp() }
+        for _ in 0..<8 { if element.exists && element.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
     }
 
     @MainActor private func shoot(_ name: String) {
@@ -148,7 +148,7 @@ final class Build60PitchUITests: XCTestCase {
         XCTAssertTrue(any(app, "voice.apply").waitForExistence(timeout: 30), "The fixture take is analysed")
         // 84: the switch has to come clear of the floating "Add" bar: under its glass the tap went to the bar.
         let list = app.scrollViews["voice.review-scroll"].firstMatch, bar = any(app, "voice.apply")
-        for _ in 0..<8 where !words.exists || words.frame.maxY > bar.frame.minY - 12 { (list.exists ? list : app.scrollViews.firstMatch).swipeUp(velocity: .slow) }
+        for _ in 0..<8 { guard !words.exists || words.frame.maxY > bar.frame.minY - 12 else { break }; (list.exists ? list : app.scrollViews.firstMatch).swipeUp(velocity: .slow) }
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Words under the notes, with the part's lyrics")
         words.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertTrue(eventually { self.value(words) == "1" })

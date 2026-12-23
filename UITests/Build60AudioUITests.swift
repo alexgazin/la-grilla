@@ -148,7 +148,7 @@ final class Build60AudioUITests: XCTestCase {
         reveal(from, in: app)
         for _ in 0..<4 { from.buttons.element(boundBy: 1).tap() }
         reveal(to, in: app)
-        for _ in 0..<6 where (to.value as? String) != "6" { to.buttons.element(boundBy: 1).tap() }
+        for _ in 0..<6 { guard (to.value as? String) != "6" else { break }; to.buttons.element(boundBy: 1).tap() }
         let caption = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'bars 5–6'")).firstMatch
         XCTAssertTrue(caption.waitForExistence(timeout: 5), "The punch caption names bars 5–6")
     }
@@ -200,7 +200,7 @@ final class Build60AudioUITests: XCTestCase {
         // 66: on the iPhone the mixer is a list (the audio track's row is under the tracks); strips scroll sideways on the iPad.
         // 84: `reach` brings the row clear of the floating console; under the console's glass it already counts as hittable.
         if app.scrollViews["mixer.list"].exists { app.reach(mute, in: app.studioBand()) }
-        else { for _ in 0..<6 where !mute.isHittable { any(app, "mixer.solo.0").swipeLeft() } }
+        else { for _ in 0..<6 { if mute.isHittable { break }; any(app, "mixer.solo.0").swipeLeft() } }
         mute.tap()
         XCTAssertTrue(eventually { (mute.value as? String) == "On" })
         app.buttons["Grid"].firstMatch.tap()

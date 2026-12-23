@@ -44,7 +44,7 @@ final class Build59VoiceUITests: XCTestCase {
             guard bar.exists, bar.identifier != element.identifier else { return true }
             return element.frame.maxY < bar.frame.minY - 4
         }
-        for _ in 0..<10 where !visible() { up ? scroll.swipeUp() : scroll.swipeDown() }
+        for _ in 0..<10 { if visible() { break }; up ? scroll.swipeUp() : scroll.swipeDown() }
     }
 
     /// "More…" opens group D's browser in pick mode: search it and return a row (`sound-bank.row.<id>`).
@@ -289,7 +289,7 @@ final class Build59VoiceUITests: XCTestCase {
         XCTAssertFalse(app.buttons["whatsnew.try.5"].exists, "Whole song has no Try it here")
         let tryStems = app.buttons["whatsnew.try.1"]
         XCTAssertTrue(tryStems.exists, "The stems item has Try it")
-        for _ in 0..<6 where !tryStems.isHittable { app.swipeUp() }
+        for _ in 0..<6 { if tryStems.isHittable { break }; app.swipeUp() }
         shoot("61-whats-new")
         tryStems.tap()
         XCTAssertTrue(app.buttons["stems.close"].waitForExistence(timeout: 10), "Try it opens the stems home")

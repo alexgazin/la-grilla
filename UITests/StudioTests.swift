@@ -318,7 +318,7 @@ final class StudioTests: XCTestCase {
     @MainActor func testHarmonyProposalPreviewApplyAndUndo() {
         let app=launch();app.buttons["harmony.open"].tap();XCTAssertTrue(app.navigationBars["Harmony lab"].waitForExistence(timeout:5))
         let generate=app.buttons["harmony.generate"];XCTAssertTrue(generate.waitForExistence(timeout:5))
-        for _ in 0..<10 where !generate.isHittable{Thread.sleep(forTimeInterval:0.3)}
+        for _ in 0..<10 { if generate.isHittable { break }; Thread.sleep(forTimeInterval:0.3)}
         generate.tap()
         let proposalB=app.buttons["harmony.b"]
         // A tap during the sheet's entrance can be lost; one more tap, then the reason if still nothing.

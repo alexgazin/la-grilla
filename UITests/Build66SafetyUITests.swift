@@ -38,7 +38,7 @@ final class Build66SafetyUITests: XCTestCase {
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     /// A menu item by its identifier, or by its title where the system menu drops identifiers.

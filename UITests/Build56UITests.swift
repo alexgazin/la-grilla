@@ -28,7 +28,7 @@ final class Build56UITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     @MainActor private func shoot(_ name: String) {
@@ -94,7 +94,8 @@ final class Build56UITests: XCTestCase {
     /// (lazy rows appear as they come near), down for controls scrolled off the top.
     @MainActor private func sheetReveal(_ element: XCUIElement, in app: XCUIApplication) {
         let page = app.scrollViews.containing(.button, identifier: "backing.page.0").firstMatch
-        for _ in 0..<12 where !(element.exists && element.isHittable) {
+        for _ in 0..<12 {
+            if element.exists && element.isHittable { break }
             guard page.exists else { app.swipeUp(); continue }
             let above = element.exists && element.frame.maxY < page.frame.minY + 20
             if above { page.swipeDown() } else { page.swipeUp() }

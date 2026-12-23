@@ -34,7 +34,7 @@ final class Build60HarmonyUITests: XCTestCase {
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.scrollViews.firstMatch.swipeUp() }
+        for _ in 0..<8 { if element.exists && element.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
     }
 
     @MainActor private func shoot(_ name: String) {

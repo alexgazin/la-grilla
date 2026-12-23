@@ -27,7 +27,7 @@ final class Build57UITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     @MainActor private func shoot(_ name: String) {
@@ -73,7 +73,8 @@ final class Build57UITests: XCTestCase {
         XCTAssertTrue(label.waitForExistence(timeout: 5), "Tapping a bar number selects the bar")
         let split = app.buttons["grid.selection.split"]
         XCTAssertTrue(split.waitForExistence(timeout: 5), "A part can be split at a bar inside it")
-        for _ in 0..<6 where !split.isHittable && clear.exists {
+        for _ in 0..<6 {
+            guard !split.isHittable && clear.exists else { break }
             let y = clear.frame.midY, origin = app.coordinate(withNormalizedOffset: .zero)
             origin.withOffset(CGVector(dx: clear.frame.minX - 16, dy: y))
                 .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: label.frame.maxX + 16, dy: y)))

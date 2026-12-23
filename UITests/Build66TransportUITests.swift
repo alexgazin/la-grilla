@@ -286,7 +286,7 @@ final class Build66TransportUITests: XCTestCase {
         open.tap()
         for (identifier, name) in [("settings.follow-playhead", "Follow the playhead"), ("settings.haptics", "Haptics")] {
             let toggle = app.switches[identifier]
-            for _ in 0..<12 where !(toggle.exists && toggle.isHittable) { app.swipeUp() }
+            for _ in 0..<12 { if toggle.exists && toggle.isHittable { break }; app.swipeUp() }
             XCTAssertTrue(toggle.exists && toggle.isHittable, "\(name) is in Settings")
             XCTAssertEqual(toggle.value as? String, "1", "\(name) starts on")
             toggle.tap()

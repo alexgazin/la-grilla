@@ -33,7 +33,7 @@ final class Build60LatencyUITests: XCTestCase {
 
     /// Scrolls the open sheet until `element` can be tapped, clear of the home-indicator strip.
     @MainActor private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if element.exists && element.isHittable { break }; app.swipeUp() }
         app.reach(element, in: app.sheetBand())
         XCTAssertTrue(element.isHittable, element.identifier)
     }

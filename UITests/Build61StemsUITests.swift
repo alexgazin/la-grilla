@@ -28,7 +28,7 @@ final class Build61StemsUITests: XCTestCase {
 
     /// Scrolls the open sheet until `element` can be tapped.
     @MainActor private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(element.isHittable, element.identifier)
     }
 

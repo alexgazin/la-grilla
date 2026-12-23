@@ -202,7 +202,7 @@ final class LiveEditingTests:XCTestCase {
         // U30: Delete is always the last action, below the others.
         app.buttons[duplicate].tap()
         let delete=app.buttons["section.delete"]
-        for _ in 0..<6 where !(delete.exists && delete.isHittable){app.swipeUp(velocity:.slow)}
+        for _ in 0..<6 { if delete.exists && delete.isHittable { break }; app.swipeUp(velocity:.slow)}
         delete.tap()
         XCTAssertTrue(app.alerts["Delete section?"].waitForExistence(timeout:5));app.alerts.buttons["Delete"].firstMatch.tap()
         wait(app.buttons[duplicate],NSPredicate(format:"exists == false"))

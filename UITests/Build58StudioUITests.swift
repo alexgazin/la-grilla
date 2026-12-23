@@ -39,7 +39,8 @@ final class Build58StudioUITests: XCTestCase {
     /// Scrolls the studio sheet until `element` can be tapped (the sheet opens at half height).
     @MainActor private func sheetReveal(_ element: XCUIElement, in app: XCUIApplication) {
         let page = app.scrollViews.containing(.any, identifier: "studio-mix.toggle").firstMatch
-        for _ in 0..<10 where !(element.exists && element.isHittable) {
+        for _ in 0..<10 {
+            if element.exists && element.isHittable { break }
             guard page.exists else { app.swipeUp(); continue }
             let above = element.exists && element.frame.maxY < page.frame.minY + 20
             if above { page.swipeDown() } else { page.swipeUp() }
@@ -149,13 +150,13 @@ final class Build58StudioUITests: XCTestCase {
     @MainActor func testSettingsHaveSoundForNewSongs() {
         let app = launch("settings")
         let studio = app.switches["settings.sound.studio-mix"]
-        for _ in 0..<12 where !(studio.exists && studio.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if studio.exists && studio.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(studio.exists, "Settings › Sound for new songs › Studio mix")
         XCTAssertTrue(isOn(studio), "New songs start with the studio mix")
         XCTAssertTrue(any(app, "settings.sound.feel").exists && app.switches["settings.sound.touch"].exists)
         shoot("58-settings-sound")
         let thisSong = app.buttons["settings.sound.this-song"]
-        for _ in 0..<4 where !(thisSong.exists && thisSong.isHittable) { app.swipeUp() }
+        for _ in 0..<4 { if thisSong.exists && thisSong.isHittable { break }; app.swipeUp() }
         thisSong.tap()
         XCTAssertTrue(any(app, "studio-mix.toggle").waitForExistence(timeout: 10), "Settings open this song's studio mix")
         XCTAssertFalse(isOn(any(app, "studio-mix.toggle")), "The settings never change an older song")

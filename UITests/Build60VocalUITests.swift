@@ -34,7 +34,8 @@ final class Build60VocalUITests: XCTestCase {
     /// Back up the list by slow drags: a fling at its top would close the sheet.
     @MainActor private func scrollBack(to element: XCUIElement, in app: XCUIApplication) {
         let band = app.sheetBand(), origin = app.coordinate(withNormalizedOffset: .zero)
-        for _ in 0..<12 where !element.exists {
+        for _ in 0..<12 {
+            if element.exists { break }
             origin.withOffset(CGVector(dx: 12, dy: band.lowerBound + 40))
                 .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: 12, dy: band.upperBound - 60)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
@@ -64,10 +65,10 @@ final class Build60VocalUITests: XCTestCase {
         app.buttons["Custom…"].tap()
         let first = app.steppers["audio.punch.from"], last = app.steppers["audio.punch.to"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
-        for _ in 0..<12 where Int(first.value as? String ?? "") ?? 0 > from { first.buttons.element(boundBy: 0).tap() }
-        for _ in 0..<12 where Int(first.value as? String ?? "") ?? 0 < from { first.buttons.element(boundBy: 1).tap() }
-        for _ in 0..<12 where Int(last.value as? String ?? "") ?? 0 > to { last.buttons.element(boundBy: 0).tap() }
-        for _ in 0..<12 where Int(last.value as? String ?? "") ?? 0 < to { last.buttons.element(boundBy: 1).tap() }
+        for _ in 0..<12 { guard Int(first.value as? String ?? "") ?? 0 > from else { break }; first.buttons.element(boundBy: 0).tap() }
+        for _ in 0..<12 { guard Int(first.value as? String ?? "") ?? 0 < from else { break }; first.buttons.element(boundBy: 1).tap() }
+        for _ in 0..<12 { guard Int(last.value as? String ?? "") ?? 0 > to else { break }; last.buttons.element(boundBy: 0).tap() }
+        for _ in 0..<12 { guard Int(last.value as? String ?? "") ?? 0 < to else { break }; last.buttons.element(boundBy: 1).tap() }
     }
 
     /// Three loop passes over bars 1–2, stopped as the fourth begins: a stack of three takes.

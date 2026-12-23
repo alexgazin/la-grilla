@@ -172,7 +172,7 @@ final class Build65GridUITests: XCTestCase {
         XCTAssertEqual(whole.value as? String, "Off")
 
         // Pinching out stops with the whole song in view.
-        for _ in 0..<3 where !allPartsInView(app) { timeline.pinch(withScale: 0.2, velocity: -4) }
+        for _ in 0..<3 { if allPartsInView(app) { break }; timeline.pinch(withScale: 0.2, velocity: -4) }
         // Second 65 run: a quick pinch also read as the two-finger undo tap, and the song was gone.
         XCTAssertEqual(songBars(app), "48 bars", "A pinch never undoes the song")
         XCTAssertTrue(eventually(5) { self.allPartsInView(app) }, "The pinch zooms out to the whole song")
@@ -240,7 +240,8 @@ final class Build65GridUITests: XCTestCase {
         shoot("65-follow")
 
         // A hand drags the bars back to the start: the follow leaves them there while the song plays on.
-        for _ in 0..<5 where !inView(first, timeline) {
+        for _ in 0..<5 {
+            if inView(first, timeline) { break }
             let start = timeline.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: timeline.frame.width * 0.15, dy: 14))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: timeline.frame.width * 0.7, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
             RunLoop.current.run(until: Date().addingTimeInterval(0.8))

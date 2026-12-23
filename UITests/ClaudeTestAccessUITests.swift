@@ -34,7 +34,7 @@ final class ClaudeTestAccessUITests: XCTestCase {
 
         let settings = launch(["--screen", "settings"])
         let badge = settings.descendants(matching: .any)["ai.test-access"].firstMatch
-        for _ in 0..<12 where !badge.exists { settings.swipeUp() }
+        for _ in 0..<12 { if badge.exists { break }; settings.swipeUp() }
         XCTAssertTrue(badge.waitForExistence(timeout: 5), "Settings say Claude is connected with the link's code")
         // 66 · Guideline 2.2: neutral words, nothing that reads as a test build.
         XCTAssertEqual(badge.label, "Claude connected · access code")
@@ -51,7 +51,7 @@ final class ClaudeTestAccessUITests: XCTestCase {
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         app.terminate()
         let settings = launch(["--screen", "settings"])
-        for _ in 0..<12 where !settings.descendants(matching: .any)["ai.route"].firstMatch.exists { settings.swipeUp() }
+        for _ in 0..<12 { if settings.descendants(matching: .any)["ai.route"].firstMatch.exists { break }; settings.swipeUp() }
         XCTAssertFalse(settings.descendants(matching: .any)["ai.test-access"].firstMatch.exists, "An invalid code is ignored")
     }
 
@@ -60,13 +60,13 @@ final class ClaudeTestAccessUITests: XCTestCase {
     @MainActor func testTheBuiltInCodeTurnsOnClaudeWithoutAKeyOrALink() {
         let settings = launch(["--reset-claude-access", "--builtin-claude", "--screen", "settings"])
         let badge = settings.descendants(matching: .any)["ai.test-access"].firstMatch
-        for _ in 0..<12 where !badge.exists { settings.swipeUp() }
+        for _ in 0..<12 { if badge.exists { break }; settings.swipeUp() }
         XCTAssertTrue(badge.waitForExistence(timeout: 5), "Settings say Claude is connected with built-in access")
         // 66 · Guideline 2.2: neutral words, nothing that reads as a test build.
         XCTAssertEqual(badge.label, "Claude connected · built-in access")
         XCTAssertFalse(settings.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "test access")).firstMatch.exists)
         let code = settings.textFields["ai.code"]
-        for _ in 0..<6 where !code.exists { settings.swipeUp() }
+        for _ in 0..<6 { if code.exists { break }; settings.swipeUp() }
         XCTAssertTrue(code.exists, "The connection is the La Grilla server")
         let value = code.value as? String ?? ""
         XCTAssertTrue(value.isEmpty || value == code.placeholderValue, "The built-in code stays out of the field: \(value.count) characters")
