@@ -12,7 +12,17 @@ import Testing
         ("Fm Db Ab Eb", 5, true), ("Dm9 Gm7 Bbmaj7 A7", 2, true), ("Am Am Am Am", 9, true),
         ("A7 D7 A7 E7", 9, false), ("E A E B", 4, false),
         // Borrowed from the minor key on the same note, and chords without a third.
-        ("C Bb G Ab", 0, false), ("C Fm C G", 0, false), ("E5 G5 A5 E5", 4, true), ("A5 F5 C5 G5", 9, true)
+        ("C Bb G Ab", 0, false), ("C Fm C G", 0, false), ("E5 G5 A5 E5", 4, true), ("A5 F5 C5 G5", 9, true), ("G B C Cm", 7, false),
+        // The first chord is not home: the notes and the cadence say so.
+        ("F G C Am", 0, false), ("F Am C G", 0, false), ("F G Em Am", 9, true), ("C D Bm Em", 4, true), ("C G D Am", 7, false),
+        ("Fmaj7 Em7 Dm7 Cmaj7", 0, false), ("Ebmaj7 Dm7 Gm7 Gm7", 7, true), ("Am7 D7 Gmaj7 Cmaj7", 7, false), ("Am Dm G C", 0, false),
+        ("Bb C Dm Dm", 2, true), ("Abmaj7 Bb7 Gm7 Cm7", 0, true), ("Dbmaj7 C7 Fm Ab", 5, true), ("Am C G D", 7, false),
+        // Two chords, a dominant of the next chord, a blues, a mixolydian riff, whole standards.
+        ("C F C F", 0, false), ("G C G C", 7, false), ("Am Dm Am Dm", 9, true), ("C7 Fmaj7", 5, false), ("Cm Fm Cm G7", 0, true),
+        ("C A7 Dm G", 0, false), ("E7 A7 D7 G", 7, false), ("E D A E", 4, false),
+        ("A7 A7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7", 9, false),
+        ("Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 Am7", 9, true), ("Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm Gm", 7, true),
+        ("Am Dm G C F Bdim E E", 9, true), ("C G Am E F G C Am", 0, false)
     ]) func theKeyOfAProgression(_ chords: String, _ root: Int, _ minor: Bool) throws {
         let key = try #require(ChordKeyFinder.key(ofSymbols: chords.split(separator: " ").map(String.init)))
         #expect(key.root == root && key.minor == minor, "\(chords): \(Chord.roots[key.root]) \(key.minor ? "minor" : "major")")

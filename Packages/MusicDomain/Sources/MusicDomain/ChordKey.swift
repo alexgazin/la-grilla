@@ -33,29 +33,63 @@ public enum ChordKeyFinder {
         return tones.contains(3) && !tones.contains(4) ? true : tones.contains(4) ? false : nil
     }
 
+    private static func hasSeventh(_ chord: Chord) -> Bool { chord.effectiveIntervals.contains { $0 % 12 == 10 } }
+
+    /// A chord that can lead a fourth up: a major third and no major seventh ("G", "G7", not "Gmaj7").
+    private static func isDominant(_ chord: Chord) -> Bool { isMinor(chord) == false && !chord.effectiveIntervals.contains { $0 % 12 == 11 } }
+
+    /// How well a key fits. Notes outside the scale count most: a line in that key would rub against the chord. Between keys that hold
+    /// all the notes the place of the tonic decides: the first chord, the last one, and what the dominant leads to.
     static func score(_ chords: [Chord], root: Int, minor: Bool) -> Double {
         let scale = minor ? minorScale : majorScale
-        var total = 0.0
-        for chord in chords {
-            let tones = Set(chord.effectiveIntervals.map { (degree(chord, root) + $0) % 12 })
-            // The dominant of a minor key has the raised seventh; a major key borrows chords from the minor key on the same note.
-            let own = minor && [7, 11].contains(degree(chord, root)) ? scale.union([11]) : scale
-            func share(_ notes: Set<Int>) -> Double { Double(tones.intersection(notes).count) / Double(max(1, tones.count)) }
-            total += minor ? share(own) : max(share(own), 0.75 * share(minorScale))
+        // One chord held over several bars is one step of the progression, which goes round.
+        var steps: [Chord] = []
+        for chord in chords where steps.last.map({ $0.root != chord.root || isMinor($0) != isMinor(chord) }) ?? true { steps.append(chord) }
+        func tones(_ chord: Chord) -> Set<Int> { Set(chord.effectiveIntervals.map { (degree(chord, root) + $0) % 12 }) }
+        func share(_ chord: Chord, _ notes: Set<Int>) -> Double {
+            let all = tones(chord)
+            return Double(all.intersection(notes).count) / Double(max(1, all.count))
         }
-        total /= Double(chords.count)
-        // Home: a chord on the key's note with the key's third. A major chord there speaks against the minor key and the other way round.
-        func home(_ chord: Chord) -> Double {
-            guard degree(chord, root) == 0 else { return 0 }
+        /// A dominant seventh that goes a fourth up to a chord without one leads on (D7 before G); in a blues A7 goes to D7 and stays home.
+        func leadsOn(_ chord: Chord, _ next: Chord) -> Bool {
+            isDominant(chord) && hasSeventh(chord) && (chord.root + 5) % 12 == ((next.root % 12) + 12) % 12 && !(isDominant(next) && hasSeventh(next))
+        }
+        /// Home: a chord on the key's note with the key's third. A major chord there speaks against the minor key and the other way round.
+        func home(_ chord: Chord, _ next: Chord) -> Double {
+            guard degree(chord, root) == 0, !leadsOn(chord, next) else { return 0 }
             return isMinor(chord).map { $0 == minor ? 1 : -1 } ?? 0.6
         }
-        func leads(_ chord: Chord) -> Bool { degree(chord, root) == 7 && isMinor(chord) == false }
-        total += 0.3 * home(chords[0]) + 0.12 * home(chords[chords.count - 1])
-        total += 0.1 * (chords.map(home).max() ?? 0)
-        if chords.contains(where: leads) { total += 0.08 }
-        for (index, chord) in chords.enumerated() where leads(chord) {
-            if home(chords[(index + 1) % chords.count]) > 0 { total += 0.12; break }
+        func leads(_ chord: Chord) -> Bool { degree(chord, root) == 7 && isDominant(chord) }
+        func fit(_ chord: Chord, next: Chord) -> Double {
+            let place = degree(chord, root)
+            // The dominant of a minor key has the raised seventh; a major key borrows chords from the minor key on the same note.
+            var best = share(chord, minor && (place == 7 || place == 11) ? scale.union([11]) : scale)
+            if !minor { best = max(best, 0.75 * share(chord, minorScale)) }
+            guard isDominant(chord), best < 0.9 else { return best }
+            // The seventh of a blues on the first and the fourth step; the dominant of the chord that follows (A7 before Dm in C).
+            if !minor, place == 0 || place == 5, !leadsOn(chord, next), share(chord, scale.union([place == 0 ? 10 : 3])) == 1 { return 0.9 }
+            if place != 7, place != 11, (chord.root + 5) % 12 == ((next.root % 12) + 12) % 12, share(next, scale) == 1 { return max(best, 0.85) }
+            return best
         }
+        func after(_ index: Int, _ offset: Int) -> Chord { steps[(index + offset) % steps.count] }
+        var fits = 0.0, homes: [Double] = []
+        var step = -1
+        for (index, chord) in chords.enumerated() {
+            if index == 0 || chords[index - 1].root != chord.root || isMinor(chords[index - 1]) != isMinor(chord) { step += 1 }
+            fits += fit(chord, next: after(step, 1))
+            homes.append(home(chord, after(step, 1)))
+        }
+        var total = 1 - 5 * (1 - fits / Double(chords.count))
+        total += 0.35 * homes[0] + 0.12 * homes[homes.count - 1] + 0.2 * (homes.max() ?? 0)
+        guard steps.contains(where: leads) else { return total }
+        total += 0.08
+        let homeward = steps.indices.filter { leads(steps[$0]) && home(after($0, 1), after($0, 2)) > 0 }
+        if !homeward.isEmpty { total += 0.12 }
+        // The full cadence: the second step (with a minor third) or the fourth before that dominant.
+        if steps.count > 2, homeward.contains(where: { index in
+            let before = after(index, steps.count - 1), place = degree(before, root)
+            return place == 5 || (place == 2 && isMinor(before) == true)
+        }) { total += 0.15 }
         return total
     }
 }
