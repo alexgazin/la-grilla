@@ -57,6 +57,8 @@ struct AIOriginMark: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(AIStrings.t(origin == .claude ? ClaudeDisclosure.markSpoken : ClaudeDisclosure.onDeviceSpoken)))
+        // 84: a line to read. Without the trait it counts as something to touch, 15 pt high (the audit of the Assistant's screen).
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityIdentifier(origin == .claude ? "ai.mark.claude" : "ai.mark.local")
     }
 }

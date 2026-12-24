@@ -475,8 +475,8 @@ runs. Most of their failures were the tests' own (a control under another one, a
 - The notice of a finished stem separation did not appear, and "Got it" could not remove it.
 - Undo stood beside spoken actions that change nothing. "Listening…" stayed while nothing listened.
 
-Still to be shown: dragging a clip to another bar. Its cases last passed in November, on ARM machines. On the Intel machines the simulator's drag
-service was never started before the cases ran, so they say nothing about the app; it gets more time there now.
+Dragging a clip or a whole part to another bar passes as well, on 24 December. On the Intel machines the simulator's drag
+service had never been started before those cases ran; it gets more time there now.
 Opening a song of 256 bars still holds the screen while the Grid is made.
 
 ## 84 · The export of a hosted plug-in

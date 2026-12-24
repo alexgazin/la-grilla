@@ -396,7 +396,8 @@ import SwiftUI
         let kernel=try pointer(audio)
         // The following two Session edits run in one MainActor turn,
         // safely away from the six-second bar, with no pending setup seek.
-        try await wait(audio){audio.tick>240 && audio.tick<960}
+        // 84: in the first quarter of any bar. An Intel machine is past the first bar when the MIDI endpoints have connected.
+        try await wait(audio,timeout:8){let beat=audio.tick.truncatingRemainder(dividingBy:3840);return beat>240 && beat<960}
         let clock=audio.clock
         session.edit{try $0.addMelody()}
         try require(audio.pendingSnapshot,"Structural edit did not remain pending")
