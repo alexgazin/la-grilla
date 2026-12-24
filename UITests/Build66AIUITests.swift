@@ -184,11 +184,15 @@ final class Build66AIUITests: XCTestCase {
             for _ in 0..<4 { if any(app, link).exists { break }; app.swipeUp(velocity: .slow) }
             XCTAssertTrue(any(app, link).exists, "Both privacy policies: \(link)")
         }
-        for _ in 0..<6 { if music.isHittable { break }; app.swipeDown() }
+        // The way to the links leaves the first kind above the sheet's bar, where it still counts as hittable: a tap there
+        // meets the status bar, and the list goes back to its top.
+        for _ in 0..<6 { if music.exists { break }; app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(app.reach(music, in: app.sheetBand()), "The first kind is clear of the bar")
         switchOn(music)
         let withdraw = any(app, "ai.consent.withdraw")
         for _ in 0..<8 { if withdraw.exists { break }; app.swipeDown() }
         XCTAssertTrue(withdraw.waitForExistence(timeout: 5), "Withdraw appears once something is allowed")
+        app.reach(withdraw, in: app.sheetBand())
         shoot("66-ai-settings-consent")
         withdraw.tap()
         for _ in 0..<16 { if music.exists && music.isHittable { break }; app.swipeUp() }
