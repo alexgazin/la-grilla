@@ -50,8 +50,10 @@ jobs:
           awk 'NR % 3 == ${{ matrix.part }} % 3' /tmp/suites.txt > /tmp/mine.txt
           wc -l < /tmp/mine.txt
           filter="^($(sed 's/\./\\./g' /tmp/mine.txt | paste -sd '|' -))(/|$)"
-          swift test --skip-build --filter "$filter" > /tmp/domain.log 2>&1 || code=$?
-          grep -E "✘|Test run with|error:|Fatal|Signal" /tmp/domain.log | tail -80 || true
+          # 84: a thread of an iPhone or a Mac has 512 KB of stack, one of Linux 8 MB: a request that needs more than the phone has
+          # crashed only there.
+          (ulimit -S -s 512; swift test --skip-build --filter "$filter") > /tmp/domain.log 2>&1 || code=$?
+          grep -E "✘|Test run with|error:|Fatal|Signal|[Ss]ignal code|Crash" /tmp/domain.log | tail -80 || true
           exit ${code:-0}
       - uses: actions/upload-artifact@v4
         if: always()
