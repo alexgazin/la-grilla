@@ -172,23 +172,14 @@ enum TakePlacement {
         return number
     }
 
-    /// Punch-in over `range`: into the take group it touches, else a new group whose take
-    /// 1 is the old clip under the range (when one clip covers it all) and take 2 the punch.
+    /// Punch-in over `range`: into the take group it touches, else a new group with the clips that
+    /// lay under the range as its older takes.
     private static func punch(_ record: AudioAssetRecord, range: Range<Int>, startTick: Int, skip: Double, usable: Double, track: inout AudioTrack, bpm: Double) throws -> Int {
         func fileTime(_ tick: Int) -> Double { skip + AudioTrackEditing.seconds(ticks: tick - startTick, bpm: bpm) }
         guard fileTime(range.lowerBound) >= 0, fileTime(range.lowerBound) < usable else { throw TakePlacementError.nothingKept }
         // 84: also when the recording began after the group did: the pass went into a group of its own, and both sounded at once.
         if let number = AudioComp.joinPunch(record.id, over: range, recordStart: startTick, skip: skip, track: &track, bpm: bpm) { return number }
-        var group = TakeGroup(start: range.lowerBound, length: range.count)
-        if let old = track.clips.first(where: { $0.start <= range.lowerBound && $0.end(bpm: bpm) >= range.upperBound }) {
-            group.takes.append(AudioComp.under(old, at: range.lowerBound, bpm: bpm))
-        }
-        let pass = TakeRef(assetID: record.id, offset: fileTime(range.lowerBound), number: group.takes.count + 1)
-        group.takes.append(pass)
-        group.comp = [CompSegment(start: range.lowerBound, end: range.upperBound, take: pass.id)]
-        track.clips = AudioComp.carve(range, from: track.clips, bpm: bpm)
-        track.takeGroups = (track.takeGroups ?? []) + [group]
-        return pass.number
+        return AudioComp.newPunch(record.id, over: range, recordStart: startTick, skip: skip, track: &track, bpm: bpm)
     }
 }
 

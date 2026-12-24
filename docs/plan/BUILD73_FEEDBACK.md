@@ -835,7 +835,7 @@ Linux 8 MB. A debug build needed up to 448 KB for one request and more than 512 
   needs about 240 KB now, "Whole song" 352 KB, and the four classes that died pass with 430 KB. 1,945 request texts read as before, word by word.
 - `domain-linux.yml` runs the suite with 480 KB, so Linux finds the next one.
 - iPad Air on its side: `testFloatingBarsDoNotCover` swiped from the middle of the scroll view, and the hint rail lay there and kept the swipe.
-  It drags on the grid itself now. The grid did not move in the recording of either attempt; no bar covered the last track.
+  It drags from the middle of the window now (a first repair still met the tool rail on its side). The grid did not move in the recording of either attempt; no bar covered the last track.
 
 ## 84 · A punch-in joins the takes it was sung over
 - Found by `testPunchInAddsATakeToTheGroup` on a slow machine, and a fault of the app since build 60: the pass joined the group of takes only when the
@@ -843,18 +843,19 @@ Linux 8 MB. A debug build needed up to 448 KB for one request and more than 512 
   time for the whole run-up, made a second group, and the old and the new pass sounded at once.
 - `AudioComp.joinPunch` puts the pass into the group it touches wherever the file began. The group grows when the range is longer, another group under
   the range is silent there, and a full group lets go of a take that is not heard. `Build84PunchTests`.
-- An independent look at that repair found six more faults of punched and looped takes, each shown by a probe before it was repaired:
+- An independent look at that repair found seven more faults of punched and looped takes, each shown by a probe before it was repaired:
   - A double (of either kind) of a pass that began after its group asked for sound from before the file. The engine refused every recorded track then,
     and an export failed. The double begins with the pass now. New with the repair above; in no released build.
   - A punch stopped early, or by a spoken "stop", silenced the old take up to the end of the range. It goes on where the new one ends.
   - A punch or loop take into a full group (32) could throw away the take the double plays. The song was refused then and the new recording deleted.
     A take the double plays counts as heard.
-  - Loop takes over bars that only partly match a group, or over ordinary clips, sounded together with them. Now they are alone there; a clip that lay
-    over all of the bars is take 1.
-  - A take chosen, or suggested by "Suggest the steadiest phrases", in bars that another group plays sounded twice. A chosen one is heard alone, and
-    no phrase is suggested there.
+  - Loop takes over bars that only partly match a group, or over ordinary clips, sounded together with them. Now they are alone there. The clips that lay in the
+    bars stay as older takes, also one that ends its latency before the bar line; so do those under a punch.
+  - A take chosen, or suggested by "Suggest the steadiest phrases", in bars that another group plays sounded twice. A chosen or suggested one is
+    heard alone.
+  - "Second take" as the double took a take of the first group, also when later takes had silenced it. It takes one of the group that is heard.
   - "Delete unused takes" was refused while the double played one of them. It is not counted as unused.
-- The rules live in the domain now (`AudioComp.joinPunch`, `joinLoop`, `hush`, `carve`, `letGo`), with tests; the screens were type-checked, not tried.
+- The rules live in the domain now (`AudioComp.joinPunch`, `newPunch`, `joinLoop`, `adopt`, `hush`, `carve`, `letGo`, `secondTake`), with tests; the screens were type-checked, not tried.
 - Not repaired: takes that are already in two overlapping groups in a saved song stay so; Undo or silence one of them.
 - `testPresetRoomAndTuneOnTheTrack`: one short drag of the test ended at 36 and 38 % instead of 50 on a slow machine. The case tries again and takes
   45 to 55. Why the drag falls short is not known; on a phone it was not seen or looked for.

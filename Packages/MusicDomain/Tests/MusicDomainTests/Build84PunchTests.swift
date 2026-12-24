@@ -140,8 +140,6 @@ struct Build84PunchTests {
         var project = try song(group(0..<2, takes: 1), [group(2..<4, takes: 1)])
         _ = try punch(&project, 1 * barTicks..<3 * barTicks, from: 0)
         let second = project.audioTracks![0].takeGroups![1]
-        #expect(AudioComp.isTaken(2 * barTicks..<3 * barTicks, on: project.audioTracks![0], except: second.id))
-        #expect(!AudioComp.isTaken(3 * barTicks..<4 * barTicks, on: project.audioTracks![0], except: second.id))
         project.audioTracks![0].takeGroups![1].comp = AudioComp.assign(second.comp, range: 2 * barTicks..<3 * barTicks, take: second.takes[0].id)
         AudioComp.hush(&project.audioTracks![0], except: second.id, over: 2 * barTicks..<3 * barTicks)
         try project.validate()
@@ -158,5 +156,53 @@ struct Build84PunchTests {
         #expect(throws: MusicError.unsupportedSchema) { try project.validate() }
         project.normalizeSchema()
         try project.validate()
+    }
+
+    /// A recording ends its latency before the bar line; it, short ones and one beside a group stay as takes. The probe lost them.
+    @Test func whatLayUnderNewTakesStaysAsATake() throws {
+        func plain(_ clips: [AudioClip], groups: [TakeGroup]? = nil) throws -> Project {
+            var project = try song(group(0..<1, takes: 1))
+            project.audioTracks![0].takeGroups = groups
+            project.audioTracks![0].clips = clips.map { var clip = $0; clip.assetID = project.audioAssets![0].id; return clip }
+            return project
+        }
+        let some = UUID(), new = UUID()
+        for clips in [[AudioClip(assetID: some, start: 0, offset: 0.02, duration: 7.98)], [AudioClip(assetID: some, start: barTicks, offset: 0, duration: 1), AudioClip(assetID: some, start: 2 * barTicks, offset: 5, duration: 2)]] {
+            var project = try plain(clips)
+            let old = project.audioTracks![0].clips
+            #expect(AudioComp.joinLoop(new, passes: [0.02, 8.02], over: 0..<4 * barTicks, track: &project.audioTracks![0], bpm: 120) == 2)
+            let group = project.audioTracks![0].takeGroups![0]
+            #expect(group.takes.count == old.count + 2 && group.takes.map(\.number) == Array(1...old.count + 2) && project.audioTracks![0].clips.isEmpty)
+            #expect(group.comp.map(\.take) == [group.takes.last!.id])
+            for (take, clip) in zip(group.takes, old) { #expect(abs(take.offset - (clip.offset - Double(clip.start) / Double(ppq) * 0.5)) < 1e-6) }
+            // The same bars again: the group gets two more and nothing twice.
+            #expect(AudioComp.joinLoop(new, passes: [16.02, 24.02], over: 0..<4 * barTicks, track: &project.audioTracks![0], bpm: 120) == 2)
+            #expect(project.audioTracks![0].takeGroups![0].takes.count == old.count + 4)
+        }
+        // A punch into the last bar of a recording that ends 20 ms early.
+        var project = try plain([AudioClip(assetID: some, start: 0, offset: 0.02, duration: 7.98)])
+        #expect(AudioComp.newPunch(new, over: 3 * barTicks..<4 * barTicks, recordStart: 2 * barTicks, skip: 0.02, track: &project.audioTracks![0], bpm: 120) == 2)
+        #expect(project.audioTracks![0].takeGroups![0].takes.map { ($0.offset * 1000).rounded() } == [6020, 2020])
+        // A punch stopped at once keeps what lay there too; the double takes a whole pass, not the short clip under it.
+        project = try plain([AudioClip(assetID: some, start: 0, offset: 0, duration: 8)])
+        #expect(AudioComp.newPunch(new, over: barTicks..<barTicks + 200, recordStart: 0, skip: 0, track: &project.audioTracks![0], bpm: 120) == 2)
+        project = try plain([AudioClip(assetID: some, start: barTicks, offset: 0, duration: 1)])
+        #expect(AudioComp.joinLoop(new, passes: [0, 8], over: 0..<4 * barTicks, track: &project.audioTracks![0], bpm: 120) == 2)
+        #expect(AudioComp.secondTake(project.audioTracks![0]) == project.audioTracks![0].takeGroups![0].takes[1].id)
+        // A clip that only reaches 100 ms into the bars goes on beside them and is no take.
+        project = try plain([AudioClip(assetID: some, start: 0, offset: 0, duration: 4.1)])
+        #expect(AudioComp.joinLoop(new, passes: [0], over: 2 * barTicks..<4 * barTicks, track: &project.audioTracks![0], bpm: 120) == 1)
+        #expect(project.audioTracks![0].takeGroups![0].takes.count == 1 && project.audioTracks![0].clips.count == 1)
+    }
+
+    @Test func theDoubleIsATakeOfTheGroupThatIsHeard() throws {
+        var project = try song(group(0..<4, takes: 2))
+        #expect(AudioComp.joinLoop(project.audioAssets![0].id, passes: [0, 16], over: 0..<8 * barTicks, track: &project.audioTracks![0], bpm: 120) == 2)
+        let groups = project.audioTracks![0].takeGroups!
+        #expect(AudioComp.secondTake(project.audioTracks![0]) == groups[1].takes[0].id)
+        project.audioTracks![0].double = DoubleSettings(mode: .real, take: AudioComp.secondTake(project.audioTracks![0]))
+        AudioTrackEditing.normalize(&project)
+        try project.validate()
+        #expect(!VocalExtras.clips(project).isEmpty)
     }
 }

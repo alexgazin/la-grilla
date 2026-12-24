@@ -106,7 +106,7 @@ struct CompLanesView: View {
     private var lane: Int { session.project.audioTracks?.firstIndex { $0.id == trackID } ?? 0 }
     private var track: AudioTrack? { session.project.audioTracks?.first { $0.id == trackID } }
     private var groups: [TakeGroup] { track?.takeGroups ?? [] }
-    private var group: TakeGroup? { groups.first { $0.id == groupID } ?? groups.first }
+    private var group: TakeGroup? { groups.first { $0.id == groupID } ?? groups.first { item in item.comp.contains { $0.take != nil } } ?? groups.first }
 
     var body: some View {
         List {
@@ -238,7 +238,6 @@ struct CompLanesView: View {
 
     private func suggest(_ group: TakeGroup) {
         let choices = CompEditing.steadiest(group, phrases: CompEditing.phrases(group, byBeat: false), levels: levels, bpm: session.project.bpm)
-            .filter { choice in track.map { !AudioComp.isTaken(choice.0, on: $0, except: group.id) } ?? true }
         guard !choices.isEmpty else { return }
         session.edit { p in
             guard let t = p.audioTracks?.firstIndex(where: { item in item.id == trackID }),
@@ -246,6 +245,7 @@ struct CompLanesView: View {
             var current = p.audioTracks![t].takeGroups![g]
             for (phrase, take) in choices { current.comp = CompEditing.choose(take, in: phrase, comp: current.comp, group: current) }
             p.audioTracks![t].takeGroups![g] = current
+            for (phrase, _) in choices { AudioComp.hush(&p.audioTracks![t], except: group.id, over: phrase) }
         }
     }
 

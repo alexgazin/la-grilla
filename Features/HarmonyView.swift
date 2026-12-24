@@ -520,9 +520,8 @@ struct DoublingCard: View {
             let track = project.audioTracks![t]
             var settings = track.double ?? DoubleSettings.artificial(amount: 0.5) ?? DoubleSettings(mode: .artificial)
             if real {
-                let lead = track.takeGroups?.first?.comp.first?.take
                 settings.mode = .real
-                settings.take = track.takeGroups?.first?.takes.first { take in take.id != lead && take.muted != true }?.id
+                settings.take = AudioComp.secondTake(track)
             } else {
                 settings.mode = .artificial; settings.take = nil
             }
