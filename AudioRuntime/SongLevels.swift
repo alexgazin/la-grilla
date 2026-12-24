@@ -194,7 +194,9 @@ extension Session {
             }
             var next = project
             guard AutoLevels.apply(levels, measured: song, to: &next) else { return }
-            automaticEdit(joining: project.revision == song.revision) { _ = AutoLevels.apply(levels, measured: song, to: &$0) }
+            let revision = project.revision
+            automaticEdit(joining: revision == song.revision) { _ = AutoLevels.apply(levels, measured: song, to: &$0) }
+            quickTrackLevelled(from: revision)
             SongLevels.remember(song, as: project, holding: held)
         }
     }

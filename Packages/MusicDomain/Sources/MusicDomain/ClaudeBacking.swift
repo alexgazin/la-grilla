@@ -611,6 +611,13 @@ public enum ClaudeBacking {
         if !silent.isEmpty, !asksAlone, result.tracks[1].locked == true {
             repairs.append(NSLocalizedString("The drums track is locked, so the drums stay as they are.", comment: "AI repair"))
         }
+        // 84: a part that names the answer's own chord instrument plays with the song, also where the style's guitar took that everyday piano's
+        // place; one that the words name stays.
+        func isAnswersOwnChords(_ asked: String) -> Bool {
+            guard let own = plan.instruments?.chords.flatMap({ InstrumentCatalog.repair($0, role: .harmony)?.entry.id }),
+                  InstrumentCatalog.repair(asked, role: .harmony)?.entry.id == own else { return false }
+            return !InstrumentRequest.readings(wordList).contains { !$0.negated && $0.entry.id == own }
+        }
         for (number, (part, index)) in zip(parts, targets).enumerated() where index < result.sections.count {
             let section = result.sections[index]
             let existing = BackingEditor.chordSlots(result, sectionID: section.id)
@@ -618,7 +625,8 @@ public enum ClaudeBacking {
             let keep = ((held.pitched || (brief.form == .keep && brief.lockedSections.contains(section.id))) && !existing.isEmpty) || locked
             if locked && index == targets.first { repairs.append(NSLocalizedString("The chords track is locked, so the chords stay as they are.", comment: "AI repair")) }
             // 74: the chord instrument this part plays when it is not the song's (a free or appended form only).
-            if brief.form != .keep, !locked, let asked = part.instrument, !asked.trimmingCharacters(in: .whitespaces).isEmpty {
+            if brief.form != .keep, !locked, let asked = part.instrument, !asked.trimmingCharacters(in: .whitespaces).isEmpty,
+               !isAnswersOwnChords(asked) {
                 partInstruments.append(.init(sectionID: section.id, asked: asked))
             }
             if !keep {

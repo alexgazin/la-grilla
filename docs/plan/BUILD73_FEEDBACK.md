@@ -745,3 +745,26 @@ The second independent check read the notes of the composed songs themselves and
 - **After a solo the band comes back.** "Solo tabla", then "add a flute and a bass": the app lifts only the mutes it set itself. "A little faster" keeps the solo.
 - **A style that lives on its beat gets one** when the answer has none, with a note (168 of 240, now 240).
 - **Tests.** 50 new tests in two files; 35 of the 48 that could be tried on the start state fail there. The suites that touch these files pass (792 older tests); the complete suite passed on the merged code.
+
+## 84 · The composer does what the words say
+
+- **Result on the check's own requests** (offline composer, variation 0, all packs): 1,025 of 1,678 songs clean before, 1,605 of 1,739 now. No request that was right before is wrong now. Core list in variations 3, 5 and 7: 981 -> 1,379 of 1,434.
+- **Refusals.** One reader for every wording in English and Russian. Refusing one kind of keys keeps the piano, "Avoid:" refuses what follows, and a refusal before the style no longer costs the drums. Wrong answers in the refusal matrix: English 680 -> 86 of 1,782, Russian 530 -> 72 of 1,926.
+- **Instruments.** Hyphenated names, "keys"/«клавиши», «ударка», slang, typing slips and slash lists are read. "Only", "solo", the musician's own instrument and "electric guitar without distortion" do what they say.
+- **Styles and names.** About 100 artist names give their style, and an unknown name gets a note. Gypsy jazz, klezmer, delta blues, bachata and symphonic metal have bands of their own. Rock, bossa nova, tango and others keep their defining instrument.
+- **Variety.** Over 707 tester phrases: distinct line-ups 178 -> 184, tempos 87 -> 90, drum parts 574 -> 567.
+- **Form.** Length, parts, "no intro" and chords per bar are read from the words (three lists: 19 -> 125 of 129 clean).
+- **Claude answers** in another key or with other chords are moved to the ones asked for, and the song says so.
+- **Typed edits.** "Everything except X", bar ranges, "don't touch" and "but not the drums" work on the part they name. Replacing or making something quieter adds no instrument. "For two bars" without a selected place is reported as not understood instead of muting the whole song.
+- **Track Builder** reads the same styles, keys and instruments as the composer. «Чистый грув»/"pure groove" gives drums and bass; «без грува»/"no groove" does not.
+- **Assistant** takes fewer new songs for edits and the other way round: wrong routes 97 -> 55 of 490.
+- **Speed.** A 2,000-character request is planned in 0.18 s; without the cache the new reader took 1.31 s.
+- **Tests.** 33 new tests; 862 tests in 102 suites pass on Linux. Six older tests were changed because they asked for the old behaviour.
+- **Still open.** Three or more pitched instruments (separate work); a few refusal wordings («нет G» at the start, "noX" as one word); metre and length in the Track Builder's sketch; "surprise me" and bare style words over an existing song; a defining instrument missing in some variations (klezmer, French chanson, bebop).
+- **Not checked.** The app was not built or run with these changes, and nobody has listened to the songs. The refusal matrix, routing and Track Builder figures come from just before the last three small commits.
+- **After the merge** with the drum repairs the complete suite named three interactions, all repaired: what came out wrong ("вместо … вылезали …", "instead of it I got …") is no longer asked for; Daft Punk, house and disco play their machine, not a drummer's phrase; a pace alone ("a slow song in D minor") goes to the composer, not to the Track Builder. Neoclassical piano is 66 to 84 BPM again.
+- **An answer's everyday piano** gives way to the guitar of a rock song or a bossa nova unless the words name the piano; a part that repeats that piano as its own instrument no longer adds a track.
+
+## 84 · A track in a minute keeps its levels on a slow phone
+
+The levels of a new track have five seconds. Later than that they were thrown away, and the track stayed about 18 dB quieter than a song of the assistant's. They now follow at the first quiet moment, as part of the track: one Undo takes both back, and its card stays. Found by the interface test on a slow simulator; not measured on a phone.

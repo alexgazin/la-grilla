@@ -18,8 +18,10 @@ import Testing
 
     static let brief = BackingBrief(style: "rock", keepKeyAndTempo: false, form: .free)
 
-    static func build(_ instruments: [String?]) throws -> ClaudeBacking.Result {
-        try ClaudeBacking.candidate(try plan(instruments), brief: brief, project: .demo())
+    static func build(_ instruments: [String?], words: String = "rock") throws -> ClaudeBacking.Result {
+        var brief = brief
+        brief.style = words
+        return try ClaudeBacking.candidate(try plan(instruments), brief: brief, project: .demo())
     }
 
     static func notes(_ project: Project, track: Int, section: Int) -> [CompiledNote] {
@@ -28,7 +30,8 @@ import Testing
     }
 
     @Test func aHandpanIntroThenTheBand() throws {
-        let result = try Self.build(["hang", "", ""])
+        // 84: the words name the piano; an answer's own everyday piano gives way to the guitar of a rock song.
+        let result = try Self.build(["hang", "", ""], words: "rock with a piano")
         let project = result.project
         let chords = try #require(project.tracks.firstIndex { $0.role == .harmony })
         #expect(project.tracks[chords].studioSound == "piano-v2")

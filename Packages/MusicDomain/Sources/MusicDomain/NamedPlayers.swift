@@ -25,7 +25,7 @@ enum NamedPlayers {
         let start = (words[..<index].lastIndex { [".", ";", "!", "?"].contains($0) } ?? -1) + 1
         guard let instead = words[start..<index].firstIndex(where: { ["вместо", "instead"].contains($0) }) else { return false }
         return words[instead..<index].contains { word in
-            ["got", "came", "heard"].contains(word) || ["вылез", "получил", "сыграл", "играл", "звучал", "поставил", "подставил", "появил"].contains { word.hasPrefix($0) }
+            ["got", "came", "heard"].contains(word) || PlainRequest.cameOut.contains { word.hasPrefix($0) }
         }
     }
 

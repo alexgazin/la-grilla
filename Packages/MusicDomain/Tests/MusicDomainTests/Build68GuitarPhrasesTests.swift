@@ -157,7 +157,8 @@ import Testing
     }
 
     @Test func aPianoKeepsItsOwnPath() throws {
-        let c = Case(words: "bossa nova", instrument: "piano-v2", key: "D", mode: "major", verse: [("Dmaj7", 4), ("Em7", 4)], chorus: [("Bm7", 8)])
+        // 84: the words name the piano; an answer's own everyday piano gives way to the guitar a bossa nova stands on.
+        let c = Case(words: "bossa nova with a piano", instrument: "piano-v2", key: "D", mode: "major", verse: [("Dmaj7", 4), ("Em7", 4)], chorus: [("Bm7", 8)])
         let result = try Self.perform(c)
         #expect(Self.comp(result.project) == nil)
         let harmony = result.project.tracks[0].id

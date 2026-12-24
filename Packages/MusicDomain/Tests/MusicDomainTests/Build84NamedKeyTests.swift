@@ -107,7 +107,7 @@ import Testing
 
     /// The track builder has no reggae: with nothing but the key of the words it wrote a house sketch at 120 BPM. The composer takes such a song.
     @Test func aStyleTheTrackBuilderDoesNotKnowIsTheComposers() throws {
-        for words in ["make a reggae song in G", "make a blues track in E", "make a rock song in E minor", "make a sad reggae song in G, 75 bpm", "make a waltz song in D", "сделай рок трек в ми", "make a song in D minor"] { #expect(try TrackBrief.offlineCreationRequest(words) == nil, "\(words)") }
+        for words in ["make a reggae song in G", "make a blues track in E", "make a rock song in E minor", "make a sad reggae song in G, 75 bpm", "make a waltz song in D", "make a slow song in D minor", "сделай рок трек в ми", "make a song in D minor"] { #expect(try TrackBrief.offlineCreationRequest(words) == nil, "\(words)") }
         for words in ["make a house track in G minor", "make a lo-fi beat in A minor, 80 bpm", "сделай хаус трек в ля миноре", "make a calm handpan track in D"] { #expect(try TrackBrief.offlineCreationRequest(words) != nil, "\(words)") }
         // In the builder's own field a key alone is an answer.
         #expect(try TrackBrief().suggesting("in D minor").root == 2)

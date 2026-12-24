@@ -286,7 +286,9 @@ final class Build59LibraryUITests: XCTestCase {
         _ = openBrowser(app, role: "drums")
         XCTAssertTrue(openFamily(app, "drumKit"))
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.row.' AND NOT identifier ENDSWITH '.star'"))
-        let current = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.row.' AND selected == true")).firstMatch.identifier
+        // The kit of the starting song is none of the page's rows: then nothing is chosen there.
+        let chosen = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.row.' AND selected == true")).firstMatch
+        let current = chosen.exists ? chosen.identifier : ""
         let other = (0..<rows.count).map { index in rows.element(boundBy: index) }.first { row in row.identifier != current && (row.label.contains("Recording") || row.label.contains("Light")) }
         XCTAssertNotNil(other, "The browser offers another recorded kit")
         other?.tap()

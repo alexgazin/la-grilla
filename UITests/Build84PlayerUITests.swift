@@ -57,6 +57,7 @@ final class Build84PlayerUITests: XCTestCase {
 
     /// The loop of the first launch, and a track made in a minute, are as loud as a song of the assistant's: they come with their levels.
     @MainActor func testTheFirstLoopAndATrackInAMinuteComeWithTheirLevels() {
+        executionTimeAllowance = 900
         let app = launch("grid", ["--first-run", "--levels", "--sound-defaults=59"])
         XCTAssertTrue(app.descendants(matching: .any)["firstrun.card"].firstMatch.waitForExistence(timeout: 30), "The first run's card")
         XCTAssertTrue(eventually(30) { ![nil, "none"].contains(self.field("masterLift", app)) }, "The first loop is levelled: \(field("masterLift", app) ?? "no trace")")
@@ -70,12 +71,14 @@ final class Build84PlayerUITests: XCTestCase {
         genre.tap()
         let another = app.buttons["quick.another"]
         XCTAssertTrue(another.waitForExistence(timeout: 60), "The new track is on the grid")
-        XCTAssertTrue(eventually { ![nil, "none"].contains(self.field("masterLift", app)) }, "The track is levelled: \(field("masterLift", app) ?? "no trace")")
+        // On a slow machine the levels come after the track, and its card stays.
+        XCTAssertTrue(eventually(60) { ![nil, "none"].contains(self.field("masterLift", app)) }, "The track is levelled: \(field("masterLift", app) ?? "no trace")")
+        XCTAssertTrue(another.exists, "Its card stays")
         let first = Int(field("revision", app) ?? "") ?? .max
         another.tap()
         // The last track is undone and the next one applied: two revisions.
         XCTAssertTrue(eventually(60) { (Int(self.field("revision", app) ?? "") ?? 0) >= first + 2 && another.exists && another.isEnabled }, "Another one finishes")
-        XCTAssertTrue(eventually { ![nil, "none"].contains(self.field("masterLift", app)) }, "So is the next one: \(field("masterLift", app) ?? "no trace")")
+        XCTAssertTrue(eventually(60) { ![nil, "none"].contains(self.field("masterLift", app)) }, "So is the next one: \(field("masterLift", app) ?? "no trace")")
         XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled)
         app.buttons["Undo"].firstMatch.tap()
         XCTAssertTrue(eventually { self.field("masterLift", app) == "none" }, "One Undo takes the track and its levels off the new song")

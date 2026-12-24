@@ -131,7 +131,7 @@ public struct DrumPhrases: Equatable, Sendable {
         if handDrumTradition(words) { return nil }
         let band = StyleBand.band(for: words).map { StyleBand.drumAlias[$0.id] ?? $0.id }
         // 84: disco keeps the straight kick of its own beat; no drummer of the library plays one.
-        if band == "edm" || StyleBand.band(for: words)?.id == "disco" { return nil }
+        if band == "edm" || ["disco", "house"].contains(StyleBand.band(for: words)?.id) { return nil }
         // 74 · "A chillhop beat" / "lo-fi beat" / "boom bap" / "drum machine": the programmed beat of the library (its swing,
         // its dusty kit), not a live drummer's phrases, unless the words ask for live drums.
         if keepsProgrammedBeat(words: words, genre: genre) { return nil }

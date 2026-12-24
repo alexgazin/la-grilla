@@ -32,6 +32,7 @@ enum StyleTempo {
         ("edm", ["psytrance", "psy trance", "псайтранс*", "псай транс*"], 138...146), ("edm", ["eurodance", "евродэнс*", "евроденс*"], 130...146), ("edm", ["future bass"], 140...160),
         ("edm", ["breakbeat", "брейкбит*", "big beat"], 120...136), ("punk", ["emo", "эмо"], 130...170), ("edm", ["hardstyle", "хардстайл*", "hardbass", "хардбас*", "hardcore techno"], 148...156),
         ("metal", ["doom", "дум", "sludge"], 58...78), ("metal", ["thrash", "трэш*", "треш*", "speed metal"], 160...190), ("rock", ["stoner", "стоунер*"], 84...108), ("rock", ["rockabilly", "рокабилли"], 150...186), ("techno", ["melodic techno", "мелоди* техно", "dub techno", "даб техно"], 118...126),
+        ("classical", ["neoclassical", "neo classical", "неокласс*"], 66...84),
         ("synthwave", ["vaporwave", "вейпорвейв*"], 68...92),
         ("latin", ["merengue", "меренг*"], 140...162),
         ("afro", ["zouk", "зук", "kizomba", "кизомб*"], 84...98),
@@ -45,7 +46,7 @@ enum StyleTempo {
 
     /// 84: requests without a band of the table: a waltz, a dance track or a groove stayed at the project's tempo in every variation.
     private static let others: [(keys: [String], range: ClosedRange<Int>)] = [
-        (["waltz*", "вальс*"], 84...110), (["neoclassical", "neo classical", "неокласс*"], 66...84), (["chanson*", "шансон*"], 90...115), (["bard", "бард*", "romance", "романс*"], 72...98),
+        (["waltz*", "вальс*"], 84...110), (["chanson*", "шансон*"], 90...115), (["bard", "бард*", "romance", "романс*"], 72...98),
         (["ukulele*", "укулеле"], 100...120), (["handpan*", "хэндпан*", "хендпан*"], 80...105), (["christmas", "рождеств*", "новогодн*", "xmas"], 92...124), (["desert", "пустын*"], 84...108),
         (["dance", "танц*"], 118...128), (["народн*"], 85...110), (["groove*", "грув*"], 96...112),
     ]

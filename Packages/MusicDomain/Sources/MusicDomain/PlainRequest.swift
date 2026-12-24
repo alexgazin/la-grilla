@@ -121,7 +121,8 @@ enum PlainRequest {
     private static func plain(_ text: String) -> String {
         guard text.count > 2 else { return text }
         var list = tokens(text)
-        var changed = spelling(&list)
+        var changed = wrong(&list)
+        changed = spelling(&list) || changed
         changed = names(&list) || changed
         changed = marks(&list) || changed
         guard changed || list.contains(where: { triggers($0.low) }) else { return text }
@@ -131,6 +132,19 @@ enum PlainRequest {
         changed = before(&list) || changed
         return changed ? list.map { $0.space + $0.raw }.joined() : text
     }
+
+    /// 84 · «Вместо нужного звука вылезали виолончель и арфа», "instead of it I got a harp and toy keys": the sentence tells what came out wrong
+    /// and asks for nothing, so it goes, from "instead" to its end.
+    private static func wrong(_ list: inout [Token]) -> Bool {
+        guard let start = list.firstIndex(where: { ["вместо", "instead"].contains($0.low) }) else { return false }
+        let end = list[start...].firstIndex { [".", ";", "!", "?", "\n"].contains($0.raw) } ?? list.endIndex
+        guard list[start..<end].contains(where: { word in cameOut.contains(where: word.low.hasPrefix) || ["got", "came", "heard"].contains(word.low) }) else { return false }
+        // Nothing else was said: the sentence is the request.
+        guard (list[..<start] + list[end...]).filter(\.isWord).count > 1 else { return false }
+        list.removeSubrange(start..<end)
+        return true
+    }
+    static let cameOut = ["вылез", "получил", "сыграл", "играл", "звучал", "поставил", "подставил", "появил"]
 
     /// Any word one of the rules begins with.
     private static func triggers(_ word: String) -> Bool {

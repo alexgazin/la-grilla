@@ -263,7 +263,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     /// (also `TrackBriefTask`'s offline plan).
     public func suggesting(_ prompt:String) throws -> Self { try reading(prompt).brief }
 
-    /// 84 · `keyOnly`: the key is all that was understood of the words; "in D minor" is a good answer to the builder's own field and no new song.
+    /// 84 · `keyOnly`: the key, or a pace, is all that was understood of the words; "in D minor" is a good answer to the builder's own field and no new song.
     /// `styled`: the words name a style the builder has a groove or an arrangement for.
     private func reading(_ prompt: String) throws -> (brief: Self, keyOnly: Bool, styled: Bool) {
         // 84: "C4-E4-G4 / D4-F#4-A4" and «до мажор, ре мажор» are chords.
@@ -304,7 +304,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             moody = true
             result.minor = mood.minor; result.tempo = mood.tempo; result.chordText = ""; matched = true
         }
-        var tempoGiven = false
+        var tempoGiven = false, paced = false
         if let token = group(#"(\d+)\s*(?:bpm|бпм|ударов|уд/мин)"#,in:text) ?? group(#"(?:темп|tempo|bpm|бпм)\s*[:=]?\s*(\d+)"#,in:text) {
             guard let value=Int(token),(40...240).contains(value) else { throw TrackBriefError.invalidTempo }
             result.tempo=value; matched=true; tempoGiven = true
@@ -312,7 +312,9 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             // 84: "rock at 100", «темп около 90».
             result.tempo = value; matched = true; tempoGiven = true
         } else if !styled || genre != nil, let choice = StyleTempo.choice(prompt, profile: result.styleProfile, variation: Int((result.seed &- 1) % 8)) {
-            result.tempo = choice.tempo; matched = true; tempoGiven = true
+            // A tempo alone ("a waltz", "a slow song") is no idea this reader has a sketch for.
+            result.tempo = choice.tempo; paced = true; tempoGiven = true
+            if genre != nil { matched = true }
         } else if let range = result.styleProfile?.tempoRange, !range.contains(result.tempo) {
             // 66: the style's tempo range (London jazz 84–118 BPM).
             result.tempo = min(range.upperBound, max(range.lowerBound, result.tempo)); matched = true
@@ -392,7 +394,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         if result.readInstruments(prompt, styled: styled) { matched = true }
         if result.introBars >= result.bars { result.introBars = 0 }
         let arranged = try result.formSettings(prompt)
-        guard matched || arranged.matched || keyed else { throw TrackBriefError.unknownIdea }
+        guard matched || arranged.matched || keyed || paced else { throw TrackBriefError.unknownIdea }
         return (arranged.brief, !matched && !arranged.matched, grooved || arranged.matched)
     }
 }

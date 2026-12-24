@@ -1653,6 +1653,10 @@ import Observation
             return try await place(track,over:empty,genre:genre,seed:seed)
         } catch { message=error.localizedDescription; return false }
     }
+    /// 84: the levels that came later are part of the track, so its card stays.
+    func quickTrackLevelled(from revision:Int){
+        if quickTrack?.projectID==project.id,quickTrack?.revision==revision{quickTrack?.revision=project.revision}
+    }
     /// 54 · "Another one": back to the empty project, then a different beat and melody. 84: the last one goes when the next one is ready.
     @discardableResult func anotherQuickTrack() async -> Bool {
         guard let current=quickTrack,quickTrackFresh,history.canUndo,let empty=quickTrackBase,empty.id==project.id else { return false }
@@ -1685,6 +1689,8 @@ import Observation
         quickTrackBase=empty
         quickTrack=(genre,seed,project.id,project.revision)
         if let verse=project.sections.first{select(verse)}
+        // 84: a slow phone has no levels ready in time: they follow, as part of the track.
+        autoMaster(words:genre.title)
         return true
     }
 
