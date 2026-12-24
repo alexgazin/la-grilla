@@ -331,16 +331,16 @@ struct MixerView: View {
                 Toggle("Solo", isOn: Binding(get: { session.displayProject.tracks.indices.contains(index) && session.displayProject.tracks[index].solo },
                                              set: { value in session.mixerImmediate { if $0.tracks.indices.contains(index) { $0.tracks[index].solo = value } } }))
                     .accessibilityIdentifier("mixer.details.solo")
-                LabeledContent("Pan", value: panText(track.pan))
+                detailRow("Pan") { Text(verbatim: panText(track.pan)).foregroundStyle(Color.muted) }
                 let dynamics = track.dynamics ?? TrackDynamics()
                 // 84: outside a form a picker shows its value alone ("Off", "Off"): the row names it.
-                LabeledContent("Reverb send") {
+                detailRow("Reverb send") {
                     Picker("Reverb send", selection: Binding(get: { dynamics.reverbSend }, set: { send in setDynamics(track.id) { $0.reverbSend = send } })) {
                         Text("Off").tag(0.0); Text("Small").tag(0.15); Text("Medium").tag(0.3); Text("Large").tag(0.5)
                     }
                     .labelsHidden().accessibilityIdentifier("mixer.details.reverb")
                 }
-                LabeledContent("Drive") {
+                detailRow("Drive") {
                     Picker("Drive", selection: Binding(get: { dynamics.drive }, set: { amount in setDynamics(track.id) { $0.drive = amount } })) {
                         Text("Off").tag(0.0); Text("Light").tag(0.3); Text("Heavy").tag(0.7)
                     }
@@ -361,12 +361,26 @@ struct MixerView: View {
                 .accessibilityIdentifier("mixer.details.reset-level")
         }
         .padding(16)
-        .frame(minWidth: 260, idealWidth: 300)
+        // 84: one width, so the popover and this view do not settle their widths between them (see `detailRow`).
+        .frame(width: 300)
+        .fixedSize(horizontal: false, vertical: true)
         .tint(color)
         .disabled(session.performance.contextActive)
         // A name on a bare stack replaces the names inside it.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("mixer.details")
+    }
+
+    /// 84: a name on the left, its value or list on the right. With `LabeledContent` in this popover the app stopped answering
+    /// when the details opened (iOS 26 simulator, `testPhoneMixerRowsUnsoloAllAndChannelDetails`).
+    private func detailRow(_ title: LocalizedStringKey, @ViewBuilder _ value: () -> some View) -> some View {
+        HStack(spacing: 12) {
+            Text(title).accessibilityHidden(title != "Pan")
+            Spacer(minLength: 0)
+            value()
+        }
+        .frame(minHeight: 34)
+        .accessibilityElement(children: title == "Pan" ? .combine : .contain)
     }
 
     private var consoleSeam: some View {

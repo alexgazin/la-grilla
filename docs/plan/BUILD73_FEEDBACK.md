@@ -788,3 +788,14 @@ Known limits: the loudness of the ghosts has no control of its own, and on the s
 - **Saved songs** play identically: 44 songs of the base version have the same notes, performance and MIDI bytes.
 - **Not done:** no control for the loudness of the ghosts; "more swing in the verse" of a song with a swing of its own is mostly overridden by it; on the studio kit inside the app the ghosts are about 25 dB under the accents.
 - Nobody has listened to it; levels come from the offline renderer.
+
+### 84 · The Mixer's details stopped the app (24 December)
+
+- On the iPhone, Mixer › a track's menu › "Details…": the menu closed, the details never came and the app did not answer for minutes
+  (iOS 26 simulator, both tries of `testPhoneMixerRowsUnsoloAllAndChannelDetails`). In no released build: the case still opened the details on
+  23 December (after about 14 s on the same slow machines); the only change to that view since then gave its two lists their names with
+  `LabeledContent`, in a popover that had a minimum and an ideal width.
+- Repair: plain rows (`detailRow`) and one width of 300 pt. The cause is inferred from that comparison, not read from a stack.
+- `watch_busy_app.sh` now also takes a stack when the test's log says that the app does not answer; it only noticed a busy core before.
+- The levels of a "track in a minute" now come in the simulator with a shorter measurement for the tests (`--levels-short`). The full
+  measurement has never finished there; on Linux it takes 6 to 10 s a track.
