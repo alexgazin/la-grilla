@@ -157,8 +157,8 @@ enum Generator {
     ]
 
     /// 82 · The beats the loops are made of: a loop plays on any kit, and the tabla cycles only make sense on the tabla
-    /// (84: so do the darbuka's on the frame-drum kit).
-    static let loopBeats = BeatPreset.library.filter { !$0.playsOwnKit }
+    /// (84: so do the darbuka's on the frame-drum kit). 84: the drums of film music are written for a whole song.
+    static let loopBeats = BeatPreset.library.filter { !$0.playsOwnKit && !$0.id.hasPrefix("film-") }
 
     static func drums() -> [Draft] {
         var drafts: [Draft] = []

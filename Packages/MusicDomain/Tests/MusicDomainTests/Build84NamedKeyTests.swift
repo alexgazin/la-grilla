@@ -90,9 +90,14 @@ import Testing
         // Together with chords, and without a key the chords decide; a mode without a note is the relative key.
         ("lo-fi in F major, chords: Dm Bb F C", "F major"), ("lo-fi, chords: Dm Bb F C", "D minor"), ("a pop song in a minor key", "A minor"), ("рок в миноре", "A minor"),
         ("подложка под хэндпан ре минор 9 нот", "D minor"), ("backing for my D Kurd handpan", "D minor"), ("backing for handpan in D, calm", "D minor"), ("dark techno in F", "F minor"), ("lo-fi in A, chords: Am F C G", "A minor"),
-        ("a techno track with a major drop, 128 bpm", "A minor"), ("pop, chords: C G Am F; the bridge is in minor", "C major"),
+        ("pop, chords: C G Am F; the bridge is in minor", "C major"),
     ]) func theOfflineComposerKeepsTheKeyInTheWords(_ words: String, _ key: String) throws {
         for variation in 0...2 { #expect(try composed(words, variation: variation) == key, "\(words) \(variation)") }
+    }
+
+    /// Without a key in the words the song picks a tonic of its own; the big drop does not make it major.
+    @Test func aMajorDropIsNoKey() throws {
+        for variation in 0...2 { let key = try composed("a techno track with a major drop, 128 bpm", variation: variation); #expect(key.hasSuffix("minor"), "\(variation) \(key)") }
     }
 
     @Test func aKeyInTheStyleFieldCountsToo() {
