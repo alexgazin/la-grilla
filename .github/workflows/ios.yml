@@ -218,6 +218,20 @@ jobs:
           if diagnostics['preparationOutcome']=='success' and errors:
               raise SystemExit('Preparation succeeded but its actual runtime/device evidence could not be verified.')
           PY
+      # 84: on part 4 (24 December) the app could not be started for the first minute after the simulator's boot ("Timed out while acquiring
+      # background assertion", three launches in a row), and one test lost both of its tries there. As in intel-ui.yml: this waits for a quiet
+      # moment, four minutes at most, and decides nothing.
+      - name: Let the simulator settle
+        if: ${{ !cancelled() && steps.prepare_simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          for TURN in $(seq 1 16); do
+            LOAD=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date +%T) load $LOAD"
+            if [ "$LOAD" -lt 8 ]; then break; fi
+            sleep 15
+          done
       - name: Attempt selected Simulator DragUI preparation (diagnostic only)
         if: ${{ !cancelled() && steps.prepare_simulator.outcome == 'success' }}
         # Preserve the actual readiness receipt, including failure. Acceptance

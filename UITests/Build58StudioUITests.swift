@@ -153,7 +153,11 @@ final class Build58StudioUITests: XCTestCase {
         for _ in 0..<12 { if studio.exists && studio.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(studio.exists, "Settings › Sound for new songs › Studio mix")
         XCTAssertTrue(isOn(studio), "New songs start with the studio mix")
-        XCTAssertTrue(any(app, "settings.sound.feel").exists && app.switches["settings.sound.touch"].exists)
+        // 84: the list makes its rows as they come near, and the first row can stand at the very bottom.
+        let feel = any(app, "settings.sound.feel"), touch = app.switches["settings.sound.touch"]
+        for _ in 0..<4 { if feel.exists && touch.exists { break }; app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(feel.exists, "Settings › Sound for new songs › Feel")
+        XCTAssertTrue(touch.exists, "Settings › Sound for new songs › Touch strength")
         shoot("58-settings-sound")
         let thisSong = app.buttons["settings.sound.this-song"]
         for _ in 0..<4 { if thisSong.exists && thisSong.isHittable { break }; app.swipeUp() }
