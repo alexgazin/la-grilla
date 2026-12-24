@@ -133,6 +133,13 @@ import Testing
 
     // MARK: Congas, bongos, a shaker
 
+    /// "Djembe drum and handpan", «джембе барабан и флейта», "conga drums": the word after the name is the drum itself, not a drummer's kit beside it.
+    @Test(arguments: [("djembe drum and handpan", "kit-african"), ("джембе барабан и флейта", "kit-african"), ("conga drums and piano", "kit-hand-percussion"), ("udu drum and handpan", "kit-frame-drums"),
+                      ("tabla drums and flute", "kit-tabla"), ("cajon drum and guitar", "kit-cajon"), ("congas and drums, piano", nil), ("drum kit and darbuka, oriental rock", nil)] as [(String, String?)])
+    func aDrumAfterItsNameIsTheSameDrum(_ words: String, _ kit: String?) {
+        #expect(InstrumentRequest.instruments(in: words).first { $0.isKit }?.id == kit, "\(words)")
+    }
+
     /// "Congas and piano" had no drums at all, "percussion and piano" the rock kit of a band the app picked.
     @Test(arguments: ["congas and piano", "конги и пианино", "bongos and nylon guitar", "бонго и акустическая гитара", "percussion and piano", "перкуссия и пианино", "handpan and congas", "ballad with congas"])
     func otherHandPercussionPlaysToo(_ words: String) throws {

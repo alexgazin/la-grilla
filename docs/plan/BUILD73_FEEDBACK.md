@@ -266,7 +266,7 @@ The system log inside the iPad results shows where each of the 15 ⌘ keys of bu
 ## 84 · The songs the app begins with
 
 - The example of a first launch, the starters («The first loop») and a track in a minute played synthesized instruments and were some 18 dB
-  quieter than a song of the assistant's. They now play recordings that are inside the app and come with their levels: −14.7 to −17.2 LUFS
+  quieter than a song of the assistant's. They now play recordings that are inside the app and come with their levels: about −15 to −16 LUFS
   instead of −31 to −40 (`KnownLevels`, measured with the real banks; a track in a minute is measured while the sheet shows its progress).
 - «Another one» writes the next track first and takes the last one away when it is ready.
 
@@ -764,6 +764,28 @@ The second independent check read the notes of the composed songs themselves and
 - **Not checked.** The app was not built or run with these changes, and nobody has listened to the songs. The refusal matrix, routing and Track Builder figures come from just before the last three small commits.
 - **After the merge** with the drum repairs the complete suite named three interactions, all repaired: what came out wrong ("вместо … вылезали …", "instead of it I got …") is no longer asked for; Daft Punk, house and disco play their machine, not a drummer's phrase; a pace alone ("a slow song in D minor") goes to the composer, not to the Track Builder. Neoclassical piano is 66 to 84 BPM again.
 - **An answer's everyday piano** gives way to the guitar of a rock song or a bossa nova unless the words name the piano; a part that repeats that piano as its own instrument no longer adds a track.
+
+## 84 · What the words refuse, and typed edits
+Two readers of refusals grew side by side; they are one chain now. `PlainRequest` comes first and rewrites only the wordings `RefusedWords` does not know
+("Piano: none", "Negative prompt: …", "drums off", "nothing but piano"). `RefusedWords` then says, word by word, which word leaves out the one at a place.
+- It reads verbs, cases and lists: "remove the drums, the bass and the guitar", «не надо дарбуку и томбак, нужна флейта», "no tabla/oud",
+  «Маримба, флейта и струнные не нужны», «гитара не нужна, барабаны тоже», lists under a heading, with or without bullets.
+- Words that only sound like a refusal refuse nothing: "soft drums that do not drown the handpan", «без остановки играют…», "nothing to lose",
+  «гитара без дисторшна и пианино».
+- "Keys" are the style's own keyboard (a Rhodes in soul, an organ in reggae). "No toy keys" leaves the piano. A keyboard or a guitar picked by hand
+  for a track stays when the next request names that kind.
+- A tambourine is a hand drum of its own; "djembe drum and handpan", «джембе барабан и флейта» and "conga drums" play the drum named, not a drummer's kit
+  (they had one before this build too).
+- Gongs, bells, a tanpura and an ocean drum play on a quiet track of their own. Rain, birds and vinyl crackle are not in the library: a note says so.
+- Edits: a shaker, congas or bongos are parts of the beat and replace no kit; "make the piano quieter" adds no piano; "take out the drums and add a cello" is
+  done whole or goes to Claude whole. A track has one sound, so "a cello instead of the piano" in a few bars is Claude's; over the whole song the
+  phone does it.
+- Where the two readers disagreed on purpose, an artist with a style of their own keeps it beside named instruments ("piano and strings like Coldplay" is
+  alternative rock), and "acoustic, like Radiohead" is that band with acoustic guitars.
+
+Compared on the 1,844 request texts of the audits, before and after the merge: 391 read differently now, all of them as the repaired reader read them
+alone; 215 kept the earlier reading where the two differed. That is what the words are read as, not how the songs sound. Tests: `Build84WordMeaningTests`,
+`Build84PlainWordsTests`.
 
 ## 84 · A track in a minute keeps its levels on a slow phone
 

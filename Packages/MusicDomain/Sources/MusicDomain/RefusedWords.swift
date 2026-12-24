@@ -133,8 +133,8 @@ final class RefusedWords {
     private static let sections = ["section", "band", "ensemble", "trio", "pad", "line", "riff", "lick", "solo", "part", "chord", "sound", "sample", "loop", "stab", "секци", "групп", "ансамбл", "трио", "пэд", "лини", "риф", "соло", "парти", "аккорд", "звук", "сэмпл", "семпл", "луп", "перебор", "запил"]
     /// Other layers a refusal may begin its list with: «без вокала и саксофона», "no effects or pads".
     private static let layers = ["vocal", "voice", "singing", "вокал", "голос", "пени", "effect", "эффект", "chord", "аккорд", "arpeggi", "арпедж", "noise", "шум", "sample", "сэмпл", "семпл", "background", "фон"]
-    /// What else people want none of: "no copyright jazz" is jazz.
-    private static func isWish(_ word: String) -> Bool { ["lyric", "words", "singing", "copyright", "autotune", "reverb", "swear", "rush", "frill", "nonsense", "слов", "текст", "автотюн", "ревер", "спешк", "остановк", "пауз", "сомнен", "изыск"].contains { word.hasPrefix($0) } }
+    /// What else people want none of: "no copyright jazz" is jazz, "no intro piano ballad" a piano ballad.
+    private static func isWish(_ word: String) -> Bool { ["lyric", "words", "singing", "copyright", "intro", "outro", "autotune", "reverb", "swear", "rush", "frill", "nonsense", "слов", "текст", "вступлен", "концовк", "интро", "аутро", "автотюн", "ревер", "спешк", "остановк", "пауз", "сомнен", "изыск"].contains { word.hasPrefix($0) } }
     /// What a bass is besides the song's bass line: "bass clarinet", «басовая флейта».
     private static let bassNames = ["guitar", "drum", "line", "clarinet", "flute", "recorder", "sax", "trombone", "synth", "гитар", "барабан", "лини", "кларнет", "флейт", "труб", "синт"]
     /// What belongs to the sound of an instrument: "piano with no reverb and drums", «барабаны без тарелок и пианино» want the second.

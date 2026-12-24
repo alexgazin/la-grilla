@@ -192,8 +192,10 @@ enum HandDrums {
         func starts(_ index: Int, _ stems: [String]) -> Bool { words.indices.contains(index) && stems.contains { words[index].hasPrefix($0) } }
         func joins(_ index: Int) -> Bool { words.indices.contains(index) && ["and", "plus", "и", "плюс"].contains(words[index]) }
         let taken = found.map { $0.index..<($0.index + $0.length) }
+        // "Udu drum and handpan", "conga drums": the drum just named.
+        let itself = Set(found.filter { !$0.negated && isHands($0.entry) }.map { $0.index + $0.length })
         if SoftBeats.drumSet(words, taken: taken).contains(where: { index in
-            !starts(index, ["drum", "барабан", "ударн"]) || starts(index, ["drumkit", "drumset", "drum-"]) || starts(index + 1, ["kit", "set", "machine", "установк", "машин"]) || joins(index - 1) || joins(index + 1)
+            !itself.contains(index) && (!starts(index, ["drum", "барабан", "ударн"]) || starts(index, ["drumkit", "drumset", "drum-"]) || starts(index + 1, ["kit", "set", "machine", "установк", "машин"]) || joins(index - 1) || joins(index + 1))
         }) { return true }
         // A style's name right before the beat, in the words of the style reader; a style played by hand brings no other kit.
         let list = RulesBackingComposer.positiveGenreWords(words.joined(separator: " "))

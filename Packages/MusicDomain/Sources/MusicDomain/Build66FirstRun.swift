@@ -188,7 +188,7 @@ public struct KnownLevels: Equatable, Sendable {
     }
 
     /// The example song.
-    public static let example = KnownLevels(["piano-v2", "kit-studio", "bass-finger"], faders: [-14.1, -5.3, 6], gainDB: 18, lufs: -15.6, before: -31.6, range: 2.7, correlation: 0.98)
+    public static let example = KnownLevels(["piano-v2", "kit-studio", "bass-finger"], faders: [-10.5, -6, 6], gainDB: 18, lufs: -15.2, before: -31.1, range: 2.5, correlation: 0.98)
 }
 
 public extension SongStarter {
@@ -196,10 +196,10 @@ public extension SongStarter {
     var levels: KnownLevels {
         let pop = ["piano-v2", "kit-studio", "bass-finger"], lofi = ["rhodes", "kit-lofi", "upright-pizz"]
         switch self {
-        case .popFour: return KnownLevels(pop, faders: [-8.1, -2.6, 6], gainDB: 15.25, lufs: -14.7, before: -27.8, range: 3.4, correlation: 0.96)
-        case .lofi: return KnownLevels(lofi, faders: [-4.5, -2.1, 6], gainDB: 18, lufs: -16.2, before: -32.1, range: 2.7, correlation: 0.95)
-        case .blues12: return KnownLevels(pop, faders: [-16.2, -3.6, 6], gainDB: 17.06, lufs: -15.1, before: -29.4, range: 2.1, correlation: 0.96)
-        case .ballad: return KnownLevels(pop, faders: [-15.7, -4, 6], gainDB: 18, lufs: -17.2, before: -33.9, range: 5, correlation: 0.98)
+        case .popFour: return KnownLevels(pop, faders: [-11.2, -3.9, 6], gainDB: 18, lufs: -15.4, before: -30.7, range: 2.6, correlation: 0.97)
+        case .lofi: return KnownLevels(lofi, faders: [0, 4.1, 6], gainDB: 16.7, lufs: -15.5, before: -29.8, range: 1.5, correlation: 0.91)
+        case .blues12: return KnownLevels(pop, faders: [-14.6, -2.5, 6], gainDB: 17.1, lufs: -15, before: -29.4, range: 2.7, correlation: 0.97)
+        case .ballad: return KnownLevels(pop, faders: [-11.8, 1.9, 6], gainDB: 18, lufs: -16, before: -31.5, range: 6.3, correlation: 0.96)
         }
     }
 }
