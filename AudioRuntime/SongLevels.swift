@@ -185,15 +185,17 @@ extension Session {
     func autoMaster(words: String = "", holding held: Set<UUID> = []) {
         guard SongLevels.on, AutoMaster.wants(project) else { return }
         let song = project
+        runtimeTrace("levels.later")
         Task { @MainActor [self] in
             let library = await SongLevels.library(for: song, base: audio.samples)
-            guard let levels = try? await AutoLevels.measure(song, words: words, holding: held, samples: library, takes: audio.takeSource) else { return }
+            guard let levels = try? await AutoLevels.measure(song, words: words, holding: held, samples: library, takes: audio.takeSource) else { runtimeTrace("levels.none"); return }
+            runtimeTrace("levels.measured quiet=\(quietForAnAutomaticEdit)")
             while !quietForAnAutomaticEdit {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard project.id == song.id, AutoMaster.wants(project) else { return }
             }
             var next = project
-            guard AutoLevels.apply(levels, measured: song, to: &next) else { return }
+            guard AutoLevels.apply(levels, measured: song, to: &next) else { runtimeTrace("levels.refused"); return }
             let revision = project.revision
             automaticEdit(joining: revision == song.revision) { _ = AutoLevels.apply(levels, measured: song, to: &$0) }
             quickTrackLevelled(from: revision)

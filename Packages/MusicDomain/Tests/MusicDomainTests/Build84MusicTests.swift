@@ -52,7 +52,8 @@ import Testing
 
     @Test(arguments: ["piano ballad", "ballad with violin", "new age", "баллада", "эмбиент", "calm acoustic song"]) func aSlowSongKeepsASlowBeat(_ words: String) async throws {
         for variation in 0..<8 {
-            let project = try await Self.song(words, variation), drums = Self.notes(project, .drums)
+            // 85: the beat is its main strokes. The quiet ones between them (`DrumTouch`) came later, a musician asked for them in slow songs as well.
+            let project = try await Self.song(words, variation), drums = Self.notes(project, .drums).filter { !$0.isGhost }
             guard !drums.isEmpty else { continue }
             #expect(Self.offbeatShare(project) <= 0.1, "\(words) \(variation)")
             #expect(Double(drums.count) / Double(Self.bars(drums).count) <= 16, "\(words) \(variation): \(drums.count) strokes")

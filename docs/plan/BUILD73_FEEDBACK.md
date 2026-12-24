@@ -768,3 +768,23 @@ The second independent check read the notes of the composed songs themselves and
 ## 84 · A track in a minute keeps its levels on a slow phone
 
 The levels of a new track have five seconds. Later than that they were thrown away, and the track stayed about 18 dB quieter than a song of the assistant's. They now follow at the first quiet moment, as part of the track: one Undo takes both back, and its card stays. Five tracks levelled on Linux go from -22.8…-29.1 to about -11.2 LUFS, the target. Found by the interface test on a slow simulator; not measured on a phone.
+
+## 84 · Ghost notes, swing for every drum, the snare ahead or behind (tester, 24 December)
+
+The tester: many strokes, strong and weak, are what sets a player apart from a program. Planned for 85, ready and checked in time for 84; the tests and the code comments say 85.
+
+Ghost notes: the drums keep moving between the main strokes. On hand percussion the hand fills the gaps with quiet strokes; on a drum kit the snare and hi-hat get soft taps. The main strokes stand out clearly, and in straight songs the ghosts stay on the grid.
+
+The Groove card has three controls for the drums of the whole song: ghost notes (none to dense), swing (straight to 75 %) and the snare (up to 30 ms earlier or later). Swing moves the ghosts and the hi-hat with the main beats, and also the bass and the melodies that play on the grid. The patterns are not rewritten, and "As written" brings the old playing back. "None" adds nothing and only rests the soft snare taps of a recorded drummer; hand-drum rhythms and beats you programmed stay whole.
+
+You can also type it: "add ghost notes", "ghost notes 40%", "turn off ghost notes", "swing on ghost notes and hi-hat", "laid back snare", "the snare is too late", in English or Russian.
+
+In MIDI and DAWproject files the ghosts have low velocities, so they stay quiet in other programs. New songs with live or hand drums get ghosts by style; drum machine styles get none unless you ask. Older songs play as before.
+
+Known limits: the loudness of the ghosts has no control of its own, and on the studio kit they are rather quiet.
+
+- **Checked independently** on 105 songs; the check found eleven faults, all repaired. Straight parts with ghosts later than 18 ms: 37 of 397 -> 5 of 405. Ghosts less than 6 dB under the accent, kits inside the app: 805 of 10,086 -> 182 of 10,048.
+- **Empty sixteenths** on hand percussion: frame drum 35-45 % -> 4-11 %, darbuka 42-52 % -> 0-2 %, cajon 43-46 % -> 1-2 %, congas 8-52 % -> 0-10 %.
+- **Saved songs** play identically: 44 songs of the base version have the same notes, performance and MIDI bytes.
+- **Not done:** no control for the loudness of the ghosts; "more swing in the verse" of a song with a swing of its own is mostly overridden by it; on the studio kit inside the app the ghosts are about 25 dB under the accents.
+- Nobody has listened to it; levels come from the offline renderer.

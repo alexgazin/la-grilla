@@ -137,7 +137,7 @@ import Observation
     var pendingSongFile:URL?
     /// 61 · J: a room link (`lagrilla://room#…`) waiting for the room screen.
     var pendingRoomLink:URL?
-    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks, wholeSong, loops
+    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks, wholeSong, loops, drumTouch
         // 61 · Stems, karaoke and chords from a stem (groups T, P), the room nearby and its panel (group J).
         case stems, stemMix, karaoke, stemNotes, room, roomPanel
         // 70 · The studio version (ACE-Step 1.5 through the La Grilla server).
@@ -866,6 +866,8 @@ import Observation
         // 58: the studio mix sheet, and the Backing sheet whose feel row sits under Version.
         case .studioMix: openStudioMix()
         case .backingFeel: openBacking()
+        // 85: ghost notes, swing and the snare's place.
+        case .drumTouch: presentEditor(.drumTouch)
         case .transitions:
             let before=project.revision
             edit{try TransitionAdvisor.addAll(in:&$0)}

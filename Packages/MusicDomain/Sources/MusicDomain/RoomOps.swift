@@ -39,6 +39,8 @@ public enum RoomField: String, Codable, CaseIterable, Sendable {
     case backingPresets
     /// 84 · What the app wrote (`AppMusic`): a song asked for in the room replaces the app's own music, never a person's.
     case appMusic
+    /// 85 · How the drums are played (`DrumTouch`), one setting for everybody in the room.
+    case drumTouch
 }
 
 /// A collection whose order an operation may set.
@@ -384,6 +386,8 @@ public enum RoomDiff {
         "Project.backingPresets",
         // 84 · what the app wrote and chose
         "Project.appMusic",
+        // 85 · how the drums are played
+        "Project.drumTouch",
     ]
 }
 

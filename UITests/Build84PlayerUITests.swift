@@ -45,6 +45,12 @@ final class Build84PlayerUITests: XCTestCase {
         return line.split(separator: " ").first { $0.hasPrefix(key + "=") }.map { String($0.dropFirst(key.count + 1)) }
     }
 
+    /// What the trace says of the levels, for a failure's message.
+    @MainActor private func levels(_ app: XCUIApplication) -> String {
+        let lines = (app.buttons["perform.transport"].value as? String ?? "no trace").components(separatedBy: "\n")
+        return ([String(lines[0].prefix(400))] + lines.filter { $0.contains("levels.") }.map { String($0.prefix(60)) }).joined(separator: " ; ")
+    }
+
     /// Scrolls the sheet's list until all of `element` is on screen.
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
         for _ in 0..<10 {
@@ -58,13 +64,14 @@ final class Build84PlayerUITests: XCTestCase {
     /// The loop of the first launch, and a track made in a minute, are as loud as a song of the assistant's: they come with their levels.
     @MainActor func testTheFirstLoopAndATrackInAMinuteComeWithTheirLevels() {
         executionTimeAllowance = 900
-        let app = launch("grid", ["--first-run", "--levels", "--sound-defaults=59"])
+        let app = launch("grid", ["--first-run", "--levels", "--levels-short", "--sound-defaults=59"])
         XCTAssertTrue(app.descendants(matching: .any)["firstrun.card"].firstMatch.waitForExistence(timeout: 30), "The first run's card")
         XCTAssertTrue(eventually(30) { ![nil, "none"].contains(self.field("masterLift", app)) }, "The first loop is levelled: \(field("masterLift", app) ?? "no trace")")
         XCTAssertTrue(eventually(15) { self.field("actualPlaying", app) == "1" }, "And it plays")
         app.buttons["commands.open"].tap()
         let command = app.textFields["commands.field"]
         XCTAssertTrue(command.waitForExistence(timeout: 5))
+        command.tap()
         command.typeText("new project\n")
         let genre = app.buttons["project.track.trap"]
         XCTAssertTrue(genre.waitForExistence(timeout: 10))
@@ -72,13 +79,13 @@ final class Build84PlayerUITests: XCTestCase {
         let another = app.buttons["quick.another"]
         XCTAssertTrue(another.waitForExistence(timeout: 60), "The new track is on the grid")
         // On a slow machine the levels come after the track, and its card stays.
-        XCTAssertTrue(eventually(60) { ![nil, "none"].contains(self.field("masterLift", app)) }, "The track is levelled: \(field("masterLift", app) ?? "no trace")")
+        XCTAssertTrue(eventually(60) { ![nil, "none"].contains(self.field("masterLift", app)) }, "The track is levelled: \(levels(app))")
         XCTAssertTrue(another.exists, "Its card stays")
         let first = Int(field("revision", app) ?? "") ?? .max
         another.tap()
         // The last track is undone and the next one applied: two revisions.
         XCTAssertTrue(eventually(60) { (Int(self.field("revision", app) ?? "") ?? 0) >= first + 2 && another.exists && another.isEnabled }, "Another one finishes")
-        XCTAssertTrue(eventually(60) { ![nil, "none"].contains(self.field("masterLift", app)) }, "So is the next one: \(field("masterLift", app) ?? "no trace")")
+        XCTAssertTrue(eventually(60) { ![nil, "none"].contains(self.field("masterLift", app)) }, "So is the next one: \(levels(app))")
         XCTAssertTrue(app.buttons["Undo"].firstMatch.isEnabled)
         app.buttons["Undo"].firstMatch.tap()
         XCTAssertTrue(eventually { self.field("masterLift", app) == "none" }, "One Undo takes the track and its levels off the new song")

@@ -371,7 +371,7 @@ enum SessionPlayersEngine {
             }
             copy.sections[index].backing = backing.stored
         }
-        let rendered = Compiler.notes(copy).filter { context.role($0) == .harmony }
+        let rendered = Compiler.written(copy).filter { context.role($0) == .harmony }
         var notes = input
         for part in moved {
             let range = part.range

@@ -406,7 +406,7 @@ public enum BarScope {
         let crashes: Set<Int> = [9, after.tracks.first { $0.role == .drums }.map { RecordedKits.padMap(for: $0)[9] } ?? 9]
         func keys(_ project: Project, _ range: Range<Int>, bass: Int?, skipCrashAtStart: Bool) -> [String] {
             guard !range.isEmpty, range.upperBound <= project.length else { return [] }
-            return Compiler.notes(project, range: range).filter { $0.track != bass && !(skipCrashAtStart && $0.tick == 0 && crashes.contains($0.pad)) }
+            return Compiler.written(project, range: range).filter { $0.track != bass && !(skipCrashAtStart && $0.tick == 0 && crashes.contains($0.pad)) }
                 .map { "\($0.tick)|\($0.duration)|\($0.pitch)|\($0.velocity)|\($0.track)|\($0.pad)" }
         }
         let head = 0..<(scope.lowerBound * barTicks)

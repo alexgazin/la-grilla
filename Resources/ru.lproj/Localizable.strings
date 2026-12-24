@@ -1575,7 +1575,7 @@
 "Tom run" = "Пробежка по томам";
 "Snare roll" = "Дробь малого";
 "Hat riser" = "Подъём на хэтах";
-"Ghost notes" = "Призрачные удары";
+"Ghost notes" = "Призрачные ноты";
 "Fill at the end" = "Сбивка в конце";
 "Simpler" = "Проще";
 "Busier" = "Плотнее";
@@ -1814,7 +1814,7 @@
 "Start from the bass line, add chords last." = "Начни с баса, аккорды добавь в конце.";
 "A song in two sections that share no chords." = "Песня из двух секций без общих аккордов.";
 "Hum a melody first, then find the chords under it." = "Сначала напой мелодию, потом подбери под неё аккорды.";
-"A beat with ghost notes on every offbeat." = "Бит с призрачными ударами на каждой слабой доле.";
+"A beat with ghost notes on every offbeat." = "Бит с призрачными нотами на каждой слабой доле.";
 "Write the chorus before anything else." = "Напиши припев раньше всего остального.";
 "Use a borrowed chord from the parallel minor." = "Используй аккорд, заимствованный из одноимённого минора.";
 "A sixteen-bar idea with a key change in the middle." = "Идея на шестнадцать тактов со сменой тональности посередине.";
@@ -4126,3 +4126,31 @@
 "“%@” was read as %@." = "«%@» прочитано как %@.";
 "Songs here are in major or minor: %@ plays as %@." = "Песни здесь бывают в мажоре или миноре: %@ играется как %@.";
 "The app's own composer does not know %@: name a style or instruments, or ask Claude." = "Композитор приложения не знает, кто такие %@: назовите стиль или инструменты либо спросите Claude.";
+
+/* 85 · How the drums are played */
+"No ghost notes" = "Без призрачных нот";
+"Ghost notes %d%%" = "Призрачные ноты: %d%%";
+"Drums straight, no swing" = "Барабаны ровно, без свинга";
+"Swing %d%%" = "Свинг %d%%";
+"Snare %d ms ahead of the beat" = "Снейр на %d мс раньше доли";
+"Snare %d ms behind the beat" = "Снейр на %d мс позже доли";
+"Groove" = "Грув";
+"Groove…" = "Грув…";
+"Ghost notes, swing, snare" = "Призрачные ноты, свинг, снейр";
+"Drums of the whole song" = "Барабаны всей песни";
+"%d%%, a few" = "%d%%, немного";
+"%d%%, medium" = "%d%%, средне";
+"%d%%, many" = "%d%%, много";
+"Dense" = "Густо";
+"Snare drum" = "Снейр";
+"Earlier" = "Раньше";
+"Later" = "Позже";
+"%d ms earlier" = "на %d мс раньше";
+"%d ms later" = "на %d мс позже";
+"No drums in the song yet. Add a beat first." = "В песне пока нет барабанов. Сначала добавьте бит.";
+"Ghost notes are quiet strokes between the main ones. Swing also moves the bass and the melodies that play on the grid. The beat you wrote stays as it is." = "Призрачные ноты — тихие удары между основными. Свинг сдвигает вместе с барабанами бас и мелодии, которые играют по сетке. Сам бит при этом не меняется.";
+"Ghost notes as written" = "Призрачные ноты как в бите";
+"Swing as written" = "Свинг как в бите";
+"Snare on the grid" = "Снейр по сетке";
+"Everything as written" = "Всё как в бите";
+"Reset the groove" = "Сбросить грув";

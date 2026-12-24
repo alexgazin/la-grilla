@@ -124,7 +124,8 @@ enum SoftBeats {
             for stroke in own where start + stroke.tick < end {
                 let at = start + stroke.tick, lane = Self.lane(stroke.pad), light = stroke.velocity < 80 && stroke.pad != 11
                 let his = near(at, lane), place = his ?? near(at, nil)
-                if light, his == nil, dice.unit(tick: at, pitch: stroke.pad, salt: 2) < (energy == .calm ? 0.4 : 0.15) { continue }
+                // 85: a hand goes on with its light strokes (`DrumTouch`); a shaker alone, all sixteenths, breathes.
+                if light, his == nil, stroke.pad == 14, dice.unit(tick: at, pitch: stroke.pad, salt: 2) < 0.15 { continue }
                 let drift = place.map { max(-40, min(40, $0.tick - at)) } ?? Int((dice.signed(tick: at, pitch: stroke.pad, salt: 3) * 12).rounded())
                 let push = his.map { max(-12, min(12, (Double($0.velocity) - (mean[lane] ?? 80)) * 0.4)) } ?? dice.signed(tick: at, pitch: stroke.pad, salt: 4) * 7
                 // The time leans on the beat; between the beats it is lighter.

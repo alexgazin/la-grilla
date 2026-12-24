@@ -231,6 +231,8 @@ struct StudioView: View {
         case .soundPacks: SoundPacksView(session:session)
         case .wholeSong: WholeSongView(session:session)
         case .loops: LoopsSheet(session:session)
+        // 85: how the drums are played.
+        case .drumTouch: GrooveSheet(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
         // 61 · T: "Any song", the stems panel, chords and notes from a stem; P: karaoke (solid, like Perform); J: the room.

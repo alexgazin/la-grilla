@@ -6,6 +6,12 @@ public struct CompiledNote: Equatable, Sendable {
     /// 59: the note's bends and vibrato (`NoteEvent.expression`), carried through `PlaybackFeel` to
     /// the kernel's note curves and to MIDI bends. Nil for every note before 59.
     public var expression: NoteExpression? = nil
+    /// 85: how far the song's touch (`DrumTouch`) moved the note, in ticks. The feel looks for the grid at `tick - nudge`.
+    public var nudge = 0
+    /// 85: a quiet stroke of the drummer's hands (`DrumTouch.ghosts`): its loudness is final, no accent is laid on it.
+    public var isGhost = false
+    /// 85: the velocity a file for other programs carries, where it is not `velocity`: that one is chosen for this app's recordings.
+    public var fileVelocity: Int? = nil
 }
 public enum Compiler {
     public static let drumMap = [36,38,42,46,39,37,45,47,50,49,51,54,56,75,70,82]
@@ -27,6 +33,13 @@ public enum Compiler {
         var pitch=bassPitch(for:chord,register:register)
         if let floor,chord.rootBassPitch==nil{while pitch<floor && pitch+12<=127{pitch+=12}}
         return pitch
+    }
+    /// 85: the notes as they are written, without the song's drum touch: for what goes back into patterns and for comparing versions.
+    static func written(_ project: Project, range: Range<Int>? = nil) -> [CompiledNote] {
+        guard project.drumTouch != nil else { return notes(project, range: range) }
+        var plain = project
+        plain.drumTouch = nil
+        return notes(plain, range: range)
     }
     public static func notes(_ project: Project, range: Range<Int>? = nil) -> [CompiledNote] {
         let range = range ?? 0..<project.length
@@ -114,6 +127,8 @@ public enum Compiler {
         if project.sections.contains(where: { !($0.backing?.restingTracks ?? []).isEmpty }) { result = StyleForms.applyRests(result, project: project) }
         // 57: fills, stops and crashes at the ends of parts.
         if project.sections.contains(where: { $0.transition != nil }) { result = TransitionRender.apply(result, project: project) }
+        // 85: the drums' touch last, over everything the drums and the band play: ghosts, swing, the snare's place.
+        if project.drumTouch != nil { result = DrumTouchPlayer.apply(result, project: project) }
         // I22: a section in another key moves its pitched notes (drums keep their pads).
         let shifted = project.sections.contains { ($0.transpose ?? 0) != 0 }
         if shifted {
@@ -125,8 +140,10 @@ public enum Compiler {
             }
         }
         return result.compactMap { note in
+            // 85: a stroke moved ahead of its beat belongs to that beat: it is not lost at the range's start, nor heard at the end before it.
+            if note.nudge < 0, note.tick - note.nudge >= range.upperBound { return nil }
             let start = max(note.tick, range.lowerBound); let end = min(note.tick + note.duration, range.upperBound)
-            guard end > start else { return nil }; var n = note; n.tick = start - range.lowerBound; n.duration = end-start; n.cropExpression(by: start - note.tick); return n
+            guard end > start else { return nil }; var n = note; n.tick = start - range.lowerBound; n.duration = end-start; if n.nudge != 0 { n.nudge += start - note.tick }; n.cropExpression(by: start - note.tick); return n
         }.sorted { $0.tick == $1.tick ? $0.pitch < $1.pitch : $0.tick < $1.tick }
     }
 }
@@ -231,7 +248,7 @@ public enum MIDIExporter {
             for (index,n) in notes.enumerated() where n.track == i {
                 let noteChannel = noteChannels[index] ?? channel
                 if let lyric = n.lyric, !lyric.isEmpty { events.append(Event(tick: n.tick, priority: 1, bytes: meta(5, Array(lyric.utf8.prefix(64))))) }
-                events.append(Event(tick: n.tick, priority: 2, bytes: [UInt8(0x90|noteChannel),UInt8(n.pitch),UInt8(n.velocity)]))
+                events.append(Event(tick: n.tick, priority: 2, bytes: [UInt8(0x90|noteChannel),UInt8(n.pitch),UInt8(min(127,max(1,n.fileVelocity ?? n.velocity)))]))
                 events.append(Event(tick: n.tick+n.duration, priority: 0, bytes: [UInt8(0x80|noteChannel),UInt8(n.pitch),0]))
             }
             result.append(chunk(events))

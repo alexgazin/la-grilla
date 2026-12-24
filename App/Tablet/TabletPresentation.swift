@@ -175,7 +175,7 @@ enum TabletPresentation {
 
     static func kind(_ sheet: Session.Sheet) -> Kind {
         switch sheet {
-        case .studioMix, .dynamics, .stemMix, .roomPanel, .plugins, .sections, .automation, .audioTracks: .panel
+        case .studioMix, .dynamics, .stemMix, .roomPanel, .plugins, .sections, .automation, .audioTracks, .drumTouch: .panel
         case .notes, .voice, .practicePlayer, .stemNotes, .master, .harmony, .vj: .page
         case .export, .projects, .settings, .soundPacks, .newProject, .help, .whatsNew: .form
         case .perform, .karaoke, .backingMode: .fullScreen

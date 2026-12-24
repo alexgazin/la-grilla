@@ -33,7 +33,7 @@ public enum SongEditor {
     /// Bar-aligned range around `requested` that no sustained note or chord of
     /// this track crosses, so splitting clips never re-attacks a held sound.
     static func isolationRange(_ project: Project, track index: Int, requested: Range<Int>) -> Range<Int> {
-        let compiled = Compiler.notes(project).filter { note in
+        let compiled = Compiler.written(project).filter { note in
             note.pad < 0 && (note.track == index || (project.tracks[index].role == .harmony && project.tracks.indices.contains(note.track) && project.tracks[note.track].role == .bass))
         }
         var lower = requested.lowerBound, upper = min(project.length, requested.upperBound)
@@ -247,7 +247,7 @@ public enum SongEditor {
                 pattern.notes = NoteTools.scaleTranspose(pattern.notes ?? [], ids: ids, steps: op.amount == 0 ? 1 : op.amount, root: project.keyRoot, minor: project.minor)
             }
         case .bassFromKick:
-            let kicks = Compiler.notes(project, range: requested).filter { $0.pad == 0 }.map { $0.tick + requested.lowerBound - base }
+            let kicks = Compiler.written(project, range: requested).filter { $0.pad == 0 }.map { $0.tick + requested.lowerBound - base }
             let chords = Arrangement.harmony(project, section: Section(name: "Bass", start: requested.lowerBound, length: requested.count))
                 .map { c -> ChordEvent in var x = c; x.tick += requested.lowerBound - base; return x }
             let line = BassFromGroove.line(kicks: kicks, chords: chords, length: pattern.length)
@@ -454,7 +454,7 @@ public enum SongEditor {
         if let copy = plan.operations.first(where: { $0.kind == .duplicateSection }), let section = before.sections.first(where: { $0.id == copy.sectionID }) {
             // Structural edit: everything up to the copy plays exactly as before.
             let end = section.start + section.length
-            guard Compiler.notes(before, range: 0..<end) == Compiler.notes(after, range: 0..<end),
+            guard Compiler.written(before, range: 0..<end) == Compiler.written(after, range: 0..<end),
                   after.tracks.map(\.id) == before.tracks.map(\.id) else { throw SongEditError.protectedPartChanged }
             return
         }
@@ -462,7 +462,8 @@ public enum SongEditor {
         for op in plan.operations where (op.kind == .arpeggiate || op.kind == .hook) && op.replacesChords {
             if let harmony = before.tracks.first(where: { $0.role == .harmony }) { targeted.insert(harmony.id) }
         }
-        let old = Compiler.notes(before), new = Compiler.notes(after)
+        // 85: as written; the ghosts beside a changed stroke change with it.
+        let old = Compiler.written(before), new = Compiler.written(after)
         for (index, track) in before.tracks.enumerated() {
             guard let afterIndex = after.tracks.firstIndex(where: { $0.id == track.id }) else { throw SongEditError.protectedPartChanged }
             var a = after.tracks[afterIndex], b = track
@@ -482,7 +483,7 @@ public enum SongEditor {
             guard x == y else { throw SongEditError.protectedPartChanged }
         }
         guard before.sections == after.sections, before.bpm == after.bpm, before.keyRoot == after.keyRoot, before.minor == after.minor,
-              before.master == after.master, before.masterFX == after.masterFX, before.masterEQ == after.masterEQ else { throw SongEditError.protectedPartChanged }
+              before.master == after.master, before.masterFX == after.masterFX, before.masterEQ == after.masterEQ, before.drumTouch == after.drumTouch else { throw SongEditError.protectedPartChanged }
     }
 
     struct NoteKey: Equatable, Hashable {
@@ -501,8 +502,10 @@ public struct SongEditDiff: Equatable, Sendable {
     public var isEmpty: Bool { added.isEmpty && removed.isEmpty }
 
     public init(before: Project, after: Project, range: Range<Int>? = nil) {
+        // 85: with the same touch the written notes tell; the ghosts between them would come and go with every edit.
+        let written = before.drumTouch == after.drumTouch
         func events(_ p: Project) -> [Event] {
-            Compiler.notes(p, range: range).compactMap { n in
+            (written ? Compiler.written(p, range: range) : Compiler.notes(p, range: range)).compactMap { n in
                 guard p.tracks.indices.contains(n.track) else { return nil }
                 return Event(trackID: p.tracks[n.track].id, tick: n.tick + (range?.lowerBound ?? 0), duration: n.duration, pitch: n.pitch, velocity: n.velocity, pad: n.pad)
             }
@@ -529,6 +532,16 @@ public struct SongEditDiff: Equatable, Sendable {
         guard before.bpm == after.bpm, before.masterFX == after.masterFX, before.tracks.count == after.tracks.count else { return true }
         func sound(_ track: Track) -> Track { var track = track; track.clips = []; track.name = nil; track.color = nil; track.locked = nil; return track }
         guard before.tracks.map(sound) == after.tracks.map(sound) else { return true }
-        return !SongEditDiff(before: before, after: after).isEmpty
+        guard let swing = before.drumTouch?.swing, after.drumTouch?.swing == swing else { return !SongEditDiff(before: before, after: after).isEmpty }
+        // 85: a song with a swing of its own plays every written swing at that one: strokes that only moved inside it sound as before.
+        func heard(_ project: Project) -> [CompiledNote] {
+            var plain = project
+            plain.drumTouch?.ghosts = nil
+            return Compiler.notes(plain).sorted { ($0.track, $0.pitch, $0.pad, $0.tick) < ($1.track, $1.pitch, $1.pad, $1.tick) }
+        }
+        let old = heard(before), new = heard(after)
+        return old.count != new.count || zip(old, new).contains { a, b in
+            (a.track, a.pitch, a.pad, a.velocity) != (b.track, b.pitch, b.pad, b.velocity) || abs(a.tick - b.tick) > 12 || abs(a.duration - b.duration) > 24
+        }
     }
 }

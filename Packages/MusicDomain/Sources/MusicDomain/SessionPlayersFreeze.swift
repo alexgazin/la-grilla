@@ -26,6 +26,7 @@ extension SessionPlayers {
     /// `Compiler.notes` hands on after the players' pass, in absolute song ticks.
     public static func playedNotes(_ project: Project, vocalSpans: [Range<Int>]? = nil) -> [CompiledNote] {
         var plain = project
+        plain.drumTouch = nil   // 85: played over the frozen notes as well
         for index in plain.sections.indices {
             plain.sections[index].transition = nil
             plain.sections[index].transpose = nil

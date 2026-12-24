@@ -4124,3 +4124,31 @@
 "“%@” was read as %@." = "“%@” was read as %@.";
 "Songs here are in major or minor: %@ plays as %@." = "Songs here are in major or minor: %@ plays as %@.";
 "The app's own composer does not know %@: name a style or instruments, or ask Claude." = "The app's own composer does not know %@: name a style or instruments, or ask Claude.";
+
+/* 85 · How the drums are played */
+"No ghost notes" = "No ghost notes";
+"Ghost notes %d%%" = "Ghost notes %d%%";
+"Drums straight, no swing" = "Drums straight, no swing";
+"Swing %d%%" = "Swing %d%%";
+"Snare %d ms ahead of the beat" = "Snare %d ms ahead of the beat";
+"Snare %d ms behind the beat" = "Snare %d ms behind the beat";
+"Groove" = "Groove";
+"Groove…" = "Groove…";
+"Ghost notes, swing, snare" = "Ghost notes, swing, snare";
+"Drums of the whole song" = "Drums of the whole song";
+"%d%%, a few" = "%d%%, a few";
+"%d%%, medium" = "%d%%, medium";
+"%d%%, many" = "%d%%, many";
+"Dense" = "Dense";
+"Snare drum" = "Snare drum";
+"Earlier" = "Earlier";
+"Later" = "Later";
+"%d ms earlier" = "%d ms earlier";
+"%d ms later" = "%d ms later";
+"No drums in the song yet. Add a beat first." = "No drums in the song yet. Add a beat first.";
+"Ghost notes are quiet strokes between the main ones. Swing also moves the bass and the melodies that play on the grid. The beat you wrote stays as it is." = "Ghost notes are quiet strokes between the main ones. Swing also moves the bass and the melodies that play on the grid. The beat you wrote stays as it is.";
+"Ghost notes as written" = "Ghost notes as written";
+"Swing as written" = "Swing as written";
+"Snare on the grid" = "Snare on the grid";
+"Everything as written" = "Everything as written";
+"Reset the groove" = "Reset the groove";

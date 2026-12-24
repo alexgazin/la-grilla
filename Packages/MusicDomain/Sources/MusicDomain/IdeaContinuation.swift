@@ -423,7 +423,7 @@ public enum IdeaContinuation {
         guard !newIDs.isEmpty else { throw GeneratorError.emptyAnswer }
         result.removeUnusedPatterns()
         try result.validate()
-        guard Compiler.notes(project, range: 0..<project.length) == Compiler.notes(result, range: 0..<project.length) else { throw GeneratorError.sourceChanged }
+        guard Compiler.written(project, range: 0..<project.length) == Compiler.written(result, range: 0..<project.length) else { throw GeneratorError.sourceChanged }
         return ClaudeTaskResult(output: Result(project: result, newSections: newIDs, firstBar: songBars, rows: rows), explanation: plan.explanation,
                                 repairs: MelodyWriting.unique(repairs), baseRevision: project.revision)
     }

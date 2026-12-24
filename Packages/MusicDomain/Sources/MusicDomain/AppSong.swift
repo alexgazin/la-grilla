@@ -15,6 +15,8 @@ extension AppMusic {
         public static let chords = Choices(rawValue: 1), key = Choices(rawValue: 2), tempo = Choices(rawValue: 4)
         /// The parts, their order and lengths, and how each is played.
         public static let form = Choices(rawValue: 8)
+        /// 85: how many ghost strokes the drums play (`DrumTouch.ghosts`).
+        static let ghosts = Choices(rawValue: 16)
     }
 
     /// True when the chords, the beats, the arrangement, the melodies and the words are all the app's: one changed chord or hit, or a part
@@ -66,6 +68,7 @@ extension AppMusic {
         }
         if isApps(.key, key) { result.insert(key(project)) }
         if isApps(.tempo, tempo) { result.insert(tempo(project)) }
+        if project.drumTouch?.ghosts != nil, isApps(.ghosts, ghosts) { result.insert(ghosts(project)) }   // 85
         // An arrangement made by hand stays the musician's when the app writes on in it.
         if !given.contains(.form), chose.contains(.form) || (before.map { choseForm($0) || !(holdsMusic($0) || isLaidOut($0)) } ?? true) {
             result.insert(arrangement(project))
@@ -101,7 +104,7 @@ extension AppMusic {
     }
 
     /// A hit with its chance and its ratchet; one of a take that somebody muted counts as silent.
-    private static func beats(_ pattern: Pattern) -> Int {
+    static func beats(_ pattern: Pattern) -> Int {
         let muted = Set((pattern.drumTakes ?? []).filter { $0.muted == true }.map(\.id))
         let rows = pattern.drums.map { hit in
             [hit.tick, hit.pad, hit.velocity, hit.probability ?? 100, hit.take.map { muted.contains($0) ? 2 : 1 } ?? 0, hit.ratchet ?? 1]

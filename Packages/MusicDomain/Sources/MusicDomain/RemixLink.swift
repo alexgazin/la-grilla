@@ -129,6 +129,8 @@ public enum RemixLink {
         var fe: FeelLevel?            // 58: song feel (parts carry theirs in their backing)
         var sm: StudioMix?            // 58: studio mix
         var sc: PitchSet?             // 57: scale or handpan tuning
+        var dt: DrumTouch?            // 85: how the drums are played
+        var dg: [Int]?                // 85: the drum patterns the app's ghost strokes play in; nil = the musician set them for all
 
         struct S: Codable, Equatable { var n: String; var s: Int; var l: Int; var c: Int?; var b: SectionBacking?; var tr: SectionTransition? }
         struct MK: Codable, Equatable { var t: Int; var x: String }
@@ -162,8 +164,12 @@ public enum RemixLink {
             s = project.sections.map { S(n: $0.name, s: $0.start, l: $0.length, c: $0.color, b: $0.backing, tr: $0.transition) }
             mk = project.markers.map { $0.map { MK(t: $0.tick, x: $0.text) } }
             eq = project.masterEQ; fx = project.masterFX
-            fe = project.feel; sm = project.studioMix; sc = project.scale
+            fe = project.feel; sm = project.studioMix; sc = project.scale; dt = project.drumTouch?.stored
             let index = Dictionary(uniqueKeysWithValues: project.patterns.enumerated().map { ($0.element.id, $0.offset) })
+            if AppMusic.choseGhosts(project) {
+                let own = AppMusic.ownBeats(project)
+                dg = project.patterns.indices.filter { !project.patterns[$0].drums.isEmpty && !own.contains(project.patterns[$0].id) }
+            }
             t = project.tracks.map { track in
                 T(r: track.role, n: track.name, g: track.gain, p: track.pan, m: track.mute ? true : nil,
                   c: track.clips.compactMap { clip in
@@ -196,7 +202,7 @@ public enum RemixLink {
             project.bpm = b; project.keyRoot = k; project.minor = m; project.master = g
             project.bassOctave = bo ?? 0; project.bassGate = bg ?? 0.9
             project.masterEQ = eq; project.masterFX = fx
-            project.feel = fe; project.studioMix = sm; project.scale = sc
+            project.feel = fe; project.studioMix = sm; project.scale = sc; project.drumTouch = dt
             project.sections = s.map { var section = Section(name: $0.n, start: $0.s, length: $0.l); section.color = $0.c; section.backing = $0.b; section.transition = $0.tr; return section }
             project.markers = mk.map { $0.map { Marker(tick: $0.t, text: $0.x) } }
             let patterns: [Pattern] = try p.map { item in
@@ -242,6 +248,10 @@ public enum RemixLink {
                     return made
                 }
                 return track
+            }
+            if let dg {
+                // 85: whose strokes they are, so the copy plays the same ghosts.
+                project.appMusic = Set([AppMusic.ghosts(project)] + dg.filter(patterns.indices.contains).map { AppMusic.beats(patterns[$0]) }).sorted()
             }
             project.license = l
             project.remixOf = RemixCredit(title: n, author: a, license: l)

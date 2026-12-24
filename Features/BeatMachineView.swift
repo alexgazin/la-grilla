@@ -34,6 +34,8 @@ struct BeatMachineView: View {
     /// a catalog id played over the beat's built-in kit, which the pads keep as the fallback.
     @State private var kitSource = 1
     @State private var showMoreKits = false
+    /// 85: the swing was chosen here by hand, not brought by a ready beat.
+    @State private var choseSwing = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -76,6 +78,7 @@ struct BeatMachineView: View {
         .task(id: draft.recordedKit) { await loadRecordedKit() }
         .task(id: draft.bass) { if let bass = draft.bass { await loadBass(bass) } }
         .onChange(of: draft) { _, _ in if session.harmonyPreview { play() } }
+        .onChange(of: choseSwing) { _, chosen in if chosen, session.harmonyPreview { play() } }
         .onDisappear { session.endHarmonyPreview(); player?.stop() }
     }
 
@@ -107,9 +110,9 @@ struct BeatMachineView: View {
                 Spacer(minLength: 4)
                 Menu {
                     ForEach([50, 54, 58, 62, 66], id: \.self) { value in
-                        Button { draft.swing = Double(value) / 100 } label: {
+                        Button { choseSwing = true; draft.swing = Double(value) / 100 } label: {
                             let text = value == 50 ? NSLocalizedString("Straight", comment: "Swing") : "\(value)%"
-                            if Int((draft.swing * 100).rounded()) == value { Label(text, systemImage: "checkmark") } else { Text(verbatim: text) }
+                            if Int((heardSwing * 100).rounded()) == value { Label(text, systemImage: "checkmark") } else { Text(verbatim: text) }
                         }
                     }
                 } label: { chip(symbol: "metronome", text: Text(verbatim: swingText)) }
@@ -127,8 +130,11 @@ struct BeatMachineView: View {
         .animation(reduceMotion ? nil : Luz.Motion.morph, value: draft.presetID)
     }
 
+    /// 85: a song with a swing of its own (`DrumTouch.swing`) plays every beat with it, until another one is chosen here.
+    private var heardSwing: Double { choseSwing ? draft.swing : session.project.drumTouch?.swing ?? draft.swing }
+
     private var swingText: String {
-        draft.swing <= 0.5 ? NSLocalizedString("Straight", comment: "Swing") : "\(Int((draft.swing * 100).rounded()))%"
+        heardSwing <= 0.5 ? NSLocalizedString("Straight", comment: "Swing") : "\(Int((heardSwing * 100).rounded()))%"
     }
 
     private func stepper(symbol: String, action: @escaping () -> Void) -> some View {
@@ -185,7 +191,7 @@ struct BeatMachineView: View {
     }
 
     private func choose(_ item: BeatPreset) {
-        withAnimation(reduceMotion ? nil : Luz.Motion.morph) { draft = BeatDraft(item); page = 0; bassStep = nil }
+        withAnimation(reduceMotion ? nil : Luz.Motion.morph) { draft = BeatDraft(item); choseSwing = false; page = 0; bassStep = nil }
         // 59: rock, funk, jazz, pop, R&B and acoustic beats switch to their recorded kit by themselves.
         // (BeatDraft takes the beat's recorded kit itself, off under UI tests; the segment follows.)
         if !recordedKits.isEmpty { kitSource = draft.recordedKit == nil ? 1 : 0 }
@@ -654,8 +660,11 @@ struct BeatMachineView: View {
         guard ready, let kit = kits[draft.kit] else { return nil }
         let assets = Dictionary(uniqueKeysWithValues: kit.map { ($0.pad, $0.asset) })
         let bass = useOwnBass ? ownBass?.asset : draft.bass.flatMap { basses[$0]?.asset }
+        // 85: the last swing chosen counts for the song, or the choice here would not be heard.
+        var song = session.project
+        if choseSwing, song.drumTouch?.swing != nil { song.drumTouch?.swing = draft.swing }
         // 59: the draft's recorded kit goes on the drum track over the built-in pads (group C's setKit).
-        return try BeatMachine.candidate(session.project, draft: draft, scope: wholeSong ? .song : .section(session.section.id), kit: assets, bass: bass,
+        return try BeatMachine.candidate(song, draft: draft, scope: wholeSong ? .song : .section(session.section.id), kit: assets, bass: bass,
                                          options: .init(useTempo: useTempo, muteChordBass: muteChordBass))
     }
 

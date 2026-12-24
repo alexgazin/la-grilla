@@ -152,8 +152,8 @@ public enum PartRegeneration {
         }
         let section = base.sections[partIndex]
         let start = section.start, end = section.start + section.length
-        if start > 0, Compiler.notes(base, range: 0..<start) != Compiler.notes(candidate, range: 0..<start) { return false }
-        if end < base.length, Compiler.notes(base, range: end..<base.length) != Compiler.notes(candidate, range: end..<candidate.length) { return false }
+        if start > 0, Compiler.written(base, range: 0..<start) != Compiler.written(candidate, range: 0..<start) { return false }
+        if end < base.length, Compiler.written(base, range: end..<base.length) != Compiler.written(candidate, range: end..<candidate.length) { return false }
         let bass = base.tracks.firstIndex { $0.role == .bass }
         var changing: Set<Int>
         switch role {
@@ -163,7 +163,7 @@ public enum PartRegeneration {
         }
         if role != .melody, let bass { changing.insert(bass) }
         if role == .melody, let track { changing.insert(track) }
-        let inside = { (project: Project) in Compiler.notes(project, range: start..<end).filter { !changing.contains($0.track) } }
+        let inside = { (project: Project) in Compiler.written(project, range: start..<end).filter { !changing.contains($0.track) } }
         guard inside(base) == inside(candidate) else { return false }
         if role != .chords {
             let chords = { (project: Project) in Arrangement.harmony(project, section: section).map { "\($0.tick) \($0.duration) \($0.chord.symbol)" } }

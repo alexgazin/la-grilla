@@ -67,7 +67,7 @@ public struct WeeklyChallenge: Equatable, Sendable, Identifiable {
             }
         case .atLeastBars(let bars): return project.length >= bars * barTicks
         case .atLeastSections(let count): return project.sections.count >= count
-        case .drumHits(let count): return Compiler.notes(project).filter { $0.pad >= 0 }.count >= count
+        case .drumHits(let count): return Compiler.written(project).filter { $0.pad >= 0 }.count >= count
         case .borrowedChord:
             // A chord whose root is outside the key's own scale degrees, or the parallel mode's.
             let scale = project.minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]

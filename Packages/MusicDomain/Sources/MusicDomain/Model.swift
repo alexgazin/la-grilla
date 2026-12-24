@@ -451,6 +451,9 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     /// song may replace those, never the musician's.
     /// Nil in older files, whose melodies all count as the musician's; an older app ignores the key.
     public var appMusic:[Int]?
+    /// 85 · How the drums are played: ghost strokes, swing, the snare's place (`DrumTouch`). Nil = as written, as before; an older app
+    /// ignores the key.
+    public var drumTouch:DrumTouch?
     /// Legacy register for implicit root bass. To change it in an existing project,
     /// use MusicalEditing.setBassRegister: explicit rootBassPitch values are absolute
     /// and must be shifted atomically as well; raw field assignment does not do that.
@@ -490,6 +493,7 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
         if let notes{guard notes.count<=200,Set(notes.map(\.id)).count==notes.count,notes.allSatisfy({!$0.text.isEmpty && $0.text.count<=1000 && $0.author.count<=60})else{throw MusicError.invalidProject}}
         if let license{guard ["all-rights","cc-by","cc-by-nc"].contains(license)else{throw MusicError.invalidProject}}
         if let appMusic{guard appMusic.count<=AppMusic.limit else{throw MusicError.limit}}
+        try drumTouch?.validate()
         try assignment?.validate()
         try scale?.validate()
         try publishing?.validate()

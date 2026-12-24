@@ -50,15 +50,19 @@ public enum PhraseDynamics {
         let click = project.tracks.firstIndex { $0.id == ClickTrack.id }
         var result = notes
         let lines = lineShapes(notes, project: project, origin: origin)
+        // 85: the slap and the "tek" of a hand drum are its accents, wherever they fall, once its quiet strokes come from the net
+        // (`DrumTouch.ghosts`). The swing and the snare's place move strokes and nothing else.
+        let byHand = project.drumTouch?.ghosts != nil && !RecordedKits.isPlayedWithSticks(HandDrums.kit(of: project).map(RecordedKits.Wish.kit))
         for index in notes.indices {
             let note = notes[index]
-            guard roles.indices.contains(note.track), note.track != click else { continue }
-            let absolute = max(0, note.tick + origin)
+            guard roles.indices.contains(note.track), note.track != click, !note.isGhost else { continue }
+            let absolute = max(0, note.tick - note.nudge + origin)
             let part = parts.part(at: absolute)
             let scale = depth(part.level)
             guard scale > 0 else { continue }
             let role = PlaybackFeel.role(of: note, track: roles[note.track])
-            let shape = shape(role: role, pad: note.pad, tick: absolute, part: part, dice: dice[note.track])
+            var shape = shape(role: role, pad: note.pad, tick: absolute, part: part, dice: dice[note.track])
+            if byHand, role == .behind, shape.ghost < 1 { shape.ghost = 1; shape.metre = 1 }
             var velocity = Double(note.velocity) + (lines[index] ?? 0) * min(1.3, scale)
             if shape.ghost < 1 { velocity *= 1 - (1 - shape.ghost) * min(1, scale) }
             velocity += max(-Double(reach), min(Double(reach), shape.total * scale))

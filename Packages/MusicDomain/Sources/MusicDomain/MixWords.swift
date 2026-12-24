@@ -41,7 +41,7 @@ public enum MixWords {
 
     static func words(_ text: String) -> [String] {
         text.lowercased().replacingOccurrences(of: "ё", with: "е")
-            .split(whereSeparator: { !($0.isLetter || $0.isNumber || $0 == "+" || $0 == "-" || $0 == ".") }).map(String.init)
+            .split(whereSeparator: { !($0.isLetter || $0.isNumber || $0 == "+" || $0 == "-" || $0 == "." || $0 == "%") }).map(String.init)
     }
 
     static func has(_ words: [String], _ stems: [String]) -> Bool { words.contains { word in stems.contains { stem in word.hasPrefix(stem) } } }
@@ -72,6 +72,14 @@ public enum MixWords {
             }
             if !current.isEmpty { clauses.append(current) }
         }
+        // 85: "ghost notes", «снейр с оттяжкой», "more swing": how the drums are played (`DrumTouch`).
+        func played(_ touch: DrumTouchWords) -> [SongAction] {
+            let new = touch.applied(to: project.drumTouch ?? DrumTouch(), automatic: nil, written: DrumTouch.writtenSwing(of: project))
+            return [(touch.ghosts != nil, "ghosts", new.ghosts), (touch.swing != nil, "swing", new.swing), (touch.movesSnare, "snare", new.snareOffset ?? 0)]
+                .compactMap { said, value, amount in said ? amount.map { SongAction(kind: "setDrumTouch", value: value, amount: $0) } : nil }
+        }
+        let hasDrums = SongActionResolver.track("drums", in: project) != nil, all = DrumTouchWords(text)
+        if hasDrums, all.isWhole { return Parsed(actions: played(all), unknown: []) }
         var carried: [String] = []
         for clause in clauses {
             var targets = carried
@@ -79,6 +87,17 @@ public enum MixWords {
                 targets.append(role)
             }
             let before = actions.count, notesBefore = unknown.count
+            let touch = DrumTouchWords(clause.joined(separator: " "))
+            if hasDrums, !touch.isEmpty {
+                actions += played(touch)
+                carried = []
+                continue
+            }
+            if touch.namesOther {
+                unknown.append(clause.joined(separator: " "))
+                carried = []
+                continue
+            }
             let scale = has(clause, Lexicon.much) ? 2.0 : has(clause, Lexicon.bit) ? 0.5 : 1.0
             func track(_ role: String) -> Int? { SongActionResolver.track(role, in: project) }
             func pan(_ role: String, by delta: Double?, to value: Double? = nil) {
@@ -232,7 +251,7 @@ public enum MixWordsTask: ClaudeTask {
     public static let instructions = """
     TASK: MIX CHANGES FROM WORDS
     Turn the musician's words about the mix into song actions of mix kinds only: trackGain (a change in dB, −6…6), \
-    trackPan (the new pan, −1 left … 1 right), masterTweak, setSpace, setLimiter, setStudioMix, setVocalChain.
+    trackPan (the new pan, −1 left … 1 right), masterTweak, setSpace, setLimiter, setStudioMix, setVocalChain; and setDrumTouch for how the drums are played.
     - setStudioMix: value dry|little|spacious turns the studio mix on with that shared room (glue and the limiter come with it); \
     value off turns it off. "Like a studio", "finished", "polished" → the room in the Studio line; "drier"/"more space" with the studio on → one room step.
     - setVocalChain: only when there is a Vocal line and the words are about the voice: clean, pop (bright, airy), rap (upfront, \
@@ -275,7 +294,7 @@ public enum MixWordsTask: ClaudeTask {
         try input.project.validate()
         var candidate = input.project, applied: [SongAction] = [], rows: [String] = [], repairs: [String] = []
         for var action in plan.actions.prefix(10) {
-            guard action.isMix else { repairs.append(String(format: NSLocalizedString("Not a mix change, left out: %@", comment: "AI repair"), action.describe(in: input.project))); continue }
+            guard action.isMix || action.kind == "setDrumTouch" else { repairs.append(String(format: NSLocalizedString("Not a mix change, left out: %@", comment: "AI repair"), action.describe(in: input.project))); continue }
             if action.kind == "trackGain" {
                 let clamped = min(6, max(-6, action.amount))
                 if clamped != action.amount { repairs.append(String(format: NSLocalizedString("A change of %+.1f dB was moved into ±6 dB.", comment: "AI repair"), action.amount)); action.amount = clamped }

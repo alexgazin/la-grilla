@@ -153,6 +153,7 @@ public struct PreparedTrackDraft: Sendable {
         if rhythmOnly.muted.contains(.melody) {
             for id in project.tracks.filter({ $0.role == .melody && !SongEditParser.isBassName($0.name) }).map(\.id) { try? project.deleteTrack(id) }
         }
+        DrumTouch.give(to: &project, words: sourcePrompt, genre: genre)   // 85
         // 65 · "Guide vocal (sketch voice)": a topline the guide singer sings in front of the band, on the
         // "oo" choir pad until its phrases are rendered (and in exports, which leave the guide singer out).
         if brief.vocal == true { VocalTopline.add(to: &project, seed: UInt64(brief.seed), sound: try? VocalTopline.choirPad().asset) }

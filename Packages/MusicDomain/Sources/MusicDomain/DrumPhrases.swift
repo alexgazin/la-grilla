@@ -107,13 +107,19 @@ public struct DrumPhrases: Equatable, Sendable {
     public static func keepsProgrammedBeat(words: String, genre: BeatPreset.Genre?) -> Bool {
         let text = words.lowercased().replacingOccurrences(of: "ё", with: "е")
         func has(_ keys: [String]) -> Bool { keys.contains { text.contains($0) } }
-        if has(["live drum", "живые барабан", "живых барабан", "живыми барабан", "живым барабан", "живого барабан", "живыми ударн", "живые ударн", "живой барабан", "живых ударн", "live band", "real drum", "drummer",
-                "барабанщик", "acoustic drum", "акустические барабан", "акустических барабан"]) { return false }
+        if asksForLiveDrums(words) { return false }
         if has(["neo-soul", "neo soul", "neosoul", "dilla", "нео-соул", "неосоул", "дилл"]) { return false }
         // 77 · "No GM drums", "no synth drums": a live drummer on a real kit, not a programmed pattern.
         if InstrumentRequest.refusesSyntheticDrums(words) { return false }
         return has(["chillhop", "chill hop", "chill-hop", "чиллхоп", "чилл хоп", "чил хоп", "lo-fi", "lofi", "lo fi", "лоу-фай", "лоуфай", "лофай", "ло-фай",
                     "drum machine", "драм-машин", "драм машин", "mpc", "sampled beat", "семпл"])
+    }
+
+    /// The words ask for a drummer: "live drums", «живые барабаны», "acoustic drums".
+    static func asksForLiveDrums(_ words: String) -> Bool {
+        let text = words.lowercased().replacingOccurrences(of: "ё", with: "е")
+        return ["live drum", "живые барабан", "живых барабан", "живыми барабан", "живым барабан", "живого барабан", "живыми ударн", "живые ударн", "живой барабан", "живых ударн", "live band", "real drum", "drummer",
+                "барабанщик", "acoustic drum", "акустические барабан", "акустических барабан"].contains { text.contains($0) }
     }
 
     /// The phrase styles a part plays, the first preferred (its beats and its drummer), the others when it

@@ -120,7 +120,7 @@ public enum SongDigest {
             guard let low = bars.map(\.lowerBound).min(), let high = bars.map(\.upperBound).max() else { return [] }
             range = low...high
         }
-        let notes = Compiler.notes(project).filter { $0.track == track }
+        let notes = Compiler.written(project).filter { $0.track == track }
         return range.prefix(32).compactMap { bar in
             let inBar = notes.filter { $0.tick >= bar * barTicks && $0.tick < (bar + 1) * barTicks }
                 .map { NoteEvent(tick: $0.tick - bar * barTicks, duration: $0.duration, pitch: $0.pitch, velocity: $0.velocity) }

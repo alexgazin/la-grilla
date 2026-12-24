@@ -15,6 +15,8 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     case backingMode
     /// 71 · «Лента»: the four-head tape loop (title in the Tape table).
     case tapeLooper
+    /// 85 · How the drums are played: ghost notes, swing, the snare's place.
+    case drumTouch
 }
 
 /// What a command needs from the query.
@@ -205,6 +207,8 @@ public enum CommandCatalog {
               synonyms: ["studio mix", "studio sound", "like a studio", "glue", "polish the mix", "sound finished", "сведение как в студии", "как в студии", "студийный звук", "студийное сведение", "склейка", "сделать законченно"]),
         .init(id: .backingFeel, title: "Human feel", symbol: "hand.raised", parameter: nil,
               synonyms: ["human feel", "humanize", "feel", "swing it", "not on the grid", "loose timing", "исполнение", "живое исполнение песни", "гуманизация", "не по сетке", "живо", "по сетке"]),
+        .init(id: .drumTouch, title: "Ghost notes, swing, snare", symbol: "waveform.path", parameter: nil,
+              synonyms: ["ghost notes", "ghosts", "swing", "snare", "laid back snare", "drum feel", "призрачные ноты", "гоуст ноты", "свинг", "снейр", "оттяжка снейра", "малый барабан"]),
         .init(id: .course, title: "Harmony course", symbol: "graduationcap", parameter: nil,
               synonyms: ["course", "lessons", "learn harmony", "theory", "assignment", "teacher", "курс", "уроки", "теория", "гармония", "задание", "учитель", "научиться"]),
         .init(id: .tuner, title: "Tuner", symbol: "tuningfork", parameter: nil,

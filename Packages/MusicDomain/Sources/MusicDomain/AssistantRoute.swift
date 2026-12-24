@@ -41,6 +41,12 @@ public enum AssistantRoute: Equatable, Sendable {
         // knows too ("an indie rock track with a catchy hook") is none.
         let section = selectedSectionID ?? project.sections.first?.id
         let asked = AssistantRequest(request), new = asked.isNewSong
+        // 85: "add ghost notes", «снейр с оттяжкой»: how the whole song's drums are played (`DrumTouch`), understood on this iPhone. The words for
+        // one part stay an edit of its strokes, and so does "more swing" alone, unless the song plays with a swing of its own: that one is heard.
+        let touch = DrumTouchWords(request)
+        // «Свинг на гоустах и хэте» names no new song, though "swing" is a kind of music too.
+        let swings = new && touch.isWhole && touch.swing != nil && !AssistantRequest(["swing", "свинг"].reduce(request.lowercased()) { $0.replacingOccurrences(of: $1, with: "") }).isNewSong
+        if !new || swings, touch.isWhole, touch.ghosts != nil || touch.movesSnare || touch.swing == .straight || project.drumTouch?.swing != nil, namedSections(request, project: project).isEmpty { return .claudeMix }
         if !new, SongEditParser.intent(request, project: project) == .edit {
             let plan = SongEditParser.plan(request, project: project, selectedSectionID: section)
             if plan.needsClarification && plan.problems.isEmpty { return .localEdit }

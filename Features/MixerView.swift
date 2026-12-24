@@ -445,6 +445,10 @@ struct MixerView: View {
                 if let player = PlayerRole(trackRole: track.role) {
                     Button(PlayersText.string("Player…"), systemImage: "person.fill") { session.openPlayer(player) }.accessibilityIdentifier("mixer.track.player")
                 }
+                // 85: ghost notes, swing and the snare's place.
+                if track.role == .drums {
+                    Button("Groove…", systemImage: "waveform.path") { session.presentEditor(.drumTouch) }.accessibilityIdentifier("mixer.track.groove")
+                }
                 if track.role == .melody {
                     Button("Duplicate", systemImage: "plus.square.on.square") { session.duplicateMelody(track.id) }
                         .disabled(session.project.tracks.count >= masterBus).accessibilityIdentifier("mixer.track.duplicate")

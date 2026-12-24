@@ -869,7 +869,7 @@ struct GridView: View {
                 }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(StudioQuietButtonStyle()).accessibilityIdentifier(role == .bass ? "bass.open":"grid.track.\(role.rawValue)")
                 // 60: the session player of this track (group R).
-                .contextMenu{if let player=PlayerRole(trackRole:role){Button(PlayersText.string("Player…"),systemImage:"person.fill"){session.openPlayer(player)}.accessibilityIdentifier("grid.player.\(player.rawValue)")}}
+                .contextMenu{if let player=PlayerRole(trackRole:role){Button(PlayersText.string("Player…"),systemImage:"person.fill"){session.openPlayer(player)}.accessibilityIdentifier("grid.player.\(player.rawValue)")};if role == .drums{Button("Groove…",systemImage:"waveform.path"){session.presentEditor(.drumTouch)}.accessibilityIdentifier("grid.groove")}}
             if let index{muteSoloRow(index:index)}
         }.padding(.leading,8).padding(.trailing,10).frame(width:gutter,height:height,alignment:.leading)
             .background(Color.ink)

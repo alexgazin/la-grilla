@@ -140,6 +140,7 @@ extension AppMusic.Choices {
         if !brief.keepsKey { result.insert(.key) }
         if !brief.keepsTempo { result.insert(.tempo) }
         guard brief.form == .free else { return result }
+        result.insert(.ghosts)   // 85
         let held = HeldTracks(last)
         if !held.pitched { result.insert(.chords) }
         // The parts stay under a locked track, and stay whose they were.
@@ -151,6 +152,7 @@ extension AppMusic.Choices {
     static func named(in words: String) -> AppMusic.Choices {
         var result: AppMusic.Choices = []
         if SongFormBrief.spelledKey(words) != nil { result.insert(.key) }
+        if DrumTouchWords(words).ghosts != nil { result.insert(.ghosts) }   // 85
         if MusicStyleProfile.spelledTempo(words) != nil { result.insert(.tempo) }
         return result
     }
@@ -160,6 +162,7 @@ extension AppMusic.Choices {
         var result: AppMusic.Choices = []
         if let key = SongFormBrief.spelledKey(words), key == (song.keyRoot, song.minor) { result.insert(.key) }
         if let tempo = MusicStyleProfile.spelledTempo(words), tempo == Int(song.bpm.rounded()) { result.insert(.tempo) }
+        if DrumTouchWords(words).ghosts != nil { result.insert(.ghosts) }   // 85
         let named = Set(WrittenChords.lines(words, root: song.keyRoot, minor: song.minor).flatMap { $0.steps.map(\.chord.root) })
         if !named.isEmpty, named.isSubset(of: Set(song.patterns.flatMap(\.chords).map(\.chord.root))) { result.insert(.chords) }
         return result

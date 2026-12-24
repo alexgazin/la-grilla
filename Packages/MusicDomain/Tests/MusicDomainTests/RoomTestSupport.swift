@@ -31,6 +31,8 @@ enum RoomFixtures {
         sixtyOne.backingPresets = [BackingPreset(name: "Without melody", setup: BackingSetup(tempoPercent: 90))]
         // 84 · what the app wrote travels with the song.
         AppMusic.record(&sixtyOne)
+        // 85 · how the drums are played travels with the song.
+        sixtyOne.drumTouch = DrumTouch(ghosts: 0.6, swing: 0.58, snareOffset: 12)
         sixtyOne.tracks[2].instrumentPlugin = Build61ContractTests.plugin()
         var frozen = sixtyOne.audioAssets![0]; frozen.id = UUID(); frozen.origin = .plugin
         sixtyOne.audioAssets!.append(frozen)

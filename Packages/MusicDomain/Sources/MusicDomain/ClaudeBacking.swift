@@ -948,6 +948,12 @@ public enum ClaudeBacking {
             AddedParts.restore(project, in: &result, without: sounds.refused, instruments: &playing, upgrades: &upgrades, repairs: &repairs)
             NamedPlayers.playAdded(players, words: words, before: project, in: &result)
         }
+        // 85: a new song's drums get the touch of its style and its words; one that goes on keeps its own unless the words name another. Drums
+        // locked for the next song play on as they were.
+        if held.ids.contains(result.tracks[1].id) || !(brief.form == .free || brief.form == .keep && brief.lockedSections.isEmpty && project.drumTouch == nil && !drummed.isEmpty) {
+            result.drumTouch = last.drumTouch
+            DrumTouch.change(&result, words: words)
+        } else { DrumTouch.give(to: &result, words: words, genre: genre) }
         AppMusic.record(&result, since: project, chose: .free(brief, over: last), given: .given(by: words, in: result), voiced: sounds.chosenByApp(lineup, in: result))
         try result.validate()
         return Result(project: result, changes: changes, repairs: repairs, instruments: playing, upgrades: upgrades,

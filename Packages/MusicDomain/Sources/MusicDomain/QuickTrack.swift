@@ -78,6 +78,7 @@ public enum QuickTrack {
         let texture = TextureSpec.preset(for: genre)
         Texture.apply(profile?.textureSpec(texture, words: "") ?? texture, to: &song)
         profile?.finish(&song, tracks: Set(song.tracks.filter { InstrumentCatalog.entry($0.studioSound) == nil }.map(\.id)))
+        DrumTouch.give(to: &song, words: "", genre: genre)   // 85
         AppMusic.record(&song)
         try song.validate()
         return Result(project: song, sounds: sounds)

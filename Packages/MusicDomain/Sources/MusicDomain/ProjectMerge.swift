@@ -65,6 +65,7 @@ public enum ProjectMerge {
         result.harmonyAssignment = pick(b.harmonyAssignment, mine.harmonyAssignment, theirs.harmonyAssignment, twoWay, &report)
         // 69: the minus-one presets merge as one setting.
         result.backingPresets = pick(b.backingPresets, mine.backingPresets, theirs.backingPresets, twoWay, &report)
+        result.drumTouch = pick(b.drumTouch, mine.drumTouch, theirs.drumTouch, twoWay, &report)   // 85
         // 84: what the app wrote in either copy (only a melody that still reads so counts).
         let written = Set(mine.appMusic ?? []).union(theirs.appMusic ?? [])
         result.appMusic = mine.appMusic == nil && theirs.appMusic == nil ? nil : Array(written.sorted().prefix(AppMusic.limit))

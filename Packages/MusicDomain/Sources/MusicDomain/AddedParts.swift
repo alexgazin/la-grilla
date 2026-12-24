@@ -11,7 +11,7 @@ enum AddedParts {
     static func restore(_ before: Project, in result: inout Project, without refused: Set<UUID>, instruments: inout [ClaudeBacking.InstrumentChange],
                         upgrades: inout [PackUpgrade], repairs: inout [String]) {
         // What every track plays, with the sounds the new parts were written for.
-        let played = Compiler.notes(result), heard = Set(Compiler.notes(before).map(\.track))
+        let played = Compiler.written(result), heard = Set(Compiler.written(before).map(\.track))
         leaveAlone(before, in: &result)
         let old = Set(before.sections.map(\.id)), parts = result.sections.filter { !old.contains($0.id) }
         for (place, track) in before.tracks.enumerated() where track.locked != true && heard.contains(place) {

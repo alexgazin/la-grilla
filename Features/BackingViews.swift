@@ -467,6 +467,8 @@ struct BackingSheet: View {
             StudioSegments(title: "Where", selection: $rhythmScope, options: rhythmScopes, identifier: "backing.scope")
             // 60: the drummer of this part or of the whole song.
             playerCard(.drums, wholeSong: rhythmScope == 2)
+            // 85: ghost notes, swing and the snare's place, for every part at once.
+            GrooveDisclosure(session: session)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     filterChip(LocalizedStringKey(String(format: NSLocalizedString("Fits %d BPM", comment: "Backing"), Int(session.project.bpm.rounded()))), on: fitsTempo, id: "backing.fits") { fitsTempo.toggle() }

@@ -129,6 +129,7 @@ public enum PerformanceTimeline {
         result.name = String(format: format, String(source.name.prefix(100)))
         result.sections = try form(take, length: length)
         result.performanceTake = take
+        result.drumTouch = nil   // 85: the take's strokes were played with it
         result.patterns = []
         let played = try notes(take)
         let chords = try performedChords(take)
@@ -190,8 +191,10 @@ public enum PerformanceTimeline {
         let source = take.source
         let harmony = Arrangement.materialize(source, track: source.tracks[0], section: Section(name: source.name, length: source.length))
         var backing: [ChordEvent] = []
+        // 85: the drums and the lines of the take hold the song's swing; the chords, which are taken as written, get it here.
+        let written = DrumTouchPlayer.swung(harmony.chords, in: source)
         for passage in try sourcePassages(take) {
-            backing += chordSlice(harmony.chords, passage.source, offset: passage.start)
+            backing += chordSlice(written, passage.source, offset: passage.start)
             guard backing.count <= 16_384 else { throw MusicError.tooDense }
         }
         var result: [ChordEvent] = []

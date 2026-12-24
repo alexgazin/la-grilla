@@ -5,6 +5,8 @@
 Build84PlayerUITests/testMenusOpenAndCloseWhileTheSongPlays
 # Every bundled recording opens and its notes start where the tables say.
 Build58SoundUITests/testStudioRecordingsDecodeToTheirManifestFrames
+# 85: ghost notes, swing and the snare's place, while the song plays; one Undo per drag.
+Build85GrooveUITests/testGhostNotesSwingAndSnareWhileTheSongPlays
 # Slider, volume, both ways up; a draft's slider, parts, Stop, and Apply with its levels in one step; the first loop.
 Build84PlayerUITests/testTheSongHasASliderAndAVolumeUprightAndOnItsSide
 Build84PlayerUITests/testADraftJumpsBetweenItsPartsPlaysOnAndIsAppliedWithItsLevels

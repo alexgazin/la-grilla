@@ -21,8 +21,10 @@ public enum AutoLevels {
     }
 
     /// How much music is rendered, seconds: of one part alone and of the whole mix.
-    static let partSeconds = 8.0
-    static let mixSeconds = 14.0
+    /// `--levels-short`, for the interface tests: an unoptimised build on a loaded simulator renders slower than the song plays.
+    private static let short = ProcessInfo.processInfo.arguments.contains("--levels-short")
+    static let partSeconds = short ? 1.5 : 8.0
+    static let mixSeconds = short ? 2.5 : 14.0
     /// Where a new song's master fader stands, and as far as it comes up, dB. One that the musician moved stays where it is.
     static let startingMasterDB = -3.0
     static let masterCeilingDB = 0.0

@@ -68,6 +68,7 @@ struct JamView: View {
             if !steps && !(scaleMap && hasScaleMap){HStack{Text("Touch to play · grid shapes the recording").font(.caption2).foregroundStyle(Color.muted);Spacer(minLength:4);RouteBadge(session:session)}.frame(maxWidth:.infinity,alignment:.leading)}
             recordingGuide
             BeatMachineEntry{session.presentEditor(.beatMachine)}.disabled(session.performance.contextActive || session.recording || session.armed)
+            if hasBeat{GrooveEntry(session:session)}
             CoachTipBanner(tips:steps ? [.stepHold,.stepSize]:[.beatMachine])
             // U12: an empty beat suggests how to start instead of showing nothing.
             if (drumPattern?.drums.isEmpty ?? true) && !session.recording && !session.armed {
@@ -84,6 +85,8 @@ struct JamView: View {
             Spacer(minLength:0)
         }.padding(.horizontal,18).padding(.bottom,16)
     }
+    /// 85: there are strokes for the groove (ghost notes, swing, the snare's place) to play.
+    private var hasBeat:Bool{drumPattern?.drums.isEmpty == false || session.project.drumTouch != nil}
     @ViewBuilder private var jamHeading:some View {
         if dynamicType.isAccessibilitySize{
             VStack(alignment:.leading,spacing:12){Text("Pocket kit").font(.title2.weight(.semibold));editorMode}
@@ -154,6 +157,7 @@ struct JamView: View {
                 Toggle("Count-in",isOn:$session.countIn);Toggle("Overdub",isOn:$session.overdub)
                 Toggle("Metronome",isOn:Binding(get:{session.metronome},set:{session.metronome=$0;session.audio.metronome($0)}))
                 Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0,enabled:true)})){ForEach(session.loopLengthOptions,id:\.self){bars in Text("\(bars) bars").tag(bars)}}.disabled(session.performance.contextActive)
+                if hasBeat{Button("Groove…",systemImage:"waveform.path"){session.presentEditor(.drumTouch)}.disabled(session.grooveLocked).accessibilityIdentifier("jam.groove.menu")}
         }label:{Image(systemName:"slider.horizontal.3").foregroundStyle(Color.muted).frame(width:44,height:44).background(Color.raised.opacity(0.45),in:RoundedRectangle(cornerRadius:StudioMetrics.controlRadius,style:.continuous))}.accessibilityLabel("Drum recording options")
     }
     @ViewBuilder private var soundControl:some View{
@@ -327,6 +331,7 @@ extension JamView {
     @ViewBuilder private var tabletExtras:some View {
         recordingGuide
         BeatMachineEntry{session.presentEditor(.beatMachine)}.disabled(session.performance.contextActive || session.recording || session.armed)
+        if hasBeat{GrooveEntry(session:session)}
         CoachTipBanner(tips:steps ? [.stepHold,.stepSize]:[.beatMachine])
         if (drumPattern?.drums.isEmpty ?? true) && !session.recording && !session.armed {
             EmptyStateCard(screen:"jam",symbol:"square.grid.2x2",message:"No beat yet. Record it on the pads or place hits on the steps.",actions:[

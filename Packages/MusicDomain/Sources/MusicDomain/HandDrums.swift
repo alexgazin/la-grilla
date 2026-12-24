@@ -342,15 +342,16 @@ enum HandDrums {
 
     // MARK: Strokes
 
-    /// Strokes softer than the cycle itself: a player leaves some of them out, others in each bar.
+    /// Strokes softer than the cycle itself. 85: the hand always plays them, quietly; it was the other way round, some left out and none quiet.
     static func isLight(_ step: Character, tabla: Bool) -> Bool { (tabla ? "tru" : "tkr").contains(step) }
 
-    /// A stroke's pads and velocities. The kit's strong recordings start at velocity 89, so its strokes stay above it.
+    /// A stroke's pads and velocities. The kit's strong recordings start at velocity 89, so its strokes stay above it; the light ones lie
+    /// 10 to 20 dB under them, in the soft recordings of the kit in the app and of its full pack.
     static func strokes(_ step: Character, drums: [Drum], tabla: Bool) -> [(pad: Int, velocity: Int)] {
         if tabla {
             return switch step {
-            case "D": [(4, 112)]; case "d": [(7, 102)]; case "N": [(1, 104)]; case "n": [(13, 86)]; case "T": [(2, 86)]; case "t": [(10, 62)]
-            case "K": [(5, 90)]; case "G": [(0, 104)]; case "g": [(6, 110)]; case "U": [(3, 98)]; case "i": [(15, 94)]; case "u": [(12, 66)]; case "r": [(14, 66)]
+            case "D": [(4, 112)]; case "d": [(7, 102)]; case "N": [(1, 104)]; case "n": [(13, 86)]; case "T": [(2, 86)]; case "t": [(10, 52)]
+            case "K": [(5, 90)]; case "G": [(0, 104)]; case "g": [(6, 110)]; case "U": [(3, 98)]; case "i": [(15, 94)]; case "u": [(12, 52)]; case "r": [(14, 54)]
             default: []
             }
         }
@@ -361,9 +362,9 @@ enum HandDrums {
         case "D": hits = skin ? [(0, goblet ? 110 : 102), (6, 116)] : [(0, 112)]
         case "T": hits = goblet || !skin ? [(5, 108)] : [(8, 118), (5, 92)]
         case "S": hits = goblet || !skin ? [(1, 118), (5, 98)] : [(8, 122), (5, 102)]
-        case "K", "k": hits = goblet || !skin ? [(13, step == "K" ? 108 : 98)] : [(12, step == "K" ? 112 : 102)]
-        case "t": hits = goblet || !skin ? [(5, 82)] : [(12, 100)]
-        case "r": hits = goblet || !skin ? [(5, 80)] : [(8, 86)]
+        case "K", "k": hits = goblet || !skin ? [(13, step == "K" ? 108 : 86)] : [(12, step == "K" ? 112 : 102)]
+        case "t": hits = goblet || !skin ? [(5, 54)] : [(12, 100)]
+        case "r": hits = goblet || !skin ? [(5, 54)] : [(12, 94)]
         default: hits = []
         }
         // The jingles of a riq or a daf sound with its strokes.
@@ -422,7 +423,7 @@ enum HandDrums {
         return played
     }
 
-    /// The hits of one part: the plain cycle first, then other bars of it, busier in a dense part, sparser in a calm one. A player
+    /// The hits of one part: the plain cycle first, then other bars of it, busier in a dense part, plainer and softer in a calm one. A player
     /// `alone` turns more often and through all of them.
     static func part(_ cycle: Cycle, bars: Int, energy: SectionEnergy, drums: [Drum], tabla: Bool, alone: Bool = false, last: Bool, dice: FeelDice) -> [DrumEvent] {
         var hits: [DrumEvent] = []
@@ -449,20 +450,18 @@ enum HandDrums {
         return hits.sorted { $0.tick == $1.tick ? $0.pad < $1.pad : $0.tick < $1.tick }
     }
 
-    /// One bar by hand: strong strokes close to the beat, light ones a little late, some left out, a roll that grows.
+    /// One bar by hand: strong strokes close to the beat, light ones a little late, a roll that grows.
     private static func bar(_ steps: String, at bar: Int, closing: Bool, energy: SectionEnergy, drums: [Drum], tabla: Bool, dice: FeelDice) -> [DrumEvent] {
         let step = ppq / 4
-        let leaves = closing ? 0 : energy == .calm ? 0.45 : energy == .dense ? 0.08 : 0.2
         let level = energy == .calm ? -9 : energy == .dense ? 4 : 0
         var hits: [DrumEvent] = []
         for (n, mark) in steps.enumerated() where mark != "." && mark != "|" {
             let at = bar * barTicks + n * step, light = isLight(mark, tabla: tabla)
-            if light, dice.unit(tick: at, pitch: 1, salt: 2) < leaves { continue }
             let late = (light ? 6.0 : 0) + (n % 2 == 1 ? 8 : 0) + dice.signed(tick: at, pitch: 2, salt: 3) * (light ? 9 : 6)
             let grows = closing && n >= 8 ? (n - 12) * 2 : 0, accent = n == 0 ? 6 : n % 4 == 0 ? 2 : 0
             let touch = Int((dice.signed(tick: at, pitch: 4, salt: 6) * (light ? 9 : 5)).rounded())
             for (place, hit) in strokes(mark, drums: drums, tabla: tabla).enumerated() {
-                let floor = tabla ? 40 : hit.velocity >= 89 ? 89 : 60
+                let floor = hit.velocity >= 89 && !tabla ? 89 : light ? 32 : tabla ? 40 : 60
                 let velocity = max(floor, min(127, hit.velocity + level + grows + accent + touch))
                 let tick = max(0, at + Int(late.rounded()) + place * 4)
                 hits.append(DrumEvent(tick: tick, pad: hit.pad, velocity: velocity))

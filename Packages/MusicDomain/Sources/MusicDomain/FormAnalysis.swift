@@ -81,7 +81,7 @@ public enum FormAnalysis {
     static func t(_ key: String, _ args: CVarArg...) -> String { String(format: NSLocalizedString(key, comment: "Song check"), arguments: args) }
 
     public static func analyze(_ project: Project) -> Report {
-        let notes = Compiler.notes(project)
+        let notes = Compiler.written(project)
         let sections = project.sections
         var roles: [String] = [], energy: [Int] = [], density: [Double] = [], changes: [Double] = [], contents: [[String]] = []
         for section in sections {

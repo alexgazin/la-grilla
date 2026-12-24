@@ -152,7 +152,7 @@ public enum ArpeggioTool {
     /// Held-note groups of the track over `span` (absolute ticks).
     public static func sourceBlocks(_ project: Project, track trackID: UUID, span: Range<Int>) -> [ArpeggioRender.Block] {
         guard let index = project.tracks.firstIndex(where: { $0.id == trackID }), project.tracks[index].role != .drums else { return [] }
-        let notes = Compiler.notes(project, range: span).filter { $0.track == index && $0.pad < 0 }
+        let notes = Compiler.written(project, range: span).filter { $0.track == index && $0.pad < 0 }
             .map { (tick: $0.tick, duration: min($0.duration, span.upperBound - $0.tick), pitch: $0.pitch) }
         return ArpeggioRender.blocks(notes)
     }

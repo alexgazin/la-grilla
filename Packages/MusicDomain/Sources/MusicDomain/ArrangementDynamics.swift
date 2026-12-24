@@ -139,7 +139,7 @@ public enum ArrangementDynamics {
 
     /// Drum hits per bar in each section, to show (and test) the shape of the song.
     public static func density(_ project: Project) -> [UUID: Double] {
-        let notes = Compiler.notes(project)
+        let notes = Compiler.written(project)
         return Dictionary(uniqueKeysWithValues: project.sections.map { section in
             let hits = notes.filter { $0.pad >= 0 && $0.tick >= section.start && $0.tick < section.start + section.length }.count
             return (section.id, Double(hits) / Double(max(1, section.length / barTicks)))

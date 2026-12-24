@@ -54,7 +54,7 @@ public enum PartInstruments {
         }
         guard !order.isEmpty else { return [] }
         // What the chord track plays now, per part (feel, voicing and texture included).
-        let compiled = Compiler.notes(project).filter { $0.track == harmony }
+        let compiled = Compiler.written(project).filter { $0.track == harmony }
         var added: [UUID] = []
         for id in order {
             guard let entry = InstrumentCatalog.entry(id), let ids = sections[id] else { continue }
