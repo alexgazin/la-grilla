@@ -34,7 +34,8 @@ public enum IntroLead {
     /// The instrument the words open with, or nil. An instrument the words also name somewhere else is wanted for the whole
     /// song, so it is no intro (nil).
     public static func parse(_ text: String) -> Request? {
-        let words = InstrumentRequest.words(text), readings = InstrumentRequest.readings(words)
+        // 84: a gong at the start opens the song by itself, it plays no intro (`NamedTextures`).
+        let words = InstrumentRequest.words(text), readings = InstrumentRequest.readings(words).filter { !NamedTextures.isStruck($0.entry.id) }
         guard var request = opening(words, readings) else { return nil }
         request.stays = stays(request, words, readings)
         return request

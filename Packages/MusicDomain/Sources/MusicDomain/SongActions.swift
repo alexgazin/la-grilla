@@ -322,7 +322,8 @@ public enum SongActionResolver {
                 try grown.addMelody()
                 try grown.setInstrument(found.entry.id, track: grown.tracks.count - 1)
                 // 63: the new track plays at once (an empty flute track was silent in the preview).
-                MelodyWriting.fillSilent(grown.tracks.count - 1, only: only, in: &grown)
+                // 84: a gong is struck and a tanpura hums, they get no tune.
+                if !NamedTextures.play(grown.tracks.count - 1, only: only, in: &grown) { MelodyWriting.fillSilent(grown.tracks.count - 1, only: only, in: &grown) }
                 project = grown
                 break
             }

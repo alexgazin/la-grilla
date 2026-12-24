@@ -159,11 +159,11 @@ enum PlainRequest {
                                   "harpsichord", "mandolin", "bassoon", "tambourine", "contrabass", "скрипка", "скрипку", "скрипкой", "скрипки", "виолончель", "виолончелью", "аккордеон", "аккордеоном", "саксофон", "саксофоном", "гитара",
                                   "гитару", "гитарой", "гитары", "пианино", "фортепиано", "барабаны", "барабанов", "кларнет", "кларнетом", "флейта", "флейтой", "флейту", "хэндпан", "хэндпаном", "контрабас", "контрабасом", "тромбон",
                                   "укулеле", "калимба", "маримба", "вибрафон", "клавесин", "синтезатор", "синтезаторы"]
-    private static let slips = ["flut": "flute", "дудочка": "флейта", "дудочку": "флейту", "фано": "фортепиано", "fluet": "flute", "celo": "cello", "chello": "cello", "paino": "piano", "pianno": "piano", "gitar": "guitar", "guitare": "guitar", "saxaphone": "saxophone", "vilon": "violin",
+    private static let slips = ["flut": "flute", "фано": "фортепиано", "fluet": "flute", "celo": "cello", "chello": "cello", "paino": "piano", "pianno": "piano", "gitar": "guitar", "guitare": "guitar", "saxaphone": "saxophone", "vilon": "violin",
                                 "вилончель": "виолончель", "акардеон": "аккордеон", "акардеоном": "аккордеоном", "драмашина": "драм-машина", "фортепьяно": "фортепиано", "вилончелью": "виолончелью", "скрыпка": "скрипка", "скрыпкой": "скрипкой", "фоно": "фортепиано", "синтюк": "синтезатор", "синтюки": "синтезаторы", "синтюком": "синтезатором",
                                 "синтюков": "синтезаторов", "синтюками": "синтезаторами"]
     /// Words one letter away from an instrument that are none.
-    private static let common: Set<String> = ["trumpets", "crumpet", "violent", "violet", "violist", "guitarra", "скрепка", "скрепку", "скрепкой", "скрепки", "гитарист", "барабаню", "барабане", "барабану"]
+    private static let common: Set<String> = ["trumpets", "crumpet", "violent", "violet", "violist", "guitarra", "скрепка", "скрепку", "скрепкой", "скрепки", "гитарист", "барабан", "барабана", "барабаном", "барабаню", "барабане", "барабану"]
 
     /// 84 · "Violn", "accordian", «вилончель»: the instrument meant, when it is the only one a letter away and the word names nothing itself.
     private static func meant(_ word: String) -> String? {
@@ -211,7 +211,9 @@ enum PlainRequest {
         for name in found.reversed() { rest.replaceSubrange(name.range, with: [Token(",")]) }
         // «Кино, Виктор Цой»: the group beside its singer.
         if let place = list.firstIndex(where: { $0.raw == "Кино" }), found.contains(where: { $0.style == "post punk" }), !found.contains(where: { $0.range.contains(place) }) { list[place] = Token("музыка", space: list[place].space) }
-        let own = StyleBand.exact(RulesBackingComposer.positiveGenreWords(rest.map { $0.space + $0.raw }.joined())) != nil
+        // "Acoustic, like Radiohead" is acoustic; "acoustic guitar, Coldplay" names a guitar.
+        let isAcoustic = rest.indices.contains { ["acoustic", "акустика", "акустику", "акустически"].contains(rest[$0].low) && ($0 + 1 == rest.count || !rest[$0 + 1].isWord) }
+        let own = isAcoustic || StyleBand.exact(RulesBackingComposer.positiveGenreWords(rest.map { $0.space + $0.raw }.joined())) != nil
         for name in found.reversed() { list.replaceSubrange(name.range, with: [Token(own ? "," : name.style, space: list[name.range.lowerBound].space)]) }
         return true
     }
@@ -235,7 +237,7 @@ enum PlainRequest {
                 result += phrase.meant.enumerated().map { Token($1, space: $0 == 0 ? token.space : " ") }; changed = true; dropped = index + phrase.said.count - 1; continue
             }
             // A slash between words, "bass drum" (the kick, no bass).
-            if token.low == "/", index > 0, list[index - 1].isWord, let next, next.isWord { result.append(Token(",", space: "")); changed = true; continue }
+            if token.low == "/", index > 0, list[index - 1].isWord, let next, next.isWord { result.append(isRefused(result) ? Token("or") : Token(",", space: "")); changed = true; continue }
             if token.low == "bass", let next, next.low == "drum", index + 2 >= list.count || !(list[index + 2].low.hasPrefix("machine") || ["and", "n"].contains(list[index + 2].low)) { result.append(Token("kick", space: token.space)); changed = true; dropped = index + 1; continue }
             if token.low == "base", index > 0, ["double", "upright", "acoustic", "slap"].contains(list[index - 1].low) { result.append(Token("bass", space: token.space)); changed = true; continue }
             if token.low == "w/o" { result.append(Token("without", space: token.space)); changed = true; continue }
@@ -252,7 +254,8 @@ enum PlainRequest {
                let noun = list[..<index].last(where: { $0.isWord && $0.low != list[index - 1].low && InstrumentRequest.names([$0.low], at: 0) }) { result.append(Token(noun.raw, space: token.space)); changed = true; continue }
             let parts = token.raw.split(separator: "/").map(String.init)
             if parts.count > 1, token.isWord, parts.allSatisfy({ part in part.contains(where: \.isLetter) && (part.count > 2 || nots.contains(low(part)) || part.lowercased() == "no") }), token.low != "w/o", !(parts.count == 2 && low(parts[0]) == "and") {
-                for (number, part) in parts.enumerated() { if number > 0 { result.append(Token(",", space: "")) }; result.append(Token(part, space: number == 0 ? token.space : " ")) }
+                let isRefused = isRefused(result)
+                for (number, part) in parts.enumerated() { if number > 0 { result.append(isRefused && !nots.contains(low(part)) && low(part) != "no" ? Token("or") : Token(",", space: "")) }; result.append(Token(part, space: number == 0 ? token.space : " ")) }
                 changed = true
                 continue
             }
@@ -260,6 +263,12 @@ enum PlainRequest {
         }
         if changed { list = result }
         return changed
+    }
+
+    /// "No tabla/oud", "without kanun/oud/sitar": what stands before the slash is refused, and so is what follows it.
+    private static func isRefused(_ list: [Token]) -> Bool {
+        let words = sentence(list), clause = words.indices.reversed().prefix { !InstrumentRequest.isPunctuation(words[$0]) }
+        return clause.contains { RefusedWords.refuses(words, $0) }
     }
 
     private static func ends(_ list: [Token], _ index: Int) -> Bool { index >= list.count || !list[index].isWord }
@@ -336,7 +345,10 @@ enum PlainRequest {
             // "Everything but drums", «все, кроме баса», «что угодно, только не скрипка».
             if everything.contains(word) {
                 let next = at(index + 1) == "," ? index + 2 : index + 1
-                let start = ["что", "and"].contains(at(index - 1)) ? index - 1 : index
+                var start = ["что", "and"].contains(at(index - 1)) ? index - 1 : index
+                // "Remove everything but the piano" keeps it, and only it.
+                if start > 0, let removal = (max(0, start - 2)..<start).first(where: { place in refusal(list, at: place).map { $0.removal && place + $0.length == start } == true }),
+                   ["but", "except", "besides", "кроме"].contains(at(next)) { start = removal; replace(start..<(at(next + 1) == "for" ? next + 2 : next + 1), "only"); index = start; continue }
                 if ["but", "except", "besides", "кроме"].contains(at(next)) { replace(start..<(at(next + 1) == "for" ? next + 2 : next + 1), "no"); index = start; continue }
                 if at(next) == "только", at(next + 1) == "не" { replace(start..<(next + 2), "no"); index = start; continue }
             }
@@ -375,7 +387,7 @@ enum PlainRequest {
         }
         if let found = removing.first(where: { has(list, at: index, $0) }) {
             let before = at(index - 1), earlier = at(index - 2)
-            guard !nots.contains(before), !nots.contains(earlier), before != "to" || !nots.contains(earlier) else { return nil }
+            guard !nots.contains(before), !nots.contains(earlier), before != "to" || earlier != "nothing" else { return nil }   // "nothing to lose"
             // "Drop the beat", "the drop": a verb stands at the start of its clause.
             if ["drop", "cut", "lose", "mute", "skip", "kill"].contains(found[0]), index > 0, list[index - 1].isWord, !["and", "but", "please", "then", "also", "just", "to", "you", "could", "can", "completely", "let's"].contains(before) { return nil }
             if found[0].hasPrefix("drop") { let thing = ["the", "that"].contains(at(index + 1)) ? at(index + 2) : at(index + 1); if thing.hasPrefix("beat") || thing.hasPrefix("bass") || thing == "in" { return nil } }
@@ -405,6 +417,8 @@ enum PlainRequest {
             guard start < index, isRefusing(list, start..<index) else { index += 1; continue }
             // The items: up to a full stop, a line that begins no bullet, or the next label.
             var items: [[Token]] = [], item: [Token] = [], place = index + 1, end = index + 1
+            // Items each on a line of its own go on to an empty line, also without bullets.
+            let lines = at(index + 1) == "\n" && index + 2 < list.count && list[index + 2].isWord
             func close() { if item.contains(where: \.isWord) { items.append(item) }; item = [] }
             while place < list.count {
                 let word = at(place)
@@ -412,7 +426,7 @@ enum PlainRequest {
                 if word == "\n" {
                     let next = place + 1
                     let bullet = ["-", "•", "*", "–", "—"].contains(at(next)) || (Int(at(next)) != nil && [".", ")"].contains(at(next + 1)))
-                    guard bullet || (items.isEmpty && !item.contains(where: \.isWord)) else { break }
+                    guard bullet || (items.isEmpty && !item.contains(where: \.isWord)) || (lines && next < list.count && list[next].isWord && !(next..<list.count).prefix(while: { list[$0].raw != "\n" }).contains { [",", ":"].contains(at($0)) }) else { break }
                     close(); place += bullet ? 2 : 1; end = place
                     continue
                 }
@@ -444,7 +458,7 @@ enum PlainRequest {
         if words[0].hasPrefix("negativ") || words[0].hasPrefix("негатив") || words[0].hasPrefix("запрещ") || words[0] == "нельзя" || words[0] == "excluded" || words == ["not"] { return true }
         if ["not", "не"].contains(words[0]), words.count == 2, words[1].hasPrefix("instrument") || words[1].hasPrefix("инструмент") { return true }
         if words.count > 1, words[0] == "must" || words[0] == "should", words[1] == "not" { return true }
-        guard let found = refusal(list, at: range.lowerBound) else { return false }
+        guard let found = refusal(list, at: range.lowerBound), words != ["минус"], words != ["minus"] else { return false }   // «Минус: хэндпан, флейта» is a backing track
         return range.lowerBound + found.length == range.upperBound || (words.last == "use" || words.last == "include")
     }
 
@@ -485,12 +499,14 @@ enum PlainRequest {
                 else if word1 == "не" || word1 == "not", !["ть", "ти", "ться", "чь"].contains(where: { word3.hasSuffix($0) }) || word2.hasPrefix("должн") {
                     if ["нужен", "нужна", "нужно", "нужны", "надо", "needed", "wanted", "хочу"].contains(word2) { tail = next + 2; plural = ["нужны", "надо", "нужно", "needed"].contains(word2) }
                     else if ["играет", "играют", "подходит", "подходят", "использовать", "добавлять", "ставить", "включать", "нравится", "нравятся"].contains(word2) { tail = next + 2; plural = !word2.hasSuffix("т") || word2.hasSuffix("ют") || word2.hasSuffix("ят") }
-                    else if word2.hasPrefix("должн"), word3 == "быть" { tail = next + 3; plural = true }
+                    else if word2.hasPrefix("должн"), word3 == "быть", closes(next + 3) || !at(next + 3).hasSuffix("ми") { tail = next + 3; plural = true }   // «не должны быть громкими»
                     if comma, tail != nil, !closes(tail!) { tail = nil }
                 }
             }
             if word1 == "off", at(index).hasPrefix("kick") { tail = nil }   // "the beat kicks off"
             guard let tail else { index = span.end; continue }
+            // `RefusedWords` reads this wording itself, and knows more of the sentence ("the drums don't play" in an edit is a complaint).
+            if !wanted, RefusedWords.place(sentence(list), at: span.start) != nil { index = span.end; continue }
             // «Бас и барабаны не нужны»: every item joined to the last one.
             var start = span.start, items = [span]
             if plural, !wanted { while start >= 2, ["и", "and", "или", "or", "ни"].contains(at(start - 1)), let more = spans.values.first(where: { $0.end == start - 1 }) { items.insert(more, at: 0); start = more.start } }
@@ -514,6 +530,12 @@ enum PlainRequest {
         return changed
     }
 
+    /// The words as `RefusedWords` takes them: a line ends a sentence.
+    private static func sentence(_ list: [Token]) -> [String] { list.map { $0.raw == "\n" ? "." : $0.low } }
+
+    /// «Гитара без дисторшна и пианино» wants the piano: the first is how the guitar sounds.
+    private static func isDrive(_ word: String) -> Bool { ["дисторш", "овердрайв", "перегруз"].contains { word.hasPrefix($0) } }
+
     /// Refusals before the thing, and how far they go.
     private static func before(_ list: inout [Token]) -> Bool {
         var changed = false, index = 0
@@ -536,19 +558,22 @@ enum PlainRequest {
             if ["not", "не"].contains(at(index)) {
                 var next = index + 1
                 while ["a", "an", "the"].contains(at(next)) { next += 1 }
-                if character.contains(where: { at(next).hasPrefix($0) }), let span = spans[next + 1], !span.beat {
+                if character.contains(where: { at(next).hasPrefix($0) }), let span = spans[next + 1], !span.beat, !(at(span.end) == "," && at(span.end + 1) == "а") {   // «не громкая скрипка, а флейта»
                     list.removeSubrange(index...next); words = list.map(\.low); spans = Self.spans(words); changed = true
                     continue
                 }
             }
             // "Leave the piano out", "keep the drums out".
-            if ["leave", "keep", "take", "leaving", "keeping"].contains(at(index)), let thing = item(index + 1), at(thing.words.upperBound) == "out" {
+            if ["leave", "keep", "take", "leaving", "keeping"].contains(at(index)), let thing = item(index + 1), at(thing.words.upperBound) == "out", RefusedWords.place(sentence(list), at: thing.span.start) == nil, !nots.contains(at(index - 1)) {
                 list.replaceSubrange(index...thing.words.upperBound, with: [Token("no", space: list[index].space)] + list[thing.words] + [Token(",", space: "")])
                 words = list.map(\.low); spans = Self.spans(words); changed = true
                 index += thing.words.count + 2
                 continue
             }
             guard let found = refusal(list, at: index), let thing = item(index + found.length) else { index += 1; continue }
+            // A refusing word `RefusedWords` knows, and what it says of the thing after it: it reads the lists too, by their verbs and cases.
+            let read = sentence(list), isRead = (index..<(index + found.length)).contains { RefusedWords.refuses(read, $0) || RefusedWords.omits(read, $0) }
+            if isRead, thing.span.layer, RefusedWords.place(read, at: thing.span.start) == nil { index = thing.words.upperBound; continue }
             var items = [thing], end = thing.words.upperBound
             // The list: "piano, guitar, strings", "bass, drums or piano".
             var place = end, closed = false, joined = false, further = [thing]
@@ -561,7 +586,7 @@ enum PlainRequest {
                 guard comma || joint, let more = item(next), refusal(list, at: next) == nil else { break }
                 further.append(more); place = more.words.upperBound
                 if joint {
-                    let join = at(next - 1), genitive = join == "и" && ["без", "безо", "кроме"].contains(at(index)) && further.dropFirst().allSatisfy { InstrumentRequest.isGenitive(at($0.span.start), joined: true) && !words[$0.words].contains("соло") }   // «без баса и соло пианино» wants a piano
+                    let join = at(next - 1), genitive = join == "и" && ["без", "безо", "кроме"].contains(at(index)) && !isDrive(at(thing.span.start)) && further.dropFirst().allSatisfy { InstrumentRequest.isGenitive(at($0.span.start), joined: true) && !words[$0.words].contains("соло") }   // «без баса и соло пианино» wants a piano
                     if ["or", "nor", "или", "ни"].contains(join) || genitive { items = further; end = place; joined = true }
                     else if ["без", "безо"].contains(at(index)) || (join == "и") { break }
                 }
@@ -575,6 +600,7 @@ enum PlainRequest {
             }
             // "No synth or electronic drums": two kinds of drums, and the synthesizers stay.
             if items.count == 2, items[1].span.beat, InstrumentRequest.isKitQualifier(at(items[1].words.lowerBound)), items[0].words.allSatisfy({ InstrumentRequest.isKitQualifier(words[$0]) }) { index = end; continue }
+            if isRead, items.allSatisfy({ item in !item.span.layer || RefusedWords.place(read, at: item.span.start) != nil }) { index = end; continue }
             let next = at(end), last = items[items.count - 1].span
             // Where a part of the song is named, only the drums' reader can follow.
             if found.removal || !InstrumentRequest.negations.contains(at(index)), !last.beat, last.layer, let part = PartWords.found(Array(words[end...].prefix { ![".", ",", ";", "\n"].contains($0) })).first, part.range.lowerBound < 5 { index = end; continue }

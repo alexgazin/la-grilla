@@ -11,21 +11,25 @@ public struct RhythmOnly: Equatable, Sendable {
     /// The roles that stay silent.
     public private(set) var muted: Set<TrackRole> = []
 
-    private static let chords = ["chord", "harmon", "аккорд", "гармони", "созвуч"]
+    private static let chords = ["chord", "harmony", "harmonies", "аккорд", "гармония", "гармонии", "гармонию", "гармонией", "созвуч"]
     private static let nothing: [[String]] = [["nothing", "but"], ["nothing", "else"], ["ничего", "кроме"], ["ничего", "больше"], ["больше", "ничего"], ["и", "все"]]
 
     public init(_ text: String) {
         let words = InstrumentRequest.words(text), readings = InstrumentRequest.readings(words)
         var consumed = Set<Int>()
         for reading in readings { consumed.formUnion(reading.index..<(reading.index + reading.length)) }
-        // 84: "no harmonica" and «не надо аккордеон» are about an instrument.
-        func isChords(_ index: Int) -> Bool { !consumed.contains(index) && Self.chords.contains { words[index].hasPrefix($0) } }
+        // «Без аккордеона», "no harmonica" refuse an instrument, never the chords.
+        func isChords(_ index: Int) -> Bool { !consumed.contains(index) && !words[index].hasPrefix("аккордео") && Self.chords.contains { words[index].hasPrefix($0) } }
         // "No chords", «без аккордов» ("no jazz chords" and "no chord changes" are about the harmony).
         for index in words.indices where isChords(index) && InstrumentRequest.negated(words, at: index) {
             let before = index > 0 ? words[index - 1] : "", after = index + 1 < words.count ? words[index + 1] : ""
             if InstrumentRequest.negations.contains(before) || ["any", "the", "or", "и", "or", "никаких"].contains(before), !["change", "progress", "смен"].contains(where: { after.hasPrefix($0) }) { muted.insert(.harmony) }
         }
         let wanted = readings.filter { !$0.negated }
+        // "Only a flute", «соло на скрипке», "a sax, no other instruments": a line by itself, without the piano that held the chords under it.
+        if wanted.contains(where: { !$0.entry.isKit && $0.entry.family != .bass }), InstrumentRequest.roles(wanted.map(\.entry)).instruments?.chords == nil,
+           !words.indices.contains(where: { isChords($0) || BackgroundWish.isPad(words, at: $0) || InstrumentRequest.isSynthWord(words[$0]) || words[$0].hasPrefix("drone") || words[$0].hasPrefix("дрон") }),
+           InstrumentRequest.limits(words, to: wanted, in: text) { muted.insert(.harmony) }
         // An instrument, a pad or chords by name: the song is more than its rhythm section.
         guard wanted.allSatisfy({ $0.entry.isKit || InstrumentRequest.isBass($0.entry) }),
               !words.indices.contains(where: { !consumed.contains($0) && (isChords($0) || BackgroundWish.isPad(words, at: $0) || InstrumentRequest.isSynthWord(words[$0]) || ["melod", "мелод", "keys", "клавиш", "voc", "вокал"].contains(where: words[$0].hasPrefix)) && !InstrumentRequest.negated(words, at: $0) }),

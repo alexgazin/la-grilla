@@ -60,16 +60,18 @@ extension StyleBand {
         (["folk", "фолк*"], ["celtic", "bluegrass", "блюграсс", "fingerstyle"]),
         (["blues*", "блюз*"], ["desert-western", "delta-blues"]),
         (["latin*", "латин*"], ["bossa", "tango", "flamenco", "reggaeton", "bachata"]),
-        (["acoustic*", "акуст*"], ["fingerstyle", "folk", "country", "celtic", "flamenco", "bossa", "latin", "tango", "balkan", "indian", "desert-western", "jazz-trio", "gypsy-jazz", "klezmer", "delta-blues", "bachata", "fado", "chanson", "big-band",
+        (["acoustic*", "акуст*"], ["fingerstyle", "folk", "country", "celtic", "flamenco", "bossa", "latin", "tango", "balkan", "indian", "secret-heart", "handpan-band", "desert-western", "jazz-trio", "gypsy-jazz", "klezmer", "delta-blues", "bachata", "fado", "chanson", "big-band",
                                  "blues", "rock", "hard-rock", "alt-rock", "metal", "nu-metal", "punk", "grunge", "pop", "indie"]),   // 84: with an acoustic guitar
         (["electro*", "электрон*", "edm", "эдм"], ["trip-hop", "amapiano", "chillout", "ambient", "dream-pop", "house", "techno", "garage", "trap", "drill", "phonk", "dnb", "bass", "jersey", "synthwave", "chiptune", "lofi", "metal", "nu-metal"]),
         (["hip hop*", "хип хоп*", "hiphop*", "хипхоп*", "rap", "рэп", "рэпа"], ["trap", "drill", "phonk", "lofi", "westCoast", "trip-hop", "nu-metal"]),
-        (["world*", "этно*", "ethnic*"], ["balkan", "celtic", "indian", "flamenco", "latin", "bossa", "tango", "reggae", "afro", "desert-western", "folk", "klezmer", "bachata", "fado"]),
+        (["world*", "этно*", "ethnic*"], ["balkan", "celtic", "indian", "secret-heart", "handpan-band", "flamenco", "latin", "bossa", "tango", "reggae", "afro", "desert-western", "folk", "klezmer", "bachata", "fado"]),
         (["house", "хаус*"], ["amapiano"]),
         // A manner, not a style: "jazzy lo-fi", "funky house", "chill trap".
         (["chill", "чил", "чилл", "jazzy", "funky", "soulful", "bluesy", "folky"], []),
         // An instrument: Indian music by itself, a guest in another style ("sitar rock", «ситар и электроника»).
         (["sitar*", "ситар*"], []),
+        // 84: a tabla, a tanpura and a string quartet have a music of their own, and are guests in a style named after them ("tabla, jazz", "string quartet, hip-hop"); a purpose is no style.
+        (["tabla*", "табл*", "tanpura*", "tampura*", "танпур*", "тампур*", "string quartet", "квартет*", "классик*", "sleep music", "music for sleep*", "музык* для сна"] + NamedMusic.restPurposes, []),
     ]
 
     /// The styles that are a kind of `named`; nil when it is no broad word.
@@ -99,7 +101,7 @@ extension StyleBand {
     }()
 
     /// The style of the table named at a word: the most specific entry, by its longest key.
-    private static func tableStyle(at index: Int, in words: [String]) -> Named? {
+    static func tableStyle(at index: Int, in words: [String]) -> Named? {
         guard let letter = words[index].first, let keys = keyIndex[letter] else { return nil }
         var best: Key?
         for key in keys where index + key.parts.count <= words.count {
@@ -149,6 +151,11 @@ extension StyleBand {
                 guard index > place, !moments.contains(list[index].key) else { return false }
                 // "Calm sitar for meditation" is Indian music still.
                 if best.key.hasPrefix("sitar") || best.key.hasPrefix("ситар"), list[index].band.id == "ambient" { return false }
+                // "Cinematic with a tanpura" is an orchestra over its drone.
+                if best.band.yields, ["tanpura", "tampura", "танпур", "тампур"].contains(where: list[index].key.hasPrefix) { return false }
+                // "Calm tabla for meditation", «табла, этно», "tabla, acoustic guitar", "an epic tabla" and "string quartet, a slow ballad" keep it.
+                if ["tabla", "табл", "string quartet", "квартет"].contains(where: best.key.hasPrefix),
+                   list[index].band.yields || ["ambient", "ballad", "acoustic"].contains(list[index].band.id) || StyleBand.kinds(of: list[index])?.contains(best.band.id) == true { return false }
                 if kinds.isEmpty { return !(best.band.yields && (list[index].band.yields || !list[index].band.beat)) }
                 return kinds.contains(list[index].band.id) || kinds.contains(list[index].key)
             }) else { break }
@@ -225,6 +232,7 @@ extension RulesBackingComposer {
 
     /// 84 · The genre whose name starts at `index`, and how many words the name takes.
     static func genre(startingAt index: Int, in words: [String]) -> (genre: BeatPreset.Genre, length: Int)? {
+        guard !namesOtherDrums(words, at: index) else { return nil }
         for length in 1...3 where index + length <= words.count {
             let match = genreNames.first { name in
                 guard name.parts.count == length else { return false }

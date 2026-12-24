@@ -260,19 +260,40 @@ public enum BarEditPlanner {
             } catch { repairs.append(error.localizedDescription) }
         }
         guard !rows.isEmpty, SongEditDiff.audible(before: project, after: candidate) else { return .needsClaude([nothingChanges]) }
+        if let left = leftIn(request, before: project, after: candidate, scope: scope) { return .needsClaude([left]) }
         if !repairs.isEmpty { explanation = NSLocalizedString("Done on this iPhone from your words; what didn't fit is listed.", comment: "Bar edit") }
         return .ready(project: candidate, rows: rows, explanation: explanation, repairs: repairs)
+    }
+
+    /// 84 · "Take the violin out and add a flute", «исключи барабаны, добавь виолончель»: what the words leave out and these bars still play. The phone takes
+    /// out the parts it knows by name; to do half of an edit and say nothing of the rest is worse than to leave it all to Claude.
+    static func leftIn(_ text: String, before: Project, after: Project, scope: Range<Int>) -> String? {
+        let words = InstrumentRequest.words(text), readings = InstrumentRequest.readings(words), noDrums = DrumWish.of(text).refused
+        let refused = readings.filter { !$0.entry.isKit && RefusedWords.inEdit(words, at: $0.index) }
+        guard noDrums || !refused.isEmpty else { return nil }
+        // A crash the song adds by itself is no beat: what counts is whether these bars have fewer notes of it.
+        func notes(_ project: Project, _ isIt: (Track) -> Bool) -> Int {
+            let tracks = Set(project.tracks.indices.filter { isIt(project.tracks[$0]) })
+            return tracks.isEmpty ? 0 : Compiler.notes(project, range: (scope.lowerBound * barTicks)..<(scope.upperBound * barTicks)).lazy.filter { tracks.contains($0.track) }.count
+        }
+        func stays(_ isIt: (Track) -> Bool) -> Bool { let left = notes(after, isIt); return left > 0 && left >= notes(before, isIt) }
+        if noDrums, stays({ $0.role == .drums }) { return words.first(where: InstrumentRequest.isBeatWord) ?? "drums" }
+        let wanted = Set(readings.map(\.entry.id)).subtracting(refused.map(\.entry.id))
+        return refused.first { reading in
+            let kin = InstrumentRequest.kin(reading, in: words).subtracting(wanted)
+            return stays { $0.role != .drums && kin.contains($0.studioSound ?? "") }
+        }.map { words[$0.index] }
     }
 
     /// The request with the instrument words it asks for blanked out, for the parser's note edits.
     static func withoutInstruments(_ text: String) -> String {
         var characters = Array(SongEditParser.normalize(text))
-        let tokens = SongEditParser.tokens(text)
+        let tokens = SongEditParser.tokens(text), words = tokens.map(\.text)
         var index = 0
         while index < tokens.count {
             let next = index + 1 < tokens.count ? tokens[index + 1].text : ""
-            guard let match = InstrumentWords.match(tokens[index].text, next: next),
-                  !InstrumentRequest.negated(tokens.map(\.text), at: index) else { index += 1; continue }
+            guard !SongEditParser.isDrumPart(words, at: index), let match = InstrumentWords.match(words[index], next: next),
+                  !RefusedWords.inEdit(words, at: index) else { index += 1; continue }
             for token in tokens[index..<min(tokens.count, index + match.length)] {
                 for offset in token.offset..<min(characters.count, token.offset + token.length) { characters[offset] = " " }
             }
@@ -484,7 +505,10 @@ public enum BarWords {
         }
         // 61: a style brings its beat, but naming only melodic instruments ("handpan and bansuri flute") does not.
         // 65: a beat named among the instruments («саксофон, бит, контрабас») plays where these bars have no drums.
-        if InstrumentRequest.wantsRhythm(text), !leavesOutDrums(text), let first = parts.first {
+        // 84: «бубен тише» and "make the tombak louder, add a flute" name a drum of the song: no beat comes with them.
+        let sounds = SongEditParser.instrumentActions(text, project: project, newTracks: !wholeSong)
+        let isPart = InstrumentRequest.instruments(in: text).contains { HandDrums.isHand($0.id) } && !sounds.contains { $0.kind == "setKit" }
+        if !isPart, InstrumentRequest.wantsRhythm(text), !leavesOutDrums(text), let first = parts.first {
             let listed = asksForBeat(text) && !InstrumentRequest.instruments(in: text).isEmpty
             let genre = RulesBackingComposer.genre(for: text) ?? (listed && !hasDrums(project, scope) ? .lofi : nil)
             if let genre, let preset = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm, kit: HandDrums.kit(of: project)) {
@@ -493,7 +517,7 @@ public enum BarWords {
         }
         // 59: "chorus strings and brass" chooses the tracks' instruments. 65: in part of the song a
         // named instrument gets a new track that plays only in these bars.
-        actions += SongEditParser.instrumentActions(text, project: project, newTracks: !wholeSong)
+        actions += sounds
         // 65: "no drums", «без ударных», "ambient": the fill a part ends with is drums too.
         if leavesOutDrums(text) {
             for (index, section) in parts where section.transition != nil && scope.contains(BarScope.partBars(section).upperBound - 1) {
@@ -511,7 +535,7 @@ public enum BarWords {
         // 84: "no loud drums" and "no kick" leave the beat in (`DrumWish`).
         let wish = DrumWish.of(text), leaves = wish.refused || !wish.silent.isEmpty
         for (index, word) in words.enumerated() where leaves && !consumed.contains(index) && InstrumentRequest.isBeatWord(word) {
-            if InstrumentRequest.negated(words, at: index) { return true }
+            if RefusedWords.inEdit(words, at: index, verbs: false) { return true }
         }
         let ambient = words.contains { ["эмбиент", "эмбиэнт", "амбиент", "эмбиента", "эмбиенте", "ambient"].contains($0) }
         return ambient && !asksForBeat(text)
@@ -522,7 +546,7 @@ public enum BarWords {
         let words = InstrumentRequest.words(text)
         let consumed = Set(InstrumentRequest.readings(words).flatMap { $0.index..<($0.index + $0.length) })
         return words.enumerated().contains { index, word in
-            !consumed.contains(index) && InstrumentRequest.isBeatWord(word) && !InstrumentRequest.negated(words, at: index)
+            !consumed.contains(index) && InstrumentRequest.isBeatWord(word) && !RefusedWords.inEdit(words, at: index, verbs: false)
         }
     }
 
@@ -597,7 +621,12 @@ public enum BarEditTask: ClaudeTask {
         return [.text(lines.joined(separator: "\n"))]
     }
 
-    public static func offlinePlan(_ input: Input) -> BarEditPlan? { BarWords.plan(input.text, project: input.project, bars: input.bars) }
+    public static func offlinePlan(_ input: Input) -> BarEditPlan? {
+        guard let plan = BarWords.plan(input.text, project: input.project, bars: input.bars) else { return nil }
+        // 84: nor half of an edit here (`leftIn`).
+        guard let made = try? result(plan, input: input) else { return plan }
+        return BarEditPlanner.leftIn(input.text, before: input.project, after: made.output.project, scope: BarEditPlanner.scope(input.bars, in: input.project)) == nil ? plan : nil
+    }
 
     public static func fixturePlan(_ input: Input) -> BarEditPlan {
         let scope = BarEditPlanner.scope(input.bars, in: input.project)

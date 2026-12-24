@@ -234,11 +234,12 @@ extension DrumWish {
     /// "A drumless track".
     private static let drumless: Set<String> = ["drumless", "beatless", "drum-free", "drums-free", "beat-free", "percussion-free", "no-drums", "no-drum", "no-beat"]
     /// Words between a negation and the drums that change nothing ("no need for any drums", «не надо никаких барабанов»).
-    private static let fillers: Set<String> = [
+    static let fillers: Set<String> = [
         "any", "the", "a", "an", "all", "need", "want", "use", "using", "add", "adding", "include", "play", "to", "hear", "have", "having", "for", "of", "kind", "kinds", "sort", "type", "single", "more",
-        "i", "me", "us", "please", "put", "at", "some", "real", "actual",
+        "i", "me", "us", "please", "put", "at", "some", "real", "actual", "be", "about",
         "всяких", "вообще", "надо", "нужно", "нужны", "нужен", "нужна", "использовать", "используй", "используйте", "добавлять", "добавляй", "добавляйте", "хочу", "хотим", "хочется",
         "слышать", "ставь", "ставить", "ставьте", "каких-либо", "каких-то", "какие-либо", "больше", "играть", "мне", "нам", "самих", "этих", "никаких", "никакого", "никакой",
+        "должно", "должны", "быть", "было", "будет", "одного", "единого", "про",
     ]
     /// «Не делай барабаны громкими», "don't make the drums too busy": how they sound, not whether they play.
     private static let making: Set<String> = ["делай", "делайте", "делать", "сделай", "make", "making", "let", "keep"]
@@ -256,7 +257,8 @@ extension DrumWish {
     private static let loud = ["loud", "heavy", "hard", "aggressive", "busy", "big", "fast", "harsh", "strong", "dense", "громк", "тяжел", "жестк", "агрессивн", "резк", "быстр", "сильн", "навязчив",
                                "активн", "плотн", "мощн", "грубы", "груб"]
     /// Things made of drums: refusing one leaves the drums.
-    private static let things = ["machine", "loop", "fill", "solo", "roll", "sample", "sound", "drop", "машин", "луп", "соло", "сэмпл", "семпл", "сбивк", "дроб", "звук", "синт"]
+    private static let things = ["machine", "loop", "fill", "solo", "roll", "sample", "sound", "drop", "машин", "луп", "соло", "сэмпл", "семпл", "сбивк", "дроб", "звук", "синт",
+                                 "break", "chang", "switch", "сбивок", "брейк", "переход", "вставк", "вставок", "проигрыш"]
     private static let machines = ["machine", "машин", "sample", "сэмпл", "семпл"]
     /// Words that carry on to a later part of the song.
     private static let later: Set<String> = ["then", "later", "afterwards", "afterward", "потом", "затем", "позже", "дальше", "далее", "после"]
@@ -266,7 +268,7 @@ extension DrumWish {
     private static let between: Set<String> = ["in", "the", "on", "during", "for", "at", "a", "its", "в", "во", "на", "к", "both", "each", "every", "обоих", "каждом", "всех", "all"]
     private static let entering: [String] = ["come", "comes", "coming", "enter", "start", "kick", "join", "begin", "drop", "arriv", "appear", "вступ", "вход", "войд", "появ", "начин", "начн", "включ", "зайд", "заход", "врыва", "подключ"]
     /// Words that want a beat although the text says there is none now: «тут нет барабанов, добавь».
-    private static let wishes = ["добав", "add", "хочу", "нужн", "верни", "почему", "где", "why", "where", "should", "сделай", "вставь", "put"]
+    static let wishes = ["добав", "add", "хочу", "нужн", "верни", "почему", "где", "why", "where", "should", "сделай", "вставь", "put"]
     /// "Then the band comes in": the drums come with it.
     private static let bands: Set<String> = ["band", "everything", "everyone", "everybody", "группа", "бэнд", "бенд", "все", "ансамбль", "состав", "остальные", "остальное"]
 
@@ -283,11 +285,11 @@ extension DrumWish {
         return parts.dropLast().joined(separator: "-")
     }
     /// Drums that play notes: a steel drum, a tongue drum.
-    private static let melodic: Set<String> = ["steel", "tongue", "tank", "slit", "hapi"]
+    private static let melodic: Set<String> = ["steel", "tongue", "tank", "slit", "hapi", "rav"]
 
     private enum Noun { case drums, percussion, beat, rhythm }
     private static func noun(_ word: String) -> Noun {
-        if word.hasPrefix("percuss") || word.hasPrefix("перкусс") { return .percussion }
+        if word.hasPrefix("perc") || word.hasPrefix("перкусс") { return .percussion }
         if ["beat", "бит"].contains(where: { word.hasPrefix($0) }) { return .beat }
         return ["rhythm", "ритм", "groove", "грув", "трениров", "workout"].contains(where: { word.hasPrefix($0) }) ? .rhythm : .drums
     }
@@ -301,12 +303,15 @@ extension DrumWish {
         return ["toms", "томы", "томов"].contains(word) ? [6, 7, 8] : []
     }
 
+    /// 84: a word for all of the drums, not for one of them.
+    static func isWhole(_ word: String) -> Bool { InstrumentRequest.isBeatWord(word) && pads(word).isEmpty }
+
     private enum Standing { case wanted, refused, loudness, kind }
 
     /// The words of a request with the places where a colon or a dash follows ("Intro: handpan only").
     static func marked(_ text: String) -> (words: [String], colons: Set<Int>) {
         let mark = "partlabelmark"
-        var text = PlainRequest.text(text).replacingOccurrences(of: ":", with: " , \(mark) , ")
+        var text = RefusedWords.spelledOut(PlainRequest.text(text)).replacingOccurrences(of: ":", with: " , \(mark) , ")   // 84: "avoid: drums, piano"
         for dash in [" — ", " – ", " - "] { text = text.replacingOccurrences(of: dash, with: " , \(mark) , ") }
         var words: [String] = [], colons = Set<Int>(), skip = false
         for word in InstrumentRequest.words(text) {
@@ -325,6 +330,10 @@ extension DrumWish {
         var consumed = Set<Int>()
         for reading in readings { consumed.formUnion(reading.index..<(reading.index + reading.length)) }
         func at(_ index: Int) -> String { words.indices.contains(index) ? words[index] : "" }
+        // «Без язычкового барабана», "no talking drum": the word ends a name that is refused or plays notes.
+        func endsName(_ index: Int) -> Bool {
+            index > 0 && InstrumentRequest.match(words, at: index - 1).map { $0.length > 1 && (!$0.entry.isKit || InstrumentRequest.negated(words, at: index - 1)) } == true
+        }
 
         // Every mention of the drums: a run of beat words ("drum beat", "hi hat"), or a kit by name ("cajon", "live drums").
         struct Mention { var range: Range<Int>; var noun: Noun; var standing: Standing; var isKit = false }
@@ -362,18 +371,18 @@ extension DrumWish {
                 if !pads.isEmpty, Self.standing(words, index..<(index + 1)) == .refused { mutedPads.formUnion(pads) }
             }
             guard !consumed.contains(index), InstrumentRequest.isBeatWord(word) || Self.drumless.contains(word),
-                  !(word.hasPrefix("drum") && Self.melodic.contains(at(index - 1))) else { index += 1; continue }
+                  !(word.hasPrefix("drum") && Self.melodic.contains(at(index - 1))), !endsName(index) else { index += 1; continue }
             var end = index + 1
             while end < words.count, !consumed.contains(end), InstrumentRequest.isBeatWord(words[end]) { end += 1 }
             let range = index..<end, next = at(end)
             index = end
             // "The beat kicks in", "rhythm guitar", «8 бит».
             if word.hasPrefix("kick"), next == "in" || next == "off" { continue }
-            if word.hasPrefix("rhythm") || word.hasPrefix("ритм"), next.hasPrefix("guitar") || next.hasPrefix("гитар") || next.hasPrefix("электрогитар") { continue }
+            if InstrumentRequest.isRhythmGuitar(words, at: range.lowerBound) { continue }
             if word.hasPrefix("бит") || word == "bit", Int(at(range.lowerBound - 1)) != nil { continue }
             let standing = Self.drumless.contains(word) ? .refused : Self.standing(words, range)
             // "Drum and bass" is a style.
-            if word.hasPrefix("drum'n") || word.hasPrefix("drum-n") || word.hasPrefix("drum-and") || (word == "drum" && (next == "bass" || (["and", "n", "'n'", "n'", "'n"].contains(next) && at(end + 1) == "bass"))) {
+            if word.hasPrefix("drum'n") || RefusedWords.isCompound(word) || (word == "drum" && (next == "bass" || (["and", "n", "'n'", "n'", "'n"].contains(next) && at(end + 1) == "bass"))) {
                 if standing == .wanted { asked = true; byName = true }
                 continue
             }
@@ -526,6 +535,8 @@ extension DrumWish {
         let wanted = mentions.indices.filter { mentions[$0].standing == .wanted }
         for number in whole {
             let refusal = mentions[number], after = refusal.range.upperBound
+            // "I have no drummer, give me a beat" asks for one.
+            if !wanted.isEmpty, ["drummer", "percussionist", "барабанщик", "ударник", "перкуссионист"].contains(where: { words[refusal.range.lowerBound].hasPrefix($0) }) { asked = true; continue }
             // "No drums, then the beat drops", «без ударных, потом вся группа».
             let sentenceEnd = words.indices.first { $0 >= after && [".", ";", "!", "?"].contains(words[$0]) && !(at($0 + 1)).isEmpty && !Self.later.contains(at($0 + 1)) } ?? words.count
             let turn = words.indices.first { $0 >= after && $0 < sentenceEnd && Self.later.contains(words[$0]) }
@@ -559,22 +570,24 @@ extension DrumWish {
         if InstrumentRequest.refusedAfter(words, at: range.upperBound - 1) { return .refused }
         let next = at(range.upperBound) == "," ? range.upperBound + 1 : range.upperBound
         let closes = { (index: Int) in at(index).isEmpty || InstrumentRequest.isPunctuation(at(index)) || InstrumentRequest.breaks.contains(at(index)) || hard.contains(at(index)) }
-        let asksBack = words.contains { word in wishes.contains { word.hasPrefix($0) } }
+        lazy var asksBack = RefusedWords.asksBack(words, for: start)
         if ["none", "off", "никаких", "никакого"].contains(at(next)), closes(next + 1) { return .refused }
         if ["нет", "нету"].contains(at(next)), closes(next + 1), !asksBack { return .refused }
         if ["убери", "уберите", "убрать", "исключить", "исключи"].contains(at(next)), closes(next + 1) { return .refused }
 
-        var back = start - 1, kinds: [String] = [], steps = 0
+        var back = start - 1, kinds: [String] = [], steps = 0, isListed = false
+        lazy var refused = RefusedWords(words)
         while back >= 0 {
             let word = words[back]
+            if RefusedWords.isMust(words, back) { return .wanted }
             let absent = ["нет", "нету", "zero", "ни", "neither", "nor"].contains(word)
-            if InstrumentRequest.negations.contains(word) || absent || removals.contains(word) || (word == "out" && at(back - 1).hasPrefix("leav")) {
+            if RefusedWords.refuses(words, back) || absent || removals.contains(word) || (word == "out" && at(back - 1).hasPrefix("leav")) {
                 // "Don't remove the drums", «не убирай барабаны» and «не только барабаны» leave nothing out.
                 if removals.contains(word) || word == "out", InstrumentRequest.negations.contains(at(back - 1)) || InstrumentRequest.negations.contains(at(back - 2)) { return .wanted }
-                if ["нет", "нету"].contains(word), asksBack { return .wanted }
+                if ["нет", "нету"].contains(word) || at(back + 1) == "было", asksBack { return .wanted }
                 if back + 1 < start, InstrumentRequest.asksAfterAll.contains(at(back + 1)) || (["to", "the"].contains(at(back + 1)) && back + 2 < start && InstrumentRequest.asksAfterAll.contains(at(back + 2))) { return .wanted }
-                // "No instruments except drums".
-                if ["except", "кроме"].contains(word), words[..<back].contains(where: { InstrumentRequest.negations.contains($0) }) { return .wanted }
+                // "No instruments except drums", «не надо убирать барабаны».
+                if refused.spares(back) || (!kinds.isEmpty && (back + 1..<start).contains { RefusedWords.keeps(words, $0, after: word) }) { return .wanted }
                 guard !kinds.isEmpty else { return .refused }
                 if kinds.contains(where: { making.contains($0) }) { return closes(range.upperBound) ? .refused : .loudness }
                 return kinds.contains(where: isCharacter) ? .loudness : .kind
@@ -584,8 +597,12 @@ extension DrumWish {
             if InstrumentRequest.alternatives.contains(word) { back -= 1; continue }
             if InstrumentRequest.names(words, at: back) || InstrumentRequest.isBassWord(word) {
                 guard InstrumentRequest.alternatives.contains(at(back + 1)) else { break }
+                isListed = true
             } else {
-                kinds.append(word); steps += 1
+                // 84: "no synths or drums": another thing of the list, and the words that describe it, are no kind of drums.
+                isListed = isListed || (InstrumentRequest.alternatives.contains(at(back + 1)) && refused.isItem(back))
+                if !isListed { kinds.append(word) }
+                steps += 1
                 if steps > 3 { break }
             }
             back -= 1
@@ -676,22 +693,9 @@ extension DrumWish {
 // MARK: - 84 · The wish in a song
 
 extension DrumWish {
-    private final class Readings: @unchecked Sendable {
-        private let lock = NSLock()
-        private var known: [String: DrumWish] = [:]
-        func read(_ text: String) -> DrumWish {
-            if let wish = lock.withLock({ known[text] }) { return wish }
-            let wish = DrumWish(text)
-            lock.withLock {
-                if known.count > 63 { known.removeAll() }
-                known[text] = wish
-            }
-            return wish
-        }
-    }
-    private static let readings = Readings()
+    private static let known = ReadOnce<String, DrumWish>()
     /// What a text says about the drums; one song asks for the same words in many places.
-    static func of(_ text: String) -> DrumWish { readings.read(text) }
+    static func of(_ text: String) -> DrumWish { known(text) { DrumWish(text) } }
 
     private static func plays(_ part: BackingPlan.Part) -> Bool { part.rhythm != "none" && !part.rhythm.isEmpty }
     static func form(_ parts: [BackingPlan.Part]) -> PartSpot.Form { parts.map { (name: $0.name, bars: $0.bars) } }

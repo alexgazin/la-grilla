@@ -8,17 +8,20 @@ enum TanpuraDrone {
     static let trackName = "Tanpura"
 
     /// Whether the words name the drone itself ("with a tanpura", «на дроне»), or (`refused`) leave it out.
-    static func isNamed(_ words: String, refused: Bool = false) -> Bool {
+    static func isNamed(_ words: String, by stems: [String] = names + ["drone", "дрон"], refused: Bool = false) -> Bool {
         let list = InstrumentRequest.words(words)
         return list.indices.contains { index in
-            ["tanpur", "танпур", "drone", "дрон"].contains { list[index].hasPrefix($0) } && InstrumentRequest.negated(list, at: index) == refused
+            stems.contains { list[index].hasPrefix($0) } && InstrumentRequest.negated(list, at: index) == refused && !OwnInstrument.plays(list, at: index, length: 1)
         }
     }
+    /// 84: «танпура и флейта» is no Indian music by its other words, and played without a tanpura.
+    private static let names = ["tanpur", "танпур", "тампур"]
 
     /// Adds the drone when the words ask for it and a track is free. `sections`: the parts that were written.
     @discardableResult
     static func perform(_ project: inout Project, words: String, sections: Set<UUID>) -> Bool {
-        guard BeatPreset.asksForTabla(words), InstrumentCatalog.entry(sound) != nil, project.tracks.count < 8,
+        NamedTextures.perform(&project, words: words, sections: sections)
+        guard BeatPreset.asksForTabla(words) || isNamed(words, by: names), InstrumentCatalog.entry(sound) != nil, project.tracks.count < 8,
               !project.tracks.contains(where: { $0.studioSound == sound }),
               isNamed(words) || (!isNamed(words, refused: true) && BackgroundWish(words).refused != BackgroundWish.all) else { return false }
         var track = Track(role: .melody)

@@ -31,33 +31,79 @@ enum HandDrums {
 
     /// A key of five letters or more may start a longer word («дарбукой»); a shorter one is the whole word.
     static let names: [(drum: Drum, keys: [String])] = [
-        (.tombak, ["tombak", "tonbak", "tombac", "zarb", "томбак", "тонбак", "зарб", "зарба", "зарбе", "зарбом", "зарбу"]),
-        (.darbuka, ["darbuka", "darbouka", "darabuka", "derbouka", "derbake", "doumbek", "dumbek", "doumbec", "dumbelek", "дарбук", "дарабук", "дербук", "думбек", "думбелек"]),
-        (.daf, ["daf", "dafs", "doira", "dayereh", "даф", "дафа", "дафу", "дафе", "дафом", "дафы", "дойра", "дойру", "дойре", "дойрой", "дойры"]),
-        (.frame, ["bendir", "бендир"]),
+        (.tombak, ["tombak", "tonbak", "tombac", "dombak", "dombac", "donbak", "zarb", "томбак", "тонбак", "домбак", "зарб", "зарба", "зарбе", "зарбом", "зарбу"]),
+        (.darbuka, ["darbuka", "darbouka", "darabuka", "derbouka", "derbake", "derbakk", "doumbek", "dumbek", "doumbec", "dumbelek", "toubeleki", "toumbeleki", "tumbeleki", "дарбук", "дарабук", "дербук", "думбек", "думбелек", "тубелек",
+                    "udu", "udus", "уду"]),
+        (.daf, ["daf", "dafs", "doira", "dayereh", "даф", "дафа", "дафу", "дафе", "дафом", "дафы", "дойра", "дойру", "дойре", "дойрой", "дойры", "бубен", "бубна", "бубну", "бубном", "бубне", "бубны", "бубнов", "бубнами"]),
+        (.frame, ["bendir", "бендир", "framedrum", "фреймдрам"]),
         (.riq, ["riq", "riqq"]),
         (.bodhran, ["bodhran", "bodhrán", "боуран", "бойран", "бодран"]),
     ]
     /// Two-word names: the starts of both words.
     static let phrases: [(drum: Drum, first: [String], second: [String])] = [
-        (.frame, ["frame", "рамочн", "shaman", "шаманск"], ["drum", "барабан", "бубен", "бубн"]),
-        (.darbuka, ["goblet", "кубков"], ["drum", "барабан"]),
+        (.frame, ["frame", "рамочн", "рамн", "фрейм", "shaman", "шаманск"], ["drum", "барабан", "бубен", "бубн", "драм"]),
+        (.darbuka, ["goblet", "кубков", "hand", "ручн"], ["drum", "барабан"]),
         (.tombak, ["persian", "iranian", "персидск", "иранск"], ["percuss", "drum", "перкусс", "барабан", "ударн"]),
         (.darbuka, ["arab", "turkish", "eastern", "oriental", "арабск", "турецк", "восточн", "ближневосточн"], ["percuss", "drum", "перкусс", "барабан", "ударн"]),
     ]
-    /// «Рик» is a first name too ("Рик Рубин"): a drum only where the phrase ends or goes on to another thing.
+    /// «Рик» is a first name too ("Рик Рубин"): a drum only where the phrase ends or goes on to another thing, beside an instrument (`isOther`).
     static let rik: Set<String> = ["рик", "рика", "рику", "рике", "риком"], afterRik: Set<String> = ["", "и", "с", "со", "или", "плюс", "на", "в", "под"]
 
     /// The hand drum at this word and how many words its name takes.
     static func match(_ word: String, next: String) -> (drum: Drum, length: Int)? {
-        for (drum, first, second) in phrases where first.contains(where: { word.hasPrefix($0) }) && second.contains(where: { next.hasPrefix($0) }) { return (drum, 2) }
+        for (drum, first, second) in phrases where first.contains(where: { $0 == "hand" ? word == $0 : word.hasPrefix($0) }) && second.contains(where: { next.hasPrefix($0) }) { return (drum, 2) }
         if rik.contains(word) { return afterRik.contains(next) ? (.riq, 1) : nil }
-        return names.first { entry in entry.keys.contains { word == $0 || ($0.count > 4 && word.hasPrefix($0)) } }.map { ($0.drum, 1) }
+        if tambourines.contains(word) { return (.riq, 1) }
+        // «Бубенцы» are sleigh bells.
+        if word.hasPrefix("бубенц") || word.hasPrefix("бубенч") { return nil }
+        if let drum = names.first(where: { entry in entry.keys.contains { word == $0 || ($0.count > 4 && word.hasPrefix($0)) } })?.drum { return (drum, 1) }
+        // "Frame-drum", «фрейм-драм»: a name of two words with a hyphen.
+        let parts = word.split(separator: "-", maxSplits: 1).map(String.init)
+        return parts.count == 2 ? match(parts[0], next: parts[1]).flatMap { $0.length == 2 ? ($0.drum, 1) : nil } : nil
     }
 
     /// Congas, bongos and a shaker are recorded too, but "congas and piano" had no drums, and with a beat it had the band's rock kit.
-    static let congas: Set<String> = ["conga", "congas", "bongo", "bongos", "конга", "конги", "конгу", "конге", "конгой", "конгами", "конгах", "конг", "бонго", "бонги", "бонгами"]
-    static let shakers: Set<String> = ["shaker", "shakers", "шейкер", "шейкера", "шейкеру", "шейкером", "шейкере", "шейкеры", "шейкеров", "шейкерами"]
+    static let congas: Set<String> = ["conga", "congas", "bongo", "bongos", "конга", "конги", "конгу", "конге", "конгой", "конгами", "конгах", "конг", "бонго", "бонги", "бонгами",
+                                      "timbale", "timbales", "тимбалес", "castanet", "castanets", "кастаньеты", "кастаньет", "кастаньетами", "кастаньетах", "кастаньетам", "pandeiro", "pandeiros", "пандейро", "пандейру"]   // 84: the last by the nearest (`MissingSounds`)
+    static let shakers: Set<String> = ["maraca", "maracas", "маракас", "маракаса", "маракасы", "маракасов", "маракасами", "caxixi", "shekere", "shaker", "shakers", "шейкер", "шейкера", "шейкеру", "шейкером", "шейкере", "шейкеры", "шейкеров", "шейкерами"]
+
+    /// A tambourine is the riq of these recordings. "Tambourine and guitar" had no drums and no word about it, «бубен и гитара» had.
+    static let tambourines: Set<String> = ["tambourine", "tambourines", "tamborine", "tambourin", "тамбурин", "тамбурина", "тамбурину", "тамбурином", "тамбурине", "тамбурины", "тамбуринов", "тамбуринами"]
+    /// Whether a style, a beat or another kit of the words brings its own drums: a tambourine beside them is one more sound, and there is one drum track.
+    private static func bringsDrums(_ words: [String], _ found: [InstrumentRequest.Reading]) -> Bool {
+        found.contains { !$0.negated && $0.entry.isKit && !tambourines.contains(words[$0.index]) } || words.contains(where: InstrumentRequest.isBeatWord) || StyleBand.exact(words) != nil
+            || RulesBackingComposer.styleWords.contains { $0.names.contains { RulesBackingComposer.includes(words, key: $0) } }
+    }
+
+    /// 84 · Words that only look like a drum or an instrument of the East, by the words beside them: "Arabic drum and bass", "Persian drum machine",
+    /// «в духе Рик и Морти», «песня для Рика», «Кинг Конг», «в канун зимы», «кора дуба», "12 string players", "from piano to forte".
+    static func isOther(_ words: [String], at index: Int) -> Bool {
+        func at(_ place: Int) -> String { words.indices.contains(place) ? words[place] : "" }
+        func ends(_ word: String) -> Bool { word.isEmpty || InstrumentRequest.isPunctuation(word) || InstrumentRequest.breaks.contains(word) || InstrumentRequest.alternatives.contains(word) }
+        /// Another drum or an instrument: «рик и дарбука», «хэндпан с риком».
+        func isThing(_ place: Int) -> Bool { !at(place).isEmpty && !rik.contains(at(place)) && (InstrumentRequest.isBeatWord(at(place)) || InstrumentWords.match(at(place), next: at(place + 1)) != nil) }
+        let word = words[index], before = at(index - 1), next = at(index + 1), after = at(index + 2)
+        if rik.contains(word) {
+            let played = ["на", "соло", "только", "без"].contains(before)
+            return words.count > 1 && !played && !isThing(index - 1) && !(ends(before) && (isThing(index - 2) || isThing(index + 1) || (ends(next) && isThing(index + 2))))
+        }
+        switch word {
+        case "конг": return before == "кинг"
+        case "piano", "пиано": return ["to", "and", "до", "и"].contains(next) && ["forte", "форте", "fortissimo", "фортиссимо"].contains(after)
+        case "кора", "коры", "кору", "коре", "корой": return !ends(next) && !["на", "под", "соло", "игра", "вед", "звуч"].contains { next.hasPrefix($0) } && !isThing(index + 1)
+        case "12", "twelve": return next == "strings" ? !["guitar", "electric", "acoustic"].contains { after.hasPrefix($0) } : next == "string" && ["player", "musician", "orchest", "ensemble", "section", "part"].contains { after.hasPrefix($0) }
+        // «Песня о ней», «к ней», «о нем и ней»: she; the flute stands without such a word.
+        case "ней": return ["о", "об", "обо", "к", "ко", "с", "со", "в", "во", "на", "при", "по", "за", "перед", "под", "над", "между"].contains(before) || (before == "и" && !isThing(index - 2))
+        case _ where word.hasPrefix("канун"): return before == "в" && !ends(next)
+        // A jazz orchestra is a big band: no strings.
+        case _ where word.hasPrefix("orchestra") || word.hasPrefix("оркестр"): return ["jazz", "джаз", "эстрадн"].contains { before.hasPrefix($0) }
+        default:
+            guard phrases.suffix(2).contains(where: { $0.first.contains { word.hasPrefix($0) } }), next.hasPrefix("drum") else { return false }
+            // "Drum & bass" has lost its "&" here.
+            let bass = after == "bass" ? index + 2 : index + 3
+            return next.hasSuffix("bass") || ["machine", "kit", "set"].contains { after.hasPrefix($0) } || (next == "drum" && ["and", "n", "bass"].contains(after) && at(bass) == "bass" && !["guitar", "line"].contains { at(bass + 1).hasPrefix($0) })
+        }
+    }
 
     /// The recordings a hand drum's name stands for; «с таблой» is the one form of the tabla the word list lacks.
     static func instrument(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
@@ -66,6 +112,9 @@ enum HandDrums {
         guard let drum = match(word, next: next) else { return nil }
         return InstrumentCatalog.entry(kitID).map { ($0, drum.length) }
     }
+
+    /// A kit played by hand.
+    static func isHand(_ id: String) -> Bool { SoftBeats.hands.contains(id) || id == tablaID }
 
     /// The hand drums the words want, in their order; empty when they name none, only refuse them, or name another kit first.
     static func named(in text: String) -> [Drum] {
@@ -81,7 +130,7 @@ enum HandDrums {
     }
 
     /// Whether the parts play the tabla: the words name it or its music, and no other kit first ("sitar and a tombak": the tombak). "Indian raga,
-    /// no tabla" has none.
+    /// no tabla" and "anything but a tabla" have none.
     static func asksForTabla(_ text: String) -> Bool {
         let kits = InstrumentRequest.readings(InstrumentRequest.words(text)).filter(\.entry.isKit)
         if let kit = kits.first(where: { !$0.negated }) { return kit.entry.id == tablaID }
@@ -118,13 +167,16 @@ enum HandDrums {
     }
 
     /// What the words mean once they are all read. «Табла, баян»: the bayan is the tabla's own low drum there, no accordion. A shaker
-    /// beside other drums is one of their sounds, not the song's kit. «Без томбака и дарбуки» leaves out both.
+    /// beside other drums is one of their sounds, not the song's kit.
     static func settled(_ found: [InstrumentRequest.Reading], in words: [String]) -> [InstrumentRequest.Reading] {
         var found = found
-        for index in found.indices where !found[index].negated && MissingSounds.isRefused(words, at: found[index].index) { found[index].negated = true }
         found.removeAll { $0.negated && MissingSounds.takesNothingAway(words, at: $0.index) }
-        if found.contains(where: { $0.entry.id == tablaID }) { found.removeAll { $0.entry.id == "accordion" && words[$0.index].hasPrefix("баян") } }
+        // "No tombak, a darbuka": the kit that plays both is wanted.
+        let wanted = Set(found.filter { !$0.negated }.map(\.entry.id))
+        found.removeAll { $0.negated && MissingSounds.alike.contains($0.entry.id) && wanted.contains($0.entry.id) }
+        if found.contains(where: { !$0.negated && $0.entry.id == tablaID }) { found.removeAll { $0.entry.id == "accordion" && words[$0.index].hasPrefix("баян") } }
         if found.contains(where: { !$0.negated && $0.entry.isKit && !shakers.contains(words[$0.index]) }) { found.removeAll { shakers.contains(words[$0.index]) } }
+        if found.contains(where: { !$0.negated && tambourines.contains(words[$0.index]) }), bringsDrums(words, found) { found.removeAll { tambourines.contains(words[$0.index]) } }
         // "Drum kit and darbuka", "a lo-fi beat with congas": the song has one drum track. The drummer plays it, and a note names the hand drum (`unheard`).
         func gives(_ reading: InstrumentRequest.Reading) -> Bool { !reading.negated && isHands(reading.entry) && !OwnInstrument.plays(words, at: reading.index, length: reading.length) }
         if found.contains(where: gives), wantsDrummerToo(words, found) { found.removeAll(where: gives) }
@@ -268,16 +320,32 @@ enum HandDrums {
 
     // MARK: Alone
 
-    /// The words want the drums they name by themselves: "solo tabla", "cajon solo", «соло на табле», «только дарбука». A tanpura they
-    /// name may hum beside them; any other instrument makes a band.
+    /// The words want the drums they name by themselves: "solo tabla", "cajon solo", «соло на табле», «только дарбука», «одна табла», "tabla, no other
+    /// instruments", or a "drum solo". A tanpura they name may hum beside them; any other instrument makes a band.
     static func alone(_ text: String) -> Bool {
         let words = InstrumentRequest.words(text), wanted = InstrumentRequest.readings(words).filter { !$0.negated && $0.entry.id != TanpuraDrone.sound }
-        guard !wanted.isEmpty, wanted.allSatisfy(\.entry.isKit) else { return false }
-        return wanted.contains { reading in
+        guard !wanted.isEmpty else { return isDrumSolo(words) }
+        guard wanted.allSatisfy(\.entry.isKit) else { return false }
+        return InstrumentRequest.namesNobodyElse(words) || wanted.contains { reading in
             let before = words[..<reading.index].reversed().prefix { !InstrumentRequest.isPunctuation($0) }.prefix(3), after = reading.index + reading.length
-            return before.contains(where: InstrumentRequest.onlyBefore.contains)
+            return before.contains { InstrumentRequest.onlyBefore.contains($0) || aloneBefore.contains($0) || $0.hasPrefix("сольн") }
                 || (after < words.count && (InstrumentRequest.onlyAfter.contains(words[after]) || ["solo", "соло"].contains(words[after])))
         }
+    }
+    private static let aloneBefore: Set<String> = ["unaccompanied", "lone", "одна", "один", "одни", "одну", "одной", "одного", "одном"]
+
+    /// "Drum solo", «соло на барабанах», "solo percussion": the whole request is a solo, and no kit is named. "A rock song with a drum solo" is a band's.
+    private static func isDrumSolo(_ words: [String]) -> Bool {
+        func isDrums(_ place: Int) -> Bool { words.indices.contains(place) && ["drum", "percuss", "барабан", "ударн", "перкусс"].contains { words[place].hasPrefix($0) } && !InstrumentRequest.negated(words, at: place) }
+        guard let solo = words.indices.first(where: { index in
+            guard ["solo", "соло"].contains(words[index]) || words[index].hasPrefix("сольн") else { return false }
+            return isDrums(index - 1) || isDrums(index + 1) || (index + 1 < words.count && ["на", "on"].contains(words[index + 1]) && isDrums(index + 2))
+        }) else { return false }
+        let start = words[..<solo].lastIndex(where: InstrumentRequest.isPunctuation).map { $0 + 1 } ?? 0, end = words[solo...].firstIndex(where: InstrumentRequest.isPunctuation) ?? words.count
+        guard !words[start..<solo].contains(where: ["with", "plus", "and", "then", "с", "со", "и", "потом"].contains),
+              !words.contains(where: { word in ["song", "track", "tune", "band", "песн", "трек", "композиц", "групп"].contains { word.hasPrefix($0) } || NamedMusic.partWords.contains { StyleBand.starts([word], key: $0) } }) else { return false }
+        let rest = (words[..<start] + words[end...]).joined(separator: " ")
+        return StyleBand.style(rest) == nil && RulesBackingComposer.styleGenre(rest) == nil
     }
 
     /// Alone, the drums play from the first bar to the last: a part without a beat takes the next part's, the last one the one before.

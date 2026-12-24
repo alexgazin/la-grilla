@@ -12,7 +12,7 @@ public enum RulesBackingComposer {
     /// («электроника, хаус»: house).
     public static func genre(for style: String) -> BeatPreset.Genre? {
         let words = positiveGenreWords(style)
-        guard !words.isEmpty, let genre = genre(in: words) else { return nil }
+        guard !words.isEmpty, let genre = genre(in: words) ?? NamedMusic.genre(for: style) else { return nil }
         return StyleBand.exactGenre(words) ?? genre
     }
 
@@ -48,13 +48,13 @@ public enum RulesBackingComposer {
     /// Style words per genre, most specific first, and the instruments and drums that point to one.
     static let styleWords: [(genre: BeatPreset.Genre, names: [String], sounds: [String])] = [
         (.acoustic, ["acoustic", "акуст", "ambient", "эмбиент", "ballad", "баллад"],
-         ["handpan", "хэндпан", "хендпан", "ханг", "hang", "cajon", "кахон", "frame", "рамочн", "guitar", "гитар"]),
-        (.lofi, ["lofi", "lo-fi", "лофи", "лоу-фай", "chill", "чил"], []),
-        (.house, ["house", "хаус"], []), (.techno, ["techno", "техно"], []), (.jazz, ["jazz", "джаз", "bossa", "босса", "bebop", "бибоп", "бебоп"], []),
-        (.funk, ["funk", "фанк", "disco", "диско"], []), (.rnb, ["r&b", "rnb", "соул", "soul"], []), (.pop, ["pop", "поп", "попс", "популярн"], []),
-        (.rock, ["rock", "рок"], []), (.trap, ["trap", "трэп", "треп"], []), (.reggaeton, ["reggaeton", "реггетон"], []),
-        (.afro, ["afro", "афро"], []), (.synthwave, ["synthwave", "синтвейв", "vaporwave", "вейпорвейв", "darkwave", "dark wave", "дарквейв", "synth pop", "synthpop", "синти поп", "синтипоп", "80s", "80-х", "восьмидесят"], []), (.dnb, ["drum and bass", "dnb", "jungle", "джангл", "драм"], []),
-        (.world, ["world", "этно", "ethnic"], []), (.boomBap, ["boom bap", "бум бэп", "hip-hop", "хип-хоп", "hip hop", "hiphop", "хипхоп", "rap", "рэп", "рэпа"], []),
+         ["handpan", "hand pan", "хэндпан", "хендпан", "хэнд пан", "ханг", "hang", "hangdrum", "cajon", "кахон", "frame", "framedrum", "фрейм", "рамочн", "рамн", "tambourine", "тамбурин", "guitar", "гитар"]),
+        (.lofi, ["lofi", "lo-fi", "лофи", "лоу-фай", "лоуфай", "ло-фай", "лофай", "chill", "чил"], []),
+        (.house, ["house", "хаус"], []), (.techno, ["techno", "техно"], []), (.jazz, ["jazz", "джаз", "bossa", "босса", "босанов", "bebop", "бибоп", "бебоп"], []),
+        (.funk, ["funk", "фанк", "disco", "диско"], []), (.rnb, ["r&b", "rnb", "ар-н-би", "арэнби", "арнби", "соул", "soul"], []), (.pop, ["pop", "поп", "попс", "популярн"], []),
+        (.rock, ["rock", "рок"], []), (.trap, ["trap", "трэп", "треп", "трап"], []), (.reggaeton, ["reggaeton", "реггетон"], []),
+        (.afro, ["afro", "афро"], []), (.synthwave, ["synthwave", "synth wave", "retrowave", "синтвейв", "синт-вейв", "ретровейв", "vaporwave", "вейпорвейв", "darkwave", "dark wave", "дарквейв", "synth pop", "synthpop", "синти поп", "синтипоп", "80s", "80-х", "восьмидесят"], []), (.dnb, ["drum and bass", "drum n bass", "drum&bass", "dnb", "jungle", "джангл", "драм", "днб"], []),
+        (.world, ["world", "этно", "ethnic"], []), (.boomBap, ["boom bap", "бум бэп", "бумбэп", "бум бап", "hip-hop", "хип-хоп", "hip hop", "hiphop", "хипхоп", "rap", "рэп", "рэпа"], []),
         // 84: genres whose name the titles below do not give.
         (.bass, ["dubstep", "дабстеп"], []), (.phonk, ["фонк"], []), (.drill, ["дрилл"], []), (.garage, ["гэридж"], []), (.chiptune, ["чиптюн", "8-bit", "восьмибит"], []),
     ]
@@ -70,30 +70,40 @@ public enum RulesBackingComposer {
     /// 78 · The words of a request that are *wanted*: what a negation reaches ("NO harp, NO R&B, no electronic beats", «без рока»)
     /// is left out, so a style or sound the musician refused never names the genre or the band. A negation covers the words after
     /// it up to a comma, a period, "and", "but", "with", "plus" or four words; "or" carries it on.
-    static func positiveGenreWords(_ text: String) -> [String] {
+    /// 84: and so does a list («без рока, метала и электронных битов»); «рок не нужен» and «вместо рока джаз» leave out the rock (`RefusedWords`).
+    static func positiveGenreWords(_ text: String) -> [String] { text.utf8.count > 40 ? wantedWords(text) { wanted(in: text) } : wanted(in: text) }
+    private static let wantedWords = ReadOnce<String, [String]>()
+    private static func wanted(in text: String) -> [String] {
         // Its own reading of the words (the instrument parser splits "r&b"): letters, digits and "&" make a word, ",.;!?" are breaks.
         var tokens: [String] = []
         var current = ""
-        // 84: "don't use rock" is "do not use rock".
-        for character in PlainRequest.text(text).lowercased().replacingOccurrences(of: "ё", with: "е").replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "n't", with: " not") {
-            if character.isLetter || character.isNumber || character == "&" { current.append(character); continue }
-            if !current.isEmpty { tokens.append(current); current = "" }
-            if ",.;!?:\n".contains(character) { tokens.append(character == ":" || character == "\n" ? "," : String(character)) }
+        // 84: "hip-hop" and «дип-хауса» are one word to a refusal, any other word is read by its parts.
+        func add() {
+            tokens += RefusedWords.isCompound(current) ? [current] : current.split(separator: "-").map { InstrumentRequest.spelled(String($0)) }
+            current = ""
         }
-        if !current.isEmpty { tokens.append(current) }
+        // 84: "don't use rock" is "do not use rock", and a new line ends a sentence.
+        for character in RefusedWords.spelledOut(PlainRequest.text(text)).lowercased().replacingOccurrences(of: "ё", with: "е").replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "n't", with: " not") {
+            if character.isLetter || character.isNumber || character == "&" || (character == "-" && !current.isEmpty) { current.append(character); continue }
+            add()
+            if ",.;!?:/\n".contains(character) { tokens.append(character == ":" ? "," : character == "\n" ? "." : String(character)) }
+        }
+        add()
         var dropped = Set<Int>()
-        for (index, token) in tokens.enumerated() where InstrumentRequest.negations.contains(token) {
+        let refused = RefusedWords(tokens)
+        for index in tokens.indices {
+            if refused.place(index) != nil {
+                dropped.formUnion(index..<(index + max(1, refused.length(index))))
+                if let kind = refused.kind(of: index) { dropped.insert(kind) }
+            }
+            guard RefusedWords.refuses(tokens, index) else { continue }
             dropped.insert(index)
+            // 84: «не только рок», "not just jazz" name the style; «вместо рока джаз» and "take out the vocals" reach what they name.
             var next = index + 1, covered = 0
-            // 84: «не только рок», "not just jazz" name the style; «без рока и метала» leaves out both.
-            if next < tokens.count, InstrumentRequest.asksAfterAll.contains(tokens[next]) { continue }
-            while next < tokens.count, covered < 4 {
-                let word = tokens[next]
-                if InstrumentRequest.breaks.contains(word), !InstrumentRequest.alternatives.contains(word) {
-                    guard ["и", ",", "and"].contains(word), covered > 0, next + 1 < tokens.count, refusedStyles.contains(tokens[next + 1]), refusedStyles.contains(tokens[next - 1]) || word != "," else { break }
-                    dropped.insert(next + 1); next += 2
-                    continue
-                }
+            if refused.swaps(index) || RefusedWords.omits(tokens, index) || refused.spares(index) || (next < tokens.count && InstrumentRequest.asksAfterAll.contains(tokens[next])) { continue }
+            while next < tokens.count, covered < 4, !InstrumentRequest.breaks.contains(tokens[next]) || InstrumentRequest.alternatives.contains(tokens[next]) {
+                // "No drums ambient piano" is ambient music.
+                if refused.length(next) > 0, refused.place(next) == nil { break }
                 dropped.insert(next); covered += 1; next += 1
             }
         }
@@ -104,6 +114,8 @@ public enum RulesBackingComposer {
             return index + 1 == tokens.count || InstrumentRequest.breaks.contains(tokens[index + 1]) || [",", ".", ";", "!", "?", "is", "at", "by", "on", "we", "i"].contains(tokens[index + 1])
         }
         func isRoom(_ index: Int) -> Bool { tokens[index] == "space" && index > 0 && ["of", "some", "more", "much", "leave", "enough"].contains(tokens[index - 1]) }
+        // «Группа Кино» is a band, no film music.
+        for index in tokens.indices.dropFirst() where tokens[index] == "кино" && tokens[index - 1].hasPrefix("групп") { dropped.insert(index) }
         let kept = tokens.indices.filter { !dropped.contains($0) && !isRoom($0) && !isPlace($0) && !isOther(tokens[$0], next: tokens[($0 + 1)...].first { $0 != "," } ?? "") }.map { tokens[$0] }
         return styleOnly(genreWords(kept.joined(separator: " ")))
     }
@@ -123,7 +135,7 @@ public enum RulesBackingComposer {
     }
 
     /// 84 · Style names in the case «без» asks for: a list after it goes on («без рока, метала и панка»).
-    private static let refusedStyles: Set<String> = ["рока", "метала", "металла", "джаза", "панка", "фанка", "хауса", "блюза", "фолка", "рэпа", "трэпа", "трепа", "соула", "попа", "гранжа", "эмбиента", "госпела", "дабстепа", "кантри", "регги"]
+    static let refusedStyles: Set<String> = ["рока", "метала", "металла", "джаза", "панка", "фанка", "хауса", "блюза", "фолка", "рэпа", "трэпа", "трепа", "трапа", "фая", "лоуфая", "соула", "попа", "гранжа", "эмбиента", "госпела", "дабстепа", "кантри", "регги"]
 
     /// A style text's words: lower case, ё as е, split at anything but letters, digits and "&".
     static func genreWords(_ text: String) -> [String] {
@@ -132,7 +144,7 @@ public enum RulesBackingComposer {
     }
 
     /// Keys only a whole word matches ("hangout" is no hang, "trapped" no trap, «драма» no drum and bass, 84: «попробуй» no pop).
-    static let wholeWordKeys: Set<String> = ["hang", "trap", "трэп", "треп", "драм", "pop", "поп", "frame", "rap", "рэп"]
+    static let wholeWordKeys: Set<String> = ["hang", "trap", "трэп", "треп", "трап", "драм", "pop", "поп", "frame", "rap", "рэп"]
 
     /// 84 · Everyday words that begin like a style: "technology" is no techno, "discovery" no disco, «роковая женщина» no rock, «таблица» no tabla.
     static func isOther(_ word: String, next: String = "") -> Bool {
@@ -154,13 +166,25 @@ public enum RulesBackingComposer {
         for start in 0...(words.count - parts.count) {
             let fits = parts.indices.allSatisfy { offset in
                 let word = words[start + offset], part = parts[offset]
-                // 84: «драм-машина» is a machine, not drum and bass.
-                if word == part { return !(part == "драм" && start + offset + 1 < words.count && words[start + offset + 1].hasPrefix("маш")) }
+                if word == part { return offset > 0 || !namesOtherDrums(words, at: start) }
                 return offset == parts.count - 1 && part.count >= 3 && !wholeWordKeys.contains(part) && word.hasPrefix(part)
             }
             if fits { return true }
         }
         return false
+    }
+
+    /// 84 · «Драм-машина» is a machine, «фрейм-драм», «ханг драм» and "a frame drum and bass" name a hand drum, "a drum and bass guitar" two instruments: no drum and bass;
+    /// «Кинг Конг» plays no congas.
+    static func namesOtherDrums(_ words: [String], at index: Int) -> Bool {
+        let before = index > 0 ? words[index - 1] : "", after = words[(index + 1)...].prefix(3)
+        switch words[index] {
+        case "драм", "drum":
+            if before == "пан" || ["ханг", "хенг", "хэнг", "хэндп", "хендп"].contains(where: { before.hasPrefix($0) }) { return !["н", "n", "энд", "&"].contains(after.first ?? "") }
+            return after.first?.hasPrefix("маш") == true || (after.count == 3 && after.last?.hasPrefix("guitar") == true) || ["frame", "hand", "goblet", "hang", "steel", "tongue", "tank", "rav", "фрейм", "хэнд", "стил", "рав"].contains(before)
+        case "конг": return before == "кинг"
+        default: return false
+        }
     }
 
     /// Texture and bass that suit a genre. 74: with a seed, one of the genre's pairs (`pairs(for:)`);

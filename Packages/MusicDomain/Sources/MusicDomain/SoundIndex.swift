@@ -57,7 +57,8 @@ public enum SoundIndex {
     /// 84: "oud" found the rock kit ("loud") and «уд» six other sounds. A word of up to three letters now matches where a word starts, and
     /// the name of an instrument the library lacks (`MissingSounds`) finds the recording that stands in for it, else whole words only.
     public static func matches(name: String, tags: [String], query: String) -> Bool {
-        let words = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
+        let typed = fold(query).split(whereSeparator: \.isWhitespace).map(String.init), kept = typed.filter { !["&", "+", "and", "и"].contains($0) }
+        let words = kept.isEmpty ? typed : kept   // 84: "acoustic & handpan"
         guard !words.isEmpty else { return true }
         let missing = MissingSounds.named(query)
         if let missing, tags.contains(missing.mark) { return true }

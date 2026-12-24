@@ -21,7 +21,8 @@ import Testing
         for sound in MissingSounds.table {
             for name in sound.names where !name.contains("*") { #expect(Self.ids(name).contains(sound.standIn), "\(name): \(Self.ids(name))") }
         }
-        #expect(InstrumentCatalog.searchNote("piano") == nil && InstrumentCatalog.searchNote("handpan") == nil && InstrumentCatalog.searchNote("theremin") == nil && InstrumentCatalog.searchNote("") == nil)
+        // A theremin has its nearest sound now (the solo violin); nothing stands in for a kazoo.
+        #expect(InstrumentCatalog.searchNote("piano") == nil && InstrumentCatalog.searchNote("handpan") == nil && InstrumentCatalog.searchNote("kazoo") == nil && InstrumentCatalog.searchNote("") == nil)
     }
 
     /// On a Russian phone the names are Russian: «уд» is no «Удары по акустической гитаре».
@@ -42,6 +43,6 @@ import Testing
 
     /// An answer's "oud" is repaired by the same rule.
     @Test func aRepairReadsWholeWords() {
-        #expect(InstrumentCatalog.repair("oud")?.entry.id == "nylon-guitar-v2" && InstrumentCatalog.repair("theremin") == nil && InstrumentCatalog.repair("rock kit")?.entry.id == "kit-rock")
+        #expect(InstrumentCatalog.repair("oud")?.entry.id == "nylon-guitar-v2" && InstrumentCatalog.repair("kazoo") == nil && InstrumentCatalog.repair("rock kit")?.entry.id == "kit-rock")
     }
 }

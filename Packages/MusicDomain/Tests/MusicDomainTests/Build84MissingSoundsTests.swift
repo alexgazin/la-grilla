@@ -24,7 +24,7 @@ import Testing
         for language in ["en", "ru"] {
             let url = SoundRealismCompatibilityTests.repository.appendingPathComponent("Resources/\(language).lproj/WholeSong.strings")
             let table = try #require(try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: String])
-            for sound in MissingSounds.table { #expect(table[sound.note]?.isEmpty == false && (language == "en") == (table[sound.note] == sound.note), "\(language): \(sound.note)") }
+            for note in MissingSounds.table.map(\.note) + NamedTextures.natureNotes { #expect(table[note]?.isEmpty == false && (language == "en") == (table[note] == note), "\(language): \(note)") }
         }
     }
 

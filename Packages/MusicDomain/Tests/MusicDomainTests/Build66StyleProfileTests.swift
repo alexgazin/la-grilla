@@ -47,8 +47,8 @@ struct Build66StyleProfileTests {
         #expect(profile.technique(for: .chords) == .picking && profile.technique(for: .lead) == .longTones)
         let instruments = try #require(profile.instruments(in: Self.andrey))
         #expect(instruments == .init(chords: "hang", bass: "cello-solo", melody: "sax-tenor"), "«Духовые» in jazz: a tenor sax lead")
-        // Before 66 the same words put the refused double bass on the bass and the cello on the lead.
-        #expect(InstrumentRequest.plan(Self.andrey) == .init(chords: "hang", bass: "upright-pizz", melody: "cellos"))
+        // The names alone put the cello on the lead; the bass it replaces ("instead of") was on the bass until 84.
+        #expect(InstrumentRequest.plan(Self.andrey) == .init(chords: "hang", melody: "cellos"))
         #expect(MusicStyleProfile.read(Self.andrey) == MusicStyleProfile.read(Self.andrey), "Deterministic")
     }
 

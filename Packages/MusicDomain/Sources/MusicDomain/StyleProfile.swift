@@ -244,6 +244,12 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
     static func isWinds(_ word: String) -> Bool {
         (word.hasPrefix("духов") && !word.hasPrefix("духовн")) || ["winds", "woodwinds", "woodwind"].contains(word)
     }
+    /// 84: "a wind quintet", "wind instruments", not "wind chimes".
+    static func isWinds(_ words: [String], at index: Int) -> Bool {
+        isWinds(words[index]) || (words[index] == "wind" && index + 1 < words.count && ["instrument", "quintet", "quartet", "trio", "ensemble", "section"].contains { words[index + 1].hasPrefix($0) })
+    }
+    /// 84: "Woodwinds", «деревянные духовые» are no brass.
+    static func isWoodwinds(_ words: [String], at index: Int) -> Bool { words[index].hasPrefix("woodwind") || (index > 0 && words[index - 1].hasPrefix("деревянн")) }
 
     /// What the words say, without defaults.
     public static func cues(_ text: String) -> MusicStyleProfile { cueStore.read(text) { (spelledCues(text), also: []) } }
@@ -324,14 +330,12 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
 
         // Instruments swapped for others, then what plays the wind part, then techniques.
         profile.substitutions = substitutions(list, readings: readings)
-        let windsAt = list.indices.filter { isWinds(list[$0]) && !InstrumentRequest.negated(list, at: $0) }
+        let windsAt = list.indices.filter { isWinds(list, at: $0) && !InstrumentRequest.negated(list, at: $0) }
         if !windsAt.isEmpty, profile.substitutions.allSatisfy({ $0.role != .lead }) {
             let namedWind = readings.contains { !$0.negated && ($0.entry.family == .brass || $0.entry.family == .woodwinds) }
             let jazzy = profile.subFamily.map { $0 != .cinematic } ?? false
                 || [.jazz, .soul, .funk, .lofi, .bossa, .latin].contains(profile.family ?? .pop)
-            // 84: "woodwinds", «деревянные духовые» are no brass.
-            let wood = windsAt.contains { index in list[index].hasPrefix("woodwind") || (index > 0 && list[index - 1].hasPrefix("деревян")) }
-            profile.voices.append(Voice(role: .lead, instrument: namedWind ? nil : wood ? "clarinet" : (jazzy ? "sax-tenor" : "brass-section")))
+            profile.voices.append(Voice(role: .lead, instrument: namedWind ? nil : (jazzy ? "sax-tenor" : windsAt.allSatisfy { isWoodwinds(list, at: $0) } ? "clarinet" : "brass-section")))
         }
         let assigned = profile.instruments(in: text) ?? BackingPlan.Instruments()
         for (technique, keys) in techniqueWords {
@@ -497,7 +501,10 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
                 index += marker.count
                 continue
             }
-            if replaceStems.contains(where: word.hasPrefix), let target = target(after: index + 1, in: words, readings: readings) {
+            // 84: «пианино замени на арфу», "the piano replaced by a harp": the one that goes stands before the verb.
+            let last = index + 1 < words.count && withWords.contains(words[index + 1]) ? readings.first { $0.index + $0.length == index } : nil
+            if replaceStems.contains(where: word.hasPrefix),
+               let target = last.map({ Target(index: $0.index, length: $0.length + 1, entry: $0.entry, role: role(of: $0.entry)) }) ?? target(after: index + 1, in: words, readings: readings) {
                 var next = target.index + target.length
                 while next < words.count, next - (target.index + target.length) < 2, !withWords.contains(words[next]) { next += 1 }
                 if next < words.count, withWords.contains(words[next]), let with = Self.target(after: next + 1, in: words, readings: readings),

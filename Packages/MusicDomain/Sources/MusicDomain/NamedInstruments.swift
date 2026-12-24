@@ -21,7 +21,7 @@ extension InstrumentRequest {
         case "electric-overdrive": starting("electric-overdrive", "electric-crunch", "electric-power")
         case "archtop-guitar": ["hollowbody-guitar"]
         // "Keys": any keyboard.
-        case "piano-v2" where name.contains(where: keysWords.contains): all { ($0.family == .keys || $0.id == "fm-piano-tx81z") && !["harmonica", "accordion"].contains($0.id) }
+        case "piano-v2" where name.contains(where: keysWords.contains) || says("keys", "keyboard", "клавиш"): all { isKeyboard($0) || $0.id == "fm-piano-tx81z" }
         case "piano-v2": all(isPiano)
         case "grand-steinway": starting("grand-").union(["piano-v2"])
         case "upright-piano": starting("upright-piano", "upright-yamaha")
@@ -75,12 +75,26 @@ extension InstrumentRequest {
         }
     }
 
+    /// "Keys", «клавиши», and no keyboard by its own name.
+    static func namesBareKeys(_ text: String) -> Bool {
+        let list = words(text), wanted = readings(list).filter { !$0.negated && isKeyboard($0.entry) }
+        return !wanted.isEmpty && wanted.allSatisfy { keysWords.contains(list[$0.index]) && $0.entry.id == "piano-v2" }
+    }
+
+    /// "No hand drums", «без ручной перкуссии»: every drum played by hand.
+    static func refusedHands(_ words: [String]) -> Set<String> {
+        let refused = words.indices.dropFirst().contains { index in
+            (words[index - 1] == "hand" || words[index - 1].hasPrefix("ручн")) && ["drum", "percuss", "барабан", "перкусс"].contains { words[index].hasPrefix($0) } && (negated(words, at: index - 1) || negated(words, at: index))
+        }
+        return refused ? SoftBeats.hands.union([HandDrums.tablaID]) : []
+    }
+
     /// "No woodwinds", «без духовых», "no wind instruments": families the edits' words do not know.
     static func refusedWinds(_ words: [String]) -> Set<InstrumentFamily> {
-        for index in words.indices where MusicStyleProfile.isWinds(words[index]) || (words[index] == "wind" && index + 1 < words.count && words[index + 1].hasPrefix("instrument")) {
-            guard negated(words, at: index) else { continue }
-            // «Деревянные духовые» and "woodwinds" leave the brass.
-            return words[index].hasPrefix("woodwind") || (index > 0 && words[index - 1].hasPrefix("деревянн")) ? [.woodwinds] : [.woodwinds, .brass]
+        for index in words.indices where MusicStyleProfile.isWinds(words, at: index) && negated(words, at: index) {
+            // «Медные духовые» are the brass alone, «деревянные духовые» and "woodwinds" leave it.
+            if index > 0, ["медн", "brass"].contains(where: { words[index - 1].hasPrefix($0) }) { continue }
+            return MusicStyleProfile.isWoodwinds(words, at: index) ? [.woodwinds] : [.woodwinds, .brass]
         }
         return []
     }
@@ -91,7 +105,7 @@ extension InstrumentRequest {
 /// chords and the lead are played by others, Claude is told, and the preview says so.
 enum OwnInstrument {
     /// Words that name something to play over.
-    private static let backings = ["backing", "подложк", "подклад", "минус", "бэкинг", "бекинг", "бэк-трек", "бэктрек", "аккомпан", "accompan", "сопровожд", "фонограмм", "play-along", "playalong", "drone", "дрон",
+    private static let backings = ["backing", "подложк", "подклад", "минус", "бэкинг", "бекинг", "бэк-трек", "бэктрек", "аккомпан", "accompan", "сопровожд", "фонограмм", "play-along", "playalong", "minus-one", "minusovk", "drone", "дрон",
                                    "background", "practice", "practise", "практик", "упражнен", "exercise", "warm-up", "warmup", "разминк"]
     private static let jams: Set<String> = ["jam", "jams", "jamming", "джем", "джема", "джемом", "фон", "фона", "фоном"]
     /// «Песня под гитару», «танец под скрипку»: the instrument plays in the song; so does one other instruments are laid under («струнные под хэндпан»).
@@ -100,7 +114,7 @@ enum OwnInstrument {
     private static let rooms: Set<String> = ["room", "space", "место", "места", "пространство", "простор", "воздух"]
     /// Small words between «под», "for" or «на» and the instrument.
     private static let small: Set<String> = [
-        "the", "a", "an", "some", "own", "live", "solo", "lead", "real", "acoustic",
+        "the", "a", "an", "some", "own", "live", "solo", "lead", "real", "acoustic", "duo", "duet", "trio", "of", "дуэт", "дуэта", "трио",
         "живой", "живую", "живого", "живое", "живые", "соло", "сольный", "сольную", "сольного", "игру", "игры", "сам", "сама", "одном", "одной", "таком", "такой", "этом", "этой",
     ]
     private static let mine: Set<String> = ["my", "our", "мой", "моя", "мое", "мои", "мою", "моего", "моей", "моему", "моем", "моим", "моими", "моих", "свой", "свою", "своего", "своей", "своему", "своем", "своим", "своих", "свои", "наш", "наши"]
@@ -116,18 +130,33 @@ enum OwnInstrument {
 
     private static func starts(_ word: String, _ stems: [String]) -> Bool { stems.contains { word.hasPrefix($0) } }
 
-    private static let tracks = ["backing", "подложк", "подклад", "минус", "бэкинг", "бекинг", "бэк-трек", "бэктрек", "аккомпан", "accompan", "сопровожд", "фонограмм", "play-along", "playalong"]
+    /// 84 · «Под мой новый хэндпан», "for my D Kurd handpan", "for a lonely violin": a word that only describes the instrument, or its tuning, hides nobody. A
+    /// Russian one agrees with it: «для моей любимой хэндпан и флейта» gives the song a handpan.
+    private static func describes(_ word: String, _ name: String) -> Bool {
+        guard russian(word) else { return describing.contains(word) || NamedMusic.tunings.contains(word) || (word.count == 2 && "abcdefg".contains(word.first!) && "#b♯♭".contains(word.last!)) }
+        let cases = [("ой", "иыею"), ("ей", "иыею"), ("ую", "уюь"), ("юю", "уюь"), ("ого", "аяоеи"), ("его", "аяоеи"), ("ом", "еио"), ("ем", "еио")]
+        guard RefusedWords.isAdjective(word) || (word.count > 4 && ["ом", "ем"].contains(word.suffix(2))) else { return NamedMusic.tunings.contains(word) }
+        return cases.first { word.hasSuffix($0.0) }.map { $0.1.contains(name.last ?? " ") } ?? true
+    }
+    private static let describing: Set<String> = [
+        "new", "old", "favorite", "favourite", "beloved", "dear", "beautiful", "lovely", "little", "small", "big", "lonely", "lone", "single", "soft", "gentle", "warm", "quiet", "mellow", "smooth", "slow", "sad",
+        "bluesy", "jazzy", "jazz", "classical", "electric", "vintage", "trusty", "first", "second", "main", "folk", "beginner", "advanced", "amateur", "young", "c", "d", "e", "f", "g", "b",
+    ]
+
+    private static let tracks = ["backing", "подложк", "подклад", "минус", "бэкинг", "бекинг", "бэк-трек", "бэктрек", "аккомпан", "accompan", "сопровожд", "фонограмм", "play-along", "playalong", "minus-one", "minusovk"]
     /// The request is for a track to play over: «подложка», "a backing track", «минусовка» (not "backing vocals").
-    static func isBacking(_ text: String) -> Bool {
-        let words = InstrumentRequest.words(text)
-        return words.indices.contains { index in
-            starts(words[index], tracks) && !starts(index + 1 < words.count ? words[index + 1] : "", ["voc", "sing", "вокал", "голос"]) && !InstrumentRequest.negated(words, at: index)
+    static func isBacking(_ text: String) -> Bool { names(tracks, in: InstrumentRequest.words(text)) }
+    private static func names(_ tracks: [String], in words: [String]) -> Bool {
+        words.indices.contains { index in
+            isTrack(words, at: index, tracks) && !starts(index + 1 < words.count ? words[index + 1] : "", ["voc", "sing", "вокал", "голос"]) && !InstrumentRequest.negated(words, at: index)
         }
     }
     /// A backing whose tempo or meter is written ("piano backing, 75 BPM, 4/4"): somebody keeps the time in it, softly.
     static func keepsTime(_ text: String) -> Bool {
         isBacking(text) && (MusicStyleProfile.spelledTempo(text) != nil || ["4/4", "3/4", "2/4", "6/8", "12/8"].contains { text.contains($0) })
     }
+    /// «Минусовка», "a backing", "minus one".
+    private static func isTrack(_ words: [String], at index: Int, _ names: [String]) -> Bool { starts(words[index], names) || (words[index] == "minus" && index + 1 < words.count && words[index + 1] == "one") }
     private static func stops(_ word: String) -> Bool { InstrumentRequest.isPunctuation(word) && word != "," }
     private static func russian(_ word: String) -> Bool { word.unicodeScalars.contains { (0x0400...0x04FF).contains($0.value) } }
 
@@ -137,7 +166,7 @@ enum OwnInstrument {
         func word(_ at: Int) -> String { words.indices.contains(at) ? words[at] : "" }
         // «Мой хэндпан», "my sax": back over the small words to what governs the name.
         var back = index - 1, own = false
-        while back >= 0, index - back <= 4, small.contains(words[back]) || mine.contains(words[back]) { own = own || mine.contains(words[back]); back -= 1 }
+        while back >= 0, index - back <= 6, small.contains(words[back]) || mine.contains(words[back]) || describes(words[back], words[index]) { own = own || mine.contains(words[back]); back -= 1 }
         let governs = word(back)
         // «Хэндпан мой», "the sax is mine", "for handpan players", "for sax practice".
         if word(after) == "is", ["mine", "me"].contains(word(after + 1)) { return true }
@@ -151,6 +180,12 @@ enum OwnInstrument {
         let named = [":", ",", "is", "это", "—"].contains(governs) ? back - 1 : back
         if ["instrument", "инструмент"].contains(word(named)), mine.contains(word(named - 1)) || mine.contains(word(named - 2)) { return true }
         if governs == ":", word(back - 1) == "one", word(back - 2) == "minus" { return true }
+        // "I'm a handpan player", "as a sax player", "a groove for handpan improvisation".
+        if ["player", "players", "improvisation", "improvisations", "improv"].contains(word(after)), ["for", "to"].contains(governs) || (["i'm", "am", "as"].contains(governs) && word(after).hasPrefix("player")) { return true }
+        // «Подыграй хэндпану», "accompany my sax"; «мой хэндпан в ре миноре, нужен аккомпанемент», "I have a handpan, need a backing track".
+        if ["подыграй", "подыграйте", "подыгрывай", "аккомпанируй", "аккомпанируйте"].contains(governs) || (own && starts(governs, ["accompan", "support"])) { return true }
+        let near = governs == "есть" ? back - 1 : back, has = (word(near) == "меня" && word(near - 1) == "у") || (["have", "got"].contains(governs) && ["i", "i've", "we", "we've"].contains(word(back - 1)))
+        if has || (own && !["with", "с", "со"].contains(governs)), names(tracks, in: words) { return true }
         // «Под мой хэндпан», "for my sax", "room for the flute", «подложка под хэндпан», "a backing track for cello".
         if ["под", "для", "for", "under", "behind", "beneath", "к"].contains(governs) {
             if own { return true }
@@ -162,7 +197,7 @@ enum OwnInstrument {
                    (max(0, role - 4)..<role).contains(where: { InstrumentRequest.names(words, at: $0) || BackgroundWish.isPad(words, at: $0) || InstrumentRequest.isSynthWord(words[$0]) }) { return false }
                 // "A soft pad background for the piano".
                 if at > 0, noun == "background" || jams.contains(noun), InstrumentRequest.names(words, at: at - 1) || BackgroundWish.isPad(words, at: at - 1) { return false }
-                if starts(noun, backings) || jams.contains(noun) || rooms.contains(noun) || (noun == "one" && at > 0 && words[at - 1] == "minus") || (noun == "along" && at > 0 && words[at - 1] == "play") { return true }
+                if isTrack(words, at: at, backings) || jams.contains(noun) || rooms.contains(noun) || (noun == "one" && at > 0 && words[at - 1] == "minus") || (noun == "along" && at > 0 && words[at - 1] == "play") { return true }
                 if starts(noun, songs) { return false }
                 // What stands right before «под» is laid under the instrument: another layer of the song.
                 if governs != "под", InstrumentRequest.isPunctuation(noun) { return false }
@@ -185,6 +220,8 @@ enum OwnInstrument {
                 at -= 1
             }
             if verb, person { return true }
+            // «Подложка под импровизацию на хэндпане», «для игры на флейте», "for improvising on the handpan".
+            if ["под", "для", "for"].contains(word(back - 2)), starts(word(back - 1), ["импровиз", "игр", "improvis", "playing"]) || (starts(word(back - 1), ["соло", "solo"]) && names(tracks, in: words)) { return true }
             // "Practising on the handpan", «практика на флейте», «я буду на хэндпане».
             if ["practicing", "practising", "practice", "practise"].contains(word(back - 1)) || starts(word(back - 1), ["практик", "тренировк", "упражнен", "разминк", "заняти"]) { return true }
             if word(back - 1) == "буду" { return true }
@@ -231,7 +268,7 @@ enum OwnInstrument {
             // "For guitarists", «я саксофонист»: the player is the musician; "with a guitarist" asks for the guitar.
             let person = isPlayer(words[reading.index])
             var own = person ? addressed(words, at: reading.index) : plays(words, at: reading.index, length: reading.length)
-            if !own, number > 0, readings[number - 1].own, reading.index > 0, ["и", "или", "and", "or"].contains(words[reading.index - 1]),
+            if !own, number > 0, readings[number - 1].own, reading.index > 0, ["и", "или", "and", "or", "/"].contains(words[reading.index - 1]),
                readings[number - 1].index + readings[number - 1].length == reading.index - 1, !reading.entry.isKit, reading.entry.family != .bass,
                !["strings-ensemble", "brass-section"].contains(reading.entry.id) { own = true }
             if own { readings[number].own = true; readings[number].negated = true }
@@ -247,7 +284,7 @@ enum OwnInstrument {
         (["pianist", "keyboardist", "пианист", "клавишник"], .instrument("piano-v2")), (["saxophonist", "саксофонист"], .instrument("sax-alto")),
         (["violinist", "скрипач"], .instrument("violins")), (["cellist", "виолончелист"], .instrument("cellos")),
         (["flutist", "flautist", "флейтист"], .instrument("concert-flute")), (["trumpeter", "трубач"], .instrument("trumpet")),
-        (["accordionist", "аккордеонист", "баянист"], .instrument("accordion")), (["handpanist", "хэндпанист", "хендпанист"], .instrument("hang")), (["harpist", "арфист"], .instrument("concert-harp")),
+        (["accordionist", "аккордеонист", "баянист"], .instrument("accordion")), (["harpist", "арфист"], .instrument("concert-harp")), (["handpanist", "хэндпанист", "хендпанист"], .instrument("hang")),
     ]
 
     private static func isPlayer(_ word: String) -> Bool { players.contains { starts(word, $0.stems) } }

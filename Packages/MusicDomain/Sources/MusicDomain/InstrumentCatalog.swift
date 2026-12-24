@@ -523,7 +523,8 @@ public enum InstrumentCatalog {
 
     /// 84: words people search for that the recordings' own tags lack.
     static let searchWords: [String: [String]] = [
-        "contrabass": ["bass", "double bass", "бас"], "upright-arco": ["double bass", "бас"], "hang": ["handpan", "хэндпан", "хендпан"],
+        "contrabass": ["bass", "double bass", "бас"], "upright-arco": ["double bass", "бас"], "hang": ["handpan", "хэндпан", "хендпан", "hand pan", "хэнд пан"],
+        "kit-frame-drums": ["bendir", "бендир", "tambourine", "тамбурин", "бубен"], "kit-cajon": ["tambourine", "тамбурин"], "kit-hand-percussion": ["tambourine", "тамбурин"],
         "kit-guitar-body": ["body hits", "body percussion", "удары по корпусу", "корпус гитары"],
         "electric-overdrive": ["high gain", "хай-гейн"], "electric-power-open": ["high gain", "хай-гейн"], "electric-power-palm": ["high gain", "хай-гейн"],
     ]

@@ -28,13 +28,16 @@ struct KeptSounds {
             lead = line; picks.melody = line; picks.chords = nil
         } else { lead = nil }
         // The words alone: what an answer picks comes after what the musician picked.
-        let named = InstrumentRequest.wantedKin(words).values.reduce(into: Set<String>()) { $0.formUnion($1) }, synths = InstrumentRequest.synthsWanted(words)
+        let kins = InstrumentRequest.wantedKin(words).values, named = kins.reduce(into: Set<String>()) { $0.formUnion($1) }, synths = InstrumentRequest.synthsWanted(words)
         let refusals = InstrumentRequest.Refusals(words), own = OwnInstrument.kin(in: words)
         let sameBand = InstrumentRequest.keepsSounds(words) && project.appMusic != nil
         // Nobody but the musician leads, or the words name everybody who plays.
         let noLead = lineup.only || OwnInstrument.leads(words) || RhythmOnly(words).muted.contains(.melody)
-        func isAskedAnew(_ role: TrackRole) -> Bool {
-            if let id = picks[keyPath: role.slot], named.contains(InstrumentCatalog.repair(id, role: role)?.entry.id ?? id) { return true }
+        func isAskedAnew(_ track: Track, _ role: TrackRole) -> Bool {
+            if let pick = picks[keyPath: role.slot], case let id = InstrumentCatalog.repair(pick, role: role)?.entry.id ?? pick, named.contains(id) {
+                // "Soul with keys", "a guitar song": the keyboard or the guitar the track plays is the one the words name.
+                return track.studioSound.map { sound in role != .drums && kins.contains { $0.contains(id) && $0.contains(sound) } } != true
+            }
             guard role == .drums else { return synths.contains(.part(role)) }
             return HandDrums.wish(words: words, picked: nil, rhythms: []) != nil || RecordedKits.soundWish(in: words) != nil || DrumWish.of(words).handsOnly
         }
@@ -54,7 +57,7 @@ struct KeptSounds {
             }
             guard stays else { continue }
             if isRefused(track, role) { refused.insert(track.id) }
-            if refused.contains(track.id) || isAskedAnew(role) { leaving.insert(track.id) } else if role != .melody || form == .append || !noLead { tracks[role] = track }
+            if refused.contains(track.id) || isAskedAnew(track, role) { leaving.insert(track.id) } else if role != .melody || form == .append || !noLead { tracks[role] = track }
         }
     }
 

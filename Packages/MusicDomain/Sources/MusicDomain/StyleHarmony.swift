@@ -317,20 +317,22 @@ public enum StyleHarmony {
         (.reggae, ["reggae", "регги", "рэгги", "ska", "ска", "dub", "даб", "dancehall", "дэнсхолл", "rocksteady"]),
         (.blues, ["blues", "блюз", "boogie", "буги"]),
         (.lofi, ["lofi", "lo fi", "лофи", "лоуфай", "лоу фай", "chillhop", "чиллхоп", "chill", "чилл", "чил"]),
-        (.jazz, ["jazz", "джаз", "swing", "свинг", "bebop", "бибоп", "бебоп"]),
+        (.jazz, ["jazz", "джаз", "swing", "свинг", "bebop", "бибоп", "бебоп", "эстрадный оркестр"]),
         (.funk, ["funk", "фанк", "disco", "диско", "afrobeat", "афробит"]),
         (.synthwave, ["synthwave", "синтвейв", "retrowave", "ретровейв", "outrun", "vaporwave", "вейпорвейв", "synthpop", "синтипоп", "80s", "80 х", "восьмидесят"]),
         (.hipHop, ["hip hop", "хип хоп", "хипхоп", "rap", "рэп", "trap", "трэп", "треп", "drill", "дрилл", "boom bap", "бум бэп", "phonk", "фонк", "grime"]),
         (.electronic, ["house", "хаус", "techno", "техно", "trance", "транс", "edm", "eurodance", "евродэнс", "garage", "гараж", "dnb", "drum and bass",
                        "драм н бейс", "драм энд бейс", "dubstep", "дабстеп", "electro", "электро", "club", "клуб", "dance", "танц"]),
         (.latin, ["latin", "латин", "salsa", "сальса", "reggaeton", "реггетон", "cumbia", "кумбия", "bachata", "бачата", "tango", "танго"]),
-        (.cinematic, ["cinematic", "кинематограф", "film", "фильм", "кино", "epic", "эпик", "эпич", "orchestral", "оркестр", "trailer", "трейлер",
+        (.cinematic, ["cinematic", "кинематограф", "film", "фильм", "кино", "epic", "эпик", "эпич", "orchestral", "оркестров", "trailer", "трейлер",
                       "soundtrack", "саундтрек"]),
-        (.ambient, ["ambient", "эмбиент", "эмбиэнт", "drone", "дроун", "meditat", "медитат", "медитац", "handpan", "хэндпан", "хендпан", "ханг", "hang", "new age",
+        (.ambient, ["ambient", "эмбиент", "эмбиэнт", "drone", "дроун", "meditat", "медитат", "медитац", "handpan", "hand pan", "хэндпан", "хендпан", "хэнд пан", "ханг", "hang", "hangdrum", "new age",
                     "нью эйдж", "space", "космич", "yoga", "йога", "relax", "релакс"]),
         (.folk, ["folk", "фолк", "country", "кантри", "bluegrass", "блюграсс", "acoustic", "акуст", "celtic", "кельт", "irish", "ирланд"]),
         (.rock, ["rock", "рок", "punk", "панк", "metal", "метал", "grunge", "гранж", "alternative", "альтернатив"]),
         (.pop, ["pop", "поп", "попс", "ballad", "баллад"]),
+        // 84: beside a named style an orchestra leaves it its chords and its drums («рок с оркестром»); alone it is its own music.
+        (.cinematic, ["orchestra", "оркестр", "symphon", "симфон", "brass band", "wind band", "marching band", "military band", "брасс бэнд"]),
     ]
 
     /// Keys only a whole word matches ("skate" is no ska, «сказка» no ska, «трансформер» no trance).
