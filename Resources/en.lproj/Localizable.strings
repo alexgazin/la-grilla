@@ -4054,6 +4054,8 @@
 "Some knobs were moved into their range." = "Some knobs were moved into their range.";
 "no tape change" = "no tape change";
 "Chords · %@" = "Chords · %@";
+"Bass · %@" = "Bass · %@";
+"A song has one drum kit: yours stays, and the new parts play on it too." = "A song has one drum kit: yours stays, and the new parts play on it too.";
 "The song has no room for another track, so %@ is not played." = "The song has no room for another track, so %@ is not played.";
 "Chords, beat and quiet background only" = "Chords, beat and quiet background only";
 "No melody, solo or lead is written: Claude plays only the chords, a beat and a soft background." = "No melody, solo or lead is written: Claude plays only the chords, a beat and a soft background.";

@@ -73,6 +73,40 @@ import Testing
         "I want a beat with claps in the chorus", "give me a beat with the kick of the first verse", "хочу бит с шейкером во втором куплете",
     ]
 
+    /// The form of a new piece told in a clause or with a place: "a track that builds to a drop", «песня с хором в припеве».
+    static let formed = [
+        "make a house track that builds to a big drop", "make a song that goes from a quiet verse to a loud chorus", "write a ballad that explodes in the last chorus", "make a track that fades out at the end", "create a song in verse-chorus form",
+        "make a rock song that has a guitar solo after the second chorus", "make a rock song with a guitar solo after the second chorus", "make a pop song in which the chorus is loud and the verses are quiet", "make a jazz tune whose bridge goes to another key",
+        "make a lo-fi beat that fades at the end", "make a techno track which gets faster and faster", "make a waltz in three parts", "make a tune in ABA form", "a slow song that speeds up at the end", "make a chill track for the end of the day",
+        "сделай трек который нарастает к финалу", "сделай песню, в которой куплет тихий, а припев громкий", "сделай песню в которой куплет тихий а припев громкий", "сделай трек с хэндпаном в начале", "сделай песню с гитарным соло в середине",
+        "сделай песню из двух куплетов и припева", "сделай песню с хором в припеве", "сделай вальс из трёх частей", "сделай песню в форме AABA", "сделай трек для начала дня", "сделай музыку для начала занятия йогой", "напиши песню с паузой перед последним припевом",
+        // Words with the ending of a verb that are none, praise that describes, and another song.
+        "очень грустный трек", "фанки трек с духовыми", "осень, трек с дождём", "синти трек на 110", "забацай трек для вечеринки", "спокойный трек без барабанов", "a beautiful song about rain", "a nice jazz track for dinner", "крутой трек для вечеринки",
+        "a sad song, piano and strings", "спокойный трек, хэндпан и флейта", "a calm track about rain. Use handpan and cello.", "another song", "one more song please", "другая песня", "how about a slow blues in A", "how about a new song", "как насчёт нового трека", "как насчёт медленного блюза",
+    ]
+
+    /// A verb this reader was never taught, and a remark about what plays with the change behind it.
+    static let remarks = [
+        "оживи песню", "прокачай трек", "доделай песню", "подправь трек", "зацикли трек", "проиграй песню", "останови песню", "перезапиши трек", "начни песню с баса", "дополни песню", "обрежь песню", "прокачай музыку", "причеши трек", "раскрась бит",
+        "взбей бит", "растормоши песню", "можно оживить трек", "давай прокачаем трек", "помоги доделать песню", "немного оживи трек", "давай добьём трек", "хочется встряхнуть бит", "jazz up song", "polish track",
+        "Крутой трек, убери барабаны", "Хорошая песня, а можно без барабанов", "Классный трек. Добавь струнные.", "Отличная песня! Теперь сделай припев громче", "Грустная песня, сделай веселее", "Медленная песня, ускорь до 100", "спасибо, отличный трек",
+        "Скучный трек, раскачай его", "Отличный трек, только барабаны громковаты", "Песня супер, добавь ещё один припев", "Грустная песня получилась, сделай веселее", "A sad song. Make it happier.", "Nice backing track, less bass", "Great track, add strings",
+        "Great beat, slow it down", "Wonderful song, but the drums are too loud", "Decent song, needs a better ending", "Slow song. Make it faster.", "отличный бит", "great song",
+        // The form of the open song.
+        "make the track fade out at the end", "make the song build to a big drop", "сделай трек с паузой перед вторым припевом", "сделай песню с барабанами только в припеве", "сделай трек к концу громким", "пусть трек нарастает к финалу", "сделай бит с хлопками в припеве",
+        "how about less bass", "how about a slower track", "как насчёт припева погромче", "how do I export a song", "почему трек тихий", "another track with percussion", "второй трек с перкуссией",
+    ]
+
+    @Test func theFormOfANewPieceMayNameItsParts() throws {
+        let song = try AssistantRouteTests.song(), wrong = Self.formed.filter { text in AssistantRoute.route(text, project: song, selectedSectionID: song.sections[0].id) != .composer }
+        #expect(wrong.isEmpty, "\(wrong)")
+    }
+
+    @Test func anUnknownVerbOrARemarkIsAboutTheOpenSong() throws {
+        let song = try AssistantRouteTests.song(), wrong = Self.remarks.filter { text in AssistantRoute.route(text, project: song, selectedSectionID: song.sections[0].id) == .composer }
+        #expect(wrong.isEmpty, "\(wrong)")
+    }
+
     @Test func aWholePieceIsANewSong() throws {
         let song = try AssistantRouteTests.song(), wrong = Self.pieces.filter { text in AssistantRoute.route(text, project: song, selectedSectionID: song.sections[0].id) != .composer }
         #expect(wrong.isEmpty, "\(wrong)")
@@ -91,11 +125,14 @@ import Testing
                      "add a piano", "add a guitar", "add a pad", "add a clap on 2 and 4", "add hi-hats on the offbeats", "put a clap on two and four", "rename the part to Intro", "поставь хэндпан на аккорды", "добавь струнные",
                      // One line asked for with a wish, and a pattern of the drums.
                      "I want strings", "хочу бас", "give me a kick", "I need a piano", "kick on every beat, claps on two and four", "бочка на каждую долю",
-                     "добавь пианино", "добавь бочку на каждую долю", "поменяй тональность на ре минор", "что ты умеешь", "как записать голос", "поставь хэндпан", "добавь куплет 8 тактов", "beat for the chorus", "бит для припева"]
+                     "добавь пианино", "добавь бочку на каждую долю", "поменяй тональность на ре минор", "что ты умеешь", "как записать голос", "поставь хэндпан", "добавь куплет 8 тактов", "beat for the chorus", "бит для припева",
+                     // Said of a song that is there, or of a place in it.
+                     "it's too fast", "it needs a bass", "this is louder than I want", "это звучит скучно", "это слишком быстро", "in 6/8", "in A minor", "в ля миноре", "на 90 bpm", "in the intro add a pad", "в припеве громче", "Классный трек. Добавь струнные.", "A sad song. Make it happier."]
         #expect(edits.filter { AssistantRoute.route($0, project: blank, selectedSectionID: part) == .composer } == [])
         let songs = ["I want a handpan and a flute, calm", "I'd like strings and piano, slow and sad", "I need soft drums, a warm bass and a dreamy guitar", "хочу хэндпан и флейту, спокойно", "хочу грустное пианино", "808 kicks, dark trap",
                      "calm handpan and bansuri", "dark techno", "something warm for a rainy evening", "a night drive through the city, neon and bass", "funky and bright, 105 bpm", "make a slow and sad song", "epic trailer music",
-                     "спокойный хэндпан и бансури", "мрачное техно", "что-нибудь тёплое на дождливый вечер", "медитация с поющими чашами", "мягкие барабаны, тёплый бас, мечтательная гитара", "минусовка для вокала"]
+                     "спокойный хэндпан и бансури", "мрачное техно", "что-нибудь тёплое на дождливый вечер", "медитация с поющими чашами", "it's a birthday song for my mum", "this is a song about my grandmother", "this is going to be a slow tango", "it is a rainy day, calm piano", "это песня про мою бабушку", "на улице дождь и мне грустно",
+                     "в начале струнные, в конце гонг", "at the start a handpan, then a cello, at the end silence", "in a smoky bar, sax and brushes", "у меня хэндпан в ре курд, хочу поджемить", "в стиле Rammstein", "slow blues in E", "красивая песня", "мягкие барабаны, тёплый бас, мечтательная гитара", "минусовка для вокала"]
         #expect(songs.filter { AssistantRoute.route($0, project: blank, selectedSectionID: part) != .composer } == [])
         // The quick examples with a plan on this iPhone are offered there as before.
         for text in ["make it jazzier", "house sketch at 124 BPM", "сделай джазово", "хаус-эскиз 124 BPM"] {

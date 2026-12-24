@@ -112,6 +112,7 @@ public enum ProjectMerge {
             track.instrumentPlugin = pick(original.instrumentPlugin, m.instrumentPlugin, t.instrumentPlugin, two, &r)
             track.levelMatched = pick(original.levelMatched, m.levelMatched, t.levelMatched, two, &r)   // 65
             track.instrumentRealism = pick(original.instrumentRealism, m.instrumentRealism, t.instrumentRealism, two, &r)   // 65
+            track.overBass = pick(original.overBass, m.overBass, t.overBass, two, &r)   // 84
             // A frozen plug-in sound is a recording: shared in a room, mine otherwise.
             let freeze = pick(original.pluginFreeze, m.pluginFreeze, t.pluginFreeze, two, &r)
             if freeze.map({ assets.contains($0.assetID) }) ?? true { track.pluginFreeze = freeze }

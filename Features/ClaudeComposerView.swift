@@ -378,7 +378,7 @@ struct ClaudeComposerView: View {
     private func refreshConnection() { connected = ClaudeTransport.isConfigured(ClaudeSettings.load()) }
 
     /// 84: the key cannot change here: the song is tuned to a scale, or music that stays plays in it.
-    private var keyStays: Bool { BackingBrief.staysInKey(session.project, form: form, lockedSections: choices.lockedSections) }
+    private var keyStays: Bool { BackingBrief.staysInKey(session.project, form: form, lockedSections: choices.lockedSections, words: style + " " + mood) }
     /// 84: a locked track with music in it stays in a new song too, with the parts it plays over.
     private var holdsLocked: Bool { BackingBrief.holdsLockedMusic(session.project) }
     /// What stays and what is written anew, under the choice of the parts.

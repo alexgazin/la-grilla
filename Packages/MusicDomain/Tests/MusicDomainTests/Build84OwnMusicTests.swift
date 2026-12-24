@@ -31,7 +31,7 @@ import Testing
     /// An answer that knows nothing of the song: another key, another tempo, two long parts.
     static func answer(parts: Int = 2, tempo: Int = 132) -> BackingPlan {
         let part = BackingPlan.Part(name: "Drop", bars: 16, chords: [.init(symbol: "F#m", beats: 4), .init(symbol: "D", beats: 4)],
-                                    rhythm: "techno-warehouse", bass: "roots", texture: "stabs", energy: "full")
+                                    rhythm: "techno-909", bass: "roots", texture: "stabs", energy: "full")
         return BackingPlan(title: "T", tempo: tempo, key: .init(root: "F#", mode: "minor"), sections: Array(repeating: part, count: parts), explanation: "")
     }
 
@@ -94,6 +94,49 @@ import Testing
         #expect(song.keyName == (role == .drums ? "F♯ minor" : first.keyName))
         #expect(song.bpm == 132, "a tempo the words name counts")
         #expect(result.repairs.contains { $0.hasPrefix("The locked tracks") }, "\(result.repairs)")
+        #expect(!result.repairs.contains { $0.contains("unknown beat") } && BeatPreset.preset("techno-909") != nil, "the beat of the answer is one the app knows")
+        if role == .harmony {
+            let drums = try #require(first.tracks.first { $0.role == .drums })
+            #expect(!Self.heard(song, drums.id).isEmpty && Self.heard(song, drums.id) != Self.heard(first, drums.id), "and it plays")
+        }
+    }
+
+    /// "Solo tabla" over locked drums ended in an error, and the answer was lost.
+    @Test(arguments: ["solo tabla", "соло на дарбуке"], [true, false]) func drumsAskedForAloneOverLockedOnes(_ words: String, _ written: Bool) throws {
+        var locked = try written ? Self.jazz() : Self.fresh()
+        locked.tracks[1].locked = true
+        for plan in [nil, Self.answer()] {
+            let result = try Self.next(over: locked, words: words, answer: plan), song = result.project
+            #expect(Self.heard(song, locked.tracks[1].id) == Self.heard(locked, locked.tracks[1].id) && song.tracks[1].studioSound == locked.tracks[1].studioSound)
+            #expect(result.repairs.filter { $0.hasPrefix("The drums track is locked") }.count == 1, "\(result.repairs)")
+            #expect(song.tracks.contains { !$0.mute && $0.role != .drums && !Self.heard(song, $0.id).isEmpty }, "there is something new to hear")
+        }
+    }
+
+    /// Chords are voiced over a bass, or down to their own low root where there is none: locked ones moved when the bass left the song or came to it.
+    @Test(arguments: [("London jazz", ["drums only", "solo tabla", "calm piano without bass and drums"]), ("jazz without bass", ["rock", "techno", "drums only"])])
+    func lockedChordsKeepTheirVoicing(_ first: String, _ next: [String]) throws {
+        var song = try Self.next(over: Self.fresh(), words: first).project
+        song.tracks[0].locked = true
+        let id = song.tracks[0].id, before = Self.heard(song, id)
+        for words in next {
+            let other = try Self.next(over: song, words: words).project
+            #expect(Self.heard(other, id) == before, "\(words)")
+            // Saved, sent to somebody, and in the song after it.
+            #expect(Self.heard(try ProjectDocument.decode(JSONEncoder().encode(other)), id) == before)
+            #expect(Self.heard(try Self.next(over: other, words: "bossa nova").project, id) == before, "\(words), then a bossa nova")
+            // Unlocked, the next song is written as over any other.
+            var open = other
+            open.tracks[0].locked = nil
+            #expect(try Self.next(over: open, words: "bossa nova").project.tracks[0].overBass == nil)
+        }
+        // A song sent as a link or merged with somebody's copy keeps it as well.
+        var small = try Self.short(song, bars: 8)
+        small.tracks[0].overBass = false
+        small.appMusic = nil
+        #expect(try RemixLink.project(from: RemixLink.payload(small, author: nil)).tracks[0].overBass == false)
+        #expect(try ProjectMerge.merge(base: song, mine: song, theirs: { var other = song; other.tracks[0].overBass = false; return other }()).project.tracks[0].overBass == false)
+        #expect(try song.tracks[0].overBass == nil && !String(decoding: JSONEncoder().encode(song), as: UTF8.self).contains("overBass"), "nothing new is written into other songs")
     }
 
     /// Locked before anything was written on it: it keeps its sound and holds up nothing.
@@ -125,7 +168,7 @@ import Testing
 
     static func pan() throws -> Project {
         var mine = try fresh(root: 2, minor: true)
-        try ScaleEditing.setScale(#require(ScaleCatalog.handpans.first { $0.id == "kurd" }), root: 2, in: &mine)
+        try ScaleEditing.setScale(ScaleCatalog.kind("kurd"), root: 2, in: &mine)
         return mine
     }
 
@@ -151,6 +194,31 @@ import Testing
         #expect(song.keyName == "D minor" && song.bpm == 88 && song.scale == first.scale)
         let tones = song.patterns.flatMap(\.chords).flatMap { ChordTones.pitchClasses($0.chord).tones }
         #expect(!tones.isEmpty && tones.allSatisfy(song.pitchClasses.contains), "F♯m and D became chords of the pan")
+    }
+
+    /// A mode picked in the song's settings stays too, but it is no instrument: a key the words name comes first.
+    @Test func aScaleThatIsNoInstrumentGivesWayToANamedKey() throws {
+        var first = try Self.jazz()
+        try ScaleEditing.setScale(ScaleCatalog.kind("dorian"), root: 2, in: &first)
+        let stays = try Self.next(over: first, words: "techno", answer: Self.answer()).project
+        #expect(stays.keyRoot == 2 && stays.scale?.kind == "dorian", "an answer in F♯ minor")
+        let words = "techno in F# minor", moved = try Self.next(over: first, words: words, answer: Self.answer())
+        #expect(moved.project.keyRoot == 6 && moved.project.minor && moved.project.scale == nil && !moved.repairs.contains { $0.hasPrefix("The song stays in") })
+        #expect(!ClaudeBacking.userMessage(ComposerStart(over: first, words: words).brief(mood: words), project: first).contains("Scale:"))
+        // Chords written out are the ones that play: F♯m D A E became F Dm Am Em. Those the mode holds leave it as it is.
+        let written = try Self.next(over: first, words: "techno, chords: F#m D A E").project
+        #expect(written.scale == nil && written.keyName == "F♯ minor" && Set(written.patterns.flatMap(\.chords).map(\.chord.symbol)) == ["F♯m", "D", "A", "E"])
+        let held = try Self.next(over: first, words: "a waltz with chords Am F C G").project
+        #expect(held.scale?.kind == "dorian" && Set(held.patterns.flatMap(\.chords).map(\.chord.symbol)) == ["Am", "F", "C", "G"])
+        #expect(BackingBrief.staysInKey(try Self.pan(), form: .free, lockedSections: [], words: "techno, chords: F#m D A E"), "the pan has no F♯")
+        // The key it is in already is no other key.
+        for words in ["funk in D minor", "фанк в ре миноре"] {
+            let same = try Self.next(over: first, words: words).project
+            #expect(same.scale?.kind == "dorian" && same.keyRoot == 2, "\(words)")
+        }
+        // Without words that name one it stays, whatever the switch says; the handpan stays whatever they name.
+        #expect(BackingBrief.staysInKey(first, form: .free, lockedSections: []) && !BackingBrief.staysInKey(first, form: .free, lockedSections: [], words: words))
+        #expect(BackingBrief.staysInKey(try Self.pan(), form: .free, lockedSections: [], words: words))
     }
 
     // MARK: What the musician typed and picked
@@ -224,6 +292,12 @@ import Testing
         longer.songForm?.setOrder([0, 1, 0, 1])
         let laid = try Self.built(longer)
         #expect(!AppMusic.wroteWhole(laid) && ComposerStart(over: laid) == .keepingAll(laid))
+        // Another key picked after the table was opened: its chords are still the proposal of the last one.
+        var moved = table
+        (moved.root, moved.minor) = (6, true)
+        moved.mark(.key)
+        let inKey = try Self.built(moved)
+        #expect(ComposerStart(over: inKey) == ComposerStart(form: .free, keepsKey: true, keepsTempo: false) && inKey.keyName == "F♯ minor")
         // A part added to the table repeats the proposal and stays one.
         var added = table
         added.songForm?.addPart()
@@ -296,6 +370,7 @@ import Testing
         "a pad muted": { $0.tracks[1].mutedPads = [2] },
         "a fade drawn": { $0.tracks[1].automation = [AutomationLane(parameter: .level, points: [.init(tick: 0, value: -20), .init(tick: barTicks, value: 0)])] },
         "a marker with a note": { _ = try MarkerEditing.add("sing the second verse here", at: 4 * barTicks, in: &$0) },
+        "a note for the others on a part": { $0.notes = [ProjectNote(author: "A", text: "sing softer here", sectionID: $0.sections[1].id)] },
         "a ratchet": { $0.patterns[try Build84SecondSongTests.pattern(.drums, $0)].drums[0].ratchet = 3 },
         "a chance on a step": { $0.patterns[try Build84SecondSongTests.pattern(.drums, $0)].drums[0].probability = 50 },
     ]
@@ -331,6 +406,34 @@ import Testing
     }
 
     /// Bends, vibrato and syllables are drawn on a melody by hand.
+    /// Parts laid out before there is any music in them were replaced by the style's own form.
+    @Test func anEmptyFormLaidOutByHandIsFilled() throws {
+        var mine = try Self.fresh()
+        #expect(ComposerStart(over: mine).form == .free, "a new project's one part is no form")
+        mine.sections[0].name = "Intro"
+        for (name, bars) in [("Verse", 8), ("Chorus", 12), ("Outro", 2)] { try SectionEditing.append(name: name, bars: bars, to: &mine) }
+        #expect(ComposerStart(over: mine) == ComposerStart(form: .keep, keepsKey: false, keepsTempo: false))
+        let song = try Self.next(over: mine, style: "London jazz").project
+        #expect(Self.form(song) == ["Intro 4", "Verse 8", "Chorus 12", "Outro 2"] && song.bpm != 120)
+        #expect(Self.chords(song).allSatisfy { !$0.isEmpty } && song.tracks.contains { $0.role == .bass })
+        // The app filled it; the form is still the musician's in the song after it.
+        #expect(!AppMusic.choseForm(song) && ComposerStart(over: song).form == .keep)
+        #expect(Self.form(try Self.next(over: song, style: "techno").project) == Self.form(song))
+        // Words that ask for a song bring its form.
+        #expect(ComposerStart(over: mine, words: "London jazz").form == .free)
+        var older = mine
+        older.appMusic = nil
+        #expect(ComposerStart(over: older).form == .free, "as before the app remembered anything")
+    }
+
+    @Test func aNoteThatIsSettledSaysNothing() throws {
+        var song = try Self.jazz()
+        song.notes = [ProjectNote(author: "A", text: "the whole song is lovely"), ProjectNote(author: "A", text: "sing softer", sectionID: song.sections[1].id)]
+        #expect(!AppMusic.wroteWhole(song))
+        song.notes?[1].resolved = true
+        #expect(AppMusic.wroteWhole(song))
+    }
+
     @Test func bendsAndSyllablesMakeTheMelodyTheMusicians() throws {
         let song = try Self.next(over: Self.fresh(), words: "bossa nova").project
         let track = try #require(Build84SecondSongTests.melody(song)), used = Set(song.tracks[track].clips.map(\.patternID))
@@ -387,6 +490,33 @@ import Testing
         #expect(AppMusic.cleared(old) == old)
     }
 
+    /// The app cannot tell who picked the sounds of a song from builds 82 and 83. After one backing under such a song its whole band counted as
+    /// picked by hand and played in every song after it.
+    @Test(arguments: ["rock", "hip hop beat"]) func aSongOfAnOlderBuildTakesTheBandOfTheNextStyle(_ words: String) throws {
+        var brief = ComposerStart(over: try Self.fresh(), words: words).brief(style: words)
+        (brief.accompanimentOnly, brief.addsLead, brief.installedPacks) = (true, false, Self.packs)
+        var old = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: try Self.fresh()), brief: brief, project: try Self.fresh()).project
+        for track in old.tracks where track.role == .melody { try old.deleteTrack(track.id) }
+        old.appMusic = nil
+        func band(_ song: Project) -> [String] { [TrackRole.harmony, .bass, .drums].map { role in
+            song.tracks.first { $0.role == role }.map { track in track.studioSound ?? SynthPatch.presets.first { $0.patch == track.synth }?.name ?? "-" } ?? "none"
+        } }
+        let backing = try Self.next(over: old).project
+        #expect(band(backing) == band(old), "a backing under it plays on what is there")
+        var added = BackingBrief(form: .append)
+        added.installedPacks = Self.packs
+        let longer = try ClaudeBacking.candidate(RulesBackingComposer.plan(added, project: old), brief: added, project: old).project
+        for song in [backing, longer, try Self.next(over: old, words: "techno").project, try Self.next(over: backing, words: "techno").project] {
+            #expect(!AppMusic.isPicked(song.tracks[1], in: song))
+            #expect(band(try Self.next(over: song, words: "flamenco").project) == ["nylon-guitar-v2", "upright-pizz", "kit-cajon"], "\(band(song))")
+        }
+        #expect(Array(band(try Self.next(over: backing, words: "techno").project).prefix(2)) == ["Warm pad", "Synth bass"])
+        // Picked from now on, a sound is the musician's as in any other song.
+        var picked = backing
+        try picked.setInstrument("hang", track: 0, chosen: true)
+        #expect(Self.sound(try Self.next(over: picked, words: "flamenco").project, .harmony) == "hang")
+    }
+
     /// Two people in a room: what either of them changed is theirs in the song that comes out.
     @Test func aSongMergedInARoomLosesNothing() throws {
         let base = try Self.jazz()
@@ -419,12 +549,17 @@ import Testing
 
     // MARK: Parts after mine
 
+    /// The beginning of a song, with room for more parts.
+    static func short(_ song: Project, bars: Int) throws -> Project {
+        var song = song
+        while song.length > bars * barTicks { try SectionEditing.delete(try #require(song.sections.last).id, in: &song) }
+        song.normalizeSchema()
+        return song
+    }
+
     /// "Add parts after mine" changed the key and the tempo of the parts that were there.
     @Test(arguments: ["", "techno"]) func addedPartsLeaveTheOthersAlone(_ words: String) throws {
-        var song = try Self.ambient()
-        // Room for more parts.
-        while song.length > 24 * barTicks { try SectionEditing.delete(try #require(song.sections.last).id, in: &song) }
-        song.normalizeSchema()
+        let song = try Self.short(Self.ambient(), bars: 24)
         var brief = ComposerStart(over: song, words: words).choosing(.append, over: song, opening: ComposerStart(over: song, words: words)).brief(mood: words)
         brief.installedPacks = Self.packs
         // Whatever the switches say.
@@ -445,6 +580,85 @@ import Testing
                 #expect(Self.heard(longer, track.id, until: song.length).isEmpty, "a new \(track.role) plays in the new parts only")
             }
         }
+    }
+
+    /// "A chorus with a Rhodes" put the Rhodes into the parts that were there; "only bass and drums" muted their chords.
+    @Test(arguments: ["a chorus with a rhodes", "a chorus with a trumpet", "a chorus with a synth bass", "a chorus with a cajon", "a part with only bass and drums",
+                      "a chorus without hi-hats", "a loud chorus with distorted guitars", "буду играть на рояле"])
+    func whatIsAskedForTheNewPartsStaysInThem(_ words: String) throws {
+        let song = try Self.short(Self.jazz(), bars: 32)
+        var brief = ComposerStart.keepingAll(song).brief(mood: words)
+        brief.form = .append; brief.installedPacks = Self.packs
+        let result = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: song), brief: brief, project: song), longer = result.project
+        #expect(longer.length > song.length)
+        for track in song.tracks {
+            var now = try #require(longer.tracks.first { $0.id == track.id })
+            #expect(Self.heard(longer, track.id, until: song.length - barTicks) == Self.heard(song, track.id, until: song.length - barTicks), "\(words): \(track.role)")
+            now.clips = track.clips
+            #expect(now == track, "\(words): the sound, the fader and the switches of the \(track.role)")
+        }
+        /// The tracks that play in the new parts, as `Build84SecondSongTests.band` names them.
+        func new(_ project: Project) -> Set<String> {
+            Set(zip(project.tracks, Build84SecondSongTests.band(project)).filter { track, _ in Self.heard(project, track.id).count > Self.heard(project, track.id, until: song.length).count }.map(\.1))
+        }
+        for track in longer.tracks where !song.tracks.contains(where: { $0.id == track.id }) { #expect(Self.heard(longer, track.id, until: song.length).isEmpty, "\(words)") }
+        let kit = "drums \(Self.sound(song, .drums) ?? "-")", band = new(longer)
+        switch words {
+        case "a chorus with a rhodes": #expect(band.contains("melody rhodes") && !band.contains("harmony grand-steinway"), "\(band)")
+        case "a chorus with a trumpet": #expect(band.contains("melody trumpet") && !band.contains("melody sax-tenor"), "\(band)")
+        case "a chorus with a synth bass": #expect(band.contains("melody synth") && !band.contains { $0.hasPrefix("bass") }, "\(band)")
+        case "a chorus with a cajon": #expect(band.contains(kit) && result.repairs.contains { $0.hasPrefix("A song has one drum kit") }, "\(band) \(result.repairs)")
+        case "a part with only bass and drums": #expect(band.count == 2 && band.contains(kit) && band.contains { $0.hasPrefix("bass") }, "\(band)")
+        case "буду играть на рояле": #expect(!band.contains { $0.contains("piano") || $0.contains("steinway") }, "\(band)")
+        default: #expect(band.contains(kit), "\(band)")
+        }
+        // The musician's own choice of a sound stays theirs, and the new track is the app's.
+        #expect(AppMusic.wroteWhole(longer) || AppMusic.hasOwn(song) || !AppMusic.wroteWhole(song))
+    }
+
+    /// A song on the built-in sounds: they are its sounds too, although nobody picked them.
+    @Test(arguments: ["", "rock", "a chorus with an upright bass", "jazz with brushes", "припев с роялем", "techno bridge"])
+    func partsAddedToASongOnTheBuiltInSounds(_ words: String) throws {
+        var song = Project(name: "Own", bars: 8)
+        (song.bpm, song.keyRoot, song.minor) = (100, 9, true)
+        try BackingEditor.writeChords(["Am", "F", "C", "G"].map { .init(try Chord.parse($0), beats: 4) }, sectionID: song.sections[0].id, fill: true, in: &song)
+        var beat = Pattern(length: song.length)
+        beat.drums = stride(from: 0, to: song.length, by: 480).map { DrumEvent(tick: $0, pad: ($0 / 480) % 2, velocity: 100) }
+        song.patterns.append(beat)
+        song.tracks[1].clips = [Clip(patternID: beat.id, start: 0, length: song.length)]
+        song.sections[0].backing = SectionBacking(bass: .eighths)
+        if !song.tracks.contains(where: { $0.role == .bass }) { song.tracks.append(Track(role: .bass)) }
+        song.removeUnusedPatterns()
+        for remembers in [false, true] {
+            if remembers { song.appMusic = [] }
+            var brief = BackingBrief(style: words, form: .append)
+            brief.installedPacks = Self.packs
+            let result = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: song), brief: brief, project: song), longer = result.project
+            for track in song.tracks {
+                var now = try #require(longer.tracks.first { $0.id == track.id })
+                #expect(Self.heard(longer, track.id, until: song.length - barTicks) == Self.heard(song, track.id, until: song.length - barTicks), "\(words): \(track.role)")
+                now.clips = track.clips
+                #expect(now == track, "\(words): the \(track.role)")
+            }
+            let bass = try #require(song.tracks.first { $0.role == .bass }?.id), low = longer.tracks.first { $0.role == .melody && $0.studioSound == "upright-pizz" }
+            if words == "a chorus with an upright bass" {
+                #expect(low.map { !Self.heard(longer, $0.id).isEmpty && Self.heard(longer, $0.id, until: song.length).isEmpty } == true, "the bass that was asked for plays the new part")
+                #expect(Self.heard(longer, bass).count == Self.heard(longer, bass, until: song.length).count)
+            } else if words != "jazz with brushes" {
+                #expect(low == nil && Self.heard(longer, bass).count > Self.heard(song, bass).count, "\(words): nobody asked for another bass")
+            }
+            #expect(result.repairs.contains { $0.hasPrefix("A song has one drum kit") } == (words == "jazz with brushes"), "\(words): \(result.repairs)")
+        }
+    }
+
+    /// A bass that comes with the new parts leaves the chords of the others where they were.
+    @Test func aBassInTheNewPartsLeavesTheOldChords() throws {
+        let song = try Self.short(Self.next(over: Self.fresh(), words: "jazz without bass").project, bars: 24), chords = song.tracks[0].id
+        #expect(!StyleBand.hasBass(song))
+        var brief = BackingBrief(style: "a chorus with an upright bass", form: .append)
+        brief.installedPacks = Self.packs
+        let longer = try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: song), brief: brief, project: song).project
+        #expect(StyleBand.hasBass(longer) && Self.heard(longer, chords, until: song.length - barTicks) == Self.heard(song, chords, until: song.length - barTicks))
     }
 
     @Test func anotherFormInTheComposerKeepsWhatIsThere() throws {
@@ -486,6 +700,38 @@ import Testing
         }
     }
 
+    /// A kit that came with a beat or a loop is nobody's choice: "London jazz" played on the lo-fi kit of the beat before it.
+    @Test func aKitThatCameWithABeatIsNotPicked() throws {
+        func kit(_ song: Project, _ words: String) throws -> String? { Self.sound(try Self.next(over: song, words: words).project, .drums) }
+        for id in ["lofi-chill", "rock-straight"].compactMap({ BeatPreset.preset($0)?.id }) + BeatPreset.Genre.allCases.compactMap({ BeatPreset.presets($0).first?.id }) {
+            let preset = try #require(BeatPreset.preset(id))
+            var song = try Self.fresh()
+            try BackingEditor.placeRhythm(preset, at: .init(sectionID: song.sections[0].id), in: &song, recordedKit: true)
+            #expect(try !AppMusic.isPicked(song.tracks[1], in: song) && kit(song, "London jazz") == "kit-studio" && kit(song, "flamenco") == "kit-cajon", "\(id)")
+        }
+        // The beat machine puts its kit on; there it can be picked as well.
+        let lofi = try #require(BeatPreset.presets(.lofi).first)
+        let pads = Dictionary(uniqueKeysWithValues: try PaletteEngine.kit(lofi.kit).map { ($0.pad, $0.asset) })
+        var draft = BeatDraft(lofi, recordedKits: true)
+        #expect(draft.recordedKit == "kit-lofi")
+        let beat = try BeatMachine.candidate(Self.fresh(), draft: draft, scope: .song, kit: pads, bass: nil)
+        #expect(try Self.sound(beat, .drums) == "kit-lofi" && kit(beat, "London jazz") == "kit-studio")
+        draft.recordedKit = "kit-brushes"
+        #expect(try kit(BeatMachine.candidate(Self.fresh(), draft: draft, scope: .song, kit: pads, bass: nil), "flamenco") == "kit-brushes")
+        // The machine opens on the kit the drums have: a new beat on it leaves it whose it was.
+        var song = try Self.next(over: Self.fresh(), words: "rock").project
+        draft.recordedKit = song.tracks[1].studioSound
+        #expect(try kit(BeatMachine.candidate(song, draft: draft, scope: .song, kit: pads, bass: nil), "flamenco") == "kit-cajon")
+        try song.setKit("kit-brushes")
+        draft.recordedKit = "kit-brushes"
+        #expect(try kit(BeatMachine.candidate(song, draft: draft, scope: .song, kit: pads, bass: nil), "flamenco") == "kit-brushes")
+        // A loop of drums.
+        let loop = try #require(LoopLibraryTests.shipped().loops.first { $0.family == .drums && InstrumentCatalog.entry($0.instrument)?.isKit == true })
+        var looped = try Self.fresh()
+        try LoopLibrary.insert(loop, LoopInsertion(bar: 0), in: &looped)
+        #expect(try Self.sound(looped, .drums) == loop.instrument && kit(looped, "flamenco") == "kit-cajon" && kit(looped, "London jazz") == "kit-studio")
+    }
+
     @Test func anInstrumentTheWordsNameComesFirst() throws {
         var hang = try Self.jazz()
         try hang.setInstrument("hang", track: 0, chosen: true)
@@ -493,6 +739,62 @@ import Testing
             #expect(Self.sound(try Self.next(over: hang, words: words).project, .harmony) == id, "\(words)")
         }
         #expect(Self.sound(try Self.next(over: hang, words: "jazz, no handpan").project, .harmony) != "hang")
+    }
+
+    /// A synthesizer or a drum machine picked by hand goes where the words refuse one.
+    @Test func aRefusedSoundGoesWhoeverPickedIt() throws {
+        let first = try Self.jazz()
+        var synth = first
+        let keys = try #require(synth.tracks.firstIndex { $0.role == .harmony })
+        synth.tracks[keys].studioSound = nil; synth.tracks[keys].synth = SynthPatch(cutoff: 0.42)
+        #expect(try Self.next(over: synth, words: "a warm ballad").project.tracks[keys].synth == synth.tracks[keys].synth, "picked by hand, and nobody refuses it")
+        for words in ["a warm ballad, no synths", "тёплая баллада без синтезаторов"] {
+            let song = try Self.next(over: synth, words: words).project
+            #expect(song.tracks[keys].synth == nil && Self.sound(song, .harmony) != nil, "\(words)")
+        }
+        var machine = first
+        let drums = try #require(machine.tracks.firstIndex { $0.role == .drums })
+        var bare = Track(role: .drums)
+        bare.id = machine.tracks[drums].id; bare.clips = machine.tracks[drums].clips
+        machine.tracks[drums] = bare
+        #expect(try RecordedKits.addMachine(to: &machine, fallback: .classic808).count == 16)
+        #expect(try Self.next(over: machine, words: "indie rock").project.tracks[drums].padSamples == machine.tracks[drums].padSamples)
+        for words in ["indie rock, no synth drums", "инди-рок без электронных барабанов"] {
+            let song = try Self.next(over: machine, words: words).project
+            #expect((song.tracks[drums].padSamples ?? [:]).isEmpty && InstrumentCatalog.entry(song.tracks[drums].studioSound)?.isKit == true, "\(words)")
+        }
+    }
+
+    /// A picked sound that gives way to the words leaves nothing behind: the next song is the one that would follow a song nobody touched. The
+    /// trumpet took the violin's emptied track and had no notes, and the picked kit stayed under "no drum kit".
+    @Test(arguments: [(TrackRole.melody, "violin-solo", "jazz with a trumpet"), (.melody, "violin-solo", "techno with a synth lead"), (.bass, "bass-flatwound", "jazz with a synth bass"),
+                      (.drums, "kit-rock", "rock, no drum kit, only percussion"), (.drums, "kit-rock", "рок без ударной установки, только перкуссия"),
+                      (.harmony, "hang", "jazz with a rhodes"), (.harmony, "hang", "подложка под хэндпан")])
+    func aSoundThatGivesWayLeavesNothingBehind(_ role: TrackRole, _ id: String, _ words: String) throws {
+        let first = try Self.next(over: Self.fresh(), words: "a calm song with a flute").project
+        var picked = first
+        if role == .drums { try picked.setKit(id) } else { try picked.setInstrument(id, track: try #require(picked.tracks.firstIndex { $0.role == role }), chosen: true) }
+        let song = try Self.next(over: picked, words: words).project, untouched = try Self.next(over: first, words: words).project
+        #expect(Build84SecondSongTests.band(song) == Build84SecondSongTests.band(untouched) && !song.tracks.contains { $0.studioSound == id })
+        for (mine, theirs) in zip(song.tracks, untouched.tracks) {
+            #expect(mine.gain == theirs.gain && Self.heard(song, mine.id).isEmpty == Self.heard(untouched, theirs.id).isEmpty, "\(mine.displayName)")
+        }
+        if role == .melody { #expect(song.tracks.contains { $0.role == .melody && !Self.heard(song, $0.id).isEmpty }, "somebody leads") }
+        #expect(AppMusic.wroteWhole(song), "what plays there now is the app's choice")
+    }
+
+    /// An empty melody track in a song that keeps its parts is the musician's to fill.
+    @Test func anEmptyTrackOfTheMusiciansStaysEmpty() throws {
+        var mine = try Self.ambient()
+        mine.sections[1].transpose = 2
+        try mine.addMelody()
+        try mine.setInstrument("violin-solo", track: mine.tracks.count - 1, chosen: true)
+        let violin = try #require(mine.tracks.last)
+        #expect(ComposerStart(over: mine).form == .keep)
+        let song = try Self.next(over: mine, style: "techno").project
+        #expect(song.tracks.first { $0.id == violin.id }?.studioSound == "violin-solo" && Self.heard(song, violin.id).isEmpty)
+        // In a new song it plays the lead.
+        #expect(!Self.heard(try Self.next(over: mine, words: "techno").project, violin.id).isEmpty)
     }
 
     /// "The same instruments" asks for the last song's band, whoever chose it.

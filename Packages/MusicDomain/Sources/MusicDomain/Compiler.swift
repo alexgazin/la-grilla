@@ -43,7 +43,9 @@ public enum Compiler {
         let hasBass = StyleBand.hasBass(project)
         let bassFeel = feelOn ? bassIndex.map { BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: project.tracks[$0].id), bass808: BackingFeel.is808(project.tracks[$0])) } : nil
         for (index, track) in project.tracks.enumerated() where track.role != .bass {
-            let chordFeel = feelOn && track.role == .harmony ? BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: track.id), hasBass: bassIndex != nil && hasBass) : nil
+            // 84: locked chords keep the voicing they were locked with (`Track.overBass`).
+            let overBass = track.overBass ?? hasBass
+            let chordFeel = feelOn && track.role == .harmony ? BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: track.id), hasBass: track.overBass ?? (bassIndex != nil && hasBass)) : nil
             for clip in track.clips where clip.muted != true {
                 guard let pattern = project.patterns.first(where: {$0.id == clip.patternID}), pattern.length > 0 else { continue }
                 let ordered = track.role == .harmony && shaped ? pattern.chords.sorted { $0.tick < $1.tick } : pattern.chords
@@ -55,7 +57,7 @@ public enum Compiler {
                 let entry = styles.isEmpty ? nil : InstrumentCatalog.entry(track.studioSound)
                 let reach = entry?.range ?? 0...127
                 if track.role == .harmony, !styles.isEmpty {
-                    let register = VoiceLeading.register(for: entry, hasBass: hasBass)
+                    let register = VoiceLeading.register(for: entry, hasBass: overBass)
                     for style in styles { styled[style] = VoiceLeading.voicings(ordered.map(\.chord), style: style, register: register, scale: project.pitchClasses) }
                 }
                 for cycle in stride(from: -clip.offset, to: clip.length, by: pattern.length) {
@@ -68,7 +70,7 @@ public enum Compiler {
                                 if voiced.indices.contains(position) { feel?.voicing = voiced[position] }
                                 let chordStyles = styled.compactMapValues { $0.indices.contains(position) ? $0[position] : nil }
                                 result += BackingRender.chordNotes(chord.chord, start: clip.start + start, end: clip.start + end, velocity: chord.velocity ?? 88, sections: project.sections, track: index, instrument: project.instrumentPitches, feel: feel,
-                                                                   styled: chordStyles, hasBass: hasBass, reach: reach)
+                                                                   styled: chordStyles, hasBass: overBass, reach: reach)
                                 if let bass = bassIndex {
                                     let next = ordered.count > 1 ? ordered[(position + 1) % ordered.count].chord : nil
                                     result += BackingRender.bassNotes(chord.chord, next: next, start: clip.start + start, end: clip.start + end, project: project, track: bass, feel: bassFeel)

@@ -37,9 +37,21 @@ public extension TrackBrief {
         if let form = songForm {
             result.remove(.chords)
             if form.parts.contains(where: { !$0.chordText.isEmpty && $0.proposedChords != true }) { result.insert(.chords) }
-            if form != .starter(keyRoot: root, minor: minor) { result.insert(.form) }
+            if !form.isLaidOut(like: .starter(keyRoot: root, minor: minor)) { result.insert(.form) }
         }
         return result.union(.given(by: prompt, in: song))
+    }
+}
+
+private extension SongFormBrief {
+    /// The same parts in the same order, whatever chords stand in them: those that were proposed in the last key stay when another is picked.
+    func isLaidOut(like other: SongFormBrief) -> Bool {
+        func bare(_ form: SongFormBrief) -> SongFormBrief {
+            var form = form
+            for index in form.parts.indices { form.parts[index].chordText = ""; form.parts[index].proposedChords = nil }
+            return form
+        }
+        return bare(self) == bare(other)
     }
 }
 

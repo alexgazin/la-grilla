@@ -264,7 +264,12 @@ public enum RecordedKits {
     public static func apply(_ kit: String?, to project: inout Project, fitting ids: Set<UUID>? = nil) -> Bool {
         guard let index = project.tracks.firstIndex(where: { $0.role == .drums }) else { return false }
         var placed = false
-        if let kit = valid(kit), takesKit(project.tracks[index]), (try? project.setKit(kit)) != nil { placed = true }
+        let last = project.tracks[index]
+        if let kit = valid(kit), takesKit(last), (try? project.setKit(kit)) != nil {
+            placed = true
+            // 84: nobody picked this kit, it came with the beat.
+            AppMusic.kitCame(with: project.tracks[index], to: &project, last: last)
+        }
         var fitting = ids
         if placed, let chosen = ids { fitting = chosen.union(project.patterns.compactMap { $0.template == nil ? nil : $0.id }) }
         fit(&project, patterns: fitting)

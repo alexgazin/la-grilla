@@ -233,16 +233,24 @@ public struct TrackBrief: Codable, Equatable, Sendable {
               text.range(of: #"^\S+\s+(?:(?:a|an|the|new|новый|новую)\s+)*(?:song form|section|chorus|verse|bridge|intro|track named|форму|секци[яию]|припев|куплет|бридж|вступление)\b"#, options: .regularExpression) == nil,
               text.range(of: #"\b(?:beat|groove|song|track|instrumental|hip[ -]?hop|jazz|house|boom[ -]bap|бит|грув|трек|инструментал|хип[ -]?хоп|джаз|хаус|бум[ -]бэп)\b"#, options: .regularExpression) != nil
         else { return nil }
-        do { return try base.suggesting(prompt) }
-        catch TrackBriefError.unknownIdea { return nil }
+        do {
+            // 84: "a reggae song in G" was a house sketch in G, because the key was all this reader knew of it. The composer knows the style.
+            let read = try base.reading(prompt)
+            guard !read.keyOnly, read.styled || (RulesBackingComposer.styleGenre(prompt) == nil && StyleBand.exact(RulesBackingComposer.positiveGenreWords(prompt)) == nil) else { return nil }
+            return read.brief
+        } catch TrackBriefError.unknownIdea { return nil }
     }
 
     /// A local starting point for common RU/EN descriptions, on this iPhone and without a network
     /// (also `TrackBriefTask`'s offline plan).
-    public func suggesting(_ prompt:String) throws -> Self {
+    public func suggesting(_ prompt:String) throws -> Self { try reading(prompt).brief }
+
+    /// 84 · `keyOnly`: the key is all that was understood of the words; "in D minor" is a good answer to the builder's own field and no new song.
+    /// `styled`: the words name a style the builder has a groove or an arrangement for.
+    private func reading(_ prompt: String) throws -> (brief: Self, keyOnly: Bool, styled: Bool) {
         // 84: "C4-E4-G4 / D4-F#4-A4" and «до мажор, ре мажор» are chords.
         let prompt = WrittenChords.named(prompt), text = prompt.lowercased()
-        if SongFormBrief.recognizes(prompt) { return try SongFormBrief.parse(prompt, base: self) }
+        if SongFormBrief.recognizes(prompt) { return (try SongFormBrief.parse(prompt, base: self), false, true) }
         var result = self, matched = false
         result.songForm = nil
         func group(_ expression:String, in input:String) -> String? {
@@ -257,6 +265,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         // ("modern British jazz") plays its groove (London jazz: the jazz style, straight drums).
         result.styleProfile = MusicStyleProfile.resolve(words: prompt)
         if !styled, let groove = result.styleProfile?.sketchStyle { result.usePreset(groove); matched = true; styled = true }
+        let grooved = styled
         // 67: "a light beat" with no groove word plays the hip-hop groove (downtempo), not "try describing a rhythm".
         if !styled, text.range(of: #"(?:^|[^а-яё])бит(?:а|ом|ы|ов|ик)?(?:$|[^а-яё])|\bbeats?\b"#, options: .regularExpression) != nil,
            text.range(of: #"без\s+бит|no\s+beat"#, options: .regularExpression) == nil {
@@ -293,7 +302,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         // chords the words write, and a kind of chord ("with major sevenths") is no mode.
         let named = NamedKey.first(in: prompt), noted = named != nil
         if let named { result.root = named.root }
-        if let minor = named?.minor ?? ChordKeyFinder.mode(in: prompt) { result.minor = minor; result.chordText = ""; matched = true; keyed = true }
+        if let minor = named?.minor ?? ChordKeyFinder.mode(in: prompt) { result.minor = minor; result.chordText = ""; keyed = true }
         // 67 · Andrey on build 65: every rapcore, chillout or lo-fi draft opened in the same key at the same
         // tempo (the style's preset: C, Cm, Dm), so the old intro was recognisable by the third second.
         // With no key, tempo or chords in the words, they follow the description and the variation number;
@@ -352,8 +361,8 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         if result.readInstruments(prompt, styled: styled) { matched = true }
         if result.introBars >= result.bars { result.introBars = 0 }
         let arranged = try result.formSettings(prompt)
-        guard matched || arranged.matched else { throw TrackBriefError.unknownIdea }
-        return arranged.brief
+        guard matched || arranged.matched || keyed else { throw TrackBriefError.unknownIdea }
+        return (arranged.brief, !matched && !arranged.matched, grooved || arranged.matched)
     }
 }
 

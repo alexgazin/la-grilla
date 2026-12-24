@@ -724,6 +724,7 @@ public enum BeatMachine {
         let length = min(draft.length, project.length)
         if draft.hitCount > 0 {
             guard result.tracks[1].locked != true else { throw BeatError.drumsLocked }
+            let last = result.tracks[1]
             result.tracks[1].padSamples = kit
             result.tracks[1].padEdits = nil
             result.tracks[1].mutedPads = nil
@@ -734,6 +735,12 @@ public enum BeatMachine {
                 try result.setKit(recorded)
             } else {
                 result.tracks[1].studioSound = nil
+            }
+            // 84: the kit of the beat, or the one the app had put there, is not one somebody picked.
+            let own = BeatPreset.preset(draft.presetID).map { BeatDraft($0) }.map { ($0.recordedKit, $0.kit) == (draft.recordedKit, draft.kit) } ?? false
+            if own || (draft.recordedKit != nil && draft.recordedKit == last.studioSound && !AppMusic.isPicked(last, in: project)),
+               kit.values.allSatisfy({ PaletteEngine.isFactoryKitSound($0.name) }) {
+                AppMusic.kitCame(with: result.tracks[1], to: &result, last: last)
             }
             // 64: on a recorded kit every hit goes to a pad the kit has (a clap to the snare, an open
             // hat to the cajón's tambourine), never to a synthesized pad under it.

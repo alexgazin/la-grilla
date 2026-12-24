@@ -27,6 +27,12 @@ public struct ComposerStart: Equatable, Sendable {
             keepsTempo = words.isEmpty || !(project.audioTracks ?? []).isEmpty
             return
         }
+        // An empty form laid out by hand is filled as it is; the key and the tempo of a new project are nobody's.
+        if words.isEmpty, AppMusic.isLaidOut(project) {
+            keepsKey = !AppMusic.choseKey(project) || BackingBrief.staysInKey(project, form: .keep, lockedSections: [])
+            keepsTempo = !AppMusic.choseTempo(project)
+            return
+        }
         // From Tools, over chords or drums the app did not write (or an arrangement moved by hand), a backing goes under what is there.
         let empty = !AppMusic.holdsMusic(project)
         guard !words.isEmpty || AppMusic.wroteWhole(project) || !(AppMusic.hasChords(project) || AppMusic.hasOwnDrums(project)) else { return }
@@ -40,7 +46,7 @@ public struct ComposerStart: Equatable, Sendable {
         }
         // What is locked plays on at its tempo, unless the words name another.
         if !HeldTracks(project).isEmpty, !named.contains(.tempo) { keepsTempo = true }
-        if BackingBrief.staysInKey(project, form: .free, lockedSections: []) { keepsKey = true }
+        if BackingBrief.staysInKey(project, form: .free, lockedSections: [], words: words) { keepsKey = true }
     }
 
     /// The choices when the musician picks another form: a song that is kept or added to keeps its chords, its key and its tempo, as one of
@@ -63,13 +69,21 @@ public struct ComposerStart: Equatable, Sendable {
 
 public extension BackingBrief {
     /// True where the key cannot change whatever is asked for: the song is tuned to a scale (the musician's handpan), parts are added to it, or
-    /// something that plays pitches stays in it.
-    static func staysInKey(_ project: Project, form: Form, lockedSections: Set<UUID>) -> Bool {
-        if form == .append || project.scale != nil { return true }
+    /// something that plays pitches stays in it. A scale that belongs to no instrument gives way to another key that `words` name, and to chords
+    /// they write out that it does not hold.
+    static func staysInKey(_ project: Project, form: Form, lockedSections: Set<UUID>, words: String = "") -> Bool {
+        if form == .append { return true }
+        if let scale = project.scale, scale.layout != nil || scale.kind == "custom" || !leavesScale(project, words: words) { return true }
         let held = HeldTracks(project)
         if form == .free { return held.pitched }
         return held.pitched || !lockedSections.isDisjoint(with: lockingWrittenChords(project)) || !(project.audioTracks ?? []).isEmpty
             || project.tracks.contains { $0.role == .melody && !AppMusic.notes(of: $0, in: project).isEmpty }
+    }
+
+    private static func leavesScale(_ project: Project, words: String) -> Bool {
+        SongFormBrief.spelledKey(words).map { $0 != (project.keyRoot, project.minor) } ?? false || WrittenChords.lines(words, root: project.keyRoot, minor: project.minor).contains { line in
+            line.minor == nil && line.steps.contains { ScaleChords.nearest($0.chord, in: project) != $0.chord }
+        }
     }
 
     /// True when a locked track holds music: it plays on in the next song, which keeps the parts it lies on.
@@ -80,14 +94,22 @@ public extension BackingBrief {
     internal func fitting(_ project: Project) -> BackingBrief {
         var brief = self
         if form == .append { brief.keepsTempo = true }
-        if Self.staysInKey(project, form: form, lockedSections: lockedSections) { brief.keepsKey = true }
+        if Self.staysInKey(project, form: form, lockedSections: lockedSections, words: style + " " + mood) { brief.keepsKey = true }
         return brief
+    }
+
+    /// The song without its scale, where it moves to a key the words name.
+    internal func tuned(_ project: Project) -> Project {
+        guard !keepsKey, project.scale != nil else { return project }
+        var song = project
+        song.scale = nil
+        return song
     }
 
     /// The plan of a composer that takes the key and the tempo together, where only one of them may be the musician's: the other is chosen as
     /// for a new song, then the song is written in both.
     internal func planned(over project: Project, by write: (BackingBrief, Project) -> BackingPlan) -> BackingPlan {
-        let brief = fitting(project)
+        let brief = fitting(project), project = brief.tuned(project)
         guard brief.keepsKey != brief.keepsTempo, project.scale == nil else { return write(brief, project) }
         var open = brief, closed = brief, song = project
         open.keepKeyAndTempo = false; closed.keepKeyAndTempo = true

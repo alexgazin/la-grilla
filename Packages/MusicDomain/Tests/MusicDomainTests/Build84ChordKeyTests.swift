@@ -22,7 +22,9 @@ import Testing
         ("C A7 Dm G", 0, false), ("E7 A7 D7 G", 7, false), ("E D A E", 4, false),
         ("A7 A7 A7 A7 D7 D7 A7 A7 E7 D7 A7 E7", 9, false),
         ("Am7 Dm7 G7 Cmaj7 Fmaj7 Bm7b5 E7 Am7", 9, true), ("Cm7 F7 Bbmaj7 Ebmaj7 Am7b5 D7 Gm Gm", 7, true),
-        ("Am Dm G C F Bdim E E", 9, true), ("C G Am E F G C Am", 0, false)
+        ("Am Dm G C F Bdim E E", 9, true), ("C G Am E F G C Am", 0, false),
+        // One dominant seventh in front of its own home is no blues; with the plain chord on the same note it is.
+        ("G7 Am7 Cmaj7", 0, false), ("G7 Em7 Cmaj7", 0, false), ("G7 Am C", 0, false), ("D7 Em7 Gmaj7", 7, false), ("C F C7 C7", 0, false)
     ]) func theKeyOfAProgression(_ chords: String, _ root: Int, _ minor: Bool) throws {
         let key = try #require(ChordKeyFinder.key(ofSymbols: chords.split(separator: " ").map(String.init)))
         #expect(key.root == root && key.minor == minor, "\(chords): \(Chord.roots[key.root]) \(key.minor ? "minor" : "major")")

@@ -148,6 +148,10 @@ struct AssistantView:View {
                     brief.songForm = SongFormBrief.starter(keyRoot: brief.root, minor: brief.minor)
                     session.openTrackBuilder(idea: "", suggestion: brief)
                 }.frame(minHeight:44).accessibilityIdentifier("assistant.table")
+                // 84: in Commands mode there is no Claude card to offer the composer on this iPhone, so it stands here.
+                if composeHere,!claude.needsConnection {
+                    Button("Compose on this iPhone"){session.openComposer(idea:input,offline:true)}.frame(minHeight:44).accessibilityIdentifier("assistant.compose-here")
+                }
             }
             if error==SketchError.requiresEmpty.localizedDescription{Button("Create an empty project"){session.endHarmonyPreview();session.sheet = .newProject}.frame(minHeight:44).accessibilityIdentifier("assistant.sketch.empty-project")}
             if Arrangement.harmony(session.project,section:session.section).isEmpty{
@@ -434,8 +438,12 @@ struct AssistantView:View {
         if case .claudeEdit(let bars)=route,claude.editOnThisIPhone(input,project:snapshot,bars:bars)==nil{return}
         // 84: a new song: the builder when it reads the words, else the composer on this iPhone with them (it was "Use a supported command").
         if case .composer=route{
-            if let brief=try? TrackBrief.offlineCreationRequest(input,seed:.random(in:1...9_999)){session.openTrackBuilder(idea:input,suggestion:brief)}
-            else{session.openComposer(idea:input,offline:true)}
+            do{if let brief=try TrackBrief.offlineCreationRequest(input,seed:.random(in:1...9_999)){session.openTrackBuilder(idea:input,suggestion:brief);return}}
+            catch{
+                // Parts with bars or chords the builder can't play ("part B 80 bars"): the reason and the table, and the composer beside them.
+                if SongFormBrief.recognizes(input){self.error=error.localizedDescription;composeHere=true;return}
+            }
+            session.openComposer(idea:input,offline:true)
             return
         }
         if SongEditParser.intent(input,project:snapshot) == .edit{reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot);return}
@@ -470,7 +478,8 @@ struct AssistantView:View {
     /// offline builder when it reads them, 84: else the composer on this iPhone).
     private func compose(){
         guard claude.ready else {
-            offlineBrief=try? TrackBrief.offlineCreationRequest(input)
+            do{offlineBrief=try TrackBrief.offlineCreationRequest(input)}
+            catch{if SongFormBrief.recognizes(input){self.error=error.localizedDescription}}
             composeHere=offlineBrief==nil
             claude.needsConnection=true
             return

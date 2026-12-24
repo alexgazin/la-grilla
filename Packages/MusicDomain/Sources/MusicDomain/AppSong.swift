@@ -36,6 +36,11 @@ extension AppMusic {
     /// A new project nobody has written in: the app remembers it empty, as it made it.
     static func isNew(_ project: Project) -> Bool { !holdsMusic(project) && choseForm(project) }
 
+    /// Parts laid out by hand before there is any music in them. One part alone says nothing: every new project has it.
+    static func isLaidOut(_ project: Project) -> Bool {
+        project.sections.count > 1 && project.appMusic != nil && !holdsMusic(project) && !choseForm(project)
+    }
+
     /// Whether any clip of the song, or a recording, holds something to hear.
     static func holdsMusic(_ project: Project) -> Bool {
         !(project.audioTracks ?? []).isEmpty || project.patterns.contains(where: plays)
@@ -62,7 +67,7 @@ extension AppMusic {
         if isApps(.key, key) { result.insert(key(project)) }
         if isApps(.tempo, tempo) { result.insert(tempo(project)) }
         // An arrangement made by hand stays the musician's when the app writes on in it.
-        if !given.contains(.form), chose.contains(.form) || (before.map { !holdsMusic($0) || choseForm($0) } ?? true) {
+        if !given.contains(.form), chose.contains(.form) || (before.map { choseForm($0) || !(holdsMusic($0) || isLaidOut($0)) } ?? true) {
             result.insert(arrangement(project))
         }
         return result
@@ -108,7 +113,7 @@ extension AppMusic {
     static func tempo(_ project: Project) -> Int { hash([4, Int((project.bpm * 100).rounded())]) }
 
     /// The arrangement as one fingerprint: the parts in their order with the way each is played, where every clip lies and what it plays, the
-    /// muted pads, the movements drawn over the timeline, the markers and the song's feel. Not the faders, the sounds, the colours or a clip
+    /// muted pads, the movements drawn over the timeline, the markers, the notes on its parts and the song's feel. Not the faders, the sounds, the colours or a clip
     /// that holds nothing; the words have prints of their own.
     static func arrangement(_ project: Project) -> Int {
         struct Part: Encodable { let name: String, length: Int, transpose: Int, sweep: [Int], backing: SectionBacking?, transition: SectionTransition? }
@@ -137,6 +142,10 @@ extension AppMusic {
                 guard now != nil || !others.isEmpty else { continue }
                 values += [9, index, clip.start, clip.length, clip.offset, clip.muted == true ? 1 : 0, patterns[clip.patternID]?.length ?? 0, now ?? 0] + others
             }
+        }
+        // A co-author's note on a part speaks of that part; one that is settled says nothing any more.
+        for (index, section) in project.sections.enumerated() {
+            for text in (project.notes ?? []).filter({ $0.sectionID == section.id && $0.resolved != true }).map(\.text).sorted() { values += [12, index, hash(text.utf8.map(Int.init))] }
         }
         for marker in (project.markers ?? []).sorted(by: { ($0.tick, $0.text) < ($1.tick, $1.text) }) { values += [10, marker.tick, hash(marker.text.utf8.map(Int.init))] }
         return hash(values)

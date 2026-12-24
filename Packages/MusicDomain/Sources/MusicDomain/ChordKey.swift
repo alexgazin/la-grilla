@@ -33,19 +33,24 @@ public enum ChordKeyFinder {
     }
 
     /// The mode words name without a note: "in minor" and «в миноре» are true, "a major tune" false. A kind of chord says nothing
-    /// about the key ("with major sevenths", «на минорных септаккордах»).
+    /// about the key ("with major sevenths", «на минорных септаккордах»), and neither does a big change ("a major drop") or the mode of one part
+    /// ("a minor bridge", "the bridge is in minor").
     static func mode(in text: String) -> Bool? {
         let pattern = #"(?<![\p{L}\d])(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную|ной|ном)?(?![\p{L}\d])"# + NamedKey.noChordKind
-        guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
-              let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
-              let range = Range(match.range(at: 1), in: text) else { return nil }
-        return ["minor", "минор"].contains(text[range].lowercased())
+        let source = text as NSString
+        let match = SongFormBrief.matches(pattern, text).first { match in
+            SongFormBrief.matches(#"^[\s-]+(?:(?:big|huge|sudden|small)\s+)?(?:drops?|breaks?|breakdowns?|build|buildups?|energy|changes?|lifts?|impact|moments?|hits?|city|role|climax|finale|transitions?|variations?|details?|differences?|edits?|twists?|boosts?|crescendos?|"# + parts + ")", source.substring(from: NSMaxRange(match.range))).isEmpty
+                && SongFormBrief.matches("(?:" + parts + #")[а-яё]*\s+(?:(?:is|are|goes|moves|turns|written|all|звучит|идет|идёт|уходит|to|into)\s+){0,2}(?:in|to|into|в)\s+(?:a\s+)?$"#, source.substring(to: match.range.location)).isEmpty
+        }
+        return match.map { ["minor", "минор"].contains(source.substring(with: $0.range(at: 1)).lowercased()) }
     }
+
+    private static let parts = #"(?:pre-?)?chorus(?:es)?|bridges?|drops?|intro|outro|solo|coda|ending|break|second half|last part|припев|бридж|дроп|интро|аутро|вступлени|соло|концовк|кода|финал"#
 
     private static func degree(_ chord: Chord, _ root: Int) -> Int { ((chord.root - root) % 12 + 12) % 12 }
 
     /// The third of a chord: true minor, false major, nil for a power chord or a suspended one.
-    private static func isMinor(_ chord: Chord) -> Bool? {
+    static func isMinor(_ chord: Chord) -> Bool? {
         let tones = Set(chord.effectiveIntervals.map { $0 % 12 })
         return tones.contains(3) && !tones.contains(4) ? true : tones.contains(4) ? false : nil
     }
@@ -83,6 +88,9 @@ public enum ChordKeyFinder {
             guard degree(chord, root) == 7, isDominant(chord) else { return false }
             return !(hasSeventh(chord) && degree(next, root) == 0 && isDominant(next) && hasSeventh(next)) || steps.contains { step in degree(step, root) == 5 }
         }
+        // One dominant seventh that comes to rest on the chord a fourth up ("G7 Am7 Cmaj7") is that chord's dominant and no blues of its own.
+        let sevenths = Set(steps.filter { isDominant($0) && hasSeventh($0) }.map { degree($0, root) })
+        let vamps = sevenths != [0] || steps.contains { step in degree(step, root) == 0 && !hasSeventh(step) } || !steps.contains { step in degree(step, root) == 5 && isMinor(step) != nil }
         func fit(_ chord: Chord, next: Chord) -> Double {
             let place = degree(chord, root)
             // The dominant of a minor key has the raised seventh; a major key borrows chords from the minor key on the same note.
@@ -90,7 +98,7 @@ public enum ChordKeyFinder {
             if !minor { best = max(best, 0.75 * share(chord, minorScale)) }
             guard isDominant(chord), best < 0.9 else { return best }
             // The blue notes of a blues on the first and the fourth step; the dominant of the chord that follows (A7 before Dm in C).
-            if !minor, place == 0 || place == 5, !leadsOn(chord, next), share(chord, scale.union([3, 10])) == 1 { return 0.94 }
+            if !minor, (place == 0 && vamps) || place == 5, !leadsOn(chord, next), share(chord, scale.union([3, 10])) == 1 { return 0.94 }
             if place != 7, place != 11, (chord.root + 5) % 12 == ((next.root % 12) + 12) % 12, share(next, scale) == 1 { return max(best, 0.85) }
             return best
         }

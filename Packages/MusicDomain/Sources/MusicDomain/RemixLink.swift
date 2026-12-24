@@ -139,6 +139,7 @@ public enum RemixLink {
             var ko: [Int]?            // 59: pads that keep their own sample over the kit (`studioKitOwnPads`)
             var lm: Bool?             // 65: the voice plays level-matched (`levelMatched`)
             var ir: Bool?             // 65: the instrument plays with realism (`instrumentRealism`)
+            var ob: Bool?             // 84: the voicing the chords keep (`overBass`)
         }
         struct C: Codable, Equatable { var p: Int; var s: Int; var l: Int; var o: Int?; var m: Bool?; var c: Int? }
         struct H: Codable, Equatable { var t: Int; var d: Int; var c: Chord; var v: Int? }
@@ -169,7 +170,7 @@ public enum RemixLink {
                       index[clip.patternID].map { C(p: $0, s: clip.start, l: clip.length, o: clip.offset == 0 ? nil : clip.offset, m: clip.muted, c: clip.color) }
                   },
                   y: track.synth, q: track.equalizer, d: track.dynamics, o: track.color, gl: track.glide, mp: track.mutedPads, ss: track.studioSound,
-                  ko: track.studioKitOwnPads, lm: track.levelMatched, ir: track.instrumentRealism)
+                  ko: track.studioKitOwnPads, lm: track.levelMatched, ir: track.instrumentRealism, ob: track.overBass)
             }
             p = project.patterns.map { pattern in
                 var lastDrum = 0, lastNote = 0
@@ -233,6 +234,7 @@ public enum RemixLink {
                 track.studioKitOwnPads = item.ko
                 track.levelMatched = item.lm
                 track.instrumentRealism = item.ir
+                track.overBass = item.ob
                 track.clips = try item.c.map { clip in
                     guard patterns.indices.contains(clip.p) else { throw Failure.damaged }
                     var made = Clip(patternID: patterns[clip.p].id, start: clip.s, length: clip.l)

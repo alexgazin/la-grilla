@@ -369,6 +369,9 @@ public struct Track: Codable, Equatable, Identifiable, Sendable {
     /// instrument for the track from 65 on (a generator's pick plays with realism through
     /// `levelMatched`); nil in older songs, which sound as before.
     public var instrumentRealism: Bool?
+    /// 84: chords that stay when the band around them changes (a locked track, the parts others are added to) keep the voicing they
+    /// had: over a bass (true) or down to their own low root (false). Nil = as the song's bass has it, as before.
+    public var overBass: Bool?
     public init(role: TrackRole) { self.role = role }
     public func isPadMuted(_ pad: Int) -> Bool { mutedPads?.contains(pad) == true }
 }

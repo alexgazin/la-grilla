@@ -20,7 +20,10 @@ public enum AppMusic {
         func all(_ song: Project) -> Set<Int> { prints(song).union(song.tracks.map(sound)).union(song.tracks.filter(\.mute).map(silence)) }
         let theirs = before.map { song in all(song).subtracting(song.appMusic ?? []) } ?? []
         let apps = all(project).subtracting(theirs).union(project.tracks.filter { voiced.contains($0.id) }.map(sound))
-        var written = Set(apps.sorted().prefix(limit))
+        // A song without a list says of no sound who picked it, and still does not where the app writes on in it.
+        let unknown = Set(before.map { song in song.tracks.filter { song.appMusic?.contains(unsure($0)) ?? true }.map(sound) } ?? [])
+        let unsaid = project.tracks.filter { hasSound($0) && unknown.contains(sound($0)) && !apps.contains(sound($0)) }.map(unsure)
+        var written = Set(apps.sorted().prefix(limit - min(limit, unsaid.count))).union(unsaid.prefix(limit))
         let more = whole(project, since: before, chose: chose, given: given)
         if written.count + more.count <= limit { written.formUnion(more) }
         project.appMusic = written.sorted()
@@ -57,13 +60,8 @@ public enum AppMusic {
         for track in song.tracks {
             guard track.locked != true, !sameBand, written.contains(sound(track)) else { tracks.append(track); continue }
             guard first.contains(track.id) else { continue }
-            var fresh = Track(role: track.role)
-            fresh.id = track.id; fresh.clips = track.clips; fresh.name = track.name; fresh.color = track.color
-            // A new song's chords start on the studio piano, the app's choice as well; over a handpan no band picks another sound for them.
-            if fresh.role == .harmony, song.studioMix != nil, StudioSoundPCM.kernelSupportsLGS2 {
-                fresh.studioSound = StudioSound.pianoV2.rawValue
-                written.remove(sound(track)); written.insert(sound(fresh))
-            }
+            let fresh = unplayed(track, in: song)
+            if fresh.studioSound != nil { written.remove(sound(track)); written.insert(sound(fresh)) }
             tracks.append(fresh)
         }
         song.tracks = tracks
@@ -71,6 +69,15 @@ public enum AppMusic {
         AutoMaster.forget(&song)
         song.removeUnusedPatterns()
         return song
+    }
+
+    /// The track with the sound and the fader of a new one. A new song's chords start on the studio piano, the app's choice as well; over a
+    /// handpan no band picks another sound for them.
+    static func unplayed(_ track: Track, in song: Project) -> Track {
+        var fresh = Track(role: track.role)
+        fresh.id = track.id; fresh.clips = track.clips; fresh.name = track.name; fresh.color = track.color
+        if fresh.role == .harmony, song.studioMix != nil, StudioSoundPCM.kernelSupportsLGS2 { fresh.studioSound = StudioSound.pianoV2.rawValue }
+        return fresh
     }
 
     // MARK: Fingerprints
@@ -99,6 +106,18 @@ public enum AppMusic {
         let value = Sound(id: track.id, studio: track.studioSound, picked: track.instrumentRealism, synth: track.synth, sample: track.instrumentSample,
                           pads: track.padSamples, ownPads: track.studioKitOwnPads, edits: track.padEdits, voice: track.guideVoice, plugin: track.instrumentPlugin, frozen: track.pluginFreeze)
         return hash(((try? encoder.encode(value)) ?? Data(track.id.uuidString.utf8)).map(Int.init))
+    }
+
+    /// That nobody can tell who picked the track's sound: the song is older than the list. Such a sound gives way to the style's band as it did
+    /// before the list, and is never taken off its track as the app's own.
+    static func unsure(_ track: Track) -> Int { hash([11, sound(track)]) }
+
+    /// The kit that came to the drums with a beat or a loop is the app's: somebody chose the beat, and it is gone in the next song.
+    /// `last`: the drum track as it was. A song without a list stays without one.
+    static func kitCame(with track: Track, to project: inout Project, last: Track? = nil) {
+        guard let known = project.appMusic else { return }
+        let list = Set(known).subtracting(last.map { [sound($0)] } ?? []).union([sound(track)])
+        if list.count <= limit { project.appMusic = list.sorted() }
     }
 
     /// That this track is muted: the app mutes the band under drums asked for alone.

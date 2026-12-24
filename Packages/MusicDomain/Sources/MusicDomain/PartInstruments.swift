@@ -62,11 +62,7 @@ public enum PartInstruments {
             for sectionID in ids {
                 guard let section = project.sections.first(where: { $0.id == sectionID }),
                       !(section.backing?.restingTracks ?? []).contains(harmonyID) else { continue }
-                let range = section.start..<(section.start + section.length)
-                let events = compiled.filter { range.contains($0.tick) }.map { note -> NoteEvent in
-                    let start = note.tick - section.start
-                    return NoteEvent(tick: start, duration: max(1, min(note.duration, section.length - start)), pitch: note.pitch, velocity: note.velocity)
-                }
+                let events = Self.events(compiled, in: section)
                 if !events.isEmpty { placements.append((section, events)) }
             }
             guard !placements.isEmpty else { continue }
@@ -92,5 +88,14 @@ public enum PartInstruments {
             added.append(line.id)
         }
         return added
+    }
+
+    /// What sounds in a part, as the notes of a pattern that lies there.
+    static func events(_ notes: [CompiledNote], in section: Section) -> [NoteEvent] {
+        let range = section.start..<(section.start + section.length)
+        return notes.filter { range.contains($0.tick) }.map { note in
+            let start = note.tick - section.start
+            return NoteEvent(tick: start, duration: max(1, min(note.duration, section.length - start)), pitch: note.pitch, velocity: note.velocity)
+        }
     }
 }

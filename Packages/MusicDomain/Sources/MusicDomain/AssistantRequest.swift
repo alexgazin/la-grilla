@@ -10,22 +10,32 @@ struct AssistantRequest {
     struct Word { var word: String, typed: String, comma = false }
     enum Verb { case write, make, wish, edit, none }
     enum Noun { case piece, backing, beat, style, something, inside }
+    /// 84: words about what plays: "Nice track!", or a change after them ("Great song, less bass", «Скучный трек. Добавь струнные»).
+    enum Remark { case none, praise, change }
 
     private(set) var verb = Verb.none
     private(set) var noun: Noun?
-    private var russian = false, fromScratch = false, waits = false, wished = false, head = ""
+    private(set) var remark = Remark.none
+    private var russian = false, fromScratch = false, waits = false, wished = false, placed = false, head = ""
     /// What follows the verb, and its words before and after the noun (up to the next comma).
-    private var words: ArraySlice<Word> = [], before: ArraySlice<Word> = [], after: ArraySlice<Word> = []
+    private var words: ArraySlice<Word> = [], sentence: ArraySlice<Word> = [], before: ArraySlice<Word> = [], after: ArraySlice<Word> = []
 
     /// The first sentence that asks for something counts: "Dark and slow. Make a techno track."
     init(_ text: String) {
         let sentences = Self.sentences(text)
-        for sentence in sentences {
+        for (index, sentence) in sentences.enumerated() {
             waits = false
             let start = sentence.prefix { token in Self.polite.contains(token.word) }.map(\.word)
             wished = start.contains(where: { word in word.hasPrefix("хотел") }) || (start.contains("like") && (start.contains("would") || start.contains("d")))
-            read(sentence.dropFirst(start.count))
-            if !waits, verb != .none || noun != nil { break }
+            self.sentence = sentence.dropFirst(start.count)
+            // 84: "how about a waltz", «как насчёт нового трека» is a wish.
+            let opening = self.sentence.prefix(2).map(\.word)
+            if [["how", "about"], ["what", "about"], ["как", "насчет"]].contains(opening) { (self.sentence, wished) = (self.sentence.dropFirst(2), true) }
+            read(self.sentence)
+            if !waits, verb != .none || noun != nil {
+                remark = readRemark(Self.clauses(self.sentence).dropFirst() + sentences[(index + 1)...])
+                break
+            }
         }
         let plain = sentences.joined().map(\.word).joined(separator: " ")
         fromScratch = plain.contains("from scratch") || plain.contains("с нуля")
@@ -39,7 +49,7 @@ struct AssistantRequest {
         russian = list.contains { token in token.word.unicodeScalars.contains { scalar in (0x400...0x4FF).contains(scalar.value) } }
         // "for my podcast, make a calm track", «для йоги сделай спокойный трек»: the verb stands later. «В припеве сделай бит…» names a place.
         if Self.prepositions.contains(first.word), let next = list.indices.dropFirst().first(where: { index in list[index].comma || Self.verb(list[index].word) != .none }) {
-            guard !hasPlace(list[..<next]), !pointsAtTheSong(list[..<next]) else { verb = .edit; return }
+            guard !hasPlace(list[..<next]), !pointsAtTheSong(list[..<next]) else { (verb, placed) = (.edit, true); return }
             list = list[next...]
         }
         verb = Self.verb(list.first?.word ?? "")
@@ -62,6 +72,47 @@ struct AssistantRequest {
     private static func request(in list: ArraySlice<Word>) -> ArraySlice<Word>? {
         let rest = list.drop { token in !token.comma }.drop { token in polite.contains(token.word) }
         return rest.first.map { token in [.write, .make, .wish].contains(verb(token.word)) } == true ? rest : nil
+    }
+
+    // MARK: A remark about the open song
+
+    /// "Great track. Add strings.", «Хорошая песня, а можно без барабанов», "Sad song, make it happier": the piece in front is the one that plays.
+    /// "A sad song, piano and strings" and "a nice track for dinner" describe a new one.
+    private func readRemark(_ rest: ArraySlice<ArraySlice<Word>>) -> Remark {
+        guard verb == .none, let noun, noun != .inside, noun != .something, !before.isEmpty || !after.isEmpty else { return .none }
+        func judges(_ word: String) -> Bool { Self.verdicts.contains(where: word.hasPrefix) }
+        let said = (before + after).map(\.word)
+        guard after.allSatisfy({ token in judges(token.word) || Self.isSmall(token.word) || Self.degrees.contains(token.word) }),
+              !before.contains(where: { token in token.word.hasPrefix("нов") || token.word == "new" || Self.others.contains(where: token.word.hasPrefix) }) else { return .none }
+        let judged = said.contains(where: judges)
+        if rest.contains(where: { clause in Self.changes(clause, judged: judged) }) { return .change }
+        return judged && rest.isEmpty && said.allSatisfy { word in judges(word) || Self.isSmall(word) || Self.degrees.contains(word) } ? .praise : .none
+    }
+
+    /// The clause asks for a change of what plays. After a verdict ("great song", «скучный трек») any request does, and so does "but" or "now".
+    private static func changes(_ clause: ArraySlice<Word>, judged: Bool) -> Bool {
+        if clause.contains(where: { token in isComparative(token.word) || ["too", "слишком", "чересчур"].contains(token.word) }) { return true }
+        if judged, let first = clause.first, turns.contains(first.word) { return true }
+        guard let index = clause.indices.first(where: { index in !polite.contains(clause[index].word) && !["but", "но"].contains(clause[index].word) }) else { return false }
+        let word = clause[index].word, next = index + 1 < clause.endIndex ? clause[index + 1].word : ""
+        if judged { return verb(word) != .none || isUnknownVerb(word) || next == "it" || clause.contains { token in ["оват", "овата", "овато", "оваты"].contains(where: token.word.hasSuffix) } }
+        return (verb(word) == .edit && !openings.contains(where: word.hasPrefix)) || (isUnknownVerb(word) && ["его", "ее"].contains(next)) || (["slow", "warm"].contains(word) && next == "it")
+    }
+
+    /// The parts of a sentence between its commas.
+    private static func clauses(_ sentence: ArraySlice<Word>) -> [ArraySlice<Word>] {
+        var starts = sentence.indices.filter { index in index == sentence.startIndex || sentence[index].comma }
+        starts.append(sentence.endIndex)
+        return zip(starts, starts.dropFirst()).map { sentence[$0..<$1] }
+    }
+
+    /// «Оживи», «прокачаем», «доделать»: a Russian verb the lists do not hold, by its ending. An adjective, a style, an instrument or an adverb is none.
+    private static func isUnknownVerb(_ word: String) -> Bool {
+        guard word.count > 3, word.unicodeScalars.allSatisfy({ (0x400...0x4FF).contains($0.value) }), !noVerbs.contains(word), !word.hasSuffix("ость"), !isStyle(word), !isInstrument(word), noun(word) == nil else { return false }
+        if ["крой", "строй", "кой"].contains(where: word.hasSuffix), !["какой", "такой"].contains(word), !word.hasSuffix("ской") { return true }
+        guard !["ый", "ий", "ой", "ая", "яя", "ую", "юю", "ое", "ее", "ые", "ие"].contains(where: word.hasSuffix) else { return false }
+        let bare = ["те", "ся", "сь"].contains(where: word.hasSuffix) ? String(word.dropLast(2)) : word
+        return isInfinitive(word) || ["и", "й", "ь", "ем", "им"].contains(where: bare.hasSuffix)
     }
 
     // MARK: The noun
@@ -104,6 +155,9 @@ struct AssistantRequest {
     /// A wish for one more line of the open song: "I need a second guitar track", "we need a brass track too", "give me a track for vocals", «трек для
     /// второй скрипки». "I want a sad piano track", "make a piano track", "a track for handpan and flute" ask for a piece.
     private var isOneMoreLine: Bool {
+        if verb == .none, ["track", "трек"].contains(head), let last = before.last?.word {
+            if ["audio", "midi"].contains(last) || before.allSatisfy({ token in ["a", "one", "второй", "третий", "еще", "один", "second", "third", "another"].contains(token.word) }) && !["один", "one", "a"].contains(before.first?.word == last ? last : "") { return true }
+        }
         guard verb == .wish, ["track", "tracks"].contains(head) || head.hasPrefix("трек") else { return false }
         let rest = after.map(\.word).filter { word in !["a", "an", "the", "my"].contains(word) }
         if let last = rest.last, ["for", "для"].contains(rest[0]) {
@@ -152,7 +206,7 @@ struct AssistantRequest {
 
     /// The words ask for a new piece of music, not for a change of the open one.
     var isNewSong: Bool {
-        guard verb != .edit else { return false }
+        guard verb != .edit, remark == .none else { return false }
         let asked = verb != .none, list = before.map(\.word)
         guard let noun else {
             // «Сделай как у Metallica», "write about the sea"; «сделай для йоги спокойный трек».
@@ -163,14 +217,18 @@ struct AssistantRequest {
         // "Write an intro for my podcast": a small piece of its own.
         let intro = ["intro", "outro", "интро", "аутро", "вступлени"].contains(where: head.hasPrefix) && after.contains { token in Self.elsewhere.contains(where: token.word.hasPrefix) }
         guard noun != .inside || intro else { return false }
+        // "How do I export a song", «почему трек тихий» ask; "what a …" does not.
+        if !asked, let first = words.first?.word, Self.questions.contains(first), !["a", "an", "some"].contains(words.dropFirst().first?.word ?? "") { return false }
         if fromScratch { return true }
         // "the" may stand in "write the music for a film", "whole" in "a whole song".
         let article = list.contains { word in ["a", "an"].contains(word) }
-        guard !list.contains(where: { word in Self.own.contains(word) && !(verb == .write && word == "the") && !(article && ["whole", "entire"].contains(word)) }), !Self.oblique.contains(head) else { return false }
+        guard !list.contains(where: { word in Self.own.contains(word) && !(verb == .write && word == "the") && !(article && ["whole", "entire"].contains(word)) }), !Self.oblique.contains(head) || list.first?.hasPrefix("нов") == true else { return false }
         guard !hasPlace(after), !pointsAtTheSong(after) else { return false }
         if after.indices.contains(where: { index in names(aModel: after[index...]) }) { return asked || noun != .style }
+        // «Другая песня», "another song", "one more song please"; "another track" may be one more line.
+        if ["song", "tune", "piece"].contains(head), ["another", "next"].contains(list.last ?? "") || (list.last == "more" && list.contains("one")) { return true }
         // "make a longer song" changes the open one; "write a slower song" and "a song that makes me feel better" do not.
-        let compared = (before + (noun == .piece ? after.prefix { token in !Self.relatives.contains(token.word) } : after)).contains { token in Self.isComparative(token.word) }
+        let compared = (before + ([.piece, .backing, .style].contains(noun) ? after.prefix { token in !Self.relatives.contains(token.word) } : after)).contains { token in Self.isComparative(token.word) }
         guard !compared || (verb == .write && noun == .piece) else { return false }
         if !asked, after.contains(where: { token in Self.complaints.contains(token.word) }) { return false }
         let next = after.first?.word, purpose = next.map(isPurpose) ?? false
@@ -183,15 +241,28 @@ struct AssistantRequest {
         if purpose || verb == .write { return true }
         // «Трек мрачным», «песню веселой» changes the open one; «трек электронной музыки» is a new one.
         if russian, let next, ["ым", "им", "ой", "ей"].contains(where: next.hasSuffix) { return after.dropFirst().contains { token in Self.noun(token.word) == .piece } }
-        if asked { return noun == .style || noun == .backing || styled || !list.isEmpty || next.map(opensADescription) ?? true }
+        // «Песню в которой…», «в трёх частях», «джем в ля миноре»: of a bare «трек» and «песня» "in" tells a change («трек в миноре»).
+        let generic = ["трек", "песн", "музык", "композици", "мелоди"].contains(where: head.hasPrefix) || noun != .piece
+        let formed = next == "в" && (!generic || after.dropFirst().prefix(5).contains { token in token.word.hasPrefix("котор") || Self.forms.contains(where: token.word.hasPrefix) || token.word.hasPrefix("частях") })
+        if asked { return noun == .style || noun == .backing || styled || !list.isEmpty || formed || next.map(opensADescription) ?? true }
         // Nothing asks for it: "a calm handpan track in D minor", «лоу-фай бит для учебы». «Подложка в до миноре: саксофон, бит…» is how a part is asked for (build 65).
         let described = styled || list.contains { word in !["a", "an", "some", "один", "одну"].contains(word) }
         // "Jazz", "dark techno" may be a wish for the open song; "a slow blues in A", «мелодичный хаус с вокалом» describe a new one.
+        // «Оживи песню», «давай прокачаем трек», "jazz up song": a verb nobody taught this reader stands before the piece, and the piece is the open one.
+        if !asked, noun != .style, !list.contains(where: { word in word.hasPrefix("нов") || word == "new" }), namesAnUnknownVerb { return false }
         if noun == .style { return !list.contains("little") && !Self.sketches.contains(where: head.contains) && next.map { word in ["in", "в"].contains(word) || opensADescription(word) } ?? false }
-        if let next, ["in", "в"].contains(next) { return described || (noun != .backing && !list.isEmpty) }
+        if let next, ["in", "в"].contains(next) { return described || formed || (noun != .backing && !list.isEmpty) }
         if list.contains(where: { word in ["a", "an", "some", "new"].contains(word) || word.hasPrefix("нов") }) || (styled && (noun != .beat || next != nil)) { return true }
         guard described || noun == .backing else { return false }
+        if russian, noun == .piece, next == "без" { return true }                                                      // «спокойный трек без барабанов»
         return next.map(opensADescription) ?? (described && (noun == .backing || (russian && noun == .piece)))
+    }
+
+    /// A verb before the noun, with no comma between them («осень, трек с дождём»).
+    private var namesAnUnknownVerb: Bool {
+        if !russian { return ["up", "down", "out", "back"].contains(before.last?.word ?? "") }
+        let phrase = before.lastIndex(where: \.comma).map { before[$0...] } ?? before
+        return !words[phrase.endIndex].comma && phrase.contains { token in Self.isUnknownVerb(token.word) }
     }
 
     /// "a techno beat", «техно-трек».
@@ -200,13 +271,15 @@ struct AssistantRequest {
     /// Over a song with nothing in it: the words describe the music that is wanted («грустное пианино, дождь за окном», "I want a handpan and a flute, calm").
     /// An edit ("add strings", "make it jazzier", "in A minor"), a sketch, a question, one line or part of a song and a drum pattern are none.
     var describesASong: Bool {
+        guard remark != .change else { return false }
+        if let scene = isScene { return scene }
         guard verb != .edit, let first = words.first, !words.contains(where: { token in Self.sketches.contains(where: token.word.contains) }) else { return false }
         let model = names(aModel: words)
         if verb != .none, let noun, noun != .inside {
             return model || (!before.contains { token in Self.own.contains(token.word) } && !hasPlace(after) && !(before + after).contains { token in Self.isComparative(token.word) })
         }
         guard !model else { return true }
-        guard verb == .none || verb == .wish, !Self.questions.contains(first.word), !["it", "this", "that", "это"].contains(first.word), !["in", "at", "в", "на"].contains(first.word), !hasPlace(words), !isDrumPattern else { return false }
+        guard verb == .none || verb == .wish, !Self.questions.contains(first.word), !hasPlace(words), !isDrumPattern else { return false }
         if first.word == "как", words.contains(where: { token in Self.isInfinitive(token.word) }) { return false }    // «как добавить бас»
         // "Rock drums bass guitar", "piano chords and a bass line" is a band; "a walking bass line" one line of it.
         func named(_ index: Int) -> Bool { Self.noun(words[index].word) == .inside || (verb == .wish && Self.isInstrument(words[index].word)) }
@@ -215,6 +288,25 @@ struct AssistantRequest {
         // "I want strings" asks for one line, "I want a sad piano" for music.
         guard !words.contains(where: { token in Self.own.contains(token.word) || Self.isComparative(token.word) }) else { return false }
         return lines.count > 1 || (lines.count == 1 && noun == nil && words.indices.contains { index in !named(index) && !Self.isSmall(words[index].word) })
+    }
+
+    /// Words that begin with "it", «это» or a place, over a song with nothing in it. "It's a birthday song for my mum", «на улице дождь и мне грустно», «в начале
+    /// струнные, в конце гонг» describe one; "it's too fast", «в ля миноре», «в припеве громче» are said of a song that is there. Nil: other words.
+    private var isScene: Bool? {
+        guard let first = sentence.first else { return nil }
+        let rest = sentence.dropFirst(), parts = Self.clauses(sentence)
+        func music(_ list: ArraySlice<Word>) -> Bool { list.contains { token in Self.noun(token.word) != nil || Self.isInstrument(token.word) || Self.isStyle(token.word) } }
+        let changed = rest.contains { token in Self.isComparative(token.word) || Self.verb(token.word) == .edit || ["too", "слишком", "not", "не"].contains(token.word) }
+        if ["it", "this", "that", "это"].contains(first.word) {
+            guard !changed, let next = rest.first, first.word == "это" || Self.noun(next.word) == nil, !rest.contains(where: { token in Self.verdicts.contains(where: token.word.hasPrefix) }) else { return false }
+            return rest.contains { token in ["like", "as", "about", "как", "про", "о"].contains(token.word) || [.piece, .backing, .beat].contains(Self.noun(token.word)) || Self.isStyle(token.word) } || parts.dropFirst().contains(where: music)
+        }
+        // «У меня хэндпан в ре курд, хочу поджемить».
+        if waits { return parts.count > 1 && music(parts[0]) && !parts[0].contains { token in Self.verb(token.word) != .none } }
+        guard placed || (words.first?.word == first.word && ["in", "at", "on", "в", "во", "на"].contains(first.word)) else { return nil }
+        guard !changed, !rest.contains(where: { token in Self.verb(token.word) != .none || ["minor", "major", "bpm", "минор", "мажор", "бпм"].contains(where: token.word.hasPrefix) }), rest.first?.word.first?.isNumber != true else { return false }
+        if placed { return parts.count > 1 && (rest.contains { token in ["начал", "start", "beginning", "first"].contains(where: token.word.hasPrefix) } || rest.filter { token in Self.isPart(token.word) }.count > 1) }
+        return names(aModel: words) ? nil : parts.count > 1 || rest.count > 2
     }
 
     /// "a kick on every beat", «хлопок на 2 и 4»: the drums alone, without a style or another instrument.
@@ -259,37 +351,52 @@ struct AssistantRequest {
     /// purpose ("for the intro of my podcast"), "for 8 bars" a length. "A song with strings in the chorus" describes a new one; "a beat with claps in the
     /// chorus" and «сделай трек с паузой перед припевом», where nothing is said about the track itself, the open one.
     private func hasPlace(_ list: ArraySlice<Word>) -> Bool {
-        let beat = noun == .beat && verb != .write && !styled, bare = beat || (verb == .make && before.isEmpty && !head.contains("-"))
+        let beat = noun == .beat && verb != .write && !styled, bare = beat || (verb == .make && before.isEmpty && !head.contains("-") && ["трек", "track", "подложк", "минус", "backing", "аккомпан"].contains(where: head.hasPrefix))
         if russian, noun != nil, let first = list.first, Self.isPart(first.word), !(verb == .write && list.filter { token in Self.isPart(token.word) }.count > 1) { return true }
         for index in list.indices {
             let word = list[index].word, from = ["с", "со"].contains(word)
             if word == "with", !beat { return false }
+            // "a track that builds to a drop", «песню, в которой припев громкий»: what follows tells the form of the new piece.
+            if from, list[(index + 1)...].first?.word.hasPrefix("повтор") == true { return true }                      // «песню с повтором припева»
+            if !beat, noun != nil, noun != .something, Self.relatives.contains(word) || ["which", "whose", "котор"].contains(where: word.hasPrefix) || (index + 1 < list.endIndex && ["which", "котор"].contains(where: list[index + 1].word.hasPrefix)) { return false }
             guard from || Self.places.contains(word) || (word == "из" && bare) || (word == "of" && beat) else { continue }
             for at in list.indices.suffix(from: index + 1).prefix(5) {
                 let name = list[at].word, last = list[at - 1].word
                 if name == "half", at + 1 < list.endIndex, ["a", "an", "time"].contains(list[at + 1].word) { break }   // "for half an hour"
                 if Self.isPart(name) {
+                    // "in verse-chorus form", «из двух куплетов и припева», "in three parts" is a form too.
+                    if !beat, noun != nil, list[index...].prefix(6).contains(where: { token in Self.forms.contains(where: token.word.hasPrefix) }) || (Self.isCount(last) && (word != "из" || name.hasPrefix("част")))
+                        || (word == "из" && list[index...].filter { token in Self.isPart(token.word) }.count > 1) { break }
                     if Self.isBar(name), last.first?.isNumber == true, at < index + 3 || !["first", "last", "these", "перв", "послед", "эти"].contains(where: list[at - 2].word.hasPrefix) { break }
                     if list[index...].contains(where: { token in Self.elsewhere.contains(where: token.word.hasPrefix) }) { return false }
                     if at + 1 < list.endIndex, list[at + 1].word == "of", !list[(at + 2)...].contains(where: { token in Self.noun(token.word) != nil }) { return false }
+                    // «Для начала дня», «к концу занятия йогой»: the beginning of something else.
+                    if noun != .beat, ["для", "к", "ко", "на"].contains(word), Self.partNames.contains(name) || Self.partStems.contains(where: name.hasPrefix), let next = list[(at + 1)...].first, !Self.prepositions.contains(next.word),
+                       !list[(at + 1)...].contains(where: { token in Self.noun(token.word) != nil || Self.isComparative(token.word) || Self.isInstrument(token.word) }), !Self.isAdjective(list.last?.word ?? "") { return false }
+                    // "In a smoky bar" is no bar of the song.
+                    if Self.isBar(name), ["a", "an"].contains(list[index + 1].word), at > index + 2 { break }
                     // «С большим припевом» describes the piece; «с припева», and «с повтором припева» of a bare track, names a place.
-                    if from, Self.isInstrumental(name) || ["интро", "аутро"].contains(name) || (at > index + 1 && !bare && !Self.isAdjective(last)) { break }
+                    if from, Self.isInstrumental(name) || ["интро", "аутро"].contains(name) || (at > index + 1 && (!bare || Self.isInstrument(list[index + 1].word) || Self.isInstrument(last)) && !Self.isAdjective(last)) { break }
                     return true
                 }
                 if Self.prepositions.contains(name) || Self.noun(name) == .piece { break }
             }
-            if from, !bare { return false }
+            // «Трек с хэндпаном в начале» describes one; «с барабанами только в припеве» changes this one.
+            let part = list[(index + 1)...].prefix { token in !Self.prepositions.contains(token.word) }
+            if from, !list.contains(where: { token in token.word == "только" }), !bare || (!beat && part.contains { token in Self.isInstrument(token.word) && !InstrumentRequest.isBeatWord(token.word) }) { return false }
         }
         return false
     }
     private static func isPart(_ word: String) -> Bool {
         isBar(word) || partNames.contains(word) || (noun(word) == .inside && (AssistantRoute.sectionKinds.contains { stems in AssistantRoute.has([word], stems) } || partStems.contains(where: word.hasPrefix)))
     }
+    private static func isCount(_ word: String) -> Bool { word.first?.isNumber == true || ["two", "three", "four", "five", "два", "две", "двух", "три", "трех", "четыре", "четырех", "пяти"].contains(word) }
     private static func isBar(_ word: String) -> Bool { ["bar", "bars", "measure", "measures"].contains(word) || word.hasPrefix("такт") }
 
     /// "for this track", «под эту мелодию», "under the piano", «бит для песни»: what plays already. "For my wife", "for the gym" is a purpose, and a
     /// new song may stand on these chords.
     private func pointsAtTheSong(_ list: ArraySlice<Word>) -> Bool {
+        let list = noun == .beat && !styled ? list : list.prefix { token in !Self.relatives.contains(token.word) }
         for index in list.indices.dropLast() where Self.prepositions.contains(list[index].word) {
             let lead = list[index].word, word = list[index + 1].word
             if russian, index + 2 == list.endIndex, ["к", "ко", "для", "под", "в", "во"].contains(lead), [.piece, .beat].contains(Self.noun(word)), !word.hasPrefix("музык") { return true }
@@ -336,9 +443,11 @@ struct AssistantRequest {
 
     private static func verb(_ word: String) -> Verb {
         if ["make", "build", "запили", "замути"].contains(word) || ["сдела", "собери", "собрать", "набросай", "накидай"].contains(where: word.hasPrefix) { return .make }
-        if ["create", "compose", "write", "generate", "produce", "сочин", "напиш", "написать", "созда", "придума", "сгенерир"].contains(where: word.hasPrefix) { return .write }
+        if ["create", "compose", "write", "generate", "produce", "сочин", "напиш", "написать", "созда", "придума", "сгенерир", "забаца", "сбаца", "сварган", "забабах", "намути", "смастер", "состряпа"].contains(where: word.hasPrefix) { return .write }
         if ["want", "need", "give", "хочу", "хочется", "хотим", "нужен", "нужна", "нужно", "нужны", "надо", "дай", "дайте"].contains(word) { return .wish }
-        return editVerbs.contains(word) || editStems.contains(where: word.hasPrefix) ? .edit : .none
+        // «Приглушённый бит» describes one, «приглуши бит» asks for a change.
+        let describing = word.count > 5 && ["ый", "ий", "ая", "яя", "ую", "юю", "ое", "ее", "ые", "ие"].contains(where: word.hasSuffix)
+        return editVerbs.contains(word) || (!describing && editStems.contains(where: word.hasPrefix)) ? .edit : .none
     }
     private static func isInfinitive(_ word: String) -> Bool { word.count > 3 && ["ать", "ять", "еть", "ить", "уть", "ыть", "ться", "сти"].contains(where: word.hasSuffix) }
     private static func isInstrumental(_ word: String) -> Bool { ["ом", "ем", "ой", "ей", "ами", "ями"].contains(where: word.hasSuffix) }
@@ -366,10 +475,21 @@ struct AssistantRequest {
         "в", "во", "с", "со", "под", "для", "про", "о", "об", "на", "из", "как", "без", "у", "по", "за", "где", "типа", "вроде", "наподобие", "чтобы", "что", "к", "ко", "перед", "после", "между", "до", "от", "при", "через", "вместо"]
     private static let places: Set<String> = ["in", "for", "at", "on", "over", "under", "to", "into", "from", "before", "after", "during", "between", "в", "во", "на", "для", "под", "к", "ко", "перед", "после", "между", "до", "от"]
     private static let purposes: Set<String> = ["for", "about", "под", "для", "про", "к", "ко"]
-    private static let relatives: Set<String> = ["that", "which", "who", "where", "so", "but", "because", "while", "который", "которая", "которую", "которое", "где", "но"]
+    private static let relatives: Set<String> = ["that", "which", "who", "where", "so", "but", "because", "while", "whose", "whom", "который", "которая", "которую", "которое", "где", "но"]
     private static let vague: Set<String> = ["something", "anything", "что-то", "что-нибудь", "чего-то", "чего-нибудь", "нечто"]
     private static let others = ["another", "different", "other", "else", "new", "друг", "нов", "иной", "иную", "еще"]
     private static let complaints: Set<String> = ["too", "is", "are", "isn", "doesn", "sounds", "feels", "needs", "слишком", "не", "звучит", "нужен", "нужна", "нужно", "нужны", "надо", "кажется", "должен", "должна", "должно", "мешает"]
+    /// What people say about music they hear: praise and complaints, «получилась», "sounds".
+    private static let verdicts = ["great", "nice", "cool", "good", "awesome", "beautiful", "amazing", "lovely", "perfect", "fantastic", "excellent", "wonderful", "decent", "solid", "interesting", "boring", "dull", "empty", "flat", "weak", "bad", "turned", "came",
+        "отличн", "крут", "классн", "хорош", "прикольн", "красив", "супер", "замечательн", "потрясающ", "шикарн", "прекрасн", "офигенн", "неплох", "симпатичн", "огонь", "интересн", "скучн", "пуст", "плоск", "слаб", "вял", "унылы", "унылая", "монотонн", "однообразн", "затянут", "сыроват", "получил", "вышел", "вышла", "вышло"]
+    private static let degrees: Set<String> = ["very", "really", "so", "quite", "pretty", "too", "bit", "is", "sounds", "очень", "какой-то", "какая-то", "довольно", "такой", "такая", "просто", "реально", "звучит", "уже"]
+    /// How a request turns from the verdict to the change.
+    private static let turns: Set<String> = ["but", "now", "just", "can", "could", "но", "теперь", "а", "можно", "можешь", "давай", "сейчас"]
+    /// Verbs that also begin a description: "a calm track. Use handpan and cello", «начни с тишины».
+    private static let openings = ["use", "keep", "try", "play", "использ", "оставь", "попробу", "играй"]
+    /// Words with the ending of a verb that are none.
+    private static let noVerbs: Set<String> = ["очень", "почти", "совсем", "опять", "здесь", "есть", "синти", "фанки", "инди", "мини", "эпик", "осень", "ночь", "дождь", "печаль", "любовь", "жизнь", "тень", "путь", "память", "боль", "июнь", "июль", "октябрь", "ноябрь", "декабрь", "январь", "февраль", "апрель", "сентябрь", "море",
+        "вечером", "утром", "днем", "летом", "зимой", "весной", "осенью", "ночью", "временем", "мой", "свой", "такой", "какой", "чилли", "джаззи", "лоуфай", "сайфай", "олдскульный", "модерн", "шесть", "семь", "восемь", "девять", "десять", "пять"]
     private static let questions: Set<String> = ["what", "how", "why", "where", "when", "which", "who", "is", "are", "do", "does", "did", "will", "что", "почему", "зачем", "где", "когда", "какой", "какая", "какие", "какое", "кто", "сколько", "чем", "куда", "есть", "умеешь", "знаешь"]
     private static let sketches = ["sketch", "эскиз", "наброс"]
     /// "the track", «эту песню», "my beat": the open song, not a new one.
@@ -384,17 +504,21 @@ struct AssistantRequest {
     /// "add a melody track", «убери бит в куплете»: the open song changes.
     private static let editVerbs: Set<String> = ["add", "remove", "delete", "replace", "change", "drop", "mute", "unmute", "fix", "move", "take", "put", "bring", "turn", "keep", "use", "try", "set", "switch", "swap", "insert", "place", "leave", "convert", "repeat", "extend",
         "shorten", "lengthen", "cut", "trim", "split", "copy", "paste", "duplicate", "raise", "lower", "increase", "decrease", "reduce", "boost", "rewrite", "rework", "improve", "adjust", "simplify", "finish", "continue", "rename", "record", "export", "save",
-        "share", "undo", "redo", "clear", "play", "stop", "show", "hide", "shift", "transpose", "speed", "quantize", "humanize", "listen"]
+        "share", "undo", "redo", "clear", "play", "stop", "show", "hide", "shift", "transpose", "speed", "quantize", "humanize", "listen", "load", "arrange", "polish", "tweak", "liven", "freshen", "fatten", "thicken", "soften", "tighten", "brighten", "darken", "reharmonize", "rearrange", "edit", "modify", "update", "import", "send", "analyze", "merge", "detune"]
     private static let editStems = ["добав", "убери", "убрат", "убира", "удали", "замени", "поменя", "меняй", "измени", "исправ", "передела", "поправ", "перенес", "перевед", "оставь", "остави", "поставь", "постави", "вставь", "встави", "включ", "выключ", "попробу", "использ", "запиш", "запис",
         "сохран", "повтор", "продли", "сократи", "удвой", "укороти", "удлини", "подними", "опусти", "увелич", "уменьш", "ускор", "замедл", "приглуш", "усиль", "ослаб", "перепиш", "перепис", "переработ", "улучш", "доработ", "допиш", "закончи", "продолж", "разнообраз", "упрост",
-        "назов", "переимен", "очист", "отмени", "верни", "возьми", "положи", "сдвин", "перемест", "скопир", "дублир", "раздел", "объедин", "примени", "преврат", "преобраз", "смени", "сними", "сведи", "сотри", "загруз", "экспорт", "покаж", "показ", "послуш", "сыграй", "играй", "стоп"]
+        "назов", "переимен", "очист", "отмени", "верни", "возьми", "положи", "сдвин", "перемест", "скопир", "дублир", "раздел", "объедин", "примени", "преврат", "преобраз", "смени", "сними", "сведи", "сотри", "загруз", "экспорт", "покаж", "показ", "послуш", "сыграй", "играй", "стоп",
+        "ожив", "раскач", "прокач", "встряхн", "освеж", "причеш", "украс", "разукрас", "раскрас", "перекрас", "разбав", "взбодр", "заглуш", "заверш", "утяжел", "смягч", "расшир", "почист", "подчист", "вычист", "выровн", "довед", "довест", "докрут", "подкрут", "подправ", "подтян", "подгон", "подрез",
+        "обреж", "обрез", "урез", "разрез", "зацикл", "закольц", "склей", "соедин", "перемеш", "разбей", "дополн", "обогат", "разгруз", "облегч", "успокой", "разгон", "останов", "запуст", "прослуш", "проигра", "импорт", "отправ", "провер", "оцен", "обнов", "обработ", "отшлиф", "отредакт", "отмастер",
+        "пересобер", "перестав", "перезап", "аранжир", "переаранж", "гармонизир", "перегармон", "квантуй", "синхронизир", "ремиксуй", "заблокир", "разблокир", "убав", "прибав", "растян", "сожм", "сглад"]
 
     private static let beats: Set<String> = ["beat", "groove", "shuffle", "бит", "бита", "биту", "битом", "бите", "биты", "битов", "битик", "грув", "грува", "груву", "грувом", "груве", "шаффл"]
     private static let backings: Set<String> = ["backing", "play-along", "playalong", "accompaniment", "минус", "минуса", "бэк-трек", "бэктрек", "бэкинг"]
     private static let backingStems = ["подложк", "минусовк", "аккомпанемент", "аккомпанимент"]
-    private static let pieces: Set<String> = ["song", "track", "tune", "composition", "instrumental", "music", "form", "piece", "ballad", "waltz", "soundtrack", "soundscape", "lullaby", "anthem", "jam", "medley", "theme", "jingle", "banger", "duet", "trio", "quartet", "symphony", "sonata", "etude", "nocturne", "prelude", "hymn", "standard",
-        "форма", "форму", "формы", "тема", "тему", "марш", "джем", "хит", "дуэт", "трио", "квартет", "концерт", "стандарт"]
-    private static let pieceStems = ["песн", "песен", "трек", "композици", "инструментал", "музык", "пьес", "баллад", "вальс", "саундтрек", "колыбельн", "заставк", "джингл", "этюд", "прелюди", "ноктюрн", "сонат", "симфони", "гимн"]
+    private static let forms = ["form", "structure", "форм", "структур", "схем"]
+    private static let pieces: Set<String> = ["suite", "drone", "song", "track", "tune", "composition", "instrumental", "music", "form", "piece", "ballad", "waltz", "soundtrack", "soundscape", "lullaby", "anthem", "jam", "medley", "theme", "jingle", "banger", "duet", "trio", "quartet", "symphony", "sonata", "etude", "nocturne", "prelude", "hymn", "standard",
+        "форма", "форму", "формы", "тема", "тему", "марш", "джем", "хит", "дуэт", "дрон", "трио", "квартет", "концерт", "стандарт"]
+    private static let pieceStems = ["песн", "песен", "трек", "композици", "инструментал", "музык", "пьес", "баллад", "вальс", "саундтрек", "колыбельн", "заставк", "джингл", "этюд", "прелюди", "ноктюрн", "сонат", "сюит", "симфони", "гимн"]
     /// "a bass track", "need a melody track": one line of the song.
     private static let lines: Set<String> = ["bass", "drum", "drums", "melody", "chord", "chords", "vocal", "vocals", "harmony", "voice"]
     /// Instruments `InstrumentRequest` doesn't tell, and the words that only count a line or name its kind ("another electric guitar track").

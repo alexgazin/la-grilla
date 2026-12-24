@@ -69,15 +69,18 @@ struct HeldTracks: Equatable {
     }
 
     /// The locked tracks as they were: their notes, their sound and faders, and what of the parts' settings and transitions shapes the way
-    /// they play. `before` is the song the answer was written over.
-    static func restore(_ before: Project, in result: inout Project, form: BackingBrief.Form, changes: inout [ClaudeBacking.Change]) {
+    /// they play. `before` is the song the answer was written over, `last` the one that was there, still with its band.
+    static func restore(_ before: Project, last: Project, in result: inout Project, form: BackingBrief.Form, changes: inout [ClaudeBacking.Change]) {
+        if form == .free { for index in result.tracks.indices where result.tracks[index].locked != true { result.tracks[index].overBass = nil } }
+        keepVoicing(of: last, in: &result) { $0.locked == true }
         let locked = before.tracks.filter { $0.locked == true }
         guard !locked.isEmpty else { return }
         let held = HeldTracks(before)
         for track in locked {
             guard let index = result.tracks.firstIndex(where: { $0.id == track.id }) else { continue }
-            let clips = result.tracks[index].clips
+            let clips = result.tracks[index].clips, overBass = result.tracks[index].overBass
             result.tracks[index] = track
+            result.tracks[index].overBass = overBass
             // Added parts bring a clip to every track, and a track that was locked empty lies on the new form.
             if form == .append || !held.ids.contains(track.id) { result.tracks[index].clips = clips }
             guard held.ids.contains(track.id) else { continue }
@@ -103,29 +106,15 @@ struct HeldTracks: Equatable {
         }
     }
 
-    /// Where parts are added after the musician's, theirs sound as they did: what the answer brought to the band plays in the new parts only.
-    static func restoreParts(of before: Project, in result: inout Project) {
-        let known = Set(before.tracks.map(\.id)), added = result.tracks.filter { !known.contains($0.id) }
-        for index in result.sections.indices {
-            guard let old = before.sections.first(where: { $0.id == result.sections[index].id }) else { continue }
-            result.sections[index] = old
-            // A bass plays from the chords and has no clips to empty.
-            let basses = added.filter { $0.role == .bass }.map(\.id)
-            guard !basses.isEmpty else { continue }
-            var backing = old.backing ?? SectionBacking()
-            backing.restingTracks = (backing.restingTracks ?? []) + basses
-            result.sections[index].backing = backing
+    /// The chords are voiced over a bass, or down to their own low root where the song has none. Those of `last` that `stays` picks keep the
+    /// voicing they had when the bass left the song, or when one came to it.
+    static func keepVoicing(of last: Project, in result: inout Project, where stays: (Track) -> Bool) {
+        let had = StyleBand.hasBass(last), has = StyleBand.hasBass(result)
+        for track in last.tracks where track.role == .harmony && stays(track) {
+            guard let index = result.tracks.firstIndex(where: { $0.id == track.id }) else { continue }
+            let over = track.overBass ?? had
+            result.tracks[index].overBass = over == has ? nil : over
         }
-        for index in result.tracks.indices where !known.contains(result.tracks[index].id) {
-            for place in result.tracks[index].clips.indices where result.tracks[index].clips[place].start < before.length {
-                let pattern = Pattern(length: result.tracks[index].clips[place].length)
-                result.patterns.append(pattern)
-                result.tracks[index].clips[place].patternID = pattern.id
-                result.tracks[index].clips[place].offset = 0
-                result.tracks[index].clips[place].variants = nil
-            }
-        }
-        result.removeUnusedPatterns()
     }
 
     /// The settings of a part that the held tracks are played by; the others are the new song's.

@@ -12,14 +12,26 @@ import Testing
         ("in a minor", 9, true), ("house, a minor, 124 bpm", 9, true), ("lofi in a minor 80 bpm", 9, true), ("a sad song in a minor with strings", 9, true), ("the key of a minor", 9, true), ("House in A minor; chords: Dm", 9, true),
         ("A minor techno", 9, true), ("a love song in A major key", 9, false),
         // The letter alone, after "in" or "key".
-        ("a waltz in G", 7, false), ("lo-fi in F#m, 80 bpm", 6, true), ("the key of Bb", 10, false), ("тональность Dm", 2, true), ("медленный блюз в ля", 9, false), ("a sad minor song in G", 7, true),
+        ("a waltz in G", 7, false), ("a tune in D min", 2, true), ("песня в d-moll", 2, true), ("cis-moll", 1, true), ("вальс, B-dur", 10, false), ("подложка, Dm, медленно", 2, true), ("lo-fi 80 bpm Am", 9, true), ("lo-fi in F#m, 80 bpm", 6, true), ("the key of Bb", 10, false), ("тональность Dm", 2, true), ("медленный блюз в ля", 9, false), ("a sad minor song in G", 7, true),
+        // The key, and chords in it.
+        ("House in D minor chord stabs", 2, true), ("in A minor chords", 9, true), ("лоу-фай, ля минор аккорды на родесе", 9, true),
+        // A handpan is named by its tuning or by the number of its notes.
+        ("handpan D minor 9, calm backing", 2, true), ("backing for handpan, F# minor 9 notes, 70 bpm", 6, true), ("подложка под хэндпан ре минор 9 нот", 2, true), ("хэндпан ре минор 9, спокойная подложка", 2, true), ("D minor, 9 notes", 2, true),
+        ("backing for my D Kurd handpan", 2, true), ("подложка под хэндпан ре курд", 2, true), ("F# low pygmy", 6, true), ("backing for C# amara 9 handpan", 1, true), ("хэндпан Dm, 80 bpm", 2, true), ("a D mixolydian handpan", 2, false),
+        // A note alone: the words, the chords on it, the handpan and the style tell the mode.
+        ("backing for handpan in D, calm", 2, true), ("подложка под хэндпан в ре", 2, true), ("dark techno in F", 5, true), ("trap in C#, 140 bpm", 1, true), ("flamenco in A", 9, true), ("мрачное техно в ля", 9, true), ("sad piano ballad in A", 9, true),
+        ("Lo-fi in A, chords: Am F C G", 9, true), ("handpan backing in D, chords: Dm Bb C Dm", 2, true), ("рок в ми, аккорды: Em C G D", 4, true), ("rock in E, chords: E A B A", 4, false), ("rock in E, chords: E5 G5 A5 E5", 4, false), ("dark techno in A major", 9, false),
+        ("song in D, form AABA", 2, false),
     ]) func theWordsNameAKey(_ words: String, _ root: Int, _ minor: Bool) {
         #expect(NamedKey.first(in: words) == NamedKey(root: root, minor: minor), "\(words): \(String(describing: NamedKey.first(in: words)))")
     }
 
     @Test(arguments: [
         "in a minor key", "A minor key", "House. A minor mood", "a minor song with piano", "a major drop after the break", "in a minor scale", "a slow minor blues", "a sharp minor melody", "a minor chord", "in minor", "песня в миноре",
-        "with major sevenths", "D minor seven", "D minor 7 in the verse", "on a D minor chord", "in A minor chords", "ре минорные аккорды на пианино", "ре минорный секстаккорд", "add a kick in bar 5", "in B section", "in C and G", "in Dsus4", "the majority", "Dm Bb F C", "Key C13",
+        "with major sevenths", "D minor seven", "D minor 7 in the verse", "on a D minor chord", "handpan and D minor 7 chords", "a handpan and a flute", "A handpan and a flute", "handpan, chords: Dm C Bb C",
+        // The letter of a part, the key of one part, and a chord to play over.
+        "AABA form, strings in B", "Two parts, A and B; drums only in B", "Part A 8 bars: Am F C G. Part B 8 bars: F G Am Am. Louder in B.", "Lo-fi. Part A: Dm7 G7 Cmaj7 Cmaj7. Part B: Fmaj7 G7 Em7 Am7. A flute only in A.", "a pop song, the last chorus in D",
+        "a solo over Dm", "a song about a major city", "ре минорные аккорды на пианино", "ре минорный секстаккорд", "add a kick in bar 5", "in B section", "in C and G", "in Dsus4", "the majority", "Dm Bb F C", "Key C13",
     ]) func theWordsNameNoKey(_ words: String) {
         #expect(NamedKey.first(in: words) == nil, "\(words): \(String(describing: NamedKey.first(in: words)))")
     }
@@ -55,6 +67,10 @@ import Testing
         for (words, minor) in [("dark house with major sevenths", true), ("мрачный хаус на мажорных септаккордах", true), ("happy energetic house with minor sevenths", false), ("make it minor", true), ("минорный грув, 90 bpm", true)] {
             #expect(try TrackBrief().suggesting(words).minor == minor, "\(words)")
         }
+        // "Major" in the sense of big, and the mode of one part.
+        for words in ["House with a major drop; chords: Am F C G", "House with a major breakdown; chords: Am F C G"] { #expect(try TrackBrief().suggesting(words).minor, "\(words)") }
+        for words in ["Pop; chords: C G Am F; the bridge is in minor", "House, minor bridge; chords: C G Am F", "Хаус, бридж в миноре; аккорды: C G Am F"] { #expect(try !TrackBrief().suggesting(words).minor, "\(words)") }
+        #expect(ChordKeyFinder.mode(in: "a minor tune with a loud chorus") == true && ChordKeyFinder.mode(in: "a techno track with a major drop") == nil)
         // The whole song by rules keeps the mode it used to get from a note A nobody wrote.
         #expect(WholeSongPrompt.rulesPlan(WholeSongBrief(text: "a minor pop song about rain"), fixture: false).key.mode == "minor")
     }
@@ -73,6 +89,8 @@ import Testing
         ("techno in A minor, 128 BPM", "A minor"), ("дай подложку в ля миноре", "A minor"), ("make a backing in C minor: sax, beat, double bass, marimba", "C minor"), ("медленный блюз в ми мажоре", "E major"), ("a waltz in G", "G major"),
         // Together with chords, and without a key the chords decide; a mode without a note is the relative key.
         ("lo-fi in F major, chords: Dm Bb F C", "F major"), ("lo-fi, chords: Dm Bb F C", "D minor"), ("a pop song in a minor key", "A minor"), ("рок в миноре", "A minor"),
+        ("подложка под хэндпан ре минор 9 нот", "D minor"), ("backing for my D Kurd handpan", "D minor"), ("backing for handpan in D, calm", "D minor"), ("dark techno in F", "F minor"), ("lo-fi in A, chords: Am F C G", "A minor"),
+        ("a techno track with a major drop, 128 bpm", "A minor"), ("pop, chords: C G Am F; the bridge is in minor", "C major"),
     ]) func theOfflineComposerKeepsTheKeyInTheWords(_ words: String, _ key: String) throws {
         for variation in 0...2 { #expect(try composed(words, variation: variation) == key, "\(words) \(variation)") }
     }
@@ -80,6 +98,14 @@ import Testing
     @Test func aKeyInTheStyleFieldCountsToo() {
         let plan = RulesBackingComposer.plan(BackingBrief(style: "lo-fi in F# minor", mood: "calm", keepKeyAndTempo: false, form: .free), project: Project(name: "Blank"))
         #expect(plan.key.root == "F#" && plan.key.mode == "minor", "\(plan.key)")
+    }
+
+    /// The track builder has no reggae: with nothing but the key of the words it wrote a house sketch at 120 BPM. The composer takes such a song.
+    @Test func aStyleTheTrackBuilderDoesNotKnowIsTheComposers() throws {
+        for words in ["make a reggae song in G", "make a blues track in E", "make a rock song in E minor", "make a sad reggae song in G, 75 bpm", "make a waltz song in D", "сделай рок трек в ми", "make a song in D minor"] { #expect(try TrackBrief.offlineCreationRequest(words) == nil, "\(words)") }
+        for words in ["make a house track in G minor", "make a lo-fi beat in A minor, 80 bpm", "сделай хаус трек в ля миноре", "make a calm handpan track in D"] { #expect(try TrackBrief.offlineCreationRequest(words) != nil, "\(words)") }
+        // In the builder's own field a key alone is an answer.
+        #expect(try TrackBrief().suggesting("in D minor").root == 2)
     }
 
     /// Asked for twice, the key stays; only a key nobody named moves on from the last song's.

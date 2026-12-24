@@ -212,6 +212,26 @@ final class ClaudeEverywhereUITests: XCTestCase {
         }
     }
 
+    /// 84: parts the track builder can't play (80 bars) keep their reason and the table in Commands mode; the composer on this iPhone is offered beside them.
+    @MainActor func testInCommandsModeAFormTheBuilderCannotReadOffersTheTableAndTheComposer() {
+        let app = launch("assistant", fixture: false)
+        let commands = app.buttons["Commands"]
+        XCTAssertTrue(commands.waitForExistence(timeout: 8))
+        reveal(commands, in: app)
+        commands.tap()
+        XCTAssertTrue(eventually { app.staticTexts["assistant.ai-status"].value as? String == "commands" }, "Commands only")
+        ask("Part A 8 bars: Am F C G. Part B 80 bars: F G Am Am.", in: app)
+        XCTAssertTrue(app.staticTexts["assistant.error"].waitForExistence(timeout: 8), "The reason is shown")
+        XCTAssertTrue(app.buttons["assistant.table"].waitForExistence(timeout: 5), "The table is one tap away")
+        let here = app.buttons["assistant.compose-here"]
+        XCTAssertTrue(here.waitForExistence(timeout: 5), "and so is the composer")
+        XCTAssertEqual(here.label, "Compose on this iPhone")
+        reveal(here, in: app)
+        here.tap()
+        XCTAssertTrue(app.navigationBars["Compose with Claude"].waitForExistence(timeout: 15), "The composer opens")
+        app.terminate()
+    }
+
     /// 65 · Andrey: instruments for the selected part without Claude are made on this iPhone (the
     /// card offers it, no refusal), and the row of exact commands stays under a long request.
     @MainActor func testWithoutClaudeInstrumentsForThePartAreMadeOnThisIPhone() {
