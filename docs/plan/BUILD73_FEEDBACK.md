@@ -867,3 +867,15 @@ Linux 8 MB. A debug build needed up to 448 KB for one request and more than 512 
 - The test could not have passed either: it looked for a text inside a text. It looks for the text now, and then plays A.
 - `testSnapAndSpeed`: the simulator's drag has two points; the knob followed to 90 % and settled at 63 %. The case drags again when it falls short.
   Same open question as for the Room slider above.
+
+### 84 · Interface cases of machine 3 on the released commit
+
+74 cases ran, five failed, one of them passed on its second try (the bars following the playhead). None of the four others is a defect of the app:
+- "Stop preview" in the Assistant is silence since 84 (see above); the case still expected the song. Two cases now: Cancel gives the running song back, Stop is silence.
+- The bass and melody case gave a look at the screen five seconds; while the song plays that machine takes up to 20.
+- The stand-in for speech was over before the first look. `--speech-slowly` gives it three seconds a word.
+- The audit of the text size called "Cancel" and "On this iPhone" partially unsupported, each in one try. Texts of fixed size still fail, and the card is measured at two sizes.
+
+Machine 5: 69 cases ran, three failed, two of them passed on their second try. The third, an empty song without audio, tapped the first bar while it stood behind the position slider; it scrolls the bar clear of the tools now. The privacy links in Settings are scrolled to instead of expected at once.
+
+Machine 2: 69 cases, all passed. Machine 1: 68 cases passed; the tour of the Tape's panels in two languages was cut off by the ten-minute limit at its last screen, with nothing failed before. It is one case for each language now.

@@ -165,8 +165,9 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["project.create-error"].exists)
         let chord = firstChord(in: app)
         XCTAssertTrue(chord.waitForExistence(timeout: 5))
-        // 84: with the audio error on top, the first bar of an empty song starts under the "No notes yet" card and the tools.
-        app.reach(chord, in: app.studioBand())
+        // 84: with the audio error on top, the first bar of an empty song starts under the "No notes yet" card, behind the tools and the
+        // position slider: the band ends at the transport below them, so the tap met the slider's row.
+        app.reach(chord, above: app.buttons["notes.open"].firstMatch)
         chord.tap()
         // 57: an empty bar opens quick chord entry on the Grid; its "More chords" opens the full editor.
         let more = app.buttons["grid.quick.more"]

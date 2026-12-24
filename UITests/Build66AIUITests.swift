@@ -179,7 +179,11 @@ final class Build66AIUITests: XCTestCase {
             for _ in 0..<4 { if kind.exists { break }; app.swipeUp() }
             XCTAssertTrue(kind.exists, "Kind \(raw)")
         }
-        XCTAssertTrue(any(app, "ai.consent.policy").exists && any(app, "ai.consent.anthropic-policy").exists, "Both privacy policies")
+        // 84: the links stand below the last kind, and the list makes its rows as they come near.
+        for link in ["ai.consent.policy", "ai.consent.anthropic-policy"] {
+            for _ in 0..<4 { if any(app, link).exists { break }; app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(any(app, link).exists, "Both privacy policies: \(link)")
+        }
         for _ in 0..<6 { if music.isHittable { break }; app.swipeDown() }
         switchOn(music)
         let withdraw = any(app, "ai.consent.withdraw")

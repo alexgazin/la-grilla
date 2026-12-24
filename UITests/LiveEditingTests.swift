@@ -4,6 +4,8 @@ import XCTest
 /// Sample-accurate audio/MIDI handover is covered by the host kernel tests.
 final class LiveEditingTests:XCTestCase {
     override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=300}
+    /// 84: while the song plays a slow machine takes up to 20 s for one look at the whole screen, so five seconds could end before the first.
+    private static let look:TimeInterval=40
 
     /// `twoParts`: a second part and the loop switched on before Play. A one-part sketch that grows into a song with parts plays
     /// through to its end and stops there (`SongLoop.afterEdit`), and the steps of the sections test take longer than its bars.
@@ -60,7 +62,7 @@ final class LiveEditingTests:XCTestCase {
             observed=value
             return restored ? value==initial:value != initial
         }
-        let result=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:nil)],timeout:5)
+        let result=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:nil)],timeout:Self.look)
         if result != .completed {
             let context=XCTAttachment(string:"Last actual switch value: \(observed ?? "unavailable")\n"+XCUIApplication().debugDescription)
             context.name="LiveEditing failed fresh bass observation — actual app hierarchy"
@@ -81,7 +83,7 @@ final class LiveEditingTests:XCTestCase {
             observed=snapshot.label
             return observed==expected
         }
-        let result=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:nil)],timeout:5)
+        let result=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:nil)],timeout:Self.look)
         if result != .completed {
             let context=XCTAttachment(string:"Last actual note count: \(observed ?? "unavailable")\n"+XCUIApplication().debugDescription)
             context.name="LiveEditing failed fresh note count — actual app hierarchy"
@@ -105,7 +107,7 @@ final class LiveEditingTests:XCTestCase {
             actual="identifier=\(snapshot.identifier), type=\(snapshot.elementType.rawValue), label=\(snapshot.label), value=\(String(describing:snapshot.value))"
             return snapshot.elementType == .staticText && snapshot.identifier==expectedIdentifier && snapshot.label=="PLAYING"
         }
-        let result=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:nil)],timeout:5)
+        let result=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:nil)],timeout:Self.look)
         if result != .completed {
             let context=XCTAttachment(string:"Expected identifier=\(expectedIdentifier), type=\(XCUIElement.ElementType.staticText.rawValue), label=PLAYING\nLast actual observation: \(actual)\n"+XCUIApplication().debugDescription)
             context.name="LiveEditing failed fresh playback observation — actual app hierarchy"
@@ -213,8 +215,9 @@ final class LiveEditingTests:XCTestCase {
         XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout:5));app.buttons["Stop"].tap()
     }
 
-    @MainActor func testAssistantWholeSongABAndStopRestoreRunningProject(){
-        let app=launchPlaying();app.buttons["assistant.open"].tap()
+    /// The Assistant with the song form's example ready to compare; the song plays under it. Returns B.
+    @MainActor private func songFormProposal(_ app:XCUIApplication)->XCUIElement{
+        app.buttons["assistant.open"].tap()
         XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:5))
         app.buttons["assistant.examples"].tap()
         XCTAssertTrue(app.navigationBars["Examples"].waitForExistence(timeout:5))
@@ -223,18 +226,34 @@ final class LiveEditingTests:XCTestCase {
         XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:5))
         let review=app.buttons["assistant.generate"];reveal(review,in:app);review.tap()
         let proposal=app.buttons["assistant.b"];reveal(proposal,in:app)
+        return proposal
+    }
+
+    /// Leaving the Assistant while the proposal plays gives the running song back.
+    @MainActor func testAssistantWholeSongABAndCancelRestoreRunningProject(){
+        let app=launchPlaying(),proposal=songFormProposal(app)
         XCTAssertTrue(app.descendants(matching:.any)["assistant.form-review"].exists)
         proposal.tap();playing(app.staticTexts["assistant.preview-state"])
         let original=app.buttons["assistant.a"];reveal(original,in:app);original.tap()
         playing(app.staticTexts["assistant.preview-state"])
         reveal(proposal,in:app);proposal.tap()
-        let stop=app.buttons["assistant.stop-preview"];reveal(stop,in:app);stop.tap()
-        playing(app.staticTexts["assistant.preview-state"])
-        XCTAssertFalse(stop.exists)
+        XCTAssertTrue(app.buttons["assistant.stop-preview"].waitForExistence(timeout:5))
         screenshot("OriginalVision-qa-live-assistant-preview")
         app.buttons["Cancel"].tap()
-        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.buttons["Stop"].waitForExistence(timeout:10),"The song that played before goes on")
         XCTAssertEqual(app.staticTexts["studio.tempo"].label,"120 BPM")
         app.buttons["Stop"].tap()
+    }
+
+    /// 84: Stop under Listen is silence, also when the song played before. The song itself is as it was.
+    @MainActor func testAssistantStopPreviewIsSilence(){
+        let app=launchPlaying(),proposal=songFormProposal(app)
+        proposal.tap();playing(app.staticTexts["assistant.preview-state"])
+        let stop=app.buttons["assistant.stop-preview"];reveal(stop,in:app);stop.tap()
+        wait(app.staticTexts["assistant.preview-state"],NSPredicate(format:"label == 'STOPPED' AND value == 'Original'"),timeout:Self.look)
+        XCTAssertFalse(stop.exists)
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout:10))
+        XCTAssertEqual(app.staticTexts["studio.tempo"].label,"120 BPM")
     }
 }

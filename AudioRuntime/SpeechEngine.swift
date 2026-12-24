@@ -374,7 +374,7 @@ import UIKit
             let words = text.split(separator: " ").map(String.init)
             var shown: [String] = []
             for word in words {
-                try? await Task.sleep(for: .milliseconds(300))
+                try? await Task.sleep(for: .milliseconds(launch.speechSlowly ? 3_000 : 300))
                 guard !Task.isCancelled else { return }
                 shown.append(word)
                 partial = shown.joined(separator: " ")

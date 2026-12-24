@@ -41,6 +41,8 @@ public struct Build60Launch: Equatable, Sendable {
     public var speechFixture: String?
     public var speechPack: String?
     public var speechError: String?
+    /// 84 · `--speech-slowly`: three seconds between the stand-in's words, so that a slow machine still sees the strip.
+    public var speechSlowly: Bool
     public var speechHandsFree: Bool
 
     public init(arguments: [String]) {
@@ -60,6 +62,7 @@ public struct Build60Launch: Equatable, Sendable {
         speechPack = value("--speech-pack") ?? (uiTesting ? "fast" : nil)
         speechError = value("--speech-error")
         speechHandsFree = arguments.contains("--speech-hands-free")
+        speechSlowly = arguments.contains("--speech-slowly")
     }
 
     /// The fixture's round trip in milliseconds: "speaker-23" → 23, "12.7" → 12.7; nil for the named
