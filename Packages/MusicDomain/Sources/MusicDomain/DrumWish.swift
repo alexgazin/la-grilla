@@ -306,7 +306,7 @@ extension DrumWish {
     /// The words of a request with the places where a colon or a dash follows ("Intro: handpan only").
     static func marked(_ text: String) -> (words: [String], colons: Set<Int>) {
         let mark = "partlabelmark"
-        var text = text.replacingOccurrences(of: ":", with: " , \(mark) , ")
+        var text = PlainRequest.text(text).replacingOccurrences(of: ":", with: " , \(mark) , ")
         for dash in [" — ", " – ", " - "] { text = text.replacingOccurrences(of: dash, with: " , \(mark) , ") }
         var words: [String] = [], colons = Set<Int>(), skip = false
         for word in InstrumentRequest.words(text) {

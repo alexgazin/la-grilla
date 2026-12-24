@@ -151,7 +151,7 @@ import Testing
 
     /// One style, a style before a broad word, a band's name that is an ordinary word, a cover and a song about something read as before.
     @Test func whatNamesOneStyleReadsAsBefore() {
-        for (words, band) in [("rock", "rock"), ("рок", "rock"), ("metal", "metal"), ("pop rock", "pop"), ("Trap: warm indie pop", "trap"), ("folk ballad", "folk"), ("ambient nirvana", "ambient"),
+        for (words, band) in [("rock", "rock"), ("рок", "rock"), ("metal", "metal"), ("pop rock", "rock"), ("Trap: warm indie pop", "trap"), ("folk ballad", "folk"), ("ambient nirvana", "ambient"),
                               ("a jazz cover of Metallica", "jazz"), ("epic space battle", "cinematic"), ("cinematic", "cinematic"), ("no metal, soft rock", "rock"), ("a pop song about a metal bird", "pop"),
                               ("handpan with a soft beat", "acoustic"), ("a song about the sea", nil), ("surface tension", nil), ("metallic hats", nil)] as [(String, String?)] {
             #expect(StyleBand.band(for: words)?.id == band, "\(words)")
@@ -586,7 +586,7 @@ import Testing
     @Test(arguments: [("rap", "boomBap"), ("рэп", "boomBap"), ("old school rap", "boomBap"), ("хипхоп", "boomBap"), ("rap, trap beat", "trap"), ("rap rock", "nu-metal"), ("rap metal", "nu-metal"),
                       ("emo rap", "boomBap"), ("trap", "trap"), ("a rapid arpeggio, techno", "techno"), ("swing", "big-band"), ("свинг", "big-band"), ("modern jazz with a swing feel", "jazz"),
                       ("house with swing", "house"), ("грандж", "grunge"), ("garage rock", "grunge"), ("гаражный рок", "grunge"), ("UK garage", "garage"), ("psytrance", "edm"), ("псай-транс", "edm"),
-                      ("бачата", "latin"), ("колыбельная", "ballad"), ("vaporwave", "synthwave")])
+                      ("бачата", "bachata"), ("колыбельная", "ballad"), ("vaporwave", "synthwave")])
     func moreStylesAreKnownByName(_ words: String, _ band: String) throws {
         #expect(StyleBand.band(for: words)?.id == band)
         let tempo = try #require(StyleTempo.choice(words, variation: 0)?.tempo)

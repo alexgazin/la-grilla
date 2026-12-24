@@ -43,27 +43,28 @@ extension StyleBand {
     /// Keys that name a moment or a mood of a song: they never beat a style named before them ("epic space battle" is epic).
     static let moments: Set<String> = ["breakdown", "брейкдаун*", "space", "космическ*", "drone", "chamber", "камерн*"]
     /// Styles played on loud guitars: any of them gives way to a loud band or artist named after it ("hard rock like Korn").
-    static let loud: Set<String> = ["rock", "hard-rock", "metal", "nu-metal", "grunge", "alt-rock", "punk", "ska-punk", "indie"]
+    static let loud: Set<String> = ["rock", "hard-rock", "metal", "symphonic-metal", "nu-metal", "grunge", "alt-rock", "punk", "ska-punk", "indie"]
     /// Words that say the song borrows another one's notes, not its style ("a jazz cover of Metallica").
     static let borrowing: Set<String> = ["cover", "covers", "tribute", "remix", "кавер", "кавера", "каверы", "трибьют", "ремикс"]
 
     /// The broad words and the styles that are a kind of them, by band id or by key; an empty set: any style named after it.
     /// Words as the table writes them, matched against the whole name ("rock" is broad, "hard rock" is not).
     private static let broadWords: [(words: [String], kinds: Set<String>)] = [
-        (["rock*", "рок*"], ["hard-rock", "metal", "nu-metal", "grunge", "alt-rock", "punk", "ska-punk", "indie", "surf", "dream-pop", "rock-ballad", "metal-ballad", "ballad"]),
-        (["metal", "heavy metal", "метал", "металл", "метала", "металом", "метале"], ["nu-metal", "metal-ballad", "ballad"]),
+        (["rock*", "рок*"], ["hard-rock", "metal", "symphonic-metal", "nu-metal", "grunge", "alt-rock", "punk", "ska-punk", "indie", "surf", "dream-pop", "rock-ballad", "metal-ballad", "ballad"]),
+        (["metal", "heavy metal", "метал", "металл", "метала", "металом", "метале"], ["nu-metal", "symphonic-metal", "metal-ballad", "ballad"]),
         (["alternative*", "альтернатив*", "alternative music", "альтернатив* музык*"], ["nu-metal", "metal", "grunge", "indie", "punk", "ska-punk", "hard-rock", "dream-pop"]),
         (["punk*", "панк*"], ["ska-punk"]),
         (["indie", "инди"], ["alt-rock", "dream-pop"]),
         (["pop", "поп", "попс*", "популярн*"], ["k-pop", "city-pop", "dream-pop", "indie", "punk", "synthwave", "ballad", "rock-ballad"]),
-        (["jazz", "джаз*"], ["jazz-trio", "big-band", "bossa", "gypsy jazz", "gipsy jazz", "manouche", "мануш*"]),
+        (["jazz", "джаз*"], ["jazz-trio", "big-band", "bossa", "gypsy-jazz"]),
         (["folk", "фолк*"], ["celtic", "bluegrass", "блюграсс", "fingerstyle"]),
-        (["blues*", "блюз*"], ["desert-western"]),
-        (["latin*", "латин*"], ["bossa", "tango", "flamenco", "reggaeton"]),
-        (["acoustic*", "акуст*"], ["fingerstyle", "folk", "country", "celtic", "flamenco", "bossa", "latin", "tango", "balkan", "indian", "desert-western", "jazz-trio", "big-band"]),
-        (["electro*", "электрон*", "edm", "эдм"], ["trip-hop", "amapiano", "chillout", "ambient", "dream-pop", "house", "techno", "garage", "trap", "drill", "phonk", "dnb", "bass", "jersey", "synthwave", "chiptune", "lofi"]),
+        (["blues*", "блюз*"], ["desert-western", "delta-blues"]),
+        (["latin*", "латин*"], ["bossa", "tango", "flamenco", "reggaeton", "bachata"]),
+        (["acoustic*", "акуст*"], ["fingerstyle", "folk", "country", "celtic", "flamenco", "bossa", "latin", "tango", "balkan", "indian", "desert-western", "jazz-trio", "gypsy-jazz", "klezmer", "delta-blues", "bachata", "fado", "chanson", "big-band",
+                                 "blues", "rock", "hard-rock", "alt-rock", "metal", "nu-metal", "punk", "grunge", "pop", "indie"]),   // 84: with an acoustic guitar
+        (["electro*", "электрон*", "edm", "эдм"], ["trip-hop", "amapiano", "chillout", "ambient", "dream-pop", "house", "techno", "garage", "trap", "drill", "phonk", "dnb", "bass", "jersey", "synthwave", "chiptune", "lofi", "metal", "nu-metal"]),
         (["hip hop*", "хип хоп*", "hiphop*", "хипхоп*", "rap", "рэп", "рэпа"], ["trap", "drill", "phonk", "lofi", "westCoast", "trip-hop", "nu-metal"]),
-        (["world*", "этно*", "ethnic*"], ["balkan", "celtic", "indian", "flamenco", "latin", "bossa", "tango", "reggae", "afro", "desert-western", "folk"]),
+        (["world*", "этно*", "ethnic*"], ["balkan", "celtic", "indian", "flamenco", "latin", "bossa", "tango", "reggae", "afro", "desert-western", "folk", "klezmer", "bachata", "fado"]),
         (["house", "хаус*"], ["amapiano"]),
         // A manner, not a style: "jazzy lo-fi", "funky house", "chill trap".
         (["chill", "чил", "чилл", "jazzy", "funky", "soulful", "bluesy", "folky"], []),
@@ -102,7 +103,8 @@ extension StyleBand {
         guard let letter = words[index].first, let keys = keyIndex[letter] else { return nil }
         var best: Key?
         for key in keys where index + key.parts.count <= words.count {
-            if let best, best.entry < key.entry || (best.entry == key.entry && best.parts.count >= key.parts.count) { continue }
+            // 84: the longest name first: "folk metal" is metal, "blues rock" rock.
+            if let best, best.parts.count > key.parts.count || (best.parts.count == key.parts.count && best.entry <= key.entry) { continue }
             let fits = key.parts.indices.allSatisfy { offset in
                 let word = words[index + offset], part = key.parts[offset]
                 return part.open ? word.hasPrefix(part.text) : word == part.text
@@ -168,7 +170,9 @@ extension StyleBand {
         }
         if acoustic { best.band = best.band.acoustic }
         if electronic { best.band = best.band.electronic }
-        best.moved = best.key != first || best.words != firstWords || artists.contains(best.key)
+        // A genre's band under a longer name ("lofi house") is that genre, whatever the first word says.
+        let joined = !best.key.isEmpty && best.length > 1 && BeatPreset.Genre(rawValue: best.band.id) != nil
+        best.moved = joined || best.key != first || best.words != firstWords || artists.contains(best.key)
         return best
     }
 
@@ -191,7 +195,12 @@ extension StyleBand.Band {
             let left = sounds.filter { if case .instrument(let id) = $0 { !electric.contains(id) } else { false } }
             return left.isEmpty ? spare : left
         }
-        return Self(id, chords: only(chords, [StyleBand.i("steel-guitar"), StyleBand.i("nylon-guitar-v2")]), bass: only(bass, [StyleBand.i("upright-pizz"), StyleBand.i("bass-finger")]),
+        // 84: an acoustic guitar for the electric one ("acoustic blues", "acoustic rock").
+        let guitars = [StyleBand.i("steel-guitar"), StyleBand.i("nylon-guitar-v2")]
+        let strums = chords.prefix(2).contains { if case .instrument(let id) = $0 { id.hasPrefix("electric-") || id == "steel-guitar" } else { false } } || ["blues", "pop", "indie"].contains(id)
+        if strums { return Self(id, chords: guitars + only(chords, []).filter { !guitars.contains($0) }, bass: only(bass, [StyleBand.i("upright-pizz"), StyleBand.i("bass-finger")]),
+                                lead: lead.isEmpty ? [] : only(lead, []), kit: kit, kits: kits, beat: beat, genre: genre, yields: yields, signature: 2) }
+        return Self(id, chords: only(chords, guitars), bass: only(bass, [StyleBand.i("upright-pizz"), StyleBand.i("bass-finger")]),
                     lead: lead.isEmpty ? [] : only(lead, []), kit: kit, kits: kits, beat: beat, genre: genre, yields: yields, signature: signature)
     }
 

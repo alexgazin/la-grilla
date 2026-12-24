@@ -24,7 +24,7 @@ enum SoftBeats {
 
     static func isJazz(_ words: String) -> Bool {
         let profile = MusicStyleProfile.resolve(words: words)
-        return profile?.family == .jazz || [.londonJazz, .nordicJazz, .spiritualJazz].contains(profile?.subFamily) || ["jazz-trio", "big-band", "modern-jazz"].contains(StyleBand.band(for: words)?.id)
+        return profile?.family == .jazz || [.londonJazz, .nordicJazz, .spiritualJazz].contains(profile?.subFamily) || ["jazz-trio", "gypsy-jazz", "big-band", "modern-jazz"].contains(StyleBand.band(for: words)?.id)
     }
 
     /// The song has a handpan, its band brings one, or its words name one.

@@ -78,11 +78,11 @@ public enum StyleBand {
         t.append((["metal ballad", "метал баллад*", "металл баллад*"],
                   Band("metal-ballad", chords: [i("grand-steinway"), i("electric-clean"), i("nylon-guitar-v2"), i("strings-ensemble")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("upright-pizz")], lead: [i("strings-ensemble"), i("violins"), i("cello-solo")],
-                       kit: "kit-rock", kits: ["kit-studio"])))
+                       kit: "kit-rock", kits: ["kit-studio"], signature: 3)))
         t.append((["rock ballad", "power ballad", "рок баллад*"],
                   Band("rock-ballad", chords: [i("electric-clean"), i("grand-steinway"), i("nylon-guitar-v2"), i("strings-ensemble"), i("rhodes")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("upright-pizz")], lead: [i("strings-ensemble"), i("violins"), i("cello-solo")],
-                       kit: "kit-rock", kits: ["kit-studio", "kit-brushes"])))
+                       kit: "kit-rock", kits: ["kit-studio", "kit-brushes"], signature: 3)))
         t.append((["ska punk", "ска панк*", "skacore"],
                   Band("ska-punk", chords: [i("organ-drawbar"), i("electric-muted"), i("electric-overdrive"), i("electric-clean")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], lead: [i("trumpet-staccato"), i("trombone"), i("sax-tenor")],
@@ -90,20 +90,26 @@ public enum StyleBand {
         t.append((["jazz trio", "piano trio", "джаз* трио"],
                   Band("jazz-trio", chords: [i("grand-steinway"), i("upright-piano"), i("piano-v2"), i("rhodes")],
                        bass: [i("upright-pizz"), i("contrabass"), i("upright-arco")], kit: "kit-brushes", kits: ["kit-studio"])))
-        t.append((["big band", "swing band", "swing jazz", "биг бэнд", "биг бенд", "бигбэнд", "swing", "свинг", "свингов*"],
+        t.append((["dixieland", "диксиленд*", "big band", "swing band", "swing jazz", "биг бэнд", "биг бенд", "бигбэнд", "swing", "свинг", "свингов*"],
                   Band("big-band", chords: [i("grand-steinway"), i("piano-v2"), i("upright-piano"), i("archtop-guitar")],
                        bass: [i("upright-pizz"), i("contrabass")], lead: [i("brass-section"), i("trumpet"), i("sax-tenor"), i("trombone")],
                        kit: "kit-brushes", kits: ["kit-studio"], genre: .jazz)))
         t.append((["bossa*", "босса*", "боссанов*", "samba", "самб*", "brazil*", "бразил*"],
-                  Band("bossa", chords: [i("nylon-guitar-v2"), i("rhodes"), i("grand-steinway"), i("steel-guitar"), i("vibes")],
+                  Band("bossa", chords: [i("nylon-guitar-v2"), i("archtop-guitar"), i("rhodes"), i("grand-steinway"), i("steel-guitar"), i("vibes")],
                        bass: [i("upright-pizz"), i("bass-finger"), i("contrabass")], lead: [i("concert-flute"), i("sax-tenor"), i("vibes"), i("clarinet")],
-                       kit: "kit-hand-percussion", kits: ["kit-brushes", "kit-cajon"], genre: .jazz)))
-        t.append((["salsa", "сальс*", "latin*", "латин*", "cumbia", "кумби*", "mambo", "мамбо", "cuban", "кубин*", "bachata", "бачат*", "merengue", "меренге"],
+                       kit: "kit-hand-percussion", kits: ["kit-brushes", "kit-cajon"], genre: .jazz, signature: 2)))
+        t.append((["salsa", "сальс*", "latin*", "латин*", "cumbia", "кумби*", "mambo", "мамбо", "cuban", "кубин*", "merengue", "меренге"],
                   Band("latin", chords: [i("grand-steinway"), i("piano-v2"), i("upright-piano"), i("nylon-guitar-v2"), i("vibes")],
                        bass: [i("upright-pizz"), i("bass-finger"), i("contrabass")], lead: [i("brass-section"), i("trumpet"), i("concert-flute"), i("vibes")],
                        kit: "kit-hand-percussion", kits: ["kit-african", "kit-cajon"], genre: .afro)))
-        // 74: brass-band and fiddle music of the Balkans, klezmer and gypsy jazz (a plain "gypsy" stays flamenco).
-        t.append((["balkan*", "балкан*", "klezmer", "клезмер*", "gypsy jazz", "gipsy jazz", "manouche", "мануш*", "цыганск* джаз*", "goran bregovic"],
+        // 84: gypsy jazz is guitars, a violin and a double bass (it played an accordion and a tuba).
+        t.append((["gypsy jazz", "gipsy jazz", "manouche", "мануш*", "цыганск* джаз*"],
+                  Band("gypsy-jazz", chords: [i("archtop-guitar"), i("steel-guitar"), i("nylon-guitar-v2")], bass: [i("upright-pizz"), i("contrabass")], lead: [i("violin-solo"), i("clarinet")],
+                       kit: "kit-brushes", kits: ["kit-studio"], genre: .jazz, signature: 1)))
+        // 74: brass-band and fiddle music of the Balkans and klezmer (a plain "gypsy" stays flamenco).
+        t.append((["klezmer", "клезмер*"],
+                  Band("klezmer", chords: [i("accordion"), i("upright-piano"), i("brass-section")], bass: [i("tuba"), i("upright-pizz")], lead: [i("clarinet"), i("violin-solo")], kit: "kit-hand-percussion", kits: ["kit-studio"], genre: .acoustic, signature: 1)))
+        t.append((["balkan*", "балкан*", "goran bregovic", "polka", "полька", "польку"],
                   Band("balkan", chords: [i("accordion"), i("archtop-guitar"), i("clarinet"), i("brass-section"), i("upright-piano")],
                        bass: [i("tuba"), i("upright-pizz"), i("contrabass")], lead: [i("violin-solo"), i("clarinet"), i("trumpet"), i("accordion")],
                        kit: "kit-hand-percussion", kits: ["kit-cajon", "kit-studio"], genre: .world)))
@@ -114,20 +120,20 @@ public enum StyleBand {
         t.append((["tango", "танго"],
                   Band("tango", chords: [i("accordion"), i("grand-steinway"), i("violins"), i("strings-ensemble")],
                        bass: [i("contrabass"), i("upright-pizz"), i("upright-arco")], lead: [i("violin-solo"), i("oboe"), i("clarinet")],
-                       kits: ["kit-hand-percussion"], genre: .acoustic)))
+                       kits: ["kit-hand-percussion"], genre: .acoustic, signature: 1)))
         t.append((["reggae", "регги", "рэгги", "ska", "ска", "dub", "даб", "dancehall", "дэнсхолл"],
                   Band("reggae", chords: [i("electric-muted"), i("organ-drawbar"), i("rhodes"), i("piano-v2")],
                        bass: [i("bass-flatwound"), i("bass-finger"), i("bass-vintage")], lead: [i("organ-drawbar"), i("trumpet"), i("sax-tenor"), i("harmonica")],
-                       kit: "kit-studio", kits: ["kit-hand-percussion", "kit-lofi"])))
+                       kit: "kit-studio", kits: ["kit-hand-percussion", "kit-lofi"], signature: 1)))
         t.append((["country", "кантри", "bluegrass", "блюграсс"],
-                  Band("country", chords: [i("steel-guitar"), i("honky-tonk"), i("banjo"), i("upright-piano"), i("ukulele")],
+                  Band("country", chords: [i("steel-guitar"), i("banjo"), i("honky-tonk"), i("upright-piano"), i("ukulele")],
                        bass: [i("upright-pizz"), i("bass-finger"), i("bass-vintage")], lead: [i("banjo"), i("harmonica"), i("violin-solo")],
-                       kit: "kit-studio", kits: ["kit-cajon", "kit-brushes"], genre: .acoustic)))
+                       kit: "kit-studio", kits: ["kit-cajon", "kit-brushes"], genre: .acoustic, signature: 2)))
         t.append((["celtic", "кельт*", "irish", "ирландск*", "scottish", "шотландск*"],
                   Band("celtic", chords: [i("folk-harp"), i("nylon-guitar-v2"), i("accordion"), i("strings-ensemble"), i("concert-harp")],
                        bass: [i("upright-pizz"), i("contrabass"), i("bass-finger")], lead: [i("recorder"), i("violin-solo"), i("concert-flute"), i("oboe")],
                        kit: "kit-hand-percussion", kits: ["kit-cajon"], genre: .world)))
-        t.append((["folk*", "фолк*", "singer songwriter", "бард", "барды", "бардовск*", "americana"],
+        t.append((["folk*", "фолк*", "indie folk", "инди фолк*", "singer songwriter", "бард", "барды", "бардовск*", "americana"],
                   Band("folk", chords: [i("steel-guitar"), i("nylon-guitar-v2"), i("ukulele"), i("strumstick"), i("upright-piano")],
                        bass: [i("upright-pizz"), i("bass-finger"), i("contrabass")], lead: [i("violin-solo"), i("harmonica"), i("concert-flute"), i("accordion")],
                        kit: "kit-cajon", kits: ["kit-hand-percussion", "kit-brushes"], genre: .acoustic)))
@@ -141,6 +147,25 @@ public enum StyleBand {
                        kit: "kit-studio", kits: ["kit-brushes", "kit-hand-percussion"], genre: .rnb)))
         // 74: neo soul stays the R&B band; plain soul and Motown get their own.
         t.append((["neo soul", "neosoul", "нео соул*", "неосоул*"], band(for: .rnb)))
+        // 84 · Two styles joined: the second is what it is ("lofi house" was a slow lo-fi, "ambient techno" had no drums).
+        t.append((["latin house", "латин хаус*", "lofi house", "lo fi house", "лоуфай хаус*", "лоу фай хаус*", "лофай хаус*", "gospel house", "jazz house", "джаз хаус*", "ambient house", "disco house", "диско хаус*", "soulful house",
+                   "afro house", "афро хаус*"], band(for: .house)))
+        t.append((["ambient techno", "эмбиент техно", "dub techno", "даб техно", "acid techno"], band(for: .techno)))
+        t.append((["latin trap", "латин трэп*", "ambient trap"], band(for: .trap)))
+        t.append((["jazz hip hop", "джаз* хип хоп*", "jazz rap", "джаз* рэп"], band(for: .boomBap)))
+        t.append((["jazz funk", "джаз фанк*", "soul funk"], band(for: .funk)))
+        t.append((["pop rock", "поп рок*", "jazz rock", "джаз рок*"], band(for: .rock)))
+        t.append((["g funk", "gfunk", "джи фанк*"], band(for: .westCoast)))
+        t.append((["zouk", "зук", "kizomba", "кизомба", "кизомбу"], band(for: .afro)))
+        t.append((["delta blues", "дельта блюз*", "country blues"],
+                  Band("delta-blues", chords: [i("steel-guitar"), i("nylon-guitar-v2"), i("banjo")], bass: [i("upright-pizz"), i("contrabass")], lead: [i("harmonica"), i("violin-solo")], kit: "kit-brushes", kits: ["kit-cajon"], genre: .acoustic, signature: 1)))
+        t.append((["chanson", "шансон*", "авторск* песн*"],
+                  Band("chanson", chords: [i("nylon-guitar-v2"), i("steel-guitar"), i("accordion"), i("upright-piano")], bass: [i("upright-pizz"), i("contrabass")], lead: [i("accordion"), i("violin-solo"), i("clarinet")],
+                       kit: "kit-brushes", genre: .acoustic, signature: 2)))
+        t.append((["fado", "фаду", "романс", "романса", "романсы"],
+                  Band("fado", chords: [i("nylon-guitar-v2"), i("steel-guitar"), i("strumstick")], bass: [i("contrabass"), i("upright-pizz")], lead: [i("violin-solo"), i("strumstick")], kit: "kit-brushes", genre: .acoustic, signature: 2)))
+        t.append((["bachata", "бачат*"],
+                  Band("bachata", chords: [i("steel-guitar"), i("electric-clean"), i("nylon-guitar-v2")], bass: [i("bass-finger"), i("upright-pizz")], lead: [i("electric-clean"), i("trumpet")], kit: "kit-hand-percussion", kits: ["kit-cajon"], genre: .afro, signature: 2)))
         t.append((["soul", "соул*", "motown", "мотаун*", "northern soul"],
                   Band("soul", chords: [i("rhodes"), i("grand-steinway"), i("organ-drawbar"), i("electric-clean"), i("vibes")],
                        bass: [i("bass-flatwound"), i("bass-finger"), i("bass-vintage")], lead: [i("sax-tenor"), i("trumpet"), i("strings-ensemble"), i("vibes")],
@@ -194,23 +219,27 @@ public enum StyleBand {
         t.append((["surf", "surf rock", "surf music", "серф*", "dick dale", "дик дейл"],
                   Band("surf", chords: [i("electric-clean"), i("archtop-guitar"), i("electric-muted"), i("organ-drawbar")],
                        bass: [i("bass-vintage"), i("bass-finger")], lead: [i("electric-clean"), i("vibes"), i("organ-drawbar")],
-                       kit: "kit-rock", kits: ["kit-studio"], genre: .rock)))
+                       kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 3)))
         t.append((["amapiano", "амапиано", "gqom", "гком"],
                   Band("amapiano", chords: [i("rhodes"), pad, i("piano-v2"), pluck, i("kalimba")],
                        bass: [synthBass, i("bass-finger"), i("upright-pizz")], lead: [i("kalimba"), i("concert-flute"), i("sax-alto"), softLead],
                        kit: "kit-studio", kits: ["kit-african", "kit-hand-percussion"], genre: .afro)))
         // 74: the heavy styles, each its own band (they were all "punk").
-        t.append((["rapcore", "рэпкор*", "rap rock", "рэп рок", "rap metal", "рэп метал*", "nu metal", "ню метал*", "numetal", "нюметал*", "нью метал*", "ньюметал*", "ну метал*",
+        t.append((["rapcore", "рэпкор*", "rap rock", "рэп рок", "rap metal", "рэп метал*", "trap metal", "трэп метал*", "industrial metal", "индастриал метал*", "nu metal", "ню метал*", "numetal", "нюметал*", "нью метал*", "ньюметал*", "ну метал*",
                    // 84: his "nu/alt-metal", with its spellings (a hyphen or a slash splits the words).
                    "alt metal", "altmetal", "альт метал*", "альтметал*", "nu alt metal", "nu alternative metal", "ню альт метал*", "нью альт метал*", "post hardcore", "пост хардкор*", "papa roach", "корн", "дефтонс*", "фолинг ин реверс", "linkin park", "линкин парк*", "korn", "limp bizkit", "лимп бизкит*", "static x", "статик икс*", "slipknot", "слипкнот*", "system of a down", "rage against the machine", "deftones",
                    "falling in reverse", "фоллинг ин реверс", "bring me the horizon", "bad omens", "metalcore", "металкор*", "djent", "джент", "breakdown", "брейкдаун*", "альтернатив* метал*", "alternative metal"],
                   Band("nu-metal", chords: [i("electric-overdrive"), i("electric-muted"), i("piano-v2"), i("electric-clean")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 1)))
+        // 84: an orchestra over the guitars.
+        t.append((["symphonic metal", "симфоническ* метал*", "nightwish", "folk metal", "фолк метал*", "celtic metal", "viking metal", "pagan metal"],
+                  Band("symphonic-metal", chords: [i("electric-overdrive"), i("electric-muted"), i("strings-tremolo")], bass: [i("bass-vintage"), i("bass-finger")], lead: [i("strings-ensemble"), i("violins")],
+                       kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 1)))
         t.append((["metal", "heavy metal", "метал", "металл", "метала", "металом", "метале", "metallica", "металлика", "металлик*", "rammstein", "рамштайн*", "iron maiden", "айрон мэйден*", "motorhead", "black sabbath",
                    "slayer", "megadeth", "pantera"],
                   Band("metal", chords: [i("electric-overdrive"), i("electric-muted"), i("organ-church"), i("strings-tremolo")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 1)))
-        t.append((["hard rock", "хард рок", "scorpions", "скорпионс*", "скорпионз*", "ac dc", "acdc", "guns n roses", "guns and roses", "ганс н роузес", "deep purple", "дип перпл", "led zeppelin", "лед зеппелин*", "aerosmith", "тяжел* рок*", "the offspring",
+        t.append((["hard rock", "хард рок", "scorpions", "скорпионс*", "скорпионз*", "ac dc", "acdc", "guns n roses", "guns and roses", "ганс н роузес", "deep purple", "дип перпл", "led zeppelin", "лед зеппелин*", "aerosmith", "тяжел* рок*", "the offspring", "blues rock", "блюз рок*", "psychedelic rock", "психоделич* рок*", "space rock", "спейс рок*", "southern rock",
                    "classic rock", "heavy rock", "классическ* рок*", "классик рок*", "хэви рок*", "хеви рок*"],
                   Band("hard-rock", chords: [i("electric-overdrive"), i("electric-clean"), i("organ-drawbar"), i("honky-tonk")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], lead: [i("electric-clean"), i("organ-drawbar"), i("harmonica")],
@@ -218,10 +247,11 @@ public enum StyleBand {
         t.append((["grunge", "гранж*", "грандж*", "garage rock", "гараж* рок*", "post grunge", "nirvana", "нирван*", "pearl jam", "soundgarden", "alice in chains"],
                   Band("grunge", chords: [i("electric-overdrive"), i("electric-muted"), i("electric-clean"), i("archtop-guitar")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 1)))
-        t.append((["alternative rock", "alt rock", "альт рок*", "альтернатив* рок*", "альтернатива", "альтернативу", "альтернативка", "альтернатив* музык*", "alternative music", "britpop", "kasabian", "касабиан*", "industrial rock", "индастриал*", "evanescence", "radiohead", "arctic monkeys", "foo fighters"],
-                  Band("alt-rock", chords: [i("rhodes"), i("electric-clean"), i("electric-overdrive"), i("piano-v2"), i("electric-muted")],
+        t.append((["indie rock", "инди рок*", "folk rock", "фолк рок*", "post punk", "postpunk", "пост панк*", "постпанк*", "new wave", "нью вейв", "нью уэйв",   // 84
+                   "alternative rock", "alt rock", "альт рок*", "альтернатив* рок*", "альтернатива", "альтернативу", "альтернативка", "альтернатив* музык*", "alternative music", "britpop", "kasabian", "касабиан*", "industrial rock", "индастриал*", "evanescence", "radiohead", "arctic monkeys", "foo fighters"],
+                  Band("alt-rock", chords: [i("electric-clean"), i("electric-overdrive"), i("electric-muted"), i("rhodes"), i("piano-v2")],
                        bass: [i("bass-finger"), i("bass-vintage"), i("bass-flatwound")], lead: [i("organ-drawbar"), i("glockenspiel"), i("electric-clean")],
-                       kit: "kit-rock", kits: ["kit-studio"], genre: .rock)))
+                       kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 3)))
         t.append((["punk*", "панк*", "emo", "эмо", "ramones", "sex pistols", "green day"],
                   Band("punk", chords: [i("electric-overdrive"), i("electric-muted"), i("electric-clean")],
                        bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], kit: "kit-rock", kits: ["kit-studio"], genre: .rock, signature: 1)))
@@ -241,14 +271,17 @@ public enum StyleBand {
         t.append((["chillout", "chill out", "чиллаут*", "чилаут*", "downtempo", "даунтемп*", "lounge", "лаунж*", "космическ*", "space", "carbon based lifeforms"],
                   Band("chillout", chords: [i("rhodes"), pad, i("upright-piano"), i("concert-harp"), i("vibes")],
                        bass: [i("bass-finger"), synthBass, i("bass-flatwound")], lead: [i("vibes"), softLead, i("concert-flute"), i("sax-alto")], genre: .lofi)))
-        t.append((["cinematic", "кинематограф*", "film score", "soundtrack*", "саундтрек*", "epic", "эпическ*", "orchestral", "оркестров*", "trailer"],
+        t.append((["marching band", "marching brass", "военн* марш*", "духов* марш*"],   // 84
+                  Band("marching-band", chords: [i("brass-section"), i("french-horn"), i("trombone")], bass: [i("tuba"), i("trombone")], lead: [i("trumpet"), i("piccolo"), i("clarinet")],
+                       kit: "kit-orchestral", kits: ["kit-studio"], genre: .rock, signature: 1)))
+        t.append((["cinematic", "кинематограф*", "film score", "film music", "movie music", "музык* для кино", "музык* для фильм*", "киномузык*", "soundtrack*", "саундтрек*", "epic", "эпическ*", "orchestral", "оркестров*", "trailer"],
                   Band("cinematic", chords: [i("strings-ensemble"), i("violins"), i("grand-steinway"), i("concert-harp")],
                        bass: [i("cellos"), i("contrabass"), i("upright-arco")], lead: [i("french-horn"), i("trumpet"), i("oboe"), i("violin-solo")],
                        kit: "kit-orchestral", genre: .rock, yields: true)))
-        t.append((["classical", "классическ* музык*", "chamber", "камерн*", "baroque", "барокко", "string quartet", "квартет*"],
+        t.append((["classical", "neoclassical", "neo classical", "неоклассик*", "неоклассич*", "классическ* музык*", "chamber", "камерн*", "baroque", "барокко", "string quartet", "квартет*"],
                   Band("classical", chords: [i("strings-ensemble"), i("violins"), i("grand-steinway"), i("concert-harp"), i("harpsichord")],
                        bass: [i("cello-solo"), i("cellos"), i("contrabass")], lead: [i("violin-solo"), i("concert-flute"), i("oboe"), i("clarinet")], beat: false)))
-        t.append((["edm", "эдм", "trance", "транс", "psytrance", "psy trance", "псайтранс*", "псай транс*", "eurodance", "евродэнс*", "евроденс*", "future bass",
+        t.append((["edm", "эдм", "hardstyle", "хардстайл*", "hardbass", "хардбас*", "hardcore techno", "trance", "транс", "psytrance", "psy trance", "псайтранс*", "псай транс*", "eurodance", "евродэнс*", "евроденс*", "future bass",
                    "breakbeat", "брейкбит*", "big beat", "электронн*", "электроник*"],
                   Band("edm", chords: [pad, pluck, softLead, i("piano-v2")], bass: [synthBass, i("bass-finger")], lead: [pluck, softLead, i("glockenspiel")], genre: .house)))
         return t
@@ -287,8 +320,8 @@ public enum StyleBand {
                                 lead: [i("kalimba"), i("mbira"), i("concert-flute")])
         case .funk: return Band(id, chords: [i("electric-muted"), i("rhodes"), i("organ-drawbar"), i("piano-v2")], bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")],
                                 lead: [i("brass-section"), i("sax-tenor"), i("trombone")])
-        case .rock: return Band(id, chords: [i("electric-overdrive"), i("electric-clean"), i("organ-drawbar"), i("piano-v2"), i("archtop-guitar")],
-                                bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], lead: [i("electric-clean"), i("organ-drawbar"), i("harmonica")])
+        case .rock: return Band(id, chords: [i("electric-overdrive"), i("electric-clean"), i("electric-muted"), i("organ-drawbar"), i("piano-v2"), i("archtop-guitar")],
+                                bass: [i("bass-vintage"), i("bass-finger"), i("bass-flatwound")], lead: [i("electric-clean"), i("organ-drawbar"), i("harmonica")], signature: 3)
         case .synthwave: return Band(id, chords: [pad, pluck, softLead, i("rhodes")], bass: [synthBass, i("bass-finger")], lead: [softLead, i("sax-alto"), pluck])
         case .chiptune: return Band(id, chords: [pluck, softLead, pad], bass: [synthBass], lead: [softLead, pluck])
         case .jazz: return Band(id, chords: [i("grand-steinway"), i("rhodes"), i("archtop-guitar"), i("upright-piano"), i("vibes")],
@@ -341,10 +374,12 @@ public enum StyleBand {
         "ska-punk": "punk", "nu-metal": "punk", "metal": "punk", "grunge": "punk", "hard-rock": "rock", "alt-rock": "rock", "surf": "rock",
         "metal-ballad": "rock-ballad", "disco": "funk", "soul": "rnb", "city-pop": "pop", "k-pop": "pop", "dream-pop": "chillout", "trip-hop": "chillout",
         "balkan": "celtic", "amapiano": "house", "indian": "celtic", "fingerstyle": "folk",
+        "gypsy-jazz": "jazz-trio", "klezmer": "celtic", "delta-blues": "blues", "bachata": "latin", "symphonic-metal": "punk", "chanson": "folk", "fado": "folk", "marching-band": "cinematic",
     ]
     static let drumAlias: [String: String] = [
         "ska-punk": "punk", "nu-metal": "punk", "metal": "punk", "grunge": "punk", "metal-ballad": "rock-ballad", "disco": "funk", "soul": "gospel",
         "desert-western": "folk", "fingerstyle": "folk", "city-pop": "indie", "k-pop": "indie", "dream-pop": "indie", "trip-hop": "chillout", "balkan": "folk", "amapiano": "edm",
+        "gypsy-jazz": "jazz-trio", "klezmer": "folk", "delta-blues": "blues", "bachata": "latin", "symphonic-metal": "punk", "chanson": "folk", "fado": "folk",
     ]
 
     // MARK: Reading the words
@@ -384,6 +419,14 @@ public enum StyleBand {
     /// 84: an "electric guitar" is the overdriven one in a style that lives on it ("metal, electric guitars"), and a "clean guitar" the clean one.
     public static func resolvingBareGuitar(_ instruments: BackingPlan.Instruments, words: String) -> BackingPlan.Instruments {
         var result = instruments
+        // 84: "keys" are the style's own keyboard: the electric piano of a funk band, the organ of a rock band.
+        if result.chords == "piano-v2" || result.melody == "piano-v2", InstrumentRequest.readings(InstrumentRequest.words(words)).contains(where: { $0.entry.id == "piano-v2" && $0.isKeys(in: words) }),
+           let own = band(for: words)?.chords.lazy.compactMap({ sound -> String? in
+               guard case .instrument(let id) = sound, let entry = InstrumentCatalog.entry(id), entry.family == .keys, !["accordion", "harmonica"].contains(id), !InstrumentRequest.refuses(id, in: words) else { return nil }
+               return id
+           }).first {
+            if result.chords == "piano-v2" { result.chords = own } else { result.melody = own }
+        }
         guard result.chords == "steel-guitar" || result.chords == "electric-clean", let first = band(for: words)?.chords.first,
               case .instrument(let id) = first, InstrumentCatalog.entry(id)?.family == .guitar else { return instruments }
         // Flamenco and bossa nova have a guitar of their own, with nylon strings.
@@ -552,8 +595,10 @@ public enum StyleBand {
         let twoGuitars = lead != .elsewhere && named.melody == nil && InstrumentCatalog.entry(named.chords)?.family == .guitar && InstrumentRequest.namesTwoGuitars(source)
         var lineup = Lineup(instruments: BackingPlan.Instruments(), only: only, refusesBass: refusesBass, refusesDrums: refusesDrums, band: band)
         // 84: a guitarist plays over a rhythm guitar where the style stands on one (rock, metal).
-        let rhythmGuitar = ownGuitars && InstrumentCatalog.entry(own.first)?.family == .guitar
+        let rhythmGuitar = ownGuitars && InstrumentCatalog.entry(own.first)?.family == .guitar && !["alt-rock", "country", "blues", "rock"].contains(band?.id ?? "")
+        let synthsOnly = InstrumentRequest.asksOnlySynths(words)
         func isRefused(_ id: String, _ role: TrackRole? = nil) -> Bool {
+            if synthsOnly, role != .drums, InstrumentCatalog.entry(id).map({ $0.family != .synth && !$0.isKit }) == true { return true }
             if own.contains(id), !(rhythmGuitar && role == .harmony) { return true }
             if role == .melody, refused.solos.contains(id) { return true }
             return profile?.replaces(id) == true || InstrumentCatalog.entry(id).map(refused.covers) ?? false
@@ -639,6 +684,7 @@ public enum StyleBand {
             } else if profile?.isElectronic == true, role == .bass, !sounds.isEmpty {
                 sounds = [synthBass] + sounds
             }
+            if synthsOnly { sounds = sounds.filter(Self.isSynth) + (role == .bass ? [synthBass] : role == .harmony ? [Self.pad, Self.pluck] : [Self.softLead]) }
             func fits(_ sound: Sound) -> Bool {
                 guard playable(sound, role: role) else { return false }
                 switch sound {
@@ -725,6 +771,8 @@ public enum StyleBand {
         if !refusesBass { fill(.bass, bassSounds, allowed: fills || (only && wantsBass), into: \.bass, at: 1) }
         // 84: a lead of its own, not the chords' instrument again (two guitars are a band).
         var leads = band.map { band in Self.isGuitarsOnly(band.chords) ? band.lead : band.lead.filter { $0 != lineup.instruments.chords.map(Sound.instrument) } } ?? []
+        // 84: "metal with keys", "punk, organ": the keys hold the chords, and the guitar that is the style plays over them.
+        if let band, band.genre == .rock || band.id == "rock", band.signature > 0, Self.isGuitarsOnly(Array(band.chords.prefix(band.signature))), let held = asked[0], InstrumentCatalog.entry(held)?.family != .guitar { leads = Array(band.chords.prefix(1)) }
         if twoGuitars {
             let chords = lineup.instruments.chords.flatMap { InstrumentCatalog.repair($0)?.entry.id } ?? ""
             leads = (leads + (chords.hasPrefix("electric") ? [i("electric-clean"), i("archtop-guitar"), i("steel-guitar")] : [i("nylon-guitar-v2"), i("steel-guitar")])).filter { Self.isGuitarsOnly([$0]) && $0 != i(chords) }
@@ -844,7 +892,12 @@ public enum StyleBand {
 extension InstrumentRequest {
     /// Words that limit the band to the instruments named ("only piano", "just guitar and voice",
     /// «только пианино», "solo piano"); "solo" counts before the instrument, not in "a sax solo".
+    /// 84: "strings only in the chorus" and «орган только в припеве» are about a part, "just like Coldplay" about nobody.
+    private static let placed: Set<String> = ["in", "on", "at", "during", "for", "from", "until", "after", "before", "like", "as", "about", "under", "в", "во", "на", "до", "после", "с", "со", "под", "как", "для", "про"]
     static let onlyBefore: Set<String> = ["only", "just", "solo", "только", "лишь", "соло"]
+    private static let lone = ["solo", "lone", "one", "single", "соло", "сольн", "один", "одн", "одинок"]
+    /// Words beside a lone instrument that name no other sound: "suite for solo cello", «соло на виолончели».
+    private static let aside: Set<String> = ["a", "an", "the", "piece", "suite", "sonata", "for", "on", "на", "для", "пьеса", "сюита", "соната"]
     static let onlyAfter: Set<String> = ["only", "alone", "только"]
 
     /// True when the words limit the band to the instruments they name: an "only" word up to three
@@ -855,14 +908,49 @@ extension InstrumentRequest {
         let wanted = readings(list).filter { !$0.negated }
         if RhythmOnly(text).only { return true }
         guard let first = wanted.first, IntroLead.parse(text) == nil else { return false }
+        // 84: "a lone trumpet", «один рояль», "piano solo piece": nothing else is said.
+        let others = list.indices.filter { place in !isPunctuation(list[place]) && !wanted.contains { $0.index <= place && place < $0.index + $0.length } }.map { list[$0] }
+        // The tempo and the key say nothing of the players: "handpan solo, D minor, 80 BPM", «гитара, 80 BPM, ми минор, больше ничего».
+        let told = list.indices.last.map { list[$0] == "only" && $0 > 0 && (isPunctuation(list[$0 - 1]) || isFact(list[$0 - 1])) } ?? false
+        if told { return true }
+        func isLone(_ word: String) -> Bool { lone.contains { word.hasPrefix($0) } }
+        let spoken = others.filter { !isFact($0) }
+        if wanted.count == 1, spoken.count < 5, spoken.contains(where: isLone) || isLone(list[first.index]), spoken.allSatisfy({ aside.contains($0) || isLone($0) }) { return true }
+        // "Only bass, drums and sax": the bass and the drums stand before the first instrument named. "Sax and only sax".
+        for start in list.indices where onlyBefore.contains(list[start]) && !isSolo(list[start]) {
+            var place = start + 1
+            while place < list.count, isBassWord(list[place]) || isBeatWord(list[place]) || [",", "and", "и", "a", "the"].contains(list[place]) { place += 1 }
+            if place > start + 1 || Set(wanted.map(\.entry.id)).count == 1, wanted.contains(where: { $0.index == place }), !RhythmOnly.changes(list, from: start, to: place) { return true }
+        }
         var back = first.index - 1
         while back >= 0, first.index - back <= 3, !isPunctuation(list[back]) {
-            if onlyBefore.contains(list[back]), !RhythmOnly.changes(list, from: back, to: first.index) { return true }
+            if onlyBefore.contains(list[back]), !RhythmOnly.changes(list, from: back, to: first.index), !placed.contains(list[back + 1]) || ["с", "со", "with"].contains(list[back + 1]) {
+                // «Джаз с соло на саксофоне», "jazz with a solo violin": a player of the band.
+                let solo = isSolo(list[back]), before = back > 0 ? list[back - 1] : ""
+                if !solo || (back + 1 == first.index && !["a", "the", "with", "с", "and", "и", "или"].contains(before)) || wanted.count == 1 && StyleBand.style(text) == nil && RulesBackingComposer.styleGenre(text) == nil { return true }
+            }
             back -= 1
         }
         return wanted.contains { reading in
             let after = reading.index + reading.length
-            return after < list.count && onlyAfter.contains(list[after])
+            return after < list.count && onlyAfter.contains(list[after]) && !(after + 1 < list.count && placed.contains(list[after + 1]))
+        }
+    }
+
+    /// 84 · A word of a tempo or a key: "80", "BPM", "D", "Kurd", «ми», «миноре».
+    private static func isFact(_ word: String) -> Bool {
+        Double(word) != nil || word.count == 1 && ("a"..."g").contains(word) || ["до", "ре", "ми", "фа", "соль", "ля", "си"].contains(word)
+            || ["bpm", "бпм", "tempo", "темп", "minor", "major", "минор", "мажор", "sharp", "flat", "диез", "бемоль", "kurd", "dorian", "дорийск"].contains { word.hasPrefix($0) }
+    }
+
+    /// 84 · "Only synths", «всё только на синтезаторах»: no recorded instrument beside them (the drums stay).
+    static func asksOnlySynths(_ text: String) -> Bool {
+        let list = words(text)
+        guard !readings(list).contains(where: { !$0.negated && !$0.entry.isKit }) else { return false }
+        return list.indices.contains { index in
+            isSynthWord(list[index]) && !negated(list, at: index) && ((1...3).contains { back in
+                index >= back && ["only", "только", "одни", "одних"].contains(list[index - back]) && (1..<max(back, 1)).allSatisfy { ["on", "with", "the", "на", "с"].contains(list[index - $0]) }
+            } || (index + 1 < list.count && onlyAfter.contains(list[index + 1])))
         }
     }
 
@@ -875,6 +963,8 @@ extension InstrumentRequest {
     struct Refusals {
         /// The recordings the names left out stand for (`InstrumentRequest.kin`).
         let ids: Set<String>
+        /// The recordings the words name as wanted: "piano, no toy keys" and "trumpet, but no other brass" leave out the rest of the family.
+        let wanted: Set<String>
         /// The ones whose solos are refused ("no guitar solos"): not on the lead.
         let solos: Set<String>
         let winds: Set<InstrumentFamily>
@@ -891,7 +981,12 @@ extension InstrumentRequest {
             }
             // «Без перегруженной бас-гитары» leaves out that sound, not the bass guitar.
             let left = InstrumentRequest.readings(list).filter { $0.negated && !$0.own && !($0.entry.family == .bass && InstrumentRequest.qualifiedBass(list, at: $0.index)) }
-            ids = left.filter { !isAboutSolo($0) }.reduce(into: []) { $0.formUnion(InstrumentRequest.kin($1, in: list)) }
+            // What gives way ("organ instead of strings") is left out of every layer.
+            let replaced = MusicStyleProfile.substitutions(list, readings: InstrumentRequest.readings(list)).compactMap { swap in InstrumentRequest.readings(list).first { $0.entry.id == swap.replaced } }
+            let refused: Set<String> = (left + replaced).filter { !isAboutSolo($0) }.reduce(into: []) { $0.formUnion(InstrumentRequest.kin($1, in: list)) }
+            // "Acoustic & handpan" (a chip) with "no handpan" does not want it.
+            wanted = Set(InstrumentRequest.instruments(in: MusicianWords.withoutChips(text)).map(\.id)).subtracting(replaced.map(\.entry.id))
+            ids = refused.subtracting(wanted)
             solos = left.filter(isAboutSolo).reduce(into: []) { $0.formUnion(InstrumentRequest.kin($1, in: list)) }
             winds = InstrumentRequest.refusedWinds(list)
             keys = InstrumentRequest.refusesKeys(text)
@@ -902,11 +997,11 @@ extension InstrumentRequest {
 
         func covers(_ entry: InstrumentEntry) -> Bool {
             // A harmonica and an accordion are no keyboards, whatever their shelf in the catalog.
-            if keys, entry.family == .keys, !["harmonica", "accordion"].contains(entry.id) { return true }
+            if keys, entry.family == .keys, !["harmonica", "accordion"].contains(entry.id), !wanted.contains(entry.id) { return true }
             // The recordings of a synthesizer's keyboard sounds are synths too.
             if synths == .all, entry.family == .synth || entry.id.hasSuffix("tx81z") { return true }
             if harshBass, ["bass-vintage", "bass-guitar"].contains(entry.id) { return true }
-            return ids.contains(entry.id) || winds.contains(entry.family)
+            return ids.contains(entry.id) || (winds.contains(entry.family) && !wanted.contains(entry.id))
         }
 
         func covers(synth name: String, role: TrackRole) -> Bool { synths.contains(.part(role)) || (pads && name == "Warm pad") || (keys && role == .harmony) }
@@ -1011,13 +1106,15 @@ extension InstrumentRequest {
         return wanted
     }
 
-    static let keysWords: Set<String> = ["keys", "keyboard", "keyboards", "клавиш", "клавиши", "клавишных", "клавишные", "клавишами"]
-    /// 84 · "No keys", "no keyboards", «без клавиш», «без клавишных»: no piano, organ or electric piano ("no synth keys" is about the synths).
+    static let keysWords: Set<String> = ["keys", "keyboard", "keyboards", "клавиш", "клавиши", "клавишных", "клавишные", "клавишами", "клавишными", "клавишник", "клавишная", "клавишную", "клавишной"]
+    /// 84 · "No keys", "no keyboards", «без клавиш», «без клавишных»: no piano, organ or electric piano. A word that tells which keys refuses that
+    /// kind alone, as with the drums (`kitQualifiers`): "no synth keys", "no toy keys", «без ярких клавишных».
     static func refusesKeys(_ text: String) -> Bool {
         let list = words(text)
         return list.indices.contains { index in
             guard keysWords.contains(list[index]), negated(list, at: index) else { return false }
-            return index == 0 || !(isSynthWord(list[index - 1]) || ["synthetic", "electronic", "синтетич", "электронн"].contains { list[index - 1].hasPrefix($0) })
+            let before = index > 0 ? list[index - 1] : ""
+            return before.isEmpty || isPunctuation(before) || negations.contains(before) || breaks.contains(before) || alternatives.contains(before) || ["any", "the", "other", "more", "any", "других"].contains(before) || names(list, at: index - 1)
         }
     }
 

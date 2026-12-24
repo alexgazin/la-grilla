@@ -246,7 +246,10 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
     }
 
     /// What the words say, without defaults.
-    public static func cues(_ text: String) -> MusicStyleProfile {
+    public static func cues(_ text: String) -> MusicStyleProfile { cueStore.read(text) { (spelledCues(text), also: []) } }
+    private static let cueStore = WordsStore<MusicStyleProfile>()
+
+    private static func spelledCues(_ text: String) -> MusicStyleProfile {
         var profile = MusicStyleProfile()
         let list = words(text)
         guard !list.isEmpty else { return profile }
@@ -293,20 +296,29 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
 
         // Feel and meter: "no swing" is straight.
         if !hits(list, ["swing*", "свинг*"], negated: true).isEmpty { profile.feel = .straight8 }
-        for (feel, keys) in feelWords where profile.feel == nil && says(list, keys, skip: named) { profile.feel = feel }
+        for (feel, keys) in feelWords where profile.feel == nil && says(list, keys, skip: named) {
+            // 84: latin house and latin trap are house and trap.
+            if feel == .latin, says(list, clubWords + ["trap", "трэп*"]) { continue }
+            profile.feel = feel
+        }
         if let index = hits(list, compoundMeters).first {
             profile.askedMeter = list[index]
             if profile.feel == nil || profile.feel == .straight8 { profile.feel = .shuffle }
         } else if let index = hits(list, otherMeters).first ?? hits(list, meterWords).first {
             profile.askedMeter = list[index]
+        } else if let found = text.lowercased().range(of: #"(?<!\p{L})(?:in (?:a )?(?:three|five|seven|nine|eleven)(?: (?:time|eight|four))?|на (?:три|пять|семь)(?: восьмых| четверт(?:и|ей))?|в размере \p{L}+ \p{L}+)(?=\s*(?:$|[,.;!?\n]))"#, options: .regularExpression) {
+            // 84: "rock in seven".
+            profile.askedMeter = String(text.lowercased()[found])
         }
 
         if says(list, sparseWords) { profile.density = .sparse } else if says(list, denseWords) { profile.density = .dense }
         profile.tempo = spelledTempo(text)
-        if says(list, slowWords) { profile.pace = .slow } else if says(list, fastWords) { profile.pace = .fast }
+        func paced(_ keys: [String]) -> Bool { says(list, keys) && !hits(list, keys).allSatisfy { isAboutPart(list, at: $0) } }
+        if paced(slowWords) { profile.pace = .slow } else if paced(fastWords) { profile.pace = .fast }
+        if profile.tempo == nil, let italian = italianTempo(list) { profile.tempoRange = italian }
         for (space, keys) in spaceWords where profile.space == nil && says(list, keys, skip: named) { profile.space = space }
         if !hits(list, ["reverb*", "реверб*"], negated: true).isEmpty { profile.space = .dry }
-        for (rhythm, keys) in harmonicWords where profile.harmonicRhythm == nil && says(list, keys) { profile.harmonicRhythm = rhythm }
+        for (rhythm, keys) in harmonicWords where profile.harmonicRhythm == nil && says(list, keys) && !(rhythm == .still && AskedForm(text).barsPerChord != nil) { profile.harmonicRhythm = rhythm }
         for (kit, keys) in kitWords where profile.kit == nil && says(list, keys) { profile.kit = kit }
         if InstrumentRequest.refusesRhythm(text) { profile.kit = .noKit }
 
@@ -317,7 +329,9 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
             let namedWind = readings.contains { !$0.negated && ($0.entry.family == .brass || $0.entry.family == .woodwinds) }
             let jazzy = profile.subFamily.map { $0 != .cinematic } ?? false
                 || [.jazz, .soul, .funk, .lofi, .bossa, .latin].contains(profile.family ?? .pop)
-            profile.voices.append(Voice(role: .lead, instrument: namedWind ? nil : (jazzy ? "sax-tenor" : "brass-section")))
+            // 84: "woodwinds", «деревянные духовые» are no brass.
+            let wood = windsAt.contains { index in list[index].hasPrefix("woodwind") || (index > 0 && list[index - 1].hasPrefix("деревян")) }
+            profile.voices.append(Voice(role: .lead, instrument: namedWind ? nil : wood ? "clarinet" : (jazzy ? "sax-tenor" : "brass-section")))
         }
         let assigned = profile.instruments(in: text) ?? BackingPlan.Instruments()
         for (technique, keys) in techniqueWords {
@@ -329,16 +343,49 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         return profile
     }
 
-    /// A tempo the text spells ("92 BPM", «темп 92»), 40–240.
+    /// A tempo the text spells ("92 BPM", «темп 92»), 40–240. 84: also "at 100", «темп около 90», "100 beats per minute", and a number that ends its phrase
+    /// beside a style («свинг 160», "lofi, 80"); "for 90 seconds", "at 60%" and "bars 1 to 60" are none.
     static func spelledTempo(_ text: String) -> Int? {
+        guard text.contains(where: \.isNumber) else { return nil }
         let lower = text.lowercased()
-        for pattern in [#"(\d{2,3})\s*(?:bpm|бпм|уд/мин|ударов)"#, #"(?:tempo|темп|bpm|бпм)\s*[:=]?\s*(\d{2,3})"#] {
-            guard let regex = try? NSRegularExpression(pattern: pattern),
-                  let match = regex.firstMatch(in: lower, range: NSRange(lower.startIndex..., in: lower)),
-                  let range = Range(match.range(at: 1), in: lower), let value = Int(lower[range]), (40...240).contains(value) else { continue }
+        for (place, pattern) in tempoPatterns.enumerated() {
+            guard let match = pattern.firstMatch(in: lower, range: NSRange(lower.startIndex..., in: lower)),
+                  let range = Range(match.range(at: 1), in: lower), let value = Int(lower[range]), (place < 3 ? 40...240 : 60...200).contains(value) else { continue }
+            if place == 3 {
+                let before = lower[..<range.lowerBound].split { !($0.isLetter || $0.isNumber) }.last.map(String.init) ?? ""
+                guard !notTempo.contains(before), ![808, 909].contains(value), StyleBand.exact(RulesBackingComposer.positiveGenreWords(text)) != nil else { continue }
+            }
             return value
         }
         return nil
+    }
+    private static let tempoPatterns: [NSRegularExpression] = {
+        let no = #"(?![\d:/]|[.,]\d|\s*(?:%|percent|процент|hz|гц|db|дб|ms|мс|bars?\b|measures?\b|sec|min(?!or)|hours?\b|years?\b|degree|градус|st\b|nd\b|rd\b|th\b|s\b|-?х\b|-?е\b|такт|сек|мин(?!ор)|час|лет|год|раз))"#
+        return [#"(?<![\d.,])(\d{2,3})(?:[.,]\d{1,2})?\s*(?:bpm|бпм|уд/мин|уд\.|удар[а-я]*\s+в\s+мин|ударов|beats\s+(?:per|a)\s+min)"#,
+                #"(?:tempo|темп[а-я]{0,2}|bpm|бпм)\s*(?:of|is|at|about|around|roughly|approximately|около|примерно|где-то|в районе|порядка|под|на|=|:|~|-|–|—|\s)*\s*(\d{2,3})(?:[.,]\d{1,2})?"# + no,
+                #"(?<![\p{L}\d])(?:at|в\s+темпе|~|≈)\s*(?:about\s+|around\s+|около\s+)?(\d{2,3})"# + no,
+                #"(?<![\p{L}\d.,:/#-])(\d{2,3})(?=\s*(?:$|[,;\n!]|\.(?!\d)))"#].map { try! NSRegularExpression(pattern: $0) }
+    }()
+    private static let notTempo: Set<String> = ["for", "last", "first", "to", "of", "in", "the", "no", "opus", "op", "bar", "bars", "swing", "about", "from", "until", "и", "по", "до", "с", "на", "за", "такт", "такты", "первые", "последние", "номер", "из"]
+
+    /// 84 · The Italian words for a tempo, and its usual range.
+    private static let italian: [([String], ClosedRange<Int>)] = [
+        (["largo", "grave", "lento", "ларго", "ленто"], 48...62), (["adagio", "адажио"], 58...72), (["andante", "анданте"], 74...96), (["moderato", "модерато"], 98...114),
+        (["allegretto", "аллегретто"], 108...122), (["allegro", "аллегро"], 122...148), (["vivace", "виваче"], 148...168), (["presto", "престо"], 168...190),
+    ]
+    static func italianTempo(_ words: [String]) -> ClosedRange<Int>? {
+        for index in words.indices { if let row = italian.first(where: { $0.0.contains(words[index]) }), !InstrumentRequest.negated(words, at: index) { return row.1 } }
+        return nil
+    }
+
+    /// 84 · "House with slow strings", "techno with a slow build": the word is about that part, the style keeps its tempo.
+    static func isAboutPart(_ words: [String], at index: Int) -> Bool {
+        let head = words[..<index].reversed().prefix { !InstrumentRequest.isPunctuation($0) }.prefix(3)
+        guard head.contains(where: { ["with", "and", "с", "со", "и", "over", "под"].contains($0) }) else { return false }
+        return words[(index + 1)...].prefix { !InstrumentRequest.isPunctuation($0) }.prefix(2).enumerated().contains { offset, word in
+            InstrumentRequest.names(words, at: index + 1 + offset) || BackgroundWish.pads.contains(word)
+                || ["build", "attack", "fade", "intro", "outro", "melod", "arpeg", "chord", "rise", "solo", "нараст", "атак", "вступл", "интро", "мелод", "арпед", "аккорд", "соло"].contains { word.hasPrefix($0) }
+        } && StyleBand.exact(RulesBackingComposer.positiveGenreWords(words.joined(separator: " "))) != nil
     }
 
     // MARK: Substitutions
@@ -349,7 +396,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
     /// Words that put the instrument after "with" in place of the one named first ("replace Y with X").
     static let replaceStems = ["replac", "swap", "substitut", "switch", "exchang", "замени", "заменя", "поменя", "смени"]
     static let withWords: Set<String> = ["with", "by", "for", "to", "на"]
-    static let fillers: Set<String> = ["the", "a", "an", "my", "our", "this", "that", "мой", "мою", "моего", "мои", "свой", "свою", "этот", "эту"]
+    static let fillers: Set<String> = ["usual", "typical", "standard", "обычное", "обычный", "обычную", "the", "a", "an", "my", "our", "this", "that", "мой", "мою", "моего", "мои", "свой", "свою", "этот", "эту"]
     /// The double basses, and the cellos, count as one instrument when one is replaced or refused.
     static let groups: [Set<String>] = [["upright-pizz", "upright-arco", "contrabass"], ["cellos", "cello-solo", "cello"]]
 

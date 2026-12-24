@@ -260,10 +260,50 @@ enum WrittenChords {
 
     // MARK: Over a plan's parts
 
+    /// 84 · An answer in another key than the words name, or without the chords they write, is put right, with a note; the offline composer's plan
+    /// holds both already. A melody written for the answer's own chords moves with the key and goes with the chords.
+    static func kept(_ plan: BackingPlan, brief: BackingBrief, project: Project) -> (plan: BackingPlan, note: String?) {
+        guard brief.form == .free, !brief.fitting(project).keepsKey, HeldTracks(project).isEmpty else { return (plan, nil) }
+        let words = brief.words, planned = (root: ClaudeBacking.roots.firstIndex(of: plan.key.root) ?? ChordPhotoTask.pitchClass(plan.key.root) ?? 0, minor: plan.key.mode == "minor")
+        let spelled = SongFormBrief.spelledKey(words), lines = lines(words, root: spelled?.root ?? planned.root, minor: spelled?.minor ?? planned.minor)
+        func roots(_ chords: [Chord]) -> [Int] { chords.map(\.root).reduce(into: []) { if $0.last != $1 { $0.append($1) } } }
+        let played = plan.sections.map { roots($0.chords.compactMap { try? Chord.parse($0.symbol) }) }
+        let missing = lines.contains { line in
+            let wanted = roots(line.steps.map(\.chord))
+            return !played.contains { list in list.count >= wanted.count && (0...(list.count - wanted.count)).contains { Array(list[$0..<($0 + wanted.count)]) == wanted } }
+        }
+        if missing {
+            var result = applied(to: plan, brief: brief, project: project)
+            result.hook = nil; result.lines = nil
+            return (result, NSLocalizedString("The answer had other chords: the ones you wrote play.", comment: "AI repair"))
+        }
+        guard lines.isEmpty, let spelled, spelled != planned else { return (plan, nil) }
+        let shift = ((spelled.minor == planned.minor ? spelled.root : spelled.minor ? spelled.root + 3 : spelled.root + 9) - planned.root + 12) % 12, near = shift > 6 ? shift - 12 : shift
+        var result = plan
+        result.key = .init(root: ClaudeBacking.roots[spelled.root], mode: spelled.minor ? "minor" : "major")
+        for index in result.sections.indices {
+            result.sections[index].chords = result.sections[index].chords.map { step in (try? Chord.parse(step.symbol)).map { .init(symbol: moved($0, by: shift).symbol, beats: step.beats) } ?? step }
+        }
+        func movedLine(_ hook: HookPlan) -> HookPlan {
+            var hook = hook
+            hook.notes = hook.notes.split(separator: " ").map { item in
+                var fields = item.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+                guard let first = fields.first, let octave = first.last.flatMap({ Int(String($0)) }), let root = ChordPhotoTask.pitchClass(String(first.dropLast())) else { return String(item) }
+                let pitch = octave * 12 + root + near
+                fields[0] = ClaudeBacking.roots[((pitch % 12) + 12) % 12] + String(pitch >= 0 ? pitch / 12 : 0)
+                return fields.joined(separator: ":")
+            }.joined(separator: " ")
+            return hook
+        }
+        result.hook = result.hook.map(movedLine); result.lines = result.lines?.map(movedLine)
+        return (result, String(format: NSLocalizedString("The answer was in another key and was moved to %@.", comment: "AI repair"),
+                               MusicalNotation.keyTonic(spelled.root, minor: spelled.minor) + " " + NSLocalizedString(spelled.minor ? "minor" : "major", comment: "Key mode")))
+    }
+
     /// The plan of the composer that works without Claude with the chords the words write: each part plays its own progression, or the song's.
     /// A new part is as long as whole rounds of it. Without a key in the words the song is in the one the chords spell.
     static func applied(to plan: BackingPlan, brief: BackingBrief, project: Project) -> BackingPlan {
-        let words = brief.style + " " + brief.mood
+        let words = brief.words
         let planned = (root: ClaudeBacking.roots.firstIndex(of: plan.key.root) ?? project.keyRoot, minor: plan.key.mode == "minor")
         let spelled = SongFormBrief.spelledKey(words)
         let lines = lines(words, root: spelled?.root ?? planned.root, minor: spelled?.minor ?? planned.minor)

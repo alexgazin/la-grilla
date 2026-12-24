@@ -54,8 +54,11 @@ import Testing
     @Test func fewBandsStartOnAGuitar() {
         let guitars: Set<String> = ["electric-clean", "electric-muted", "electric-overdrive", "nylon-guitar-v2", "steel-guitar", "archtop-guitar", "ukulele", "banjo", "strumstick"]
         let unique = Dictionary(grouping: Self.allBands, by: \.id).compactMap(\.value.first)
-        let first = unique.filter { band in Self.ids(band.chords).first.map(guitars.contains) ?? false }
-        #expect(Double(first.count) / Double(unique.count) <= 0.30, "\(first.count) of \(unique.count): \(first.map(\.id))")
+        // 84: rock, country, gypsy jazz or a fado without their guitar were not that style, so they keep it in every variation (`signature`);
+        // of the styles that may start on anything few start on a guitar.
+        let open = unique.filter { $0.signature == 0 }
+        let first = open.filter { band in Self.ids(band.chords).first.map(guitars.contains) ?? false }
+        #expect(Double(first.count) / Double(open.count) <= 0.30, "\(first.count) of \(open.count): \(first.map(\.id))")
         // Plucked, mallet and key sounds the old tables never picked are in use now.
         let used = Set(unique.flatMap { Self.ids($0.chords + $0.bass + $0.lead) })
         for id in ["ukulele", "banjo", "strumstick", "mbira", "kalimba", "vibes", "glockenspiel", "concert-harp", "organ-drawbar", "rhodes"] where InstrumentCatalog.entry(id) != nil {
@@ -108,7 +111,8 @@ import Testing
             ("dream pop", "dream-pop"), ("shoegaze", "dream-pop"), ("шугейз", "dream-pop"),
             ("trip hop", "trip-hop"), ("trip-hop", "trip-hop"), ("трип-хоп", "trip-hop"),
             ("surf rock", "surf"), ("surf", "surf"), ("серф-рок", "surf"),
-            ("balkan brass", "balkan"), ("балканская музыка", "balkan"), ("klezmer", "balkan"), ("gypsy jazz", "balkan"),
+            ("balkan brass", "balkan"), ("балканская музыка", "balkan"), ("klezmer", "klezmer"), ("gypsy jazz", "gypsy-jazz"),   // 84: guitars and a violin, no accordion and tuba
+            
             ("amapiano", "amapiano"), ("амапиано", "amapiano"),
             ("soul", "soul"), ("соул", "soul"), ("motown", "soul"),
             ("ska punk", "ska-punk"), ("ска-панк", "ska-punk"),

@@ -50,13 +50,13 @@ public enum RulesBackingComposer {
         (.acoustic, ["acoustic", "акуст", "ambient", "эмбиент", "ballad", "баллад"],
          ["handpan", "хэндпан", "хендпан", "ханг", "hang", "cajon", "кахон", "frame", "рамочн", "guitar", "гитар"]),
         (.lofi, ["lofi", "lo-fi", "лофи", "лоу-фай", "chill", "чил"], []),
-        (.house, ["house", "хаус"], []), (.techno, ["techno", "техно"], []), (.jazz, ["jazz", "джаз", "bossa", "босса"], []),
+        (.house, ["house", "хаус"], []), (.techno, ["techno", "техно"], []), (.jazz, ["jazz", "джаз", "bossa", "босса", "bebop", "бибоп", "бебоп"], []),
         (.funk, ["funk", "фанк", "disco", "диско"], []), (.rnb, ["r&b", "rnb", "соул", "soul"], []), (.pop, ["pop", "поп", "попс", "популярн"], []),
         (.rock, ["rock", "рок"], []), (.trap, ["trap", "трэп", "треп"], []), (.reggaeton, ["reggaeton", "реггетон"], []),
-        (.afro, ["afro", "афро"], []), (.synthwave, ["synthwave", "синтвейв", "vaporwave", "вейпорвейв", "darkwave", "dark wave", "дарквейв", "synth pop", "synthpop", "синти поп", "синтипоп", "80s", "80-х", "восьмидесят"], []), (.dnb, ["drum and bass", "dnb", "драм"], []),
+        (.afro, ["afro", "афро"], []), (.synthwave, ["synthwave", "синтвейв", "vaporwave", "вейпорвейв", "darkwave", "dark wave", "дарквейв", "synth pop", "synthpop", "синти поп", "синтипоп", "80s", "80-х", "восьмидесят"], []), (.dnb, ["drum and bass", "dnb", "jungle", "джангл", "драм"], []),
         (.world, ["world", "этно", "ethnic"], []), (.boomBap, ["boom bap", "бум бэп", "hip-hop", "хип-хоп", "hip hop", "hiphop", "хипхоп", "rap", "рэп", "рэпа"], []),
         // 84: genres whose name the titles below do not give.
-        (.bass, ["dubstep", "дабстеп"], []), (.phonk, ["фонк"], []), (.drill, ["дрилл"], []), (.garage, ["гэридж"], []), (.chiptune, ["чиптюн", "8-bit"], []),
+        (.bass, ["dubstep", "дабстеп"], []), (.phonk, ["фонк"], []), (.drill, ["дрилл"], []), (.garage, ["гэридж"], []), (.chiptune, ["чиптюн", "8-bit", "восьмибит"], []),
     ]
 
     /// A genre's own name or id in the words ("Drum & Bass", "UK Garage", "phonk"); the id "bass"
@@ -75,10 +75,10 @@ public enum RulesBackingComposer {
         var tokens: [String] = []
         var current = ""
         // 84: "don't use rock" is "do not use rock".
-        for character in text.lowercased().replacingOccurrences(of: "ё", with: "е").replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "n't", with: " not") {
+        for character in PlainRequest.text(text).lowercased().replacingOccurrences(of: "ё", with: "е").replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "n't", with: " not") {
             if character.isLetter || character.isNumber || character == "&" { current.append(character); continue }
             if !current.isEmpty { tokens.append(current); current = "" }
-            if ",.;!?:".contains(character) { tokens.append(character == ":" ? "," : String(character)) }
+            if ",.;!?:\n".contains(character) { tokens.append(character == ":" || character == "\n" ? "," : String(character)) }
         }
         if !current.isEmpty { tokens.append(current) }
         var dropped = Set<Int>()
@@ -90,14 +90,21 @@ public enum RulesBackingComposer {
             while next < tokens.count, covered < 4 {
                 let word = tokens[next]
                 if InstrumentRequest.breaks.contains(word), !InstrumentRequest.alternatives.contains(word) {
-                    guard ["и", ",", "and"].contains(word), covered > 0, next + 1 < tokens.count, refusedStyles.contains(tokens[next + 1]) else { break }
+                    guard ["и", ",", "and"].contains(word), covered > 0, next + 1 < tokens.count, refusedStyles.contains(tokens[next + 1]), refusedStyles.contains(tokens[next - 1]) || word != "," else { break }
                     dropped.insert(next + 1); next += 2
                     continue
                 }
                 dropped.insert(next); covered += 1; next += 1
             }
         }
-        let kept = tokens.indices.filter { !dropped.contains($0) }.map { tokens[$0] }
+        // "Lots of space", "leave some space": room for a voice.
+        // "My new house, piano", "the end of the world": a place, unless music follows ("a house track", "the house beat").
+        func isPlace(_ index: Int) -> Bool {
+            guard ["house", "world"].contains(tokens[index]), index > 0, ["my", "our", "your", "his", "her", "the", "a", "new", "old", "this", "whole"].contains(tokens[index - 1]) else { return false }
+            return index + 1 == tokens.count || InstrumentRequest.breaks.contains(tokens[index + 1]) || [",", ".", ";", "!", "?", "is", "at", "by", "on", "we", "i"].contains(tokens[index + 1])
+        }
+        func isRoom(_ index: Int) -> Bool { tokens[index] == "space" && index > 0 && ["of", "some", "more", "much", "leave", "enough"].contains(tokens[index - 1]) }
+        let kept = tokens.indices.filter { !dropped.contains($0) && !isRoom($0) && !isPlace($0) && !isOther(tokens[$0], next: tokens[($0 + 1)...].first { $0 != "," } ?? "") }.map { tokens[$0] }
         return styleOnly(genreWords(kept.joined(separator: " ")))
     }
 
@@ -126,6 +133,18 @@ public enum RulesBackingComposer {
 
     /// Keys only a whole word matches ("hangout" is no hang, "trapped" no trap, «драма» no drum and bass, 84: «попробуй» no pop).
     static let wholeWordKeys: Set<String> = ["hang", "trap", "трэп", "треп", "драм", "pop", "поп", "frame", "rap", "рэп"]
+
+    /// 84 · Everyday words that begin like a style: "technology" is no techno, "discovery" no disco, «роковая женщина» no rock, «таблица» no tabla.
+    static func isOther(_ word: String, next: String = "") -> Bool {
+        guard let first = word.first, "tdrhwтдрлм".contains(first) else { return false }
+        func starts(_ word: String, _ stems: [String]) -> Bool { stems.contains { word.hasPrefix($0) } }
+        if starts(word, ["роков"]) { return starts(next, ["женщин", "ошибк", "любов", "судьб", "случа", "встреч", "ноч", "красот", "день", "дня"]) }
+        if word == "metal" || word == "rock" { return starts(next, word == "metal" ? ["bowl", "plate", "gate", "roof", "detector", "fence"] : ["garden", "climb", "bottom"]) }
+        // A handpan's trance is a state, not a dance.
+        if word == "trance" || word == "транс" { return starts(next, ["meditat", "медитац", "медитат", "state", "journey"]) }
+        if word.hasPrefix("латинск") { return starts(next, ["алфавит", "букв", "язык", "шрифт"]) }
+        return starts(word, ["technolog", "technic", "техник", "технолог", "технич", "discover", "discount", "discomfort", "discuss", "дискомфорт", "дискусс", "rocket", "рокот", "рокиров", "household", "housewi", "housing", "worldwide", "таблиц", "таблет", "металлург"])
+    }
 
     /// Whether the key's words stand together in `words`; its last word of three letters or more
     /// may start a longer word unless it is a whole-word key.
@@ -241,11 +260,16 @@ public enum RulesBackingComposer {
 
     /// 84: the key, the tempo or both may be the musician's (`planned`); the chords the words write out are the ones that play (`WrittenChords`).
     public static func plan(_ brief: BackingBrief, project: Project) -> BackingPlan {
-        WrittenChords.applied(to: brief.planned(over: project) { stylePlan($0, project: $1) }, brief: brief, project: project)
+        var plan = WrittenChords.applied(to: brief.planned(over: project) { stylePlan($0, project: $1) }, brief: brief, project: project)
+        // 84: a name the rules know nothing about is not passed over in silence.
+        if let name = NamedMusic.unknownName(brief.words) {
+            plan.explanation += " " + String(format: NSLocalizedString("The app's own composer does not know %@: name a style or instruments, or ask Claude.", comment: "Offline composer"), name)
+        }
+        return plan
     }
 
     private static func stylePlan(_ brief: BackingBrief, project: Project) -> BackingPlan {
-        let request = brief.style + " " + brief.mood
+        let request = brief.words
         // 66: how the words want the style played (London jazz: straight drums, a handpan ostinato,
         // a bowed cello on the bass instead of the double bass, modal vamps, a hall); nil plays as before.
         let profile = MusicStyleProfile.resolve(words: request)

@@ -16,12 +16,14 @@ struct AssistantRequest {
     private(set) var verb = Verb.none
     private(set) var noun: Noun?
     private(set) var remark = Remark.none
-    private var russian = false, fromScratch = false, waits = false, wished = false, placed = false, head = ""
+    private var russian = false, fromScratch = false, restarts = false, starts = false, waits = false, wished = false, placed = false, head = ""
     /// What follows the verb, and its words before and after the noun (up to the next comma).
     private var words: ArraySlice<Word> = [], sentence: ArraySlice<Word> = [], before: ArraySlice<Word> = [], after: ArraySlice<Word> = []
 
     /// The first sentence that asks for something counts: "Dark and slow. Make a techno track."
-    init(_ text: String) {
+    init(_ typed: String) {
+        let (text, restarts) = Self.newStart(typed)
+        self.restarts = restarts
         let sentences = Self.sentences(text)
         for (index, sentence) in sentences.enumerated() {
             waits = false
@@ -41,8 +43,35 @@ struct AssistantRequest {
         fromScratch = plain.contains("from scratch") || plain.contains("с нуля")
     }
 
+    /// 84 · "Start over, make a techno track", "delete everything and write a waltz", «начни заново: джаз»: what stands after it is the new song. "Some kind
+    /// of waltz", "a mix of jazz and hip-hop" and "16 bars of ambient" are a waltz, jazz and ambient; "play a blues" and "do something like…" make one.
+    private static func newStart(_ typed: String) -> (text: String, restarts: Bool) {
+        var text = typed, restarts = false
+        func cut(_ pattern: String, with new: String = "") -> Bool {
+            guard let found = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) else { return false }
+            text.replaceSubrange(found, with: new); return true
+        }
+        let everything = #"(?:it all|everything|it|this|the (?:whole )?song|all of it|вс[её]|это|песню|трек)"#
+        if cut(#"^\s*(?:(?:start|begin) (?:over|again|fresh|afresh|anew)|make it new|(?:delete|remove|clear|erase|throw|scrap|forget|ditch) \#(everything)(?: away| out)?|(?:начни|начать|начн[её]м|сделай вс[её]) (?:вс[её] )?(?:заново|сначала|с начала)|(?:удали|убери|сотри|очисти|выкинь|выбрось|забудь) \#(everything))\s*(?:[,.:;–—-]\s*(?:and |then |now |и |а |теперь )?|and (?:then )?|with |и )(?=\S)(?!кроме|except|but |besides|за исключением)"#) { restarts = true }
+        let music = text
+        _ = cut(#"(?<!\p{L})(?:a |an |some |the )?(?:kind|sort|type|bit|piece)s? of (?:a |an )?(?=\p{L})"#, with: "a ")
+        if music == text { _ = cut(#"(?<!\p{L})\d{1,3}[ -](?:bars?|minutes?|seconds?) of (?:a |an )?(?=\p{L})"#, with: "a ") }
+        if music == text { _ = cut(#"(?<!\p{L})(?:a |an |some )?(?:mix|mixture|blend|fusion|combination|crossover)(?: of| between)? (?=\p{L})"#, with: "a ") || cut(#"(?<!\p{L})(?:микс|смесь|смешай|фьюжн|сочетание)\s+(?:из )?(?=\p{L})"#) }
+        // What was counted or mixed is a style, or the words stay ("a bit of swing in the hats", "a mix of the drums and bass", "16 bars of silence").
+        if music != text {
+            let words = sentences(text).first ?? []
+            let asked = music.range(of: #"^\s*(?:(?:please|can you|could you|пожалуйста)\s+)*(?:make|create|write|compose|generate|give me|do|сделай|создай|напиши|сочини|смешай|(?:a )?(?:mix|fusion|blend)|микс|смесь)(?!\p{L})"#, options: [.regularExpression, .caseInsensitive]) != nil
+            if !asked || !words.contains(where: { isStyle($0.word) || RulesBackingComposer.styleGenre($0.word) != nil || noun($0.word) == .piece }) { text = music }
+        }
+        _ = cut(#"^\s*((?:please|can you|could you|let's|пожалуйста|можешь)\s+)*(?:do|play|try|perform|сыграй|попробуй|исполни)(?=\s+(?:me )?(?:a|an|some|something|anything|что-нибудь|что-то)\s)"#, with: "make")
+        if let found = text.range(of: #"^\s*(?:play|try|сыграй|попробуй|исполни)\s+(?=\p{L}+)"#, options: [.regularExpression, .caseInsensitive]), let next = sentences(String(text[found.upperBound...])).first?.first?.word,
+           isStyle(next) || pieceStems.contains(where: next.hasPrefix) { text.replaceSubrange(found, with: "make a ") }
+        return (text, restarts)
+    }
+
     private mutating func read(_ sentence: ArraySlice<Word>) {
         guard let first = sentence.first else { return }
+        starts = ["start", "begin"].contains(first.word) || first.word.hasPrefix("начн")
         // "I'd like to jam on handpan, create a slow groove": what the person does comes first, the request after it.
         if first.word == "jam" || Self.doings.contains(where: first.word.hasPrefix), let rest = Self.request(in: sentence) { return read(rest) }
         var list = sentence
@@ -206,6 +235,15 @@ struct AssistantRequest {
 
     /// The words ask for a new piece of music, not for a change of the open one.
     var isNewSong: Bool {
+        // 84: after "start over" any music named is the new song.
+        if restarts, noun.map({ $0 != .inside }) == true || !words.isEmpty && (names(aModel: words) || words.contains { token in Self.isStyle(token.word) || Self.isInstrument(token.word) }) { return true }
+        // "Start the song with the bass", «начни песню с баса» is about the open one's beginning, «свинг 60%» about its feel, "a new track for violin" about one line.
+        if let opening, noun == .piece || noun == .inside, ["with", "с", "со"].contains(opening) { return false }
+        if noun == .style, ["swing", "свинг"].contains(head), after.first?.word.first?.isNumber == true, after.dropFirst().first?.word != "bpm" { return false }
+        if noun == .piece, verb == .none, ["track", "трек"].contains(head), before.map(\.word).allSatisfy({ ["a", "new", "новый", "еще", "один", "another"].contains($0) }), !before.isEmpty,
+           let last = after.last?.word, after.count == 2, ["for", "для"].contains(after.first!.word), InstrumentRequest.names([last], at: 0) { return false }
+        // "Another song, but reggae", «другую песню сделай».
+        if noun == .piece, ["song", "песню", "песня"].contains(head), before.contains(where: { ["another", "new", "different", "другую", "другая", "новую", "новая"].contains($0.word) }), !before.contains(where: { ["the", "this", "my", "эту", "мою"].contains($0.word) }), verb != .edit { return true }
         guard verb != .edit, remark == .none else { return false }
         let asked = verb != .none, list = before.map(\.word)
         guard let noun else {
@@ -229,7 +267,9 @@ struct AssistantRequest {
         if ["song", "tune", "piece"].contains(head), ["another", "next"].contains(list.last ?? "") || (list.last == "more" && list.contains("one")) { return true }
         // "make a longer song" changes the open one; "write a slower song" and "a song that makes me feel better" do not.
         let compared = (before + ([.piece, .backing, .style].contains(noun) ? after.prefix { token in !Self.relatives.contains(token.word) } : after)).contains { token in Self.isComparative(token.word) }
-        guard !compared || (verb == .write && noun == .piece) else { return false }
+        // 84: "a song with louder choruses", "a slower song for sleeping" too.
+        let model = article && noun == .piece && asked && (after.contains { token in token.word == "with" } && !before.contains { Self.isComparative($0.word) } || after.first.map { isPurpose($0.word) } == true)
+        guard !compared || (verb == .write && noun == .piece) || model else { return false }
         if !asked, after.contains(where: { token in Self.complaints.contains(token.word) }) { return false }
         let next = after.first?.word, purpose = next.map(isPurpose) ?? false
         if noun == .something {
@@ -264,6 +304,9 @@ struct AssistantRequest {
         let phrase = before.lastIndex(where: \.comma).map { before[$0...] } ?? before
         return !words[phrase.endIndex].comma && phrase.contains { token in Self.isUnknownVerb(token.word) }
     }
+
+    /// The word after "start the song" / «начни песню».
+    private var opening: String? { starts && !before.contains { ["a", "an"].contains($0.word) || $0.word.hasPrefix("new") || $0.word.hasPrefix("нов") } ? after.first?.word : nil }
 
     /// "a techno beat", «техно-трек».
     private var styled: Bool { before.indices.contains(where: isStyle) || head.contains("-") }

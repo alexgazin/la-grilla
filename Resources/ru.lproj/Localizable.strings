@@ -4121,3 +4121,8 @@
 "The words ask for a beat, so the parts after the intro got one." = "В запросе есть бит, поэтому части после вступления получили его.";
 "Added a quiet background: %@ (write “no background” to leave it out)." = "Добавлен тихий фон: %@ (чтобы убрать его, напишите «без фона»).";
 "The bass track is locked, so the bass keeps playing." = "Дорожка баса заблокирована, поэтому бас продолжает играть.";
+"The answer had other chords: the ones you wrote play." = "В ответе были другие аккорды: звучат те, что написали вы.";
+"The answer was in another key and was moved to %@." = "Ответ был в другой тональности и перенесён в %@.";
+"“%@” was read as %@." = "«%@» прочитано как %@.";
+"Songs here are in major or minor: %@ plays as %@." = "Песни здесь бывают в мажоре или миноре: %@ играется как %@.";
+"The app's own composer does not know %@: name a style or instruments, or ask Claude." = "Композитор приложения не знает, кто такие %@: назовите стиль или инструменты либо спросите Claude.";

@@ -42,7 +42,10 @@ public struct BackgroundWish: Equatable, Hashable, Sendable {
                 if InstrumentRequest.negated(list, at: index) { refused = Self.all } else if Self.asks(list, at: index) { asked = true }
             }
         }
-        for entry in readings.filter({ $0.negated && !$0.own }).map(\.entry) {
+        // 84: "organ instead of strings" leaves the strings out of the background too.
+        let replaced = MusicStyleProfile.substitutions(list, readings: readings).map(\.replaced)
+        if named == .strings, replaced.contains("strings-ensemble") { named = nil; asked = false }
+        for entry in readings.filter({ $0.negated && !$0.own || replaced.contains($0.entry.id) }).map(\.entry) {
             if entry.family == .strings { refused.insert(.strings) }
             if entry.id.hasPrefix("organ") { refused.insert(.organ) }
         }

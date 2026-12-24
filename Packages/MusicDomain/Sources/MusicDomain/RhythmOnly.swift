@@ -16,14 +16,15 @@ public struct RhythmOnly: Equatable, Sendable {
 
     public init(_ text: String) {
         let words = InstrumentRequest.words(text), readings = InstrumentRequest.readings(words)
-        func isChords(_ index: Int) -> Bool { Self.chords.contains { words[index].hasPrefix($0) } }
+        var consumed = Set<Int>()
+        for reading in readings { consumed.formUnion(reading.index..<(reading.index + reading.length)) }
+        // 84: "no harmonica" and «не надо аккордеон» are about an instrument.
+        func isChords(_ index: Int) -> Bool { !consumed.contains(index) && Self.chords.contains { words[index].hasPrefix($0) } }
         // "No chords", «без аккордов» ("no jazz chords" and "no chord changes" are about the harmony).
         for index in words.indices where isChords(index) && InstrumentRequest.negated(words, at: index) {
             let before = index > 0 ? words[index - 1] : "", after = index + 1 < words.count ? words[index + 1] : ""
             if InstrumentRequest.negations.contains(before) || ["any", "the", "or", "и", "or", "никаких"].contains(before), !["change", "progress", "смен"].contains(where: { after.hasPrefix($0) }) { muted.insert(.harmony) }
         }
-        var consumed = Set<Int>()
-        for reading in readings { consumed.formUnion(reading.index..<(reading.index + reading.length)) }
         let wanted = readings.filter { !$0.negated }
         // An instrument, a pad or chords by name: the song is more than its rhythm section.
         guard wanted.allSatisfy({ $0.entry.isKit || InstrumentRequest.isBass($0.entry) }),
@@ -54,6 +55,14 @@ public struct RhythmOnly: Equatable, Sendable {
         muted.formUnion([.harmony, .melody])
         if basses.isEmpty { muted.insert(.bass) }
         if drums.isEmpty { muted.insert(.drums) }
+    }
+
+    /// The chords are silent too where the words want nothing but a lead.
+    func leaving(alone lead: Bool) -> RhythmOnly {
+        guard lead else { return self }
+        var result = self
+        result.muted.insert(.harmony)
+        return result
     }
 
     private static let changing = ["chang", "replac", "swap", "switch", "edit", "redo", "rewrit", "regenerat", "vary", "modif", "alter", "замен", "помен", "смени", "измен", "перепи", "передел", "обнов", "исправ", "поправ"]

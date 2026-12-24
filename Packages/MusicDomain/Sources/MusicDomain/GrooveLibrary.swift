@@ -262,7 +262,8 @@ public struct GrooveSpec: Codable, Equatable, Hashable, Sendable {
             if any(["half time", "halftime", "халф тайм", "полутемп"]) { feel = .halfTime }
             if any(["four on the floor", "4 on the floor", "прямая бочка", "прямой бочкой", "прямой бочки"]) { feel = .fourOnTheFloor }
             if any(["ballad", "баллад"]) { feel = .brushesBallad }
-            if wanted(["bossa", "босса", "samba", "самба", "latin", "латин", "salsa", "сальс", "cumbia", "кумби", "reggaeton", "реггетон"]) { feel = .latin }
+            // 84: latin house and latin trap keep the beat of house and trap.
+            if !any(["house", "хаус", "techno", "техно", "trap", "трэп"]), wanted(["bossa", "босса", "samba", "самба", "latin", "латин", "salsa", "сальс", "cumbia", "кумби", "reggaeton", "реггетон"]) { feel = .latin }
             if wanted(["afro", "афро", "highlife", "amapiano", "амапиано"]) { feel = .afro }
             if wanted(["boom bap", "boombap", "бум бэп", "бумбэп"]) { feel = .boomBap }
             if any(["broken beat", "broken", "ломан", "breakbeat", "брейкбит", "two step", "2 step"]) { feel = .brokenBeat }

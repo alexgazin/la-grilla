@@ -31,16 +31,17 @@ public enum InstrumentRequest {
 
     /// Words that ask for a beat: drums, percussion, a groove or a rhythm ("drum" is checked after
     /// instrument names, so a "hang drum" is no drum kit).
-    static let beatStems = ["drum", "барабан", "ударн", "percuss", "перкусс", "rhythm", "ритм", "groove", "грув", "snare", "kick",
-                            "бочк", "трениров", "workout", "драм-маш", "драммаш", "установк", "breakbeat", "брейкбит", "backbeat"]   // 84: the last five
+    static let beatStems = ["drum", "барабан", "ударн", "ударк", "percuss", "перкусс", "rhythm", "ритм", "groove", "грув", "snare", "kick",
+                            "бочк", "трениров", "workout", "драм-маш", "драммаш", "установк", "breakbeat", "брейкбит", "backbeat", "tambourin", "тамбурин"]   // 84: the last seven
     static let beatWords: Set<String> = ["beat", "beats", "бит", "бита", "биту", "битом", "бите", "биты", "битов", "hat", "hats", "hihat",
                                          "hi-hat", "хэт", "хэты", "хэтов", "808", "909", "kit",
-                                         "808s", "909s", "hihats", "hi-hats", "хай-хэт", "хай-хэты", "хай-хэта", "хай-хэтов", "хайхэт", "хайхэта", "хайхэтов"]   // 84
+                                         "808s", "909s", "hihats", "hi-hats", "хай-хэт", "хай-хэты", "хай-хэта", "хай-хэтов", "хайхэт", "хайхэта", "хайхэтов", "бубен", "бубна", "бубном", "бубны"]   // 84
 
     /// The request's whole words (lower case, ё as е) with its punctuation as words of their own.
     static func words(_ text: String) -> [String] {
         // 65: a colon ends a phrase ("no drums: handpan and bansuri"). 84: "lap steel guitar" is one name (`MissingSounds`).
-        MissingSounds.shortened(SongEditParser.tokens(text.replacingOccurrences(of: ":", with: ",")).map(\.text))
+        // 84: every refusal in the one wording all readers know (`PlainRequest`).
+        MissingSounds.shortened(SongEditParser.tokens(PlainRequest.text(text).replacingOccurrences(of: ":", with: ",")).map(\.text))
     }
 
     static func isPunctuation(_ word: String) -> Bool { word.count == 1 && ",.;!?".contains(word) }
@@ -123,7 +124,7 @@ public enum InstrumentRequest {
 
     /// The word stands in the case «без» asks for. After a comma only the forms no wanted instrument has («барабанов», «баса»); after «и» also
     /// «гитары», «пианино».
-    private static func isGenitive(_ word: String, joined: Bool) -> Bool {
+    static func isGenitive(_ word: String, joined: Bool) -> Bool {
         if ["ов", "ев", "ей", "ых", "их"].contains(where: { word.hasSuffix($0) }) || genitives.contains(word) { return true }
         return joined && (word.hasSuffix("ы") || word.hasSuffix("и") || ["пианино", "фортепиано", "банджо", "укулеле", "пикколо"].contains(word))
     }
@@ -225,6 +226,8 @@ public enum InstrumentRequest {
             return starts(at, ["electric", "электрическ", "rhythm", "lead", "ритм", "соло"]) && starts(at + 1, ["guitar", "гитар"]) ? 2 : nil
         }
         func drive(_ at: Int) -> Int? {
+            // 84: «перегрузка на работе» is no guitar.
+            if starts(at, ["перегрузк"]), !words.contains(where: { word in ["гитар", "электрогитар", "рок", "метал"].contains { word.hasPrefix($0) } }) { return nil }
             if starts(at, ["distortion", "overdrive", "high-gain", "hi-gain", "highgain", "дисторш", "овердрайв", "перегруз", "хай-гейн", "хайгейн"]) { return 1 }
             return starts(at, ["high", "hi", "хай"]) && words[at].count <= 4 && starts(at + 1, ["gain", "гейн"]) ? 2 : nil
         }
@@ -236,7 +239,8 @@ public enum InstrumentRequest {
             return length + (guitar(index + length) ?? 0)
         }
         if starts(index, ["distorted", "overdriven", "crunchy", "crunch", "fuzz", "перегруженн", "искажен", "дисторшированн", "фузз"]) { return guitar(index + 1).map { $0 + 1 } }
-        guard let length = guitar(index), starts(index + length, ["with"]) || (index + length < words.count && ["с", "со", "через", "through"].contains(words[index + length])) else { return nil }
+        // 84: whole words ("without distortion" read as "with distortion").
+        guard let length = guitar(index), index + length < words.count, ["with", "с", "со", "через", "through"].contains(words[index + length]) else { return nil }
         for skipped in 1...3 {
             let at = index + length + skipped
             if let more = drive(at) { return length + skipped + more }
@@ -279,11 +283,12 @@ public enum InstrumentRequest {
     }
 
     /// The instrument named at `index` and how many words name it.
-    private static func match(_ words: [String], at index: Int) -> (entry: InstrumentEntry, length: Int)? {
+    static func match(_ words: [String], at index: Int) -> (entry: InstrumentEntry, length: Int)? {
         let word = words[index]
+        let next = index + 1 < words.count && !isPunctuation(words[index + 1]) ? words[index + 1] : ""
+        if isIdiom(word, next: next) { return nil }
         if let strung = strung(words, at: index) { return strung }
         if let bowed = bowed(words, at: index) { return bowed }
-        let next = index + 1 < words.count && !isPunctuation(words[index + 1]) ? words[index + 1] : ""
         if isBassWord(next), let kind = bassKinds.first(where: { word.hasPrefix($0.first) }), let entry = InstrumentCatalog.entry(kind.id) { return (entry, 2) }
         if word.hasPrefix("электробас"), let entry = InstrumentCatalog.entry("bass-finger") { return (entry, 1) }
         if let length = distortedGuitar(words, at: index) { return length == 0 ? nil : InstrumentCatalog.entry("electric-overdrive").map { ($0, length) } }
@@ -292,8 +297,24 @@ public enum InstrumentRequest {
         let parts = word.split(separator: "-").map(String.init), whole = parts.joined()
         guard parts.count > 1, let last = parts.last else { return nil }
         if ["handpan", "электрогитар"].contains(where: { whole.hasPrefix($0) }) { return InstrumentWords.match(whole, next: "") }
-        guard ["guitar", "guitars"].contains(last) || last.hasPrefix("гитар") else { return nil }
-        return InstrumentCatalog.entry(isBassWord(parts[parts.count - 2]) ? "bass-finger" : "steel-guitar").map { ($0, 1) }
+        if ["guitar", "guitars"].contains(last) || last.hasPrefix("гитар") { return InstrumentCatalog.entry(isBassWord(parts[parts.count - 2]) ? "bass-finger" : "steel-guitar").map { ($0, 1) } }
+        // Any other instrument: the two words, then the last alone («альт-саксофон», "soprano-sax"); in "piano-led" and "sax-heavy" the first.
+        guard parts.count == 2, parts[0].count > 1 || parts[0] == "e" else { return nil }
+        if parts[0] == "e", last == "piano" { return InstrumentCatalog.entry("rhodes").map { ($0, 1) } }
+        if let pair = match(parts, at: 0), pair.length == 2 { return (pair.entry, 1) }
+        if ["led", "driven", "based", "heavy", "like", "only", "лид", "соло"].contains(last) { return match([parts[0]], at: 0).map { ($0.entry, 1) } }
+        return negations.contains(parts[0]) ? nil : match([last], at: 0).map { ($0.entry, 1) }
+    }
+
+    /// 84 · Everyday words that begin like an instrument: "hang out with friends", "organ donor", "fiddle with", «орган власти», «трубочист».
+    private static let idioms: [String: Set<String>] = [
+        "hang": ["out", "on", "around", "up"], "hanging": ["out", "on", "around"], "organ": ["donor", "donors", "transplant"], "horn": ["of"], "brass": ["monkey", "tacks", "knuckles"],
+        "fiddle": ["with"], "орган": ["власти", "управления", "зрения"], "органы": ["власти", "управления", "чувств"],
+    ]
+    private static let lookalikes = ["pizza", "harping", "harpoon", "трубоч", "трубк", "трубопр", "саксон", "organiz", "organis", "organic", "организ", "органич"]
+    /// «Альт метал», «альт рок» are the alternative kind, no viola.
+    private static func isIdiom(_ word: String, next: String) -> Bool {
+        idioms[word]?.contains(next) == true || lookalikes.contains { word.hasPrefix($0) } || word == "альт" && ["рок", "метал"].contains { next.hasPrefix($0) }
     }
 
     /// One instrument read from the words, where it starts and whether a negation leaves it out.
@@ -304,6 +325,8 @@ public enum InstrumentRequest {
         var negated: Bool
         /// 84: the musician plays it over the song, so the song leaves it out too (`OwnInstrument`).
         var own = false
+        /// 84: named as "keys" only.
+        func isKeys(in text: String) -> Bool { let list = InstrumentRequest.words(text); return list.indices.contains(index) && InstrumentRequest.isKeys(list, at: index) }
     }
 
     /// Every instrument the words name, in order (a negated one too, marked).
@@ -315,11 +338,28 @@ public enum InstrumentRequest {
             found.append(Reading(entry: match.entry, index: index, length: match.length, negated: negated(words, at: index)))
             index += match.length
         }
+        found += wantedKeys(words, beside: found)
         for index in found.indices.dropFirst() where found[index].entry.id == "upright-pizz" && found[index].length == 1 && words[found[index].index].hasPrefix("upright") && isPiano(found[index - 1].entry) {
             // 84: "no grand piano, an upright": the piano.
             if let piano = InstrumentCatalog.entry("upright-piano") { found[index].entry = piano }
         }
         return OwnInstrument.marked(HandDrums.settled(settledTechniques(found, in: words), in: words), in: words)
+    }
+
+    /// 84 · "Funk with keys and guitar", «метал с клавишами»: keys asked for by that name alone. They read as a piano, and any keyboard is it (`kin`);
+    /// a style plays its own (`StyleBand.resolvingBareGuitar`). "Synth keys", "toy keys" and "in all keys" are something else.
+    private static func wantedKeys(_ words: [String], beside found: [Reading]) -> [Reading] {
+        guard !found.contains(where: { !$0.negated && $0.entry.family == .keys && !["harmonica", "accordion"].contains($0.entry.id) }),
+              let index = words.indices.first(where: { isKeys(words, at: $0) && !negated(words, at: $0) }), !found.contains(where: { $0.index <= index && index < $0.index + $0.length }),
+              let entry = InstrumentCatalog.entry(index > 0 && (words[index - 1] == "electric" || words[index - 1].hasPrefix("электрическ")) ? "rhodes" : "piano-v2") else { return [] }
+        return [Reading(entry: entry, index: index, length: 1, negated: false)]
+    }
+    /// "Keys" for any keyboard: no "synth keys", no "minor keys".
+    static func isKeys(_ words: [String], at index: Int) -> Bool {
+        guard keysWords.contains(words[index]) || words[index] == "клавишами" || words[index] == "клавишным" else { return false }
+        let before = index > 0 ? words[index - 1] : "", after = index + 1 < words.count ? words[index + 1] : ""
+        return !isSynthWord(before) && !["toy", "minor", "major", "all", "different", "many", "two", "three", "various", "change", "changing", "synthetic", "electronic", "игрушечн", "синт", "электронн", "разн"].contains { before.hasPrefix($0) }
+            && !["change", "chord", "bass", "инструмент"].contains { after.hasPrefix($0) }
     }
 
     /// 84 · "Tremolo guitar", «гитара с тремоло» are a guitar, "pizzicato cello" a cello and "pizzicato violins" the plucked strings: a playing
@@ -414,7 +454,8 @@ public enum InstrumentRequest {
         let found = readings(list)
         var consumed = Set<Int>()
         for reading in found { consumed.formUnion(reading.index..<(reading.index + reading.length)) }
-        let rest = list.indices.filter { !consumed.contains($0) && !isPunctuation(list[$0]) && !isBeatWord(list[$0]) }.map { list[$0] }
+        // 84: with the commas: "no piano, trumpet jazz" is jazz ("no jazz" was read once the instruments and the commas were out).
+        let rest = list.indices.filter { !consumed.contains($0) && !isBeatWord(list[$0]) }.map { list[$0] }
         let wanted = found.filter { !$0.negated }
         if wanted.contains(where: { $0.entry.isKit }) { return true }
         // 65: "only piano", «только гитара»: nothing but the instruments named, so no beat.
@@ -426,6 +467,8 @@ public enum InstrumentRequest {
         // a style of the band table ("flamenco guitar", "reggae guitar"), but not classical.
         let style = rest.joined(separator: " ")
         if RulesBackingComposer.styleGenre(style) != nil || StyleBand.bringsBeat(style) || namesDance(style) { return true }
+        // 84: "alternative rock guitars": the name of the guitar took the style's second word.
+        if wanted.contains(where: { $0.length > 1 && $0.index > 0 && StyleBand.bringsBeat(list[$0.index - 1] + " " + list[$0.index]) }) { return true }
         // 84: "piano backing, 75 BPM, 4/4" played without anyone who keeps the time. Strings and voices alone are a pad.
         return OwnInstrument.keepsTime(text) && wanted.contains { ![.strings, .voices].contains($0.entry.family) }
     }

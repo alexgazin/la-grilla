@@ -11,7 +11,7 @@ enum NamedMusic {
         let words = InstrumentRequest.words(text), quiet = isQuiet(words)
         if quiet || says(words, drumless) {
             // "Quiet jazz with a saxophone" has its brushes, "Bach, trap beat" its hats; a quiet ambient or acoustic piece has no drums.
-            let others = words.filter { word in !quietWords.contains { StyleBand.starts([word], key: $0) } }.joined(separator: " ")
+            let others = words.filter { word in !["trance", "транс"].contains(word) && !quietWords.contains { StyleBand.starts([word], key: $0) } }.joined(separator: " ")
             if let genre = RulesBackingComposer.styleGenre(others) { return genre != .acoustic && genre != .world }
             return StyleBand.style(others).map { $0.beat && !stillBands.contains($0.id) && !handpanBands.contains($0.id) } ?? false
         }
@@ -20,7 +20,7 @@ enum NamedMusic {
 
     // MARK: Lists
 
-    static let quietWords = ["quiet*", "silent", "meditat*", "lullab*", "sleep", "sleepy", "sleeping", "peaceful*", "serene", "tranquil*", "тих*", "медитац*", "медитатив*", "колыбельн*", "умиротвор*",
+    static let quietWords = ["quiet*", "silent", "meditat*", "lullab*", "sleep", "sleepy", "sleeping", "yoga", "йога", "йоги", "йогу", "йогой", "сна", "peaceful*", "serene", "tranquil*", "тих*", "медитац*", "медитатив*", "колыбельн*", "умиротвор*",
                              "безмятежн*", "засыпа*", "убаюк*"]
     /// A quiet word about one part ("a quiet piano intro", «тихий куплет») or a theme ("about a quiet town") says nothing about the song's sound.
     static let partWords = ["intro*", "verse*", "chorus*", "bridge*", "outro*", "ending*", "start*", "beginning*", "part*", "section*", "first", "then", "вступлен*", "интро", "куплет*",
@@ -42,6 +42,51 @@ enum NamedMusic {
                            "schubert", "шуберт*", "vivaldi", "вивальди", "tchaikovsky", "чайковск*", "rachmaninoff", "rachmaninov", "рахманинов*", "ravel", "равел*", "grieg", "yiruma", "йирума",
                            "arnalds", "арнальдс*", "nils frahm", "нильс* фрам*", "max richter", "макс* рихтер*", "arvo part", "arvo pärt", "арво пярт*", "joep beving", "hania rani", "ханя рани",
                            "brian eno", "брайан* ино", "harold budd", "johann johannsson", "steve reich", "стив* райх*", "philip glass", "филип* гласс*"]
+
+    /// 84 · Artists whose names say something else ("Daft Punk", «Кино», "Miles Davis", "Beach House") or nothing at all, and the style their music is
+    /// (`PlainRequest` puts it in the name's place). A name of one short word counts with a capital letter only.
+    static let artistStyles: [String: String] = {
+        let rows: [(String, String)] = [
+            ("reggae", "bob marley|боб* марли|marley|марли|peter tosh"), ("house", "daft punk|дафт панк*"), ("dream pop", "beach house|cocteau twins|slowdive"),
+            ("jazz", "john coltrane|coltrane|колтрейн*|herbie hancock|norah jones|нор* джонс|thelonious monk|dave brubeck"), ("jazz trio", "bill evans"), ("jazz trumpet", "miles davis|майлз* дэвис*|майлс* дэвис*|chet baker|чет* бейкер*"), ("quiet piano", "nils frahm|нильс* фрам*|ludovico einaudi|людовик* эйнауди|einaudi|эйнауди|hania rani|ханя рани"),
+            ("jazz piano", "tigran hamasyan|тигран* амасян*"),
+            ("gypsy jazz", "django reinhardt|джанго рейнхардт*"), ("bossa nova sax", "stan getz"), ("bossa nova", "joao gilberto|tom jobim|antonio carlos jobim"), ("country", "johnny cash|джонни кэш*|dolly parton"), ("blues electric guitar", "bb king|b b king|b.b king|би би кинг*"), ("blues", "muddy waters|ben harper"),
+            ("hard rock", "jimi hendrix|hendrix|хендрикс*|pink floyd|пинк флойд*|queen|van halen"), ("alternative rock", "coldplay|колдплей*|red hot chili peppers|tame impala|muse|oasis|the beatles|beatles|битлз|сплин*|земфир*|би 2|мумий тролль|агата кристи|агаты кристи|наутилус*"),
+            ("post punk", "joy division|the cure|виктор* цо*|цой|цоя|цою|групп* кино|молчат дома"), ("punk", "король и шут|короля и шута|гражданск* оборон*|ддт"), ("metal", "ария|арии|кипелов*|judas priest|system of a down"), ("ska brass", "ленинград"),
+            ("synthwave", "depeche mode|депеш мод*|vangelis|вангелис*|kavinsky|the weeknd|тату|new order"), ("electro", "kraftwerk|крафтверк*"), ("dubstep", "skrillex|скриллекс*"), ("edm", "avicii|the prodigy|prodigy|little big|руки вверх|chemical brothers"),
+            ("trip hop", "gorillaz|moby|моби"), ("funk", "james brown|джеймс* браун*|michael jackson|майкл* джексон*|earth wind & fire|earth wind fire|earth wind and fire|jamiroquai|bruno mars"), ("soul", "stevie wonder|стив* уандер*|aretha franklin|marvin gaye|sade|amy winehouse"),
+            ("disco", "bee gees|abba|абба|donna summer|иван* дорн*"), ("latin", "buena vista social club|celia cruz"), ("flamenco", "gipsy kings|paco de lucia|пако де лусия"), ("tango", "piazzolla|пьяццолл*|пьяццола"),
+            ("afrobeat", "fela kuti"), ("reggaeton", "bad bunny|daddy yankee"), ("pop", "billie eilish|taylor swift|adele|dua lipa|abel korzeniowski"), ("hip hop", "house of pain|kendrick lamar|eminem|эминем*|баста|скриптонит*|noize mc|tupac|travis scott"),
+            ("lofi dilla", "j dilla"), ("lofi", "nujabes|нуджабес*"), ("trap", "моргенштерн*"), ("downtempo", "boards of canada"), ("garage", "burial"), ("ambient", "aphex twin|афекс твин*"), ("cinematic", "hans zimmer|ханс* циммер*|james horner|john williams|howard shore"),
+            ("folk", "михаил* круг*|высоцк*|мельница|bob dylan|боб* дилан*|nick drake"), ("rock", "океан ельзи|океан эльзы|bruce springsteen"),
+        ]
+        return Dictionary(rows.flatMap { style, names in names.split(separator: "|").map { (String($0), style) } }, uniquingKeysWith: { first, _ in first })
+    }()
+    private static let artistsByLetter: [Character: [(parts: [String], style: String)]] = Dictionary(grouping: artistStyles.map { (parts: $0.key.split(separator: " ").map(String.init), style: $0.value) }.sorted { $0.parts.count > $1.parts.count }) { $0.parts[0].first! }
+
+    /// The artist named at the start of `words` (lower case): how many words the name takes and its style.
+    static func artist(_ words: [String], capital: Bool) -> (length: Int, style: String)? {
+        guard let letter = words.first?.first, let names = artistsByLetter[letter] else { return nil }
+        return names.first { name in
+            name.parts.count <= words.count && (capital || name.parts.count > 1) && name.parts.indices.allSatisfy { StyleBand.starts([words[$0]], key: name.parts[$0]) }
+        }.map { ($0.parts.count, $0.style) }
+    }
+
+    /// 84 · A name after "in the style of" or «в духе» that says nothing to the rules: no artist they know and no style beside it.
+    static func unknownName(_ text: String) -> String? {
+        guard StyleBand.exact(RulesBackingComposer.positiveGenreWords(text)) == nil, !says(InstrumentRequest.words(text), known + drumless) else { return nil }
+        for phrase in phrases(text) where !phrase.quoted {
+            let lower = phrase.words.map { $0.lowercased() }
+            for index in lower.indices {
+                guard let key = introductions.first(where: { StyleBand.starts(Array(lower[index...]), key: $0) }) else { continue }
+                var next = index + key.split(separator: " ").count
+                while next < lower.count, kinds.contains(lower[next]) { next += 1 }
+                let name = phrase.words[next...].prefix { $0.first?.isUppercase == true || ["of", "and", "the", "и"].contains($0) }
+                if let first = name.first, isStrange(first) { return name.joined(separator: " ") }
+            }
+        }
+        return nil
+    }
 
     /// Words before a name.
     static let introductions = ["in the style of", "in style of", "style of", "in the spirit of", "in the vein of", "inspired by", "similar to", "sounds like", "sound like", "like", "a la", "à la",
@@ -191,7 +236,7 @@ enum NamedMusic {
     /// 84 · An answer that left every part without a beat though the words ask for music with drums: the rules' beats come in from the
     /// second part to the one before the last, and a note says so.
     static func withBeat(_ parts: [BackingPlan.Part], brief: BackingBrief, project: Project, repairs: inout [String]) -> [BackingPlan.Part] {
-        let words = brief.style + " " + brief.mood
+        let words = brief.words
         guard parts.count > 1, parts.allSatisfy({ $0.rhythm == "none" || $0.rhythm.isEmpty }), needsBeat(words) else { return parts }
         let rules = RulesBackingComposer.plan(brief, project: project).sections.filter { $0.rhythm != "none" && !$0.rhythm.isEmpty }
         guard let verse = rules.first(where: { RulesBackingComposer.role(of: $0.name) != .chorus }) ?? rules.first else { return parts }

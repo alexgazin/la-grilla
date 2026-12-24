@@ -4119,3 +4119,8 @@
 "The words ask for a beat, so the parts after the intro got one." = "The words ask for a beat, so the parts after the intro got one.";
 "Added a quiet background: %@ (write “no background” to leave it out)." = "Added a quiet background: %@ (write “no background” to leave it out).";
 "The bass track is locked, so the bass keeps playing." = "The bass track is locked, so the bass keeps playing.";
+"The answer had other chords: the ones you wrote play." = "The answer had other chords: the ones you wrote play.";
+"The answer was in another key and was moved to %@." = "The answer was in another key and was moved to %@.";
+"“%@” was read as %@." = "“%@” was read as %@.";
+"Songs here are in major or minor: %@ plays as %@." = "Songs here are in major or minor: %@ plays as %@.";
+"The app's own composer does not know %@: name a style or instruments, or ask Claude." = "The app's own composer does not know %@: name a style or instruments, or ask Claude.";

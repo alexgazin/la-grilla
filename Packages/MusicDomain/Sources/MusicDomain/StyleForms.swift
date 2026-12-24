@@ -502,7 +502,7 @@ public enum StyleForms {
     /// song already had are left alone.
     public static func dress(_ project: inout Project, brief: BackingBrief, before: Project, changed: [UUID]) {
         guard brief.form != .keep else { return }
-        let words = brief.style + " " + brief.mood
+        let words = brief.words
         let genre = RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         let family = Self.family(words, project: project, genre: genre)
         let sub = Self.sub(for: words)
@@ -545,7 +545,7 @@ public enum StyleForms {
         guard brief.form == .free else { return }
         let late = project.tracks.filter { !ids.contains($0.id) && $0.role == .melody && $0.locked != true }.map(\.id)
         guard !late.isEmpty else { return }
-        let words = brief.style + " " + brief.mood
+        let words = brief.words
         let genre = RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         let family = Self.family(words, project: project, genre: genre)
         let parts = project.sections.map { (StyleHarmony.kind(of: $0.name), $0.backing?.resolvedEnergy ?? .normal) }
@@ -635,7 +635,7 @@ public enum StyleForms {
     /// before, what to change. Never in the cached system blocks.
     public static func promptLines(_ brief: BackingBrief, project: Project) -> [String] {
         guard enabled, brief.form == .free else { return [] }
-        let words = brief.style + " " + brief.mood
+        let words = brief.words
         let genre = RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         let family = Self.family(words, project: project, genre: genre)
         let form = plan(Request(words: words, family: family, variation: brief.variation, avoid: Array(brief.recent.suffix(4))))
@@ -799,7 +799,7 @@ extension RulesBackingComposer {
     /// harmonic rhythm, beat, techniques, feel and band, inside the form's shape and rests.
     static func formPlan(_ brief: BackingBrief, project: Project, genre named: BeatPreset.Genre, family: StyleHarmony.Family, beat: Bool,
                          profile: MusicStyleProfile? = nil) -> BackingPlan {
-        let request = brief.style + " " + brief.mood
+        let request = brief.words
         let recent = Array(brief.recent.suffix(4))  // 74: the form's window stays four
         let form = StyleForms.plan(StyleForms.Request(words: request, family: family, variation: brief.variation, avoid: recent))
         // "Acoustic British jazz" is a jazz trio's beat and voicings, not the handpan's.
@@ -835,7 +835,9 @@ extension RulesBackingComposer {
         let bpm = Double(tempo)
         // 84: hand drums the words name play cycles of their own.
         let hands = HandDrums.cycles(named: request, bpm: bpm)
-        let beatAt = { (variation: Int) in HandDrums.turn(hands, variation) ?? FilmBeats.turn(profile, words: request, variation: variation) ?? profile?.rhythm(bpm: bpm, variation: variation) ?? rhythm(for: genre, bpm: bpm, variation: variation) }
+        // 84: disco is the style of four on the floor, not a funk beat.
+        let floor = StyleBand.exact(positiveGenreWords(request))?.band.id == "disco" ? BeatPreset.preset("funk-disco") : nil
+        let beatAt = { (variation: Int) in HandDrums.turn(hands, variation) ?? floor ?? FilmBeats.turn(profile, words: request, variation: variation) ?? profile?.rhythm(bpm: bpm, variation: variation) ?? rhythm(for: genre, bpm: bpm, variation: variation) }
         let grooves = Set(recent.map(\.groove))
         let shift = (0..<max(1, BeatPreset.presets(genre).count, profile?.curatedBeats.count ?? 0)).first { step in
             beatAt(brief.variation + step).map { !grooves.contains($0.id) } ?? true

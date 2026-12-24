@@ -20,6 +20,8 @@ extension InstrumentRequest {
         case "electric-clean" where says("guitar", "гитар") && says("electr", "электр"): all { $0.family == .guitar && !acoustic.contains($0.id) }
         case "electric-overdrive": starting("electric-overdrive", "electric-crunch", "electric-power")
         case "archtop-guitar": ["hollowbody-guitar"]
+        // "Keys": any keyboard.
+        case "piano-v2" where name.contains(where: keysWords.contains): all { ($0.family == .keys || $0.id == "fm-piano-tx81z") && !["harmonica", "accordion"].contains($0.id) }
         case "piano-v2": all(isPiano)
         case "grand-steinway": starting("grand-").union(["piano-v2"])
         case "upright-piano": starting("upright-piano", "upright-yamaha")
@@ -93,7 +95,8 @@ enum OwnInstrument {
                                    "background", "practice", "practise", "практик", "упражнен", "exercise", "warm-up", "warmup", "разминк"]
     private static let jams: Set<String> = ["jam", "jams", "jamming", "джем", "джема", "джемом", "фон", "фона", "фоном"]
     /// «Песня под гитару», «танец под скрипку»: the instrument plays in the song; so does one other instruments are laid under («струнные под хэндпан»).
-    private static let songs = ["песн", "песен", "романс", "колыбельн", "баллад", "пен", "пою", "поет", "спет", "спой", "спеть", "стих", "танц", "танец", "вокал", "голос", "song", "ballad", "lullaby"]
+    private static let songs = ["песн", "песен", "частуш", "романс", "колыбельн", "баллад", "пен", "пою", "поет", "спет", "спой", "спеть", "стих", "танц", "танец", "вокал", "голос", "song", "ballad", "lullaby",
+                                "рэп", "реп", "rap", "ужин", "завтрак", "вечер", "утро", "чай", "кофе", "закат", "рассвет", "прогулк", "отдых", "свидани", "посидел", "ночь", "dinner", "evening", "walk"]   // 84: an occasion
     private static let rooms: Set<String> = ["room", "space", "место", "места", "пространство", "простор", "воздух"]
     /// Small words between «под», "for" or «на» and the instrument.
     private static let small: Set<String> = [
@@ -140,14 +143,26 @@ enum OwnInstrument {
         if word(after) == "is", ["mine", "me"].contains(word(after + 1)) { return true }
         if ["мой", "моя", "мое", "мои"].contains(word(after)), !russian(word(after + 1)) || InstrumentRequest.isPunctuation(word(after + 1)) { return true }
         if ["practice", "practise", "practicing", "practising", "training", "lesson", "lessons", "warm-up"].contains(word(after)) { return true }
-        if ["player", "players"].contains(word(after)), ["for", "to"].contains(governs) { return true }
+        if ["player", "players"].contains(word(after)), ["for", "to", "i'm", "am", "i"].contains(governs) || word(after + 1) == "here" { return true }
+        // 84: «у меня есть скрипка», "I have a violin", «мой инструмент — хэндпан», "my instrument is the sax".
+        if governs == "есть", word(back - 1) == "меня" { return true }
+        if governs == "меня", word(back - 1) == "у" { return true }
+        if ["have", "own", "got"].contains(governs), ["i", "i've"].contains(word(back - 1)) { return true }
+        let named = [":", ",", "is", "это", "—"].contains(governs) ? back - 1 : back
+        if ["instrument", "инструмент"].contains(word(named)), mine.contains(word(named - 1)) || mine.contains(word(named - 2)) { return true }
+        if governs == ":", word(back - 1) == "one", word(back - 2) == "minus" { return true }
         // «Под мой хэндпан», "for my sax", "room for the flute", «подложка под хэндпан», "a backing track for cello".
         if ["под", "для", "for", "under", "behind", "beneath", "к"].contains(governs) {
             if own { return true }
             var at = back - 1
             while at >= 0, back - at <= 9, !stops(words[at]) {
                 let noun = words[at]
-                if starts(noun, backings) || jams.contains(noun) || rooms.contains(noun) { return true }
+                // "Strings as a background for the piano", «струнные как фон для пианино»: another layer of the song.
+                if at > 0, starts(noun, backings) || jams.contains(noun), let role = words[..<at].lastIndex(where: { ["as", "как", "качестве"].contains($0) }), at - role <= 4,
+                   (max(0, role - 4)..<role).contains(where: { InstrumentRequest.names(words, at: $0) || BackgroundWish.isPad(words, at: $0) || InstrumentRequest.isSynthWord(words[$0]) }) { return false }
+                // "A soft pad background for the piano".
+                if at > 0, noun == "background" || jams.contains(noun), InstrumentRequest.names(words, at: at - 1) || BackgroundWish.isPad(words, at: at - 1) { return false }
+                if starts(noun, backings) || jams.contains(noun) || rooms.contains(noun) || (noun == "one" && at > 0 && words[at - 1] == "minus") || (noun == "along" && at > 0 && words[at - 1] == "play") { return true }
                 if starts(noun, songs) { return false }
                 // What stands right before «под» is laid under the instrument: another layer of the song.
                 if governs != "под", InstrumentRequest.isPunctuation(noun) { return false }
@@ -164,6 +179,8 @@ enum OwnInstrument {
                 if playsRu.contains(word) { return true }
                 if others.contains(word) { person = false; verb = false; break }
                 if governs == "на" ? infinitives.contains(word) : plays.contains(word) && (word.hasSuffix("ing") || at > 0 && verbs.contains(words[at - 1])) { verb = true }
+                // 84: «можно мелодию сыграть на флейте» asks the band.
+                if word == "можно", !words[..<at].contains(where: { ["чтобы", "чтоб", "было"].contains($0) }) { at -= 1; continue }
                 if first.contains(word) { person = true; if ["i'm", "i'll"].contains(word), governs == "on" { verb = true } }
                 at -= 1
             }
@@ -183,12 +200,15 @@ enum OwnInstrument {
         if plays.contains(governs) || (governs == "along" && plays.contains(word(back - 1))) {
             let before = word(back - 1), over = (after..<min(words.count, after + 4)).contains { ["over", "myself", "along", "live", "top"].contains(words[$0]) }
             if ["practice", "practise", "practicing", "practising"].contains(governs) { return true }
+            // "I want to play a piano ballad at my wedding" asks for the ballad.
+            if ["ballad", "piece", "song", "tune", "concerto"].contains(word(after)) { return false }
             if ["add", "record", "overdub"].contains(governs) { return before == "i'll" || (before == "will" && word(back - 2) == "i") || over }
             if governs.hasSuffix("ing"), ["for", "while", "when"].contains(before) { return true }
             var at = back - 1
             while at >= 0, back - at <= 4, !InstrumentRequest.isPunctuation(words[at]) {
                 if others.contains(words[at]) { return false }
-                if first.contains(words[at]) { return true }
+                // "My wife will play the flute".
+                if first.contains(words[at]) || (at < back - 1 && ["my", "our"].contains(words[at])) { return true }
                 at -= 1
             }
             return before == "to" && over
@@ -222,12 +242,12 @@ enum OwnInstrument {
     /// Players a request is for: "for drummers", «для гитаристов», "I'm a bass player".
     enum Player: Hashable { case drums, bass, voice, instrument(String) }
     private static let players: [(stems: [String], player: Player)] = [
-        (["drummer", "барабанщик", "ударник", "percussionist", "перкуссионист"], .drums), (["bassist", "басист"], .bass),
+        (["drummer", "барабанщик", "ударник", "percussionist", "перкуссионист"], .drums), (["bassist", "басист", "контрабасист"], .bass),
         (["singer", "vocalist", "вокалист", "певец", "певц", "певиц"], .voice), (["guitarist", "гитарист"], .instrument("steel-guitar")),
         (["pianist", "keyboardist", "пианист", "клавишник"], .instrument("piano-v2")), (["saxophonist", "саксофонист"], .instrument("sax-alto")),
         (["violinist", "скрипач"], .instrument("violins")), (["cellist", "виолончелист"], .instrument("cellos")),
         (["flutist", "flautist", "флейтист"], .instrument("concert-flute")), (["trumpeter", "трубач"], .instrument("trumpet")),
-        (["accordionist", "аккордеонист", "баянист"], .instrument("accordion")), (["harpist", "арфист"], .instrument("concert-harp")),
+        (["accordionist", "аккордеонист", "баянист"], .instrument("accordion")), (["handpanist", "хэндпанист", "хендпанист"], .instrument("hang")), (["harpist", "арфист"], .instrument("concert-harp")),
     ]
 
     private static func isPlayer(_ word: String) -> Bool { players.contains { starts(word, $0.stems) } }
@@ -243,7 +263,7 @@ enum OwnInstrument {
         var found: Set<Player> = []
         for index in words.indices {
             func before(_ offset: Int) -> String { index >= offset ? words[index - offset] : "" }
-            guard addressed(words, at: index) else { continue }
+            guard addressed(words, at: index) || (index + 2 < words.count && ["player", "players"].contains(words[index + 1]) && words[index + 2] == "here") else { continue }
             if let player = players.first(where: { starts(words[index], $0.stems) })?.player { found.insert(player) }
             // "For a bass player", "for a drum player".
             if index + 1 < words.count, ["player", "players"].contains(words[index + 1]) {

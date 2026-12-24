@@ -109,7 +109,7 @@ public struct PreparedTrackDraft: Sendable {
         if lineup.refusesBass {
             for id in project.tracks.indices.filter({ AudibleArrangement.part(of: $0, in: project) == .bass }).map({ project.tracks[$0].id }) { try? project.deleteTrack(id) }
         }
-        if lineup.only, lineup.instruments.melody == nil, let named = lineup.instruments.chords, InstrumentCatalog.entry(named)?.fits(.melody) == true {
+        if lineup.only || brief.beatlessGenre != nil, lineup.instruments.melody == nil, lineup.synths[.melody] == nil, let named = lineup.instruments.chords, InstrumentCatalog.entry(named)?.fits(.melody) == true {
             for index in project.tracks.indices where AudibleArrangement.part(of: index, in: project) == .lead && project.tracks[index].studioSound == nil { try? project.setInstrument(named, track: index) }
         }
         // 64: the drums play a recorded kit that suits the description, its beats fitted to the kit's
@@ -148,7 +148,11 @@ public struct PreparedTrackDraft: Sendable {
         // 84: "no drums in the intro", "no kick" hold in a song form too.
         DrumWish.settle(&project, words: sourcePrompt)
         // 84: "only bass and drums" keeps its chords muted, as in the composer.
-        RhythmOnly(sourcePrompt).apply(to: &project, before: project, repairs: &notes)
+        let rhythmOnly = RhythmOnly(TrackBrief.asksOnlyGroove(sourcePrompt) ? "only drums and bass" : sourcePrompt)
+        rhythmOnly.apply(to: &project, before: project, repairs: &notes)
+        if rhythmOnly.muted.contains(.melody) {
+            for id in project.tracks.filter({ $0.role == .melody && !SongEditParser.isBassName($0.name) }).map(\.id) { try? project.deleteTrack(id) }
+        }
         // 65 · "Guide vocal (sketch voice)": a topline the guide singer sings in front of the band, on the
         // "oo" choir pad until its phrases are rendered (and in exports, which leave the guide singer out).
         if brief.vocal == true { VocalTopline.add(to: &project, seed: UInt64(brief.seed), sound: try? VocalTopline.choirPad().asset) }

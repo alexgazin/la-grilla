@@ -19,7 +19,7 @@ enum StyleTempo {
         "classical": 66...108, "edm": 124...130, "near-east": 76...112, "handpan-band": 84...108, "secret-heart": 72...98,
         // The genres.
         "trap": 132...150, "drill": 138...145, "phonk": 122...146, "boomBap": 84...96, "westCoast": 90...100, "lofi": 70...88, "rnb": 66...90,
-        "pop": 96...120, "house": 120...127, "techno": 126...136, "garage": 130...135, "dnb": 170...176, "bass": 138...142, "reggaeton": 90...99,
+        "pop": 96...120, "house": 120...127, "techno": 126...136, "garage": 130...135, "dnb": 170...176, "chanson": 84...116, "fado": 66...92, "marching-band": 108...122, "gypsy-jazz": 150...200, "klezmer": 100...138, "delta-blues": 66...104, "bachata": 120...132, "symphonic-metal": 108...160, "bass": 138...142, "reggaeton": 90...99,
         "afro": 98...114, "jersey": 132...141, "funk": 98...116, "rock": 104...136, "synthwave": 88...116, "electro": 112...128, "chiptune": 118...150,
         "jazz": 104...152, "world": 84...112, "acoustic": 78...108,
     ]
@@ -30,7 +30,11 @@ enum StyleTempo {
         ("country", ["bluegrass", "блюграсс*"], 110...150), ("soul", ["motown", "мотаун*", "northern soul"], 100...122), ("bossa", ["samba", "самб*"], 94...116),
         ("house", ["deep house", "дип хаус*"], 118...124), ("house", ["tech house", "тек хаус*"], 124...128), ("edm", ["trance", "транс"], 130...140),
         ("edm", ["psytrance", "psy trance", "псайтранс*", "псай транс*"], 138...146), ("edm", ["eurodance", "евродэнс*", "евроденс*"], 130...146), ("edm", ["future bass"], 140...160),
-        ("edm", ["breakbeat", "брейкбит*", "big beat"], 120...136), ("punk", ["emo", "эмо"], 130...170),
+        ("edm", ["breakbeat", "брейкбит*", "big beat"], 120...136), ("punk", ["emo", "эмо"], 130...170), ("edm", ["hardstyle", "хардстайл*", "hardbass", "хардбас*", "hardcore techno"], 148...156),
+        ("metal", ["doom", "дум", "sludge"], 58...78), ("metal", ["thrash", "трэш*", "треш*", "speed metal"], 160...190), ("rock", ["stoner", "стоунер*"], 84...108), ("rock", ["rockabilly", "рокабилли"], 150...186), ("techno", ["melodic techno", "мелоди* техно", "dub techno", "даб техно"], 118...126),
+        ("synthwave", ["vaporwave", "вейпорвейв*"], 68...92),
+        ("latin", ["merengue", "меренг*"], 140...162),
+        ("afro", ["zouk", "зук", "kizomba", "кизомб*"], 84...98),
         ("dnb", ["jungle", "джангл*"], 162...172), ("jazz", ["bebop", "be bop", "бибоп*", "би боп"], 160...200),
     ]
     /// 84: ska, whose chords stay between the beats, not reggae's.
@@ -60,7 +64,7 @@ enum StyleTempo {
     /// `last` is the last song's tempo: this one is another.
     static func choice(_ text: String, profile: MusicStyleProfile? = nil, variation: Int, after last: Int? = nil) -> Choice? {
         if let spelled = profile?.tempo ?? MusicStyleProfile.spelledTempo(text) { return Choice(tempo: spelled) }
-        guard let range = profile?.tempoRange ?? range(text) else { return nil }
+        guard let range = MusicStyleProfile.italianTempo(InstrumentRequest.words(text)) ?? profile?.tempoRange ?? range(text) else { return nil }
         return Choice(tempo: pick(range, seed: StyleHarmony.seed(text), variation: variation, after: last), range: range)
     }
 
@@ -70,15 +74,19 @@ enum StyleTempo {
         func names(_ keys: [String]) -> Bool { words.indices.contains { index in keys.contains { StyleBand.starts(Array(words[index...]), key: $0) } } }
         // «не слишком быстро» asks for neither.
         func asks(_ keys: [String]) -> Bool {
-            MusicStyleProfile.hits(list, keys).contains { index in !(index >= 2 && InstrumentRequest.asksAfterAll.contains(list[index - 1]) && InstrumentRequest.negations.contains(list[index - 2])) }
+            MusicStyleProfile.hits(list, keys).contains { index in !MusicStyleProfile.isAboutPart(list, at: index) && !(index >= 2 && InstrumentRequest.asksAfterAll.contains(list[index - 1]) && InstrumentRequest.negations.contains(list[index - 2])) }
         }
         let slow = asks(slower), fast = asks(faster)
         let style = StyleBand.exact(words)
         var usual = style.flatMap { style in kinds.first { $0.band == style.band.id && names($0.keys) }?.range ?? bands[style.band.id] }
         if names(ballads), style?.band.id.hasSuffix("ballad") != true { usual = 58...78 }
         if usual == nil { usual = others.first { names($0.keys) }?.range ?? RulesBackingComposer.genre(for: text).flatMap { bands[$0.rawValue] } }
-        guard let usual else { return slow == fast ? nil : slow ? 62...84 : 126...150 }
+        // "Very slow piano", «очень медленный рояль».
+        let very = MusicStyleProfile.hits(list, slower).contains { $0 > 0 && ["very", "really", "super", "extremely", "очень", "совсем", "супер"].contains(list[$0 - 1]) }
+        guard let usual else { return slow == fast ? nil : slow ? very ? 50...64 : 62...84 : 126...150 }
         let low = usual.lowerBound, high = usual.upperBound, middle = (low + high) / 2, third = (high - low) / 3
+        // A slow rock is no rock at its slowest; what is danced to (house, techno, drum and bass) slows down less.
+        if slow, !fast, low < 118 { return very ? max(46, low * 5 / 8)...max(56, low * 3 / 4) : max(50, low * 3 / 4)...max(58, low * 19 / 20) }
         if slow != fast { return slow ? max(50, low - low / 8)...(low + third) : (high - third)...min(200, high + high / 8) }
         let mild = asks(calm), quick = asks(lively)
         return mild == quick ? usual : mild ? low...middle : middle...high

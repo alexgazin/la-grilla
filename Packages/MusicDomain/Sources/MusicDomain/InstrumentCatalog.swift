@@ -377,6 +377,8 @@ public enum InstrumentCatalog {
     /// (`InstrumentCatalog.$current.withValue(Entries(fixtures)) { … }`).
     public struct Entries: Sendable {
         public let all: [InstrumentEntry]
+        /// 84: tells one set of entries from another (`WordsStore`).
+        let stamp = UUID()
         private let byID: [String: InstrumentEntry]
         private let order: [String: Int]
         /// 84: the first entry with each title, English or local, normalized: a request's every word is looked up here many times.

@@ -33,7 +33,7 @@ public enum DistortedGuitar {
     public static func voice(for words: String) -> Voice {
         switch StyleBand.band(for: words)?.id {
         case "nu-metal": return .low
-        case "metal", "punk", "ska-punk", "grunge", "metal-ballad": return .highgain
+        case "metal", "symphonic-metal", "punk", "ska-punk", "grunge", "metal-ballad": return .highgain
         default: break
         }
         let list = RulesBackingComposer.positiveGenreWords(words)

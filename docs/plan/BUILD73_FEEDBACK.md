@@ -649,3 +649,99 @@ Left as recorded, on purpose:
   Yamaha, and G♯4 and D♯5 of the studio piano are 13 to 15 dB louder, the soft B1, G4 and F6 of the studio piano, F2 of the marimba and E3 of the
   timpani (in the app) 11 to 14 dB weaker.
 - The pitch of the other kits and the metal needed nothing.
+
+## 84 · The band plays what the words say
+
+An independent check of the instruments found 24 faults. The seven about the band are repaired here, and so is the tempo. Each request was
+composed in all eight variations, offline and with an answer that leaves the instruments empty, with every pack and (fewer variations) without
+packs. The numbers are the songs that keep the request, before and after.
+
+- **No held string layer nobody asked for** (800 → 1488 of 1488). Modern jazz, minimalism, a jazz or piano trio, acoustic, handpan, desert and
+  western songs have none unless the words ask for strings, a pad or a background. Film music, ballads, bossa nova, blues and chillout keep
+  theirs, and the notes name it and say which words leave it out (`BackgroundWish`).
+- **A band, an artist or a kind of a style beats the broad word before it** (`StyleNames`). Alternative and nu metal like Korn or Limp Bizkit
+  plays distorted guitars on a rock kit (76 → 264 of 264), classic and heavy rock play power chords (54 → 154 of 154). Hits on the guitar's body
+  play the recorded body in all 88 songs that ask for them; before, in none.
+- **Metal, nu metal, hard rock, grunge and punk keep the distorted guitar in every variation** (148 → 488 of 506). The rest is ska punk, whose
+  own band turns between an organ and three guitars. The bass, the drums and the lead still change.
+- **Ambient and chillout have no double bass** (170 → 286 of 286). "No upright bass" and «без контрабаса» leave out the plucked, the bowed and
+  the section recording, whoever picked it (74 → 407 of 407).
+- **"No synth", "no synth keys", «без синтезаторов» and «без синтов» are heard in every writer of songs** (249 → 506 of 506), in the quiet layer
+  and in an answer's picks too. "No synth bass", "no synth pads" and "no synth drums" are about that part only. Synthwave, synth pop and trance
+  keep a synth in every variation.
+- **"No bass", "only handpan" and «только хэндпан» play no bass** (484 → 968 of 968), also when the song already had a bass track. A bass whose
+  sound the musician chose stays in the song and rests; a written or a locked one keeps playing, and the notes say so for the locked one.
+  «Без перегруженного баса» is about the sound: a clean bass plays (`BassWish`).
+- **"Guitar" in a metal or hard rock request is the distorted one, offline too** (206 → 374 of 374). An acoustic, a classical or a clean guitar
+  asked for by name stays.
+- **A style plays in its usual tempo offline** (`StyleTempo`): 36 → 76 of 76 styles inside their range, a few BPM apart from one variation to
+  the next. A BPM in the words wins, "slow" and "fast" move the range, and "keep the key and tempo" keeps the song's.
+- **The styles are as far apart as before**: the mean distance between the sounds of two styles is 0.834 offline (0.828 before). A style has 6.5
+  different bands in eight variations instead of 6.8, mostly because the heavy guitar no longer turns.
+- `Build84BandTests` has 41 tests. 35 of them fail on the code before; the other six hold before and after.
+- **Not done.** Waltz, march, opera, musical, anime, chanson, romance, fusion, IDM, hardcore, new wave, polka, mariachi, hyperpop and hardstyle
+  name no style yet: a broad band plays at the project's tempo. "Metal, acoustic guitar intro" makes the whole offline song acoustic. Nothing
+  here was judged by ear.
+
+## 84 · Drums by name, missing instruments, the instrument search
+
+- **A hand drum the words name plays by hand.** The tester's «Треугольный сон» (an Iranian tombak, "NO electronic beats") never played hand
+  drums, and in 150 of 240 songs it had a four-on-the-floor. `HandDrums` knows the tombak, darbuka, bendir, daf, riq, frame drum and bodhrán
+  in both languages. Whatever beat the answer named, they play cycles of their own (maqsum, saidi, malfuf, a tombak in threes, dum-tak) on
+  `kit-frame-drums`, with other strokes from bar to bar, a turn at the end of a phrase and a roll into the next part: 240 of 240 songs, 20 to
+  32 different bars of 44 to 56 offline. "No darbuka" keeps a drum kit. Congas, bongos, a shaker and "percussion" play now too.
+- **"Shaker Only" is a shaker.** The four soft beats came out as the same drummer's kick, backbeat and hats (184 of 192 songs). Now each keeps
+  its own strokes and sounds, and the drummer gives it his timing, dynamics and fill (`SoftBeats`): the shaker alone, "Handpan Pulse" without
+  a snare, "Frame Drum Dum-Tak" on the frame drums, "Cajon Pop" on the cajón. A jazz song on a drum kit keeps its broken beat.
+- **An artist or a song in the words brings its drums** (`NamedMusic`). "Manu Delago, Parasol Peak, handpan, brass" had none; nine such
+  requests have them in 288 of 288 songs, offline and after an answer without a beat (then a note says so). A meditation, a lullaby, "without
+  drums", Einaudi or Satie stay without (0 of 320 songs of ten quiet requests, 16 before).
+- **"Solo tabla" is the tabla alone.** The band had played 210 to 414 piano notes beside it. Its tracks are muted now, a note says so, and the
+  next song in the project sounds again. The bayan glides 40 to 69 times a song (never before), 22 to 39 bars of 44 to 56 differ offline
+  (8 to 13 before), and «баян» next to a tabla is its low drum, no accordion.
+- **An instrument the library lacks plays its nearest recording, and a note names both**: "No oud in the library — the nylon guitar plays".
+  `MissingSounds` lists 50 (kanun, oud, sitar, fretless bass, lap steel, felt piano, tombak, daf, duduk…) in both languages; the note came in 768
+  of 768 songs, a built-in simple voice for a named instrument in none. The prompt asks for the same sentence. Persian, Arabic and Turkish music
+  has a band of its own (`StyleBand.nearEast`: psaltery, nylon guitar, violin, frame drums).
+- **The search finds what was typed.** «Хэндпан» listed 29 sounds with guitars and accordions, "oud" the rock kits (it is in "loud"). Short words
+  match whole words now, and an instrument the library lacks finds its nearest recording, with the note above the results.
+- **Tests and credits.** Two tests of build 80 could not fail; they now ask for the crunch amp itself and for silence beside a solo tabla. The
+  Groove MIDI credit says that the drummers' phrases ship (850), and GuitarSet is on the same screen.
+- **Left.** The recorded shakers of the cajón and frame drum kits are 30 to 44 dB under their bass strokes, so finger tips or a riq keep the time
+  there. When the assistant's answer names an instrument for a part, it still wins over one the words name for the same part. A single
+  capitalised first word ("Gorillaz, melodica, bass") is not read as an artist.
+
+## 84 · How the song is written
+
+The second independent check read the notes of the composed songs themselves and found 24 faults of the music; 22 are repaired, one in part.
+
+- **Drums:** the recorded drummers are levelled and put in time when they are read. Songs with the kick 50 or more under the snare: 232 of 719 -> 1 of 665. Snares at full level: 19 % -> 2.9 %.
+- **Slow songs keep a slow beat:** piano ballad 19.9 -> 12.0 hits a bar, new age 27.4 -> 12.1, ambient 21.4 -> 13.0.
+- **Metal, grunge, nu metal, gospel:** the snare is on the backbeat in 82 % of the songs, before 25 %.
+- **Film music:** its own pulse and drums without hats, no more trap or drill beats.
+- **Lead:** motifs, rests and a theme that comes back. Lines made only of half notes: 592 of 592 -> 9. Solo trumpet, flute, violin and sax no longer play chords (205 -> 0).
+- **Chords and bass:** about 5 different verse rhythms in 8 tries. Machine-gun chords: 122 songs -> 0. Funk marks beat one; bossa, samba and reggae have their own hand; the band swings with its drummer.
+- **Range:** every note is one the instrument has (269 of 808 songs had notes outside -> 0). Low thirds move up, except in guitar shapes.
+- **Ending:** every song has an outro and rings out on the home chord (147 songs had no outro -> 0).
+- **Keys and tempi:** a first song is no longer always in C or A minor (16 keys in 101 songs), and "Try again" also changes the tempo within the style (7.75 tempi in 8 tries).
+- **Claude's written melody** is always played when the words allow one. A band whose players are named, or a trio, duo or solo, gets no extra player for it.
+- **Unchanged:** songs saved earlier keep their figures. Instruments are the same in all 160 offline songs of the tester's requests.
+- **Still open:** psybient (Carbon Based Lifeforms) still has a lo-fi beat, now with 12 strokes a bar instead of 17. GoGo Penguin and Portico Quartet songs still wait 4 to 8 bars for the hats.
+- All of this is measured on the notes; nobody has listened to it yet.
+- **Worse than before:** a semitone held against a chord note in 164 songs of the measured set (87 before), a wrong third in 10 songs (6 before),
+  and pop keeps a plain backbeat in 75 % of its songs (79 % before).
+
+## 84 · What the song plays
+
+- **Checked.** The checker's examples for 12 faults: 1,240 of 1,240 right offline (8 variations) and 1,848 of 1,848 after answers (4 variations; no beat, an ordinary beat, an ordinary beat and band). Fault 8 was checked with follow-up requests. Nobody listened; the results come from notes, instruments and beats.
+- **Every note is recorded.** Chords and melodies move by whole octaves into the range of the instrument that plays them. In the 553 requests 124,391 of 2,123,292 notes lay outside; now 0 of 2,098,076. Every melodic instrument tried: 4.2 % outside with all packs, 4.4 % with none; now 0.
+- **A named style stays itself.** Metal with an oud, or with a violin and a flute, keeps its guitars and beat (53 of 152 examples right before, now 152). House with an acoustic guitar stays house, hip-hop with a sitar keeps its own beat, and Daft Punk is disco.
+- **What is refused does not play.** Shaker, congas, brushes, cajon, tabla and tombak stay out of the kit, the beat and its variations (72 of 128, now 128).
+- **A named drummer plays with sticks,** also beside a handpan and in Arabic or world music (48 of 112, now 112).
+- **One drum track, said openly.** A second kind of drums is named in a note instead of vanishing (64 of 96, now 96).
+- **Every named instrument is heard.** A third or fourth one takes the place of a layer the app would add, and they take turns; without room a note names it (0 of 80, now 80).
+- **"Late kanun" is late.** It enters once, in the second half. All 11 wordings of the tester's "Triangular Dream" request that call it late: 32 of 32 songs each.
+- **A bowed double bass is bowed** (40 of 88, now 88).
+- **After a solo the band comes back.** "Solo tabla", then "add a flute and a bass": the app lifts only the mutes it set itself. "A little faster" keeps the solo.
+- **A style that lives on its beat gets one** when the answer has none, with a note (168 of 240, now 240).
+- **Tests.** 50 new tests in two files; 35 of the 48 that could be tried on the start state fail there. The suites that touch these files pass (792 older tests); the complete suite passed on the merged code.

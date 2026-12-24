@@ -266,7 +266,7 @@ struct Build65ArrangementTests {
         #expect(StyleBand.band(for: "epic trap")?.id == "trap", "A loose word gives way to the genre")
         #expect(StyleBand.band(for: "cinematic")?.id == "cinematic")
         #expect(StyleBand.band(for: "Trap warm indie pop about the sea")?.id == "trap", "The style named first wins: a genre chip")
-        #expect(StyleBand.band(for: "indie rock")?.id == "indie" && StyleBand.band(for: "folk ballad")?.id == "folk")
+        #expect(StyleBand.band(for: "indie rock")?.id == "alt-rock" /* 84: a rock band with its guitar, the indie one starts on a Rhodes */ && StyleBand.band(for: "folk ballad")?.id == "folk")
         #expect(StyleBand.band(for: "lo-fi with a swing feel")?.id == "lofi", "A swing feel is no big band")
         #expect(StyleBand.band(for: "metallic hats") == nil)
         #expect(StyleBand.band(for: "a song about the sea") == nil)

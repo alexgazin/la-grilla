@@ -61,6 +61,11 @@ struct NamedKey: Hashable, Sendable {
             if alone.count == 1, let match = alone.first, let root = pitch(group(match, 1), sign: ""), WrittenChords.lines(text).isEmpty,
                SongFormBrief.matches(#"(?:chords?|аккорд[а-яё]*|on|over|to|after|before|на|под|после|перед)\s*:?\s*$"#, source.substring(to: match.range.location)).isEmpty { found.append((match.range.location, NamedKey(root: root, minor: true))) }
         }
+        // "E dorian", "D Kurd handpan", «ми дорийский».
+        for match in SongFormBrief.matches(modal, text) {
+            guard let root = pitch(group(match, 1), sign: group(match, 2)), let mode = mode(named: group(match, 3)), !found.contains(where: { $0.place == match.range.location }) else { continue }
+            found.append((match.range.location, NamedKey(root: root, minor: mode)))
+        }
         return found.sorted { $0.place < $1.place }.map(\.key)
     }
 
@@ -114,6 +119,26 @@ struct NamedKey: Hashable, Sendable {
     /// "in Am", "key: F#m", "a waltz in G", «блюз в ля»: a capital letter, and the phrase ends there.
     private static let short = #"(?<![\p{L}\d])(?:in|key(?:\s+of)?|в|тональност[ьи])(?:\s*[:=]\s*|\s+)((?-i:[A-H](?:[#♯b♭])?)|до|ре|ми|фа|соль|ля|си)"# + sharpOrFlat
         + #"(?-i:(m|\s?min|\s?maj))?(?=\s*(?:$|[.,;:!?()\n–—])|\s+(?:\d|(?:with|at|for|and|by|about|please|с|со|на|для|и|про|пожалуйста)(?![\p{L}\d])(?!\s+(?-i:[A-H])(?!\p{L}))))"#
+
+    private static let modal = #"(?<![\p{L}\d♯#♭'’])((?-i:[A-H](?:[#♯b♭])?)|до|ре|ми|фа|соль|ля|си)"# + sharpOrFlat + #"(?-i:m)?[\s-]+(?:low\s+)?(\p{L}+)"#
+
+    /// Scales and handpan tunings by the start of their names, minor or major by their third.
+    private static let modes: [(stems: [String], minor: Bool, church: Bool)] = [
+        (["dorian", "дорийск"], true, true), (["phrygian", "фригийск"], true, true), (["mixolydian", "миксолид"], false, true), (["lydian", "лидийск"], false, true), (["locrian", "локрийск"], true, true),
+        (["aeolian", "эолийск"], true, false), (["ionian", "ионийск"], false, false),
+        (["kurd", "курд", "amara", "амара", "celtic", "кельтск", "pygmy", "пигми", "hijaz", "хиджаз", "integral", "интеграл", "equinox", "эквинокс", "annaziska"], true, false), (["sabye", "oxalis", "aegean", "эгейск"], false, false),
+    ]
+    private static func mode(named word: String) -> Bool? { let word = word.lowercased(); return modes.first { $0.stems.contains { word.hasPrefix($0) } }?.minor }
+
+    /// 84 · A mode the song cannot follow note for note ("E dorian"): it has major and minor keys only, and a note says which one plays.
+    static func note(_ text: String) -> String? {
+        for match in SongFormBrief.matches(modal, text) {
+            let source = text as NSString, word = source.substring(with: match.range(at: 3)).lowercased()
+            guard let mode = modes.first(where: { $0.church && $0.stems.contains { word.hasPrefix($0) } }), let key = first(in: text) else { continue }
+            return String(format: NSLocalizedString("Songs here are in major or minor: %@ plays as %@.", comment: "AI repair"), source.substring(with: match.range), MusicalNotation.keyTonic(key.root, minor: mode.minor) + " " + NSLocalizedString(mode.minor ? "minor" : "major", comment: "Key mode"))
+        }
+        return nil
+    }
 
     private static func pitch(_ note: String, sign: String) -> Int? {
         let names = ["до": 0, "ре": 2, "ми": 4, "фа": 5, "соль": 7, "ля": 9, "си": 11, "c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11, "h": 11]
