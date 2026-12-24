@@ -31,9 +31,7 @@ struct Build84PunchTests {
     private func punch(_ project: inout Project, _ range: Range<Int>, from start: Int) throws -> Int? {
         let pass = AudioAssetRecord(id: UUID(), sha256: String(repeating: "b", count: 64), byteCount: 4_096, sampleRate: 48_000, duration: 60, origin: .syntheticFixture)
         project.audioAssets!.append(pass)
-        var groups = project.audioTracks![0].takeGroups!
-        let number = AudioComp.joinPunch(pass.id, over: range, recordStart: start, skip: 0.02, groups: &groups, bpm: project.bpm)
-        project.audioTracks![0].takeGroups = groups
+        let number = AudioComp.joinPunch(pass.id, over: range, recordStart: start, skip: 0.02, track: &project.audioTracks![0], bpm: project.bpm)
         try project.validate()
         return number
     }
@@ -79,5 +77,86 @@ struct Build84PunchTests {
     @Test func aPunchBesideTheTakesIsNoneOfThem() throws {
         var project = try song(group(0..<2, takes: 1))
         #expect(try punch(&project, 2 * barTicks..<3 * barTicks, from: barTicks) == nil)
+    }
+
+    /// A double that plays a pass from before its first tick made the kernel refuse every recorded track.
+    @Test func theDoublesOfALatePassBeginWithIt() throws {
+        for real in [true, false] {
+            var project = try song(group(0..<8, takes: 1))
+            _ = try punch(&project, 5 * barTicks..<6 * barTicks, from: 4 * barTicks)
+            let pass = project.audioTracks![0].takeGroups![0].takes[1].id
+            if !real { project.audioTracks![0].takeGroups![0].comp = [CompSegment(start: 0, end: 8 * barTicks, take: pass)] }
+            project.audioTracks![0].double = real ? DoubleSettings(mode: .real, take: pass) : DoubleSettings(mode: .artificial)
+            AudioTrackEditing.normalize(&project)
+            try project.validate()
+            let clips = VocalExtras.clips(project)
+            #expect(!clips.isEmpty && clips.allSatisfy { $0.offset >= 0 && $0.endTick > $0.startTick && $0.startTick >= Double(4 * barTicks) - 40 }, "real \(real): \(clips.map(\.startTick))")
+            #expect(clips.allSatisfy { abs($0.offset - (0.02 + ($0.startTick - Double(4 * barTicks)) / Double(ppq) * 0.5)) < 0.001 })
+        }
+    }
+
+    @Test func aFullGroupKeepsTheTakeOfTheDouble() throws {
+        var project = try song(group(0..<2, takes: TakeGroup.maximumTakes))
+        let first = project.audioTracks![0].takeGroups![0].takes[0].id
+        project.audioTracks![0].double = DoubleSettings(mode: .real, take: first)
+        AudioTrackEditing.normalize(&project)
+        _ = try punch(&project, barTicks..<2 * barTicks, from: 0)
+        #expect(project.audioTracks![0].takeGroups![0].takes.contains { $0.id == first })
+        let file = project.audioAssets![0].id
+        #expect(AudioComp.joinLoop(file, passes: [0, 4, 8], over: 0..<2 * barTicks, track: &project.audioTracks![0], bpm: 120) == 3)
+        try project.validate()
+        #expect(project.audioTracks![0].takeGroups![0].takes.contains { $0.id == first } && project.audioTracks![0].takeGroups![0].takes.count == TakeGroup.maximumTakes)
+    }
+
+    /// Loop takes over bars 1–4, then over 1–8; and over 3–4, a punch into 2–3, over 3–4 again.
+    @Test func loopTakesOverOtherBarsAreHeardAlone() throws {
+        var project = try song(group(0..<4, takes: 2))
+        let file = project.audioAssets![0].id
+        #expect(AudioComp.joinLoop(file, passes: [0, 16], over: 0..<8 * barTicks, track: &project.audioTracks![0], bpm: 120) == 2)
+        try project.validate()
+        #expect(project.audioTracks![0].takeGroups!.count == 2 && (0..<8).allSatisfy { doubled(project, bar: $0) == 0 })
+        project = try song(group(2..<4, takes: 1))
+        _ = try punch(&project, barTicks..<3 * barTicks, from: 0)
+        #expect(AudioComp.joinLoop(project.audioAssets![0].id, passes: [0], over: 2 * barTicks..<4 * barTicks, track: &project.audioTracks![0], bpm: 120) == 1)
+        try project.validate()
+        #expect((1..<4).allSatisfy { doubled(project, bar: $0) == 0 })
+    }
+
+    /// A take that was there before stays as take 1, and what lies beside the bars stays where it was.
+    @Test func loopTakesOverAClipKeepIt() throws {
+        var project = try song(group(0..<1, takes: 1))
+        let file = project.audioAssets![0].id
+        project.audioTracks![0].takeGroups = nil
+        project.audioTracks![0].clips = [AudioClip(assetID: file, start: 0, offset: 1, duration: 16)]
+        #expect(AudioComp.joinLoop(file, passes: [0, 4], over: 2 * barTicks..<4 * barTicks, track: &project.audioTracks![0], bpm: 120) == 2)
+        AudioTrackEditing.normalize(&project)
+        try project.validate()
+        let group = try #require(project.audioTracks![0].takeGroups?.first)
+        #expect(group.takes.map(\.number) == [1, 2, 3] && abs(group.takes[0].offset - 5) < 1e-9 && group.comp.map(\.take) == [group.takes[2].id])
+        #expect(project.audioTracks![0].clips.map(\.start) == [0, 4 * barTicks] && (0..<8).allSatisfy { doubled(project, bar: $0) == 0 })
+    }
+
+    @Test func aPhraseChosenInOneGroupIsHeardAlone() throws {
+        var project = try song(group(0..<2, takes: 1), [group(2..<4, takes: 1)])
+        _ = try punch(&project, 1 * barTicks..<3 * barTicks, from: 0)
+        let second = project.audioTracks![0].takeGroups![1]
+        #expect(AudioComp.isTaken(2 * barTicks..<3 * barTicks, on: project.audioTracks![0], except: second.id))
+        #expect(!AudioComp.isTaken(3 * barTicks..<4 * barTicks, on: project.audioTracks![0], except: second.id))
+        project.audioTracks![0].takeGroups![1].comp = AudioComp.assign(second.comp, range: 2 * barTicks..<3 * barTicks, take: second.takes[0].id)
+        AudioComp.hush(&project.audioTracks![0], except: second.id, over: 2 * barTicks..<3 * barTicks)
+        try project.validate()
+        #expect((0..<4).allSatisfy { doubled(project, bar: $0) == 0 })
+    }
+
+    /// "A · Dry" of a plain recorded track is the first to have a chain: refused until the song carries the newer format's number.
+    @Test func theDrySideOfAPlainTrackIsAccepted() throws {
+        var project = Project(name: "Plain", bars: 4)
+        _ = try AudioTrackEditing.addTrack(named: "Audio 1", to: &project)
+        try project.validate()
+        var chain = AudioInsertChain(); chain.bypass = true
+        project.audioTracks![0].inserts = chain
+        #expect(throws: MusicError.unsupportedSchema) { try project.validate() }
+        project.normalizeSchema()
+        try project.validate()
     }
 }

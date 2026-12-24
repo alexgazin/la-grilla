@@ -830,6 +830,9 @@ Linux 8 MB. A debug build needed up to 448 KB for one request and more than 512 
 - Three functions held most of it: the instrument table written as one literal (202 KB, now in groups of eight), `ClaudeBacking.written` (204 KB,
   now 101 KB with its steps as local functions in the same order) and `WholeSongPipeline.perform` (69 KB, a function for each step now).
 - A request now needs about 304 to 336 KB in a debug build, "Whole song" 432 to 464 KB.
+- That was not enough: with 480 KB all three Linux machines still died, because a test needs 55 to 90 KB of its own. `Project.validate` (54 KB, now
+  ten groups in the same order), `WholeSongBuilder.draft`, the word matchers of the instruments and more steps of `written` are split too. A request
+  needs about 240 KB now, "Whole song" 352 KB, and the four classes that died pass with 430 KB. 1,945 request texts read as before, word by word.
 - `domain-linux.yml` runs the suite with 480 KB, so Linux finds the next one.
 - iPad Air on its side: `testFloatingBarsDoNotCover` swiped from the middle of the scroll view, and the hint rail lay there and kept the swipe.
   It drags on the grid itself now. The grid did not move in the recording of either attempt; no bar covered the last track.
@@ -840,6 +843,26 @@ Linux 8 MB. A debug build needed up to 448 KB for one request and more than 512 
   time for the whole run-up, made a second group, and the old and the new pass sounded at once.
 - `AudioComp.joinPunch` puts the pass into the group it touches wherever the file began. The group grows when the range is longer, another group under
   the range is silent there, and a full group lets go of a take that is not heard. `Build84PunchTests`.
+- An independent look at that repair found six more faults of punched and looped takes, each shown by a probe before it was repaired:
+  - A double (of either kind) of a pass that began after its group asked for sound from before the file. The engine refused every recorded track then,
+    and an export failed. The double begins with the pass now. New with the repair above; in no released build.
+  - A punch stopped early, or by a spoken "stop", silenced the old take up to the end of the range. It goes on where the new one ends.
+  - A punch or loop take into a full group (32) could throw away the take the double plays. The song was refused then and the new recording deleted.
+    A take the double plays counts as heard.
+  - Loop takes over bars that only partly match a group, or over ordinary clips, sounded together with them. Now they are alone there; a clip that lay
+    over all of the bars is take 1.
+  - A take chosen, or suggested by "Suggest the steadiest phrases", in bars that another group plays sounded twice. A chosen one is heard alone, and
+    no phrase is suggested there.
+  - "Delete unused takes" was refused while the double played one of them. It is not counted as unused.
+- The rules live in the domain now (`AudioComp.joinPunch`, `joinLoop`, `hush`, `carve`, `letGo`), with tests; the screens were type-checked, not tried.
 - Not repaired: takes that are already in two overlapping groups in a saved song stay so; Undo or silence one of them.
 - `testPresetRoomAndTuneOnTheTrack`: one short drag of the test ended at 36 and 38 % instead of 50 on a slow machine. The case tries again and takes
   45 to 55. Why the drag falls short is not known; on a phone it was not seen or looked for.
+
+## 84 · "A · Dry" and the vocal presets on a plain recorded track
+- Found by `testCompare`: on a recorded track that never had a chain, a double or another part of the newer format, "A · Dry" played nothing, holding a
+  preset's tile played nothing, and the two sides were never matched in loudness. The preview was the first to use the newer format and kept the old
+  version number, so it was refused without a word. Since build 60. `Session.holdPreview` and the comparison set the number now.
+- The test could not have passed either: it looked for a text inside a text. It looks for the text now, and then plays A.
+- `testSnapAndSpeed`: the simulator's drag has two points; the knob followed to 90 % and settled at 63 %. The case drags again when it falls short.
+  Same open question as for the Room slider above.

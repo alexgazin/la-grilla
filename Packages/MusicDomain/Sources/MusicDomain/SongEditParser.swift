@@ -1370,11 +1370,18 @@ enum InstrumentWords {
     /// The instrument at this word (and how many words it takes), or nil.
     static func match(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
         if notInstruments.contains(word) || notInstrumentStems.contains(where: { word.hasPrefix($0) }) { return nil }
+        if let found = special(word, next: next) { return found }
+        return listed(word, next: next)
+    }
+    private static func special(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
         if ["hand", "хэнд", "хенд"].contains(word), ["pan", "pans", "пан", "пана", "паном", "пане", "паны"].contains(next), let hang = InstrumentCatalog.entry("hang") { return (hang, 2) }
         // 84: a tombak, a darbuka, a frame drum: the recorded hand drums (`HandDrums`).
         if let drum = HandDrums.instrument(word, next: next) { return drum }
         // 84: a kanun, an oud, a lap steel: the nearest recording, and a note (`MissingSounds`).
         if let missing = MissingSounds.instrument(word, next: next) { return missing }
+        return nil
+    }
+    private static func listed(_ word: String, next: String) -> (entry: InstrumentEntry, length: Int)? {
         if let found = phrase(word, next: next) { return found }
         if let named = whole(word, next: next), let entry = InstrumentCatalog.entry(named.id) { return (entry, named.length) }
         if let entry = InstrumentCatalog.entry(word) { return (entry, 1) }

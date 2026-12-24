@@ -480,8 +480,15 @@ public enum WholeSongPipeline {
     /// One step of a run (the app calls the Claude steps through `ClaudeRunner` instead).
     public static func perform(_ step: WholeSongStep, run: WholeSongRun, mode: Mode, language: String, defaults: SoundDefaults) throws -> (WholeSongDraft, ClaudeUsage?) {
         // 84: a function for each step: together their results took 69 KB of the 512 KB of stack a background thread has.
+        if step == .plan { return try plan(run, mode: mode, language: language) }
+        return try later(step, run: run, mode: mode, language: language, defaults: defaults)
+    }
+    private static func plan(_ run: WholeSongRun, mode: Mode, language: String) throws -> (WholeSongDraft, ClaudeUsage?) {
+        try answer(SongPlanTask.self, input: .init(brief: run.brief, language: language), mode: mode)
+    }
+    private static func later(_ step: WholeSongStep, run: WholeSongRun, mode: Mode, language: String, defaults: SoundDefaults) throws -> (WholeSongDraft, ClaudeUsage?) {
         switch step {
-        case .plan: return try answer(SongPlanTask.self, input: .init(brief: run.brief, language: language), mode: mode)
+        case .plan: return try plan(run, mode: mode, language: language)
         case .melody: return try melody(run, mode: mode, language: language)
         case .lyrics: return try lyrics(run, mode: mode, language: language)
         case .sound: return try sound(run, defaults: defaults)

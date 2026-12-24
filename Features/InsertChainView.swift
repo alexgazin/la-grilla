@@ -333,6 +333,8 @@ struct InsertChainView: View {
     private func solo(_ project: Project, _ index: Int) -> Project {
         var candidate = project
         for t in candidate.audioTracks!.indices { candidate.audioTracks![t].solo = t == index; candidate.audioTracks![t].mute = false }
+        // 84: the dry side of a plain recorded track is the first to have a chain. Refused, "A · Dry" played nothing and no level was matched.
+        candidate.normalizeSchema()
         return candidate
     }
 

@@ -281,6 +281,14 @@ public enum WholeSongBuilder {
     /// usable is left.
     public static func draft(_ plan: WholeSongPlan, brief: WholeSongBrief) throws -> WholeSongDraft {
         var repairs: [String] = []
+        // 84: in three steps, for the stack of a background thread (`ClaudeBacking.written`).
+        let (parts, base, request) = try asked(plan, repairs: &repairs)
+        let candidate = try composed(request, brief: brief, base: base)
+        return try finished(plan, brief: brief, parts: parts, base: base, candidate: candidate, repairs: &repairs)
+    }
+
+    /// The plan within its limits: its parts, the empty song in its key and tempo, and what the backing composer is asked for.
+    private static func asked(_ plan: WholeSongPlan, repairs: inout [String]) throws -> (parts: [WholeSongPlan.Part], base: Project, request: BackingPlan) {
         let title = String(plan.title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         let tempo = min(220, max(50, plan.tempo))
         if tempo != plan.tempo { repairs.append(String(format: NSLocalizedString("Tempo %d BPM was moved into 50–220.", comment: "AI repair"), plan.tempo)) }
@@ -316,13 +324,21 @@ public enum WholeSongBuilder {
         let backing = BackingPlan(title: base.name, tempo: tempo, key: .init(root: ClaudeBacking.roots[root], mode: base.minor ? "minor" : "major"),
                                   sections: parts.map(backingPart), explanation: plan.explanation, instruments: instruments,
                                   styleProfile: plan.styleProfile)
+        return (parts, base, backing)
+    }
+
+    private static func composed(_ backing: BackingPlan, brief: WholeSongBrief, base: Project) throws -> ClaudeBacking.Result {
         let style = [brief.genre.map(\.title), brief.description].compactMap { $0 }.joined(separator: " ")
         // 65: the band of the style plays the chords and bass; the guide is the song's melody.
         var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free, variation: brief.variation)
         backingBrief.addsLead = false
         backingBrief.installedPacks = brief.installedPacks
         backingBrief.recent = brief.recent  // 74: the band's sounds differ from the last songs' (`Variety`)
-        let candidate = try ClaudeBacking.candidate(backing, brief: backingBrief, project: base)
+        return try ClaudeBacking.candidate(backing, brief: backingBrief, project: base)
+    }
+
+    /// The composed song with its players, the singer's range and guide, and which parts are sung.
+    private static func finished(_ plan: WholeSongPlan, brief: WholeSongBrief, parts: [WholeSongPlan.Part], base: Project, candidate: ClaudeBacking.Result, repairs: inout [String]) throws -> WholeSongDraft {
         repairs += candidate.repairs
         let melodyInstrument = self.melodyInstrument(plan.instruments?.melody, brief: brief, repairs: &repairs)
         var project = candidate.project

@@ -58,8 +58,9 @@ final class Build60PitchUITests: XCTestCase {
         shoot("60-pitch-off-key")
         let snap = app.sliders["vocal.snap"]
         reveal(snap, in: app)
-        snap.adjust(toNormalizedSliderPosition: 1)
-        XCTAssertTrue(eventually { self.value(note) == "in key" }, "100 % snaps the note: \(value(note))")
+        // The simulator's drag is two points far apart; on a slow machine the knob ends short of the second one.
+        for _ in 0..<4 { if value(note) == "in key" { break }; snap.adjust(toNormalizedSliderPosition: 1); _ = eventually(4) { self.value(note) == "in key" } }
+        XCTAssertTrue(eventually { self.value(note) == "in key" }, "100 % snaps the note: \(value(note)), \(value(snap))")
         let speed = app.sliders["vocal.speed"]
         reveal(speed, in: app)
         speed.adjust(toNormalizedSliderPosition: 1)

@@ -45,18 +45,15 @@ enum CompEditing {
         comp.first { $0.start <= tick && tick < $0.end }?.take
     }
 
-    /// Takes of the group no comp segment plays.
-    static func unused(_ group: TakeGroup) -> [TakeRef] {
-        let playing = Set(group.comp.compactMap(\.take))
-        return group.takes.filter { !playing.contains($0.id) }
-    }
+    /// Takes of the group neither a comp segment nor the track's double plays.
+    static func unused(_ group: TakeGroup, on track: AudioTrack?) -> [TakeRef] { AudioComp.unusedTakes(group, double: track?.double) }
 
     /// Removes the group's unused takes, and the recordings nothing else plays (clips, other groups,
     /// melodies made from a recording, performance takes). Returns the bytes those recordings held.
     @discardableResult static func purge(group id: UUID, track trackID: UUID, in project: inout Project) -> Int {
         guard let t = project.audioTracks?.firstIndex(where: { $0.id == trackID }),
               let g = project.audioTracks![t].takeGroups?.firstIndex(where: { $0.id == id }) else { return 0 }
-        let dropped = Set(unused(project.audioTracks![t].takeGroups![g]).map(\.id))
+        let dropped = Set(unused(project.audioTracks![t].takeGroups![g], on: project.audioTracks![t]).map(\.id))
         project.audioTracks![t].takeGroups![g].takes.removeAll { dropped.contains($0.id) }
         var used = Set<UUID>()
         for track in project.audioTracks ?? [] {
@@ -183,7 +180,7 @@ struct CompLanesView: View {
     }
 
     private func actionsSection(_ group: TakeGroup) -> some View {
-        let unused = CompEditing.unused(group)
+        let unused = CompEditing.unused(group, on: track)
         let bytes = unusedBytes(unused)
         return SwiftUI.Section {
             Button { suggest(group) } label: {
@@ -226,6 +223,7 @@ struct CompLanesView: View {
                   let g = p.audioTracks![t].takeGroups?.firstIndex(where: { item in item.id == group.id }) else { return }
             let current = p.audioTracks![t].takeGroups![g]
             p.audioTracks![t].takeGroups![g].comp = CompEditing.choose(take, in: range, comp: current.comp, group: current)
+            AudioComp.hush(&p.audioTracks![t], except: group.id, over: range)
         }
     }
 
@@ -240,6 +238,7 @@ struct CompLanesView: View {
 
     private func suggest(_ group: TakeGroup) {
         let choices = CompEditing.steadiest(group, phrases: CompEditing.phrases(group, byBeat: false), levels: levels, bpm: session.project.bpm)
+            .filter { choice in track.map { !AudioComp.isTaken(choice.0, on: $0, except: group.id) } ?? true }
         guard !choices.isEmpty else { return }
         session.edit { p in
             guard let t = p.audioTracks?.firstIndex(where: { item in item.id == trackID }),
@@ -258,6 +257,7 @@ struct CompLanesView: View {
         if playSelected, let take = selectedTake ?? group.takes.last?.id,
            let g = candidate.audioTracks![t].takeGroups?.firstIndex(where: { $0.id == group.id }) {
             candidate.audioTracks![t].takeGroups![g].comp = [CompSegment(start: group.start, end: group.start + group.length, take: take)]
+            AudioComp.hush(&candidate.audioTracks![t], except: group.id, over: group.range)
         }
         playing = session.holdPreview(candidate, range: group.start ..< min(candidate.length, group.start + group.length), samples: session.audio.samples)
     }

@@ -455,9 +455,12 @@ public enum ClaudeBacking {
             result = held.emptied(result); parts = held.parts(parts, in: result)
             repairs.append(NSLocalizedString("The locked tracks and the song's parts stay; new music plays around them.", comment: "AI repair"))
         }
-        repairs += brief.unmet(brief.words, in: project)
-        if !brief.keepsKey, let note = NamedKey.note(brief.words) { repairs.append(note) }
-        repairs += PlainRequest.respelled(brief.words).map { String(format: NSLocalizedString("“%@” was read as %@.", comment: "AI repair"), $0.typed, $0.name) }
+        func noteWords() {
+            repairs += brief.unmet(brief.words, in: project)
+            if !brief.keepsKey, let note = NamedKey.note(brief.words) { repairs.append(note) }
+            repairs += PlainRequest.respelled(brief.words).map { String(format: NSLocalizedString("“%@” was read as %@.", comment: "AI repair"), $0.typed, $0.name) }
+        }
+        noteWords()
         var targets: [Int] = []
         // 84: a function of its own, as its steps would lie on the stack for the whole song (a background thread has 512 KB).
         func writeForm() throws {
@@ -505,8 +508,7 @@ public enum ClaudeBacking {
                 targets = Array(first..<result.sections.count)
             }
         }
-        switch held.isEmpty ? brief.form : .keep {
-        case .keep:
+        func keepForm() {
             if parts.count != result.sections.count { repairs.append(NSLocalizedString("The answer had a different number of parts; your parts were kept.", comment: "AI repair")) }
             parts = result.sections.indices.map { index in
                 var part = index < parts.count ? parts[index] : parts[index % parts.count]
@@ -514,6 +516,10 @@ public enum ClaudeBacking {
                 return part
             }
             targets = Array(result.sections.indices)
+        }
+        switch held.isEmpty ? brief.form : .keep {
+        case .keep:
+            keepForm()
         case .append, .free: try writeForm()
         }
         var changes: [Change] = []
@@ -572,12 +578,15 @@ public enum ClaudeBacking {
         let softKit = lineup.refusesDrums ? nil : SoftBeats.kit(for: parts, written: softBeats, band: lineup.instruments, plan: plan, words: words, brief: brief, project: result)
         if let softKit { lineup.instruments.drums = softKit }
         // 84 · "Percussion and piano": where the words name no style, their own drums before the kit of the band the app picked.
-        if softKit == nil, !lineup.refusesDrums, StyleBand.band(for: words) == nil, RecordedKits.planWish(plan.instruments?.drums) == nil,
-           case .kit(let id)? = RecordedKits.soundWish(in: words) { lineup.instruments.drums = id }
-        // 84 · "No drum kit, only percussion": the sticks' kit gives way to hands (a hand kit the words or the answer name stays).
-        if drumWish.handsOnly, !lineup.refusesDrums, RecordedKits.isPlayedWithSticks(RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)) {
-            lineup.instruments.drums = RecordedKits.handKit(in: words)
+        func kitOfWords() {
+            if softKit == nil, !lineup.refusesDrums, StyleBand.band(for: words) == nil, RecordedKits.planWish(plan.instruments?.drums) == nil,
+               case .kit(let id)? = RecordedKits.soundWish(in: words) { lineup.instruments.drums = id }
+            // 84 · "No drum kit, only percussion": the sticks' kit gives way to hands (a hand kit the words or the answer name stays).
+            if drumWish.handsOnly, !lineup.refusesDrums, RecordedKits.isPlayedWithSticks(RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)) {
+                lineup.instruments.drums = RecordedKits.handKit(in: words)
+            }
         }
+        kitOfWords()
         // 84 · A solo goes on, on its own drums, while the words for the same song name nobody else ("a little faster", a next part).
         let goesOn = brief.form != .free && !lineup.refusesDrums && AppMusic.soloGoesOn(project, words: words)
         if goesOn, lineup.instruments.drums == nil { lineup.instruments.drums = HandDrums.kit(of: project) }
@@ -782,27 +791,31 @@ public enum ClaudeBacking {
         // own keep theirs.
         let added = AudibleArrangement.added(result, since: project)
         let basses = lineup.refusesBass ? [] : result.tracks.filter { $0.role == .bass }.map(\.id)
-        AudibleArrangement.voice(&result, tracks: added.union(basses).union(instruments.map(\.trackID)))
-        // 66: an acoustic style plays recorded instruments on those tracks, not stand-in synths.
-        // 84: a synth pad asked for by name stays one, also over an acoustic guitar.
-        // So does a recording: its synth is only what plays until its pack arrives, not a stand-in (a chosen instrument was replaced by it).
-        // And a synthesizer the words name ("jazz with a synth bass").
-        let named = InstrumentRequest.synthsWanted(words)
-        let recorded = result.tracks.filter { track in
-            InstrumentCatalog.entry(track.studioSound) != nil || (track.synth != nil && ((track.role == .bass && named.contains(.bass)) || (track.role == .harmony && named.contains(.chords)) || (track.role == .melody && named.contains(.lead))))
-        }.map(\.id)
-        style?.finish(&result, tracks: added.union(basses).union(instruments.map(\.trackID)).subtracting(background.named == .pad ? layers.map(\.id) : []).subtracting(recorded), words: words)
-        // 84: so does a song whose words refuse synths; the ones the musician chose stay.
-        let synths = Dictionary(project.tracks.map { ($0.id, $0.synth) }, uniquingKeysWith: { first, _ in first })
-        MusicStyleProfile.finishWithoutSynths(&result, tracks: Set(result.tracks.filter { $0.synth != nil && synths[$0.id] != .some($0.synth) }.map(\.id)), words: words)
-        AudibleArrangement.present(&result, tracks: added.union(instruments.map(\.trackID)))
-        let before = Dictionary(project.tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let chosen = Set(result.tracks.filter { track in
-            before[track.id].map { $0.studioSound != track.studioSound || $0.synth != track.synth } ?? true
-        }.map(\.id))
-        let matched = AudibleArrangement.playsAtRecordingLevel(result)
-        if matched { AudibleArrangement.match(&result, tracks: chosen) }
-        AudibleArrangement.balance(&result, tracks: added, matched: matched)
+        var matched = false
+        func voiceTracks() {
+            AudibleArrangement.voice(&result, tracks: added.union(basses).union(instruments.map(\.trackID)))
+            // 66: an acoustic style plays recorded instruments on those tracks, not stand-in synths.
+            // 84: a synth pad asked for by name stays one, also over an acoustic guitar.
+            // So does a recording: its synth is only what plays until its pack arrives, not a stand-in (a chosen instrument was replaced by it).
+            // And a synthesizer the words name ("jazz with a synth bass").
+            let named = InstrumentRequest.synthsWanted(words)
+            let recorded = result.tracks.filter { track in
+                InstrumentCatalog.entry(track.studioSound) != nil || (track.synth != nil && ((track.role == .bass && named.contains(.bass)) || (track.role == .harmony && named.contains(.chords)) || (track.role == .melody && named.contains(.lead))))
+            }.map(\.id)
+            style?.finish(&result, tracks: added.union(basses).union(instruments.map(\.trackID)).subtracting(background.named == .pad ? layers.map(\.id) : []).subtracting(recorded), words: words)
+            // 84: so does a song whose words refuse synths; the ones the musician chose stay.
+            let synths = Dictionary(project.tracks.map { ($0.id, $0.synth) }, uniquingKeysWith: { first, _ in first })
+            MusicStyleProfile.finishWithoutSynths(&result, tracks: Set(result.tracks.filter { $0.synth != nil && synths[$0.id] != .some($0.synth) }.map(\.id)), words: words)
+            AudibleArrangement.present(&result, tracks: added.union(instruments.map(\.trackID)))
+            let before = Dictionary(project.tracks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let chosen = Set(result.tracks.filter { track in
+                before[track.id].map { $0.studioSound != track.studioSound || $0.synth != track.synth } ?? true
+            }.map(\.id))
+            matched = AudibleArrangement.playsAtRecordingLevel(result)
+            if matched { AudibleArrangement.match(&result, tracks: chosen) }
+            AudibleArrangement.balance(&result, tracks: added, matched: matched)
+        }
+        voiceTracks()
         // 84: they take turns with the lead, so they play at its level.
         func levelPlayers() {
             for index in result.tracks.indices where seated.contains(where: { $0.trackID == result.tracks[index].id }) {
@@ -851,15 +864,19 @@ public enum ClaudeBacking {
         }
         playLines()
         // 84 · Several leads take turns, a late one waits for the second half, and every line lies where its instrument was recorded.
-        let owned = AppMusic.ownTracks(project), lateSounds = Set(InstrumentRequest.wantedKin(words).filter { late.contains($0.key) }.flatMap(\.value))
-        let waiting = Set(result.tracks.filter { track in
-            track.role == .melody && track.locked != true && !owned.contains(track.id) && !ofParts.contains(track.id) && track.studioSound.map(lateSounds.contains) == true
-        }.map(\.id))
-        if !seated.isEmpty {
-            let lead = instruments.first { $0.role == .melody }?.trackID, voices = [lead].compactMap { $0 } + seated.map(\.trackID).filter { $0 != lead }
-            NamedPlayers.takeTurns(&result, voices: voices.filter { !waiting.contains($0) && !owned.contains($0) }, sections: written, patterns: linePatterns)
+        let owned = AppMusic.ownTracks(project)
+        func takeTurns() {
+            let lateSounds = Set(InstrumentRequest.wantedKin(words).filter { late.contains($0.key) }.flatMap(\.value))
+            let waiting = Set(result.tracks.filter { track in
+                track.role == .melody && track.locked != true && !owned.contains(track.id) && !ofParts.contains(track.id) && track.studioSound.map(lateSounds.contains) == true
+            }.map(\.id))
+            if !seated.isEmpty {
+                let lead = instruments.first { $0.role == .melody }?.trackID, voices = [lead].compactMap { $0 } + seated.map(\.trackID).filter { $0 != lead }
+                NamedPlayers.takeTurns(&result, voices: voices.filter { !waiting.contains($0) && !owned.contains($0) }, sections: written, patterns: linePatterns)
+            }
+            NamedPlayers.enterLate(&result, tracks: waiting)
         }
-        NamedPlayers.enterLate(&result, tracks: waiting)
+        takeTurns()
         let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
             ?? RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         // 68 · The parts' drums played by a real drummer (`DrumPhrases`): one Groove MIDI Dataset drummer's
@@ -921,19 +938,23 @@ public enum ClaudeBacking {
         // "Dendy" sound): the closest recorded one plays instead, on every track this answer set.
         var playing = instruments
         var upgrades: [PackUpgrade] = []
-        let heard = RulesBackingComposer.positiveGenreWords(words).joined(separator: " ")   // 84: "not heavy, not metal" is no heavy song
-        let heavy = ["metal", "металл", "метал", "heavy", "тяжёл", "тяжел", "hard rock", "хард", "рэпкор", "рэп-кор", "rapcore", "nu metal",
-                     "ню-метал", "punk", "панк", "grunge", "гранж", "distortion", "дисторшн", "перегруз"].contains { heard.contains($0) }
-        // 68 · The DI guitar is recorded straight from the pickups, for an amp the app does not have: in a
-        // heavy song (metal, punk, rapcore…) it played clean and thin, so the overdriven guitar plays the
-        // parts it was chosen for.
-        if heavy {
-            for index in result.tracks.indices where result.tracks[index].locked != true && result.tracks[index].studioSound == "electric-di"
-                && project.tracks.first(where: { $0.id == result.tracks[index].id })?.studioSound != "electric-di" {
-                result.tracks[index].studioSound = "electric-overdrive"
-                for change in playing.indices where playing[change].trackID == result.tracks[index].id { playing[change].id = "electric-overdrive" }
+        var heavy = false
+        func amplify() {
+            let heard = RulesBackingComposer.positiveGenreWords(words).joined(separator: " ")   // 84: "not heavy, not metal" is no heavy song
+            heavy = ["metal", "металл", "метал", "heavy", "тяжёл", "тяжел", "hard rock", "хард", "рэпкор", "рэп-кор", "rapcore", "nu metal",
+                         "ню-метал", "punk", "панк", "grunge", "гранж", "distortion", "дисторшн", "перегруз"].contains { heard.contains($0) }
+            // 68 · The DI guitar is recorded straight from the pickups, for an amp the app does not have: in a
+            // heavy song (metal, punk, rapcore…) it played clean and thin, so the overdriven guitar plays the
+            // parts it was chosen for.
+            if heavy {
+                for index in result.tracks.indices where result.tracks[index].locked != true && result.tracks[index].studioSound == "electric-di"
+                    && project.tracks.first(where: { $0.id == result.tracks[index].id })?.studioSound != "electric-di" {
+                    result.tracks[index].studioSound = "electric-overdrive"
+                    for change in playing.indices where playing[change].trackID == result.tracks[index].id { playing[change].id = "electric-overdrive" }
+                }
             }
         }
+        amplify()
         func standIn() {
             for index in result.tracks.indices where result.tracks[index].locked != true {
                 let track = result.tracks[index]
@@ -964,16 +985,19 @@ public enum ClaudeBacking {
         }
         finish()
         // 84: what the musician plays over it is named, so nobody looks for it in the mixer.
-        let left = OwnInstrument.instruments(in: words).filter { entry in !result.tracks.contains { $0.studioSound == entry.id } }
-        if !left.isEmpty {
-            repairs.append(String(format: NSLocalizedString("You play this yourself, so the song leaves it out: %@.", comment: "AI repair"), left.map(\.localizedTitle).joined(separator: ", ")))
+        func nameLeftOut() {
+            let left = OwnInstrument.instruments(in: words).filter { entry in !result.tracks.contains { $0.studioSound == entry.id } }
+            if !left.isEmpty {
+                repairs.append(String(format: NSLocalizedString("You play this yourself, so the song leaves it out: %@.", comment: "AI repair"), left.map(\.localizedTitle).joined(separator: ", ")))
+            }
+            // 84: nothing the words name goes missing without a word: a player without a track, a second kind of drums.
+            if !alone, !rhythmOnly.only {
+                repairs += unplayed(result, also: upgrades.map(\.wanted)).map { String(format: NSLocalizedString("The song has no room for another track, so %@ is not played.", comment: "AI repair"), $0.localizedTitle) }.filter { !repairs.contains($0) }
+            }
+            let lost = noDrums ? [] : HandDrums.unheard(words, kit: result.tracks[1].studioSound)
+            if !lost.isEmpty { repairs.append(String(format: NSLocalizedString("The song has one drum track, so this is not played: %@.", comment: "AI repair"), lost.joined(separator: ", "))) }
         }
-        // 84: nothing the words name goes missing without a word: a player without a track, a second kind of drums.
-        if !alone, !rhythmOnly.only {
-            repairs += unplayed(result, also: upgrades.map(\.wanted)).map { String(format: NSLocalizedString("The song has no room for another track, so %@ is not played.", comment: "AI repair"), $0.localizedTitle) }.filter { !repairs.contains($0) }
-        }
-        let lost = noDrums ? [] : HandDrums.unheard(words, kit: result.tracks[1].studioSound)
-        if !lost.isEmpty { repairs.append(String(format: NSLocalizedString("The song has one drum track, so this is not played: %@.", comment: "AI repair"), lost.joined(separator: ", "))) }
+        nameLeftOut()
         result.removeUnusedPatterns()
         func keepTheRest() {
             // 84: what is locked, what is picked by hand and, where parts are added, the parts that are there are as they were.

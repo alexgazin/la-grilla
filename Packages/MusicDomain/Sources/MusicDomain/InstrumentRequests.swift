@@ -261,23 +261,34 @@ public enum InstrumentRequest {
 
     /// The instrument named at `index` and how many words name it.
     static func match(_ words: [String], at index: Int) -> (entry: InstrumentEntry, length: Int)? {
+        // 84: in parts, for the stack of a background thread: an entry takes half a kilobyte, and each way out had its own.
+        if let decided = special(words, at: index) { return decided }
+        return plain(words, at: index)
+    }
+    private static func ends(_ words: [String], _ at: Int, with kinds: [String]) -> Int { at < words.count && kinds.contains { words[at].hasPrefix($0) } ? 1 : 0 }
+    /// What the words around it decide: an instrument, or for certain none (`.some(nil)`); nil when the word alone says it.
+    private static func special(_ words: [String], at index: Int) -> (entry: InstrumentEntry, length: Int)?? {
         let word = words[index]
-        if HandDrums.isOther(words, at: index) { return nil }
-        if let nature = NamedTextures.nature(words, at: index) { return nature.isWater ? InstrumentCatalog.entry("tex-ocean-drum").map { ($0, nature.length) } : nil }
+        if HandDrums.isOther(words, at: index) { return .some(nil) }
+        if let nature = NamedTextures.nature(words, at: index) { return .some(nature.isWater ? InstrumentCatalog.entry("tex-ocean-drum").map { ($0, nature.length) } : nil) }
         if isVibraphone(words, at: index), let entry = InstrumentCatalog.entry("vibes") { return (entry, 1) }
         if isKeys(words, at: index), let entry = InstrumentCatalog.entry(index > 0 && ["electr", "электр"].contains(where: words[index - 1].hasPrefix) ? "rhodes" : "piano-v2") { return (entry, 1) }
         let next = index + 1 < words.count && !isPunctuation(words[index + 1]) ? words[index + 1] : ""
-        if isIdiom(word, next: next) { return nil }
+        if isIdiom(word, next: next) { return .some(nil) }
         if let strung = strung(words, at: index) { return strung }
         if let bowed = bowed(words, at: index) { return bowed }
         // "An electric bass guitar", «электрическая бас гитара»: the kind after the name is its own.
-        func ends(_ at: Int, with kinds: [String]) -> Int { at < words.count && kinds.contains { words[at].hasPrefix($0) } ? 1 : 0 }
-        if isBassWord(next), let kind = bassKinds.first(where: { word.hasPrefix($0.first) }), let entry = InstrumentCatalog.entry(kind.id) { return (entry, 2 + ends(index + 2, with: ["guitar", "гитар"])) }
+        if isBassWord(next), let kind = bassKinds.first(where: { word.hasPrefix($0.first) }), let entry = InstrumentCatalog.entry(kind.id) { return (entry, 2 + ends(words, index + 2, with: ["guitar", "гитар"])) }
         if word == "contrabass", let entry = InstrumentCatalog.entry("upright-pizz") { return (entry, 1) }
         if word.hasPrefix("электробас"), let entry = InstrumentCatalog.entry("bass-finger") { return (entry, 1) }
-        if let length = distortedGuitar(words, at: index) { return length == 0 ? nil : InstrumentCatalog.entry("electric-overdrive").map { ($0, length) } }
+        if let length = distortedGuitar(words, at: index) { return .some(length == 0 ? nil : InstrumentCatalog.entry("electric-overdrive").map { ($0, length) }) }
+        return nil
+    }
+    private static func plain(_ words: [String], at index: Int) -> (entry: InstrumentEntry, length: Int)? {
+        let word = words[index]
+        let next = index + 1 < words.count && !isPunctuation(words[index + 1]) ? words[index + 1] : ""
         if let named = InstrumentWords.match(word, next: next) {
-            if ["grand-steinway", "rhodes", "honky-tonk"].contains(named.entry.id) { return (named.entry, named.length + ends(index + named.length, with: ["piano", "пиан"])) }
+            if ["grand-steinway", "rhodes", "honky-tonk"].contains(named.entry.id) { return (named.entry, named.length + ends(words, index + named.length, with: ["piano", "пиан"])) }
             return named.entry.id == "hang" && ["hang", "hand", "ханг", "хэнд", "хенд"].contains(where: { word.hasPrefix($0) }) ? (named.entry, hangLength(words, at: index)) : named
         }
         return hyphenated(word)

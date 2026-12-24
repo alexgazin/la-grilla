@@ -110,8 +110,10 @@ final class Build60AudioUITests: XCTestCase {
         tap("fx.b", in: app)
         XCTAssertTrue(eventually { self.value("fx.b", in: app) == "playing" }, "B plays")
         tap("fx.stop", in: app)
-        let matched = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Loudness matched'")).firstMatch
-        XCTAssertTrue(matched.waitForExistence(timeout: 30), "Both sides are matched in loudness")
+        let matched = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Loudness matched'")).firstMatch
+        XCTAssertTrue(matched.waitForExistence(timeout: 30 * Host.pace), "Both sides are matched in loudness")
+        tap("fx.a", in: app)
+        XCTAssertTrue(eventually { self.value("fx.a", in: app) == "playing" }, "A plays, also on a track that never had a chain")
     }
 
     // 6

@@ -373,9 +373,10 @@ public enum AudioComp {
 
     /// 84 · A punched pass joins the group of takes it was sung over and plays over `range`; nil when no group is there. `skip` is the
     /// recording latency, `recordStart` the song tick the file begins at. The file may begin after the group does (its offset is negative
-    /// then): the run-up before a punch is one bar, or less when the song had no time for it. A group that ends inside the range grows. Any
-    /// other group is silent there, for two passes over the same bars sound at once.
-    public static func joinPunch(_ assetID: UUID, over range: Range<Int>, recordStart: Int, skip: Double, groups: inout [TakeGroup], bpm: Double) -> Int? {
+    /// then): the run-up before a punch is one bar, or less when the song had no time for it. A group that ends inside the range grows. The
+    /// track's other groups and clips are silent there, for two passes over the same bars sound at once.
+    public static func joinPunch(_ assetID: UUID, over range: Range<Int>, recordStart: Int, skip: Double, track: inout AudioTrack, bpm: Double) -> Int? {
+        var groups = track.takeGroups ?? []
         func shared(_ group: TakeGroup) -> Int { min(group.end, range.upperBound) - max(group.start, range.lowerBound) }
         guard !range.isEmpty, let at = groups.indices.filter({ shared(groups[$0]) > 0 }).max(by: { shared(groups[$0]) < shared(groups[$1]) }) else { return nil }
         var group = groups[at]
@@ -387,12 +388,80 @@ public enum AudioComp {
                            number: (group.takes.map(\.number).max() ?? 0) + 1)
         group.takes.append(pass)
         group.comp = assign(group.comp, range: range, take: pass.id)
-        // A full group lets go of its oldest take that is not heard.
-        let heard = Set(group.comp.compactMap(\.take))
-        while group.takes.count > TakeGroup.maximumTakes, let old = group.takes.firstIndex(where: { !heard.contains($0.id) }) { group.takes.remove(at: old) }
-        for other in groups.indices where other != at && shared(groups[other]) > 0 { groups[other].comp = assign(groups[other].comp, range: range, take: nil) }
+        letGo(&group, double: track.double)
         groups[at] = group
+        track.takeGroups = groups
+        hush(&track, except: group.id, over: range)
+        track.clips = carve(range, from: track.clips, bpm: bpm)
         return pass.number
+    }
+
+    /// 84 · The passes of a loop recording (seconds into the file, one for each pass) join the group over the same bars, or make one: the
+    /// newest is heard. A clip that lay over all of the bars is take 1 of a new group. Other groups and clips are silent there. Returns how
+    /// many passes came.
+    public static func joinLoop(_ assetID: UUID, passes: [Double], over bars: Range<Int>, track: inout AudioTrack, bpm: Double) -> Int? {
+        var groups = track.takeGroups ?? []
+        let at = groups.firstIndex { $0.range == bars }
+        guard !bars.isEmpty, !passes.isEmpty else { return nil }
+        var group = at.map { groups[$0] } ?? TakeGroup(start: bars.lowerBound, length: bars.count)
+        if at == nil, let old = track.clips.first(where: { $0.start <= bars.lowerBound && $0.end(bpm: bpm) >= bars.upperBound }) {
+            group.takes.append(under(old, at: bars.lowerBound, bpm: bpm))
+        }
+        let first = (group.takes.map(\.number).max() ?? 0) + 1
+        group.takes += passes.enumerated().map { TakeRef(assetID: assetID, offset: $0.element, number: first + $0.offset) }
+        group.comp = [CompSegment(start: group.start, end: group.end, take: group.takes.last!.id)]
+        letGo(&group, double: track.double)
+        if let at { groups[at] = group } else { groups.append(group) }
+        track.takeGroups = groups
+        hush(&track, except: group.id, over: bars)
+        track.clips = carve(bars, from: track.clips, bpm: bpm)
+        return passes.count
+    }
+
+    /// 84 · Take 1 of a new group: the clip that was heard there, as loud as it was.
+    public static func under(_ clip: AudioClip, at tick: Int, bpm: Double) -> TakeRef {
+        TakeRef(assetID: clip.assetID, offset: clip.offset + AudioTrackEditing.seconds(ticks: tick - clip.start, bpm: bpm), number: 1, gain: clip.gain == 0 ? nil : clip.gain)
+    }
+
+    /// 84 · A full group lets go of its oldest takes that nobody hears: neither the comp nor the track's double plays them.
+    static func letGo(_ group: inout TakeGroup, double: DoubleSettings?) {
+        let heard = Set(group.comp.compactMap(\.take)).union([double?.take].compactMap { $0 })
+        while group.takes.count > TakeGroup.maximumTakes, let old = group.takes.firstIndex(where: { !heard.contains($0.id) }) { group.takes.remove(at: old) }
+    }
+
+    /// 84 · What `groupID` plays over `range` is heard alone: the track's other groups are silent there.
+    public static func hush(_ track: inout AudioTrack, except groupID: UUID, over range: Range<Int>) {
+        for index in (track.takeGroups ?? []).indices where track.takeGroups![index].id != groupID && track.takeGroups![index].range.overlaps(range) {
+            track.takeGroups![index].comp = assign(track.takeGroups![index].comp, range: range, take: nil)
+        }
+    }
+
+    /// 84 · Another group of the track plays somewhere in `range`.
+    public static func isTaken(_ range: Range<Int>, on track: AudioTrack, except groupID: UUID) -> Bool {
+        (track.takeGroups ?? []).contains { $0.id != groupID && $0.comp.contains { $0.take != nil && $0.start < range.upperBound && $0.end > range.lowerBound } }
+    }
+
+    /// The clips with `range` cut out: what lies before and after it stays where it was heard.
+    public static func carve(_ range: Range<Int>, from clips: [AudioClip], bpm: Double) -> [AudioClip] {
+        var result: [AudioClip] = []
+        for clip in clips {
+            let end = clip.end(bpm: bpm)
+            guard clip.start < range.upperBound, end > range.lowerBound else { result.append(clip); continue }
+            if clip.start < range.lowerBound {
+                var left = clip
+                left.duration = AudioTrackEditing.seconds(ticks: range.lowerBound - clip.start, bpm: bpm)
+                left.fadeOut = 0; left.fadeIn = min(left.fadeIn, left.duration / 2)
+                if left.duration >= 0.05 { result.append(left) }
+            }
+            if end > range.upperBound {
+                var right = clip
+                let cut = AudioTrackEditing.seconds(ticks: range.upperBound - clip.start, bpm: bpm)
+                right.id = UUID(); right.start = range.upperBound; right.offset = clip.offset + cut; right.duration = clip.duration - cut
+                right.fadeIn = 0; right.fadeOut = min(right.fadeOut, right.duration / 2)
+                if right.duration >= 0.05 { result.append(right) }
+            }
+        }
+        return result.sorted { $0.start < $1.start }
     }
 
     static func overlap(_ clip: AudioClip, _ range: Range<Int>, _ bpm: Double) -> Int {

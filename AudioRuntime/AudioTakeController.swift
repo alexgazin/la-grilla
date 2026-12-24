@@ -152,25 +152,21 @@ enum TakePlacement {
             guard let bars = take.plan.loop, !bars.isEmpty else { throw TakePlacementError.nothingKept }
             let cycle = AudioTrackEditing.seconds(ticks: bars.count, bpm: bpm)
             guard cycle > 0.05 else { throw TakePlacementError.nothingKept }
-            var groups = track.takeGroups ?? []
-            let at = groups.firstIndex { $0.start == bars.lowerBound && $0.length == bars.count }
-            var group = at.map { groups[$0] } ?? TakeGroup(start: bars.lowerBound, length: bars.count)
-            var added: [TakeRef] = []
+            var passes: [Double] = []
             var offset = skip
-            while offset + cycle / 2 <= usable, offset.isFinite {
-                added.append(TakeRef(assetID: record.id, offset: offset, number: (group.takes.map(\.number).max() ?? 0) + added.count + 1))
-                offset += cycle
-            }
-            guard let newest = added.last else { throw TakePlacementError.nothingKept }
-            group.takes = Array((group.takes + added).suffix(TakeGroup.maximumTakes))
-            group.comp = [CompSegment(start: group.start, end: group.start + group.length, take: newest.id)]
-            if let at { groups[at] = group } else { guard groups.count < 256 else { throw TakePlacementError.tooManyClips }; groups.append(group) }
-            track.takeGroups = groups
-            number = added.count
+            while offset + cycle / 2 <= usable, offset.isFinite { passes.append(offset); offset += cycle }
+            guard let added = AudioComp.joinLoop(record.id, passes: passes, over: bars, track: &track, bpm: bpm) else { throw TakePlacementError.nothingKept }
+            number = added
         case .punch:
             guard let range = take.plan.punch else { throw TakePlacementError.nothingKept }
-            number = try punch(record, range: range, startTick: take.plan.startTick, skip: skip, usable: usable, track: &track, bpm: bpm)
+            // 84: Stop in the middle, or a spoken "stop": the old take goes on where the new one ends. A recording that lacks less than half
+            // a beat is whole (its latency at the end of the song).
+            let end = take.plan.startTick + AudioTrackEditing.ticks(seconds: usable - skip, bpm: bpm)
+            let whole = end >= range.upperBound || (take.keep == nil && range.upperBound - end < ppq / 2)
+            guard whole || end > range.lowerBound else { throw TakePlacementError.nothingKept }
+            number = try punch(record, range: whole ? range : range.lowerBound..<end, startTick: take.plan.startTick, skip: skip, usable: usable, track: &track, bpm: bpm)
         }
+        guard track.clips.count <= AudioTrackEditing.audio2MaximumClips, (track.takeGroups ?? []).count <= 256 else { throw TakePlacementError.tooManyClips }
         project.audioTracks![index] = track
         AudioTrackEditing.normalize(&project)
         return number
@@ -181,49 +177,18 @@ enum TakePlacement {
     private static func punch(_ record: AudioAssetRecord, range: Range<Int>, startTick: Int, skip: Double, usable: Double, track: inout AudioTrack, bpm: Double) throws -> Int {
         func fileTime(_ tick: Int) -> Double { skip + AudioTrackEditing.seconds(ticks: tick - startTick, bpm: bpm) }
         guard fileTime(range.lowerBound) >= 0, fileTime(range.lowerBound) < usable else { throw TakePlacementError.nothingKept }
-        var groups = track.takeGroups ?? []
         // 84: also when the recording began after the group did: the pass went into a group of its own, and both sounded at once.
-        if let number = AudioComp.joinPunch(record.id, over: range, recordStart: startTick, skip: skip, groups: &groups, bpm: bpm) {
-            track.takeGroups = groups
-            track.clips = carve(range, from: track.clips, bpm: bpm)
-            guard track.clips.count <= AudioTrackEditing.audio2MaximumClips else { throw TakePlacementError.tooManyClips }
-            return number
-        }
+        if let number = AudioComp.joinPunch(record.id, over: range, recordStart: startTick, skip: skip, track: &track, bpm: bpm) { return number }
         var group = TakeGroup(start: range.lowerBound, length: range.count)
         if let old = track.clips.first(where: { $0.start <= range.lowerBound && $0.end(bpm: bpm) >= range.upperBound }) {
-            group.takes.append(TakeRef(assetID: old.assetID, offset: old.offset + AudioTrackEditing.seconds(ticks: range.lowerBound - old.start, bpm: bpm), number: 1))
+            group.takes.append(AudioComp.under(old, at: range.lowerBound, bpm: bpm))
         }
         let pass = TakeRef(assetID: record.id, offset: fileTime(range.lowerBound), number: group.takes.count + 1)
         group.takes.append(pass)
         group.comp = [CompSegment(start: range.lowerBound, end: range.upperBound, take: pass.id)]
-        track.clips = carve(range, from: track.clips, bpm: bpm)
-        guard track.clips.count <= AudioTrackEditing.audio2MaximumClips, groups.count < 256 else { throw TakePlacementError.tooManyClips }
-        groups.append(group)
-        track.takeGroups = groups
+        track.clips = AudioComp.carve(range, from: track.clips, bpm: bpm)
+        track.takeGroups = (track.takeGroups ?? []) + [group]
         return pass.number
-    }
-
-    /// The clips with `range` cut out: what lies before and after it stays where it was heard.
-    static func carve(_ range: Range<Int>, from clips: [AudioClip], bpm: Double) -> [AudioClip] {
-        var result: [AudioClip] = []
-        for clip in clips {
-            let end = clip.end(bpm: bpm)
-            guard clip.start < range.upperBound, end > range.lowerBound else { result.append(clip); continue }
-            if clip.start < range.lowerBound {
-                var left = clip
-                left.duration = AudioTrackEditing.seconds(ticks: range.lowerBound - clip.start, bpm: bpm)
-                left.fadeOut = 0; left.fadeIn = min(left.fadeIn, left.duration / 2)
-                if left.duration >= 0.05 { result.append(left) }
-            }
-            if end > range.upperBound {
-                var right = clip
-                let cut = AudioTrackEditing.seconds(ticks: range.upperBound - clip.start, bpm: bpm)
-                right.id = UUID(); right.start = range.upperBound; right.offset = clip.offset + cut; right.duration = clip.duration - cut
-                right.fadeIn = 0; right.fadeOut = min(right.fadeOut, right.duration / 2)
-                if right.duration >= 0.05 { result.append(right) }
-            }
-        }
-        return result.sorted { $0.start < $1.start }
     }
 }
 

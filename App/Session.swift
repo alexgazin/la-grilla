@@ -1283,6 +1283,8 @@ import Observation
     /// held. Nothing is saved; `endHarmonyPreview()` returns the transport to where it was.
     /// `long` (84): a whole song is being listened to, not a card held; it goes on when the app is left.
     @discardableResult func holdPreview(_ candidate:Project,range:Range<Int>,samples:SampleLibrary?=nil,long:Bool=false)->Bool{
+        // 84: a preview may be the first to use a newer part of the format (a chain on a plain recorded track); refused, its button did nothing.
+        var candidate=candidate;candidate.normalizeSchema()
         guard !performance.contextActive,!recording,!armed else{return false}
         finishTake();guard ensureAudio()else{return false}
         guard !range.isEmpty,range.lowerBound>=0,range.upperBound<=candidate.length,(try? candidate.validate()) != nil else{return false}
