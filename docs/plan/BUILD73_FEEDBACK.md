@@ -767,4 +767,4 @@ The second independent check read the notes of the composed songs themselves and
 
 ## 84 · A track in a minute keeps its levels on a slow phone
 
-The levels of a new track have five seconds. Later than that they were thrown away, and the track stayed about 18 dB quieter than a song of the assistant's. They now follow at the first quiet moment, as part of the track: one Undo takes both back, and its card stays. Found by the interface test on a slow simulator; not measured on a phone.
+The levels of a new track have five seconds. Later than that they were thrown away, and the track stayed about 18 dB quieter than a song of the assistant's. They now follow at the first quiet moment, as part of the track: one Undo takes both back, and its card stays. Five tracks levelled on Linux go from -22.8…-29.1 to about -11.2 LUFS, the target. Found by the interface test on a slow simulator; not measured on a phone.

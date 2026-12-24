@@ -45,7 +45,8 @@ jobs:
           xcrun simctl list runtimes -j > simulator-runtimes.json
       - name: Build iOS app
         run: |
-          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES -configuration Debug -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | sort -u | head -60; tail -30 build.log; exit 1; }
+          # The sound engine (C++) as in a release build: unoptimised, a song that takes seconds to measure on a phone took over four minutes here.
+          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES GCC_OPTIMIZATION_LEVEL=s -configuration Debug -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | sort -u | head -60; tail -30 build.log; exit 1; }
           tail -3 build.log
       - name: Configure virtual host microphone for native PCM
         continue-on-error: true
