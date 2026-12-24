@@ -19,6 +19,8 @@ enum AddedParts {
             let asked = result.tracks[index], notes = played.filter { $0.track == index && $0.tick >= before.length }
             var mine = track
             mine.clips = asked.clips
+            // A band muted under drums alone plays again, in the new parts (`AppMusic.wake`).
+            if track.mute, !asked.mute { mine.mute = false }
             result.tracks[index] = mine
             let changed = AppMusic.sound(asked) != AppMusic.sound(mine)
             var line: UUID?
@@ -50,10 +52,12 @@ enum AddedParts {
         let known = Set(before.tracks.map(\.id)), added = result.tracks.filter { !known.contains($0.id) }
         // A bass plays from the chords and has no clips to empty.
         let basses = added.filter { $0.role == .bass }.map(\.id)
+        // Nor does a band play there that was muted under drums alone (`AppMusic.wake`).
+        let woken = result.tracks.filter { track in !track.mute && before.tracks.contains { $0.id == track.id && $0.mute } }.map(\.id)
         for index in result.sections.indices {
             guard let old = before.sections.first(where: { $0.id == result.sections[index].id }) else { continue }
             result.sections[index] = old
-            if !basses.isEmpty { rest(basses, in: [old], of: &result) }
+            if !(basses + woken).isEmpty { rest(basses + woken, in: [old], of: &result) }
         }
         for index in result.tracks.indices where !known.contains(result.tracks[index].id) {
             for place in result.tracks[index].clips.indices where result.tracks[index].clips[place].start < before.length { empty(place, of: index, in: &result) }

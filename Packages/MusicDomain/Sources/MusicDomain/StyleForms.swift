@@ -271,18 +271,18 @@ public enum StyleForms {
 
     static let popForms = [
         Template("pop-prechorus", "Intro i4c, Verse v8n, Pre-chorus p4n, Chorus c8d, Verse v8n, Pre-chorus p4n, Chorus c8d, Outro o4c"),
-        Template("pop-bridge", "Intro i4n, Verse v8n, Chorus c8d, Verse v8n, Chorus c8d, Bridge b8c, Chorus c16d"),
+        Template("pop-bridge", "Intro i4n, Verse v8n, Chorus c8d, Verse v8n, Chorus c8d, Bridge b8c, Chorus c12d, Outro o4c"),
         Template("pop-hook-first", "Chorus c8d, Verse v8n, Chorus c8d, Verse v8n, Bridge b4c, Chorus c8d, Outro o4c"),
         Template("pop-break", "Intro i2n, Verse v12n, Chorus c8d, Break k4c, Verse v8n, Chorus c8d, Outro o6c"),
     ]
     static let rockForms = [
         Template("rock-solo", "Intro i4n, Verse v8n, Chorus c8d, Verse v8n, Chorus c8d, Solo s8d, Chorus c8d, Outro o4n"),
-        Template("rock-riff", "Intro i8n, Verse v8n, Chorus c8d, Verse v8n, Chorus c8d, Bridge b8c, Chorus c8d"),
-        Template("rock-prechorus", "Intro i4c, Verse v8n, Pre-chorus p4n, Chorus c8d, Verse v8n, Pre-chorus p4n, Chorus c16d"),
+        Template("rock-riff", "Intro i8n, Verse v8n, Chorus c8d, Verse v8n, Chorus c8d, Bridge b8c, Chorus c8d, Outro o4n"),
+        Template("rock-prechorus", "Intro i4c, Verse v8n, Pre-chorus p4n, Chorus c8d, Verse v8n, Pre-chorus p4n, Chorus c16d, Outro o4n"),
         popForms[2],
     ]
     static let grooveForms = [
-        Template("funk-groove", "Intro i2n, Groove v8n, Hook c8d, Groove v8n, Hook c8d, Breakdown k8c, Hook c16d"),
+        Template("funk-groove", "Intro i2n, Groove v8n, Hook c8d, Groove v8n, Hook c8d, Breakdown k8c, Hook c12d, Outro o4n"),
         Template("funk-vamp", "Intro i4n, Verse v8n, Chorus c8d, Verse v8n, Chorus c8d, Break k4c, Chorus c8d, Outro o4n"),
         Template("soul-ballad", "Intro i4c, Verse v8n, Verse v8n, Chorus c8d, Bridge b6c, Chorus c8d, Outro o4c"),
         rockForms[0],
@@ -290,7 +290,7 @@ public enum StyleForms {
     static let hipHopForms = [
         Template("hiphop-16", "Intro i4c, Verse v16n, Hook c8d, Verse v16n, Hook c8d, Outro o4c"),
         Template("hiphop-hook-first", "Intro i2c, Hook c8d, Verse v16n, Hook c8d, Verse v12n, Hook c8d, Outro o4c"),
-        Template("hiphop-bridge", "Verse v8n, Hook c8d, Verse v8n, Hook c8d, Bridge b8c, Hook c8d"),
+        Template("hiphop-bridge", "Verse v8n, Hook c8d, Verse v8n, Hook c8d, Bridge b8c, Hook c8d, Outro o4c"),
     ]
     static let lofiForms = [
         Template("lofi-break", "Intro i4c, Verse v8n, Chorus c8n, Break k4c, Verse v8n, Chorus c8n, Outro o4c"),
@@ -331,11 +331,11 @@ public enum StyleForms {
     static let electronicForms = [
         Template("edm-builds", "Intro i8c, Build p4n, Drop c16d, Break k8c, Build p4n, Drop c16d, Outro o8c"),
         Template("house-verse", "Intro i8c, Verse v8n, Build p4n, Drop c16d, Breakdown k8c, Drop c8d, Outro o8c"),
-        Template("dj-long-intro", "Intro i16c, Drop c16d, Break k8c, Build p8n, Drop c16d"),
+        Template("dj-long-intro", "Intro i16c, Drop c16d, Break k8c, Build p4n, Drop c16d, Outro o4c"),
     ]
     static let synthwaveForms = [
         Template("synth-solo", "Intro i8c, Verse v8n, Chorus c8d, Verse v8n, Chorus c8d, Solo s8d, Chorus c8d, Outro o8c"),
-        Template("synth-bridge", "Intro i4n, Verse v8n, Pre-chorus p4n, Chorus c8d, Verse v8n, Chorus c8d, Bridge b8c, Chorus c8d"),
+        Template("synth-bridge", "Intro i4n, Verse v8n, Pre-chorus p4n, Chorus c8d, Verse v8n, Bridge b8c, Chorus c16d, Outro o4c"),
         electronicForms[0],
     ]
     static let ambientForms = [
@@ -785,6 +785,11 @@ public struct GenerationFingerprint: Codable, Equatable, Hashable, Sendable {
 // MARK: - 65 · The offline composer's new forms
 
 extension RulesBackingComposer {
+    /// Nothing in the song holds its key: no melody, no recording, no locked track.
+    static func isBlank(_ project: Project) -> Bool {
+        (project.audioTracks ?? []).isEmpty && !project.tracks.contains { $0.locked == true } && !project.patterns.contains { !($0.notes ?? []).isEmpty }
+    }
+
     /// A new form by rules (`plan` with `.free`): the style's form for the request, unlike the last
     /// songs (`BackingBrief.recent`): another form, a progression and a beat they did not play
     /// while the family has one, and, when the song may change them, another key and tempo than
@@ -804,6 +809,8 @@ extension RulesBackingComposer {
         // The style's usual mode in the relative key, as before; another key and tempo than the last song's. 84: a key the words name stays.
         var keyed = project, named = false
         if !brief.keepKeyAndTempo, project.scale == nil { (keyed, named) = Self.keyed(project, words: request, usualMinor: profile?.prefersMinor ?? family.usualMinor) }
+        // 84: a song that starts from nothing takes a key of its own; every first song was in C major or A minor.
+        if !brief.keepKeyAndTempo, project.scale == nil, !named, ChordKeyFinder.mode(in: request) == nil, Self.isBlank(project) { keyed.keyRoot = (keyed.keyRoot + [0, 7, 2, 5, 10, 9, 4, 3][Int((seed >> 8) % 8 &+ UInt64(max(0, brief.variation))) % 8]) % 12 }
         // 66: the style's tempo range (London jazz 84–118 BPM); a spelled tempo stays as spelled. 84: every style the words name has its
         // usual range (`StyleTempo`), a few BPM apart from one variation or song to the next.
         let usual = brief.keepKeyAndTempo ? nil : StyleTempo.choice(request, profile: profile, variation: brief.variation, after: recent.last?.tempo)
@@ -828,7 +835,7 @@ extension RulesBackingComposer {
         let bpm = Double(tempo)
         // 84: hand drums the words name play cycles of their own.
         let hands = HandDrums.cycles(named: request, bpm: bpm)
-        let beatAt = { (variation: Int) in HandDrums.turn(hands, variation) ?? profile?.rhythm(bpm: bpm, variation: variation) ?? rhythm(for: genre, bpm: bpm, variation: variation) }
+        let beatAt = { (variation: Int) in HandDrums.turn(hands, variation) ?? FilmBeats.turn(profile, words: request, variation: variation) ?? profile?.rhythm(bpm: bpm, variation: variation) ?? rhythm(for: genre, bpm: bpm, variation: variation) }
         let grooves = Set(recent.map(\.groove))
         let shift = (0..<max(1, BeatPreset.presets(genre).count, profile?.curatedBeats.count ?? 0)).first { step in
             beatAt(brief.variation + step).map { !grooves.contains($0.id) } ?? true
@@ -845,7 +852,9 @@ extension RulesBackingComposer {
             trio.drums = trio.drums ?? profile?.kitID ?? "kit-brushes"
             instruments = trio
         }
-        let (texture, bass) = defaults(for: genre)
+        // 84: each variation, and each next song, moves on to another way of playing the chords and the bass.
+        let ways = pairs(request, family: family, genre: genre, project: project)
+        let (texture, bass) = ways[(max(0, brief.variation) + recent.count) % ways.count]
         let heldEdges = family == .ambient || family == .cinematic
         let parts = form.parts.map { part -> BackingPlan.Part in
             let edge = part.kind == .intro || part.kind == .outro

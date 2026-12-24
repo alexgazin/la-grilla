@@ -27,6 +27,18 @@ enum TanpuraDrone {
         track.gain = -14
         project.tracks.append(track)
         let index = project.tracks.count - 1
+        hum(on: index, sections: sections, in: &project)
+        if project.tracks[index].clips.isEmpty { project.tracks.remove(at: index); return false }
+        return true
+    }
+
+    /// 84: a part added to a solo that has a drone has it too (`AppMusic.soloGoesOn`).
+    static func goOn(_ project: inout Project, sections: Set<UUID>) {
+        guard let index = project.tracks.firstIndex(where: { $0.studioSound == sound }), !project.tracks[index].mute, project.tracks[index].locked != true else { return }
+        hum(on: index, sections: sections, in: &project)
+    }
+
+    private static func hum(on index: Int, sections: Set<UUID>, in project: inout Project) {
         // The recording in the app is seven and a half seconds long: it is plucked again on a bar line before it ends.
         let bars = max(1, Int((7 * project.bpm / 240).rounded(.down)))
         for section in project.sections where sections.contains(section.id) && project.patterns.count < 126 {
@@ -36,7 +48,5 @@ enum TanpuraDrone {
             }
             BeatMachine.place(Pattern(length: section.length, notes: notes), on: index, section: section, in: &project)
         }
-        if project.tracks[index].clips.isEmpty { project.tracks.remove(at: index); return false }
-        return true
     }
 }

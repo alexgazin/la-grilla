@@ -30,8 +30,10 @@ public enum RulesBackingComposer {
             return style.genre ?? style.band.genre ?? sound
         }
         // 84: a tombak, a darbuka or a kanun and no style word: world music, not the pop every nameless request fell to.
+        // A style only the band table knows keeps its own beat, kit and band ("trip hop with a kanun", «метал с удом»). `exact`: `style` asks for the genre again.
+        if StyleBand.enabled, let style = StyleBand.exact(words), style.band.id != StyleBand.nearEast.id { return nil }
         let text = words.joined(separator: " ")
-        return HandDrums.named(in: text).isEmpty && !MissingSounds.namesEast(text) ? nil : .world
+        return HandDrums.wants(text) || MissingSounds.namesEast(text) ? .world : nil
     }
 
     /// 61 · The genre a text names by a style word alone ("lo-fi", «джаз», "ambient"), not by an
@@ -96,7 +98,21 @@ public enum RulesBackingComposer {
             }
         }
         let kept = tokens.indices.filter { !dropped.contains($0) }.map { tokens[$0] }
-        return genreWords(kept.joined(separator: " "))
+        return styleOnly(genreWords(kept.joined(separator: " ")))
+    }
+
+    /// 84 · "Hip-hop with an acoustic guitar", «рок с акустической гитарой»: the word is the instrument's, as the style profile reads it too
+    /// (`MusicStyleProfile.cues`). It took the style's beat, kit and band away, and house became a ballad with brushes. Without a style ("acoustic
+    /// guitar and piano") it still makes an acoustic song.
+    static func styleOnly(_ words: [String]) -> [String] {
+        let own = words.indices.filter { index in
+            guard ["acoustic", "акустич"].contains(where: { words[index].hasPrefix($0) }), index + 1 < words.count else { return false }
+            if InstrumentRequest.names(words, at: index + 1) || InstrumentRequest.isBassWord(words[index + 1]) || words[index + 1].hasPrefix("установк") { return true }
+            return ["and", "or", "и", "или"].contains(words[index + 1]) && index + 2 < words.count && ["electric", "электр"].contains { words[index + 2].hasPrefix($0) }
+        }
+        guard !own.isEmpty else { return words }
+        let rest = words.indices.filter { !own.contains($0) }.map { words[$0] }
+        return StyleBand.namesStyle(rest) ? rest : words
     }
 
     /// 84 · Style names in the case «без» asks for: a list after it goes on («без рока, метала и панка»).
@@ -212,7 +228,7 @@ public enum RulesBackingComposer {
     /// other kit plays the desert groove where a tabla's cycle came up.
     public static func rhythm(for genre: BeatPreset.Genre, bpm: Double, variation: Int = 0, kit: String? = nil) -> BeatPreset? {
         let own = genre == .world ? HandDrums.beats(on: kit) : []
-        let presets = (own.isEmpty ? BeatPreset.presets(genre).filter { $0.isTabla || !$0.playsOwnKit } : own).sorted { fit($0.bpm, bpm) < fit($1.bpm, bpm) }
+        let presets = (own.isEmpty ? BeatPreset.presets(genre).filter { ($0.isTabla || !$0.playsOwnKit) && !FilmBeats.ids.contains($0.id) } : own).sorted { fit($0.bpm, bpm) < fit($1.bpm, bpm) }
         guard !presets.isEmpty else { return nil }
         let pick = presets[((variation % presets.count) + presets.count) % presets.count]
         return pick.isTabla && own.isEmpty ? BeatPreset.preset("world-desert") : pick
@@ -242,10 +258,11 @@ public enum RulesBackingComposer {
         // 84: a beat the words ask for plays there too ("a string quartet with a hip-hop beat").
         let beat = DrumWish.of(request).asked || (InstrumentRequest.wantsRhythm(request) && StyleBand.wantsBeat(request))
         // 74: "Try again" (variation > 0) moves on to another texture and bass pair of the genre.
-        let (texture, bass) = defaults(for: genre, seed: brief.variation == 0 ? 0 : StyleHarmony.seed(request) &+ UInt64(brief.variation))
         // 65: the style's own progressions (a blues plays 12-bar verses and choruses), chosen by the
         // request's words; "Try again" moves on to the next one.
         let family = profile?.harmonyFamily ?? StyleHarmony.family(request: request, project: project, genre: genre)
+        let ways = pairs(request, family: family, genre: genre, project: project)
+        let (texture, bass) = ways[max(0, brief.variation) % ways.count]
         // 65: a new form comes from the style's forms (`StyleForms`), unlike the last songs. 66: shaped
         // by the style profile (its sub-family's forms, tempo range, techniques and band).
         // 84: under a handpan hands play, not a drum kit (`SoftBeats`).
@@ -282,7 +299,7 @@ public enum RulesBackingComposer {
             // 66: the profile's harmonic rhythm, beat, techniques, density and feel.
             if let profile {
                 chords = profile.slowed(chords)
-                if beat, hands.isEmpty, let styled = profile.rhythm(bpm: Double(tempo), variation: variation) { preset = styled }
+                if beat, hands.isEmpty, let styled = FilmBeats.turn(profile, words: request, variation: variation) ?? profile.rhythm(bpm: Double(tempo), variation: variation) { preset = styled }
                 partTexture = profile.texture(partTexture, calm: calm, chordsInstrument: instruments?.chords)
                 partBass = profile.bass(partBass, calm: calm)
                 partEnergy = profile.energy(partEnergy)
@@ -367,7 +384,7 @@ public enum HintEngine {
         if !chords.isEmpty, !drums, project.tracks[1].locked != true {
             let usedGenre = project.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
             let preset = usedGenre.flatMap { RulesBackingComposer.rhythm(for: $0, bpm: project.bpm, kit: HandDrums.kit(of: project)) }
-                ?? BeatPreset.library.filter { !$0.playsOwnKit }.min { RulesBackingComposer.fit($0.bpm, project.bpm) < RulesBackingComposer.fit($1.bpm, project.bpm) }
+                ?? BeatPreset.library.filter { !$0.playsOwnKit && !FilmBeats.ids.contains($0.id) }.min { RulesBackingComposer.fit($0.bpm, project.bpm) < RulesBackingComposer.fit($1.bpm, project.bpm) }
             if let preset {
                 chips.append(HintChip(id: "add-rhythm-\(id)", kind: "add-rhythm", symbol: "metronome", text: t("Add a beat: %@ fits %d BPM", NSLocalizedString(preset.title, comment: "Beat"), Int(project.bpm.rounded())),
                                       options: [.init(title: t("Use"), action: .placeRhythm(sectionID: id, presetID: preset.id)), .init(title: t("More…"), action: .openBacking(sectionID: id, page: .rhythm))]))

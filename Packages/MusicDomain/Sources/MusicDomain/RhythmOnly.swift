@@ -26,11 +26,11 @@ public struct RhythmOnly: Equatable, Sendable {
         for reading in readings { consumed.formUnion(reading.index..<(reading.index + reading.length)) }
         let wanted = readings.filter { !$0.negated }
         // An instrument, a pad or chords by name: the song is more than its rhythm section.
-        guard wanted.allSatisfy({ $0.entry.isKit || $0.entry.family == .bass }),
+        guard wanted.allSatisfy({ $0.entry.isKit || InstrumentRequest.isBass($0.entry) }),
               !words.indices.contains(where: { !consumed.contains($0) && (isChords($0) || BackgroundWish.isPad(words, at: $0) || InstrumentRequest.isSynthWord(words[$0]) || ["melod", "мелод", "keys", "клавиш", "voc", "вокал"].contains(where: words[$0].hasPrefix)) && !InstrumentRequest.negated(words, at: $0) }),
               !DrumWish.of(text).inParts, IntroLead.parse(text) == nil else { return }
         let drums = words.indices.filter { !consumed.contains($0) && InstrumentRequest.isBeatWord(words[$0]) && !InstrumentRequest.negated(words, at: $0) } + wanted.filter(\.entry.isKit).map(\.index)
-        let basses = words.indices.filter { !consumed.contains($0) && InstrumentRequest.isBassWord(words[$0]) && !InstrumentRequest.negated(words, at: $0) } + wanted.filter { $0.entry.family == .bass }.map(\.index)
+        let basses = words.indices.filter { !consumed.contains($0) && InstrumentRequest.isBassWord(words[$0]) && !InstrumentRequest.negated(words, at: $0) } + wanted.filter { InstrumentRequest.isBass($0.entry) }.map(\.index)
         let rhythm = drums + basses
         guard let last = rhythm.max() else { return }
         // «Чистый грув: только бас и барабаны»: the limit may stand before any of them.

@@ -70,14 +70,17 @@ struct Build65ApplyTests {
         let run = try WholeSongPipeline.run(WholeSongBrief(text: "handpan and bansuri flute", language: .english), mode: .rules, defaults: SoundDefaults())
         var draft = try #require(run.draft)
         let guide = try #require(draft.guideIndex)
-        let before = Compiler.notes(draft.project)
+        // 84: the hang plays the chords inside its nine notes, another instrument in its own octave: the strokes and the note names stay.
+        func played(_ project: Project) -> [[Int]] { Compiler.notes(project).map { [$0.tick, $0.duration, $0.pitch % 12, $0.velocity, $0.track, $0.pad] }.sorted { $0.lexicographicallyPrecedes($1) } }
+        let before = played(draft.project)
         try WholeSongRules.setInstrument(id, track: 0, in: &draft)
         try WholeSongRules.setInstrument("electric-overdrive", track: guide, in: &draft)
         #expect(draft.project.tracks[0].studioSound == id && draft.project.tracks[guide].studioSound == "electric-overdrive")
-        #expect(Compiler.notes(draft.project) == before, "Choosing a sound in the preview regenerates nothing")
+        #expect(played(draft.project) == before, "Choosing a sound in the preview regenerates nothing")
         let empty = try ProjectTemplates.make(name: "New", bpm: draft.project.bpm, root: draft.project.keyRoot, minor: draft.project.minor, bars: 4, template: .empty)
         let applied = WholeSongRules.rebase(draft.project, onto: empty, name: "Song")
         #expect(applied.tracks[0].studioSound == id && applied.tracks[guide].studioSound == "electric-overdrive")
-        #expect(Compiler.notes(applied) == before)
+        #expect(played(applied) == before)
+        #expect(Compiler.notes(applied) == Compiler.notes(draft.project))
     }
 }

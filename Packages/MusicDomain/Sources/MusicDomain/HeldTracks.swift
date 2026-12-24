@@ -126,7 +126,7 @@ struct HeldTracks: Equatable {
         if roles.contains(.harmony) { backing.texture = old.texture; backing.strumHand = old.strumHand; backing.voicing = old.voicing }
         if roles.contains(.bass) { backing.bass = old.bass }
         if roles.contains(.drums) { backing.rhythm = old.rhythm }
-        if roles.contains(.harmony) || roles.contains(.bass) { backing.variety = old.variety }
+        if roles.contains(.harmony) || roles.contains(.bass) { backing.variety = old.variety; backing.manner = old.manner; backing.swing = old.swing; backing.closes = old.closes }
         var players = backing.players ?? SessionPlayers()
         if roles.contains(.harmony) { players.keys = old.players?.keys }
         if roles.contains(.bass) { players.bass = old.players?.bass; players.bassLocksKick = old.players?.bassLocksKick }

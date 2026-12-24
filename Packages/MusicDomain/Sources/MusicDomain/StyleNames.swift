@@ -31,7 +31,7 @@ extension StyleBand {
         "scorpions", "скорпионс*", "скорпионз*", "ac dc", "acdc", "guns n roses", "guns and roses", "ганс н роузес", "deep purple", "дип перпл",
         "led zeppelin", "лед зеппелин*", "aerosmith", "the offspring", "nirvana", "нирван*", "pearl jam", "soundgarden", "alice in chains",
         "kasabian", "касабиан*", "evanescence", "radiohead", "arctic monkeys", "foo fighters", "ramones", "sex pistols", "green day",
-        "dick dale", "дик дейл", "massive attack", "portishead", "carbon based lifeforms", "goran bregovic", "anoushka shankar", "ravi shankar",
+        "dick dale", "дик дейл", "daft punk", "дафт панк*", "massive attack", "portishead", "carbon based lifeforms", "goran bregovic", "anoushka shankar", "ravi shankar",
         "шанкар*", "tommy emmanuel", "andy mckee", "mike dawes", "jon gomm", "hermanos gutierrez", "hermanos gutiérrez", "гутьеррес*", "гутьеррез*",
         "morricone", "моррикон*", "manu delago", "ману делаго", "мануэл* делаго", "мануэ* делаго", "hang massive", "ханг массив*",   // 84: the handpan bands
         "anoushka shankar & manu delago", "anoushka shankar and manu delago", "manu delago & anoushka shankar", "manu delago and anoushka shankar",
@@ -67,6 +67,8 @@ extension StyleBand {
         (["house", "хаус*"], ["amapiano"]),
         // A manner, not a style: "jazzy lo-fi", "funky house", "chill trap".
         (["chill", "чил", "чилл", "jazzy", "funky", "soulful", "bluesy", "folky"], []),
+        // An instrument: Indian music by itself, a guest in another style ("sitar rock", «ситар и электроника»).
+        (["sitar*", "ситар*"], []),
     ]
 
     /// The styles that are a kind of `named`; nil when it is no broad word.
@@ -143,6 +145,8 @@ extension StyleBand {
         while let kinds = kinds(of: best) {
             guard let next = list.indices.first(where: { index in
                 guard index > place, !moments.contains(list[index].key) else { return false }
+                // "Calm sitar for meditation" is Indian music still.
+                if best.key.hasPrefix("sitar") || best.key.hasPrefix("ситар"), list[index].band.id == "ambient" { return false }
                 if kinds.isEmpty { return !(best.band.yields && (list[index].band.yields || !list[index].band.beat)) }
                 return kinds.contains(list[index].band.id) || kinds.contains(list[index].key)
             }) else { break }
@@ -167,6 +171,9 @@ extension StyleBand {
         best.moved = best.key != first || best.words != firstWords || artists.contains(best.key)
         return best
     }
+
+    /// The words name a style by itself: no manner ("chill", "jazzy") and no loose word ("epic").
+    static func namesStyle(_ words: [String]) -> Bool { exact(words).map { kinds(of: $0)?.isEmpty != true } ?? false }
 
     /// The genre of the style the words mean when the genre word read first is not it: a kind of a broad word, or an artist; nil otherwise.
     static func exactGenre(_ words: [String]) -> BeatPreset.Genre? {

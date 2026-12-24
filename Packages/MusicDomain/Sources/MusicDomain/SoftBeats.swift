@@ -199,9 +199,13 @@ enum SoftBeats {
 
     /// The kit of a song that plays soft beats when its words name no drums: the one it has where that will do. Nil without a soft beat,
     /// and for the answer's own choice (`picked`), which gives way only to a shaker nobody would hear.
-    static func kit(for rhythms: [String], written: Set<String> = ids, current: String?, picked: Bool, variation: Int) -> String? {
+    /// `refused`: never one the words leave out.
+    static func kit(for rhythms: [String], written: Set<String> = ids, current: String?, picked: Bool, variation: Int, refused: InstrumentRequest.Refusals? = nil) -> String? {
         let beats = Set(rhythms.filter { $0 != "none" && !$0.isEmpty }), soft = beats.intersection(written)
-        guard soft.contains(shaker) || (!soft.isEmpty && soft == beats && !picked), let own = kits[soft.contains(shaker) ? shaker : soft.contains(cajon) ? cajon : soft.contains(dumtak) ? dumtak : pulse] else { return nil }
+        guard soft.contains(shaker) || (!soft.isEmpty && soft == beats && !picked) else { return nil }
+        func allowed(_ beat: String) -> [String] { (kits[beat] ?? []).filter { kit in InstrumentCatalog.entry(kit).map { refused?.covers($0) == true } != true } }
+        let first = allowed(soft.contains(shaker) ? shaker : soft.contains(cajon) ? cajon : soft.contains(dumtak) ? dumtak : pulse), own = first.isEmpty ? allowed(pulse) : first
+        guard !own.isEmpty else { return nil }
         let common = own.filter { kit in soft.allSatisfy { kits[$0]?.contains(kit) == true } && RecordedKits.valid(kit) != nil }
         if let current, common.contains(current) { return current }
         // Beside a drum kit's beats the shaker of the studio kit; a dum-tak alone on the frame drums.
@@ -215,7 +219,17 @@ enum SoftBeats {
     static func kit(for parts: [BackingPlan.Part], written: Set<String>, band: BackingPlan.Instruments, plan: BackingPlan, words: String, brief: BackingBrief, project: Project) -> String? {
         guard Build59Launch.current.genreInstruments, let drums = project.tracks.first(where: { $0.role == .drums }), drums.locked != true, brief.form == .free || RecordedKits.takesKit(drums),
               RecordedKits.soundWish(in: words) == nil, !InstrumentRequest.keepsSounds(words) else { return nil }
-        return kit(for: parts.map(\.rhythm), written: written, current: band.drums, picked: RecordedKits.planWish(plan.instruments?.drums) != nil, variation: brief.variation)
+        // "Handpan with drums": a drummer's kit where the answer and the style name none, never the hands'. "World music, a drum kit" and "drums and a
+        // tombak" have him also where the style is played by hand.
+        if namesDrummer(words) {
+            var his = RecordedKits.planWish(band.drums) == nil && [nil, .acoustic].contains(RecordedKits.genre(in: words))
+            if let own = RecordedKits.backingWish(plan: band.drums, words: words), !RecordedKits.isPlayedWithSticks(own), case .kit(let id) = own {
+                his = his || namesDrumSet(words) || !HandDrums.unheard(words, kit: id).isEmpty
+            }
+            return his ? drummerKit(words, variation: brief.variation) : nil
+        }
+        return kit(for: parts.map(\.rhythm), written: written, current: band.drums, picked: RecordedKits.planWish(plan.instruments?.drums) != nil, variation: brief.variation,
+                   refused: InstrumentRequest.Refusals(words))
     }
 
     // MARK: Under a handpan
@@ -232,14 +246,71 @@ enum SoftBeats {
         (shaker, pulse, "kit-hand-percussion"), ("acoustic-ballad-brushes", "acoustic-ballad-brushes", "kit-brushes"), (pulse, cajon, "kit-cajon"), ("acoustic-downtempo", "acoustic-downtempo", "kit-brushes"),
     ]
 
+    /// "Handpan with drums", «хэндпан и ударная установка», "kick drum and snare": a drummer on his kit plays, not the hands. "A soft beat", "quiet
+    /// drums", percussion and the hand drums keep them.
+    static func namesDrummer(_ text: String) -> Bool {
+        let words = InstrumentRequest.words(text)
+        // A hang drum and a frame drum are no drum kit.
+        return !drumSet(words, taken: InstrumentRequest.readings(words).filter { !$0.entry.isKit || !RecordedKits.isPlayedWithSticks(.kit($0.entry.id)) }.map { $0.index..<($0.index + $0.length) }).isEmpty
+    }
+    /// Where the words name the drums of a kit; `taken`: the names of other instruments. "Kick drum" and «ударная установка» are one name, and «без
+    /// ударной установки» refuses all of it.
+    static func drumSet(_ words: [String], taken: [Range<Int>]) -> [Int] {
+        func isDrum(_ index: Int) -> Bool { index >= 0 && kitWords.contains { words[index].hasPrefix($0) } }
+        return words.indices.filter { index in
+            guard isDrum(index), !isDrum(index - 1), !taken.contains(where: { $0.contains(index) }), !leavesOut(words, at: index) else { return false }
+            let before = words[..<index].reversed().prefix(2).prefix { !InstrumentRequest.isPunctuation($0) && !InstrumentRequest.breaks.contains($0) }
+            return !before.contains { word in light.contains { word.hasPrefix($0) } }
+        }
+    }
+    /// The words leave out the drums at `index`, also at the end or in the middle of a list: "no harp, R&B, distorted bass or electronic beats", «не надо
+    /// арфы, R&B и электронных битов».
+    static func leavesOut(_ words: [String], at index: Int) -> Bool {
+        if InstrumentRequest.negated(words, at: index) || isReplaced(words, at: index) { return true }
+        func ends(_ word: String) -> Bool { [".", ";", "!", "?", "but", "with", "plus", "но", "а", "с", "со", "плюс"].contains(word) }
+        let clause = (words[..<index].lastIndex(where: ends) ?? -1) + 1
+        guard let refusal = words[clause..<index].firstIndex(where: InstrumentRequest.negations.contains), !InstrumentRequest.asksAfterAll.contains(words[refusal + 1]) else { return false }
+        // "No vocals and a lo-fi beat" wants the beat.
+        let joins = ["or", "nor", "and", "или", "ни", "и"], join = words[refusal..<index].last { InstrumentRequest.isPunctuation($0) || joins.contains($0) || ["a", "an", "the", "some"].contains($0) }
+        return join.map(joins.contains) == true || ["ов", "ых", "их", "ой"].contains { words[index].hasSuffix($0) } || words[index...].prefix { !ends($0) }.contains { ["or", "nor", "или", "ни"].contains($0) }
+    }
+    /// "A darbuka instead of the drum kit", "swap the rock drums for a cajon", «замени установку на дарбуку»: the drums at `index` give way to others.
+    /// The first name after the word that says so, and no other: «вместо барабанов дарбука».
+    static func isReplaced(_ words: [String], at index: Int) -> Bool {
+        for place in (max(0, index - 4)..<index).reversed() {
+            let word = words[place]
+            if ["instead", "вместо"].contains(word) || (word == "than" && place > 0 && words[place - 1] == "rather") || ["replac", "swap", "chang", "замен", "смени", "помен"].contains(where: { word.hasPrefix($0) }) { return true }
+            if InstrumentRequest.isPunctuation(word) || ["with", "for", "to", "by", "and", "but", "на", "с", "со", "и", "но"].contains(word) || InstrumentRequest.names(words, at: place) { return false }
+        }
+        return false
+    }
+    /// "Drum kit", «ударная установка», "kick and snare": a drum set named as one, not only "drums". A cajón the answer picked is none.
+    static func namesDrumSet(_ text: String) -> Bool {
+        let words = InstrumentRequest.words(text)
+        return drumSet(words, taken: []).contains { index in
+            let next = index + 1 < words.count ? words[index + 1] : ""
+            return !["drum", "барабан", "ударн"].contains { words[index].hasPrefix($0) } || ["kit", "kits", "set"].contains(next) || next.hasPrefix("установк")
+        }
+    }
+    private static let kitWords = ["drum", "snare", "kick", "hihat", "hi-hat", "cymbal", "барабан", "ударн", "бочк", "тарелк", "хай-хэт", "хайхэт", "установк"]
+    private static let light = ["soft", "light", "quiet", "gentle", "subtle", "hand", "мягк", "легк", "тих", "нежн", "негромк", "ручн"]
+    /// One of his kits, by turns and none the words leave out; loud words want the hard-hitting ones.
+    static func drummerKit(_ words: String, variation: Int) -> String? {
+        let refused = InstrumentRequest.Refusals(words)
+        let kits = (StyleForms.energy(for: words) > 0.5 ? ["kit-rock", "kit-studio"] : ["kit-studio", "kit-brushes", "kit-rock"]).filter { InstrumentCatalog.entry($0).map(refused.covers) == false }
+        return kits.isEmpty ? nil : kits[max(0, variation) % kits.count]
+    }
+
     static func soften(_ plan: BackingPlan, words: String, genre: BeatPreset.Genre, profile: MusicStyleProfile?, brief: BackingBrief, project: Project) -> BackingPlan {
         guard genre == .acoustic, plan.sections.contains(where: { BeatPreset.preset($0.rhythm) != nil }) else { return plan }
         var plan = plan
         func chorus(_ index: Int) -> Bool { RulesBackingComposer.role(of: plan.sections[index].name) == .chorus }
         let named = RecordedKits.soundWish(in: words), variation = max(0, brief.variation)
-        let pan = project.scale?.layout != nil || namesHandpan(words)
-        if named == nil, RecordedKits.valid(plan.instruments?.drums) == nil, pan || (OwnInstrument.isBacking(words) && StyleBand.band(for: words) == nil) {
-            let sets = pan ? underHandpan : underAnyone, set = sets[variation % sets.count]
+        let pan = project.scale?.layout != nil || namesHandpan(words), drummer = named == nil && namesDrummer(words)
+        // Never on hands the words leave out ("handpan, no cajon").
+        let refused = InstrumentRequest.Refusals(words), sets = (pan ? underHandpan : underAnyone).filter { InstrumentCatalog.entry($0.kit).map(refused.covers) != true }
+        if named == nil, !drummer, !sets.isEmpty, RecordedKits.valid(plan.instruments?.drums) == nil, pan || (OwnInstrument.isBacking(words) && StyleBand.band(for: words) == nil) {
+            let set = sets[variation % sets.count]
             for index in plan.sections.indices where BeatPreset.preset(plan.sections[index].rhythm) != nil { plan.sections[index].rhythm = chorus(index) ? set.chorus : set.verse }
             plan.instruments = plan.instruments ?? BackingPlan.Instruments()
             plan.instruments?.drums = set.kit
@@ -254,6 +325,11 @@ enum SoftBeats {
         var kit = StyleBand.lineup(words: words, plan: plan.instruments, project: project, lead: .none, profile: profile, variation: UInt64(variation) &+ UInt64(min(4, brief.recent.count)),
                                    recent: brief.recent, unnamedBand: true).instruments.drums
         if case .kit(let id)? = named { kit = id }
+        if drummer, kit.map(hands.contains) != false {
+            kit = drummerKit(words, variation: variation)
+            plan.instruments = plan.instruments ?? BackingPlan.Instruments()
+            plan.instruments?.drums = kit
+        }
         // A rock or a soul ballad keeps its drummer, and so does a song with a beat of his in another part: an easy one in place of a hand's.
         if kit.map(hands.contains) == false || plan.sections.contains(where: { BeatPreset.preset($0.rhythm) != nil && !ids.contains($0.rhythm) }) {
             for index in plan.sections.indices where ids.contains(plan.sections[index].rhythm) { plan.sections[index].rhythm = "acoustic-downtempo" }

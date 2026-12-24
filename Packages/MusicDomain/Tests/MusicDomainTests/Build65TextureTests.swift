@@ -317,10 +317,10 @@ import Foundation
             let pitches = group.map(\.pitch).sorted()
             #expect(pitches[2] - pitches[0] <= 12, "a close section under the top line: \(pitches)")
         }
-        // Funk horns stab.
+        // Funk horns stab; 84: the last chord of the song rings.
         let funk = try Self.backing("funk")
         let horns = try #require(InstrumentTargets.melodies(funk).first)
-        #expect(Compiler.notes(funk).filter { $0.track == horns }.allSatisfy { $0.duration <= barTicks / 8 }, "stabs")
+        #expect(Compiler.notes(funk).filter { $0.track == horns && $0.tick < funk.length - barTicks - 120 }.allSatisfy { $0.duration <= barTicks / 8 }, "stabs")
     }
 
     @Test func aBowedLeadPlaysLongJoinedNotes() throws {

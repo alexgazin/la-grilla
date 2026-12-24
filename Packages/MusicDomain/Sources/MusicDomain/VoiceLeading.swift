@@ -131,13 +131,27 @@ public extension VoiceLeading {
     }
 
     /// The family's register inside the instrument's comfortable reach (a cello section voices below
-    /// A4), unless that leaves less than an octave and a fifth.
+    /// A4), unless that leaves less than an octave and a fifth. 84: then the instrument is a small one (a psaltery, a handpan, a
+    /// glockenspiel, a didgeridoo) and voices its chords where it was recorded: a psaltery used to play from E2 up, two octaves under its strings.
     static func register(for entry: InstrumentEntry?, hasBass: Bool) -> ClosedRange<Int> {
         let family = register(family: entry?.family, hasBass: hasBass)
         guard let entry else { return family }
+        if let common = common(entry, family) { return common }
+        let range = entry.range
+        return max(range.lowerBound, min(family.lowerBound, range.upperBound - 24))...min(range.upperBound, max(family.upperBound, range.lowerBound + 24))
+    }
+
+    private static func common(_ entry: InstrumentEntry, _ family: ClosedRange<Int>) -> ClosedRange<Int>? {
         let reach = entry.comfortable ?? entry.range
-        let low = max(family.lowerBound, reach.lowerBound), high = min(family.upperBound, reach.upperBound)
-        return high - low >= 19 ? low...high : family
+        let low = max(family.lowerBound, reach.lowerBound), high = min(family.upperBound, reach.upperBound, entry.range.upperBound)
+        return high - low >= 19 ? low...high : nil
+    }
+
+    /// The voicings of a pattern's chords on one instrument. 84: a small one that has no room for the style's open shapes plays its chords close.
+    static func voicings(_ chords: [Chord], style: ChordVoicing, for entry: InstrumentEntry?, hasBass: Bool, scale: Set<Int>) -> [[Int]?] {
+        let register = register(for: entry, hasBass: hasBass), open = voicings(chords, style: style, register: register, scale: scale)
+        guard let entry, common(entry, self.register(family: entry.family, hasBass: hasBass)) == nil, zip(chords, open).contains(where: { isFree($0) && $1 == nil }) else { return open }
+        return voicings(chords, style: .close, register: register, scale: scale)
     }
 
     /// Style voicings for a pattern's chords in order, voice-led like `voicings(_:)` (the pattern's
@@ -327,6 +341,72 @@ public extension VoiceLeading {
         case .dense:
             guard let top = sorted.last, top + 12 <= min(96, ceiling), !sorted.contains(top + 12) else { return sorted }
             return sorted + [top + 12]
+        }
+    }
+}
+
+// MARK: - 84 · Inside the recordings
+
+/// A recording sounds like its instrument only near the notes it was made at. Whole chords and lines move by octaves into the instrument's range
+/// (`InstrumentEntry.range`); a note that is still outside goes alone.
+enum RecordedRange {
+    static func fold(_ pitch: Int, into range: ClosedRange<Int>) -> Int {
+        var value = pitch
+        while value < range.lowerBound { value += 12 }
+        while value > range.upperBound, value - 12 >= range.lowerBound { value -= 12 }
+        return value
+    }
+
+    /// The octaves these notes move by together: the fewest left outside, then the shortest way; 0 while all of them are inside.
+    static func shift(_ pitches: [Int], into range: ClosedRange<Int>) -> Int {
+        guard pitches.contains(where: { !range.contains($0) }) else { return 0 }
+        func outside(_ shift: Int) -> Int { pitches.reduce(0) { $0 + (range.contains($1 + shift) ? 0 : 1) } }
+        return stride(from: -60, through: 60, by: 12).map { (outside($0), abs($0), $0) }.min { ($0.0, $0.1) < ($1.0, $1.1) }?.2 ?? 0
+    }
+
+    static func fitted(_ notes: [NoteEvent], into range: ClosedRange<Int>) -> [NoteEvent] {
+        guard notes.contains(where: { !range.contains($0.pitch) }) else { return notes }
+        let shift = shift(notes.map(\.pitch), into: range)
+        var moved: [NoteEvent] = [], taken: [Int: Set<Int>] = [:]
+        for note in notes {
+            var note = note
+            note.pitch = fold(note.pitch + shift, into: range)
+            if taken[note.tick, default: []].insert(note.pitch).inserted { moved.append(note) }
+        }
+        return moved
+    }
+
+    /// The chord notes of one part, each inside `range`. Two strings that meet on one pitch are one note.
+    static func fitted(_ notes: [CompiledNote], into range: ClosedRange<Int>) -> [CompiledNote] {
+        guard notes.contains(where: { !range.contains($0.pitch) }) else { return notes }
+        let shift = shift(notes.map(\.pitch), into: range)
+        var moved: [CompiledNote] = [], started: [Int: Int] = [:]
+        for note in notes {
+            var note = note
+            note.pitch = fold(note.pitch + shift, into: range)
+            if let last = started[note.pitch], abs(note.tick - last) < barTicks / 32 { continue }
+            started[note.pitch] = note.tick
+            moved.append(note)
+        }
+        return moved
+    }
+
+    /// The lines this backing wrote (patterns `old` does not know), on the instruments they ended up with: an answer's riff is written between E3
+    /// and D6 whatever plays it. A distorted guitar has a range of its own (`DistortedGuitar`). `changed`: the tracks of a song you keep whose own
+    /// line, the app's, went to another instrument.
+    static func fit(_ project: inout Project, since old: Set<UUID>, changed: Set<UUID> = []) {
+        for track in project.tracks where track.role == .melody && track.locked != true {
+            // A handpan with a layout plays the notes it has.
+            guard let entry = InstrumentCatalog.entry(track.studioSound), !entry.isKit, entry.family != .guitar, entry.id != "hang" || project.instrumentPitches == nil else { continue }
+            let ids = Set(track.clips.map(\.patternID)).subtracting(changed.contains(track.id) ? [] : old)
+            let places = project.patterns.indices.filter { ids.contains(project.patterns[$0].id) }, pitches = places.flatMap { (project.patterns[$0].notes ?? []).map(\.pitch) }
+            let shift = shift(pitches, into: entry.range)
+            guard pitches.contains(where: { !entry.range.contains($0) }) else { continue }
+            for place in places {
+                project.patterns[place].notes = project.patterns[place].notes.map { notes in
+                    fitted(notes.map { note in var note = note; note.pitch += shift; return note }, into: entry.range)
+                }
+            }
         }
     }
 }

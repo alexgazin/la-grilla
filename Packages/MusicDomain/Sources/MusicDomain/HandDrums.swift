@@ -11,7 +11,21 @@ enum HandDrums {
     static let kitID = "kit-frame-drums", tablaID = "kit-tabla", percussionID = "kit-hand-percussion"
 
     /// The drums people name. Each is played on its own pads of the kit (`strokes(_:drums:)`).
-    enum Drum: String, CaseIterable, Sendable { case tombak, darbuka, frame, daf, riq, bodhran }
+    enum Drum: String, CaseIterable, Sendable {
+        case tombak, darbuka, frame, daf, riq, bodhran
+
+        /// Its name in a note.
+        var title: String {
+            switch self {
+            case .tombak: NSLocalizedString("tombak", comment: "Drum name in a note")
+            case .darbuka: NSLocalizedString("darbuka", comment: "Drum name in a note")
+            case .frame: NSLocalizedString("frame drum", comment: "Drum name in a note")
+            case .daf: NSLocalizedString("daf", comment: "Drum name in a note")
+            case .riq: NSLocalizedString("riq", comment: "Drum name in a note")
+            case .bodhran: NSLocalizedString("bodhran", comment: "Drum name in a note")
+            }
+        }
+    }
 
     // MARK: Names
 
@@ -66,11 +80,22 @@ enum HandDrums {
         return found
     }
 
-    /// Whether the parts play the tabla: the words name it or its music, and no other kit first ("sitar and a tombak": the tombak).
+    /// Whether the parts play the tabla: the words name it or its music, and no other kit first ("sitar and a tombak": the tombak). "Indian raga,
+    /// no tabla" has none.
     static func asksForTabla(_ text: String) -> Bool {
-        guard BeatPreset.asksForTabla(text) else { return false }
-        let kit = InstrumentRequest.readings(InstrumentRequest.words(text)).first { !$0.negated && $0.entry.isKit }?.entry.id
-        return kit == nil || kit == tablaID
+        let kits = InstrumentRequest.readings(InstrumentRequest.words(text)).filter(\.entry.isKit)
+        if let kit = kits.first(where: { !$0.negated }) { return kit.entry.id == tablaID }
+        // "Drum kit and tabla", "Indian music with a drum kit": the drummer plays (`settled`).
+        return !kits.contains { $0.entry.id == tablaID } && BeatPreset.asksForTabla(text) && unheard(text, kit: nil).isEmpty && !SoftBeats.namesDrumSet(text) && !isGuestSitar(text)
+    }
+
+    /// "A hip-hop beat with a sitar", «психоделический рок с ситаром»: the style keeps its own beat, the sitar alone brings no tabla there. Indian, world
+    /// and acoustic music have one with it.
+    private static func isGuestSitar(_ text: String) -> Bool {
+        let words = RulesBackingComposer.positiveGenreWords(text), rest = words.filter { word in !["sitar", "ситар"].contains { word.hasPrefix($0) } }
+        guard rest.count < words.count, let style = StyleBand.exact(words), style.band.id != "indian" else { return false }
+        let others = rest.joined(separator: " ")
+        return !BeatPreset.asksForTabla(others) && ![.acoustic, .world].contains(RulesBackingComposer.genre(for: others))
     }
 
     /// The band beside these drums, a kanun or an oud, and of Persian, Arabic and Turkish music: also in a ballad or beside a handpan,
@@ -100,8 +125,68 @@ enum HandDrums {
         found.removeAll { $0.negated && MissingSounds.takesNothingAway(words, at: $0.index) }
         if found.contains(where: { $0.entry.id == tablaID }) { found.removeAll { $0.entry.id == "accordion" && words[$0.index].hasPrefix("баян") } }
         if found.contains(where: { !$0.negated && $0.entry.isKit && !shakers.contains(words[$0.index]) }) { found.removeAll { shakers.contains(words[$0.index]) } }
+        // "Drum kit and darbuka", "a lo-fi beat with congas": the song has one drum track. The drummer plays it, and a note names the hand drum (`unheard`).
+        func gives(_ reading: InstrumentRequest.Reading) -> Bool { !reading.negated && isHands(reading.entry) && !OwnInstrument.plays(words, at: reading.index, length: reading.length) }
+        if found.contains(where: gives), wantsDrummerToo(words, found) { found.removeAll(where: gives) }
         return found
     }
+
+    private static func isHands(_ entry: InstrumentEntry) -> Bool { entry.isKit && !RecordedKits.isPlayedWithSticks(.kit(entry.id)) }
+
+    /// Beside the hand drums of `found` the words want a drummer's kit ("drum kit", «ударная установка», a snare, "congas and drums") or a style's own
+    /// beat ("a lo-fi beat", «рок-барабаны»).
+    private static func wantsDrummerToo(_ words: [String], _ found: [InstrumentRequest.Reading]) -> Bool {
+        if found.contains(where: { !$0.negated && $0.entry.isKit && !isHands($0.entry) && !SoftBeats.isReplaced(words, at: $0.index) }) { return true }
+        func starts(_ index: Int, _ stems: [String]) -> Bool { words.indices.contains(index) && stems.contains { words[index].hasPrefix($0) } }
+        func joins(_ index: Int) -> Bool { words.indices.contains(index) && ["and", "plus", "и", "плюс"].contains(words[index]) }
+        let taken = found.map { $0.index..<($0.index + $0.length) }
+        if SoftBeats.drumSet(words, taken: taken).contains(where: { index in
+            !starts(index, ["drum", "барабан", "ударн"]) || starts(index, ["drumkit", "drumset", "drum-"]) || starts(index + 1, ["kit", "set", "machine", "установк", "машин"]) || joins(index - 1) || joins(index + 1)
+        }) { return true }
+        // A style's name right before the beat, in the words of the style reader; a style played by hand brings no other kit.
+        let list = RulesBackingComposer.positiveGenreWords(words.joined(separator: " "))
+        func isWanted(_ beat: String) -> Bool { words.indices.contains { words[$0].hasSuffix(beat) && !SoftBeats.leavesOut(words, at: $0) } }
+        return list.indices.contains { index in
+            guard index > 0, InstrumentRequest.isBeatWord(list[index]) else { return false }
+            return isWanted(list[index]) && (["breakbeat", "брейкбит", "808", "909"].contains { list[index].hasPrefix($0) } || (1...min(3, index)).contains { length in
+                guard let style = StyleBand.named(in: Array(list[(index - length)..<index])).first, style.length == length else { return false }
+                return RecordedKits.isPlayedWithSticks((style.band.kit ?? style.genre.flatMap(RecordedKits.kit(for:))).map(RecordedKits.Wish.kit))
+            })
+        }
+    }
+
+    /// The hand drums the words want that the song's one drum track (`kit`) does not play.
+    private static func besides(_ text: String, kit: String?) -> [(entry: InstrumentEntry, drum: Drum?)] {
+        let words = InstrumentRequest.words(text)
+        return words.indices.compactMap { index in
+            guard !InstrumentRequest.isPunctuation(words[index]), !shakers.contains(words[index]) else { return nil }
+            let next = index + 1 < words.count && !InstrumentRequest.isPunctuation(words[index + 1]) ? words[index + 1] : ""
+            guard let named = InstrumentWords.match(words[index], next: next), isHands(named.entry), named.entry.id != kit,
+                  !OwnInstrument.plays(words, at: index, length: named.length), !MissingSounds.isRefused(words, at: index), !SoftBeats.leavesOut(words, at: index) else { return nil }
+            return (named.entry, match(words[index], next: next)?.drum)
+        }
+    }
+    /// Their names, once each.
+    static func unheard(_ text: String, kit: String?) -> [String] {
+        besides(text, kit: kit).reduce(into: []) { names, named in
+            let name = named.drum?.title ?? named.entry.localizedTitle
+            if !names.contains(name) { names.append(name) }
+        }
+    }
+    /// The words want one of these drums (`Drum`), also where a drummer's kit leaves it out ("add drums and a tombak").
+    static func wants(_ text: String) -> Bool {
+        if !named(in: text).isEmpty { return true }
+        let words = InstrumentRequest.words(text)
+        return words.indices.contains { match(words[$0], next: $0 + 1 < words.count ? words[$0 + 1] : "") != nil } && besides(text, kit: nil).contains { $0.drum != nil }
+    }
+    /// The track builder shows no notes, so a hand drum named beside a style's beat plays there in its place ("make a house groove with a darbuka").
+    static func ofDraft(_ words: String) -> Wish? {
+        guard InstrumentRequest.plan(words)?.drums == nil, !SoftBeats.namesDrummer(words), let named = besides(words, kit: nil).first else { return nil }
+        return Wish(kit: named.entry.id, drums: [named.drum ?? .darbuka])
+    }
+
+    /// The words leave out this drum by its name ("no tombak").
+    static func refuses(_ drum: Drum, in words: [String]) -> Bool { words.indices.contains { match(words[$0], next: "")?.drum == drum && MissingSounds.isRefused(words, at: $0) } }
 
     // MARK: What a song plays
 
@@ -169,13 +254,13 @@ enum HandDrums {
     static func turn(_ cycles: [BeatPreset], _ variation: Int) -> BeatPreset? { cycles.isEmpty ? nil : cycles[max(0, variation) % cycles.count] }
 
     /// Gives every part that has a beat, also one the app does not know, one of the drums' own. The answer's hand-drum cycles stay;
-    /// its soft acoustic beats stay too where only the answer picked the kit.
+    /// the soft beats these drums can play (`SoftBeats.kits`) stay too where only the answer picked the kit. 84: "Ballad Brushes" is not one of them.
     static func write(_ wish: Wish, in parts: inout [BackingPlan.Part], bpm: Double, variation: Int) {
         for index in parts.indices where parts[index].rhythm != "none" && !parts[index].rhythm.isEmpty {
             let rhythm = parts[index].rhythm
             if wish.kit == tablaID {
                 if !rhythm.hasPrefix("tabla-") { parts[index].rhythm = BeatPreset.tabla(part: index, bpm: bpm) }
-            } else if !beats.contains(rhythm) || wish.drums.first == .bodhran, wish.named || BeatPreset.preset(rhythm)?.genre != .acoustic {
+            } else if !beats.contains(rhythm) || wish.drums.first == .bodhran, wish.named || SoftBeats.kits[rhythm]?.contains(kitID) != true {
                 parts[index].rhythm = beat(for: wish.drums.first ?? .darbuka, part: parts[index].name, variation: variation)
             }
         }
@@ -210,9 +295,8 @@ enum HandDrums {
     }
 
     /// The chords and the bass are written, but muted: nothing else plays, and one tap in the mixer brings them back. `own` melodies of
-    /// the musician sound on. The next song is not muted (`AppMusic.cleared`).
-    static func leaveAlone(_ project: inout Project, words: String, own: Set<UUID>, repairs: inout [String]) {
-        let drone = InstrumentRequest.instruments(in: words).contains { $0.id == TanpuraDrone.sound }
+    /// the musician sound on, and a `drone` the words named. The next song is not muted (`AppMusic.cleared`).
+    static func leaveAlone(_ project: inout Project, drone: Bool, own: Set<UUID>, repairs: inout [String]) {
         for index in project.tracks.indices where project.tracks[index].role != .drums && project.tracks[index].locked != true && !own.contains(project.tracks[index].id)
             && !(drone && project.tracks[index].studioSound == TanpuraDrone.sound) {
             project.tracks[index].mute = true
@@ -302,7 +386,8 @@ enum HandDrums {
 
     /// The track builder's draft with the cycles of the hand drums its words name in place of its house, hip-hop or jazz steps.
     static func play(in draft: inout Project, words: String, variation: Int, seed: UInt64) -> Played {
-        guard let wish = wish(words: words, picked: nil, rhythms: []), let track = draft.tracks.first(where: { $0.role == .drums }), track.studioSound == wish.kit else { return Played() }
+        guard let wish = wish(words: words, picked: nil, rhythms: []) ?? ofDraft(words), wish.kit == kitID || wish.kit == tablaID,
+              let track = draft.tracks.first(where: { $0.role == .drums }), track.studioSound == wish.kit else { return Played() }
         for index in draft.sections.indices {
             var backing = draft.sections[index].backing ?? SectionBacking()
             backing.rhythm = wish.kit == tablaID ? BeatPreset.tabla(part: index, bpm: draft.bpm) : beat(for: wish.drums.first ?? .darbuka, part: draft.sections[index].name, variation: variation)

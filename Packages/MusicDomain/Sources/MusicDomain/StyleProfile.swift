@@ -549,7 +549,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
             if plucked && entry.id == "strings-pizz" { continue }
             if entry.isKit {
                 if wanted.drums == nil { wanted.drums = entry.id }
-            } else if entry.roles == [.bass] || entry.family == .bass {
+            } else if InstrumentRequest.isBass(entry) {
                 if wanted.bass == nil { wanted.bass = entry.id }
             } else if entry.roles.contains(.harmony), wanted.chords == nil, !MissingSounds.sings(entry, among: InstrumentRequest.instruments(in: text)) {
                 wanted.chords = entry.id
@@ -730,7 +730,9 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         case .nordicJazz?: ["acoustic-ballad-brushes", "acoustic-shaker-only", "acoustic-handpan-pulse"]
         case .brokenBeat?: ["garage-2step", "acoustic-downtempo", "dnb-liquid"]
         case .neoSoul?: ["rnb-neo", "boombap-dusty", "lofi-study", "boombap-jazzy"]
-        case .cinematic?, nil: []
+        // 84: film music has its own drums, unless a club style is named with it ("epic trap").
+        case .cinematic?: genre.map(Self.machineGenres.contains) == true ? [] : FilmBeats.order
+        case nil: []
         }
     }
 
@@ -759,7 +761,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         guard shapesBeat else { return nil }
         var pool = curatedBeats.compactMap(BeatPreset.preset)
         if pool.isEmpty {
-            let all = BeatPreset.library.filter { !$0.playsOwnKit && fits($0) }
+            let all = BeatPreset.library.filter { !$0.playsOwnKit && !FilmBeats.ids.contains($0.id) && fits($0) }
             let own = all.filter { $0.genre == genre }
             pool = !own.isEmpty ? own : feel == nil ? [] : like.map { like in all.filter { $0.genre == like.genre } } ?? all
             // 67: none of `like`'s genre has the feel: any beat that has it, but never a loud one
@@ -885,7 +887,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
     /// harmonic rhythm only when the words spell it (Claude's chords stay otherwise), and notes for
     /// changed beats, swapped instruments and a meter the app does not play.
     static func align(_ parts: [BackingPlan.Part], style: MusicStyleProfile, words: String, bpm: Double, chords: String?,
-                      repairs: inout [String]) -> [BackingPlan.Part] {
+                      namesBeats: @autoclosure () -> Bool = true, repairs: inout [String]) -> [BackingPlan.Part] {
         let spelled = cues(words).harmonicRhythm != nil
         var changed: [String] = []
         let result = parts.map { part -> BackingPlan.Part in
@@ -895,7 +897,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
             if spelled, aligned.chords.reduce(0, { $0 + $1.beats }) == part.bars * 4 { aligned.chords = style.slowed(aligned.chords) }
             return aligned
         }
-        repairs += changed.map { WholeSongStrings.t("%@: the beat was changed to fit the style's feel.", $0) }
+        if !changed.isEmpty, namesBeats() { repairs += changed.map { WholeSongStrings.t("%@: the beat was changed to fit the style's feel.", $0) } }
         repairs += style.substitutionNotes.filter { !repairs.contains($0) }
         if let note = style.meterNote, !repairs.contains(note) { repairs.append(note) }
         return result

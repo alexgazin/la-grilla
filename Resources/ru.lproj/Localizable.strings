@@ -2795,6 +2795,9 @@
 "Denser" = "Плотнее";
 "Acoustic & handpan" = "Акустика и хэндпан";
 "Handpan Pulse" = "Пульс хэндпана";
+"Film Pulse" = "Пульс для кино";
+"Film Drums" = "Барабаны для кино";
+"Film Tension" = "Напряжение в кино";
 "Frame Drum Dum-Tak" = "Рамочный барабан дум-так";
 "Cajon Pop" = "Кахон-поп";
 "12/8 Feel" = "Ощущение 12/8";
@@ -4003,6 +4006,14 @@
 "Claude suggested “%@”; there isn’t one, so it used %@." = "Claude предложил «%@» — такого нет, взял «%@».";
 "Claude suggested “%@”; there isn’t one, so the track keeps its sound." = "Claude предложил «%@» — такого нет, звук дорожки не изменился.";
 "The answer had no beat, so the parts after the intro got one that suits the request." = "В ответе не было бита, поэтому части после вступления получили подходящий к запросу.";
+"The answer has no beat, so there are no drums; write “with drums” to get them." = "В ответе нет бита, поэтому ударных в песне нет; напишите «с ударными», и они появятся.";
+"The song has one drum track, so this is not played: %@." = "В песне одна дорожка ударных, поэтому это не звучит: %@.";
+"tombak" = "томбак";
+"darbuka" = "дарбука";
+"frame drum" = "рамочный барабан";
+"daf" = "даф";
+"riq" = "рик";
+"bodhran" = "боуран";
 "The drums you named play without a band. Its tracks are muted; turn them on in the mixer." = "Названные ударные играют без группы. Её дорожки заглушены, их можно включить в микшере.";
 "The chords are written but muted, as you asked; turn them on in the mixer." = "Аккорды написаны, но заглушены, как вы просили; их можно включить в микшере.";
 "You play this yourself, so the song leaves it out: %@." = "На этом играете вы, поэтому в песне его нет: %@.";

@@ -190,8 +190,31 @@ public enum InstrumentRequest {
     /// 84 · Kinds of bass the edits' words do not tell apart ("bass" alone is the song's bass line): «без электрического баса» leaves the double bass.
     private static let bassKinds: [(first: String, id: String)] = [
         ("electric", "bass-finger"), ("электрич", "bass-finger"), ("fingered", "bass-finger"), ("acoustic", "upright-pizz"), ("акустич", "upright-pizz"),
-        ("bowed", "upright-arco"), ("смычков", "upright-arco"),
     ]
+
+    /// 84 · "Bowed double bass", «смычковый акустический бас», "an arco upright", «контрабас смычком»: the double bass under the bow, whatever kind
+    /// stands between; "a bowed electric guitar" is that guitar. Only the next word was read, so a string section came in and took the chords.
+    private static func bowed(_ words: [String], at index: Int) -> (entry: InstrumentEntry, length: Int)? {
+        func word(_ at: Int) -> String { words.indices.contains(at) ? words[at] : "" }
+        let length = ["контрабас", "contrabass"].contains { word(index).hasPrefix($0) } ? 1 : ["double", "upright"].contains(word(index)) && isBassWord(word(index + 1)) ? 2 : 0
+        if length > 0 {
+            // "With a bow", "played with a bow", «играющий смычком»; "a double bass, a bowed violin" are two instruments.
+            var bow = index + length
+            while bow < index + length + 4, ["with", "со", ",", "a", "played", "playing", "сыгранный"].contains(word(bow)) || word(bow).hasPrefix("игра") { bow += 1 }
+            guard ["bow", "bowed", "arco", "арко", "смычком"].contains(word(bow)), !(word(bow) == "bowed" && match(words, at: bow + 1) != nil) else { return nil }
+            return InstrumentCatalog.entry("upright-arco").map { ($0, bow + 1 - index) }
+        }
+        guard ["bowed", "arco", "смычков", "арко"].contains(where: { words[index].hasPrefix($0) }) else { return nil }
+        let after = words[(index + 1)...].prefix(4).prefix { !isPunctuation($0) }
+        guard let next = after.first else { return nil }
+        if let titled = InstrumentCatalog.current.titled(InstrumentCatalog.normalize(words[index] + " " + next)) { return (titled.entry, 2) }
+        let name = after.drop { word in ["double", "string", "upright", "acoustic", "electric", "акустич", "электрич"].contains { word.hasPrefix($0) } }
+        if let word = name.first, isBassWord(word) || word.hasPrefix("контрабас") || word == "contrabass", name.dropFirst().first?.hasPrefix("guitar") != true {
+            return InstrumentCatalog.entry("upright-arco").map { ($0, name.startIndex + 1 - index) }
+        }
+        // «Смычковое напряжение» are strings (`MissingSounds`).
+        return match(words, at: index + 1).map { ($0.entry.id == "upright-pizz" ? InstrumentCatalog.entry("upright-arco") ?? $0.entry : $0.entry, $0.length + 1) }
+    }
 
     /// 84 · A distorted guitar however it is said: "high gain guitars", «гитары с хай-гейном», "guitar with heavy distortion", "overdriven guitars",
     /// «искажённая электрогитара». How many words name it: nil for any other word, 0 for the distortion of a bass or of the drums.
@@ -259,6 +282,7 @@ public enum InstrumentRequest {
     private static func match(_ words: [String], at index: Int) -> (entry: InstrumentEntry, length: Int)? {
         let word = words[index]
         if let strung = strung(words, at: index) { return strung }
+        if let bowed = bowed(words, at: index) { return bowed }
         let next = index + 1 < words.count && !isPunctuation(words[index + 1]) ? words[index + 1] : ""
         if isBassWord(next), let kind = bassKinds.first(where: { word.hasPrefix($0.first) }), let entry = InstrumentCatalog.entry(kind.id) { return (entry, 2) }
         if word.hasPrefix("электробас"), let entry = InstrumentCatalog.entry("bass-finger") { return (entry, 1) }
@@ -325,7 +349,17 @@ public enum InstrumentRequest {
     public static func instruments(in text: String) -> [InstrumentEntry] {
         var found: [InstrumentEntry] = []
         let held = BackgroundWish(text).held
+        var bass: Int?
         for reading in readings(words(text)) where !reading.negated && reading.entry.id != held && !found.contains(where: { $0.id == reading.entry.id }) {
+            // 84: "a fretless electric bass" and «бас-гитара безладовая» are one bass, by its finer name.
+            if isBass(reading.entry) {
+                let same = bass == reading.index
+                bass = reading.index + reading.length
+                if same, let last = found.indices.last {
+                    if found[last].id == "bass-finger" { found[last] = reading.entry }
+                    continue
+                }
+            }
             found.append(reading.entry)
         }
         return found
@@ -340,7 +374,7 @@ public enum InstrumentRequest {
         for entry in entries {
             if entry.isKit {
                 if wanted.drums == nil { wanted.drums = entry.id } else { leftOver.append(entry) }
-            } else if entry.roles == [.bass] || entry.family == .bass {
+            } else if isBass(entry) {
                 if wanted.bass == nil { wanted.bass = entry.id } else { leftOver.append(entry) }
             } else if entry.roles.contains(.harmony), wanted.chords == nil, !MissingSounds.sings(entry, among: entries) {
                 wanted.chords = entry.id
@@ -353,6 +387,9 @@ public enum InstrumentRequest {
         let none = wanted.chords == nil && wanted.bass == nil && wanted.melody == nil && wanted.drums == nil
         return (none ? nil : wanted, leftOver)
     }
+
+    /// 84: a bowed double bass is the song's bass like a plucked one; it took the melody, over a second bass.
+    static func isBass(_ entry: InstrumentEntry) -> Bool { entry.roles == [.bass] || entry.family == .bass || doubleBasses.contains(entry.id) }
 
     /// The instruments a request names, one per track of a new song (nil when it names none).
     public static func plan(_ text: String) -> BackingPlan.Instruments? {
@@ -388,10 +425,13 @@ public enum InstrumentRequest {
         // A style word left over ("lo-fi", «джаз», "ambient") brings that style's beat; 65: so does
         // a style of the band table ("flamenco guitar", "reggae guitar"), but not classical.
         let style = rest.joined(separator: " ")
-        if RulesBackingComposer.styleGenre(style) != nil || StyleBand.bringsBeat(style) { return true }
+        if RulesBackingComposer.styleGenre(style) != nil || StyleBand.bringsBeat(style) || namesDance(style) { return true }
         // 84: "piano backing, 75 BPM, 4/4" played without anyone who keeps the time. Strings and voices alone are a pad.
         return OwnInstrument.keepsTime(text) && wanted.contains { ![.strings, .voices].contains($0.entry.family) }
     }
+
+    /// 84 · Music to dance to has drums: "hurdy-gurdy, medieval dance", «танец с удом».
+    static func namesDance(_ text: String) -> Bool { RulesBackingComposer.positiveGenreWords(text).contains { word in ["danc", "танц", "танец", "пляс"].contains { word.hasPrefix($0) } } }
 
     /// 78 · True when the words ask for a beat or a groove by name ("groove", «грув», "beat", «бит», "drums"), not refused and not
     /// part of an instrument's name ("hang drum"). A request that only names instruments or a style does not count.
@@ -460,7 +500,7 @@ extension MelodyWriting {
         return !project.patterns.contains { ids.contains($0.id) && !($0.notes ?? []).isEmpty }
     }
 
-    /// Writes a calm, singable line over the song's chords on a melody track with no notes
+    /// Writes a singable line over the song's chords on a melody track with no notes
     /// (the track added for a flute asked for by name), so the instrument plays in the preview. Tracks with notes, locked tracks and other roles stay as they are. Deterministic.
     /// 65 · `only` (song bars, 0-based, inclusive): the line plays in these bars alone. A bar edit adds
     /// the instrument for the selected bars, so the rest of the song sounds as before (a line over
@@ -471,12 +511,16 @@ extension MelodyWriting {
         let count = project.length / barTicks
         let first = max(0, only?.lowerBound ?? 0), last = min(count - 1, only?.upperBound ?? count - 1)
         guard count > 0, first <= last else { return }
-        let bars = first...last
+        let notes = line(for: track, bars: first...last, in: project)
+        guard !notes.isEmpty else { return }
+        write(notes, track: track, bars: first...last, in: &project)
+    }
+
+    /// The line itself, ticks from the first bar. 84: a motif, its answer and rests, part by part, in the instrument's own register (`LeadWriter`);
+    /// it was one half note after another.
+    static func line(for track: Int, bars: ClosedRange<Int>, in project: Project) -> [NoteEvent] {
         // 65: each melody track gets its own line ("handpan and bansuri" adds two tracks in a bar edit).
         let place = project.tracks[..<track].filter { $0.role == .melody }.count
-        let notes = MelodySketcher.inScale(chords: chords(project, bars: bars), length: bars.count * barTicks, project: project,
-                                           density: MelodyCharacter.calm.density, seed: UInt64(1 + 7 * place))
-        guard !notes.isEmpty else { return }
-        write(notes, track: track, bars: bars, in: &project)
+        return LeadWriter.line(project, track: track, bars: bars, seed: LeadWriter.seed(project, place: place))
     }
 }

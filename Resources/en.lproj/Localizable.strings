@@ -2793,6 +2793,9 @@
 "Denser" = "Denser";
 "Acoustic & handpan" = "Acoustic & handpan";
 "Handpan Pulse" = "Handpan Pulse";
+"Film Pulse" = "Film Pulse";
+"Film Drums" = "Film Drums";
+"Film Tension" = "Film Tension";
 "Frame Drum Dum-Tak" = "Frame Drum Dum-Tak";
 "Cajon Pop" = "Cajon Pop";
 "12/8 Feel" = "12/8 Feel";
@@ -4001,6 +4004,14 @@
 "Claude suggested “%@”; there isn’t one, so it used %@." = "Claude suggested “%@”; there isn’t one, so it used %@.";
 "Claude suggested “%@”; there isn’t one, so the track keeps its sound." = "Claude suggested “%@”; there isn’t one, so the track keeps its sound.";
 "The answer had no beat, so the parts after the intro got one that suits the request." = "The answer had no beat, so the parts after the intro got one that suits the request.";
+"The answer has no beat, so there are no drums; write “with drums” to get them." = "The answer has no beat, so there are no drums; write “with drums” to get them.";
+"The song has one drum track, so this is not played: %@." = "The song has one drum track, so this is not played: %@.";
+"tombak" = "tombak";
+"darbuka" = "darbuka";
+"frame drum" = "frame drum";
+"daf" = "daf";
+"riq" = "riq";
+"bodhran" = "bodhran";
 "The drums you named play without a band. Its tracks are muted; turn them on in the mixer." = "The drums you named play without a band. Its tracks are muted; turn them on in the mixer.";
 "The chords are written but muted, as you asked; turn them on in the mixer." = "The chords are written but muted, as you asked; turn them on in the mixer.";
 "You play this yourself, so the song leaves it out: %@." = "You play this yourself, so the song leaves it out: %@.";

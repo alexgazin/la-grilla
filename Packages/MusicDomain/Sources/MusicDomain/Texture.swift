@@ -323,7 +323,9 @@ public enum Texture {
         let track = project.tracks[lead]
         let entry = instrument(track)
         let brass = entry?.family == .brass
-        let horns = brass ? spec.hornVoices : 1
+        // 84: only a section plays in voices; a solo trumpet, a flute or a violin plays one note at a time.
+        let horns = brass && isSection(entry) ? spec.hornVoices : 1
+        let doubles = entry.map { isSection($0) || ![.brass, .woodwinds, .strings].contains($0.family) } ?? true
         let legato = (bowed(track) && spec.legato) || (brass && spec.horns == .longTones)
         let roles = partRoles(project)
         let timeline = ChordTones.timeline(project)
@@ -336,21 +338,27 @@ public enum Texture {
             if legato { notes = joined(notes, end: section.length, merge: bowed(track)) }
             if brass && spec.horns == .stabs { notes = notes.map { var note = $0; note.duration = min(note.duration, eighth - 30); return note } }
             if horns > 1 { notes = hornSection(notes, voices: horns, start: section.start, timeline: timeline, scale: scale, range: range) }
-            if spec.chorusDoubling, roles[index] == .chorus, horns < 3 { notes = doubled(notes, range: range) }
+            if spec.chorusDoubling, doubles, roles[index] == .chorus, horns < 3 { notes = doubled(notes, range: range) }
             notes = arc(notes, spec: spec, role: roles[index], next: roles.indices.contains(index + 1) ? roles[index + 1] : nil, length: section.length)
             MelodyWriting.write(notes, track: lead, bars: bars, in: &project)
         }
     }
 
-    /// Long, joined notes: each note holds until the next one starts when the gap is a beat or less
-    /// (a bow change, or a horn's breath), and a bowed line ties a repeated pitch into one note.
+    /// A recorded section of players, which can sound a chord; every other wind and bowed instrument of the catalog plays one line.
+    static func isSection(_ entry: InstrumentEntry?) -> Bool {
+        guard let entry else { return false }
+        return ["section", "strings-", "violins", "violas", "cellos", "choir"].contains { entry.id.contains($0) }
+    }
+
+    /// Long, joined notes: each note holds until the next one starts when the gap is an eighth or less
+    /// (a bow change; 84: a longer one is a rest the line was given), and a bowed line ties a repeated pitch into one note.
     static func joined(_ notes: [NoteEvent], end: Int, merge: Bool) -> [NoteEvent] {
         var sorted = notes.sorted { $0.tick == $1.tick ? $0.pitch > $1.pitch : $0.tick < $1.tick }
         let onsets = Array(Set(sorted.map(\.tick))).sorted()
         for index in sorted.indices {
             guard let next = onsets.first(where: { $0 > sorted[index].tick }) else { continue }
             let gap = next - (sorted[index].tick + sorted[index].duration)
-            if gap >= 0 && gap <= ppq { sorted[index].duration = next - sorted[index].tick }
+            if gap >= 0 && gap <= eighth { sorted[index].duration = next - sorted[index].tick }
         }
         guard merge else { return sorted }
         var result: [NoteEvent] = []
@@ -536,8 +544,12 @@ public enum Texture {
         var grown = project
         guard (try? grown.addMelody(name: bedName(sound))) != nil else { return nil }
         let bed = grown.tracks.count - 1
+        // 84: the octave on top only where the instrument was recorded.
+        var highest = 91
         switch sound {
-        case .instrument(let id): guard (try? grown.setInstrument(id, track: bed)) != nil else { return nil }
+        case .instrument(let id):
+            guard (try? grown.setInstrument(id, track: bed)) != nil else { return nil }
+            highest = min(highest, InstrumentCatalog.entry(id)?.range.upperBound ?? highest)
         case .synth(let preset): grown.tracks[bed].synth = SynthPatch.presets.first { $0.name == preset }?.patch
         }
         for (index, section) in grown.sections.enumerated() {
@@ -559,7 +571,7 @@ public enum Texture {
             for (position, span) in spans.enumerated() {
                 var pitches = (voicings[position] ?? span.chord.notes).sorted()
                 if hasBass, pitches.count >= 4 { pitches.removeFirst() }
-                if full, let top = pitches.last, top + 12 <= 91 { pitches.append(top + 12) }
+                if full, let top = pitches.last, top + 12 <= highest { pitches.append(top + 12) }
                 // Into a chorus the bed is bowed again on each beat of the last bar, louder each time.
                 let lastBar = max(span.start, section.length - barTicks)
                 var cuts = [span.start]

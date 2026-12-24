@@ -1107,7 +1107,7 @@ enum InstrumentWords {
         (["глокеншпил", "glockenspiel", "колокольчик", "челест", "celesta"], "glockenspiel"), (["колокол", "bells"], "tubular-bells"),
         (["литавр", "timpani"], "timpani"), (["калимб", "kalimba"], "kalimba"), (["мбир", "mbira"], "mbira"),
         (["ханг", "хэндпан", "хендпан", "handpan"], "hang"), (["диджериду", "didgeridoo"], "didgeridoo"), (["балафон", "balafon"], "balafon"),
-        (["щетк", "щётк", "brushes"], "kit-brushes"), (["кахон", "cajon"], "kit-cajon"), (["табла", "таблу", "таблы", "табле", "tabla"], "kit-tabla"), (["ситар", "sitar"], "strumstick"), (["джембе", "djembe"], "kit-african"),
+        (["щетк", "щётк", "щеток", "щёток", "brushes"], "kit-brushes"), (["кахон", "cajon"], "kit-cajon"), (["табла", "таблу", "таблы", "табле", "tabla"], "kit-tabla"), (["ситар", "sitar"], "strumstick"), (["джембе", "djembe"], "kit-african"),
     ]
 
     /// Two-word names; an empty second stem means the first word alone.

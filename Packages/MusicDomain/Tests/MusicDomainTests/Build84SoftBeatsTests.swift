@@ -41,7 +41,8 @@ import Testing
             // The two kits whose shaker is recorded loud enough to play alone.
             #expect(["kit-hand-percussion", "kit-studio"].contains(kit) && Self.pads(project).isSubset(of: kit == "kit-studio" ? [11, 14] : [3, 14]), "\(kit): \(Self.pads(project).sorted())")
             let shakes = Build84HandDrumsTests.bars(project).values.flatMap { $0 }.filter { $0.pad == 14 }
-            #expect(shakes.count > 200)
+            // Eighths to the last bar, which is one stroke since the songs have an end.
+            #expect(shakes.count >= 8 * (project.length / barTicks - 1), "\(words): \(shakes.count) in \(project.length / barTicks) bars")
         }
         // A kit the answer picked for a beat it cannot play gives way; one the words name stays.
         #expect(Build84HandDrumsTests.kit(try Self.song("acoustic handpan, soft beat", SoftBeats.shaker, drums: "kit-brushes")) != "kit-brushes")
@@ -52,7 +53,9 @@ import Testing
         for variation in [0, 1] {
             var heard: [String: Set<String>] = [:]
             for beat in SoftBeats.ids {
-                let bars = Build84HandDrumsTests.bars(try Self.song(words, beat, variation: variation)), notes = bars.values.flatMap { $0 }
+                // Without the song's last bar: every song ends on one stroke, the same for all beats.
+                let project = try Self.song(words, beat, variation: variation), last = project.length / barTicks - 1
+                let bars = Build84HandDrumsTests.bars(project).filter { $0.key != last }, notes = bars.values.flatMap { $0 }
                 let shapes = Set(bars.values.map(Self.shape))
                 heard[beat] = shapes
                 #expect(bars.count >= 16 && shapes.count > bars.count / 4, "\(beat): \(shapes.count) different bars of \(bars.count)")

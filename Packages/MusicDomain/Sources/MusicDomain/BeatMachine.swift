@@ -147,7 +147,7 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
 // Steps: X accent, x hit, o ghost, 2–4 a roll of that many hits, . rest; | marks the bar.
 extension BeatPreset {
     /// 67: the programmed beats, then the beats real drummers played (`live`).
-    public static let library: [BeatPreset] = programmed + live
+    public static let library: [BeatPreset] = programmed + live + FilmBeats.presets
     static let programmed: [BeatPreset] = [
         // Trap
         BeatPreset("trap-classic", "Trap Classic", .trap, bpm: 140, kit: .trap808, [

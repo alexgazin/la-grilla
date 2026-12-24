@@ -84,7 +84,8 @@ public struct DrumPhrases: Equatable, Sendable {
             return DrumPhrase(id: entry.id, style: entry.style, sub: entry.sub, kind: entry.kind, drummer: entry.drummer, bpm: entry.bpm, bars: entry.bars,
                               take: entry.take, seq: entry.seq, density: entry.density, velocity: entry.velocity, hits: hits)
         }
-        return DrumPhrases(phrases: phrases, license: file.license)
+        // 84: without the faults of the recording (`prepared`).
+        return DrumPhrases(phrases: prepared(phrases), license: file.license)
     }
 
     /// The shipped phrases in `bundle`'s `Phrases` folder; empty when the folder or the file is missing.
@@ -124,7 +125,7 @@ public struct DrumPhrases: Equatable, Sendable {
         case .trap, .drill, .phonk, .house, .techno, .garage, .dnb, .bass, .reggaeton, .jersey, .electro, .synthwave, .chiptune: return nil
         default: break
         }
-        let text = words.lowercased()
+        let text = words.lowercased().replacingOccurrences(of: "daft punk", with: "disco").replacingOccurrences(of: "дафт панк", with: "диско")   // 84: no punk
         func has(_ keys: [String]) -> Bool { keys.contains { text.contains($0) } }
         // 80 · A tabla or a darbuka plays its own patterns, not a drum kit's.
         if handDrumTradition(words) { return nil }
@@ -138,7 +139,10 @@ public struct DrumPhrases: Equatable, Sendable {
         if has(["new orleans", "second line", "nola", "zydeco", "новый орлеан", "нового орлеана"]) { return ["neworleans", "funk"] }
         if has(["gospel", "госпел"]) { return ["gospel", "soul", "funk"] }
         if has(["blues", "блюз", "shuffle", "шаффл"]) { return ["blues", "soul", "country", "rock"] }
-        if has(["metal", "метал", "punk", "панк", "hardcore", "хардкор", "grunge", "гранж"]) { return ["punk", "rock"] }
+        if has(["metal", "метал", "punk", "панк", "hardcore", "хардкор", "grunge", "гранж"]) {
+            // 84: a metal and a grunge drummer play a rock backbeat; the punk drummer's snare falls between the beats at these tempos.
+            return has(["punk", "панк", "hardcore", "хардкор"]) ? ["punk", "rock"] : ["rock", "punk"]
+        }
         if band == "reggae" || has(["reggae", "регги", "dub ", "ska "]) { return ["reggae", "soul"] }
         if genre == .afro || has(["afrobeat", "афробит", "highlife", "хайлайф"]) {
             if has(["amapiano", "амапиано", "afrobeats", "afro house", "афро-хаус", "афрохаус"]) { return nil }
@@ -197,6 +201,8 @@ public struct DrumPhrases: Equatable, Sendable {
         /// 84 · A soft beat of hands (`SoftBeats`): its own strokes with this drummer's touch, and where his fill starts.
         var soft: BeatPreset?
         var fillStart: Int?
+        /// 84 · What the song takes from the drummers (`PhraseDemand`).
+        var demand = PhraseDemand()
     }
 
     /// The app's phrases (`current`) in the project's parts: see `perform(_:words:sections:claudeFills:seed:genre:)`.
@@ -228,6 +234,7 @@ public struct DrumPhrases: Equatable, Sendable {
                               calm: (BeatPreset.preset(rhythm)?.genre ?? songGenre) == .acoustic, soft: (softBeats ?? SoftBeats.ids).contains(rhythm) ? BeatPreset.preset(rhythm) : nil))
         }
         guard !plans.isEmpty else { return [] }
+        for n in plans.indices { plans[n].demand = PhraseDemand(words: words, styles: plans[n].styles, bpm: project.bpm, genre: plans[n].calm ? .acoustic : songGenre) }
         let dice = FeelDice(base: seed ^ 0x6d_6964_6967_726f)
         // 74 · The last two songs' drummers ("gmd:style:7" → 7) sit this one out where another good one exists.
         let avoidDrummers = Set(recentDrummers.suffix(2).compactMap { $0.split(separator: ":").last.flatMap { Int($0) } })
@@ -236,7 +243,8 @@ public struct DrumPhrases: Equatable, Sendable {
         for key in Set(plans.map { $0.styles.joined(separator: "/") }).sorted() {
             let styles = key.components(separatedBy: "/")
             let preferred = drummers.values.map(\.drummer)
-            drummers[key] = chooseDrummer(styles: styles, bpm: project.bpm, prefer: preferred, dice: dice, avoid: avoidDrummers)
+            drummers[key] = chooseDrummer(styles: styles, bpm: project.bpm, prefer: preferred, dice: dice, avoid: avoidDrummers,
+                                          demand: plans.first { $0.styles == styles }?.demand ?? PhraseDemand())
         }
         // The beats, part by part.
         var previousUsed: Set<String> = []
@@ -282,8 +290,9 @@ public struct DrumPhrases: Equatable, Sendable {
         for n in plans.indices {
             guard let preset = plans[n].soft, !plans[n].hits.isEmpty else { continue }
             let section = project.sections[plans[n].index]
-            plans[n].hits = SoftBeats.play(preset, touch: plans[n].hits, length: section.length, fillStart: plans[n].fillStart, energy: section.backing?.resolvedEnergy ?? .normal,
+            let played = SoftBeats.play(preset, touch: plans[n].hits, length: section.length, fillStart: plans[n].fillStart, energy: section.backing?.resolvedEnergy ?? .normal,
                                            kit: project.tracks[drums].studioSound, handpan: handpan, dice: FeelDice(base: seed ^ (UInt64(plans[n].index + 1) &* 0x9e37_79b9_7f4a_7c15)))
+            plans[n].hits = plans[n].demand.quiet ? plans[n].demand.calmed(played, atMost: 16) : played
         }
         // A part whose drummer crashes into it himself needs no second crash from the part before; a soft beat has none.
         for plan in plans where plan.index > 0 && (plan.soft != nil || plan.hits.contains(where: { $0.pad == 9 && $0.tick < 120 })) {
@@ -310,21 +319,30 @@ public struct DrumPhrases: Equatable, Sendable {
 
     /// The drummer who plays a style in this song: most phrases near its tempo, then the dice among the
     /// good ones; `prefer` (the song's drummer in another style) first where he plays this one too.
-    func chooseDrummer(styles: [String], bpm: Double, prefer: [Int], dice: FeelDice, avoid: Set<Int> = []) -> (drummer: Int, scale: Double)? {
-        guard let primary = styles.first(where: { style in phrases.contains { $0.kind == .beat && $0.style == style } }) else { return nil }
-        let pool = phrases.filter { $0.kind == .beat && $0.style == primary }
+    func chooseDrummer(styles: [String], bpm: Double, prefer: [Int], dice: FeelDice, avoid: Set<Int> = [], demand: PhraseDemand = PhraseDemand()) -> (drummer: Int, scale: Double)? {
+        let beats = phrases.filter { $0.kind == .beat && styles.contains($0.style) }
+        // 84: the first of the styles whose drummers play what the song asks for near its tempo (at 69 BPM no pop phrase keeps a slow
+        // backbeat, the rock ones do); where none does, the first style, its phrases slowed down.
+        func fits(_ phrase: DrumPhrase, _ scale: Double, reach: Double) -> Bool {
+            abs(log(bpm / (Double(phrase.bpm) * scale))) <= log(reach) && demand.takes(PhraseShape(phrase, scale: scale))
+        }
+        let primary = [1.2, 1.45].lazy.compactMap { reach in styles.first { style in beats.filter { $0.style == style && fits($0, 1, reach: reach) }.reduce(0) { $0 + $1.bars } >= 16 } }.first
+            ?? styles.first { style in beats.contains { $0.style == style } }
+        guard let primary else { return nil }
+        let pool = beats.filter { $0.style == primary }
         let candidates = Set(pool.map(\.drummer)).sorted()
         func scale(_ drummer: Int) -> (Double, Double) {
             // As played when some of his phrases are within a fifth of the song's tempo; else half or
             // double time where that is a feel of the style and brings them there.
             func near(_ scale: Double) -> Double {
-                pool.filter { $0.drummer == drummer && abs(log(bpm / (Double($0.bpm) * scale))) <= log(1.2) }.reduce(0) { $0 + Double($1.bars) }
+                pool.filter { $0.drummer == drummer && fits($0, scale, reach: 1.2) }.reduce(0) { $0 + Double($1.bars) }
             }
             let plain = near(1)
             if plain > 0 { return (1, plain) }
             let half = Self.halfTime.contains(primary) ? near(2) : 0, double = Self.doubleTime.contains(primary) ? near(0.5) : 0
             if half > 0 || double > 0 { return half >= double ? (2, half) : (0.5, double) }
-            return (1, 0)
+            // 84: nothing near it: his phrases that fit, slowed down or sped up a little more.
+            return (1, pool.filter { $0.drummer == drummer && fits($0, 1, reach: 1.45) }.reduce(0) { $0 + Double($1.bars) } * 0.5)
         }
         var scored: [(drummer: Int, scale: Double, score: Double)] = candidates.map { drummer in
             let (speed, near) = scale(drummer)
@@ -370,6 +388,19 @@ public struct DrumPhrases: Equatable, Sendable {
         var pool = phrases.filter { $0.kind == .beat && $0.drummer == plan.drummer && plan.styles.contains($0.style) }
         if pool.isEmpty { pool = phrases.filter { $0.kind == .beat && plan.styles.contains($0.style) } }
         guard !pool.isEmpty else { return [] }
+        // 84: he has too little of what the song asks for: the other drummers of the styles help him out.
+        var shapes: [String: PhraseShape] = [:]
+        func shape(_ phrase: DrumPhrase) -> PhraseShape {
+            if let known = shapes[phrase.id] { return known }
+            let made = PhraseShape(phrase, scale: plan.scale)
+            shapes[phrase.id] = made
+            return made
+        }
+        func fits(_ phrase: DrumPhrase) -> Bool { plan.demand.takes(shape(phrase)) && abs(log(bpm / (Double(phrase.bpm) * plan.scale))) <= log(1.45) }
+        if !pool.contains(where: fits) {
+            let others = phrases.filter { $0.kind == .beat && plan.styles.contains($0.style) && fits($0) }
+            if !others.isEmpty { pool = others }
+        }
         let ranked = pool.sorted { $0.energy == $1.energy ? $0.id < $1.id : $0.energy < $1.energy }
         let rank = Dictionary(uniqueKeysWithValues: ranked.enumerated().map { ($1.id, ranked.count > 1 ? Double($0) / Double(ranked.count - 1) : 0.5) })
         // 80: an acoustic song's chorus is still an acoustic song.
@@ -379,6 +410,7 @@ public struct DrumPhrases: Equatable, Sendable {
             let tempo = abs(log(bpm / (Double(phrase.bpm) * scale)))
             let style = Double(plan.styles.firstIndex(of: phrase.style) ?? 3)
             var value = 3 * abs((rank[phrase.id] ?? 0.5) - goal) + 0.6 * tempo + 4 * max(0, tempo - log(1.2)) + 0.6 * style
+            value += plan.demand.cost(shape(phrase))
             if avoidTakes.contains(phrase.take) { value += 0.8 }
             if plan.used.contains(phrase.id) { value += 2 }
             return value + 0.35 * dice.unit(tick: plan.index &* 131 &+ salt, pitch: phrase.take, salt: UInt64(phrase.seq))
@@ -389,7 +421,7 @@ public struct DrumPhrases: Equatable, Sendable {
             let fresh = pool.filter { !avoid.contains($0.id) }
             let choices = fresh.isEmpty ? pool : fresh
             // The take goes on where it can; otherwise the phrase that fits the part best.
-            let next = previous.flatMap { last in choices.first { $0.take == last.take && $0.seq == last.seq + 1 && !plan.used.contains($0.id) } }
+            let next = previous.flatMap { last in choices.first { $0.take == last.take && $0.seq == last.seq + 1 && !plan.used.contains($0.id) && (plan.demand.takes(shape($0)) || !plan.demand.takes(shape(last))) } }
                 ?? choices.min { cost($0, salt: at) == cost($1, salt: at) ? $0.id < $1.id : cost($0, salt: at) < cost($1, salt: at) }
             guard let phrase = next else { break }
             for hit in phrase.hits {
@@ -401,7 +433,7 @@ public struct DrumPhrases: Equatable, Sendable {
             at += max(barTicks, Int((Double(phrase.length) * scale).rounded()))
             previous = phrase
         }
-        return hits
+        return plan.demand.calmed(hits)
     }
 
     /// A fill for the end of the part: the drummer's own in its style first, at its tempo, fuller into a
@@ -421,6 +453,8 @@ public struct DrumPhrases: Equatable, Sendable {
             var value = 2 * abs((rank[phrase.id] ?? 0.5) - goal) + 0.6 * tempo + 4 * max(0, tempo - log(1.2))
             value += Double(plan.styles.firstIndex(of: phrase.style) ?? 3) * 0.6
             if phrase.drummer != plan.drummer { value += 1.5 }
+            // 84: straight or in triplets like the beat it ends.
+            if let swung = plan.demand.swung, let late = PhraseShape(phrase, scale: scale).swung, swung ? late < 0.5 : late > 0.55 { value += 2 }
             if phrase.bars > 1 && length < 8 * barTicks { value += 1 }
             return value + 0.35 * dice.unit(tick: plan.index, pitch: phrase.take, salt: 7)
         }
@@ -430,6 +464,6 @@ public struct DrumPhrases: Equatable, Sendable {
             let tick = Int((Double(hit.tick) * scale).rounded())
             return tick < window ? DrumEvent(tick: tick, pad: min(15, max(0, hit.pad)), velocity: min(127, max(1, hit.velocity))) : nil
         }
-        return hits.count >= 3 ? (phrase, hits, window) : nil
+        return hits.count >= 3 ? (phrase, plan.demand.calmed(hits), window) : nil
     }
 }

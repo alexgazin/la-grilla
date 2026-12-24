@@ -80,6 +80,37 @@ public enum AppMusic {
         return fresh
     }
 
+    /// The tracks the app muted for the last words, under drums asked for alone or for "only bass and drums"; not the ones the musician muted.
+    private static func muted(_ project: Project) -> Set<UUID> {
+        let known = Set(project.appMusic ?? [])
+        return Set(project.tracks.filter { $0.mute && $0.locked != true && known.contains(silence($0)) }.map(\.id))
+    }
+
+    /// The band the app muted ("solo tabla", "only bass and drums") plays again when the next words for the same song name an instrument, a
+    /// bass, chords or a style.
+    static func wake(_ project: inout Project, before: Project, words: String) {
+        let muted = muted(before)
+        guard !muted.isEmpty, namesBand(words) else { return }
+        for index in project.tracks.indices where muted.contains(project.tracks[index].id) { project.tracks[index].mute = false }
+    }
+
+    /// The song is drums asked for alone, and the words for it name nobody else ("a little faster", a next part): the solo goes on.
+    static func soloGoesOn(_ project: Project, words: String) -> Bool {
+        let muted = muted(project), own = ownTracks(project)
+        return !muted.isEmpty && !namesBand(words)
+            && project.tracks.allSatisfy { $0.role == .drums || $0.mute || $0.locked == true || own.contains($0.id) || $0.studioSound == TanpuraDrone.sound }
+    }
+
+    private static func namesBand(_ text: String) -> Bool {
+        let words = InstrumentRequest.words(text), readings = InstrumentRequest.readings(words)
+        if readings.contains(where: { !$0.negated && !$0.entry.isKit }) || InstrumentRequest.mentionsBass(text) { return true }
+        let named = Set(readings.flatMap { $0.index..<($0.index + $0.length) }), rest = words.indices.filter { !named.contains($0) }
+        if rest.contains(where: { index in ["chord", "band", "аккорд", "групп"].contains { words[index].hasPrefix($0) } && !InstrumentRequest.negated(words, at: index) }) { return true }
+        // The tabla is no style by itself.
+        let style = rest.map { words[$0] }.joined(separator: " ")
+        return RulesBackingComposer.styleGenre(style) != nil || StyleBand.style(style) != nil
+    }
+
     // MARK: Fingerprints
 
     /// The melodies (one per pattern a melody track plays) and the lyrics (one per part), as fingerprints.

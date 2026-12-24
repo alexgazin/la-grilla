@@ -33,6 +33,19 @@ enum StyleTempo {
         ("edm", ["breakbeat", "брейкбит*", "big beat"], 120...136), ("punk", ["emo", "эмо"], 130...170),
         ("dnb", ["jungle", "джангл*"], 162...172), ("jazz", ["bebop", "be bop", "бибоп*", "би боп"], 160...200),
     ]
+    /// 84: ska, whose chords stay between the beats, not reggae's.
+    static func isSka(_ text: String) -> Bool {
+        let words = RulesBackingComposer.positiveGenreWords(text)
+        return words.contains { ["ska", "ска"].contains($0) }
+    }
+
+    /// 84: requests without a band of the table: a waltz, a dance track or a groove stayed at the project's tempo in every variation.
+    private static let others: [(keys: [String], range: ClosedRange<Int>)] = [
+        (["waltz*", "вальс*"], 84...110), (["neoclassical", "neo classical", "неокласс*"], 66...84), (["chanson*", "шансон*"], 90...115), (["bard", "бард*", "romance", "романс*"], 72...98),
+        (["ukulele*", "укулеле"], 100...120), (["handpan*", "хэндпан*", "хендпан*"], 80...105), (["christmas", "рождеств*", "новогодн*", "xmas"], 92...124), (["desert", "пустын*"], 84...108),
+        (["dance", "танц*"], 118...128), (["народн*"], 85...110), (["groove*", "грув*"], 96...112),
+    ]
+
     private static let ballads = ["ballad*", "баллад*", "lullaby", "lullabies", "колыбельн*"]
     /// Words that ask for a slower or a faster song than the style usually is, and moods that stay inside its range.
     private static let slower = ["slow", "slower", "slowly", "медленн*", "нетороплив*", "downtempo", "даунтемп*", "lazy", "ленив*"]
@@ -63,6 +76,7 @@ enum StyleTempo {
         let style = StyleBand.exact(words)
         var usual = style.flatMap { style in kinds.first { $0.band == style.band.id && names($0.keys) }?.range ?? bands[style.band.id] }
         if names(ballads), style?.band.id.hasSuffix("ballad") != true { usual = 58...78 }
+        if usual == nil { usual = others.first { names($0.keys) }?.range ?? RulesBackingComposer.genre(for: text).flatMap { bands[$0.rawValue] } }
         guard let usual else { return slow == fast ? nil : slow ? 62...84 : 126...150 }
         let low = usual.lowerBound, high = usual.upperBound, middle = (low + high) / 2, third = (high - low) / 3
         if slow != fast { return slow ? max(50, low - low / 8)...(low + third) : (high - third)...min(200, high + high / 8) }

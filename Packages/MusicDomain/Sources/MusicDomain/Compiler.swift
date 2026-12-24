@@ -54,11 +54,10 @@ public enum Compiler {
                 // 65 · R: each chord in every voicing the parts ask for, voice-led across the pattern in
                 // the register of the chord track's instrument (one voicing per chord on every pass).
                 var styled: [ChordVoicing: [[Int]?]] = [:]
-                let entry = styles.isEmpty ? nil : InstrumentCatalog.entry(track.studioSound)
+                let entry = styles.isEmpty && !project.sections.contains { BackingVariety.variant($0.backing?.variety) != nil } ? nil : InstrumentCatalog.entry(track.studioSound)
                 let reach = entry?.range ?? 0...127
                 if track.role == .harmony, !styles.isEmpty {
-                    let register = VoiceLeading.register(for: entry, hasBass: overBass)
-                    for style in styles { styled[style] = VoiceLeading.voicings(ordered.map(\.chord), style: style, register: register, scale: project.pitchClasses) }
+                    for style in styles { styled[style] = VoiceLeading.voicings(ordered.map(\.chord), style: style, for: entry, hasBass: overBass, scale: project.pitchClasses) }
                 }
                 for cycle in stride(from: -clip.offset, to: clip.length, by: pattern.length) {
                     if track.role == .harmony {
@@ -70,9 +69,13 @@ public enum Compiler {
                                 if voiced.indices.contains(position) { feel?.voicing = voiced[position] }
                                 let chordStyles = styled.compactMapValues { $0.indices.contains(position) ? $0[position] : nil }
                                 result += BackingRender.chordNotes(chord.chord, start: clip.start + start, end: clip.start + end, velocity: chord.velocity ?? 88, sections: project.sections, track: index, instrument: project.instrumentPitches, feel: feel,
-                                                                   styled: chordStyles, hasBass: overBass, reach: reach)
+                                                                   styled: chordStyles, hasBass: overBass, reach: reach, strummed: entry == nil || PartArticulation.kind(of: track) == .strum)
                                 if let bass = bassIndex {
-                                    let next = ordered.count > 1 ? ordered[(position + 1) % ordered.count].chord : nil
+                                    var next = ordered.count > 1 ? ordered[(position + 1) % ordered.count].chord : nil
+                                    // 84: at the end of a part the bass leads into the part that follows, not back into this one.
+                                    if end == clip.length, BackingVariety.variant(BackingRender.section(at: clip.start + start, in: project.sections)?.backing?.variety) != nil,
+                                       let after = track.clips.first(where: { $0.muted != true && $0.start == clip.start + end }), let pattern = project.patterns.first(where: { $0.id == after.patternID }),
+                                       let first = pattern.chords.first(where: { $0.tick == after.offset }) { next = first.chord }
                                     result += BackingRender.bassNotes(chord.chord, next: next, start: clip.start + start, end: clip.start + end, project: project, track: bass, feel: bassFeel)
                                 }
                                 continue

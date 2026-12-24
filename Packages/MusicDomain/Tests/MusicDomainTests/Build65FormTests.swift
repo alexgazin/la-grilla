@@ -168,7 +168,9 @@ struct Build65FormTests {
         let bass = project.tracks.firstIndex { $0.role == .bass }!
         let pickup = after.filter { $0.track == bass && $0.tick >= end - barTicks / 4 && $0.tick < end }.sorted { $0.tick < $1.tick }
         let landing = after.filter { $0.track == bass && $0.tick >= second.start }.min { $0.tick == $1.tick ? $0.pitch < $1.pitch : $0.tick < $1.tick }!
-        #expect(pickup.count == 2 && pickup.map(\.pitch) == [landing.pitch - 2, landing.pitch - 1], "\(pickup.map(\.pitch)) → \(landing.pitch)")
+        // 84: an octave up where the bass has nothing under the note it steps to.
+        let lift = landing.pitch - 2 < Compiler.bassFloor(project.tracks[bass]) ?? 0 ? 12 : 0
+        #expect(pickup.count == 2 && pickup.map(\.pitch) == [landing.pitch - 2 + lift, landing.pitch - 1 + lift], "\(pickup.map(\.pitch)) → \(landing.pitch)")
         // The new kinds are optional: a 57 transition reads, and the new ones round-trip.
         let old = try JSONDecoder().decode(SectionTransition.self, from: Data(#"{"fill":"snare","beats":2,"crash":true}"#.utf8))
         #expect(old == SectionTransition(fill: .snare, beats: 2, crash: true) && old.swell == nil && old.pickup == nil)

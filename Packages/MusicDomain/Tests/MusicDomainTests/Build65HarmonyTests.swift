@@ -137,14 +137,15 @@ struct Build65HarmonyTests {
     }
 
     @Test func aNewSongFreeToChangeKeyTakesTheStylesMode() throws {
-        // C major song, "trap", key free: A minor and the trap's minor loops.
+        // C major song, "trap", key free: a minor key of the song's own (84: not always A minor) and the trap's minor loops.
         let brief = BackingBrief(style: "trap", keepKeyAndTempo: false, form: .free)
         let plan = RulesBackingComposer.plan(brief, project: .demo())
-        #expect(plan.key == .init(root: "A", mode: "minor"))
+        #expect(plan.key.mode == "minor")
+        let root = try Chord.parse(plan.key.root).root
         let result = try ClaudeBacking.candidate(plan, brief: brief, project: .demo())
-        #expect(result.project.minor && result.project.keyRoot == 9 && result.repairs.isEmpty, "\(result.repairs)")
+        #expect(result.project.minor && result.project.keyRoot == root && result.repairs.isEmpty, "\(result.repairs)")
         let verse = try #require(Self.verse(plan))
-        #expect(try Chord.parse(verse.chords[0].symbol).root == 9)
+        #expect(try Chord.parse(verse.chords[0].symbol).root == root)
         // A kept key stays.
         #expect(Self.plan("trap").key == .init(root: "C", mode: "major"))
     }

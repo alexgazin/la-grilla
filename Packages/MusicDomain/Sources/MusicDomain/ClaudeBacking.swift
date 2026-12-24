@@ -352,6 +352,27 @@ public enum ClaudeBacking {
         public var held: Set<UUID> = []
     }
 
+    /// 84 · An answer without a beat for words that bring one when the app writes the song itself: world music and a dance get it ("Arabic music",
+    /// «танец живота»); a ballad, a backing for a handpan, an ambient or a film piece and words that name no style may do without, and a note says so.
+    static func withStyleBeat(_ parts: [BackingPlan.Part], brief: BackingBrief, project: Project, repairs: inout [String]) -> [BackingPlan.Part] {
+        let words = brief.style + " " + brief.mood, band = StyleBand.band(for: words)
+        guard parts.count > 1, parts.allSatisfy({ $0.rhythm == "none" || $0.rhythm.isEmpty }), !words.allSatisfy(\.isWhitespace) else { return parts }
+        let rules = RulesBackingComposer.plan(brief, project: project).sections.filter { $0.rhythm != "none" && !$0.rhythm.isEmpty }
+        guard !rules.isEmpty else { return parts }
+        let still = RulesBackingComposer.styleGenre(words) == .acoustic || band.map { ["acoustic", "ambient", "cinematic", "classical"].contains($0.id) || $0.id.hasSuffix("ballad") } ?? true
+        guard !still || InstrumentRequest.namesDance(words) else {
+            repairs.append(NSLocalizedString("The answer has no beat, so there are no drums; write “with drums” to get them.", comment: "AI repair"))
+            return parts
+        }
+        var parts = parts
+        for index in parts.indices where index > 0 && (index < parts.count - 1 || parts.count == 2) {
+            let chorus = RulesBackingComposer.role(of: parts[index].name) == .chorus
+            parts[index].rhythm = (rules.first { (RulesBackingComposer.role(of: $0.name) == .chorus) == chorus } ?? rules[0]).rhythm
+        }
+        repairs.append(NSLocalizedString("The answer had no beat, so the parts after the intro got one that suits the request.", comment: "AI repair"))
+        return parts
+    }
+
     /// 77 · The latest second at which the first beat may come in, when the song has one.
     static let beatByLatestSeconds = 20.0
 
@@ -436,7 +457,7 @@ public enum ClaudeBacking {
             var total = brief.form == .append ? result.length / barTicks : 0
             let room = brief.form == .append ? maximumSections - result.sections.count : maxParts
             // 80 · A tabla in the words: every part that has a beat plays a tabla cycle, not the answer's drum-kit beat.
-            if BeatPreset.asksForTabla(brief.style + " " + brief.mood) {
+            if HandDrums.asksForTabla(brief.style + " " + brief.mood) {
                 for index in parts.indices where parts[index].rhythm != "none" && !parts[index].rhythm.isEmpty && !parts[index].rhythm.hasPrefix("tabla-") {
                     parts[index].rhythm = BeatPreset.tabla(part: index, bpm: result.bpm)
                 }
@@ -444,7 +465,7 @@ public enum ClaudeBacking {
             // 78 · The words ask for a beat or a groove and the answer gave none to any part ("Pure groove", a plan that wrote rhythm none
             // everywhere): the rules' beats come in from the second part to the one before the last. 84 · The same where the words name an
             // artist, a song or a style that stands on its beat (`NamedMusic`).
-            if brief.form == .free { parts = NamedMusic.withBeat(parts, brief: brief, project: project, repairs: &repairs) }
+            if brief.form == .free { parts = withStyleBeat(NamedMusic.withBeat(parts, brief: brief, project: project, repairs: &repairs), brief: brief, project: project, repairs: &repairs) }
             // 84 · "No drums in the intro", "drums from bar 1", "the beat enters at bar 9": the words say which parts have a beat.
             parts = drumWish.placing(parts, opening: brief.form == .free) {
                 RulesBackingComposer.plan(brief, project: project).sections.map(\.rhythm).first { $0 != "none" && !$0.isEmpty }
@@ -499,6 +520,13 @@ public enum ClaudeBacking {
             lineupPlan = picks
         }
         let bandWords = intro.map { $0.stays ? words : IntroLead.removing($0, from: words) } ?? words
+        // 84 · «Поздний канун», "the flute enters late": it waits for the second half of the song, wherever the answer put it (`NamedPlayers`).
+        let late = brief.form == .free ? NamedPlayers.late(words) : []
+        parts = NamedPlayers.withoutEarly(parts, late: late)
+        // 84: no beat is named after drums the words leave out ("no cajon": no "Cajon Pop").
+        let refusals = InstrumentRequest.Refusals(words), wordList = InstrumentRequest.words(words)
+        func spareBeats(_ parts: inout [BackingPlan.Part]) { for index in parts.indices { parts[index].rhythm = RecordedKits.spared(rhythm: parts[index].rhythm, refusals, words: wordList) } }
+        spareBeats(&parts)
         func band() -> StyleBand.Lineup {
             StyleBand.lineup(words: bandWords, plan: lineupPlan, project: result,
                              lead: !brief.addsLead || accompanimentOnly ? .elsewhere : brief.form != .keep ? .newTrack : .none, profile: style,
@@ -528,6 +556,9 @@ public enum ClaudeBacking {
         if drumWish.handsOnly, !lineup.refusesDrums, RecordedKits.isPlayedWithSticks(RecordedKits.backingWish(plan: lineup.instruments.drums, words: words)) {
             lineup.instruments.drums = RecordedKits.handKit(in: words)
         }
+        // 84 · A solo goes on, on its own drums, while the words for the same song name nobody else ("a little faster", a next part).
+        let goesOn = brief.form != .free && !lineup.refusesDrums && AppMusic.soloGoesOn(project, words: words)
+        if goesOn, lineup.instruments.drums == nil { lineup.instruments.drums = HandDrums.kit(of: project) }
         // 84 · Hand drums the words name (or the answer picked) play on their own kit, in cycles of their own (`HandDrums`).
         let handDrums = lineup.refusesDrums ? nil : HandDrums.wish(words: words, picked: lineup.instruments.drums, rhythms: parts.map(\.rhythm))
         if let handDrums { lineup.instruments.drums = handDrums.kit }
@@ -544,12 +575,21 @@ public enum ClaudeBacking {
         if noDrums, result.tracks[1].locked == true {
             repairs.append(NSLocalizedString("The drums track is locked, so the drums stay as they are.", comment: "AI repair"))
         }
-        if let style { parts = MusicStyleProfile.align(parts, style: style, words: words, bpm: result.bpm, chords: lineup.instruments.chords, repairs: &repairs) }
+        if let style {
+            // 84: the app's own plan is no answer whose beat had to be changed, nor is the beat it gave an answer without one.
+            let answered = plan.sections.map(\.rhythm)
+            func isAnswers() -> Bool { answered.contains { $0 != "none" && !$0.isEmpty } && RulesBackingComposer.plan(brief, project: project).sections.map(\.rhythm) != answered }
+            parts = MusicStyleProfile.align(parts, style: style, words: words, bpm: result.bpm, chords: lineup.instruments.chords, namesBeats: isAnswers(), repairs: &repairs)
+            spareBeats(&parts)
+        }
         // 84 · "Solo tabla": the drums play every part, and nothing else sounds (`HandDrums.leaveAlone`).
-        let asksAlone = brief.form == .free && !noDrums && HandDrums.alone(words), alone = asksAlone && result.tracks[1].locked != true
+        let asksAlone = brief.form == .free && !noDrums && HandDrums.alone(words), alone = !noDrums && (goesOn || (asksAlone && result.tracks[1].locked != true))
         if asksAlone, !alone { repairs.append(NSLocalizedString("The drums track is locked, so the drums stay as they are.", comment: "AI repair")) }
         if alone { HandDrums.everywhere(&parts) }
-        if let handDrums { HandDrums.write(handDrums, in: &parts, bpm: result.bpm, variation: brief.variation) }
+        if let handDrums {
+            HandDrums.write(handDrums, in: &parts, bpm: result.bpm, variation: brief.variation)
+            spareBeats(&parts)
+        }
         // 84 · The parts the words leave without drums, whatever the style made of them above.
         let silent: Set<Int> = noDrums || alone ? [] : drumWish.silentParts(DrumWish.form(parts))
         if !silent.isEmpty, !asksAlone, result.tracks[1].locked == true {
@@ -596,7 +636,7 @@ public enum ClaudeBacking {
                 if BackingEditor.hasHandMadeDrums(result, sectionID: section.id) {
                     repairs.append(String(format: NSLocalizedString("%@: your own drums were kept.", comment: "AI repair"), section.name))
                 } else if result.tracks[1].locked != true, var groove = grooves, !BeatPreset.live.contains(where: { $0.id == preset.id }),
-                          !HandDrums.isOwn(preset.id), handDrums == nil || !HandDrums.isCycle(preset.id) {
+                          !HandDrums.isOwn(preset.id), !FilmBeats.ids.contains(preset.id), handDrums == nil || !HandDrums.isCycle(preset.id) {
                     // 67: a beat drummers played (`BeatPreset.live`) plays its own notes; the library
                     // groove of the same feel would put a programmed pattern in its place.
                     rhythmTitle = try groove.place(preset, part: part, section: section, in: &result)
@@ -622,6 +662,8 @@ public enum ClaudeBacking {
                                   rhythm: rhythmTitle, bass: bass, texture: texture, energy: energy, keptChords: keep))
         }
         try applyFeels(feels, songWide: brief.form != .append, to: &result)
+        // 84: which figures each part plays, before the lines are written over them (`SongFinish`).
+        try SongFinish.mark(&result, words: words, variation: brief.variation, sections: changes.map(\.sectionID))
         for index in changes.indices {
             guard let section = result.sections.first(where: { $0.id == changes[index].sectionID }) else { continue }
             changes[index].feel = result.resolvedFeel(for: section)
@@ -632,9 +674,17 @@ public enum ClaudeBacking {
         var wanted = lineup.instruments
         grooves?.instruments(&wanted)
         if noDrums { wanted.drums = nil }
-        let instruments = applyInstruments(wanted, to: &result, repairs: &repairs)
+        var instruments = applyInstruments(wanted, to: &result, repairs: &repairs)
         StyleBand.applySynths(lineup.synths, to: &result)
-        sounds.writeLead(lineup, in: &result)
+        if !lineup.only { sounds.writeLead(lineup, in: &result) }
+        // 84 · "Handpan, cello, flute", «уд, виолончель, флейта»: the instruments the words name beside the chords and the lead get tracks of their
+        // own, in the place of the layer the app would add. Strings that find no track are that layer.
+        let background = BackgroundWish(words), players = brief.addsLead && !accompanimentOnly ? NamedPlayers.wanted(words, profile: style, refused: refusals) : []
+        let elsewhere = partInstruments.compactMap { InstrumentCatalog.repair($0.asked, role: .harmony)?.entry.id } + (intro.map { [$0.id] } ?? [])
+        func unplayed(_ song: Project, also: [String] = []) -> [InstrumentEntry] { NamedPlayers.missing(players, among: song.tracks.compactMap(\.studioSound) + elsewhere + also, words: words) }
+        let seated = NamedPlayers.seat(unplayed(result).filter { $0.id != "strings-ensemble" || background.named != .strings }, in: &result,
+                                       room: Set(elsewhere).count + (background.asked ? 1 : 0), seed: StyleHarmony.seed(words + " players") &+ UInt64(max(0, brief.variation)))
+        instruments += seated
         // 65: "no bass" / "only piano": the parts written here play no bass line. 84: nor does the bass track the song had.
         if lineup.refusesBass {
             try BackingEditor.update(changes.map(\.sectionID), in: &result) { $0.bass = nil }
@@ -663,22 +713,26 @@ public enum ClaudeBacking {
         // 65 · R: the style's texture on what this backing wrote (`Texture.arrange`): voicings, a bed,
         // horn voices, chorus octaves, the arc and, for a new form, pans and the room. 66: shaped by
         // the style profile (`MusicStyleProfile.textureSpec`).
+        var texture = TextureSpec.preset(words: words)
+        texture = style?.textureSpec(texture, words: words) ?? texture
+        if !seated.isEmpty, !background.asked { texture.bed = .none }
         Texture.arrange(&result, words: words, before: project, written: changes.map(\.sectionID), kept: Set(changes.filter(\.keptChords).map(\.sectionID)),
-                        form: brief.form, addsLead: brief.addsLead, accompanimentOnly: accompanimentOnly, spec: style?.textureSpec(TextureSpec.preset(words: words), words: words))
+                        form: brief.form, addsLead: brief.addsLead, accompanimentOnly: accompanimentOnly, spec: texture)
         // 65: a bed the texture added rests where the form rests a new lead.
         if StyleForms.enabled { StyleForms.restAdded(&result, brief: brief, since: dressed) }
         // 80 · Indian music: a tanpura hums the tonic under it.
-        TanpuraDrone.perform(&result, words: words, sections: Set(changes.map(\.sectionID)))
+        // 84: a solo that goes on without one gets none.
+        if !goesOn { TanpuraDrone.perform(&result, words: words, sections: Set(changes.map(\.sectionID))) }
+        else if brief.form == .append { TanpuraDrone.goOn(&result, sections: Set(changes.map(\.sectionID))) }
         // 84: a held layer the app adds by itself is named in the notes; one the words (or the switch) ask for needs no note.
-        let background = BackgroundWish(words)
         let layers = result.tracks.filter { !dressed.contains($0.id) && Texture.isBed($0) }
         for layer in layers where !(layer.studioSound == TanpuraDrone.sound ? TanpuraDrone.isNamed(words) : background.asked || brief.accompanimentOnly) {
             repairs.append(Texture.note(for: layer))
         }
         // 74: a part's own chord instrument (a handpan intro, then the band) on a track of its own. 84: never one the words refuse.
-        let refused = InstrumentRequest.Refusals(words), own = OwnInstrument.kin(in: words)
-        partInstruments.removeAll { wish in InstrumentCatalog.repair(wish.asked, role: .harmony).map { refused.covers($0.entry) || own.contains($0.entry.id) } ?? false }
-        PartInstruments.perform(&result, wishes: partInstruments, repairs: &repairs)
+        let own = OwnInstrument.kin(in: words)
+        partInstruments.removeAll { wish in InstrumentCatalog.repair(wish.asked, role: .harmony).map { refusals.covers($0.entry) || own.contains($0.entry.id) } ?? false }
+        let ofParts = PartInstruments.perform(&result, wishes: partInstruments, repairs: &repairs)
         // 65: the bass the parts play, and the tracks this backing added or gave an instrument, are
         // heard (a stand-in synth where nothing else would play; an upright bass chosen here gets its
         // phone lift). The tracks whose sound this backing chose (added, an instrument, the band's
@@ -709,6 +763,10 @@ public enum ClaudeBacking {
         let matched = AudibleArrangement.playsAtRecordingLevel(result)
         if matched { AudibleArrangement.match(&result, tracks: chosen) }
         AudibleArrangement.balance(&result, tracks: added, matched: matched)
+        // 84: they take turns with the lead, so they play at its level.
+        for index in result.tracks.indices where seated.contains(where: { $0.trackID == result.tracks[index].id }) {
+            result.tracks[index].gain = (matched ? AudibleArrangement.levels : AudibleArrangement.nativeLevels)[.lead] ?? result.tracks[index].gain
+        }
         // 61: an instrument the library plays with a stand-in says so ("No bansuri in the library — …").
         for note in InstrumentRequest.standInNotes(in: brief.style + " " + brief.mood, project: result) where !repairs.contains(note) {
             repairs.append(note)
@@ -722,6 +780,10 @@ public enum ClaudeBacking {
         // A lead line only where the words leave room for one ("only piano", "no melody" keep none).
         // 84: nor over the musician's own playing, unless the answer picked an instrument for one.
         let writesLead = brief.addsLead && !accompanimentOnly && !(lineup.instruments.melody == nil && (lineup.only || OwnInstrument.leads(words)))
+        // 84: a melody the answer wrote plays on the first lead of its style where the band has none; it was thrown away.
+        if brief.form != .keep, writesLead, !lineup.only, ([plan.hook].compactMap { $0 } + (plan.lines ?? [])).contains(where: { $0.track != "none" && $0.track != "bass" && $0.events() != nil }) {
+            StyleBand.addLead(for: words, variation: brief.variation, in: &result, repairs: &repairs)
+        }
         if brief.form != .keep, !accompanimentOnly, let hook = plan.hook {
             linePatterns.formUnion(HookPlan.place(hook, in: &result, sections: written, lead: writesLead, bass: !lineup.refusesBass, repairs: &repairs))
         }
@@ -742,6 +804,16 @@ public enum ClaudeBacking {
         // 84: one that nobody relieves goes on after the intro.
         if let intro, intro.stays { IntroLead.openAlone(&result, request: intro, only: Set(changes.map(\.sectionID))) }
         else if let intro { IntroLead.perform(&result, request: intro, only: Set(changes.map(\.sectionID)), seed: StyleHarmony.seed(words + " intro") &+ UInt64(max(0, brief.variation))) }
+        // 84 · Several leads take turns, a late one waits for the second half, and every line lies where its instrument was recorded.
+        let owned = AppMusic.ownTracks(project), lateSounds = Set(InstrumentRequest.wantedKin(words).filter { late.contains($0.key) }.flatMap(\.value))
+        let waiting = Set(result.tracks.filter { track in
+            track.role == .melody && track.locked != true && !owned.contains(track.id) && !ofParts.contains(track.id) && track.studioSound.map(lateSounds.contains) == true
+        }.map(\.id))
+        if !seated.isEmpty {
+            let lead = instruments.first { $0.role == .melody }?.trackID, voices = [lead].compactMap { $0 } + seated.map(\.trackID).filter { $0 != lead }
+            NamedPlayers.takeTurns(&result, voices: voices.filter { !waiting.contains($0) && !owned.contains($0) }, sections: written, patterns: linePatterns)
+        }
+        NamedPlayers.enterLate(&result, tracks: waiting)
         let genre = result.sections.compactMap { $0.backing?.rhythm }.compactMap(BeatPreset.preset).first?.genre
             ?? RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         // 68 · The parts' drums played by a real drummer (`DrumPhrases`): one Groove MIDI Dataset drummer's
@@ -754,11 +826,13 @@ public enum ClaudeBacking {
         if !noDrums {
             let fills = (plan.fills ?? []).prefix(4).filter { $0.hits() != nil }
             let claudeFills = Set(result.sections.filter { section in drummed.contains(section.id) && fills.contains { HookPlan.names([$0.part], section.name) } }.map(\.id))
-            if alone { try HandDrums.wake(&result, beats: parts.map(\.rhythm)) }
+            if alone, brief.form != .append { try HandDrums.wake(&result, beats: parts.map(\.rhythm)) }
             // 84 · The hand drums and the tabla play their cycles by hand, with turns of their own.
             let byHand = handDrums.map { HandDrums.perform(&result, drums: $0.drums, sections: drummed, seed: StyleHarmony.seed(words + " hands") &+ UInt64(max(0, brief.variation)), alone: alone) } ?? .init()
             handPatterns = byHand.patterns
-            phrasePatterns = DrumPhrases.perform(&result, words: words, sections: drummed.subtracting(byHand.sections), claudeFills: claudeFills,
+            // 84: the drums of film music play what is written for them, no drummer's kit.
+            let film = Set(result.sections.filter { FilmBeats.ids.contains($0.backing?.rhythm ?? "") }.map(\.id))
+            phrasePatterns = DrumPhrases.perform(&result, words: words, sections: drummed.subtracting(byHand.sections).subtracting(film), claudeFills: claudeFills,
                                                  seed: StyleHarmony.seed(words + " drummer") &+ UInt64(max(0, brief.variation)), genre: genre,
                                                  recentDrummers: Variety.recentValues(.drummer, in: brief.recent), softBeats: softBeats)
             handPatterns.formUnion(SoftBeats.perform(&result, words: words, beats: softBeats, sections: drummed.subtracting(byHand.sections), seed: StyleHarmony.seed(words + " soft") &+ UInt64(max(0, brief.variation))))
@@ -820,18 +894,36 @@ public enum ClaudeBacking {
             let note = WholeSongStrings.t("%@ comes with its pack; %@ plays until it is downloaded.", entry.title, standIn.title)
             if !repairs.contains(note) { repairs.append(note) }
         }
-        if alone { HandDrums.leaveAlone(&result, words: words, own: AppMusic.ownTracks(project), repairs: &repairs) }
+        RecordedRange.fit(&result, since: Set(project.patterns.map(\.id)), changed: brief.form == .keep ? Set(playing.filter { $0.role == .melody }.map(\.trackID)).subtracting(owned) : [])
+        // 84: the band swings with its drummer, and a whole song has an end.
+        if !alone {
+            SongFinish.swing(&result, words: words, sections: Set(changes.map(\.sectionID)), before: project)
+            SongFinish.mergeStrokes(&result, before: project)
+            if brief.form == .free { SongFinish.close(&result, before: project, kept: linePatterns) }
+        }
+        // 84: "solo tabla", then "add a flute and a bass": the band it was muted under comes back.
+        if brief.form != .free, !alone { AppMusic.wake(&result, before: project, words: words) }
+        if alone { HandDrums.leaveAlone(&result, drone: goesOn || InstrumentRequest.instruments(in: words).contains { $0.id == TanpuraDrone.sound }, own: AppMusic.ownTracks(project), repairs: &repairs) }
         else { rhythmOnly.apply(to: &result, before: project, repairs: &repairs) }
         // 84: what the musician plays over it is named, so nobody looks for it in the mixer.
         let left = OwnInstrument.instruments(in: words).filter { entry in !result.tracks.contains { $0.studioSound == entry.id } }
         if !left.isEmpty {
             repairs.append(String(format: NSLocalizedString("You play this yourself, so the song leaves it out: %@.", comment: "AI repair"), left.map(\.localizedTitle).joined(separator: ", ")))
         }
+        // 84: nothing the words name goes missing without a word: a player without a track, a second kind of drums.
+        if !alone, !rhythmOnly.only {
+            repairs += unplayed(result, also: upgrades.map(\.wanted)).map { String(format: NSLocalizedString("The song has no room for another track, so %@ is not played.", comment: "AI repair"), $0.localizedTitle) }.filter { !repairs.contains($0) }
+        }
+        let lost = noDrums ? [] : HandDrums.unheard(words, kit: result.tracks[1].studioSound)
+        if !lost.isEmpty { repairs.append(String(format: NSLocalizedString("The song has one drum track, so this is not played: %@.", comment: "AI repair"), lost.joined(separator: ", "))) }
         result.removeUnusedPatterns()
         // 84: what is locked, what is picked by hand and, where parts are added, the parts that are there are as they were.
         sounds.restore(in: &result)
         HeldTracks.restore(project, last: last, in: &result, form: brief.form, changes: &changes)
-        if brief.form == .append { AddedParts.restore(project, in: &result, without: sounds.refused, instruments: &playing, upgrades: &upgrades, repairs: &repairs) }
+        if brief.form == .append {
+            AddedParts.restore(project, in: &result, without: sounds.refused, instruments: &playing, upgrades: &upgrades, repairs: &repairs)
+            NamedPlayers.playAdded(players, words: words, before: project, in: &result)
+        }
         AppMusic.record(&result, since: project, chose: .free(brief, over: last), given: .given(by: words, in: result), voiced: sounds.chosenByApp(lineup, in: result))
         try result.validate()
         return Result(project: result, changes: changes, repairs: repairs, instruments: playing, upgrades: upgrades,

@@ -104,6 +104,13 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     /// 74: seeds the figure variants of this part (`BackingRender.figure`); nil = the classic figure.
     /// Optional, so older files decode; the composer fills it from its own seed.
     public var variety: UInt64?
+    /// 84: the style's own hand in the chords and the bass (`BackingManner`); nil = the plain figures. The keys of 84 are optional like the
+    /// ones above: an older app ignores them.
+    public var manner: BackingManner?
+    /// 84: where the middle of a beat falls for the chords and the bass (0.66: triplets, like the drummer's); nil = straight.
+    public var swing: Double?
+    /// 84: the song ends with this part: the chords and the bass hold its last bar.
+    public var closes: Bool?
     public init(texture: ChordTexture? = nil, bass: BassStyle? = nil, energy: SectionEnergy? = nil, rhythm: String? = nil, feel: FeelLevel? = nil, strumHand: StrumHand? = nil,
                 players: SessionPlayers? = nil, voicing: ChordVoicing? = nil, restingTracks: [UUID]? = nil, variety: UInt64? = nil) {
         self.texture = texture; self.bass = bass; self.energy = energy; self.rhythm = rhythm; self.feel = feel; self.strumHand = strumHand; self.players = players
@@ -119,7 +126,7 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     public var stored: SectionBacking? {
         let chosen56 = texture != nil || bass != nil || energy != nil || rhythm != nil
         let chosen58 = feel != nil || strumHand != nil
-        return chosen56 || chosen58 || players != nil || voicing != nil || restingTracks != nil || variety != nil ? self : nil
+        return chosen56 || chosen58 || players != nil || voicing != nil || restingTracks != nil || variety != nil || manner != nil || swing != nil || closes != nil ? self : nil
     }
 }
 
@@ -191,8 +198,11 @@ public enum BackingRender {
     /// 65: so does a part's voicing (the bass ignores it).
     static func backing(at tick: Int, in sections: [Section], bass: Bool = false) -> SectionBacking {
         guard let backing = section(at: tick, in: sections)?.backing else { return SectionBacking() }
-        return SectionBacking(texture: backing.texture, bass: backing.bass, energy: backing.energy, feel: backing.feel, strumHand: bass ? nil : backing.strumHand,
-                              voicing: bass ? nil : backing.voicing, variety: backing.variety)
+        var sounding = SectionBacking(texture: backing.texture, bass: backing.bass, energy: backing.energy, feel: backing.feel, strumHand: bass ? nil : backing.strumHand,
+                                      voicing: bass ? nil : backing.voicing, variety: backing.variety)
+        sounding.manner = backing.manner
+        if backing.closes == true, let section = section(at: tick, in: sections), section.id == sections.last?.id, tick >= section.start + section.length - barTicks { sounding.closes = true }
+        return sounding
     }
 
     /// Splits [start, end) at bar lines and groups bars whose `key` is equal.
@@ -275,10 +285,15 @@ public enum BackingRender {
     /// all inside `reach` (the chord instrument's range). Strums keep their guitar shapes and the
     /// handpan ripple (or a handpan song) its own notes.
     public static func chordNotes(_ chord: Chord, start: Int, end: Int, velocity base: Int, sections: [Section], track: Int, instrument: [Int]? = nil, feel: BackingFeel? = nil,
-                                  styled: [ChordVoicing: [Int]] = [:], hasBass: Bool = true, reach: ClosedRange<Int> = 0...127, seed: UInt64 = 0) -> [CompiledNote] {
+                                  styled: [ChordVoicing: [Int]] = [:], hasBass: Bool = true, reach: ClosedRange<Int> = 0...127, strummed: Bool = true, seed: UInt64 = 0) -> [CompiledNote] {
         let written = chord.notes
         guard end > start, !written.isEmpty else { return [] }
         var result: [CompiledNote] = []
+        // 84: a part with a voicing stays inside the instrument's recordings: the chord as written, an arpeggio's octave and a strum's low
+        // strings too. A chord the musician shaped is played as it is, and so is a handpan's own scale.
+        func inside(_ notes: [CompiledNote], _ part: SectionBacking) -> [CompiledNote] {
+            part.voicing == nil || instrument != nil || !VoiceLeading.isFree(chord) ? notes : RecordedRange.fitted(notes, into: reach)
+        }
         for run in runs(start, end, key: { backing(at: $0, in: sections) }) {
             let texture = run.key.resolvedTexture, energy = run.key.resolvedEnergy
             let style = feel.map { PartFeel($0, backing: run.key, texture: texture, chord: chord) }
@@ -295,22 +310,35 @@ public enum BackingRender {
                 }
                 voiced = true
             }
-            if texture == .sustain || texture == .pad, energy != .dense {
+            // 84: a part that names its variant is written for the instrument that plays it.
+            let variant = BackingVariety.variant(run.key.variety)
+            if variant != nil, run.key.closes == true || texture != .handpan && (texture != .strum || !strummed) { pitches = fitted(pitches, reach: reach, root: chord.root, hasBass: hasBass) }
+            if texture == .sustain || texture == .pad || run.key.closes == true, energy != .dense || run.key.closes == true {
                 var held = pitches
                 if texture == .pad, !voiced, let low = pitches.min() { held = pitches.filter { $0 != low } + [low + 12]; if energy == .calm { held = Array(held.suffix(3)) } }
                 let v = velocity(base, accent: 0, energy: energy, texture: texture)
-                result += held.map { CompiledNote(tick: run.start, duration: run.end - run.start, pitch: min(127, $0), velocity: v, track: track) }
+                result += inside(held.map { CompiledNote(tick: run.start, duration: run.end - run.start, pitch: min(127, $0), velocity: v, track: track) }, run.key)
                 continue
             }
-            let hits = figure(texture, energy, seed: seed ^ (run.key.variety ?? 0))
+            // 84: a part that names its variant answers itself in every fourth bar, and a long chord moves its upper notes.
+            let long = end - start > 2 * barTicks
+            let classic = variant == nil ? figure(texture, energy, seed: seed ^ (run.key.variety ?? 0)) : []
+            func hits(in bar: Int) -> [Hit] {
+                guard let variant else { return classic }
+                let place = (bar - (section(at: max(bar, run.start), in: sections)?.start ?? 0)) / barTicks
+                return composed(texture, energy, variant: variant, manner: run.key.manner, turn: place % 4 == 3, moved: long && (bar - start) / barTicks % 2 == 1)
+            }
+            let opening = hits(in: run.start / barTicks * barTicks)
             // 57: on a handpan song the ripple plays the instrument's own notes of the chord.
             let tones = texture == .handpan ? (instrumentTones(pitches, instrument: instrument) ?? field(pitches, texture: texture)) : field(pitches, texture: texture)
-            let strum = style?.strum
+            var strum = style?.strum
+            // Keys that play a strum keep the low thirds of the guitar's shape out of their left hand.
+            if variant != nil, !strummed, let shape = strum?.strings { strum?.strings = fitted(shape, reach: reach, root: chord.root, hasBass: hasBass) }
             var notes: [CompiledNote] = []
             var played = false
             var bar = run.start / barTicks * barTicks
             while bar < run.end {
-                for hit in hits {
+                for hit in hits(in: bar) {
                     let onset = bar + hit.step * step
                     guard onset >= run.start, onset < run.end else { continue }
                     played = played || onset == run.start
@@ -320,17 +348,19 @@ public enum BackingRender {
                 bar += barTicks
             }
             // A chord that starts between the figure's hits is still heard when it starts.
-            if !played, texture != .offbeat {
-                let next = hits.map { run.start / barTicks * barTicks + $0.step * step }.filter { $0 > run.start }.min() ?? run.end
+            if !played, texture != .offbeat || run.key.manner == .comping {
+                let next = opening.map { run.start / barTicks * barTicks + $0.step * step }.filter { $0 > run.start }.min() ?? run.end
                 let length = min(run.end, max(next, run.start + 2 * step)) - run.start
                 notes += render(Hit(step: 0, length: 0, pick: texture == .strum ? .strumDown : .chord), at: run.start, length: length,
                                 pitches: pitches, tones: tones, base: base, energy: energy, texture: texture, track: track, strum: strum)
             }
             // 58 · Р3: broken chords, arpeggios and the ripple ring on until the chord changes.
             if style?.pedal == true { notes = VoiceLeading.pedal(notes, until: run.end) }
-            result += notes
+            // A handpan's ripple is its own scale, wherever it lies.
+            if variant != nil, texture != .handpan || instrument == nil { notes = notes.map { var note = $0; note.pitch = folded(note.pitch, into: reach); return note } }
+            result += inside(notes, run.key)
         }
-        return result
+        return swung(result, in: sections)
     }
 
     static func render(_ hit: Hit, at onset: Int, length: Int, pitches: [Int], tones: [Int], base: Int, energy: SectionEnergy, texture: ChordTexture, track: Int, strum: Strum? = nil) -> [CompiledNote] {
@@ -500,6 +530,8 @@ public enum BackingRender {
         guard end > start else { return [] }
         // 65: inside the bass instrument's range (`Compiler.bassFloor`; a classic bass as before).
         let floor = Compiler.bassFloor(project.tracks[track])
+        // 84: a didgeridoo as the bass has one octave: its fifths and octaves lie inside it.
+        let small = InstrumentCatalog.entry(project.tracks[track].studioSound).map(\.range).flatMap { $0.count < 24 ? $0 : nil }
         let root = Compiler.bassPitch(for: chord, register: project.bassOctave, floor: floor)
         let classes = Set(chord.notes.map { (($0 % 12) + 12) % 12 })
         let rootClass = ((root % 12) + 12) % 12
@@ -513,6 +545,7 @@ public enum BackingRender {
         let fifth = ((chordRootClass + fifthAbove) - rootClass + 12) % 12
         let hasThird = has(3) || has(4)
         let third = has(3) && !has(4) ? 3 : (!hasThird && has(5) ? 5 : (!hasThird && has(2) ? 2 : 4))
+        let composed = BackingVariety.variant(section(at: start, in: project.sections)?.backing?.variety) != nil
         let nextRoot = next.map { Compiler.bassPitch(for: $0, register: project.bassOctave, floor: floor) }
         func pitch(_ tone: BassTone, lastBar: Bool) -> Int {
             switch tone {
@@ -522,15 +555,24 @@ public enum BackingRender {
             case .octave: return root + 12 <= 72 ? root + 12 : root
             case .approach:
                 guard lastBar, let target = nextRoot, target != root else { return root + fifth + 2 <= 72 ? root + fifth + 2 : root + third }
-                let below = target - 1
-                return abs(below - root) <= 7 ? below : (target > root ? root + fifth + 1 : root - 1)
+                // 84: an octave up where the instrument has nothing below (the finger bass has no A1); in a composed part always the semitone under the next root.
+                let below = target - 1 < floor ?? (composed ? 24 : 0) ? target + 11 : target - 1
+                return composed || abs(below - root) <= 7 ? below : (target > root ? root + fifth + 1 : root - 1)
             }
         }
         var result: [CompiledNote] = []
         for run in runs(start, end, key: { backing(at: $0, in: project.sections, bass: true) }) {
             let style = run.key.bass, energy = run.key.resolvedEnergy
             let shift = energy == .calm ? -10 : energy == .dense ? 4 : 0
-            let hits = bassFigure(style ?? .held, energy, seed: seed ^ (run.key.variety ?? 0))
+            let variant = BackingVariety.variant(run.key.variety), closes = run.key.closes == true
+            let classic = variant == nil ? bassFigure(style ?? .held, energy, seed: seed ^ (run.key.variety ?? 0)) : []
+            func hits(in bar: Int) -> [BassHit] {
+                guard !closes else { return [] }
+                guard let variant else { return classic }
+                let place = (bar - (section(at: max(bar, run.start), in: project.sections)?.start ?? 0)) / barTicks
+                return composedBass(style ?? .held, energy, variant: variant, manner: run.key.manner, turn: place % 4 == 3)
+            }
+            let opening = hits(in: run.start / barTicks * barTicks)
             let level = feel.map { $0.level(run.key) } ?? FeelLevel.none
             let fingers = feel.flatMap { level == FeelLevel.none ? nil : $0.dice }
             let gate = fingers == nil ? project.bassGate : min(project.bassGate, feelGate)
@@ -539,7 +581,7 @@ public enum BackingRender {
                 let wobble = fingers.map { Int(($0.signed(tick: tick, pitch: pitch, salt: 11) * 4).rounded()) } ?? 0
                 return min(127, max(1, value + wobble))
             }
-            if hits.isEmpty {
+            if opening.isEmpty {
                 result.append(CompiledNote(tick: run.start, duration: max(1, Int(Double(run.end - run.start) * project.bassGate)), pitch: root,
                                            velocity: velocity(94 + shift, tick: run.start, pitch: root), track: track, instrument: 2))
                 continue
@@ -549,25 +591,25 @@ public enum BackingRender {
             var bar = run.start / barTicks * barTicks
             while bar < run.end {
                 let lastBar = bar + barTicks >= end
-                for hit in hits {
+                for hit in hits(in: bar) {
                     let onset = bar + hit.step * step
                     guard onset >= run.start, onset < run.end else { continue }
                     played = played || onset == run.start
                     let length = max(30, Int(Double(min(hit.length * step, run.end - onset)) * gate))
-                    let note = min(127, max(0, pitch(hit.tone, lastBar: lastBar)))
+                    let tone = pitch(hit.tone, lastBar: lastBar), note = min(127, max(0, small.map { RecordedRange.fold(tone, into: $0) } ?? tone))
                     result.append(CompiledNote(tick: onset, duration: min(length, run.end - onset), pitch: note,
                                                velocity: velocity(94 + hit.accent + shift, tick: onset, pitch: note), track: track, instrument: 2))
                 }
                 bar += barTicks
             }
             if !played {
-                let next = hits.map { run.start / barTicks * barTicks + $0.step * step }.filter { $0 > run.start }.min() ?? run.end
+                let next = opening.map { run.start / barTicks * barTicks + $0.step * step }.filter { $0 > run.start }.min() ?? run.end
                 let length = max(30, Int(Double(min(run.end, max(next, run.start + 2 * step)) - run.start) * gate))
                 result.append(CompiledNote(tick: run.start, duration: min(length, run.end - run.start), pitch: root, velocity: velocity(94 + shift, tick: run.start, pitch: root), track: track, instrument: 2))
             }
             // A muted ghost note a sixteenth before the chord changes (Natural and Loose).
             let ghostTick = run.end - step
-            let changes = next.map { $0 != chord } ?? false
+            let changes = !closes && (next.map { $0 != chord } ?? false)
             guard let feel, level == .natural || level == .loose, !feel.bass808, changes, run.end == end, ghostTick > run.start,
                   let chosen = style, ghostStyles.contains(chosen), !result[first...].contains(where: { $0.tick == ghostTick }) else { continue }
             for index in first..<result.count where result[index].tick < ghostTick && result[index].tick + result[index].duration > ghostTick {
@@ -575,7 +617,7 @@ public enum BackingRender {
             }
             result.append(CompiledNote(tick: ghostTick, duration: step / 2, pitch: root, velocity: ghostVelocity, track: track, instrument: 2))
         }
-        return result
+        return swung(result, in: project.sections)
     }
 
     // MARK: Drums
