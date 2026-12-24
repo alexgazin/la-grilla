@@ -290,6 +290,24 @@ The composer opened from Tools, without words, still locked the written chords a
 remembers the chords and the beats the app wrote as well (`AppMusic.wroteWhole`): over a song nobody has changed the next one starts from an empty
 form. One changed chord or hit, and the chords are kept again; a tempo or a key set by hand is kept too.
 
+## 84 · What is the musician's in a song the app wrote
+
+The app remembers, as a short list of fingerprints in the project, what it wrote itself. Everything else is the musician's and stays when the composer writes again.
+
+- **Locked tracks** keep their parts, notes and sound. If they play pitches, the song also keeps its chords and key. Locked chords keep their exact voicing when the bass leaves the song or comes to it.
+- **Key and tempo** are two separate decisions. A key or a tempo that was typed or picked stays; the words can still name another one.
+- **Handpan and scales.** A song with a handpan stays on the notes of the pan. A plain scale gives way to another key named in the words, and to written chords it does not hold. Naming the key the song is already in changes nothing.
+- **Changes by hand** to notes, chords, parts, markers, movements or an open note on a part make the song the musician's, and the composer opens with "keep the parts".
+- **An empty form laid out by hand** is filled as it is. Picking only a key in the parts table does not count as laying out parts.
+- **Sounds.** What the words name comes first, then a sound somebody picked, then the band of the style. A kit that came with a beat, a loop or a Beat Machine preset was not picked, so the next style may change it.
+- **Songs of older builds** have no such list, so nobody can tell who picked their sounds. They take the band of the next style, as before 84.
+- **Add parts after mine** leaves the parts that are there alone: key, tempo, sounds (also built-in ones), faders, mutes and notes. An instrument asked for gets its own track in the new parts. A song has one drum kit, so new parts play on it too, and a note says so.
+- **"Solo tabla" over locked drums** writes the song around them and says that the drums stay, instead of ending in an error.
+
+An independent check found ten weak points in the first version of this. All ten were real and are repaired, each with a test. 1054 tests in the suites that touch the change pass. The interface tests and a build for the phone were not run in this step.
+
+Known limits: techno asked for directly over an old rock song keeps its kit; "92 удара в минуту" in the track builder is read as 80 BPM; adding parts beyond about 60 bars is refused as too long.
+
 ## 84 · Leaving the app, the lock screen, other apps
 
 - The screen no longer locks by itself while a draft plays, a take records or the microphone is on.
@@ -359,12 +377,28 @@ their notes, where the progression begins, which chord leads home.
 A mode in the words ("in minor", «в миноре») counts even when no note is named with it: "sad, in minor, chords C Em Am F" is A minor. "Major
 seventh chords" and "minor thirds" say nothing about the key.
 
-## 84 · A new song, or a change of the open one
+## 84 · Where the words go, and the key
 
-- «Сделай подложку под хэндпан», «хочу трек в духе Korn», "write something like Portico Quartet" typed to the Assistant rewrote the first four
-  bars of the open song. They open the composer now, like «сочини трек…» (`AssistantRoute.isNewSong`, with tests of 27 requests and 31 edits).
-  «Сделай припев в стиле метал», «напиши бас в стиле фанк», "write jazz chords" went the other way, to a new song; they change the open one.
-- In a song with nothing in it, words that are no command describe the song that is wanted.
+- **A request is read as a sentence.** The Assistant looks at the verb, at what it asks for, and at the words around it. A whole piece of music is a new song. A line, a part or a quality of a song is a change of the open one.
+- **A verb nobody taught the reader is an edit.** «Оживи песню», «прокачай трек», «доделай песню» and "jazz up song" change the open song.
+- **A remark is about what plays.** "Great track, less bass" and «Скучный трек. Добавь струнные» are edits. Praise alone asks for nothing. "A sad song, piano and strings" is still a new song.
+- **A new piece may tell its form.** "A house track that builds to a big drop", «песня из двух куплетов и припева» and «трек с хэндпаном в начале» are new songs. "Make the track fade out at the end" is an edit.
+- **"Another song", "one more song please" and "how about a waltz" ask for a new song.** "Another track with percussion" is one more line.
+- **Over an empty song** an edit stays an edit. "It's a birthday song for my mum" and «на улице дождь и мне грустно» describe a song.
+- **Without Claude there is always a way on.** The track builder takes only the songs it knows. With nothing but a key understood, or with a style it has no groove for (reggae, blues, rock, techno), the composer on this iPhone takes the song. Before, "a reggae song in G" became a house sketch at 120 BPM.
+- **Commands mode.** When parts cannot be played (a part of 80 bars), the reason and "Fill in the parts as a table" are shown again, with "Compose on this iPhone" beside them.
+- **A key named in the words is kept.** A handpan may be named by its tuning ("D Kurd", "F# low pygmy") or by its number of notes ("D minor 9"). «d-moll», a lone "Dm" and "in D minor chords" are read too.
+- **A note alone leaves the mode open.** The words, the written chords, the handpan and the style decide it, and major comes last. "Dark techno in F" is F minor, "a waltz in G" is G major.
+- **What is no key.** "In a minor key" names no A. "Louder in B" after "part B" is the part. "A major drop" is a big one, and "the bridge is in minor" speaks of the bridge.
+- **The key of written chords.** A blues or funk vamp on sevenths is at home on its first chord. G7 Am7 Cmaj7 is in C.
+- **A finished plan is levelled and mastered by its own words**, not by what was typed later.
+
+**How it was measured.** An independent check brought 1,830 requests with the right answer: 489 went to the wrong place before this repair and 67 after it. These requests were also used while repairing. Of 221 requests written before the repair 59 were wrong, 14 at the first run of the new reader. Of 76 written after it, 1 was wrong. Of the check's 124 requests with a key, the composer played 19 in a wrong key before and 1 after.
+
+**Still open.** "Make a cover of …", "make a 32 bar loop of deep house" and «песня без барабанов до припева» are taken for edits. «Новый трек для баса» opens the composer. «От мажора до минора» is read as C minor, and "a winter in A" as a key. The new interface tests have been type-checked and have not run on a simulator yet.
+
+## 84 · The composer beside the screen
+
 - The offline composer works beside the screen, with a line that says so and Stop. A long description used to hold the screen still for seconds.
 
 ## 84 · What the independent review found in this build's own changes
@@ -407,11 +441,43 @@ Tested with two devices in the simulated network at distances from 1 ms to 1 s, 
 
 ## 84 · Tape on the lock screen
 
-- Pause while the song under the tape is still being prepared holds: it does not begin by itself when it is ready. Play brings back what the
-  last Pause silenced, tapes and song, and nothing that was stopped by hand before.
-- Found on the way: deleting a tape started the tapes after it although they stood still; a render that failed left the song's switch on; two
-  commands before the next sound buffer (a car that sends Pause and Stop) went the wrong way (`TapeLooper.settled`).
-- One echo of the touch made every later step of a slider without a finger wait a full second. It is forgotten after two quiet seconds.
+- Pause while the song under the tape is still being prepared holds: it does not begin by itself when it is ready. Play brings back what the last
+  Pause silenced, tapes and song, and nothing that was stopped by hand before.
+- Found on the way: deleting a tape started the tapes after it although they stood still; a track that was still being put on a tape at a Pause
+  began to sound by itself; a render that failed left the song's switch on; two commands before the next sound buffer (a car that sends Pause and
+  Stop) went the wrong way (`TapeLooper.settled`).
+- "Stretch" (the tapes follow the song's new tempo) started tapes as well: one that had been stopped by hand, and during a Pause all of them, after
+  which Play left the song out. A tape that stands still is stretched and stays still now.
+- What Pause and Play remember is a value of its own in `MusicDomain` now (`TapeRemote`). It used to live in the screen's model, where no package
+  test could reach it. Eleven tests drive real tapes, each with its own tone, and judge by what is heard. 37 faults were put in on purpose, each of
+  these repairs undone among them, and every one fails a test.
+- One echo of the touch made every later step of a slider without a finger wait a full second. It is forgotten after two quiet seconds. A finger that
+  has been seen moving is not forgotten: a corrected drag stays one drag, with one Undo step, however long the finger rests.
+- Interface tests: a list holds only the rows on the screen. Several cases looked for a row without scrolling to it, and the case of a bad link
+  found a badge missing without having checked that it was at the right place in Settings. They scroll to the row now, and that case demands the
+  row beside the badge. These cases still need a run on a simulator.
+- Still open, both older: opening the Tape starts every stored tape, also one that stood still when it was closed. The offer to stretch stays after
+  the old tapes were erased, and would put a new phrase out of tempo.
+
+## 84 · What the interface cases that had never run found
+
+131 of the interface tests had never started in CI: their machines stopped at the time limit first. They run on Intel machines now, over several
+runs. Most of their failures were the tests' own (a control under another one, a missing step, a wait too short for the machine). These were the app's:
+
+- An action spoken in the search closed the app when it was recognised.
+- Practising a file that had not been separated never played when its format differed from the output's.
+- A voice take was lost when the disk stalled for more than two seconds, was full, or a call ended the recording. What was recorded is kept now.
+- A cancelled drag of a clip left its lane lit, and the bars stopped following the song.
+- Catch playhead lay on top of Claude and «…».
+- A plug-in's screen swiped down lost its settings, and the keyboard covered it. The Sound sheet of a track with a plug-in stopped answering after
+  its own Remove, Freeze or close.
+- A swipe down closed the Tape and its sound, also from the locked stage screen and while it recorded.
+- The notice of a finished stem separation did not appear, and "Got it" could not remove it.
+- Undo stood beside spoken actions that change nothing. "Listening…" stayed while nothing listened.
+
+Still to be shown: dragging a clip to another bar. Its cases last passed in November, on ARM machines. On the Intel machines the simulator's drag
+service was never started before the cases ran, so they say nothing about the app; it gets more time there now.
+Opening a song of 256 bars still holds the screen while the Grid is made.
 
 ## 84 · The export of a hosted plug-in
 

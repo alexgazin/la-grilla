@@ -130,7 +130,7 @@ final class Build61StemsUITests: XCTestCase {
         start(app)
         XCTAssertTrue(eventually(30) { percent(app) >= 20 }, "a few chunks finish")
         app.buttons["stems.cancel"].tap()
-        let confirm = app.buttons["stems.cancel.confirm"]
+        let confirm = app.buttons["stems.cancel.confirm"].firstMatch   // iOS 26 lists a dialog's button twice, one inside the other
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
         // It stops when the chunk on its way is done.
