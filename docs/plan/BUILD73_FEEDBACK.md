@@ -879,3 +879,10 @@ Linux 8 MB. A debug build needed up to 448 KB for one request and more than 512 
 Machine 5: 69 cases ran, three failed, two of them passed on their second try. The third, an empty song without audio, tapped the first bar while it stood behind the position slider; it scrolls the bar clear of the tools now. The privacy links in Settings are scrolled to instead of expected at once.
 
 Machine 2: 69 cases, all passed. Machine 1: 68 cases passed; the tour of the Tape's panels in two languages was cut off by the ten-minute limit at its last screen, with nothing failed before. It is one case for each language now.
+
+The next run (51648475567, the same app with the tests repaired). Domain suite on macOS and on Linux, the release archive and the iPad Air passed. Machine 1 passed all of its 70 cases. Machines 3, 4 and 5 ran 69 each; four failed, and none of the four shows a fault of the app. Machines 2 and 6, the captures and the iPad Pro got no machine:
+
+- Claude's consent switches: the way down to the privacy links, new in this run, left the first switch under the sheet's bar. The tap met the status bar and the list went back to its top.
+- "Sound for new songs": the list makes its rows as they come near, and the second row was expected while the first stood at the very bottom.
+- The comparison of the grid with the feel was never seen: the simulator did not start the app for the first minute after its boot, both tries fell into it. The groups wait for a quiet moment first.
+- The Tape's screens: with the ring in sight and all four heads turning, a look at the big button took minutes. The sound is not the reason (Shimmer takes 11 % of one core unoptimised, 1 % optimised, measured on Linux), and nothing but the ring is drawn again while a tape plays. The simulator could not draw the ring sixty times a second on three cores and answer as well. The tests draw it fifteen times a second on every machine now, and there is one case for each language. How the ring runs on a phone at the full rate has not been measured.
