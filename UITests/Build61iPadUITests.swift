@@ -145,7 +145,14 @@ final class Build61iPadUITests: XCTestCase {
             XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid from the Mixer: \(app.commandLog)")
             let timeline = any(app, "grid.timeline")
             XCTAssertTrue(timeline.waitForExistence(timeout: 10))
-            for _ in 0..<6 { timeline.swipeUp(velocity: .slow) }
+            // A finger on the grid itself: on an 11-inch iPad on its side the middle of the scroll view lies under the hint rail, whose
+            // buttons keep the swipe.
+            let bars = [app.buttons["perform.transport"], any(app, "hint.text"), any(app, "quickbar")].filter(\.exists).map(\.frame.minY)
+            let area = timeline.frame, floor = min(area.maxY, bars.min() ?? area.maxY) - 90, home = app.coordinate(withNormalizedOffset: .zero)
+            for _ in 0..<6 {
+                home.withOffset(CGVector(dx: area.midX, dy: floor))
+                    .press(forDuration: 0.05, thenDragTo: home.withOffset(CGVector(dx: area.midX, dy: area.minY + 20)), withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
             let lastMute = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.mute.'")).allElementsBoundByIndex.last
             let last = try XCTUnwrap(lastMute, "the last track's switches")
             XCTAssertTrue(eventually { last.isHittable }, "the last track can be tapped")

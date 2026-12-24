@@ -7,8 +7,12 @@ extension InstrumentCatalog {
     /// Every pipeline-built instrument, in catalog order. Ids already in `legacy` are ignored.
     static let generated: [InstrumentEntry] = generatedTable()
 
-    /// Read once: optimizing this one literal took over a minute of every release build.
-    @_optimize(none) private static func generatedTable() -> [InstrumentEntry] { [
+    /// Read once: optimizing this one literal took over a minute of every release build. 84: in portions, because one literal took
+    /// 200 KB of the 512 KB of stack a background thread has.
+    @_optimize(none) private static func generatedTable() -> [InstrumentEntry] {
+        table0() + table1() + table2() + table3() + table4() + table5() + table6() + table7() + table8() + table9() + table10() + table11() + table12() + table13() + table14()
+    }
+    @_optimize(none) private static func table0() -> [InstrumentEntry] { [
         .generated(
             id: "accordion", kind: "melodic", family: "keys", tier: "looped", roles: ["harmony", "melody"], gmProgram: 21,
             range: 47...82, comfortable: 48...79, articulations: ["sustain", "loop", "release"], bendPolicy: "vibratoOnly", releaseSeconds: 0.1, chokeGroups: nil,
@@ -81,6 +85,8 @@ extension InstrumentCatalog {
             core: nil,
             full: PackRef(packID: "black-and-blue-basses-full", file: "bass-pick.lgs3", layers: 2, roundRobin: 8, releaseSamples: false, installBytes: 216607142, zoneCount: 492, stereo: false),
             source: SourceCredit(collection: "karoryfer-black-and-blue", url: "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses", version: "6e7d674cdb41be7a54dbccb15472401ad01099b9", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table1() -> [InstrumentEntry] { [
         .generated(
             id: "bass-vintage", kind: "melodic", family: "bass", tier: "standard", roles: ["bass"], gmProgram: 33,
             range: 28...69, comfortable: 28...55, articulations: [], bendPolicy: "full", releaseSeconds: 0.12, chokeGroups: nil,
@@ -153,6 +159,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/concert-flute.m4a", manifest: "core/concert-flute.json", format: "LGS3", sha256: "eadc2d15dcf55240b1a4f9b50dbe18e2d3380dee7f51512133d376c5818e2fbf", bytes: 164219, ramBytes: 828922, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "woodwinds-full", file: "concert-flute.lgs3", layers: 1, roundRobin: 2, releaseSamples: false, installBytes: 14178464, zoneCount: 13, stereo: true),
             source: SourceCredit(collection: "vsco2ce", url: "https://versilian-studios.com/vsco-community/", version: "440300901dfe9275fd84e0b7763af1f8443ae62e", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table2() -> [InstrumentEntry] { [
         .generated(
             id: "concert-harp", kind: "melodic", family: "plucked", tier: "standard", roles: ["harmony", "melody"], gmProgram: 46,
             range: 25...103, comfortable: 36...96, articulations: [], bendPolicy: "vibratoOnly", releaseSeconds: 0.3, chokeGroups: nil,
@@ -225,6 +233,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/electric-crunch-open.m4a", manifest: "core/electric-crunch-open.json", format: "LGS3", sha256: "a2d5fdfab9f142dab6ae3cb6c52fc31a8206a8ae90f57d64440e6b0b9fdbc83e", bytes: 698864, ramBytes: 3392000, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "crunch-guitar-full", file: "electric-crunch-open.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 12096000, zoneCount: 21, stereo: false),
             source: SourceCredit(collection: "carbonthief-amped", url: "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html", version: "v1-power-chords", license: "CC-BY-4.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table3() -> [InstrumentEntry] { [
         .generated(
             id: "electric-crunch-palm", kind: "melodic", family: "guitar", tier: "standard", roles: ["harmony", "melody"], gmProgram: 30,
             range: 23...45, comfortable: 28...43, articulations: [], bendPolicy: "none", releaseSeconds: 0.06, chokeGroups: nil,
@@ -297,6 +307,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/folk-harp.m4a", manifest: "core/folk-harp.json", format: "LGS3", sha256: "24628e4217db3168db5f8de27f9e6615130e6d144e4af9a3df5eaa3d984443a5", bytes: 814382, ramBytes: 4207346, layers: 2, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "world-full", file: "folk-harp.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 72701936, zoneCount: 58, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table4() -> [InstrumentEntry] { [
         .generated(
             id: "french-horn", kind: "melodic", family: "brass", tier: "looped", roles: ["melody", "harmony"], gmProgram: 60,
             range: 34...77, comfortable: 41...74, articulations: ["sustain", "loop"], bendPolicy: "full", releaseSeconds: 0.25, chokeGroups: nil,
@@ -369,6 +381,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/harmonica.m4a", manifest: "core/harmonica.json", format: "LGS3", sha256: "96e05a0b14d2ede5c0fe0b53768ed8689c5d60859436e6958fbffeec8e4eaf4b", bytes: 313143, ramBytes: 1425128, layers: 2, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "keys-full", file: "harmonica.lgs3", layers: 2, roundRobin: 1, releaseSamples: true, installBytes: 7786830, zoneCount: 28, stereo: false),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table5() -> [InstrumentEntry] { [
         .generated(
             id: "harpsichord", kind: "melodic", family: "keys", tier: "standard", roles: ["harmony", "melody"], gmProgram: 6,
             range: 29...87, comfortable: 41...84, articulations: ["release"], bendPolicy: "none", releaseSeconds: 0.15, chokeGroups: nil,
@@ -441,6 +455,8 @@ extension InstrumentCatalog {
             core: nil,
             full: PackRef(packID: "world-full", file: "kalimba-tanzania.lgs3", layers: 1, roundRobin: 2, releaseSamples: false, installBytes: 10494068, zoneCount: 24, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table6() -> [InstrumentEntry] { [
         .generated(
             id: "kit-african", kind: "kit", family: "percussion", tier: "percussion", roles: ["drums"], gmProgram: 0,
             range: 0...15, comfortable: nil, articulations: ["roundRobin"], bendPolicy: "none", releaseSeconds: 0.2, chokeGroups: nil,
@@ -513,6 +529,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/kit-orchestral.m4a", manifest: "core/kit-orchestral.json", format: "LGS3", sha256: "bcd34df8660f59f6fc4dfc4b5ab32f3947e97acc6aa3908587b04487fc4453a6", bytes: 404217, ramBytes: 1987530, layers: 2, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "orchestral-percussion-full", file: "kit-orchestral.lgs3", layers: 5, roundRobin: 3, releaseSamples: false, installBytes: 34499512, zoneCount: 61, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table7() -> [InstrumentEntry] { [
         .generated(
             id: "kit-rock", kind: "kit", family: "drumKit", tier: "kit", roles: ["drums"], gmProgram: 16,
             range: 0...15, comfortable: nil, articulations: ["roundRobin"], bendPolicy: "none", releaseSeconds: 0.2, chokeGroups: [[2, 3]],
@@ -585,6 +603,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/ocarina.m4a", manifest: "core/ocarina.json", format: "LGS3", sha256: "366e03dc690af468c199be304da4b3a1ac0e3501b0c7fb302e61fd0fe31dfd23", bytes: 88015, ramBytes: 453868, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "woodwinds-full", file: "ocarina.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 10297104, zoneCount: 11, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table8() -> [InstrumentEntry] { [
         .generated(
             id: "organ-church", kind: "melodic", family: "keys", tier: "looped", roles: ["harmony", "melody"], gmProgram: 19,
             range: 36...96, comfortable: 36...84, articulations: ["sustain", "loop"], bendPolicy: "none", releaseSeconds: 0.8, chokeGroups: nil,
@@ -657,6 +677,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/recorder.m4a", manifest: "core/recorder.json", format: "LGS3", sha256: "54b96d37928970957d90c42ce7df4aedb6f6cbd27db37a1805838afed579839f", bytes: 136070, ramBytes: 696694, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "woodwinds-full", file: "recorder.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 24066724, zoneCount: 12, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table9() -> [InstrumentEntry] { [
         .generated(
             id: "recorder-bass", kind: "melodic", family: "woodwinds", tier: "looped", roles: ["melody"], gmProgram: 74,
             range: 53...76, comfortable: nil, articulations: [], bendPolicy: "full", releaseSeconds: 0.15, chokeGroups: nil,
@@ -729,6 +751,8 @@ extension InstrumentCatalog {
             core: nil,
             full: PackRef(packID: "woodwinds-full", file: "saxello.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 13664580, zoneCount: 16, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table10() -> [InstrumentEntry] { [
         .generated(
             id: "steel-guitar", kind: "melodic", family: "guitar", tier: "standard", roles: ["harmony", "melody"], gmProgram: 25,
             range: 40...83, comfortable: nil, articulations: [], bendPolicy: "vibratoOnly", releaseSeconds: 0.25, chokeGroups: nil,
@@ -801,6 +825,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/tanpura.m4a", manifest: "core/tanpura.json", format: "LGS3", sha256: "eda7ce55cd740b61c5d98cd125de3fd1584155c4dff1897afc137d2cf4f2ce0f", bytes: 1181208, ramBytes: 5760000, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "indian-full", file: "tanpura.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 23040000, zoneCount: 12, stereo: false),
             source: SourceCredit(collection: "tanpura", url: "https://zenodo.org/records/20627166", version: "v1-tanpura", license: "CC-BY-4.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table11() -> [InstrumentEntry] { [
         .generated(
             id: "tex-bell-tree", kind: "texture", family: "texture", tier: "percussion", roles: ["harmony", "melody"], gmProgram: nil,
             range: 58...70, comfortable: nil, articulations: [], bendPolicy: "none", releaseSeconds: 0.8, chokeGroups: nil,
@@ -873,6 +899,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/tex-ocean-drum.m4a", manifest: "core/tex-ocean-drum.json", format: "LGS3", sha256: "631193360c4880ec3d5479b26b13e56235a8ac147a96aa0b2010e59c2bd1d9e4", bytes: 103057, ramBytes: 384000, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "textures-full", file: "tex-ocean-drum.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 9776068, zoneCount: 3, stereo: true),
             source: SourceCredit(collection: "vcsl", url: "https://versilian-studios.com/vcsl/", version: "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table12() -> [InstrumentEntry] { [
         .generated(
             id: "tex-sleigh-bells", kind: "texture", family: "texture", tier: "percussion", roles: ["harmony", "melody"], gmProgram: nil,
             range: 58...64, comfortable: nil, articulations: [], bendPolicy: "none", releaseSeconds: 0.8, chokeGroups: nil,
@@ -945,6 +973,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/tuba.m4a", manifest: "core/tuba.json", format: "LGS3", sha256: "f69f9e5692ac7d0a9feca228cc592a2cd8e3b41022d44cf5628eed82fef9d830", bytes: 337961, ramBytes: 1181520, layers: 1, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "brass-full", file: "tuba.lgs3", layers: 1, roundRobin: 1, releaseSamples: false, installBytes: 12233300, zoneCount: 27, stereo: false),
             source: SourceCredit(collection: "karoryfer-war-tuba", url: "https://shop.karoryfer.com/pages/free-war-tuba", version: "5b62dd6ef6b00281bb734769e44a63f5e013018a", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table13() -> [InstrumentEntry] { [
         .generated(
             id: "tubular-bells", kind: "melodic", family: "mallets", tier: "standard", roles: ["harmony", "melody"], gmProgram: 14,
             range: 60...77, comfortable: 60...77, articulations: [], bendPolicy: "none", releaseSeconds: 0.3, chokeGroups: nil,
@@ -1017,6 +1047,8 @@ extension InstrumentCatalog {
             core: CoreAsset(folder: "Instruments", file: "core/violas.m4a", manifest: "core/violas.json", format: "LGS3", sha256: "6db1453981d282e8652f97991c024664e1232f1ba07ffe6942d8e16dd02c184f", bytes: 402630, ramBytes: 1976214, layers: 2, roundRobin: 1, rate: 32000),
             full: PackRef(packID: "strings-full", file: "violas.lgs3", layers: 2, roundRobin: 1, releaseSamples: false, installBytes: 43072192, zoneCount: 26, stereo: true),
             source: SourceCredit(collection: "vsco2ce", url: "https://versilian-studios.com/vsco-community/", version: "440300901dfe9275fd84e0b7763af1f8443ae62e", license: "CC0-1.0", credit: nil)),
+    ] }
+    @_optimize(none) private static func table14() -> [InstrumentEntry] { [
         .generated(
             id: "violin-solo", kind: "melodic", family: "strings", tier: "looped", roles: ["melody"], gmProgram: 40,
             range: 55...99, comfortable: 55...93, articulations: ["sustain", "loop"], bendPolicy: "vibratoOnly", releaseSeconds: 0.4, chokeGroups: nil,

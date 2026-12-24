@@ -106,6 +106,10 @@ def _range(values) -> str:
     return f"{values[0]}...{values[1]}"
 
 
+# Rows of the table in one function.
+PORTION = 8
+
+
 def swift(table: list[dict]) -> str:
     """The step-0 contract: `InstrumentCatalog.generated: [InstrumentEntry]`, each row mapped by
     group C's `InstrumentEntry.generated(...)` (plain raw values; unknown ones never fail). The two
@@ -120,10 +124,15 @@ def swift(table: list[dict]) -> str:
         "    /// Every pipeline-built instrument, in catalog order. Ids already in `legacy` are ignored.",
         "    static let generated: [InstrumentEntry] = generatedTable()",
         "",
-        "    /// Read once: optimizing this one literal took over a minute of every release build.",
-        "    @_optimize(none) private static func generatedTable() -> [InstrumentEntry] { [",
+        "    /// Read once: optimizing this one literal took over a minute of every release build. 84: in portions, because one literal took",
+        "    /// 200 KB of the 512 KB of stack a background thread has.",
+        "    @_optimize(none) private static func generatedTable() -> [InstrumentEntry] {",
+        "        " + " + ".join(f"table{number}()" for number in range(0, (len(table) + PORTION - 1) // PORTION)),
+        "    }",
     ]
-    for row in table:
+    for number, row in enumerate(table):
+        if number % PORTION == 0:
+            lines += (["    ] }"] if number else []) + [f"    @_optimize(none) private static func table{number // PORTION}() -> [InstrumentEntry] {{ ["]
         core = row.get("core")
         full = row.get("full")
         src = row["source"]

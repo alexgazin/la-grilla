@@ -276,6 +276,8 @@ struct CompLanesView: View {
             } else if let samples = memory.takes[take.assetID] {
                 result[take.id] = Self.levels(samples.samples, rate: samples.rate, seconds: range)
             }
+            // 84: a pass that began after the group has its quiet bars at the left of its lane, not its first note.
+            if take.offset < 0, let heard = result[take.id] { result[take.id] = [Float](repeating: 0, count: Int(-take.offset / 0.05)) + heard }
         }
         levels = result
     }

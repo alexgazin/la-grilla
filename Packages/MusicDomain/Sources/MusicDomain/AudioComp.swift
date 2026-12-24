@@ -371,6 +371,30 @@ public enum AudioComp {
         return groupID
     }
 
+    /// 84 · A punched pass joins the group of takes it was sung over and plays over `range`; nil when no group is there. `skip` is the
+    /// recording latency, `recordStart` the song tick the file begins at. The file may begin after the group does (its offset is negative
+    /// then): the run-up before a punch is one bar, or less when the song had no time for it. A group that ends inside the range grows. Any
+    /// other group is silent there, for two passes over the same bars sound at once.
+    public static func joinPunch(_ assetID: UUID, over range: Range<Int>, recordStart: Int, skip: Double, groups: inout [TakeGroup], bpm: Double) -> Int? {
+        func shared(_ group: TakeGroup) -> Int { min(group.end, range.upperBound) - max(group.start, range.lowerBound) }
+        guard !range.isEmpty, let at = groups.indices.filter({ shared(groups[$0]) > 0 }).max(by: { shared(groups[$0]) < shared(groups[$1]) }) else { return nil }
+        var group = groups[at]
+        let lower = min(group.start, range.lowerBound), upper = max(group.end, range.upperBound)
+        let shift = AudioTrackEditing.seconds(ticks: group.start - lower, bpm: bpm)
+        for index in group.takes.indices { group.takes[index].offset -= shift }
+        group.start = lower; group.length = upper - lower
+        let pass = TakeRef(assetID: assetID, offset: skip + AudioTrackEditing.seconds(ticks: lower - recordStart, bpm: bpm),
+                           number: (group.takes.map(\.number).max() ?? 0) + 1)
+        group.takes.append(pass)
+        group.comp = assign(group.comp, range: range, take: pass.id)
+        // A full group lets go of its oldest take that is not heard.
+        let heard = Set(group.comp.compactMap(\.take))
+        while group.takes.count > TakeGroup.maximumTakes, let old = group.takes.firstIndex(where: { !heard.contains($0.id) }) { group.takes.remove(at: old) }
+        for other in groups.indices where other != at && shared(groups[other]) > 0 { groups[other].comp = assign(groups[other].comp, range: range, take: nil) }
+        groups[at] = group
+        return pass.number
+    }
+
     static func overlap(_ clip: AudioClip, _ range: Range<Int>, _ bpm: Double) -> Int {
         max(0, min(clip.end(bpm: bpm), range.upperBound) - max(clip.start, range.lowerBound))
     }

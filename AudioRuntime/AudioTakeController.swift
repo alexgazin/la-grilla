@@ -176,20 +176,18 @@ enum TakePlacement {
         return number
     }
 
-    /// Punch-in over `range`: into the take group that already covers it, else a new group whose take
+    /// Punch-in over `range`: into the take group it touches, else a new group whose take
     /// 1 is the old clip under the range (when one clip covers it all) and take 2 the punch.
     private static func punch(_ record: AudioAssetRecord, range: Range<Int>, startTick: Int, skip: Double, usable: Double, track: inout AudioTrack, bpm: Double) throws -> Int {
         func fileTime(_ tick: Int) -> Double { skip + AudioTrackEditing.seconds(ticks: tick - startTick, bpm: bpm) }
         guard fileTime(range.lowerBound) >= 0, fileTime(range.lowerBound) < usable else { throw TakePlacementError.nothingKept }
         var groups = track.takeGroups ?? []
-        if let at = groups.firstIndex(where: { $0.start <= range.lowerBound && range.upperBound <= $0.start + $0.length && fileTime($0.start) >= 0 }) {
-            var group = groups[at]
-            let pass = TakeRef(assetID: record.id, offset: fileTime(group.start), number: (group.takes.map(\.number).max() ?? 0) + 1)
-            group.takes = Array((group.takes + [pass]).suffix(TakeGroup.maximumTakes))
-            group.comp = CompEditing.choose(pass.id, in: range, comp: group.comp, group: group)
-            groups[at] = group
+        // 84: also when the recording began after the group did: the pass went into a group of its own, and both sounded at once.
+        if let number = AudioComp.joinPunch(record.id, over: range, recordStart: startTick, skip: skip, groups: &groups, bpm: bpm) {
             track.takeGroups = groups
-            return pass.number
+            track.clips = carve(range, from: track.clips, bpm: bpm)
+            guard track.clips.count <= AudioTrackEditing.audio2MaximumClips else { throw TakePlacementError.tooManyClips }
+            return number
         }
         var group = TakeGroup(start: range.lowerBound, length: range.count)
         if let old = track.clips.first(where: { $0.start <= range.lowerBound && $0.end(bpm: bpm) >= range.upperBound }) {

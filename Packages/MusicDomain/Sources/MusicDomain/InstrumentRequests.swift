@@ -280,7 +280,10 @@ public enum InstrumentRequest {
             if ["grand-steinway", "rhodes", "honky-tonk"].contains(named.entry.id) { return (named.entry, named.length + ends(index + named.length, with: ["piano", "пиан"])) }
             return named.entry.id == "hang" && ["hang", "hand", "ханг", "хэнд", "хенд"].contains(where: { word.hasPrefix($0) }) ? (named.entry, hangLength(words, at: index)) : named
         }
-        // 84: «рок-гитара», "lead-guitar", «электро-гитара» and "hand-pan" are two words in one.
+        return hyphenated(word)
+    }
+    /// 84: «рок-гитара», "lead-guitar", «электро-гитара» and "hand-pan" are two words in one.
+    private static func hyphenated(_ word: String) -> (entry: InstrumentEntry, length: Int)? {
         let parts = word.split(separator: "-").map(String.init), whole = parts.joined()
         guard parts.count > 1, let last = parts.last else { return nil }
         if ["handpan", "хэндпан", "хендпан", "электрогитар", "steeldrum", "steelpan", "стилдрам", "стилпан", "стилпэн"].contains(where: { whole.hasPrefix($0) }) { return InstrumentWords.match(whole, next: "") }

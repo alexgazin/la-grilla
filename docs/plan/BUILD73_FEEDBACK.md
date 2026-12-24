@@ -821,3 +821,25 @@ Known limits: the loudness of the ghosts has no control of its own, and on the s
 - `watch_busy_app.sh` now also takes a stack when the test's log says that the app does not answer; it only noticed a busy core before.
 - The levels of a "track in a minute" now come in the simulator with a shorter measurement for the tests (`--levels-short`). The full
   measurement has never finished there; on Linux it takes 6 to 10 s a track.
+
+## 84 · The composer fits the stack of a background thread
+The domain suite died with signal 11 on a Mac and passed on Linux. A thread that is not the main one has 512 KB of stack on iOS and macOS, on
+Linux 8 MB. A debug build needed up to 448 KB for one request and more than 512 KB for "Whole song"; Linux with `ulimit -s 512` died too.
+- The optimised build that goes on a phone was measured on Linux: 176 KB for a request, 240 KB for "Whole song", no growth with the length of the
+  words. So this was no crash of the released app as far as measured; it was not measured on a phone.
+- Three functions held most of it: the instrument table written as one literal (202 KB, now in groups of eight), `ClaudeBacking.written` (204 KB,
+  now 101 KB with its steps as local functions in the same order) and `WholeSongPipeline.perform` (69 KB, a function for each step now).
+- A request now needs about 304 to 336 KB in a debug build, "Whole song" 432 to 464 KB.
+- `domain-linux.yml` runs the suite with 480 KB, so Linux finds the next one.
+- iPad Air on its side: `testFloatingBarsDoNotCover` swiped from the middle of the scroll view, and the hint rail lay there and kept the swipe.
+  It drags on the grid itself now. The grid did not move in the recording of either attempt; no bar covered the last track.
+
+## 84 · A punch-in joins the takes it was sung over
+- Found by `testPunchInAddsATakeToTheGroup` on a slow machine, and a fault of the app since build 60: the pass joined the group of takes only when the
+  recording had begun no later than the group. The run-up is one bar, so a punch into bar 6 of an eight-bar group, or into bar 2 when the song had no
+  time for the whole run-up, made a second group, and the old and the new pass sounded at once.
+- `AudioComp.joinPunch` puts the pass into the group it touches wherever the file began. The group grows when the range is longer, another group under
+  the range is silent there, and a full group lets go of a take that is not heard. `Build84PunchTests`.
+- Not repaired: takes that are already in two overlapping groups in a saved song stay so; Undo or silence one of them.
+- `testPresetRoomAndTuneOnTheTrack`: one short drag of the test ended at 36 and 38 % instead of 50 on a slow machine. The case tries again and takes
+  45 to 55. Why the drag falls short is not known; on a phone it was not seen or looked for.

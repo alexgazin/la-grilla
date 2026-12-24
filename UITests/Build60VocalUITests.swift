@@ -131,8 +131,10 @@ final class Build60VocalUITests: XCTestCase {
         XCTAssertTrue(eventually { (self.any(app, "audio.fx.0").value as? String) == "Pop" }, "The Pop preset")
         let room = any(app, "audio.room.0")
         app.reach(room, in: app.sheetBand())
-        room.adjust(toNormalizedSliderPosition: 0.5)
-        XCTAssertTrue(eventually { (room.value as? String ?? "").contains("50") }, "Half the room")
+        // "A best effort", says XCTest: on a slow machine one short drag ends short of the place (36 and 38 % in December).
+        func half() -> Bool { (45...55).contains(Int((room.value as? String ?? "").filter(\.isNumber)) ?? 0) }
+        for _ in 0..<4 { if half() { break }; room.adjust(toNormalizedSliderPosition: 0.5); _ = eventually(3, half) }
+        XCTAssertTrue(eventually(10, half), "Half the room: \(room.value ?? "-")")
         openTheCard(app)
         app.flip(any(app, "audio.live-tune"), in: app.sheetBand())
         XCTAssertTrue(eventually { (self.any(app, "audio.live-tune").value as? String) == "1" }, "Live tuning on")

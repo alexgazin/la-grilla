@@ -479,23 +479,31 @@ public enum WholeSongPipeline {
 
     /// One step of a run (the app calls the Claude steps through `ClaudeRunner` instead).
     public static func perform(_ step: WholeSongStep, run: WholeSongRun, mode: Mode, language: String, defaults: SoundDefaults) throws -> (WholeSongDraft, ClaudeUsage?) {
-        let brief = run.brief
+        // 84: a function for each step: together their results took 69 KB of the 512 KB of stack a background thread has.
         switch step {
-        case .plan: return try answer(SongPlanTask.self, input: .init(brief: brief, language: language), mode: mode)
-        case .melody:
-            guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
-            return try answer(GuideMelodyTask.self, input: .init(brief: brief, draft: draft, language: language), mode: mode)
-        case .lyrics:
-            guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
-            return try answer(LyricsDraftTask.self, input: .init(brief: brief, draft: draft, language: language), mode: mode)
-        case .sound:
-            guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
-            let style = [brief.genre.map(\.title), brief.description].compactMap { $0 }.joined(separator: " ")
-            return (WholeSongRules.sound(draft, defaults: defaults, words: style), nil)
-        case .guide:
-            guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
-            return (try WholeSongRules.guide(draft, brief: brief), nil)
+        case .plan: return try answer(SongPlanTask.self, input: .init(brief: run.brief, language: language), mode: mode)
+        case .melody: return try melody(run, mode: mode, language: language)
+        case .lyrics: return try lyrics(run, mode: mode, language: language)
+        case .sound: return try sound(run, defaults: defaults)
+        case .guide: return try guide(run)
         }
+    }
+    private static func melody(_ run: WholeSongRun, mode: Mode, language: String) throws -> (WholeSongDraft, ClaudeUsage?) {
+        guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
+        return try answer(GuideMelodyTask.self, input: .init(brief: run.brief, draft: draft, language: language), mode: mode)
+    }
+    private static func lyrics(_ run: WholeSongRun, mode: Mode, language: String) throws -> (WholeSongDraft, ClaudeUsage?) {
+        guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
+        return try answer(LyricsDraftTask.self, input: .init(brief: run.brief, draft: draft, language: language), mode: mode)
+    }
+    private static func sound(_ run: WholeSongRun, defaults: SoundDefaults) throws -> (WholeSongDraft, ClaudeUsage?) {
+        guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
+        let style = [run.brief.genre.map(\.title), run.brief.description].compactMap { $0 }.joined(separator: " ")
+        return (WholeSongRules.sound(draft, defaults: defaults, words: style), nil)
+    }
+    private static func guide(_ run: WholeSongRun) throws -> (WholeSongDraft, ClaudeUsage?) {
+        guard let draft = run.draft else { throw GeneratorError.emptyAnswer }
+        return (try WholeSongRules.guide(draft, brief: run.brief), nil)
     }
 
     static func answer<T: ClaudeTask>(_ task: T.Type, input: T.Input, mode: Mode) throws -> (WholeSongDraft, ClaudeUsage?) where T.Output == WholeSongDraft {
