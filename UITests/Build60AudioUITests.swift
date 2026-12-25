@@ -46,15 +46,21 @@ final class Build60AudioUITests: XCTestCase {
 
     @MainActor private func back(_ app: XCUIApplication) { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
+    /// 85 · The low rows of a voice's chain: `testRowsFollowTheTextSize` measures every one of them at two text sizes.
+    private static let chainTexts = ["Compressor", "Evens out the level", "Saturation", "Warmth and density"]
+
     @MainActor private func audit(_ app: XCUIApplication) throws {
         // Functional drawing (meters, take lanes) is decorative to VoiceOver; contrast is checked by the palette audit.
         // 84: at the largest text the rows low in the list leave the screen, and the audit calls a text it does not find at
         // every size "partially unsupported": "Room" in one try, "Vocal studio" in the next, both in the body style.
         // Those rows are measured by `testRowsFollowTheTextSize` instead; a text of fixed size is "unsupported" and still fails.
+        // 85: a small text is also called "unsupported" that way: "Warmth and density" on 25 December, although the recording shows it
+        // growing. The texts of `chainTexts` are therefore judged by their measured height alone, never by the audit.
         let middle = app.windows.firstMatch.frame.midY
         for kinds in Host.audits(.dynamicType, .sufficientElementDescription, .hitRegion) {
             try app.auditInTime(for: kinds) { issue in
                 guard let element = issue.element else { return false }
+                if issue.auditType == .dynamicType, Self.chainTexts.contains(element.label) { return true }
                 if issue.auditType == .dynamicType, issue.compactDescription.contains("partially"), element.frame.midY > middle { return true }
                 return element.identifier.hasPrefix("audio.level") || element.identifier == "audio.comp.lane"
             }
@@ -244,9 +250,11 @@ final class Build60AudioUITests: XCTestCase {
             defer { app.terminate() }
             var found: [String: CGFloat] = [:]
             tap("audio.fx.0", in: app)
-            let slot = app.staticTexts["Compressor"].firstMatch
-            reveal(slot, in: app)
-            found["Compressor"] = slot.frame.height
+            for name in Self.chainTexts {
+                let text = app.staticTexts[name].firstMatch
+                if !text.exists { reveal(text, in: app) }
+                found[name] = text.frame.height
+            }
             back(app)
             for name in ["Room", "Vocal studio"] {
                 let text = app.staticTexts[name].firstMatch
@@ -257,6 +265,7 @@ final class Build60AudioUITests: XCTestCase {
         }
         let usual = heights("UICTContentSizeCategoryL"), large = heights("UICTContentSizeCategoryAccessibilityL")
         for (name, height) in usual {
+            XCTAssertGreaterThan(height, 0, "\(name) has a height")
             XCTAssertGreaterThan(large[name] ?? 0, height * 1.4, "\(name) grows with the text size: \(height) → \(large[name] ?? 0)")
         }
     }
