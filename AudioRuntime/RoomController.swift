@@ -66,6 +66,14 @@ import UIKit
     /// Joining: whose room (for "Waiting for Anya to let you in").
     private(set) var joiningHost = ""
     private(set) var connectFailed = false
+    /// What the guest's strip says about the connection. The client is not observed, so the tick copies these from it once a
+    /// second and only when they change: a screen that read the client itself kept the old words until something else redrew it.
+    private(set) var weakConnection = false
+    private(set) var catchingUp = false
+    /// The guest's tracks whose sound is still on the host (stems before they are offered).
+    private(set) var missingSounds = false
+    /// UI tests: what the in-process bot could do (`RoomBot.transportDiagnostics`).
+    private(set) var botDiagnostics: String?
 
     @ObservationIgnored private var host: RoomHost?
     @ObservationIgnored private var client: RoomClient?
@@ -74,6 +82,8 @@ import UIKit
     @ObservationIgnored private var listener: RoomListener?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var ticks = 0
+    /// The oldest edit on its way to the host when `followConnection` last looked.
+    @ObservationIgnored private var oldestSent: UUID?
     @ObservationIgnored private var joinedRoom: NearbyRoom?
     @ObservationIgnored private var localCopyID: UUID?
     @ObservationIgnored private var preRoom: Project?
@@ -111,17 +121,14 @@ import UIKit
     var roomTitle: String { RoomCopy.format("%@'s room", hostDisplayName) }
     var receiving: (received: Int, total: Int)? { if case .receiving(let received, let total)? = guestPhase { return (received, total) }; return nil }
     var code: String? { if case .waiting(let code)? = guestPhase { return code }; return nil }
-    /// The guest's tracks whose sound is still on the host (stems before they are offered).
-    var missingSounds: Bool { client?.missingSounds ?? false }
-    var botDiagnostics: String? { bot?.transportDiagnostics }
 
     /// The strip's status word (design §2.5).
     var status: String {
         if let flash { return flash }
         if offline { return RoomCopy.text("offline · retrying") }
         if settings.hostAway, !isHost { return RoomCopy.format("%@ left La Grilla; the room is waiting", hostDisplayName) }
-        if let roundTrip = client?.clock.roundTrip, roundTrip > RoomProtocol.weakRoundTripSeconds { return RoomCopy.text("weak connection") }
-        if client?.hasUnconfirmedEdits == true, client?.pending.contains(where: \.sent) == true, ticks % 20 > 14 { return RoomCopy.text("catching up…") }
+        if weakConnection { return RoomCopy.text("weak connection") }
+        if catchingUp { return RoomCopy.text("catching up…") }
         return RoomCopy.text("together")
     }
 
@@ -487,6 +494,7 @@ import UIKit
         localCopyID = nil; preRoom = nil; joinedRoom = nil; pendingLink = nil; offlineSince = nil
         transport = RoomTransportState(); trim.reset()
         conflict = nil; presenceHint = nil; flash = nil; tempoToast = nil
+        weakConnection = false; catchingUp = false; missingSounds = false; oldestSent = nil
         if !keepMessage { closedMessage = nil }
         setTrim(1)
         ScreenAwake.hold(.room, false)
@@ -795,10 +803,25 @@ import UIKit
         host?.tick(); client?.tick(); bot?.tick()
         if let host, joinRequests.map(\.id) != host.requests.map(\.id) { joinRequests = host.requests }
         if ticks % 5 == 0, joined { updateFocus() }
-        if ticks % 20 == 0 { followTimeline() }
+        if ticks % 20 == 0 { followTimeline(); followConnection() }
         if role == .none, discovery == .searching, nearby.isEmpty, !longSearch, Self.now() - searchStarted > 20, onWiFi || isLoopback { longSearch = !isLoopback }
         joinFromLink()
         reconnectIfDue()
+    }
+
+    /// Once a second: the words about the connection. "Catching up…" is for one edit the host has left unanswered from one
+    /// look to the next, not for edits that are answered at once while the guest keeps editing.
+    private func followConnection() {
+        let weak = (client?.clock.roundTrip).map { $0 > RoomProtocol.weakRoundTripSeconds } ?? false
+        if weakConnection != weak { weakConnection = weak }
+        let sent = client?.pending.first(where: \.sent)?.batch.batchID
+        let behind = sent != nil && sent == oldestSent
+        oldestSent = sent
+        if catchingUp != behind { catchingUp = behind }
+        let missing = client?.missingSounds ?? false
+        if missingSounds != missing { missingSounds = missing }
+        let diagnostics = bot?.transportDiagnostics
+        if botDiagnostics != diagnostics { botDiagnostics = diagnostics }
     }
 
     /// A QR join waits until the browser finds the room with that id.

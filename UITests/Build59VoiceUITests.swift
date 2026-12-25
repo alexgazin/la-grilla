@@ -35,11 +35,12 @@ final class Build59VoiceUITests: XCTestCase {
         return condition()
     }
 
-    /// Scrolls until `element` is on screen above the floating bottom bar ("Add …").
+    /// Scrolls until `element` is on screen above the floating bottom bar ("Add …") and below the sheet's own bar: a chip
+    /// under that bar's blur still counts as hittable, and a tap at it lands on the bar.
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, up: Bool = true) {
         let scroll = app.scrollViews["voice.review-scroll"]
         func visible() -> Bool {
-            guard element.exists, element.isHittable else { return false }
+            guard element.exists, element.isHittable, element.frame.midY > app.sheetBand().lowerBound else { return false }
             let bar = app.buttons["voice.apply"]
             guard bar.exists, bar.identifier != element.identifier else { return true }
             return element.frame.maxY < bar.frame.minY - 4

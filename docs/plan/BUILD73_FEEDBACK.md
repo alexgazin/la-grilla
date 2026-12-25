@@ -886,3 +886,12 @@ The next run (51648475567, the same app with the tests repaired). Domain suite o
 - "Sound for new songs": the list makes its rows as they come near, and the second row was expected while the first stood at the very bottom.
 - The comparison of the grid with the feel was never seen: the simulator did not start the app for the first minute after its boot, both tries fell into it. The groups wait for a quiet moment first.
 - The Tape's screens: with the ring in sight and all four heads turning, a look at the big button took minutes. The sound is not the reason (Shimmer takes 11 % of one core unoptimised, 1 % optimised, measured on Linux), and nothing but the ring is drawn again while a tape plays. The simulator could not draw the ring sixty times a second on three cores and answer as well. The tests draw it fifteen times a second on every machine now, and there is one case for each language. How the ring runs on a phone at the full rate has not been measured.
+
+The third run (51672965015, the same app). Machine 6 ran 69 cases of build 84 for the first time; two failed on both tries:
+
+- `testMelodyExpression`: after "Flat" the key's chip stood behind the sheet's own bar, where it still counts as hittable, and the tap landed on the
+  bar. A fault of the case; its `reveal` asks for the chip below the bar now.
+- `testHostOnlyTransport`: the switch was on, but the line about the test's own guest kept its old words. The screen read them from an object that is
+  not observed. The same was true of what a guest reads: "weak connection", "catching up…" and "audio on host's device" could come late, or stay
+  after their time, until something else redrew the strip or the panel. Since build 61. `RoomController.followConnection` looks once a second and
+  tells the screens what changed. This is a change of the app after the file of build 84 was made; it ships with 85. Not tried between two phones.
