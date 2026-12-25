@@ -95,19 +95,33 @@ final class Build84PlayerUITests: XCTestCase {
 
     /// 85 · The slider stood at the finger's place and then jumped back to one it had passed, when the app was busy as the finger left.
     @MainActor func testTheSliderStaysWhereTheFingerLeftItInABusyApp() throws {
-        let app = launch("grid", ["--busy-sliders"])
+        XCTAssertEqual(try busyDrags([]), [], "The song stands where the finger left the slider")
+    }
+
+    /// 85 · For one run only: the same drags with the wait of build 84, to compare what the slider says.
+    @MainActor func testTheBusySliderWithTheWaitOfBuild84() throws {
+        print("Build 84 misses \(try busyDrags(["--slider-looks=1"]))")
+    }
+
+    /// Drags from end to end in an app that is held up; what the slider said, and the drags that ended somewhere else.
+    @MainActor private func busyDrags(_ extra: [String]) throws -> [String] {
+        let app = launch("grid", ["--busy-sliders"] + extra)
         let slider = app.sliders["transport.scrubber"]
         XCTAssertTrue(slider.waitForExistence(timeout: 30), "The song has a slider")
         let total = try XCTUnwrap(seconds(slider)).total
-        var missed: [String] = []
-        for place in [0.5, 0.1, 0.8, 0.3, 0.9, 0.5] {
+        var missed: [String] = [], said: [String] = []
+        for place in [0.9, 0.1, 0.9, 0.1, 0.9, 0.1] {
             slider.adjust(toNormalizedSliderPosition: place)
             // Longer than the busy time: what the slider shows then is where the song stands.
-            RunLoop.current.run(until: Date().addingTimeInterval(4 * Host.pace))
+            RunLoop.current.run(until: Date().addingTimeInterval(5 * Host.pace))
             let now = seconds(slider)?.now ?? -100
             if abs(Double(now) - Double(total) * place) > Double(total) / 5 { missed.append("\(place): \(now) of \(total) s") }
+            let lines = (app.buttons["perform.transport"].value as? String ?? "").components(separatedBy: "\n")
+            said.append("to \(place), ends at \(now) of \(total) s: " + (lines.last { $0.contains("s slider ") }?.components(separatedBy: " | ").first ?? "nothing said"))
         }
-        XCTAssertEqual(missed, [], "The song stands where the finger left the slider")
+        print(said.joined(separator: "\n"))
+        let words = XCTAttachment(string: said.joined(separator: "\n")); words.name = "85-slider-words"; words.lifetime = .keepAlways; add(words)
+        return missed
     }
 
     @MainActor func testTheSongHasASliderAndAVolumeUprightAndOnItsSide() throws {

@@ -57,7 +57,8 @@ final class Build66TransportUITests: XCTestCase {
         XCTAssertTrue(build.waitForExistence(timeout: 5) && build.isEnabled)
         build.tap()
         let take = app.buttons["song.take"]
-        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45) && take.exists, "The song is built")
+        // 85: as in Build65GridUITests; the last step alone took 90 seconds on an Intel machine.
+        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: Host.pace > 1 ? 150 : 45) && take.exists, "The song is built")
         take.tap()
         XCTAssertTrue(eventually(20) { self.app(app, hasBars: 48) }, "The 48-bar song is open: \(current(app))")
     }
@@ -74,7 +75,8 @@ final class Build66TransportUITests: XCTestCase {
 
     /// Touch and hold the loop switch: its menu.
     @MainActor private func loopMenu(_ app: XCUIApplication, item: String) {
-        app.buttons["transport.loop"].firstMatch.press(forDuration: 1.0)
+        // 85: the finger stays until a slow machine has opened the menu; let go before, the hold counts as a tap and turns the loop off.
+        app.buttons["transport.loop"].firstMatch.press(forDuration: 1.0 * Host.pace)
         let button = app.buttons[item]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "The loop switch's menu offers \(item)")
         button.tap()
@@ -206,7 +208,7 @@ final class Build66TransportUITests: XCTestCase {
         undo.tap()
         XCTAssertTrue(eventually { (mute.value as? String) == "Off" }, "The transport's Undo took the mute back")
 
-        undo.press(forDuration: 1.0)
+        undo.press(forDuration: 1.0 * Host.pace)
         let redo = app.buttons["transport.redo"]
         XCTAssertTrue(redo.waitForExistence(timeout: 5), "Touch and hold offers Redo")
         redo.tap()
@@ -263,7 +265,7 @@ final class Build66TransportUITests: XCTestCase {
         XCTAssertTrue(eventually(5) { !reset.exists }, "The popover closes")
 
         // A long press on a row's free space opens the same details.
-        any(app, "mixer.strip.1").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.0)
+        any(app, "mixer.strip.1").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.0 * Host.pace)
         XCTAssertTrue(app.buttons["mixer.details.reset-level"].waitForExistence(timeout: 5), "A long press on the row opens its details")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
 

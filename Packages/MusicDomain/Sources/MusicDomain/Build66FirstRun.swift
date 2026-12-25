@@ -319,15 +319,17 @@ public struct NoteCaptureBuffer: Sendable {
         notes.removeAll { now - $0.end > Self.retention }
     }
 
-    /// The notes of the last `seconds` before `now` (held notes end at `now`), laid into a part `length` ticks
+    /// The notes of the last `seconds` up to the last key played (held notes end at `now`), laid into a part `length` ticks
     /// long that starts at song tick `partStart`. Notes played over the running transport keep their place in
     /// the part (a loop pass wraps); a later pass replaces an earlier note of the same pitch on the same tick.
     /// Notes played with the transport stopped start the part and follow at `bpm`. Durations follow `bpm`.
     public func capture(lastSeconds seconds: Double, now: Double, bpm: Double, partStart: Int, length: Int) -> [NoteEvent] {
         guard seconds > 0, bpm.isFinite, bpm > 0, length > 0 else { return [] }
         let ticksPerSecond = bpm * Double(ppq) / 60
-        var recent = notes.filter { now - $0.start <= seconds && $0.start <= now }
-        for open in held.values where now - open.start <= seconds { var closed = open; closed.end = now; recent.append(closed) }
+        // 85: the pass ends with the last key played, not with the tap on the button. After a pause longer than the part the button did nothing.
+        guard let last = (notes.map(\.start) + held.values.map(\.start)).filter({ $0 <= now }).max() else { return [] }
+        var recent = notes.filter { last - $0.start < seconds && $0.start <= now }
+        for open in held.values where last - open.start < seconds { var closed = open; closed.end = now; recent.append(closed) }
         recent.sort { $0.start < $1.start }
         guard !recent.isEmpty else { return [] }
         let firstFree = recent.first { $0.tick == nil }?.start

@@ -55,8 +55,9 @@ final class Build60SongUITests: XCTestCase {
 
     /// The steps give way to the result the moment the song is built, so a row can leave between
     /// two reads. A query count is 0 for a row that is gone; reading `.value` would fail the test.
+    /// 85: the Intel machines run the song's code unoptimised; the last step (the guide's choir) was still being computed after 110 seconds.
     @MainActor private func done(_ app: XCUIApplication, _ rows: [Int], timeout: TimeInterval = 30) -> Bool {
-        eventually(timeout) {
+        eventually(Host.pace > 1 ? max(timeout, 150) : timeout) {
             app.buttons["song.sing"].exists || rows.allSatisfy { row in
                 app.descendants(matching: .any)
                     .matching(NSPredicate(format: "identifier == %@ AND value == %@", "song.step.\(row)", "done")).count > 0

@@ -160,7 +160,8 @@ final class DeviceRecoveryTests: XCTestCase {
         name.tap()
         name.typeText("Offline recovery")
         app.buttons["project.create"].tap()
-        wait(app.navigationBars["New project"]) { !app.navigationBars["New project"].exists }
+        // 85: the project is written and opened behind "Creating project…", 14 to 18 seconds on the Intel machines.
+        wait(app.navigationBars["New project"], timeout: Host.pace > 1 ? 15 : 5) { !app.navigationBars["New project"].exists }
         XCTAssertTrue(app.staticTexts["Offline recovery"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["project.create-error"].exists)
         let chord = firstChord(in: app)
@@ -378,7 +379,9 @@ final class DeviceRecoveryTests: XCTestCase {
             if condition() { return }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
-        XCTFail("Expected UI state did not settle within \(timeout) seconds for \(element)")
+        // 85: one look on a busy machine can take longer than what was left of the time; the state counts as it is now.
+        if condition() { return }
+        XCTFail("Expected UI state did not settle within \(timeout * Host.pace) seconds for \(element)")
     }
 
     private func keepReport(_ text: String, name: String) {

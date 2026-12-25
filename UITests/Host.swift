@@ -68,13 +68,18 @@ extension XCUIApplication {
 }
 
 extension XCUIElement {
-    /// 85 · Types into a field once it has the keyboard, then presses Return. On the Intel machines the letters could come while the keyboard was
+    /// 85 · Types into an empty field once it has the keyboard, then presses Return. On the Intel machines the letters could come while the keyboard was
     /// still rising, and none of them arrived; there the field is asked for them, and an untouched one gets them again.
     @MainActor func enter(_ words: String, andReturn: Bool = true) {
         let before = value as? String
         if !becomes("hasKeyboardFocus == true", within: 5) { tap(); _ = becomes("hasKeyboardFocus == true", within: 5) }
         typeText(words)
-        if Host.pace > 1, !changes(from: before, within: 3) { tap(); typeText(words) }
+        if Host.pace > 1, !shows(words, not: before, within: 3) {
+            // Only some of the letters came: they go first. An untouched field shows its placeholder, and there is nothing to delete.
+            let came = value as? String ?? ""
+            if came != before { typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: came.count)) } else { tap() }
+            typeText(words)
+        }
         if andReturn { typeText("\n") }
     }
 
@@ -82,10 +87,10 @@ extension XCUIElement {
         XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: state), object: self)], timeout: seconds) == .completed
     }
 
-    @MainActor private func changes(from before: String?, within seconds: TimeInterval) -> Bool {
+    @MainActor private func shows(_ words: String, not before: String?, within seconds: TimeInterval) -> Bool {
         let deadline = Date().addingTimeInterval(seconds * Host.pace)
         repeat {
-            if value as? String != before { return true }
+            if let now = value as? String, now != before, now.contains(words) { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         } while Date() < deadline
         return false

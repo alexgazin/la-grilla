@@ -933,3 +933,9 @@ With large type the whole "Studio tools" panel opens the menu, not only its word
 the old code first, to learn whether they can show the crash at all.
 
 `sheetBand()` asked a closing sheet's bar for its frame and failed the case when the bar was gone; it takes a snapshot that may fail instead.
+
+## 85 · "Keep what I played" after a pause (25 December)
+
+Found on the slow Intel machines, true on every phone, also in build 84: the button takes the last pass, and measured it back from the tap. After a
+pause longer than the part (8 seconds for four bars at 120 BPM, 2 for one bar) it was lit and did nothing, without a word. The pass ends with the last
+key played now, as long as the five minutes last for which the keys are kept.
