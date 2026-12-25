@@ -171,7 +171,7 @@ extension SteadySlider where Caption == EmptyView, End == EmptyView {
         guard !watching else { return }
         watching = true
         for (own, theirs) in [(#selector(UISlider.lg_setValue(_:animated:)), #selector(UISlider.setValue(_:animated:))),
-                              (#selector(UISlider.lg_setValue(_:)), #selector(setter: UISlider.value))] {
+                              (#selector(UISlider.lg_setValue(_:)), NSSelectorFromString("setValue:"))] {
             if let mine = class_getInstanceMethod(UISlider.self, own), let system = class_getInstanceMethod(UISlider.self, theirs) {
                 method_exchangeImplementations(mine, system)
             }
