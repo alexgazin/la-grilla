@@ -36,6 +36,8 @@ final class PaletteUITests: XCTestCase {
         let apply = app.buttons["palettes.apply"]
         for _ in 0..<5 { if !apply.isHittable { app.scrollViews["palettes.scroll"].swipeUp() } }
         apply.tap()
+        // The mixer is there already while the sheet still slides away, and the sheet has an Undo of its own.
+        XCTAssertTrue(app.navigationBars["Palettes"].waitForNonExistence(timeout: 15), "Apply closes the palettes")
         XCTAssertTrue(open.waitForExistence(timeout: 15))
         XCTAssertTrue(undo.waitForExistence(timeout: 5) && undo.isEnabled)
         let applied = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")

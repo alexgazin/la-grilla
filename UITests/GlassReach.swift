@@ -184,3 +184,14 @@ extension XCUIApplication {
         return reach(element, in: sheetBand(above: bar))
     }
 }
+
+extension XCUIElement {
+    /// 84 · A percent slider moved the way a careful finger does it: from its thumb, slowly, and at rest before the finger
+    /// lifts. A drag let go at speed runs on past the finger on iOS 26.
+    @MainActor func slide(to place: Double) {
+        let now = Double((value as? String ?? "").filter(\.isNumber)).map { $0 / 100 } ?? 0.5
+        // The thumb's centre stays a little inside both ends of the slider.
+        func spot(_ share: Double) -> XCUICoordinate { coordinate(withNormalizedOffset: CGVector(dx: 0.5 + (share - 0.5) * 0.94, dy: 0.5)) }
+        spot(now).press(forDuration: 0.1, thenDragTo: spot(place), withVelocity: .slow, thenHoldForDuration: 0.4)
+    }
+}

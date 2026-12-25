@@ -129,11 +129,11 @@ final class Build60VocalUITests: XCTestCase {
         tap("fx.preset.pop", in: app)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(eventually { (self.any(app, "audio.fx.0").value as? String) == "Pop" }, "The Pop preset")
-        let room = any(app, "audio.room.0")
+        let room = app.sliders["audio.room.0"].firstMatch
         app.reach(room, in: app.sheetBand())
-        // "A best effort", says XCTest: on a slow machine one short drag ends short of the place (36 and 38 % in December).
+        // Not `adjust(toNormalizedSliderPosition:)`: it lets go at full speed, and the slider of iOS 26 runs on (39, 58, 42, 58 % for 50).
         func half() -> Bool { (45...55).contains(Int((room.value as? String ?? "").filter(\.isNumber)) ?? 0) }
-        for _ in 0..<4 { if half() { break }; room.adjust(toNormalizedSliderPosition: 0.5); _ = eventually(3, half) }
+        for _ in 0..<4 { if half() { break }; room.slide(to: 0.5); _ = eventually(3, half) }
         XCTAssertTrue(eventually(10, half), "Half the room: \(room.value ?? "-")")
         openTheCard(app)
         app.flip(any(app, "audio.live-tune"), in: app.sheetBand())
