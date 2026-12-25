@@ -34,7 +34,8 @@ extension XCUIApplication {
         var top = window.minY + 100
         // Stacked sheets: the front one's bar is the lowest.
         for bar in navigationBars.allElementsBoundByIndex where bar.exists {
-            let frame = bar.frame
+            // 84: a sheet that closes takes its bar away between the question and the answer; `frame` then fails the test.
+            guard let frame = try? bar.snapshot().frame else { continue }
             if frame.height > 0, frame.maxY < window.maxY - 120 { top = max(top, frame.maxY + 4) }
         }
         var bottom = window.maxY - XCUIApplication.homeIndicatorStrip
