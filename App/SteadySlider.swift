@@ -1,9 +1,12 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 import MusicDomain
 
 /// 84 · A slider whose last value always counts and which never stops following the song, in whatever order iOS 26 reports the touch
 /// (`SliderHold`). Use it wherever something happens when the finger lets go: a jump in the song, the end of an Undo step, a new preview.
+///
+/// 85: in a busy app the system's slider loses its place too, so the finger itself is watched (`SliderFinger`) and has the last word.
 ///
 /// `moves` runs while the finger is on it, at most once every `pace` seconds (0: every movement). `settles` runs once per drag with the value
 /// the finger left, a moment after it did. Pass `hold` when something beside the slider shows the value under the finger, and `leaves` when the
@@ -36,7 +39,9 @@ struct SteadySlider<Caption: View, End: View>: View {
     }
 
     var body: some View {
-        slider
+        Slider(value: Binding(get: { hold.value ?? value }, set: { new in move(to: new) }), in: range,
+               label: { caption }, minimumValueLabel: { low }, maximumValueLabel: { high }, onEditingChanged: { on in touch(on) })
+            .gesture(SliderFinger(pressed: { press() }, lifted: { start, place in lift(from: start, to: place) }))
             .onDisappear {
                 waiting?.cancel()
                 var last = hold
@@ -44,19 +49,24 @@ struct SteadySlider<Caption: View, End: View>: View {
             }
     }
 
-    @ViewBuilder private var slider: some View {
-        #if DEBUG
-        if SliderTrace.plain {
-            HStack { low; PlainSlider(value: hold.value ?? value, range: range, moves: { move(to: $0) }, touches: { touch($0) }); high }
-        } else { system }
-        #else
-        system
-        #endif
+    private func press() {
+        var next = hold
+        next.press()
+        hold = next
     }
 
-    private var system: some View {
-        Slider(value: Binding(get: { hold.value ?? value }, set: { new in move(to: new) }), in: range,
-               label: { caption }, minimumValueLabel: { low }, maximumValueLabel: { high }, onEditingChanged: { on in touch(on) })
+    /// Shares of the slider's length.
+    private func lift(from start: Double, to place: Double?) {
+        #if DEBUG
+        SliderTrace.note(String(format: "finger %.3f to ", start) + (place.map { String(format: "%.3f", $0) } ?? "-"))
+        #endif
+        let span = range.upperBound - range.lowerBound
+        var next = hold
+        // A twenty-fifth of the way: less than that is the system's own way of following the finger.
+        let resting = next.lift(from: range.lowerBound + start * span, to: place.map { range.lowerBound + $0 * span }, tolerance: span / 25,
+                                at: ProcessInfo.processInfo.systemUptime)
+        hold = next
+        if let resting { rest(for: resting) }
     }
 
     private func touch(_ on: Bool) {
@@ -73,7 +83,6 @@ struct SteadySlider<Caption: View, End: View>: View {
     private func move(to new: Double) {
         #if DEBUG
         SliderStall.begin()
-        SliderTrace.moved(new)
         SliderTrace.note("move \(Self.short(new, range)) held \(hold.value.map { Self.short($0, range) } ?? "-") down \(hold.down)")
         #endif
         let now = ProcessInfo.processInfo.systemUptime
@@ -116,19 +125,81 @@ extension SteadySlider where Caption == EmptyView, End == EmptyView {
     }
 }
 
+/// 85 · Watches the finger over a system slider and takes nothing from it: where it came down, where it left. In shares of the slider's length,
+/// counted from the value the slider had when the finger came; nil when a list took the touch to scroll, or the finger went rather up or down.
+private struct SliderFinger: UIGestureRecognizerRepresentable {
+    let pressed: () -> Void
+    let lifted: (Double, Double?) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> SliderFingerRecognizer { SliderFingerRecognizer(target: nil, action: nil) }
+    func updateUIGestureRecognizer(_ recognizer: SliderFingerRecognizer, context: Context) { recognizer.pressed = pressed; recognizer.lifted = lifted }
+}
+
+@MainActor final class SliderFingerRecognizer: UIGestureRecognizer {
+    fileprivate var pressed: () -> Void = {}, lifted: (Double, Double?) -> Void = { _, _ in }
+    private var finger: UITouch?, start = 0.0, origin = CGPoint.zero, length = 1.0
+
+    override init(target: Any?, action: Selector?) {
+        super.init(target: target, action: action)
+        cancelsTouchesInView = false; delaysTouchesBegan = false; delaysTouchesEnded = false
+    }
+
+    // It never recognizes anything. Only a list that scrolls may end it.
+    override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { other.view is UIScrollView }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard finger == nil else { return }
+        guard let touch = touches.first, let slider = slider(under: touch) else { state = .failed; return }
+        let bounds = slider.bounds, track = slider.trackRect(forBounds: bounds)
+        length = Double(slider.thumbRect(forBounds: bounds, trackRect: track, value: slider.maximumValue).midX
+                        - slider.thumbRect(forBounds: bounds, trackRect: track, value: slider.minimumValue).midX)
+        guard abs(length) > 20, slider.maximumValue > slider.minimumValue else { state = .failed; return }
+        start = Double((slider.value - slider.minimumValue) / (slider.maximumValue - slider.minimumValue))
+        origin = touch.location(in: nil)
+        finger = touch
+        pressed()
+    }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        let end = finger.location(in: nil), across = Double(end.x - origin.x), up = Double(end.y - origin.y)
+        finish(abs(up) > abs(across) ? nil : min(1, max(0, start + across / length)))
+        state = .failed
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        finish(nil)
+        state = .failed
+    }
+
+    override func reset() { super.reset(); if finger != nil { finish(nil) } }
+
+    private func finish(_ place: Double?) { finger = nil; lifted(start, place) }
+
+    private func slider(under touch: UITouch) -> UISlider? {
+        var above = touch.view
+        while let here = above { if let slider = here as? UISlider { return slider }; above = here.superview }
+        return view.flatMap { inside($0, touch) }
+    }
+
+    private func inside(_ view: UIView, _ touch: UITouch) -> UISlider? {
+        if let slider = view as? UISlider { return slider.bounds.insetBy(dx: -12, dy: -12).contains(touch.location(in: slider)) ? slider : nil }
+        for part in view.subviews { if let found = inside(part, touch) { return found } }
+        return nil
+    }
+}
+
 #if DEBUG
-/// 85 · Interface tests with `--runtime-trace`: what the system said of a slider, word for word, a second after it fell silent. Places are
-/// shares of the slider's length, times are milliseconds.
-/// `--plain-slider` puts UIKit's own slider in the place of SwiftUI's, to see which of the two goes back.
+/// 85 · Interface tests with `--runtime-trace`: what the system said of a slider and where the finger was, a second after both fell silent.
+/// Places are shares of the slider's length, times are milliseconds.
 @MainActor enum SliderTrace {
     static var tell: ((String) -> Void)?
-    static let plain = Luz.uiTesting && ProcessInfo.processInfo.arguments.contains("--plain-slider")
-    private static var before: [Double] = [], watching = false
     private static var said: [String] = [], started = 0.0, telling: Task<Void, Never>?
 
     static func note(_ word: String) {
         guard tell != nil else { return }
-        watch()
         let now = ProcessInfo.processInfo.systemUptime
         if said.isEmpty { started = now }
         said.append("\(Int((now - started) * 1000)) \(word)")
@@ -137,88 +208,8 @@ extension SteadySlider where Caption == EmptyView, End == EmptyView {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
             tell?("slider " + said.joined(separator: "; "))
-            said = []; before = []
+            said = []
         }
-    }
-
-    static func written(_ words: @autoclosure () -> String, tracking: Bool) {
-        guard tracking || !said.isEmpty else { return }
-        note(words())
-    }
-
-    /// The second value of a drag and one that turns round say who sent them.
-    static func moved(_ new: Double) {
-        guard tell != nil else { return }
-        before.append(new)
-        let last = before.suffix(3)
-        guard before.count == 2 || last.count == 3 && (last[last.startIndex + 1] - last[last.startIndex]) * (new - last[last.startIndex + 1]) < 0 else { return }
-        note("sent by " + callers())
-    }
-
-    /// The system's functions on the way here, without addresses.
-    static func callers() -> String {
-        let frames: [String] = Thread.callStackSymbols.dropFirst(2).compactMap { line -> String? in
-            let parts = line.split(separator: " ").map(String.init)
-            guard parts.count > 3, !parts[1].hasPrefix("LaGrilla") else { return nil }
-            let name = parts[3...].prefix { $0 != "+" }.joined(separator: " ")
-            return "\(parts[1]):\(name.prefix(110))"
-        }
-        return frames.prefix(30).joined(separator: " < ")
-    }
-
-    /// Every value that is written into a system slider from outside is noted, with who wrote it.
-    private static func watch() {
-        guard !watching else { return }
-        watching = true
-        for (own, theirs) in [(#selector(UISlider.lg_setValue(_:animated:)), #selector(UISlider.setValue(_:animated:))),
-                              (#selector(UISlider.lg_setValue(_:)), NSSelectorFromString("setValue:"))] {
-            if let mine = class_getInstanceMethod(UISlider.self, own), let system = class_getInstanceMethod(UISlider.self, theirs) {
-                method_exchangeImplementations(mine, system)
-            }
-        }
-    }
-}
-
-private extension UISlider {
-    @objc func lg_setValue(_ new: Float, animated: Bool) {
-        let by = isTracking ? " by \(SliderTrace.callers())" : ""
-        SliderTrace.written("written \(new) over \(value) animated \(animated) tracking \(isTracking) of \(maximumValue)\(by)", tracking: isTracking)
-        lg_setValue(new, animated: animated)
-    }
-    @objc func lg_setValue(_ new: Float) {
-        SliderTrace.written("set \(new) over \(value) tracking \(isTracking) of \(maximumValue)", tracking: isTracking)
-        lg_setValue(new)
-    }
-}
-
-/// 85 · UIKit's slider with nothing between it and the finger: nobody writes into it while the finger is down.
-private struct PlainSlider: UIViewRepresentable {
-    let value: Double
-    let range: ClosedRange<Double>
-    let moves: (Double) -> Void
-    let touches: (Bool) -> Void
-
-    @MainActor final class Target: NSObject {
-        var moves: (Double) -> Void = { _ in }, touches: (Bool) -> Void = { _ in }
-        @objc func moved(_ slider: UISlider) { moves(Double(slider.value)) }
-        @objc func began(_ slider: UISlider) { touches(true) }
-        @objc func ended(_ slider: UISlider) { moves(Double(slider.value)); touches(false) }
-    }
-
-    func makeCoordinator() -> Target { Target() }
-
-    func makeUIView(context: Context) -> UISlider {
-        let slider = UISlider()
-        slider.addTarget(context.coordinator, action: #selector(Target.moved(_:)), for: .valueChanged)
-        slider.addTarget(context.coordinator, action: #selector(Target.began(_:)), for: .touchDown)
-        slider.addTarget(context.coordinator, action: #selector(Target.ended(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
-        return slider
-    }
-
-    func updateUIView(_ slider: UISlider, context: Context) {
-        context.coordinator.moves = moves; context.coordinator.touches = touches
-        slider.minimumValue = Float(range.lowerBound); slider.maximumValue = Float(range.upperBound)
-        if !slider.isTracking, abs(Double(slider.value) - value) > (range.upperBound - range.lowerBound) * 1e-5 { slider.value = Float(value) }
     }
 }
 

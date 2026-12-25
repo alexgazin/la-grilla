@@ -95,17 +95,17 @@ final class Build84PlayerUITests: XCTestCase {
 
     /// 85 · The slider stood at the finger's place and then jumped back to one it had passed, when the app was busy as the finger left.
     @MainActor func testTheSliderStaysWhereTheFingerLeftItInABusyApp() throws {
-        XCTAssertEqual(try busyDrags([]), [], "The song stands where the finger left the slider")
+        XCTAssertEqual(try busyDrags(busy: true), [], "The song stands where the finger left the slider")
     }
 
-    /// 85 · For one run only: the same drags with UIKit's own slider.
-    @MainActor func testTheSameDragsWithAPlainSlider() throws {
-        print("The plain slider misses \(try busyDrags(["--plain-slider"]))")
+    /// 85 · The same drags in an app with nothing else to do.
+    @MainActor func testTheSliderStaysWhereTheFingerLeftIt() throws {
+        XCTAssertEqual(try busyDrags(busy: false), [], "The song stands where the finger left the slider")
     }
 
-    /// Drags from end to end in an app that is held up; what the slider said, and the drags that ended somewhere else.
-    @MainActor private func busyDrags(_ extra: [String]) throws -> [String] {
-        let app = launch("grid", ["--busy-sliders"] + extra)
+    /// Drags from end to end, if asked in an app that is held up; what the slider said, and the drags that ended somewhere else.
+    @MainActor private func busyDrags(busy: Bool) throws -> [String] {
+        let app = launch("grid", busy ? ["--busy-sliders"] : [])
         let slider = app.sliders["transport.scrubber"]
         XCTAssertTrue(slider.waitForExistence(timeout: 30), "The song has a slider")
         let total = try XCTUnwrap(seconds(slider)).total

@@ -930,7 +930,8 @@ same way. Each item has a panel of its own now (`LuzPanelItem`); `testInspectorC
 With large type the whole "Studio tools" panel opens the menu, not only its words.
 
 `Build85ToolsMenuUITests` opens the menu right after launches and again and again, and uses the menus that take their own button away. The cases ran on
-the old code first, to learn whether they can show the crash at all.
+the old code first, to learn whether they can show the crash at all. They passed there too: they guard the menus and prove nothing about the crash,
+which was seen once and whose cause is not known.
 
 `sheetBand()` asked a closing sheet's bar for its frame and failed the case when the bar was gone; it takes a snapshot that may fail instead.
 
@@ -946,3 +947,17 @@ key played now, as long as the five minutes last for which the keys are kept.
 recording of the Intel run a tap on the room's strip came at that moment and opened the song's overview below it. Both hang under the header like a
 toast now, on iPhone and iPad, take no taps and move nothing (`RoomHint`). Notices with a button (a conflict, an edit kept in Versions) still stand
 above the studio: they have to be reached, and some of them leave by themselves too.
+
+## 85 · Sliders in a busy app: the finger has the last word (25 December)
+
+`SliderHold` of build 84 waited for the system's last value. In a busy app that value can be wrong. Traces of slow Intel machines and of an ARM one,
+with the app held up on purpose (`--busy-sliders`): a drag to 0.9 passed 0.815 and ended at 0.331 and 0.314 while the finger was still down, and one
+to 0.1 passed 0.184 and ended at 0.583. No waiting helps there. UIKit's own `UISlider`, which nobody wrote into, did the same (4 of 6 drags), so the
+fault lies in the slider of iOS 26 and not in SwiftUI's use of it.
+
+`SteadySlider` watches the finger beside the system (`SliderFinger`, a recognizer that recognizes nothing): the slider's value when it came down, and
+how far it went along the slider. Where the system's last value is more than a twenty-fifth of the way from that, or missing, the finger's place counts,
+once (`SliderHold.press`, `lift`). Nothing is taken while a finger is on the glass. A tap, a touch the slider did not take, and one that scrolls the
+list under it move nothing. While the finger moves, the knob is still where the system puts it.
+
+`Build84PlayerUITests` drags from end to end in a held-up app and in a quiet one. Other sliders (faders, the Tape, Settings) are still the system's own.

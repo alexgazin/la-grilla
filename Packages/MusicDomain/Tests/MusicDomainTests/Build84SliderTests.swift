@@ -10,6 +10,8 @@ private final class Held {
     @discardableResult func move(to value: Double, at time: Double = 0) -> Double? { hold.move(to: value, at: time) }
     func take() -> Double? { hold.take() }
     func leave() -> Double? { hold.leave() }
+    func press() { hold.press() }
+    @discardableResult func lift(from start: Double, to place: Double?, at time: Double) -> Double? { hold.lift(from: start, to: place, tolerance: 0.04, at: time) }
 }
 
 /// The view around it (`SteadySlider`) by a clock of its own: every word of the system starts the wait anew, and what is taken after it is an
@@ -169,5 +171,77 @@ private final class Told {
         hold.touch(true, at: 20); hold.move(to: 0.7, at: 20.1)
         #expect(hold.leave() == 0.7)
         #expect(!hold.down && hold.leave() == nil)
+    }
+
+    // MARK: 85 · The finger's own place
+
+    /// A busy app, word for word from a slow machine: the drag to 0.9 ended at 0.331 and 0.314 while the finger was still on the slider.
+    @Test func theFingerIsRightWhenTheSystemGoesBack() {
+        let hold = Held()
+        hold.press()
+        hold.touch(true, at: 10); hold.move(to: 0.126, at: 10); hold.move(to: 0.815, at: 10.4); hold.move(to: 0.331, at: 10.7); hold.move(to: 0.314, at: 11.6)
+        #expect(hold.touch(false, at: 11.9) == SliderHold.rest)
+        #expect(hold.take() == nil && hold.value == 0.314, "The finger has not been seen to leave yet")
+        #expect(hold.lift(from: 0, to: 0.9, at: 11.9) == SliderHold.rest)
+        #expect(hold.take() == 0.9)
+        #expect(hold.value == nil && hold.take() == nil, "Once")
+    }
+
+    /// The whole drag was one turn of the main thread: the system says "it has left", without a value.
+    @Test func aDragWithoutAnyValueCounts() {
+        let hold = Held()
+        hold.press()
+        #expect(hold.lift(from: 0, to: 0.9, at: 10) == nil, "Nothing said the slider took it")
+        #expect(hold.touch(false, at: 10.2) == SliderHold.rest)
+        #expect(hold.take() == 0.9 && hold.take() == nil)
+    }
+
+    /// A last value, or a last word, that comes after everything else neither brings the old place back nor starts the song there once more.
+    @Test func aLateWrongValueDoesNotCountEither() {
+        let hold = Held()
+        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.8, at: 10.2)
+        hold.touch(false, at: 10.5); hold.lift(from: 0, to: 0.9, at: 10.5)
+        #expect(hold.take() == 0.9)
+        #expect(hold.move(to: 0.3, at: 10.7) == SliderHold.rest)
+        #expect(hold.take() == nil && hold.value == nil)
+        #expect(hold.touch(false, at: 10.9) == SliderHold.rest && hold.take() == nil)
+        #expect(hold.move(to: 0.3, at: 20) != nil && hold.take() == 0.3, "Much later it is a step of VoiceOver")
+    }
+
+    @Test func theSystemsOwnValueStandsWhereTheyAgree() {
+        let hold = Held()
+        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.88, at: 10.2)
+        hold.touch(false, at: 10.5); hold.lift(from: 0, to: 0.9, at: 10.5)
+        #expect(hold.take() == 0.88, "No jump of a hair's breadth when the finger leaves")
+    }
+
+    /// A tap, a touch the slider did not take, and one that scrolled the list under it move nothing.
+    @Test func aTouchThatIsNoDragMovesNothing() {
+        let hold = Held()
+        hold.press(); hold.touch(true, at: 10); hold.touch(false, at: 10.1); hold.lift(from: 0.5, to: 0.51, at: 10.1)
+        #expect(hold.take() == nil)
+        hold.press(); hold.lift(from: 0.5, to: 0.9, at: 20)
+        #expect(hold.take() == nil)
+        #expect(hold.move(to: 0.6, at: 30) == SliderHold.rest && hold.take() == 0.6, "The step after it is itself")
+        hold.press(); hold.touch(true, at: 40); hold.touch(false, at: 40.2); hold.lift(from: 0.5, to: nil, at: 40.2)
+        #expect(hold.take() == nil)
+        #expect(hold.lift(from: 0, to: 1, at: 41) == nil && hold.take() == nil, "Nobody pressed")
+    }
+
+    /// The next finger comes before the first one's value was taken: its place is kept, not the system's.
+    @Test func aNextTouchKeepsThePlaceOfTheFirst() {
+        let hold = Held()
+        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.3, at: 10.2); hold.touch(false, at: 10.4); hold.lift(from: 0, to: 0.9, at: 10.4)
+        hold.press()
+        #expect(hold.value == 0.9 && hold.take() == nil)
+        hold.touch(true, at: 10.5); hold.touch(false, at: 10.6)
+        #expect(hold.lift(from: 0.9, to: 0.9, at: 10.6) == SliderHold.rest)
+        #expect(hold.take() == 0.9)
+    }
+
+    @Test func aViewThatGoesAwayTakesTheFingersPlace() {
+        let hold = Held()
+        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.3, at: 10.2); hold.touch(false, at: 10.4); hold.lift(from: 0, to: 0.9, at: 10.4)
+        #expect(hold.leave() == 0.9 && hold.leave() == nil)
     }
 }

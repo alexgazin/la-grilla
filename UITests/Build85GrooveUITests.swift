@@ -14,6 +14,11 @@ final class Build85GrooveUITests: XCTestCase {
         return condition()
     }
 
+    /// "80%", "+18 ms later": the number a slider says.
+    @MainActor private func number(_ slider: XCUIElement) -> Int? {
+        Int((slider.value as? String ?? "").filter(\.isNumber))
+    }
+
     @MainActor private func shoot(_ name: String) {
         let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); shot.name = name; shot.lifetime = .keepAlways; add(shot)
     }
@@ -37,7 +42,7 @@ final class Build85GrooveUITests: XCTestCase {
         XCTAssertTrue(eventually(15) { play.label == "Stop" }, "The song plays")
 
         ghosts.adjust(toNormalizedSliderPosition: 0.8)
-        XCTAssertTrue(eventually { (ghosts.value as? String ?? "").contains("%") }, "Ghost notes: \(String(describing: ghosts.value))")
+        XCTAssertTrue(eventually { (self.number(ghosts) ?? 0) >= 60 }, "Ghost notes: \(String(describing: ghosts.value))")
         XCTAssertEqual(play.label, "Stop", "The song plays on")
         shoot("85-groove")
         app.buttons["groove.undo"].firstMatch.tap()
@@ -49,7 +54,7 @@ final class Build85GrooveUITests: XCTestCase {
         app.reach(snare, in: app.sheetBand())
         XCTAssertEqual(snare.value as? String, "On the grid")
         snare.adjust(toNormalizedSliderPosition: 0.8)
-        XCTAssertTrue(eventually { (snare.value as? String ?? "").hasSuffix("ms later") }, "The snare lies back: \(String(describing: snare.value))")
+        XCTAssertTrue(eventually { (snare.value as? String ?? "").hasSuffix("ms later") && (self.number(snare) ?? 0) >= 12 }, "The snare lies back: \(String(describing: snare.value))")
         let late = snare.value as? String ?? "?"
         XCTAssertEqual(play.label, "Stop", "The song still plays")
         play.tap()
