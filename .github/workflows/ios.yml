@@ -279,8 +279,12 @@ jobs:
           if test "$GRILLA_PART" = captures; then
             SCOPE=captures
             GRILLA_NATIVE_LABEL=native-captures
-            FILTER=(-only-testing:LaGrillaUITests/ScreenshotTests/testCaptureNativeScreens -only-testing:LaGrillaUITests/ScreenshotTests/testCaptureStoreScreens)
-            INVENTORY=(--require-test ScreenshotTests/testCaptureNativeScreens --require-test ScreenshotTests/testCaptureStoreScreens)
+            FILTER=()
+            INVENTORY=()
+            for case_name in testCaptureNativeScreens testCaptureNativeSongScreens testCaptureNativeLookScreens testCaptureStoreScreens; do
+              FILTER+=("-only-testing:LaGrillaUITests/ScreenshotTests/$case_name")
+              INVENTORY+=(--require-test "ScreenshotTests/$case_name")
+            done
           elif test "$GRILLA_PART" != focused; then
             SCOPE=part
             GRILLA_NATIVE_LABEL="native-ui-part-$GRILLA_PART"
