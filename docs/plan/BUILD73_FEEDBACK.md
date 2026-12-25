@@ -967,7 +967,17 @@ independent review: every order of the two voices needed a rule of its own, and 
 - A finger that only rests on the knob holds nothing: the song goes on, and the drag starts from where the knob is then.
 - What is gone: the knob no longer turns into a glass lens under the finger. The system draws that only for its own touches.
 
-`Build84PlayerUITests` drags from end to end in a held-up app and in a quiet one. Other sliders (EQ, the Tape, the mixer for large type, Delay in
-Perform, Settings) are still the system's own; the mixer's faders and knobs have gestures of their own and are not concerned.
+`Build84PlayerUITests` drags from end to end in a held-up app and in a quiet one. The mixer's faders and knobs have gestures of
+their own and were never concerned. Every other slider is a `SteadySlider` too (EQ, the Tape, the mixer for large type, Delay in Perform,
+Practice, Settings), and `audit_presentation.py` lets a plain `Slider` stand only where VoiceOver meets it in place of a knob.
+
+A drag is one Undo step of its own: it closes the step before it and its own. Level and pan in a recorded track's sheet and the bass gate used
+to add one for every movement of the finger.
+
+A second review of three readers found six more things, all put right before the first full run: a knob pushed against its end wrote the value
+again (an empty Undo step, Redo gone, a master at silence raised to -24 dB); in the mixer for large type a track that went away under the finger
+could stop the app; a time that grew by a digit beside the slider moved the knob; the menus of a stem's row and of the EQ gain opened under a
+resting finger (the stem's menu hangs on its heading now, the EQ keeps its button "Assign a MIDI knob"); a rolling double tap on the Tape was
+taken for a drag; and a drag after a MIDI knob joined its Undo step.
 
 Found by the same review: in "Doubling" a slider pulled to 0 and up again turned the recorded second take into the artificial copy.

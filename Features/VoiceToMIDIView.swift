@@ -486,7 +486,7 @@ extension VoiceToMIDIView {
                 if options.pitch == .chordTones && !partHasChords{Text("No chords in this part").font(.caption).foregroundStyle(Color.muted)}
                 StudioSegments(title:"Expression",selection:$options.expression,options:[(.bendsAndVibrato,"Bends & vibrato"),(.vibratoOnly,"Vibrato only"),(.flat,"voice.expression.flat")],identifier:"voice.snap.expression")
                 if let name=nonBendingInstrument{Text(verbatim:String(format:NSLocalizedString("%@ doesn't bend notes: the bends are kept but won't sound.",comment:"Voice"),name)).font(.caption).foregroundStyle(Color.muted)}
-                HStack{Text("Timing offset");Slider(value:$options.offsetSeconds,in:-0.25...0.25,step:0.005);Text(verbatim:"\(Int(options.offsetSeconds*1000)) ms").font(.caption.monospaced()).frame(width:56)}
+                HStack{Text("Timing offset");SteadySlider($options.offsetSeconds,in:-0.25...0.25,step:0.005);Text(verbatim:"\(Int(options.offsetSeconds*1000)) ms").font(.caption.monospaced()).frame(width:56)}
                     .accessibilityElement(children:.contain).accessibilityIdentifier("voice.offset")
                 Button("Rebuild notes from source"){resetNotes()}.frame(minHeight:44)
                 Text("Rebuilding replaces manual note corrections. The original recording stays available.").font(.caption).foregroundStyle(Color.muted)

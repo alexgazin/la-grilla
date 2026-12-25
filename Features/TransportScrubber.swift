@@ -48,7 +48,7 @@ struct TransportScrubber: View {
                 Spacer()
                 Text(verbatim: String(format: "%+.1f dB", session.project.master)).font(.subheadline.monospacedDigit()).foregroundStyle(Color.muted)
             }
-            SteadySlider(value: min(6, max(-24, session.project.master)), in: -24...6, moves: { level in set(level) },
+            SteadySlider(value: min(6, max(-24, session.project.master)), in: -24...6, starts: { session.mixerGesture = false }, moves: { level in set(level) },
                          settles: { level in set(level); session.mixerGesture = false })
                 .tint(Color.mint).accessibilityLabel(Text("Volume")).accessibilityIdentifier("transport.volume.slider")
             // 84: 0 dB, as the Mixer's reset.

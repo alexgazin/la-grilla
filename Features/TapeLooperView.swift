@@ -758,7 +758,7 @@ private struct TapeSlider: View {
                 Spacer()
                 Text(verbatim: text(value)).font(.subheadline.monospacedDigit()).foregroundStyle(color)
             }
-            Slider(value: $value, in: range)
+            SteadySlider($value, in: range)
                 .tint(color)
                 .simultaneousGesture(TapGesture(count: 2).onEnded { if center { value = 0 } })
                 .accessibilityLabel(title)
@@ -778,7 +778,7 @@ private struct TapeScenesPanel: View {
             HStack(spacing: 12) {
                 sceneCell("A", stored: model.sceneA != nil, color: TapePalette.heads[2]) { model.storeScene(false) }
                 VStack(spacing: 4) {
-                    Slider(value: $model.morph, in: 0...1)
+                    SteadySlider($model.morph, in: 0...1)
                         .tint(LinearGradient(colors: [TapePalette.heads[2], TapePalette.heads[3]], startPoint: .leading, endPoint: .trailing))
                         .disabled(model.sceneA == nil || model.sceneB == nil)
                         .accessibilityLabel(TapeCopy.text("Morph"))

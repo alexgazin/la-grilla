@@ -449,7 +449,7 @@ struct BassView: View {
         }
         if enabled {Section{
             Picker("Register",selection:Binding(get:{session.project.bassOctave},set:{v in session.edit{try MusicalEditing.setBassRegister(v,in:&$0)}})){Text("Low").tag(-1);Text("Natural").tag(0);Text("High").tag(1)}
-            HStack{Text("Gate");Slider(value:Binding(get:{session.project.bassGate},set:{v in session.edit{$0.bassGate=v}}),in:0.1...1).accessibilityLabel("Bass gate");Text("\(Int(session.project.bassGate*100))%").monospacedDigit()}
+            HStack{Text("Gate");SteadySlider(Binding(get:{session.project.bassGate},set:{v in session.coalescedMusicEdit{$0.bassGate=v}}),in:0.1...1,ends:{session.mixerGesture=false}).accessibilityLabel("Bass gate");Text("\(Int(session.project.bassGate*100))%").monospacedDigit()}
         }.disabled(editingLocked)}
     }.tint(.bass).navigationTitle("Bass")
         // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the bass back as the sheet found it, Done (trailing) keeps it.
@@ -797,7 +797,7 @@ private struct MetronomeSettingsRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             LabeledContent("Level", value: String(format: NSLocalizedString("%+.0f dB", comment: "Metronome level"), audio.metronomeSettings.gainDB))
-            Slider(value: Binding(get: { audio.metronomeSettings.gainDB }, set: { audio.metronomeSettings.gainDB = ($0).rounded() }), in: -24...6, step: 1)
+            SteadySlider(Binding(get: { audio.metronomeSettings.gainDB }, set: { audio.metronomeSettings.gainDB = ($0).rounded() }), in: -24...6, step: 1)
                 .accessibilityLabel("Metronome level").accessibilityIdentifier("settings.metronome.level")
         }
         Toggle("Accent the first beat", isOn: $audio.metronomeSettings.accent).accessibilityIdentifier("settings.metronome.accent")

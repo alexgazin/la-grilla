@@ -594,7 +594,7 @@ struct BackingModeView: View {
                 .pickerStyle(.segmented)
                 HStack {
                     Text(verbatim: BackingCopy.text("Click level"))
-                    Slider(value: clickBinding.levelDB, in: ClickSetup.levelRange, step: 1)
+                    SteadySlider(clickBinding.levelDB, in: ClickSetup.levelRange, step: 1)
                         .accessibilityValue(Text(verbatim: BackingCopy.format("%d dB", Int(clickBinding.wrappedValue.levelDB))))
                 }
                 .frame(minHeight: 44)

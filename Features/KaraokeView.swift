@@ -368,6 +368,7 @@ struct KaraokeScrubber: View {
             let position = min(Double(length), max(0, hold.value ?? transport.heard))
             HStack(spacing: StudioMetrics.tight) {
                 Text(verbatim: PracticeLoop.time(Int(position), bpm: bpm)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
+                    .frame(minWidth: 38, alignment: .trailing)
                 SteadySlider(value: position, in: 0...Double(length), hold: $hold) { place in transport.seek(Int(place)) }
                 .accessibilityIdentifier("karaoke.scrub")
                 Text(verbatim: PracticeLoop.time(length, bpm: bpm)).font(.caption.monospacedDigit()).foregroundStyle(Color.muted)

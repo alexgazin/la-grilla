@@ -144,7 +144,7 @@ private struct TapeLine: View {
                 Spacer()
                 Text(verbatim: text(value)).font(.subheadline.monospacedDigit()).foregroundStyle(color)
             }
-            Slider(value: $value, in: range).tint(color).accessibilityLabel(title).accessibilityValue(text(value))
+            SteadySlider($value, in: range).tint(color).accessibilityLabel(title).accessibilityValue(text(value))
         }
     }
 }

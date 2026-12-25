@@ -909,7 +909,7 @@ private struct AudioTrackCard: View {
         let room = ChainEditing.room(track, project: session.project)
         return VStack(alignment: .leading, spacing: 2) {
             HStack { Text(VocalCopy.text("Room")); Spacer(); Text(verbatim: VocalCopy.percent(room)).font(.body.monospacedDigit()).foregroundStyle(Color.muted) }
-            SteadySlider(value: room, in: 0...1, moves: { value in setRoom(value) }, settles: { value in setRoom(value); session.mixerGesture = false })
+            SteadySlider(value: room, in: 0...1, starts: { session.mixerGesture = false }, moves: { value in setRoom(value) }, settles: { value in setRoom(value); session.mixerGesture = false })
             .accessibilityLabel(Text(VocalCopy.text("Room"))).accessibilityValue(Text(verbatim: VocalCopy.percent(room)))
             .accessibilityIdentifier("audio.room.\(lane)")
             if session.project.studioMix == nil, track.sends != nil {
@@ -928,10 +928,10 @@ private struct AudioTrackCard: View {
 
     private var levelAndPan: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Slider(value: Binding(get: { track.gain }, set: { value in session.edit { p in AudioTrackEditing.setMix(track.id, gain: value, in: &p) } }), in: -40...6, step: 1)
+            SteadySlider(Binding(get: { track.gain }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, gain: value, in: &p) } }), in: -40...6, step: 1, ends: { session.mixerGesture = false })
                 .accessibilityLabel("Level").accessibilityIdentifier("audio.gain.\(lane)")
             Text(String(format: NSLocalizedString("Pan %+.0f", comment: "Audio track"), track.pan * 100)).font(.caption).foregroundStyle(Color.muted)
-            Slider(value: Binding(get: { track.pan }, set: { value in session.edit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }), in: -1...1, step: 0.05)
+            SteadySlider(Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }), in: -1...1, step: 0.05, ends: { session.mixerGesture = false })
                 .accessibilityLabel("Pan").accessibilityIdentifier("audio.pan.\(lane)")
         }
     }

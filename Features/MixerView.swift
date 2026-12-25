@@ -778,11 +778,9 @@ struct MixerView: View {
                     TrackSoundButton(session: session, trackID: track.id)
                     if advanced { eqButton(track) }
                     gainReadout(index: index, gain: track.gain, color: .track(track.role), largeType: true)
-                    Slider(value: gainBinding(index), in: -61...6, step: 1,
-                           onEditingChanged: { _ in session.mixerGesture = false })
+                    SteadySlider(gainBinding(of: track), in: -61...6, step: 1, ends: { session.mixerGesture = false })
                         .accessibilityLabel("Gain \(track.displayName)")
-                    Slider(value: panBinding(index), in: -1...1,
-                           onEditingChanged: { _ in session.mixerGesture = false })
+                    SteadySlider(panBinding(of: track), in: -1...1, ends: { session.mixerGesture = false })
                         .accessibilityLabel("Pan \(track.displayName)")
                         .accessibilityIdentifier("mixer.pan.\(index)")
                     Toggle("Mute", isOn: Binding(get: { session.displayProject.tracks[index].mute },
@@ -808,8 +806,7 @@ struct MixerView: View {
                 .accessibilityIdentifier("mixer.studio").disabled(session.performance.contextActive)
                 if advanced { eqButton(nil) }
                 gainReadout(index: masterBus, gain: session.displayProject.master, color: .mint, largeType: true)
-                Slider(value: gainBinding(masterBus), in: -61...6, step: 1,
-                       onEditingChanged: { _ in session.mixerGesture = false })
+                SteadySlider(gainBinding(masterBus), in: -61...6, step: 1, ends: { session.mixerGesture = false })
                     .accessibilityLabel("Master gain")
             }
             .listRowBackground(Color.panel)
@@ -823,6 +820,19 @@ struct MixerView: View {
     private func gainBinding(_ index: Int) -> Binding<Double> {
         Binding(get: { index == masterBus ? session.displayProject.master : session.displayProject.tracks[index].gain },
                 set: { setGain(index, $0) })
+    }
+
+    /// 85 · By the track itself: it may go away or move up under the finger (someone in the room deletes one, a pedal takes one back).
+    private func gainBinding(of track: Track) -> Binding<Double> {
+        Binding(get: { session.displayProject.tracks.first { $0.id == track.id }?.gain ?? track.gain }, set: { value in
+            if let index = session.displayProject.tracks.firstIndex(where: { $0.id == track.id }) { setGain(index, value) }
+        })
+    }
+
+    private func panBinding(of track: Track) -> Binding<Double> {
+        Binding(get: { session.displayProject.tracks.first { $0.id == track.id }?.pan ?? track.pan }, set: { value in
+            if let index = session.displayProject.tracks.firstIndex(where: { $0.id == track.id }) { panBinding(index).wrappedValue = value }
+        })
     }
 
     private func panBinding(_ index: Int) -> Binding<Double> {
@@ -1434,11 +1444,9 @@ private struct MixerAudioRows: View {
             LabeledContent(VocalCopy.text("Processing"), value: ChainEditing.presetTitle(track.inserts))
         }
         .accessibilityIdentifier("mixer.audio.\(lane).fx")
-        Slider(value: Binding(get: { track.gain }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, gain: value, in: &p) } }), in: -61...6, step: 1,
-               onEditingChanged: { _ in session.mixerGesture = false })
+        SteadySlider(Binding(get: { track.gain }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, gain: value, in: &p) } }), in: -61...6, step: 1, ends: { session.mixerGesture = false })
             .accessibilityLabel(Text(verbatim: track.name)).accessibilityIdentifier("mixer.audio-fader.\(lane)")
-        Slider(value: Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }), in: -1...1,
-               onEditingChanged: { _ in session.mixerGesture = false })
+        SteadySlider(Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }), in: -1...1, ends: { session.mixerGesture = false })
             .accessibilityLabel("Pan").accessibilityIdentifier("mixer.audio-pan.\(lane)")
         Toggle("Mute", isOn: Binding(get: { track.mute }, set: { value in session.mixerImmediate { p in AudioTrackEditing.setMix(track.id, mute: value, in: &p) } }))
             .accessibilityIdentifier("mixer.audio-mute.\(lane)")

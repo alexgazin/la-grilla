@@ -200,7 +200,7 @@ struct PerformView:View {
         Label("Delay wet",systemImage:"circle.dotted.circle").font(.caption.weight(.semibold)).lineLimit(2).frame(minHeight:44,alignment:.leading)
         Text(String(format:"%.0f%%",live.fx.delayWet*100)).font(.system(.title3,design:.monospaced,weight:.medium)).frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
         Spacer(minLength:0)
-        Slider(value:Binding(get:{live.fx.delayWet},set:{live.setEffects(delay:$0)}),in:0...0.5).tint(.mint).frame(minHeight:44).accessibilityLabel("Delay wet")
+        SteadySlider(Binding(get:{live.fx.delayWet},set:{live.setEffects(delay:$0)}),in:0...0.5).tint(.mint).frame(minHeight:44).accessibilityLabel("Delay wet")
         Text("PING-PONG · ⅛").font(.system(.caption2, design: .monospaced)).foregroundStyle(Color.muted).lineLimit(1).frame(minHeight:28,alignment:.bottom).accessibilityLabel("PING-PONG DELAY · ⅛ NOTE")
     }.padding(12).frame(maxWidth:.infinity,minHeight:240,alignment:.top).modifier(StudioSurface()).disabled(!live.contextActive || live.replaying)}
     private func savedTake(_ take:PerformanceTake)->some View {VStack(alignment:.leading,spacing:9){

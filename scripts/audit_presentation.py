@@ -177,9 +177,8 @@ square_pictures={('BeatMachineView.swift','Image(name).resizable().scaledToFill(
     ('MasterAssistView.swift','Image(art)'),('InstrumentBrowser.swift','Image(uiImage: image)'),('VoiceInputButton.swift','Image("speech-pack")'),
     ('SessionPlayersView.swift','Image(role.artwork)'),('VoiceSettingsView.swift','Image("speech-pack")')}
 filled=re.compile(r'Image\([^\n]*(?:scaledToFill\(\)|contentMode:\s*\.fill\b)')
-# A Slider reports the end of a drag before its last value, and then the start of another: what hangs on "the finger let go" gets the
-# wrong value or never stops (SteadySlider.swift). Closing an Undo step twice does no harm; everything else belongs in a SteadySlider.
-harmless=re.compile(r'\{\s*(?:_\s+in\s+session\.(?:mixerGesture|musicGesture)\s*=\s*false|onEditingChanged\(\$0\))\s*\}')
+# 85 · The system's Slider goes on by itself after the finger has left (SteadySlider.swift), so a finger never gets one: it is only what
+# VoiceOver meets in place of a knob drawn by us.
 def balanced(source,start):
     """The end of the bracket that opens at start."""
     depth=0
@@ -187,38 +186,6 @@ def balanced(source,start):
         depth+=source[index] in '({[';depth-=source[index] in ')}]'
         if depth==0:return index+1
     return len(source)
-def slider_ends(source):
-    """For each plain Slider: its line and what it does when a drag begins or ends (None: nothing)."""
-    for call in re.finditer(r'(?<![A-Za-z])Slider(?=\()',source):
-        end=balanced(source,call.end())
-        while trailing:=re.match(r'\s*(?:\w+\s*:\s*)?(?=\{)',source[end:]):end=balanced(source,end+trailing.end())
-        text=source[call.end():end];closing=balanced(text,0)
-        # Named, or the only closure after the brackets: that one takes a value, a label's does not.
-        named=re.search(r'onEditingChanged\s*:\s*',text) or re.compile(r'\s*(?=\{\s*(?:\w+\s+in\b|[^{}]*\$0))').match(text,closing)
-        action=None if not named else text[named.end():balanced(text,named.end())] if text[named.end()]=='{' else re.match(r'[\w.]+',text[named.end():])[0]
-        yield source.count('\n',0,call.start())+1,action
-touch_issues=[];pictures_used=set()
-for path in ui_paths:
-    lines=[re.sub(r'(?<!:)//.*','',line) for line in path.read_text().split('\n')]
-    for number,line in enumerate(lines):
-        if filled.search(line):
-            known=[entry for entry in square_pictures if entry[0]==path.name and entry[1] in line]
-            pictures_used.update(known)
-            around='\n'.join(lines[max(0,number-10):number+11])
-            if not known and '.allowsHitTesting(false)' not in around:touch_issues.append(f'{path.name}:{number+1}: a filled picture takes touches outside its frame')
-    if path.name!='SteadySlider.swift':
-        for number,action in slider_ends('\n'.join(lines)):
-            if action and not harmless.fullmatch(action):touch_issues.append(f'{path.name}:{number}: a Slider that acts when the finger lets go is a SteadySlider')
-assert not touch_issues,'Touch rules: '+'; '.join(sorted(set(touch_issues)))
-assert pictures_used==square_pictures,'square_pictures in scripts/audit_presentation.py names a picture that is gone: '+repr(sorted(square_pictures-pictures_used))
-# 84 · Engine rule. The playhead, the levels and the pad hits change thirty times a second, and a view whose drawing code reads one of them is drawn
-# again each time with everything in it. An open menu was then built again and again until the app stopped answering (the Grid's tools menu). So a view
-# that holds a menu, a picker or a text field leaves them to a small view of its own: `LiveReading`, `onEngineChange`, a leaf (Features/LiveReadings.swift).
-# The performance's clock, the tape's input level, the MIDI counters and a capture's level are written as often. A view that builds such a holder with a
-# closure builds it anew with every drawing too: SwiftUI cannot tell that a closure is the same.
-engine_value=re.compile(r'\baudio\.(?:tick|clock|meters|peakHolds|padHits|countRemaining)\b|\btake\.(?:elapsed|waitingSeconds|level)\b|\bruntimeTrace(?:Report|CurrentState)\b'
-                        r'|\b(?:live|performance)\.(?:seconds|beatsToLaunch)\b|\bmodel\.inputLevel\b|\bmidi\.(?:outputSent|lastMessage|fixtureReceivedNotes)\b|\bcapture\.(?:elapsed|waitingSeconds|trace)\b')
-held_control=re.compile(r'\b(?:Menu|Picker|TextField|TextEditor|ControlGroup)\s*[({]|\.contextMenu\b')
 def code_only(source):
     """The source with its comments and strings blanked, the code inside interpolations kept; every place stays where it was."""
     out=list(source);index=0
@@ -239,6 +206,33 @@ def code_only(source):
             place=min(len(source),place+len(quote));blank(begun,place);index=place
         else:index+=1
     return ''.join(out)
+def plain_sliders(source):
+    """The line of each Slider outside an accessibilityRepresentation."""
+    source=code_only(source)
+    spoken=[(found.start(),balanced(source,found.end()-1)) for found in re.finditer(r'\.accessibilityRepresentation\s*(?:\(\s*content\s*:\s*)?\{',source)]
+    for call in re.finditer(r'(?<![A-Za-z])(?:UI)?Slider\s*(?:\.init\s*)?(?=\()',source):
+        if not any(start<call.start()<end for start,end in spoken):yield source.count('\n',0,call.start())+1
+touch_issues=[];pictures_used=set()
+for path in ui_paths:
+    lines=[re.sub(r'(?<!:)//.*','',line) for line in path.read_text().split('\n')]
+    for number,line in enumerate(lines):
+        if filled.search(line):
+            known=[entry for entry in square_pictures if entry[0]==path.name and entry[1] in line]
+            pictures_used.update(known)
+            around='\n'.join(lines[max(0,number-10):number+11])
+            if not known and '.allowsHitTesting(false)' not in around:touch_issues.append(f'{path.name}:{number+1}: a filled picture takes touches outside its frame')
+    if path.name!='SteadySlider.swift':
+        for number in plain_sliders(path.read_text()):touch_issues.append(f'{path.name}:{number}: a Slider under a finger is a SteadySlider')
+assert not touch_issues,'Touch rules: '+'; '.join(sorted(set(touch_issues)))
+assert pictures_used==square_pictures,'square_pictures in scripts/audit_presentation.py names a picture that is gone: '+repr(sorted(square_pictures-pictures_used))
+# 84 · Engine rule. The playhead, the levels and the pad hits change thirty times a second, and a view whose drawing code reads one of them is drawn
+# again each time with everything in it. An open menu was then built again and again until the app stopped answering (the Grid's tools menu). So a view
+# that holds a menu, a picker or a text field leaves them to a small view of its own: `LiveReading`, `onEngineChange`, a leaf (Features/LiveReadings.swift).
+# The performance's clock, the tape's input level, the MIDI counters and a capture's level are written as often. A view that builds such a holder with a
+# closure builds it anew with every drawing too: SwiftUI cannot tell that a closure is the same.
+engine_value=re.compile(r'\baudio\.(?:tick|clock|meters|peakHolds|padHits|countRemaining)\b|\btake\.(?:elapsed|waitingSeconds|level)\b|\bruntimeTrace(?:Report|CurrentState)\b'
+                        r'|\b(?:live|performance)\.(?:seconds|beatsToLaunch)\b|\bmodel\.inputLevel\b|\bmidi\.(?:outputSent|lastMessage|fixtureReceivedNotes)\b|\bcapture\.(?:elapsed|waitingSeconds|trace)\b')
+held_control=re.compile(r'\b(?:Menu|Picker|TextField|TextEditor|ControlGroup)\s*[({]|\.contextMenu\b')
 def drawing_only(code):
     """The code without what runs later (actions, tasks, changes) and without the closures that views of their own evaluate."""
     out=list(code)

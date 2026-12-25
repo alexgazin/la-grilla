@@ -761,7 +761,7 @@ struct AssistantWhy: View {
             if canVary {
                 HStack(spacing: 8) {
                     Text("Careful").font(.caption).foregroundStyle(Color.muted)
-                    Slider(value: $boldness, in: 0...1).accessibilityLabel(Text("How boldly to change")).accessibilityIdentifier("assistant.boldness")
+                    SteadySlider($boldness, in: 0...1).accessibilityLabel(Text("How boldly to change")).accessibilityIdentifier("assistant.boldness")
                     Text("Bold").font(.caption).foregroundStyle(Color.muted)
                 }
                 Button { another() } label: { Label("Another way", systemImage: "dice").frame(maxWidth: .infinity, minHeight: 44) }

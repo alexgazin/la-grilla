@@ -386,7 +386,7 @@ struct PracticePlayerView: View {
         VStack(alignment: .leading, spacing: StudioMetrics.tight) {
             SmallHeading(verbatim: StemsCopy.text("Speed"))
             Text(verbatim: "\(PracticeSpeed.percent(rate)) %").font(.title2.monospacedDigit().weight(.semibold))
-            Slider(value: Binding(get: { rate }, set: { value in setRate(value) }), in: PracticeSpeed.slowest...1, step: PracticeSpeed.step)
+            SteadySlider(Binding(get: { rate }, set: { value in setRate(value) }), in: PracticeSpeed.slowest...1, step: PracticeSpeed.step)
                 .accessibilityIdentifier("practice.speed")
                 .accessibilityValue(Text(verbatim: "\(PracticeSpeed.percent(rate)) %"))
             HStack(spacing: StudioMetrics.tight) {
@@ -750,9 +750,9 @@ struct PracticeFileOverview: View {
                 .accessibilityIdentifier("practice.wave")
             Text(verbatim: StemsCopy.format("Loop %@–%@", time(player.loopStart), time(player.loopEnd)))
                 .font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("practice.loop.label")
-            Slider(value: Binding(get: { player.loopStart }, set: { value in player.loopStart = min(value, player.loopEnd - 0.5) }), in: 0...max(0.5, player.duration))
+            SteadySlider(Binding(get: { player.loopStart }, set: { value in player.loopStart = min(value, player.loopEnd - 0.5) }), in: 0...max(0.5, player.duration))
                 .accessibilityIdentifier("practice.loop.start")
-            Slider(value: Binding(get: { player.loopEnd }, set: { value in player.loopEnd = max(value, player.loopStart + 0.5) }), in: 0...max(0.5, player.duration))
+            SteadySlider(Binding(get: { player.loopEnd }, set: { value in player.loopEnd = max(value, player.loopStart + 0.5) }), in: 0...max(0.5, player.duration))
                 .accessibilityIdentifier("practice.loop.end")
         }
     }

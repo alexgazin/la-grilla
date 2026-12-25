@@ -139,7 +139,7 @@ struct PitchGraphView: View {
             labelled(VocalText.t("Snap to scale"), value: VocalText.percent(snap)) {
                 HStack(spacing: 8) {
                     sliderEnd("As sung")
-                    SteadySlider(value: takes.first?.amount ?? 0, in: 0...1, hold: $snapHold, pace: 0.09, moves: { value in setSnap(value) },
+                    SteadySlider(value: takes.first?.amount ?? 0, in: 0...1, hold: $snapHold, pace: 0.09, starts: { session.mixerGesture = false }, moves: { value in setSnap(value) },
                                  settles: { value in setSnap(value); session.mixerGesture = false }, caption: { Text(VocalText.t("Snap to scale")) })
                         .accessibilityValue(Text(verbatim: VocalText.percent(snap)))
                         .accessibilityIdentifier("vocal.snap")
@@ -149,7 +149,7 @@ struct PitchGraphView: View {
             labelled(VocalText.t("Speed"), value: VocalText.milliseconds(shownSpeedMs)) {
                 HStack(spacing: 8) {
                     sliderEnd("Natural")
-                    SteadySlider(value: 1 - speedMs / VoiceTakeData.maximumSpeedMs, in: 0...1, hold: $speedHold, pace: 0.09, moves: { value in setSpeed(value) },
+                    SteadySlider(value: 1 - speedMs / VoiceTakeData.maximumSpeedMs, in: 0...1, hold: $speedHold, pace: 0.09, starts: { session.mixerGesture = false }, moves: { value in setSpeed(value) },
                                  settles: { value in setSpeed(value); session.mixerGesture = false }, caption: { Text(VocalText.t("Speed")) })
                         .accessibilityValue(Text(verbatim: VocalText.milliseconds(shownSpeedMs)))
                         .accessibilityIdentifier("vocal.speed")

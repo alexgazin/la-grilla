@@ -193,7 +193,7 @@ struct PadSampleEditor: View {
                 adjust(parameter, to: value - step, source: source)
             }
             if range.lowerBound < range.upperBound {
-                Slider(value: Binding(get: { value }, set: { adjust(parameter, to: $0, source: source) }), in: range)
+                SteadySlider(Binding(get: { value }, set: { adjust(parameter, to: $0, source: source) }), in: range)
                     .accessibilityLabel(parameter.title)
                     .accessibilityValue(Text(verbatim: display))
                     .accessibilityAdjustableAction { direction in

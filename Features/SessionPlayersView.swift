@@ -135,7 +135,8 @@ struct PlayerCard: View {
     private func knob(_ axis: Axis, title: String, low: String, high: String) -> some View {
         VStack(spacing: 4) {
             if typeSize.isAccessibilitySize {
-                Slider(value: binding(axis), in: 0...1, step: 0.25) { Text(PlayersText.key(title)) }
+                SteadySlider(value: value(axis), in: 0...1, step: 0.25) { new in binding(axis).wrappedValue = new }
+                    .accessibilityLabel(Text(PlayersText.key(title)))
                     .accessibilityValue(Text(verbatim: describe(axis, value(axis))))
                     .accessibilityIdentifier("player.\(role.rawValue).\(axis.rawValue)")
             } else {

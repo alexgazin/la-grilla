@@ -68,7 +68,7 @@ struct MelodicSamplerView: View {
                 Section("Shape") {
                     VStack(alignment: .leading) {
                         Text("Soft start \(Int(attack * 1000)) ms").font(.subheadline)
-                        Slider(value: $attack, in: 0.001...1).accessibilityIdentifier("sampler.attack")
+                        SteadySlider($attack, in: 0.001...1).accessibilityIdentifier("sampler.attack")
                     }
                     Picker("Each note", selection: $ringsOut) {
                         Text("Rings to its end").tag(true)

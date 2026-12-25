@@ -87,16 +87,16 @@ struct GrooveCard: View {
             }
             VStack(alignment: .leading, spacing: 14) {
                 GrooveSlider(title: "Ghost notes", id: "groove.ghosts", value: touch.ghosts, start: 0, range: DrumTouch.ghostRange,
-                             low: Text("None"), high: Text("Dense"), fit: { ($0 * 100).rounded() / 100 }, text: GrooveText.ghosts) { value, last in
+                             low: Text("None"), high: Text("Dense"), fit: { ($0 * 100).rounded() / 100 }, text: GrooveText.ghosts, starts: { session.mixerGesture = false }) { value, last in
                     session.setGroove(last: last) { $0.ghosts = value }
                 }
                 GrooveSlider(title: "Swing", id: "groove.swing", value: touch.swing, start: written ?? 0.5, range: DrumTouch.swingRange,
-                             low: Text("Straight"), high: Text(verbatim: "75%"), fit: { ($0 * 100).rounded() / 100 }, text: GrooveText.swing) { value, last in
+                             low: Text("Straight"), high: Text(verbatim: "75%"), fit: { ($0 * 100).rounded() / 100 }, text: GrooveText.swing, starts: { session.mixerGesture = false }) { value, last in
                     session.setGroove(last: last) { $0.swing = value }
                 }
                 // The grid holds the finger for a moment, so the middle is found without looking.
                 GrooveSlider(title: "Snare drum", id: "groove.snare", value: touch.snareOffset, start: 0, range: DrumTouch.snareOffsetRange,
-                             low: Text("Earlier"), middle: Text("On the grid"), high: Text("Later"), fit: { abs($0) < 1.5 ? 0 : $0.rounded() }, text: GrooveText.snare) { value, last in
+                             low: Text("Earlier"), middle: Text("On the grid"), high: Text("Later"), fit: { abs($0) < 1.5 ? 0 : $0.rounded() }, text: GrooveText.snare, starts: { session.mixerGesture = false }) { value, last in
                     session.setGroove(last: last) { $0.snareOffset = value }
                 }
             }
@@ -142,6 +142,7 @@ private struct GrooveSlider: View {
     /// The nearest value the song stores.
     let fit: (Double) -> Double
     let text: (Double?) -> String
+    let starts: () -> Void
     let set: (_ value: Double, _ last: Bool) -> Void
     @State private var hold = SliderHold()
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -158,7 +159,7 @@ private struct GrooveSlider: View {
             }
             .accessibilityHidden(true)
             // Seven changes a second at most while the finger moves, each heard at once, and the last one always.
-            SteadySlider(value: value ?? start, in: range, hold: $hold, pace: 0.14, moves: { new in move(new, last: false) }, settles: { new in move(new, last: true) },
+            SteadySlider(value: value ?? start, in: range, hold: $hold, pace: 0.14, starts: starts, moves: { new in move(new, last: false) }, settles: { new in move(new, last: true) },
                          caption: { Text(title) })
                 .tint(.drums).frame(minHeight: 44)
                 .accessibilityLabel(Text(title)).accessibilityValue(Text(verbatim: text(shown))).accessibilityIdentifier(id)

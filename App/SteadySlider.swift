@@ -6,25 +6,31 @@ import MusicDomain
 /// own over it (`SliderTouch`). Since iOS 26 the system's slider goes on by itself after the finger has gone, tells that the finger has left
 /// before it tells the last value, and in a busy app ends anywhere. Use this one wherever a value is chosen by dragging.
 ///
-/// `moves` runs while the finger moves, at most once every `pace` seconds (0: every movement). `settles` runs once per drag with the value the
-/// finger left, and for every step of VoiceOver. Pass `hold` when something beside the slider shows the value under the finger, and `leaves` when
-/// the value does something else if the slider goes away under it (a preview that was put away must not start again).
+/// `starts` runs before a drag; what closes an Undo step belongs there, so a drag never joins the change made before it. `moves` runs while the
+/// finger moves, at most once every `pace` seconds (0: every movement). `settles` runs once per drag with the value the finger left, and for
+/// every step of VoiceOver; a drag that moved nothing (a knob pushed against its end) does not run it. Pass `hold` when something beside the slider shows the value under the finger, and `leaves` when
+/// the value does something else if the slider goes away under it (a preview that was put away must not start again). `step`: the knob and
+/// every value stand on multiples of it, counted from the lower end.
 struct SteadySlider<Caption: View>: View {
     private let value: Double
     private let range: ClosedRange<Double>
     private let outside: Binding<SliderHold>?
+    private let step: Double?
     private let pace: TimeInterval
+    private let starts: (() -> Void)?
     private let moves: ((Double) -> Void)?
     private let settles: (Double) -> Void
     private let leaves: ((Double) -> Void)?
     private let caption: Caption
     @State private var own = SliderHold()
     @State private var written = -Double.infinity
+    @State private var changed = false
 
-    init(value: Double, in range: ClosedRange<Double>, hold: Binding<SliderHold>? = nil, pace: TimeInterval = 0,
-         moves: ((Double) -> Void)? = nil, leaves: ((Double) -> Void)? = nil, settles: @escaping (Double) -> Void,
+    init(value: Double, in range: ClosedRange<Double>, step: Double? = nil, hold: Binding<SliderHold>? = nil, pace: TimeInterval = 0,
+         starts: (() -> Void)? = nil, moves: ((Double) -> Void)? = nil, leaves: ((Double) -> Void)? = nil, settles: @escaping (Double) -> Void,
          @ViewBuilder caption: () -> Caption) {
-        self.value = value; self.range = range; outside = hold; self.pace = pace; self.moves = moves; self.leaves = leaves; self.settles = settles
+        self.value = value; self.range = range; self.step = step; outside = hold; self.pace = pace
+        self.starts = starts; self.moves = moves; self.leaves = leaves; self.settles = settles
         self.caption = caption()
     }
 
@@ -33,11 +39,16 @@ struct SteadySlider<Caption: View>: View {
         nonmutating set { if let outside { outside.wrappedValue = newValue } else { own = newValue } }
     }
 
-    private var shown: Double { min(range.upperBound, max(range.lowerBound, hold.value ?? value)) }
+    private var shown: Double { min(range.upperBound, max(range.lowerBound, hold.value.map(fit) ?? value)) }
+
+    private func fit(_ place: Double) -> Double {
+        guard let step, step > 0 else { return place }
+        return min(range.upperBound, range.lowerBound + ((place - range.lowerBound) / step).rounded() * step)
+    }
 
     var body: some View {
         // The system's slider hears only of steps without a finger: VoiceOver, Switch Control, Voice Control.
-        Slider(value: Binding(get: { shown }, set: { step in if hold.value == nil, step != value { settles(step) } }), in: range) { caption }
+        system(Binding(get: { shown }, set: { next in if hold.value == nil, next != value { settles(next) } }))
             .frame(minHeight: 44)
             .overlay {
                 SliderTouch(share: (shown - range.lowerBound) / max(1e-9, range.upperBound - range.lowerBound),
@@ -48,8 +59,12 @@ struct SteadySlider<Caption: View>: View {
                 var last = hold
                 guard let chosen = last.end() else { return }
                 hold = last
-                (leaves ?? settles)(chosen)
+                if changed { (leaves ?? settles)(fit(chosen)) }
             }
+    }
+
+    @ViewBuilder private func system(_ place: Binding<Double>) -> some View {
+        if let step { Slider(value: place, in: range, step: step) { caption } } else { Slider(value: place, in: range) { caption } }
     }
 
     private func begin() {
@@ -57,13 +72,18 @@ struct SteadySlider<Caption: View>: View {
         next.begin(at: shown)
         hold = next
         written = -.infinity
+        changed = false
+        starts?()
     }
 
     private func drag(by way: Double) {
         var next = hold
         next.drag(by: way, in: range)
-        guard next != hold, let chosen = next.value else { return }
+        guard next != hold, let chosen = next.value.map(fit) else { return }
+        let before = hold.value.map(fit)
         hold = next
+        guard chosen != before else { return }
+        changed = true
         let now = ProcessInfo.processInfo.systemUptime
         guard let moves, now - written >= pace else { return }
         written = now
@@ -74,16 +94,24 @@ struct SteadySlider<Caption: View>: View {
     private func end() {
         var next = hold
         guard let chosen = next.end() else { return }
-        settles(chosen)
+        if changed { settles(fit(chosen)) }
         hold = next
     }
 }
 
 extension SteadySlider where Caption == EmptyView {
-    init(value: Double, in range: ClosedRange<Double>, hold: Binding<SliderHold>? = nil, pace: TimeInterval = 0,
-         moves: ((Double) -> Void)? = nil, leaves: ((Double) -> Void)? = nil, settles: @escaping (Double) -> Void) {
-        self.init(value: value, in: range, hold: hold, pace: pace, moves: moves, leaves: leaves, settles: settles,
+    init(value: Double, in range: ClosedRange<Double>, step: Double? = nil, hold: Binding<SliderHold>? = nil, pace: TimeInterval = 0,
+         starts: (() -> Void)? = nil, moves: ((Double) -> Void)? = nil, leaves: ((Double) -> Void)? = nil, settles: @escaping (Double) -> Void) {
+        self.init(value: value, in: range, step: step, hold: hold, pace: pace, starts: starts, moves: moves, leaves: leaves, settles: settles,
                   caption: { EmptyView() })
+    }
+
+    /// For a value that is written while the finger moves. `ends` closes the Undo step: before the drag, after it and after a step of VoiceOver.
+    init(_ place: Binding<Double>, in range: ClosedRange<Double>, step: Double? = nil, ends: (() -> Void)? = nil) {
+        self.init(value: place.wrappedValue, in: range, step: step, starts: ends, moves: { next in place.wrappedValue = next }, settles: { last in
+            if place.wrappedValue != last { place.wrappedValue = last }
+            ends?()
+        })
     }
 }
 
@@ -111,7 +139,8 @@ private struct SliderTouch: UIViewRepresentable {
 @MainActor private final class SliderTouchView: UIView {
     var share = 0.0, allowed = true, mirrored = false
     var begins: () -> Void = {}, drags: (Double) -> Void = { _ in }, ends: () -> Void = {}
-    private var finger: UITouch?, origin = CGPoint.zero, dragging = false
+    /// `origin` is a place in the window and `length` the knob's way when the drag began: a label that grows beside the slider moves nothing.
+    private var finger: UITouch?, origin = CGPoint.zero, length: CGFloat = 1, dragging = false
 
     /// How much shorter the knob's way is than the slider, as the system draws it.
     private static let knob: CGFloat = {
@@ -133,7 +162,7 @@ private struct SliderTouch: UIViewRepresentable {
         #if DEBUG
         SliderStall.begin()
         #endif
-        finger = touch; origin = place
+        finger = touch; origin = touch.location(in: nil)
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { if let finger, touches.contains(finger) { follow(finger) } }
@@ -152,13 +181,15 @@ private struct SliderTouch: UIViewRepresentable {
     private func onKnob(_ x: CGFloat) -> Bool { allowed && abs(x - Self.knob / 2 - way * CGFloat(mirrored ? 1 - share : share)) <= 36 }
 
     private func follow(_ touch: UITouch) {
-        let place = touch.location(in: self), across = place.x - origin.x
+        let place = touch.location(in: nil), across = place.x - origin.x
         if !dragging {
-            guard abs(across) > 3, abs(across) >= abs(place.y - origin.y) else { return }
+            // The second tap of a double tap (back to the middle, on the Tape) may roll a little.
+            guard abs(across) > (touch.tapCount > 1 ? 10 : 3), abs(across) >= abs(place.y - origin.y) else { return }
             dragging = true
+            length = way
             begins()
         }
-        drags(Double(across / way) * (mirrored ? -1 : 1))
+        drags(Double(across / length) * (mirrored ? -1 : 1))
     }
 
     private func finish() {

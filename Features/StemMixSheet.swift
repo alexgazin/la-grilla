@@ -154,12 +154,13 @@ private struct StemRow: View {
     var body: some View {
         if let track {
             VStack(alignment: .leading, spacing: 8) {
-                if typeSize.isAccessibilitySize { headingColumn(track) } else { headingRow(track) }
+                // The menu hangs on the heading: over the slider, a finger that rested on the knob would open it.
+                Group { if typeSize.isAccessibilitySize { headingColumn(track) } else { headingRow(track) } }
+                    .contentShape(Rectangle()).contextMenu { menu(track) }
                 if track.clips.isEmpty { silent } else { volume(track) }
             }
             .padding(.vertical, 10)
             .frame(minHeight: 92)
-            .contextMenu { menu(track) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier(id)
             .accessibilityAction(named: Text(verbatim: StemsCopy.text("Only this one"))) { only() }
@@ -217,7 +218,7 @@ private struct StemRow: View {
 
     private func volume(_ track: AudioTrack) -> some View {
         HStack(spacing: 10) {
-            SteadySlider(value: max(-40, min(6, track.gain)), in: -40...6, moves: { value in setGain(value.rounded()) },
+            SteadySlider(value: max(-40, min(6, track.gain)), in: -40...6, starts: { session.mixerGesture = false }, moves: { value in setGain(value.rounded()) },
                          settles: { value in setGain(value.rounded()); session.mixerGesture = false })
                 .tint(tint)
                 .accessibilityLabel(Text(verbatim: track.name))
