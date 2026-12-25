@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import MusicDomain
 
 /// 84 · A slider whose last value always counts and which never stops following the song, in whatever order iOS 26 reports the touch
@@ -35,13 +36,27 @@ struct SteadySlider<Caption: View, End: View>: View {
     }
 
     var body: some View {
-        Slider(value: Binding(get: { hold.value ?? value }, set: { new in move(to: new) }), in: range,
-               label: { caption }, minimumValueLabel: { low }, maximumValueLabel: { high }, onEditingChanged: { on in touch(on) })
+        slider
             .onDisappear {
                 waiting?.cancel()
                 var last = hold
                 if let chosen = last.leave() { hold = last; (leaves ?? settles)(chosen) }
             }
+    }
+
+    @ViewBuilder private var slider: some View {
+        #if DEBUG
+        if SliderTrace.plain {
+            HStack { low; PlainSlider(value: hold.value ?? value, range: range, moves: { move(to: $0) }, touches: { touch($0) }); high }
+        } else { system }
+        #else
+        system
+        #endif
+    }
+
+    private var system: some View {
+        Slider(value: Binding(get: { hold.value ?? value }, set: { new in move(to: new) }), in: range,
+               label: { caption }, minimumValueLabel: { low }, maximumValueLabel: { high }, onEditingChanged: { on in touch(on) })
     }
 
     private func touch(_ on: Bool) {
@@ -58,6 +73,7 @@ struct SteadySlider<Caption: View, End: View>: View {
     private func move(to new: Double) {
         #if DEBUG
         SliderStall.begin()
+        SliderTrace.moved(new)
         SliderTrace.note("move \(Self.short(new, range)) held \(hold.value.map { Self.short($0, range) } ?? "-") down \(hold.down)")
         #endif
         let now = ProcessInfo.processInfo.systemUptime
@@ -79,17 +95,8 @@ struct SteadySlider<Caption: View, End: View>: View {
     private func rest(for seconds: TimeInterval) {
         waiting?.cancel()
         waiting = Task { @MainActor in
-            // 85: a pause of the app uses up one look, not the whole wait, so what the slider still has to say can come first. A value that
-            // comes meanwhile starts the wait anew.
-            #if DEBUG
-            let looks = SliderTrace.looks ?? SliderHold.looks
-            #else
-            let looks = SliderHold.looks
-            #endif
-            for _ in 0..<looks {
-                try? await Task.sleep(for: .seconds(seconds / Double(looks)))
-                guard !Task.isCancelled else { return }
-            }
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled else { return }
             var next = hold
             guard let chosen = next.take() else { return }
             #if DEBUG
@@ -111,14 +118,17 @@ extension SteadySlider where Caption == EmptyView, End == EmptyView {
 
 #if DEBUG
 /// 85 · Interface tests with `--runtime-trace`: what the system said of a slider, word for word, a second after it fell silent. Places are
-/// shares of the slider's length, times are milliseconds. `--slider-looks=1` waits as build 84 did.
+/// shares of the slider's length, times are milliseconds.
+/// `--plain-slider` puts UIKit's own slider in the place of SwiftUI's, to see which of the two goes back.
 @MainActor enum SliderTrace {
     static var tell: ((String) -> Void)?
-    static let looks = ProcessInfo.processInfo.arguments.first { $0.hasPrefix("--slider-looks=") }.flatMap { Int($0.dropFirst(15)) }.map { max(1, $0) }
+    static let plain = Luz.uiTesting && ProcessInfo.processInfo.arguments.contains("--plain-slider")
+    private static var before: [Double] = [], watching = false
     private static var said: [String] = [], started = 0.0, telling: Task<Void, Never>?
 
     static func note(_ word: String) {
         guard tell != nil else { return }
+        watch()
         let now = ProcessInfo.processInfo.systemUptime
         if said.isEmpty { started = now }
         said.append("\(Int((now - started) * 1000)) \(word)")
@@ -127,8 +137,88 @@ extension SteadySlider where Caption == EmptyView, End == EmptyView {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
             tell?("slider " + said.joined(separator: "; "))
-            said = []
+            said = []; before = []
         }
+    }
+
+    static func written(_ words: @autoclosure () -> String, tracking: Bool) {
+        guard tracking || !said.isEmpty else { return }
+        note(words())
+    }
+
+    /// The second value of a drag and one that turns round say who sent them.
+    static func moved(_ new: Double) {
+        guard tell != nil else { return }
+        before.append(new)
+        let last = before.suffix(3)
+        guard before.count == 2 || last.count == 3 && (last[last.startIndex + 1] - last[last.startIndex]) * (new - last[last.startIndex + 1]) < 0 else { return }
+        note("sent by " + callers())
+    }
+
+    /// The system's functions on the way here, without addresses.
+    static func callers() -> String {
+        let frames: [String] = Thread.callStackSymbols.dropFirst(2).compactMap { line -> String? in
+            let parts = line.split(separator: " ").map(String.init)
+            guard parts.count > 3, !parts[1].hasPrefix("LaGrilla") else { return nil }
+            let name = parts[3...].prefix { $0 != "+" }.joined(separator: " ")
+            return "\(parts[1]):\(name.prefix(110))"
+        }
+        return frames.prefix(30).joined(separator: " < ")
+    }
+
+    /// Every value that is written into a system slider from outside is noted, with who wrote it.
+    private static func watch() {
+        guard !watching else { return }
+        watching = true
+        for (own, theirs) in [(#selector(UISlider.lg_setValue(_:animated:)), #selector(UISlider.setValue(_:animated:))),
+                              (#selector(UISlider.lg_setValue(_:)), #selector(setter: UISlider.value))] {
+            if let mine = class_getInstanceMethod(UISlider.self, own), let system = class_getInstanceMethod(UISlider.self, theirs) {
+                method_exchangeImplementations(mine, system)
+            }
+        }
+    }
+}
+
+private extension UISlider {
+    @objc func lg_setValue(_ new: Float, animated: Bool) {
+        let by = isTracking ? " by \(SliderTrace.callers())" : ""
+        SliderTrace.written("written \(new) over \(value) animated \(animated) tracking \(isTracking) of \(maximumValue)\(by)", tracking: isTracking)
+        lg_setValue(new, animated: animated)
+    }
+    @objc func lg_setValue(_ new: Float) {
+        SliderTrace.written("set \(new) over \(value) tracking \(isTracking) of \(maximumValue)", tracking: isTracking)
+        lg_setValue(new)
+    }
+}
+
+/// 85 · UIKit's slider with nothing between it and the finger: nobody writes into it while the finger is down.
+private struct PlainSlider: UIViewRepresentable {
+    let value: Double
+    let range: ClosedRange<Double>
+    let moves: (Double) -> Void
+    let touches: (Bool) -> Void
+
+    @MainActor final class Target: NSObject {
+        var moves: (Double) -> Void = { _ in }, touches: (Bool) -> Void = { _ in }
+        @objc func moved(_ slider: UISlider) { moves(Double(slider.value)) }
+        @objc func began(_ slider: UISlider) { touches(true) }
+        @objc func ended(_ slider: UISlider) { moves(Double(slider.value)); touches(false) }
+    }
+
+    func makeCoordinator() -> Target { Target() }
+
+    func makeUIView(context: Context) -> UISlider {
+        let slider = UISlider()
+        slider.addTarget(context.coordinator, action: #selector(Target.moved(_:)), for: .valueChanged)
+        slider.addTarget(context.coordinator, action: #selector(Target.began(_:)), for: .touchDown)
+        slider.addTarget(context.coordinator, action: #selector(Target.ended(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
+        return slider
+    }
+
+    func updateUIView(_ slider: UISlider, context: Context) {
+        context.coordinator.moves = moves; context.coordinator.touches = touches
+        slider.minimumValue = Float(range.lowerBound); slider.maximumValue = Float(range.upperBound)
+        if !slider.isTracking, abs(Double(slider.value) - value) > (range.upperBound - range.lowerBound) * 1e-5 { slider.value = Float(value) }
     }
 }
 

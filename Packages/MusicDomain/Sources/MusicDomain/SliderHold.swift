@@ -22,8 +22,6 @@ public struct SliderHold: Equatable, Sendable {
     public static let echo: TimeInterval = 0.5
     /// How long nothing may come before the value counts.
     public static let rest: TimeInterval = 0.08
-    /// 85: how many times the main thread looks during that time, one frame apart. In a busy app the time passes while nothing can come.
-    public static let looks = 5
     /// The same while a second finger may be on the slider: it stops here and there on its way, and each stop was taken for the end of a
     /// drag, with an Undo step of its own or a jump of the song.
     public static let doubt: TimeInterval = 1

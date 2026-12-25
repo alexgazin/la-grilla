@@ -98,9 +98,9 @@ final class Build84PlayerUITests: XCTestCase {
         XCTAssertEqual(try busyDrags([]), [], "The song stands where the finger left the slider")
     }
 
-    /// 85 · For one run only: the same drags with the wait of build 84, to compare what the slider says.
-    @MainActor func testTheBusySliderWithTheWaitOfBuild84() throws {
-        print("Build 84 misses \(try busyDrags(["--slider-looks=1"]))")
+    /// 85 · For one run only: the same drags with UIKit's own slider.
+    @MainActor func testTheSameDragsWithAPlainSlider() throws {
+        print("The plain slider misses \(try busyDrags(["--plain-slider"]))")
     }
 
     /// Drags from end to end in an app that is held up; what the slider said, and the drags that ended somewhere else.
@@ -109,15 +109,16 @@ final class Build84PlayerUITests: XCTestCase {
         let slider = app.sliders["transport.scrubber"]
         XCTAssertTrue(slider.waitForExistence(timeout: 30), "The song has a slider")
         let total = try XCTUnwrap(seconds(slider)).total
-        var missed: [String] = [], said: [String] = []
+        var missed: [String] = [], said: [String] = [], known: Set<String> = []
         for place in [0.9, 0.1, 0.9, 0.1, 0.9, 0.1] {
             slider.adjust(toNormalizedSliderPosition: place)
             // Longer than the busy time: what the slider shows then is where the song stands.
             RunLoop.current.run(until: Date().addingTimeInterval(5 * Host.pace))
             let now = seconds(slider)?.now ?? -100
             if abs(Double(now) - Double(total) * place) > Double(total) / 5 { missed.append("\(place): \(now) of \(total) s") }
-            let lines = (app.buttons["perform.transport"].value as? String ?? "").components(separatedBy: "\n")
-            said.append("to \(place), ends at \(now) of \(total) s: " + (lines.last { $0.contains("s slider ") }?.components(separatedBy: " | ").first ?? "nothing said"))
+            let lines = (app.buttons["perform.transport"].value as? String ?? "").components(separatedBy: "\n").filter { $0.contains("s slider ") }
+            let new = lines.compactMap { $0.components(separatedBy: " | ").first }.filter { known.insert($0).inserted }
+            said.append("to \(place), ends at \(now) of \(total) s:\n  " + new.joined(separator: "\n  "))
         }
         print(said.joined(separator: "\n"))
         let words = XCTAttachment(string: said.joined(separator: "\n")); words.name = "85-slider-words"; words.lifetime = .keepAlways; add(words)
