@@ -152,7 +152,7 @@ final class Build53UITests: XCTestCase {
         // Name ideas for a new song.
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]; XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("new project\n")
+        field.enter("new project")
         // The name section sits below "Track in a minute" and "Start with a beat" (build 54).
         XCTAssertTrue(app.navigationBars["New project"].waitForExistence(timeout: 10))
         let idea = app.buttons["project.name-idea.0"]
@@ -242,7 +242,7 @@ final class Build53UITests: XCTestCase {
         let app = launch("jam")
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]; XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("beat machine\n")
+        field.enter("beat machine")
         XCTAssertTrue(app.navigationBars["Beat machine"].waitForExistence(timeout: 15))
         let own = app.buttons["beat.sound.own"]
         for _ in 0..<8 { guard !own.exists || !own.isHittable else { break }; app.swipeUp() }

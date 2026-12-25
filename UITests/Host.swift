@@ -66,3 +66,28 @@ extension XCUIApplication {
         if Host.pace > 1 { launchEnvironment["OS_ACTIVITY_MODE"] = "disable" }
     }
 }
+
+extension XCUIElement {
+    /// 85 · Types into a field once it has the keyboard, then presses Return. On the Intel machines the letters could come while the keyboard was
+    /// still rising, and none of them arrived; there the field is asked for them, and an untouched one gets them again.
+    @MainActor func enter(_ words: String, andReturn: Bool = true) {
+        let before = value as? String
+        if !becomes("hasKeyboardFocus == true", within: 5) { tap(); _ = becomes("hasKeyboardFocus == true", within: 5) }
+        typeText(words)
+        if Host.pace > 1, !changes(from: before, within: 3) { tap(); typeText(words) }
+        if andReturn { typeText("\n") }
+    }
+
+    @MainActor private func becomes(_ state: String, within seconds: TimeInterval) -> Bool {
+        XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: state), object: self)], timeout: seconds) == .completed
+    }
+
+    @MainActor private func changes(from before: String?, within seconds: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(seconds * Host.pace)
+        repeat {
+            if value as? String != before { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        } while Date() < deadline
+        return false
+    }
+}

@@ -52,6 +52,9 @@ struct SteadySlider<Caption: View, End: View>: View {
     }
 
     private func move(to new: Double) {
+        #if DEBUG
+        SliderStall.begin()
+        #endif
         let now = ProcessInfo.processInfo.systemUptime
         var next = hold
         let resting = next.move(to: new, at: now)
@@ -82,3 +85,26 @@ extension SteadySlider where Caption == EmptyView, End == EmptyView {
                   caption: { EmptyView() }, low: { EmptyView() }, high: { EmptyView() })
     }
 }
+
+#if DEBUG
+/// 85 · Interface tests (`--busy-sliders`): from a slider's first movement on, every turn of the main thread takes a quarter of a second more,
+/// for three seconds. A slow machine did the same by itself, and the slider jumped back from the place the finger had chosen.
+@MainActor private enum SliderStall {
+    private static let on = Luz.uiTesting && ProcessInfo.processInfo.arguments.contains("--busy-sliders")
+    private static var busy = false
+
+    static func begin() {
+        guard on, !busy else { return }
+        busy = true
+        let stall = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 0) { _, _ in
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), stall, .commonModes)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            CFRunLoopObserverInvalidate(stall)
+            busy = false
+        }
+    }
+}
+#endif

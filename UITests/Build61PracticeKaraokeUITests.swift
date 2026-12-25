@@ -54,7 +54,7 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText(text + "\n")
+        field.enter(text)
     }
 
     @MainActor private func shoot(_ name: String) {

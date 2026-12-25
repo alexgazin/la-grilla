@@ -226,7 +226,7 @@ final class InterfaceWaveUITests: XCTestCase {
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("new project\n")
+        field.enter("new project")
         let quick = app.buttons["project.quick.house"]
         XCTAssertTrue(quick.waitForExistence(timeout: 10))
         XCTAssertTrue((quick.value as? String ?? "").hasPrefix("0 previews"), quick.value as? String ?? "")
@@ -251,7 +251,7 @@ final class InterfaceWaveUITests: XCTestCase {
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("new project\n")
+        field.enter("new project")
         let starter = app.buttons["project.template.starter"]
         XCTAssertTrue(starter.waitForExistence(timeout: 10))
         XCTAssertTrue(eventually { starter.isHittable })

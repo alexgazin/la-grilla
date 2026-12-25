@@ -61,7 +61,7 @@ final class Build85GrooveUITests: XCTestCase {
         app.buttons["commands.open"].firstMatch.tap()
         let command = app.textFields["commands.field"]
         XCTAssertTrue(command.waitForExistence(timeout: 5))
-        command.typeText("ghost notes\n")
+        command.enter("ghost notes")
         XCTAssertTrue(snare.waitForExistence(timeout: 10), "The search field opens the same controls")
         XCTAssertEqual(snare.value as? String, late)
         app.sheetClose("groove").tap()

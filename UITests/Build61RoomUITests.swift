@@ -44,7 +44,7 @@ final class Build61RoomUITests: XCTestCase {
         tap("room.intro.continue", in: app)
         let name = app.alerts.firstMatch
         if name.waitForExistence(timeout: 5) {
-            name.textFields.firstMatch.typeText("Tester")
+            name.textFields.firstMatch.enter("Tester", andReturn: false)
             name.buttons["Continue"].firstMatch.tap()
         }
     }
@@ -88,7 +88,8 @@ final class Build61RoomUITests: XCTestCase {
         let app = launch("host-nearby", ["--notices-stay"])
         joinBot(app)
         XCTAssertTrue(any(app, "room.waiting").waitForExistence(timeout: 10))
-        XCTAssertTrue(any(app, "room.code").exists, "the code both screens show")
+        // The code comes a moment after the request: the two sides agree on the key first.
+        XCTAssertTrue(any(app, "room.code").waitForExistence(timeout: 5), "the code both screens show")
         XCTAssertTrue(any(app, "room.strip").waitForExistence(timeout: 40), "the studio opens the room's copy")
         let copy = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "(Bot's room)")).firstMatch
         XCTAssertTrue(copy.waitForExistence(timeout: 10))

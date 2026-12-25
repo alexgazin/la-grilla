@@ -13,6 +13,7 @@ Build85ToolsMenuUITests/testTheToolsMenuOpensAgainAndAgain
 Build85ToolsMenuUITests/testMenusThatTakeTheirOwnButtonAway
 # Slider, volume, both ways up; a draft's slider, parts, Stop, and Apply with its levels in one step; the first loop.
 Build84PlayerUITests/testTheSongHasASliderAndAVolumeUprightAndOnItsSide
+Build84PlayerUITests/testTheSliderStaysWhereTheFingerLeftItInABusyApp
 Build84PlayerUITests/testADraftJumpsBetweenItsPartsPlaysOnAndIsAppliedWithItsLevels
 Build84PlayerUITests/testTheFirstLoopAndATrackInAMinuteComeWithTheirLevels
 # The composer and the whole song from their entry points.

@@ -34,7 +34,7 @@ final class ComfortUITests: XCTestCase {
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("practice\n")
+        field.enter("practice")
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "120 BPM", "Practice slows the audition, not the song")
     }
 }

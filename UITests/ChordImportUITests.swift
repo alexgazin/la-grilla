@@ -13,7 +13,7 @@ final class ChordImportUITests: XCTestCase {
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("chords from photo\n")
+        field.enter("chords from photo")
         let mode = app.buttons["chords.mode.1"]
         XCTAssertTrue(mode.waitForExistence(timeout: 5))
         mode.tap()
