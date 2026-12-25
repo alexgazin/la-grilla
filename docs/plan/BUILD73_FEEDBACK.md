@@ -895,3 +895,8 @@ The third run (51672965015, the same app). Machine 6 ran 69 cases of build 84 fo
   not observed. The same was true of what a guest reads: "weak connection", "catching up…" and "audio on host's device" could come late, or stay
   after their time, until something else redrew the strip or the panel. Since build 61. `RoomController.followConnection` looks once a second and
   tells the screens what changed. This is a change of the app after the file of build 84 was made; it ships with 85. Not tried between two phones.
+
+Machine 5 (69 cases), machine 4 (69) and both iPads passed. Machine 3 says nothing about the app: its simulator could not draw. Apple's renderer
+closed the app a few seconds after every launch ("renderbox: precondition failure: unable to create index buffer", in all 23 launches its device
+log holds), and none of its cases passed; the run before had passed 68 of the same 69. `scripts/ci/simulator_draws.sh` looks before the cases start whether
+the app stays open, restarts the simulator once, and gives the machine up at once if that does not help.

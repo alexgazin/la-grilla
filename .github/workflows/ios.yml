@@ -232,6 +232,12 @@ jobs:
             if [ "$LOAD" -lt 8 ]; then break; fi
             sleep 15
           done
+      - name: See that the app stays open on this simulator
+        id: simulator_draws
+        if: ${{ !cancelled() && steps.prepare_simulator.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 8
+        run: bash scripts/ci/simulator_draws.sh "$(cat /tmp/grilla-simulator-id)"
       - name: Attempt selected Simulator DragUI preparation (diagnostic only)
         if: ${{ !cancelled() && steps.prepare_simulator.outcome == 'success' }}
         # Preserve the actual readiness receipt, including failure. Acceptance
@@ -249,6 +255,7 @@ jobs:
         # (only_testing) have 90. Per-case limits and bounded cleanup stay unchanged.
         timeout-minutes: 100
         env:
+          GRILLA_SIMULATOR_BROKEN: ${{ steps.simulator_draws.outputs.broken }}
           GRILLA_REQUIRE_MIC_INPUT: '1'
           TEST_RUNNER_GRILLA_REQUIRE_MIC_INPUT: '1'
           GRILLA_INTEGRATION_ONLY: ${{ contains(github.event.head_commit.message, '[integration-only]') && '1' || '0' }}
@@ -261,6 +268,7 @@ jobs:
           TEST_RUNNER_GRILLA_RU_RECAPTURE: ${{ contains(github.event.head_commit.message, '[ru-capture]') && '1' || '0' }}
         run: |
           set -o pipefail
+          if test "$GRILLA_SIMULATOR_BROKEN" = 1; then echo "::error::The simulator of this machine cannot show the app (see the step above). Run this job again."; exit 1; fi
           DEVICE=$(cat /tmp/grilla-simulator-id)
           SCOPE=full
           GRILLA_NATIVE_TIMEOUT_SECONDS=5700
