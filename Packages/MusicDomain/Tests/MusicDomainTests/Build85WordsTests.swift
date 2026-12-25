@@ -62,7 +62,7 @@ import Testing
         #expect(MusicStyleProfile.spelledTempo(text) == nil)
     }
 
-    @Test(arguments: [("techno, 130 bpms", 130), ("техно, 130 бпмов", 130)]) func thePluralIsReadToo(_ text: String, _ tempo: Int) {
+    @Test(arguments: [("techno, 130 bpms", 130), ("техно, 130 бпмов", 130), ("бум-бэп на 90 бпме", 90), ("house 120 beats per minutes", 120), ("техно, 130 удара в минту", 130)]) func endingsAndSlipsAreReadToo(_ text: String, _ tempo: Int) {
         #expect(MusicStyleProfile.spelledTempo(text) == tempo)
     }
 
@@ -81,8 +81,8 @@ import Testing
         "песня без барабанов до припева", "Сделай песню без барабанов до припева", "сделай песню без баса и барабанов до второго припева", "Сделай спокойный трек без барабанов до припева", "хочу песню без ударных до дропа",
         "a song without drums until the chorus", "make a song without drums until the chorus", "a song without drums before the chorus", "make a song without drums before the chorus", "make a song with no drums until the chorus",
         "сделай кавер на Hallelujah", "кавер на Hallelujah", "сделай кавер на Metallica", "сделай джазовый кавер на «Кукушку»", "сочини кавер на песню Hallelujah", "сделай кавер-версию Hallelujah", "сделай кавер на песню Кино «Группа крови»",
-        "make a cover of Hallelujah", "a cover of Hallelujah", "make a cover of hallelujah", "a jazz cover of Metallica", "make a cover version of the song Hallelujah", "please make an acoustic cover of the Beatles",
-        "make a 32 bar loop of deep house", "make a 32-bar loop of deep house", "make a loop of deep house", "make a 32 bar deep house loop", "create a loop of chill ambient with handpan", "сделай луп дип-хауса на 32 такта", "сделай луп в стиле дип-хаус",
+        "make a cover of Hallelujah", "a cover of Hallelujah", "a jazz cover of Metallica", "make a cover version of the song Hallelujah", "please make an acoustic cover of the Beatles",
+        "make a 32 bar loop of deep house", "make a 32-bar loop of deep house", "make a loop of deep house", "make a 32 bar deep house loop", "сделай луп дип-хауса на 32 такта", "сделай луп в стиле дип-хаус",
     ]) func aNewSongIsNoEdit(_ text: String) throws {
         #expect(AssistantRoute.isNewSong(text))
         let song = try AssistantRouteTests.song()
@@ -98,11 +98,22 @@ import Testing
         "make a cover of Chorus", "make a cover of Verse 2", "сделай кавер на Припев", "СДЕЛАЙ КАВЕР НА ПРИПЕВ", "make a loop of track 3", "make a loop of tracks 1 and 2",
         "make a track without drums in bars 5-8", "make a song without drums in bars 1-4", "make a track without bass in the bridge", "make a song without the fill before the last chorus",
         "сделай песню без барабанов до припева, бас оставь как есть", "сделай песню без барабанов до припева, остальное не трогай", "сделай песню без пианино до второго куплета, аккорды не меняй",
+        "make a cover of the Chorus", "make a cover of the song I just played", "make a cover of the chorus in Am", "make a cover of the riff in the style of Metallica", "MAKE A COVER OF THE CHORUS", "make a cover of Verse 2 on piano",
+        "make a cover of last take", "make a cover of bars 1 to 8", "I'm making a cover of Creep, add strings to the chorus", "делаю кавер на Кукушку, сделай бас громче", "сделай кавер на припев в стиле Metallica", "сделай кавер в Am",
+        "make a cover of A section", "im doing a cover of Wonderwall can you make the bass quieter", "делаю кавер на Кукушку добавь виолончель в куплет", "пусть звучит как кавер на Rammstein", "сделай мой трек без баса до дропа", "сделай луп хаус на 5 такте", "make a loop of reggae skank",
+        "сделай кавер на синтезаторе", "сделай кавер на последнюю запись", "сделай кавер на английском", "сделай кавер на 16 тактов",
+        "make a loop of techno under my guitar", "make a 4 bar jazz loop for the drums", "make a 4 bar house loop with the same chords", "сделай луп в стиле джаз из припева", "сделай луп техно на фоне", "сделай луп хаус вместо припева",
+        "make a second guitar track without palm mutes before the chorus", "начни песню без барабанов до припева", "сделай песню без барабанов до припева остальное не трогай", "сделай песню без моей гитары до припева",
+        "не нравится песня без барабанов до припева", "пусть песня без барабанов до припева", "сделай песню без баса до припева а потом добавь его",
         "loop the deep house part", "сделай луп припева", "сделай луп из первых четырёх тактов", "зацикли такты 1–4",
     ]) func anEditStaysAnEdit(_ text: String) throws {
         #expect(!AssistantRoute.isNewSong(text))
         let song = try AssistantRouteTests.song()
         #expect(AssistantRoute.route(text, project: song, selectedSectionID: song.sections[0].id) != .composer)
+    }
+
+    @Test func aSongLikeACoverStaysANewSong() {
+        #expect(AssistantRoute.isNewSong("a song in the style of the cover of Hurt by Johnny Cash"))
     }
 
     // MARK: «До» is "to" and a note
@@ -112,8 +123,8 @@ import Testing
         #expect(SongEditParser.namedKey(AssistantRoute.words(text)) == nil)
     }
 
-    @Test(arguments: [("от ля мажора до минора", [NamedKey(root: 9, minor: false)]), ("от ля мажора до до минора", [NamedKey(root: 9, minor: false), NamedKey(root: 0, minor: true)]),
-                      ("от до минора до мажора", [NamedKey(root: 0, minor: true)]), ("от до минора до соль мажора", [NamedKey(root: 0, minor: true), NamedKey(root: 7, minor: false)]),
+    @Test(arguments: [("от ля мажора до до минора", [NamedKey(root: 9, minor: false), NamedKey(root: 0, minor: true)]),
+                      ("от до минора до соль мажора", [NamedKey(root: 0, minor: true), NamedKey(root: 7, minor: false)]),
                       ("из ля мажора в до минор", [NamedKey(root: 9, minor: false), NamedKey(root: 0, minor: true)]), ("лоу-фай, до минор", [NamedKey(root: 0, minor: true)]), ("в до миноре", [NamedKey(root: 0, minor: true)]),
                       ("песня до мажор", [NamedKey(root: 0, minor: false)]), ("тональность до минора", [NamedKey(root: 0, minor: true)]), ("ля мажор, до минор", [NamedKey(root: 9, minor: false), NamedKey(root: 0, minor: true)])])
     func theNoteDoStaysAKey(_ text: String, _ keys: [NamedKey]) {

@@ -220,8 +220,7 @@ public struct SongFormBrief: Codable, Equatable, Sendable {
         catch TrackBriefError.invalidTempo { throw TrackBriefError.invalidTempo }
         catch { brief = baseline }
         if let key = spelledKeys.first { brief.root = key.root; brief.minor = key.minor }
-        // 85: "a workout at 100" and «92 удара в минуту» are the musician's own tempo too.
-        let explicitTempo = !matches(#"(?:\d+\s*"# + MusicStyleProfile.perMinute + #"|(?:темп|tempo|bpm|бпм)\s*[:=]?\s*\d+)"#, global).isEmpty || MusicStyleProfile.spelledTempo(settings) != nil
+        let explicitTempo = !matches(#"(?:\d+\s*"# + MusicStyleProfile.perMinute + "|" + MusicStyleProfile.minuteFirst + #"|(?:темп|tempo|bpm|бпм)\s*[:=]?\s*\d+)"#, global).isEmpty
         if !explicitTempo && ["трениров","workout"].contains(where: global.lowercased().contains) { brief.tempo = 128 }
         var form = SongFormBrief(parts: [], order: [], offbeatHats: ["слабую долю","offbeat","off-beat"].contains(where: lower.contains), proposedTempo: !explicitTempo, proposedKey: spelledKeys.isEmpty)
         var seen: [String: Int] = [:]

@@ -984,17 +984,20 @@ Found by the same review: in "Doubling" a slider pulled to 0 and up again turned
 
 ## 85 · Words read wrongly (25 December)
 
-Five kinds of request that the app was known to misread, each with a test in `Build85WordsTests`:
+Requests the app was known to misread, each with a test in `Build85WordsTests`:
 
 - **Beats a minute.** The composer, the track builder and the song forms had a list of tempo words each. They share one now (`MusicStyleProfile.perMinute`):
-  «92 удара в минуту», «91 удар в минуту», «104 удара/мин», «в минуту 92 удара», "96 beats per minute". A plain idea already took «92 удара в минуту»; the chillhop
-  and ambient forms played 90 or 64 instead, and «104 удара/мин» was read nowhere. In a form such a tempo counts as the musician's own, and a workout
-  no longer replaces it with 128. A tempo outside 40–240 is refused as before, also in these words.
+  «92 удара в минуту», «104 удара/мин», «в минуту 92 удара», "96 beats per minute", with any ending ("beats per minutes", «90 бпме»). A plain idea already took
+  «92 удара в минуту»; the chillhop and ambient forms played 90 or 64 instead, and a workout replaced it with 128. A tempo outside 40–240 is refused as before.
 - **A song that holds something back.** «Сделай песню без барабанов до припева» and "a song without drums before the chorus" open the composer.
-- **A cover.** «Кавер на Hallelujah» and "a jazz cover of Metallica" ask for a new song, as "a song like Hallelujah" does. The app doesn't know the melody. "A cover of this song" stays an edit.
-- **A loop of a style.** "A 32 bar loop of deep house", "a 32 bar deep house loop" and «луп в стиле хаус» are new music. A loop of the drums, the bass or the chorus stays an edit.
-- **«До» as "to".** «От мажора до минора» named C minor. It names no key now, and the song starts in major.
+- **A cover.** «Кавер на Hallelujah» and "a jazz cover of Metallica" ask for a new song; a title has a capital or quotes. The app doesn't know the melody.
+- **A loop of a style.** "A 32 bar loop of deep house", "a 32 bar deep house loop" and «луп в стиле хаус» are new music.
+- **«До» as "to".** «От мажора до минора» named C minor. It names no key now.
 
-A number before the key without a comma ("drum and bass 174 G minor") is still not read as the tempo: a rule for it took tempos from names ("Route 66 in A minor").
+The first version of the last four looked for single words and broke more than it repaired: "a cover of the Chorus" and «луп хаус вместо припева» became new
+songs. Now each pattern has to fit the whole request, from the first word to the last (`AssistantRequest.plainNewSong`); anything else is read as in build 84.
+Of 2,711 requests written by five independent checks 136 are read rightly that build 84 misread, and 12 the other way: ten are «сделай песню без … до …» itself,
+which can mean the open song too, and two name «до мажора» in a sentence that makes no sense.
 
-Left alone, because the words can mean either: «сделай песню без барабанов», a bare «сделай трек без барабанов до припева» and "make a deep house loop" without a length change the open song.
+Left alone: a title without a capital («кавер на кукушку»), a number before the key without a comma ("drum and bass 174 G minor"), «сделай песню без барабанов»,
+«сделай трек без барабанов до припева» and "make a deep house loop" without a length.

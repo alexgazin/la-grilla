@@ -365,7 +365,7 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         return nil
     }
     /// 85 · What makes a number a tempo: "bpm", «ударов», «92 удара в минуту», «104 удара/мин», "beats per minute". The track builder and the song forms read it too.
-    static let perMinute = #"(?:bpms?|бпм(?:ов)?|уд\.?\s*(?:/|в)\s*мин(?:ут[а-я]*)?|удар[а-я]*\s*(?:/|в)\s*мин(?:ут[а-я]*)?|ударов|beats?\s+(?:per|a)\s+min(?:ute)?)(?!\p{L})"#
+    static let perMinute = #"(?:bpm|бпм|уд\.?\s*(?:/|в)\s*мин(?!ор)|удар[а-я]*\s*(?:/|в)\s*мин(?!ор)|ударов|beats?\s+(?:per|a)\s+min(?!or))"#
     /// 85 · «В минуту 92 удара».
     static let minuteFirst = #"(?<!\p{L})в\s+минуту\s+([+-]?\d{2,3}(?:[.,]\d+)?)\s*удар"#
     private static let tempoPatterns: [NSRegularExpression] = {

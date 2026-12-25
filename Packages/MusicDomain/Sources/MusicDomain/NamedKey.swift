@@ -141,9 +141,9 @@ struct NamedKey: Hashable, Sendable {
         return nil
     }
 
-    /// 85: «от мажора до минора», «от ля мажора до минора»: «до» is "to" there and names no C. «От ля мажора до до минора» says both.
+    /// 85: «от мажора до минора», «от минора и до мажора»: «до» is "to" there and names no C. With a note before it («от ля мажора до минора») it may be either.
     static func isTo(_ key: String, after head: String) -> Bool {
-        !SongFormBrief.matches(#"^до\s+(?:минора|мажора)$"#, key).isEmpty && !SongFormBrief.matches(#"(?<!\p{L})(?:от|из|с|со)\s+(?:(?:[\p{L}-]+\s+){0,3}(?:минора|мажора)\s+|(?:минора|мажора)\s+и\s+)$"#, head).isEmpty
+        !SongFormBrief.matches(#"^до\s+(?:минора|мажора)$"#, key).isEmpty && !SongFormBrief.matches(#"(?<!\p{L})(?:от|из|с|со)\s+(?:минора|мажора)\s+(?:и\s+)?$"#, head).isEmpty
     }
 
     private static func pitch(_ note: String, sign: String) -> Int? {
