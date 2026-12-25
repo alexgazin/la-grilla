@@ -27,10 +27,11 @@ jobs:
   ios-domain:
     # 83: the domain suite, the export readers and the audits took 25 of the 125 minutes of the `ios` job, before the
     # first UI test. They run once here, beside the parts of the UI suite; `ios` below needs both. 84: on an Intel host;
-    # nothing here needs a simulator, and the ARM hosts are left to the UI tests.
+    # nothing here needs a simulator, and the ARM hosts are left to the UI tests. 85: a slow host compiled for 17 minutes and
+    # was stopped at 170 with some 30 of its 2,480 tests unfinished and none failed, so the limit is 240.
     if: "!contains(github.event.head_commit.message, '[domain-only]') && !contains(github.event.head_commit.message, '[device-only]') && !contains(github.event.head_commit.message, '[ipad-only]') && !contains(github.event.head_commit.message, '[intel-ui]')"
     runs-on: macos-15-intel
-    timeout-minutes: 170
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - name: Verify current App Store toolchain

@@ -305,7 +305,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             result.minor = mood.minor; result.tempo = mood.tempo; result.chordText = ""; matched = true
         }
         var tempoGiven = false, paced = false
-        if let token = group(#"(\d+)\s*(?:bpm|бпм|ударов|уд/мин)"#,in:text) ?? group(#"(?:темп|tempo|bpm|бпм)\s*[:=]?\s*(\d+)"#,in:text) {
+        if let token = group(#"(\d+)\s*"# + MusicStyleProfile.perMinute,in:text) ?? group(MusicStyleProfile.minuteFirst,in:text) ?? group(#"(?:темп|tempo|bpm|бпм)\s*[:=]?\s*(\d+)"#,in:text) {
             guard let value=Int(token),(40...240).contains(value) else { throw TrackBriefError.invalidTempo }
             result.tempo=value; matched=true; tempoGiven = true
         } else if let value = MusicStyleProfile.spelledTempo(prompt), (40...240).contains(value) {

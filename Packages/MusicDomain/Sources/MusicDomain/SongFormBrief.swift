@@ -220,7 +220,8 @@ public struct SongFormBrief: Codable, Equatable, Sendable {
         catch TrackBriefError.invalidTempo { throw TrackBriefError.invalidTempo }
         catch { brief = baseline }
         if let key = spelledKeys.first { brief.root = key.root; brief.minor = key.minor }
-        let explicitTempo = !matches(#"(?:\d+\s*(?:bpm|бпм|ударов|уд/мин)|(?:темп|tempo|bpm|бпм)\s*[:=]?\s*\d+)"#, global).isEmpty
+        // 85: "a workout at 100" and «92 удара в минуту» are the musician's own tempo too.
+        let explicitTempo = !matches(#"(?:\d+\s*"# + MusicStyleProfile.perMinute + #"|(?:темп|tempo|bpm|бпм)\s*[:=]?\s*\d+)"#, global).isEmpty || MusicStyleProfile.spelledTempo(settings) != nil
         if !explicitTempo && ["трениров","workout"].contains(where: global.lowercased().contains) { brief.tempo = 128 }
         var form = SongFormBrief(parts: [], order: [], offbeatHats: ["слабую долю","offbeat","off-beat"].contains(where: lower.contains), proposedTempo: !explicitTempo, proposedKey: spelledKeys.isEmpty)
         var seen: [String: Int] = [:]
@@ -350,7 +351,7 @@ extension SongFormBrief {
         // A composer may put the key after a progression, or the tempo at the end.
         let keys = NamedKey.all(in: text)
         if let key = keys.first { brief.root = key.root; brief.minor = key.minor }
-        let tempoDeclarations = matches(#"(?:(?<![\p{L}\d.+-])([+-]?\d+(?:[.,]\d+)?)\s*(?:bpm|бпм|ударов|уд/мин)\b|\b(?:темп|tempo|bpm|бпм)\s*[:=]?\s*([+-]?\d+(?:[.,]\d+)?))"#, text)
+        let tempoDeclarations = matches(#"(?:(?<![\p{L}\d.+-])([+-]?\d+(?:[.,]\d+)?)\s*"# + MusicStyleProfile.perMinute + "|" + MusicStyleProfile.minuteFirst + #"|\b(?:темп|tempo|bpm|бпм)\s*[:=]?\s*([+-]?\d+(?:[.,]\d+)?))"#, text)
         let tempos = Set(tempoDeclarations.map { value($0, in: source) })
         guard tempos.count <= 1 else { throw TrackBriefError.invalidTempo }
         if let token = tempos.first {

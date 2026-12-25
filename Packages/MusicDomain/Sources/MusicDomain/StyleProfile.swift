@@ -352,10 +352,11 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
     static func spelledTempo(_ text: String) -> Int? {
         guard text.contains(where: \.isNumber) else { return nil }
         let lower = text.lowercased()
+        let bare = tempoPatterns.count - 1
         for (place, pattern) in tempoPatterns.enumerated() {
             guard let match = pattern.firstMatch(in: lower, range: NSRange(lower.startIndex..., in: lower)),
-                  let range = Range(match.range(at: 1), in: lower), let value = Int(lower[range]), (place < 3 ? 40...240 : 60...200).contains(value) else { continue }
-            if place == 3 {
+                  let range = Range(match.range(at: 1), in: lower), let value = Int(lower[range]), (place < bare ? 40...240 : 60...200).contains(value) else { continue }
+            if place == bare {
                 let before = lower[..<range.lowerBound].split { !($0.isLetter || $0.isNumber) }.last.map(String.init) ?? ""
                 guard !notTempo.contains(before), ![808, 909].contains(value), StyleBand.exact(RulesBackingComposer.positiveGenreWords(text)) != nil else { continue }
             }
@@ -363,9 +364,13 @@ public struct MusicStyleProfile: Codable, Equatable, Sendable {
         }
         return nil
     }
+    /// 85 · What makes a number a tempo: "bpm", «ударов», «92 удара в минуту», «104 удара/мин», "beats per minute". The track builder and the song forms read it too.
+    static let perMinute = #"(?:bpms?|бпм(?:ов)?|уд\.?\s*(?:/|в)\s*мин(?:ут[а-я]*)?|удар[а-я]*\s*(?:/|в)\s*мин(?:ут[а-я]*)?|ударов|beats?\s+(?:per|a)\s+min(?:ute)?)(?!\p{L})"#
+    /// 85 · «В минуту 92 удара».
+    static let minuteFirst = #"(?<!\p{L})в\s+минуту\s+([+-]?\d{2,3}(?:[.,]\d+)?)\s*удар"#
     private static let tempoPatterns: [NSRegularExpression] = {
         let no = #"(?![\d:/]|[.,]\d|\s*(?:%|percent|процент|hz|гц|db|дб|ms|мс|bars?\b|measures?\b|sec|min(?!or)|hours?\b|years?\b|degree|градус|st\b|nd\b|rd\b|th\b|s\b|-?х\b|-?е\b|такт|сек|мин(?!ор)|час|лет|год|раз))"#
-        return [#"(?<![\d.,])(\d{2,3})(?:[.,]\d{1,2})?\s*(?:bpm|бпм|уд/мин|уд\.|удар[а-я]*\s+в\s+мин|ударов|beats\s+(?:per|a)\s+min)"#,
+        return [#"(?<![\d.,])(\d{2,3})(?:[.,]\d{1,2})?\s*(?:"# + perMinute + #"|уд\.)"#, minuteFirst,
                 #"(?:tempo|темп[а-я]{0,2}|bpm|бпм)\s*(?:of|is|at|about|around|roughly|approximately|около|примерно|где-то|в районе|порядка|под|на|=|:|~|-|–|—|\s)*\s*(\d{2,3})(?:[.,]\d{1,2})?"# + no,
                 #"(?<![\p{L}\d])(?:at|в\s+темпе|~|≈)\s*(?:about\s+|around\s+|около\s+)?(\d{2,3})"# + no,
                 #"(?<![\p{L}\d.,:/#-])(\d{2,3})(?=\s*(?:$|[,;\n!]|\.(?!\d)))"#].map { try! NSRegularExpression(pattern: $0) }

@@ -558,6 +558,7 @@ public enum SongEditParser {
             let key = NamedKey(root: ((root + shift) % 12 + 12) % 12, minor: minor)
             // "a minor change" names no key: a Latin "a" counts after "in"/"to". 84: "in a minor key" names only a mode, as in a description.
             if words[start] == "a", start == 0 || !["in", "to", "into"].contains(words[start - 1]) || NamedKey.first(in: words[start...].joined(separator: " ")) != key { continue }
+            if words[start] == "до", NamedKey.isTo(words[start...index].joined(separator: " "), after: words[..<start].joined(separator: " ") + " ") { continue }
             return (key.root, key.minor, start..<(index + 1))
         }
         return nil

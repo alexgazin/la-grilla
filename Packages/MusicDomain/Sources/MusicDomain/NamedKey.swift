@@ -29,6 +29,7 @@ struct NamedKey: Hashable, Sendable {
             guard inKey(match, in: source) || !SongFormBrief.matches("^" + noChordKind, rest).isEmpty || (pan && !SongFormBrief.matches(#"^[ \t-]*(?:[89]|1\d|2\d)(?!\d)"#, rest).isEmpty) else { continue }
             let note = group(match, 1)
             if note.lowercased() == "a", isArticle(at: match.range.location, before: NSMaxRange(match.range), in: source) { continue }
+            if note.lowercased() == "до", isTo(source.substring(with: match.range), after: source.substring(to: match.range.location)) { continue }
             guard let root = pitch(note, sign: group(match, 2)) else { continue }
             found.append((match.range.location, NamedKey(root: root, minor: ["minor", "минор"].contains(group(match, 3).lowercased()))))
         }
@@ -138,6 +139,11 @@ struct NamedKey: Hashable, Sendable {
             return String(format: NSLocalizedString("Songs here are in major or minor: %@ plays as %@.", comment: "AI repair"), source.substring(with: match.range), MusicalNotation.keyTonic(key.root, minor: mode.minor) + " " + NSLocalizedString(mode.minor ? "minor" : "major", comment: "Key mode"))
         }
         return nil
+    }
+
+    /// 85: «от мажора до минора», «от ля мажора до минора»: «до» is "to" there and names no C. «От ля мажора до до минора» says both.
+    static func isTo(_ key: String, after head: String) -> Bool {
+        !SongFormBrief.matches(#"^до\s+(?:минора|мажора)$"#, key).isEmpty && !SongFormBrief.matches(#"(?<!\p{L})(?:от|из|с|со)\s+(?:(?:[\p{L}-]+\s+){0,3}(?:минора|мажора)\s+|(?:минора|мажора)\s+и\s+)$"#, head).isEmpty
     }
 
     private static func pitch(_ note: String, sign: String) -> Int? {

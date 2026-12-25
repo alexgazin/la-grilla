@@ -53,20 +53,47 @@ struct AssistantRequest {
         }
         let everything = #"(?:it all|everything|it|this|the (?:whole )?song|all of it|вс[её]|это|песню|трек)"#
         if cut(#"^\s*(?:(?:start|begin) (?:over|again|fresh|afresh|anew)|make it new|(?:delete|remove|clear|erase|throw|scrap|forget|ditch) \#(everything)(?: away| out)?|(?:начни|начать|начн[её]м|сделай вс[её]) (?:вс[её] )?(?:заново|сначала|с начала)|(?:удали|убери|сотри|очисти|выкинь|выбрось|забудь) \#(everything))\s*(?:[,.:;–—-]\s*(?:and |then |now |и |а |теперь )?|and (?:then )?|with |и )(?=\S)(?!кроме|except|but |besides|за исключением)"#) { restarts = true }
+        if let song = cover(text) { text = song }
         let music = text
         _ = cut(#"(?<!\p{L})(?:a |an |some |the )?(?:kind|sort|type|bit|piece)s? of (?:a |an )?(?=\p{L})"#, with: "a ")
         if music == text { _ = cut(#"(?<!\p{L})\d{1,3}[ -](?:bars?|minutes?|seconds?) of (?:a |an )?(?=\p{L})"#, with: "a ") }
         if music == text { _ = cut(#"(?<!\p{L})(?:a |an |some )?(?:mix|mixture|blend|fusion|combination|crossover)(?: of| between)? (?=\p{L})"#, with: "a ") || cut(#"(?<!\p{L})(?:микс|смесь|смешай|фьюжн|сочетание)\s+(?:из )?(?=\p{L})"#) }
+        // 85: "a 32 bar loop of deep house", «луп в стиле хаус» is deep house. "A loop of the drums", "a 4 bar bass loop" is one of the open song's lines.
+        let whole = text
+        if whole == music {
+            _ = cut(#"(?<!\p{L})(?:an? )?(?:\d{1,3}[ -](?:bars?|measures?|beats?|minutes?|seconds?)[ -](?:long )?)?loops? of (?=\p{L})"#, with: "a ") || cut(#"(?<!\p{L})(?:\d{1,3}[ -]?тактов\p{L}+\s+)?(?:луп|петлю)\s+(?:в стиле\s+)?(?=\p{L})"#)
+            if text == whole { text = text.replacingOccurrences(of: #"(?<!\p{L})(?:an? )?\d{1,3}[ -]bars?[ -](?:long )?((?:[\p{L}&'-]+ ){1,3})loop(?!\p{L})"#, with: "a $1", options: [.regularExpression, .caseInsensitive]) }
+        }
+        let looped = text != whole
         // What was counted or mixed is a style, or the words stay ("a bit of swing in the hats", "a mix of the drums and bass", "16 bars of silence").
         if music != text {
             let words = sentences(text).first ?? []
             let asked = music.range(of: #"^\s*(?:(?:please|can you|could you|пожалуйста)\s+)*(?:make|create|write|compose|generate|give me|do|сделай|создай|напиши|сочини|смешай|(?:a )?(?:mix|fusion|blend)|микс|смесь)(?!\p{L})"#, options: [.regularExpression, .caseInsensitive]) != nil
-            if !asked || !words.contains(where: { isStyle($0.word) || RulesBackingComposer.styleGenre($0.word) != nil || noun($0.word) == .piece }) { text = music }
+            if looped, words.prefix(while: { !prepositions.contains($0.word) }).contains(where: { noun($0.word) == .inside || isInstrument($0.word) }) { text = music }
+            else if !asked || !words.contains(where: { isStyle($0.word) || RulesBackingComposer.styleGenre($0.word) != nil || (!looped && noun($0.word) == .piece) }) { text = music }
         }
         _ = cut(#"^\s*((?:please|can you|could you|let's|пожалуйста|можешь)\s+)*(?:do|play|try|perform|сыграй|попробуй|исполни)(?=\s+(?:me )?(?:a|an|some|something|anything|что-нибудь|что-то)\s)"#, with: "make")
         if let found = text.range(of: #"^\s*(?:play|try|сыграй|попробуй|исполни)\s+(?=\p{L}+)"#, options: [.regularExpression, .caseInsensitive]), let next = sentences(String(text[found.upperBound...])).first?.first?.word,
            isStyle(next) || pieceStems.contains(where: next.hasPrefix) { text.replaceSubrange(found, with: "make a ") }
         return (text, restarts)
+    }
+
+    /// 85: "a jazz cover of Hallelujah", «кавер на Metallica» as a song about it: a new one. A cover of the open song or a part of it ("of this song", «на припев») is an edit.
+    private static func cover(_ text: String) -> String? {
+        guard let found = text.range(of: #"(?<!\p{L})(?:(?<!under )cover(?: version)?s? of|кавер(?:[- ]верси[яюи])?(?: на)?)\s+(?:the (?:song|track|tune|hit) (?=(?-i:[\p{Lu}"“«])))?(?=\S)"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        let russian = text[found].lowercased().hasPrefix("кавер"), rest = text[found.upperBound...]
+        let model = (sentences(String(rest)).first ?? []).prefix { token in !token.comma }
+        guard let first = model.first else { return nil }
+        // "Of Chorus", «на Припев», "of Verse 2"; "of what I just played", "of everything", «на то, что играет», «на неё»: the open song.
+        if model.allSatisfy({ token in isPart(token.word) || isCount(token.word) }) && isPart(first.word) { return nil }
+        if first.typed.first?.isUppercase != true || first.typed.count > 2 && first.typed == first.typed.uppercased(), ["what", "whatever", "everything", "то", "нее", "него"].contains(first.word), model.dropFirst().first?.word != "a" { return nil }
+        let title = first.typed.first?.isUppercase == true || "\"“«'".contains(rest.first ?? " "), named = title || model.contains { token in token.typed.first?.isUppercase == true }
+        if !title {
+            if own.contains(first.word), first.word != "the" || !named { return nil }
+            if !named, !["a", "an", "some"].contains(first.word), model.contains(where: { token in noun(token.word) != nil || isInstrument(token.word) }) { return nil }
+            if russian, !named, !text[found].lowercased().contains(" на") { return nil }
+        }
+        return text.replacingCharacters(in: found, with: russian ? "песню про " : "song about ")
     }
 
     private mutating func read(_ sentence: ArraySlice<Word>) {
@@ -261,6 +288,7 @@ struct AssistantRequest {
         // "the" may stand in "write the music for a film", "whole" in "a whole song".
         let article = list.contains { word in ["a", "an"].contains(word) }
         guard !list.contains(where: { word in Self.own.contains(word) && !(verb == .write && word == "the") && !(article && ["whole", "entire"].contains(word)) }), !Self.oblique.contains(head) || list.first?.hasPrefix("нов") == true else { return false }
+        if isHeldBack { return true }
         guard !hasPlace(after), !pointsAtTheSong(after) else { return false }
         if after.indices.contains(where: { index in names(aModel: after[index...]) }) { return asked || noun != .style }
         // «Другая песня», "another song", "one more song please"; "another track" may be one more line.
@@ -303,6 +331,15 @@ struct AssistantRequest {
         if !russian { return ["up", "down", "out", "back"].contains(before.last?.word ?? "") }
         let phrase = before.lastIndex(where: \.comma).map { before[$0...] } ?? before
         return !words[phrase.endIndex].comma && phrase.contains { token in Self.isUnknownVerb(token.word) }
+    }
+
+    /// 85: «песня без барабанов до припева»: how a new song builds up. «Сделай песню без барабанов» and a bare «трек» may be the open one.
+    private var isHeldBack: Bool {
+        guard russian, noun == .piece, after.first?.word == "без", !(before.isEmpty && head.hasPrefix("трек")), !after.contains(where: { token in Self.isComparative(token.word) }),
+              !words[after.endIndex...].contains(where: { token in Self.verb(token.word) == .edit || ["не", "было", "есть"].contains(token.word) }),
+              let to = after.firstIndex(where: { token in token.word == "до" }), let part = after[to...].dropFirst().prefix(3).lastIndex(where: { token in AssistantRoute.sectionKinds.contains { stems in AssistantRoute.has([token.word], stems) } }) else { return false }
+        guard after[..<to].contains(where: { token in !token.word.hasPrefix("измен") && (Self.noun(token.word) != nil || Self.isInstrument(token.word)) }) else { return false }     // «без изменений до припева»
+        return verb != .none || part == after.indices.last
     }
 
     /// The word after "start the song" / «начни песню».
@@ -399,6 +436,7 @@ struct AssistantRequest {
         for index in list.indices {
             let word = list[index].word, from = ["с", "со"].contains(word)
             if word == "with", !beat { return false }
+            if word == "without", noun == .piece, before.contains(where: { token in ["a", "an"].contains(token.word) }), list[(index + 1)...].first?.word != "the", list[index...].contains(where: { token in token.word == "before" }) { return false }   // 85
             // "a track that builds to a drop", «песню, в которой припев громкий»: what follows tells the form of the new piece.
             if from, list[(index + 1)...].first?.word.hasPrefix("повтор") == true { return true }                      // «песню с повтором припева»
             if !beat, noun != nil, noun != .something, Self.relatives.contains(word) || ["which", "whose", "котор"].contains(where: word.hasPrefix) || (index + 1 < list.endIndex && ["which", "котор"].contains(where: list[index + 1].word.hasPrefix)) { return false }
