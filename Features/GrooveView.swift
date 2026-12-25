@@ -159,7 +159,7 @@ private struct GrooveSlider: View {
             .accessibilityHidden(true)
             // Seven changes a second at most while the finger moves, each heard at once, and the last one always.
             SteadySlider(value: value ?? start, in: range, hold: $hold, pace: 0.14, moves: { new in move(new, last: false) }, settles: { new in move(new, last: true) },
-                         caption: { Text(title) }, low: { EmptyView() }, high: { EmptyView() })
+                         caption: { Text(title) })
                 .tint(.drums).frame(minHeight: 44)
                 .accessibilityLabel(Text(title)).accessibilityValue(Text(verbatim: text(shown))).accessibilityIdentifier(id)
             if !typeSize.isAccessibilitySize { ends }

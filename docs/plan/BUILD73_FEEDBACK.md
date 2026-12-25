@@ -948,7 +948,7 @@ recording of the Intel run a tap on the room's strip came at that moment and ope
 toast now, on iPhone and iPad, take no taps and move nothing (`RoomHint`). Notices with a button (a conflict, an edit kept in Versions) still stand
 above the studio: they have to be reached, and some of them leave by themselves too.
 
-## 85 · Sliders go on after the finger has left (25 December)
+## 85 · Sliders stay where the finger left them (25 December)
 
 Since iOS 26 a slider keeps its momentum (WWDC 2025, session 284: sliders "now preserve momentum and stretch when they are moved"). `SliderHold` of
 build 84 waited for the system's last value, and that is the value where the momentum ends. On a slow Intel machine the finger left at 0.99, the
@@ -956,10 +956,18 @@ slider said 0.81 half a second later and 0.65 after another 0.7; one value came 
 long passed (`--busy-sliders`: a drag to 0.9 ended at 0.31, one to 0.1 at 0.58). UIKit's own `UISlider`, which nobody wrote into, missed 4 of 6 drags
 too. There is no public switch for the momentum.
 
-`SteadySlider` watches the finger beside the system (`SliderFinger`, a recognizer that recognizes nothing): the slider's value when it came down, how
-far it went along the slider, and whether it had come to rest. The value is decided the moment the finger leaves (`SliderHold.press`, `lift`): the
-system's when the finger stood still or the two are within a twenty-fifth of the way, else the finger's place. What the system says of the same drag
-afterwards is not heard. A tap, a touch the slider did not take, and one that scrolls the list under it move nothing.
+Two repairs that listened to the system and to the finger at once were tried first. The first missed on the simulator, the second was taken apart by an
+independent review: every order of the two voices needed a rule of its own, and each rule opened another gap.
+
+`SteadySlider` still draws the system's slider, and VoiceOver steps it. The finger is read by a layer of our own over it (`SliderTouch`):
+
+- It takes the knob where it stands, a finger's width around it, and from the first movement along the slider nothing takes the knob away.
+- The value is always the finger's place. It counts once, when the finger leaves, and nothing moves after that.
+- A tap does nothing. A finger that goes up or down first scrolls the list or moves the sheet. The rest of the slider scrolls too.
+- A finger that only rests on the knob holds nothing: the song goes on, and the drag starts from where the knob is then.
+- What is gone: the knob no longer turns into a glass lens under the finger. The system draws that only for its own touches.
 
 `Build84PlayerUITests` drags from end to end in a held-up app and in a quiet one. Other sliders (EQ, the Tape, the mixer for large type, Delay in
 Perform, Settings) are still the system's own; the mixer's faders and knobs have gestures of their own and are not concerned.
+
+Found by the same review: in "Doubling" a slider pulled to 0 and up again turned the recorded second take into the artificial copy.

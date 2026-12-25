@@ -223,9 +223,6 @@ import Observation
         store = ProjectStore(root: root)
         audio.onPoll={ [weak self] in self?.pollRecording() }
         if runtimeTraceEnabled{audio.onRuntimeTrace={ [weak self] event in self?.runtimeTrace(event) }}
-        #if DEBUG
-        if runtimeTraceEnabled{SliderTrace.tell={ [weak self] words in self?.runtimeTrace(words) }}
-        #endif
         // 59: a pack installed or removed moves the open song's instruments to their new tier at the next bar.
         InstrumentLibrary.shared.onPacksChanged={ [weak self] _ in self?.refreshInstrumentTiers() }
         // 59: before a pack's files are deleted, the open song moves to its core banks.

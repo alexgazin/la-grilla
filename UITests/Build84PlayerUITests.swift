@@ -93,7 +93,7 @@ final class Build84PlayerUITests: XCTestCase {
 
     // MARK: The transport
 
-    /// 85 · The slider stood at the finger's place and then jumped back to one it had passed, when the app was busy as the finger left.
+    /// 85 · The system's slider went on by itself when the finger had left, and in a busy app back to places it had passed.
     @MainActor func testTheSliderStaysWhereTheFingerLeftItInABusyApp() throws {
         XCTAssertEqual(try busyDrags(busy: true), [], "The song stands where the finger left the slider")
     }
@@ -103,42 +103,21 @@ final class Build84PlayerUITests: XCTestCase {
         XCTAssertEqual(try busyDrags(busy: false), [], "The song stands where the finger left the slider")
     }
 
-    /// 85 · For one run only: slow drags with a rest at the end, and what the system's slider makes of them.
-    @MainActor func testWhatTheSystemMakesOfADragThatEndsAtRest() throws {
-        let app = launch("grid"), slider = app.sliders["transport.scrubber"]
-        XCTAssertTrue(slider.waitForExistence(timeout: 30))
-        let total = Double(try XCTUnwrap(seconds(slider)).total)
-        for (from, to, speed) in [(0.0, 0.5, XCUIGestureVelocity.slow), (0.5, 0.9, .slow), (0.9, 0.2, .slow), (0.2, 0.8, .fast), (0.8, 0.7, .slow), (0.7, 0.1, .fast)] {
-            // The knob stands where the last drag left it, within the slider's own inset.
-            let at = Double(seconds(slider)?.now ?? 0) / total
-            let start = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.05 + at * 0.9, dy: 0.5))
-            start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: (to - from) * slider.frame.width * 0.9, dy: 0)), withVelocity: speed, thenHoldForDuration: 2)
-            RunLoop.current.run(until: Date().addingTimeInterval(4 * Host.pace))
-            print("rest: from \(from) to \(to), ends at \(String(describing: slider.value)), width \(slider.frame.width)")
-        }
-        let lines = (app.buttons["perform.transport"].value as? String ?? "").components(separatedBy: "\n").filter { $0.contains("s slider ") }
-        print(lines.compactMap { $0.components(separatedBy: " | ").first }.joined(separator: "\n"))
-    }
-
-    /// Drags from end to end, if asked in an app that is held up; what the slider said, and the drags that ended somewhere else.
+    /// Drags from end to end, if asked in an app that is held up: the ones that ended somewhere else.
     @MainActor private func busyDrags(busy: Bool) throws -> [String] {
         let app = launch("grid", busy ? ["--busy-sliders"] : [])
         let slider = app.sliders["transport.scrubber"]
         XCTAssertTrue(slider.waitForExistence(timeout: 30), "The song has a slider")
         let total = try XCTUnwrap(seconds(slider)).total
-        var missed: [String] = [], said: [String] = [], known: Set<String> = []
+        var missed: [String] = []
         for place in [0.9, 0.1, 0.9, 0.1, 0.9, 0.1] {
             slider.adjust(toNormalizedSliderPosition: place)
             // Longer than the busy time: what the slider shows then is where the song stands.
             RunLoop.current.run(until: Date().addingTimeInterval(5 * Host.pace))
             let now = seconds(slider)?.now ?? -100
-            if abs(Double(now) - Double(total) * place) > Double(total) / 5 { missed.append("\(place): \(now) of \(total) s") }
-            let lines = (app.buttons["perform.transport"].value as? String ?? "").components(separatedBy: "\n").filter { $0.contains("s slider ") }
-            let new = lines.compactMap { $0.components(separatedBy: " | ").first }.filter { known.insert($0).inserted }
-            said.append("to \(place), ends at \(now) of \(total) s:\n  " + new.joined(separator: "\n  "))
+            print("to \(place), ends at \(now) of \(total) s")
+            if abs(Double(now) - Double(total) * place) > Double(total) / 8 { missed.append("\(place): \(now) of \(total) s") }
         }
-        print(said.joined(separator: "\n"))
-        let words = XCTAttachment(string: said.joined(separator: "\n")); words.name = "85-slider-words"; words.lifetime = .keepAlways; add(words)
         return missed
     }
 

@@ -137,18 +137,24 @@ struct PitchGraphView: View {
             // 84: each value re-renders the voice, so the song gets eleven a second at most and the last one always; the knob stays under
             // the finger. A quick drag to the end used to spring back to a quarter of the way.
             labelled(VocalText.t("Snap to scale"), value: VocalText.percent(snap)) {
-                SteadySlider(value: takes.first?.amount ?? 0, in: 0...1, hold: $snapHold, pace: 0.09, moves: { value in setSnap(value) },
-                             settles: { value in setSnap(value); session.mixerGesture = false },
-                             caption: { Text(VocalText.t("Snap to scale")) }, low: { sliderEnd("As sung") }, high: { sliderEnd("Right on the note") })
-                    .accessibilityValue(Text(verbatim: VocalText.percent(snap)))
-                    .accessibilityIdentifier("vocal.snap")
+                HStack(spacing: 8) {
+                    sliderEnd("As sung")
+                    SteadySlider(value: takes.first?.amount ?? 0, in: 0...1, hold: $snapHold, pace: 0.09, moves: { value in setSnap(value) },
+                                 settles: { value in setSnap(value); session.mixerGesture = false }, caption: { Text(VocalText.t("Snap to scale")) })
+                        .accessibilityValue(Text(verbatim: VocalText.percent(snap)))
+                        .accessibilityIdentifier("vocal.snap")
+                    sliderEnd("Right on the note")
+                }
             }
             labelled(VocalText.t("Speed"), value: VocalText.milliseconds(shownSpeedMs)) {
-                SteadySlider(value: 1 - speedMs / VoiceTakeData.maximumSpeedMs, in: 0...1, hold: $speedHold, pace: 0.09, moves: { value in setSpeed(value) },
-                             settles: { value in setSpeed(value); session.mixerGesture = false },
-                             caption: { Text(VocalText.t("Speed")) }, low: { sliderEnd("Natural") }, high: { sliderEnd("Robot") })
-                    .accessibilityValue(Text(verbatim: VocalText.milliseconds(shownSpeedMs)))
-                    .accessibilityIdentifier("vocal.speed")
+                HStack(spacing: 8) {
+                    sliderEnd("Natural")
+                    SteadySlider(value: 1 - speedMs / VoiceTakeData.maximumSpeedMs, in: 0...1, hold: $speedHold, pace: 0.09, moves: { value in setSpeed(value) },
+                                 settles: { value in setSpeed(value); session.mixerGesture = false }, caption: { Text(VocalText.t("Speed")) })
+                        .accessibilityValue(Text(verbatim: VocalText.milliseconds(shownSpeedMs)))
+                        .accessibilityIdentifier("vocal.speed")
+                    sliderEnd("Robot")
+                }
             }
             Toggle(VocalText.t("Leave vibrato alone"), isOn: Binding(get: { takes.first?.keepVibrato != false },
                                                                      set: { on in editTakes { take in take.keepVibrato = on ? nil : false } }))
@@ -175,7 +181,7 @@ struct PitchGraphView: View {
         }
     }
 
-    private func sliderEnd(_ key: String) -> some View { Text(VocalText.t(key)).font(StudioTypography.detail).foregroundStyle(Color.muted) }
+    private func sliderEnd(_ key: String) -> some View { Text(VocalText.t(key)).font(StudioTypography.detail).foregroundStyle(Color.muted).accessibilityHidden(true) }
 
     // MARK: Playback and the A/B
 
