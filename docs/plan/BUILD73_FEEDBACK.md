@@ -948,16 +948,18 @@ recording of the Intel run a tap on the room's strip came at that moment and ope
 toast now, on iPhone and iPad, take no taps and move nothing (`RoomHint`). Notices with a button (a conflict, an edit kept in Versions) still stand
 above the studio: they have to be reached, and some of them leave by themselves too.
 
-## 85 · Sliders in a busy app: the finger has the last word (25 December)
+## 85 · Sliders go on after the finger has left (25 December)
 
-`SliderHold` of build 84 waited for the system's last value. In a busy app that value can be wrong. Traces of slow Intel machines and of an ARM one,
-with the app held up on purpose (`--busy-sliders`): a drag to 0.9 passed 0.815 and ended at 0.331 and 0.314 while the finger was still down, and one
-to 0.1 passed 0.184 and ended at 0.583. No waiting helps there. UIKit's own `UISlider`, which nobody wrote into, did the same (4 of 6 drags), so the
-fault lies in the slider of iOS 26 and not in SwiftUI's use of it.
+Since iOS 26 a slider keeps its momentum (WWDC 2025, session 284: sliders "now preserve momentum and stretch when they are moved"). `SliderHold` of
+build 84 waited for the system's last value, and that is the value where the momentum ends. On a slow Intel machine the finger left at 0.99, the
+slider said 0.81 half a second later and 0.65 after another 0.7; one value came 23 seconds late. In a busy app it goes back to places the finger has
+long passed (`--busy-sliders`: a drag to 0.9 ended at 0.31, one to 0.1 at 0.58). UIKit's own `UISlider`, which nobody wrote into, missed 4 of 6 drags
+too. There is no public switch for the momentum.
 
-`SteadySlider` watches the finger beside the system (`SliderFinger`, a recognizer that recognizes nothing): the slider's value when it came down, and
-how far it went along the slider. Where the system's last value is more than a twenty-fifth of the way from that, or missing, the finger's place counts,
-once (`SliderHold.press`, `lift`). Nothing is taken while a finger is on the glass. A tap, a touch the slider did not take, and one that scrolls the
-list under it move nothing. While the finger moves, the knob is still where the system puts it.
+`SteadySlider` watches the finger beside the system (`SliderFinger`, a recognizer that recognizes nothing): the slider's value when it came down, how
+far it went along the slider, and whether it had come to rest. The value is decided the moment the finger leaves (`SliderHold.press`, `lift`): the
+system's when the finger stood still or the two are within a twenty-fifth of the way, else the finger's place. What the system says of the same drag
+afterwards is not heard. A tap, a touch the slider did not take, and one that scrolls the list under it move nothing.
 
-`Build84PlayerUITests` drags from end to end in a held-up app and in a quiet one. Other sliders (faders, the Tape, Settings) are still the system's own.
+`Build84PlayerUITests` drags from end to end in a held-up app and in a quiet one. Other sliders (EQ, the Tape, the mixer for large type, Delay in
+Perform, Settings) are still the system's own; the mixer's faders and knobs have gestures of their own and are not concerned.

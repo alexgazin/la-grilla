@@ -103,6 +103,23 @@ final class Build84PlayerUITests: XCTestCase {
         XCTAssertEqual(try busyDrags(busy: false), [], "The song stands where the finger left the slider")
     }
 
+    /// 85 · For one run only: slow drags with a rest at the end, and what the system's slider makes of them.
+    @MainActor func testWhatTheSystemMakesOfADragThatEndsAtRest() throws {
+        let app = launch("grid"), slider = app.sliders["transport.scrubber"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 30))
+        let total = Double(try XCTUnwrap(seconds(slider)).total)
+        for (from, to, speed) in [(0.0, 0.5, XCUIGestureVelocity.slow), (0.5, 0.9, .slow), (0.9, 0.2, .slow), (0.2, 0.8, .fast), (0.8, 0.7, .slow), (0.7, 0.1, .fast)] {
+            // The knob stands where the last drag left it, within the slider's own inset.
+            let at = Double(seconds(slider)?.now ?? 0) / total
+            let start = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.05 + at * 0.9, dy: 0.5))
+            start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: (to - from) * slider.frame.width * 0.9, dy: 0)), withVelocity: speed, thenHoldForDuration: 2)
+            RunLoop.current.run(until: Date().addingTimeInterval(4 * Host.pace))
+            print("rest: from \(from) to \(to), ends at \(String(describing: slider.value)), width \(slider.frame.width)")
+        }
+        let lines = (app.buttons["perform.transport"].value as? String ?? "").components(separatedBy: "\n").filter { $0.contains("s slider ") }
+        print(lines.compactMap { $0.components(separatedBy: " | ").first }.joined(separator: "\n"))
+    }
+
     /// Drags from end to end, if asked in an app that is held up; what the slider said, and the drags that ended somewhere else.
     @MainActor private func busyDrags(busy: Bool) throws -> [String] {
         let app = launch("grid", busy ? ["--busy-sliders"] : [])

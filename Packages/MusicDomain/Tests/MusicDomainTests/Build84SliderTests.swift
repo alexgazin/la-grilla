@@ -11,7 +11,9 @@ private final class Held {
     func take() -> Double? { hold.take() }
     func leave() -> Double? { hold.leave() }
     func press() { hold.press() }
-    @discardableResult func lift(from start: Double, to place: Double?, at time: Double) -> Double? { hold.lift(from: start, to: place, tolerance: 0.04, at: time) }
+    @discardableResult func lift(from start: Double, to place: Double?, still: Bool = false, at time: Double) -> Double? {
+        hold.lift(from: start, to: place, still: still, tolerance: 0.04, at: time)
+    }
 }
 
 /// The view around it (`SteadySlider`) by a clock of its own: every word of the system starts the wait anew, and what is taken after it is an
@@ -175,43 +177,53 @@ private final class Told {
 
     // MARK: 85 · The finger's own place
 
-    /// A busy app, word for word from a slow machine: the drag to 0.9 ended at 0.331 and 0.314 while the finger was still on the slider.
-    @Test func theFingerIsRightWhenTheSystemGoesBack() {
+    /// Word for word from a slow machine: the finger left at 0.99, the system went on to 0.81 and back to 0.65 in the 1.6 seconds after that.
+    @Test func whatTheSystemSaysAfterTheFingerHasLeftIsNotHeard() {
         let hold = Held()
         hold.press()
-        hold.touch(true, at: 10); hold.move(to: 0.126, at: 10); hold.move(to: 0.815, at: 10.4); hold.move(to: 0.331, at: 10.7); hold.move(to: 0.314, at: 11.6)
-        #expect(hold.touch(false, at: 11.9) == SliderHold.rest)
-        #expect(hold.take() == nil && hold.value == 0.314, "The finger has not been seen to leave yet")
-        #expect(hold.lift(from: 0, to: 0.9, at: 11.9) == SliderHold.rest)
-        #expect(hold.take() == 0.9)
-        #expect(hold.value == nil && hold.take() == nil, "Once")
+        hold.touch(true, at: 10); hold.move(to: 0.398, at: 10); hold.move(to: 0.436, at: 10.8)
+        #expect(hold.take() == nil && hold.value == 0.436, "Shown under the finger, and not taken")
+        #expect(hold.lift(from: 0, to: 0.992, at: 10.82) == SliderHold.rest, "At once, without waiting for the system")
+        #expect(hold.value == 0.992 && !hold.down)
+        #expect(hold.move(to: 0.81, at: 11.26) == nil && hold.value == 0.992)
+        #expect(hold.take() == 0.992)
+        #expect(hold.move(to: 0.65, at: 11.95) == nil && hold.touch(false, at: 12.44) == nil)
+        #expect(hold.take() == nil && hold.value == nil, "Once, and the slider follows the song again")
+        #expect(hold.move(to: 0.3, at: 20) == SliderHold.rest && hold.take() == 0.3, "Much later it is a step of VoiceOver")
     }
 
-    /// The whole drag was one turn of the main thread: the system says "it has left", without a value.
-    @Test func aDragWithoutAnyValueCounts() {
+    /// The slowest word of all came 23 seconds late. As long as the system has not said "it has left", it speaks of the drag that is over.
+    @Test func aSystemThatOwesItsLastWordIsStillInTheOldDrag() {
+        let hold = Held()
+        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.5, at: 10.2); hold.lift(from: 0.4, to: 0.95, at: 10.3)
+        #expect(hold.take() == 0.95)
+        #expect(hold.move(to: 0.83, at: 11) == nil && hold.move(to: 0.74, at: 33) == nil && hold.touch(false, at: 33.3) == nil && hold.take() == nil)
+        #expect(hold.move(to: 0.3, at: 40) == SliderHold.rest && hold.take() == 0.3)
+        // One that never says it is not waited for for ever.
+        hold.press(); hold.touch(true, at: 50); hold.move(to: 0.5, at: 50.2); hold.lift(from: 0.4, to: 0.95, at: 50.3)
+        #expect(hold.take() == 0.95)
+        #expect(hold.move(to: 0.3, at: 81) == SliderHold.rest && hold.take() == 0.3)
+    }
+
+    /// The whole drag was one turn of the main thread: "left", "on it" and the old value come after the finger has gone.
+    @Test func aDragOfWhichTheSystemSpeaksOnlyAfterwardsCounts() {
         let hold = Held()
         hold.press()
-        #expect(hold.lift(from: 0, to: 0.9, at: 10) == nil, "Nothing said the slider took it")
-        #expect(hold.touch(false, at: 10.2) == SliderHold.rest)
-        #expect(hold.take() == 0.9 && hold.take() == nil)
+        #expect(hold.lift(from: 0.125, to: 0.979, at: 10) == nil, "Nothing said the slider took it")
+        #expect(hold.value == nil)
+        #expect(hold.touch(false, at: 10.097) == SliderHold.rest)
+        #expect(hold.touch(true, at: 10.098) == nil && hold.move(to: 0.125, at: 10.099) == nil && !hold.down)
+        #expect(hold.take() == 0.979 && hold.take() == nil)
     }
 
-    /// A last value, or a last word, that comes after everything else neither brings the old place back nor starts the song there once more.
-    @Test func aLateWrongValueDoesNotCountEither() {
+    /// A finger that stood still before it left saw the system's value; a quick one within a hair of it too.
+    @Test func theSystemsValueStandsWhenTheFingerWasLookingAtIt() {
         let hold = Held()
         hold.press(); hold.touch(true, at: 10); hold.move(to: 0.8, at: 10.2)
-        hold.touch(false, at: 10.5); hold.lift(from: 0, to: 0.9, at: 10.5)
-        #expect(hold.take() == 0.9)
-        #expect(hold.move(to: 0.3, at: 10.7) == SliderHold.rest)
-        #expect(hold.take() == nil && hold.value == nil)
-        #expect(hold.touch(false, at: 10.9) == SliderHold.rest && hold.take() == nil)
-        #expect(hold.move(to: 0.3, at: 20) != nil && hold.take() == 0.3, "Much later it is a step of VoiceOver")
-    }
-
-    @Test func theSystemsOwnValueStandsWhereTheyAgree() {
-        let hold = Held()
-        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.88, at: 10.2)
-        hold.touch(false, at: 10.5); hold.lift(from: 0, to: 0.9, at: 10.5)
+        hold.lift(from: 0, to: 0.95, still: true, at: 11)
+        #expect(hold.take() == 0.8)
+        hold.press(); hold.touch(true, at: 20); hold.move(to: 0.88, at: 20.2)
+        hold.lift(from: 0, to: 0.9, at: 20.5)
         #expect(hold.take() == 0.88, "No jump of a hair's breadth when the finger leaves")
     }
 
@@ -228,20 +240,30 @@ private final class Told {
         #expect(hold.lift(from: 0, to: 1, at: 41) == nil && hold.take() == nil, "Nobody pressed")
     }
 
-    /// The next finger comes before the first one's value was taken: its place is kept, not the system's.
+    /// The way of a hair's breadth is the system's: its last value comes with or after its last word.
+    @Test func aSmallCorrectionIsTheSystems() {
+        let hold = Held()
+        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.51, at: 10.2)
+        #expect(hold.lift(from: 0.5, to: 0.53, at: 10.3) == nil, "The system still says it is on it")
+        #expect(hold.move(to: 0.525, at: 10.4) == nil)
+        #expect(hold.touch(false, at: 10.5) == SliderHold.rest)
+        #expect(hold.take() == 0.525)
+    }
+
+    /// The next finger comes before the first one's value was taken, and while the system still speaks of the first.
     @Test func aNextTouchKeepsThePlaceOfTheFirst() {
         let hold = Held()
-        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.3, at: 10.2); hold.touch(false, at: 10.4); hold.lift(from: 0, to: 0.9, at: 10.4)
+        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.3, at: 10.2); hold.lift(from: 0, to: 0.9, at: 10.4)
         hold.press()
         #expect(hold.value == 0.9 && hold.take() == nil)
-        hold.touch(true, at: 10.5); hold.touch(false, at: 10.6)
-        #expect(hold.lift(from: 0.9, to: 0.9, at: 10.6) == SliderHold.rest)
-        #expect(hold.take() == 0.9)
+        hold.move(to: 0.4, at: 10.5); hold.touch(false, at: 10.6); hold.touch(true, at: 10.7); hold.move(to: 0.7, at: 10.8)
+        #expect(hold.lift(from: 0.9, to: 0.2, at: 10.9) == SliderHold.rest)
+        #expect(hold.take() == 0.2)
     }
 
     @Test func aViewThatGoesAwayTakesTheFingersPlace() {
         let hold = Held()
-        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.3, at: 10.2); hold.touch(false, at: 10.4); hold.lift(from: 0, to: 0.9, at: 10.4)
+        hold.press(); hold.touch(true, at: 10); hold.move(to: 0.3, at: 10.2); hold.lift(from: 0, to: 0.9, at: 10.4)
         #expect(hold.leave() == 0.9 && hold.leave() == nil)
     }
 }

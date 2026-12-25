@@ -6,8 +6,9 @@ import Foundation
 /// that (Apple Developer Forums, thread 800935). A view that takes its value on "left" loses the place the finger chose, and one that holds its
 /// value from "on it" stops following the song. So the value counts a moment after the last word of the system, and only a movement holds it.
 ///
-/// 85 · In a busy app the system's slider also ends a drag with a place the finger has long passed, or with none at all; UIKit's own slider does
-/// the same. So the finger is watched too (`press`, `lift`), and where the two disagree the finger is right.
+/// 85 · The slider of iOS 26 also keeps its momentum: it goes on after the finger has left, for up to two seconds, and in a busy app it goes back to
+/// places the finger has long passed. So the finger is watched too (`press`, `lift`): what counts is decided when it leaves, and what the system
+/// says of the same drag after that is not heard. Without `press` everything is as above.
 public struct SliderHold: Equatable, Sendable {
     /// The value the finger chose, until it has been taken over; nil: the slider shows the song's own.
     public private(set) var value: Double?
@@ -24,7 +25,11 @@ public struct SliderHold: Equatable, Sendable {
     private var pressed = false
     /// The system has said something of the slider since then: it took the touch.
     private var taken = false
-    private struct Finger: Equatable { var place: Double, moved: Bool, tolerance: Double, lifted: TimeInterval, counted = false }
+    /// 85: the finger that has left: where, and whether that has been taken over.
+    private struct Finger: Equatable { var place: Double, lifted: TimeInterval, counted = false
+        /// The system has said "on it" and not yet "it has left".
+        var owed: Bool
+    }
     private var finger: Finger?
 
     /// "A finger is on it" this soon after "it has left" can be the system's echo.
@@ -38,13 +43,19 @@ public struct SliderHold: Equatable, Sendable {
     public static let forgets: TimeInterval = 2
     /// 84: two values this close together are the movement of a finger. A step without one comes alone.
     public static let moving: TimeInterval = 0.1
-    /// 85: the system's words this long after the finger has left still belong to its drag.
-    public static let late: TimeInterval = 1
+    /// 85: the system's words belong to the drag that is over while they follow each other this closely.
+    public static let coasts: TimeInterval = 2
+    /// 85: or until it has said "it has left", but no longer than this: the slowest machine took 23 seconds.
+    public static let owes: TimeInterval = 30
 
     public init() {}
 
     /// The slider's `onEditingChanged`. A time: take the value after it, if nothing else comes.
     public mutating func touch(_ on: Bool, at now: TimeInterval) -> TimeInterval? {
+        if coasting(at: now) {
+            if !on { finger?.owed = false }
+            return settle()
+        }
         heard = now
         taken = true
         if on {
@@ -60,11 +71,12 @@ public struct SliderHold: Equatable, Sendable {
 
     /// The slider's new value (a finger's, or one step of VoiceOver). A time: as in `touch`.
     public mutating func move(to new: Double, at now: TimeInterval) -> TimeInterval? {
+        if coasting(at: now) { return settle() }
         let quiet = now - heard, other = value != nil && value != new
         value = new
         heard = now
         taken = true
-        guard !down else { return nil }
+        guard !down, !pressed else { return nil }
         // The last value of the drag before comes right after "it has left"; a later one is moved by a finger.
         guard second != nil, now - left > Self.rest else { return Self.rest }
         if other, quiet < Self.moving { second = .finger } else if second == .unknown, quiet > Self.forgets { second = .echo }
@@ -73,27 +85,40 @@ public struct SliderHold: Equatable, Sendable {
 
     /// 85: a finger is on the glass over the slider.
     public mutating func press() {
-        if value != nil { value = chosen }
         pressed = true
         taken = down
         finger = nil
     }
 
     /// 85: it has left. `start` and `place`: the slider's values under it at both ends; nil when something else took the touch (a list that
-    /// scrolls). Within `tolerance` the system's value stands. A time: as in `touch`.
-    public mutating func lift(from start: Double, to place: Double?, tolerance: Double, at now: TimeInterval) -> TimeInterval? {
+    /// scrolls). `still`: it had come to rest before, so the system's value is the one it was looking at; else that one stands only within
+    /// `tolerance`. A time: as in `touch`.
+    public mutating func lift(from start: Double, to place: Double?, still: Bool, tolerance: Double, at now: TimeInterval) -> TimeInterval? {
         guard pressed else { return nil }
         pressed = false
-        if let place { finger = Finger(place: place, moved: abs(place - start) > tolerance, tolerance: tolerance, lifted: now) }
-        return taken && !down ? Self.rest : nil
+        // A tap, or a hair's breadth: the system is asked as before.
+        guard let place, abs(place - start) > tolerance else { return taken && !down ? Self.rest : nil }
+        finger = Finger(place: value.map { still || abs($0 - place) <= tolerance ? $0 : place } ?? place, lifted: now, owed: down)
+        heard = now
+        down = false
+        second = nil
+        return taken ? settle() : nil
     }
 
-    /// The system's value, or the finger's where they disagree. A touch of which the system says nothing moves nothing, and a drag that has
-    /// counted does not count again when a wrong value follows it.
-    private var chosen: Double? {
-        guard let finger, taken, heard - finger.lifted < Self.late else { return value }
-        guard let value else { return finger.moved && !finger.counted ? finger.place : nil }
-        return abs(value - finger.place) <= finger.tolerance ? value : finger.counted ? nil : finger.place
+    /// The system still speaks of the drag that is over.
+    private mutating func coasting(at now: TimeInterval) -> Bool {
+        guard let finger, !pressed else { return false }
+        guard now - finger.lifted < Self.owes, finger.owed || now - heard < Self.coasts else { self.finger = nil; return false }
+        heard = now
+        return true
+    }
+
+    /// Its value is the finger's, once.
+    private mutating func settle() -> TimeInterval? {
+        guard let finger, !finger.counted else { return nil }
+        self.finger?.counted = true
+        value = finger.place
+        return Self.rest
     }
 
     /// The value that counts, once. Nil while a finger is on the slider or when nothing was moved.
@@ -103,7 +128,7 @@ public struct SliderHold: Equatable, Sendable {
 
     /// The view goes away: what was chosen counts, finger or not.
     public mutating func leave() -> Double? {
-        defer { value = nil; down = false; taken = false; finger?.counted = true }
-        return chosen
+        defer { value = nil; down = false }
+        return value
     }
 }

@@ -6,7 +6,8 @@ import MusicDomain
 /// 84 · A slider whose last value always counts and which never stops following the song, in whatever order iOS 26 reports the touch
 /// (`SliderHold`). Use it wherever something happens when the finger lets go: a jump in the song, the end of an Undo step, a new preview.
 ///
-/// 85: in a busy app the system's slider loses its place too, so the finger itself is watched (`SliderFinger`) and has the last word.
+/// 85: the slider of iOS 26 goes on by itself after the finger has left, and in a busy app it goes anywhere. The finger is watched (`SliderFinger`):
+/// what counts is decided when it leaves.
 ///
 /// `moves` runs while the finger is on it, at most once every `pace` seconds (0: every movement). `settles` runs once per drag with the value
 /// the finger left, a moment after it did. Pass `hold` when something beside the slider shows the value under the finger, and `leaves` when the
@@ -41,7 +42,7 @@ struct SteadySlider<Caption: View, End: View>: View {
     var body: some View {
         Slider(value: Binding(get: { hold.value ?? value }, set: { new in move(to: new) }), in: range,
                label: { caption }, minimumValueLabel: { low }, maximumValueLabel: { high }, onEditingChanged: { on in touch(on) })
-            .gesture(SliderFinger(pressed: { press() }, lifted: { start, place in lift(from: start, to: place) }))
+            .gesture(SliderFinger(pressed: { press() }, lifted: { drag in lift(drag) }))
             .onDisappear {
                 waiting?.cancel()
                 var last = hold
@@ -55,16 +56,15 @@ struct SteadySlider<Caption: View, End: View>: View {
         hold = next
     }
 
-    /// Shares of the slider's length.
-    private func lift(from start: Double, to place: Double?) {
+    private func lift(_ drag: SliderDrag) {
         #if DEBUG
-        SliderTrace.note(String(format: "finger %.3f to ", start) + (place.map { String(format: "%.3f", $0) } ?? "-"))
+        SliderTrace.note(String(format: "finger %.3f to ", drag.start) + (drag.place.map { String(format: "%.3f", $0) } ?? "-") + (drag.still ? " still" : ""))
         #endif
         let span = range.upperBound - range.lowerBound
         var next = hold
         // A twenty-fifth of the way: less than that is the system's own way of following the finger.
-        let resting = next.lift(from: range.lowerBound + start * span, to: place.map { range.lowerBound + $0 * span }, tolerance: span / 25,
-                                at: ProcessInfo.processInfo.systemUptime)
+        let resting = next.lift(from: range.lowerBound + drag.start * span, to: drag.place.map { range.lowerBound + $0 * span }, still: drag.still,
+                                tolerance: span / 25, at: ProcessInfo.processInfo.systemUptime)
         hold = next
         if let resting { rest(for: resting) }
     }
@@ -83,16 +83,17 @@ struct SteadySlider<Caption: View, End: View>: View {
     private func move(to new: Double) {
         #if DEBUG
         SliderStall.begin()
-        SliderTrace.note("move \(Self.short(new, range)) held \(hold.value.map { Self.short($0, range) } ?? "-") down \(hold.down)")
+        SliderTrace.note("move \(Self.short(new, range)) held \(hold.value.map { Self.short($0, range) } ?? "-") finger " + String(format: "%.3f", SliderTrace.finger))
         #endif
         let now = ProcessInfo.processInfo.systemUptime
         var next = hold
         let resting = next.move(to: new, at: now)
         hold = next
         if let resting { rest(for: resting) }
-        guard let moves, now - written >= pace else { return }
+        // 85: nil: the system goes on with a drag that has counted.
+        guard let moves, let shown = next.value, now - written >= pace else { return }
         written = now
-        moves(new)
+        moves(shown)
     }
 
     #if DEBUG
@@ -125,19 +126,23 @@ extension SteadySlider where Caption == EmptyView, End == EmptyView {
     }
 }
 
-/// 85 · Watches the finger over a system slider and takes nothing from it: where it came down, where it left. In shares of the slider's length,
-/// counted from the value the slider had when the finger came; nil when a list took the touch to scroll, or the finger went rather up or down.
+/// 85 · A finger's way over a slider, in shares of the slider's length, counted from the value the slider had when it came. `place` is nil when a
+/// list took the touch to scroll, or the finger went rather up or down. `still`: it had come to rest before it left.
+private struct SliderDrag { var start = 0.0, place: Double?, still = false }
+
+/// 85 · Watches the finger over a system slider and takes nothing from it.
 private struct SliderFinger: UIGestureRecognizerRepresentable {
     let pressed: () -> Void
-    let lifted: (Double, Double?) -> Void
+    let lifted: (SliderDrag) -> Void
 
     func makeUIGestureRecognizer(context: Context) -> SliderFingerRecognizer { SliderFingerRecognizer(target: nil, action: nil) }
     func updateUIGestureRecognizer(_ recognizer: SliderFingerRecognizer, context: Context) { recognizer.pressed = pressed; recognizer.lifted = lifted }
 }
 
-@MainActor final class SliderFingerRecognizer: UIGestureRecognizer {
-    fileprivate var pressed: () -> Void = {}, lifted: (Double, Double?) -> Void = { _, _ in }
-    private var finger: UITouch?, start = 0.0, origin = CGPoint.zero, length = 1.0
+@MainActor private final class SliderFingerRecognizer: UIGestureRecognizer {
+    var pressed: () -> Void = {}, lifted: (SliderDrag) -> Void = { _ in }
+    private var finger: UITouch?, start = 0.0, length = 1.0
+    private var origin = CGPoint.zero, resting = CGPoint.zero, moved = 0.0
 
     override init(target: Any?, action: Selector?) {
         super.init(target: target, action: action)
@@ -156,15 +161,26 @@ private struct SliderFinger: UIGestureRecognizerRepresentable {
                         - slider.thumbRect(forBounds: bounds, trackRect: track, value: slider.minimumValue).midX)
         guard abs(length) > 20, slider.maximumValue > slider.minimumValue else { state = .failed; return }
         start = Double((slider.value - slider.minimumValue) / (slider.maximumValue - slider.minimumValue))
-        origin = touch.location(in: nil)
+        origin = touch.location(in: nil); resting = origin; moved = ProcessInfo.processInfo.systemUptime
         finger = touch
         pressed()
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        guard let finger, touches.contains(finger) else { return }
+        let here = finger.location(in: nil)
+        #if DEBUG
+        SliderTrace.finger = start + Double(here.x - origin.x) / length
+        #endif
+        guard abs(here.x - resting.x) > 2 else { return }
+        resting = here; moved = ProcessInfo.processInfo.systemUptime
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
         guard let finger, touches.contains(finger) else { return }
         let end = finger.location(in: nil), across = Double(end.x - origin.x), up = Double(end.y - origin.y)
-        finish(abs(up) > abs(across) ? nil : min(1, max(0, start + across / length)))
+        let still = abs(end.x - resting.x) <= 2 && ProcessInfo.processInfo.systemUptime - moved > 0.25
+        finish(abs(up) > abs(across) ? nil : min(1, max(0, start + across / length)), still: still)
         state = .failed
     }
 
@@ -176,7 +192,7 @@ private struct SliderFinger: UIGestureRecognizerRepresentable {
 
     override func reset() { super.reset(); if finger != nil { finish(nil) } }
 
-    private func finish(_ place: Double?) { finger = nil; lifted(start, place) }
+    private func finish(_ place: Double?, still: Bool = false) { finger = nil; lifted(SliderDrag(start: start, place: place, still: still)) }
 
     private func slider(under touch: UITouch) -> UISlider? {
         var above = touch.view
@@ -196,6 +212,8 @@ private struct SliderFinger: UIGestureRecognizerRepresentable {
 /// Places are shares of the slider's length, times are milliseconds.
 @MainActor enum SliderTrace {
     static var tell: ((String) -> Void)?
+    /// Where the finger was when the system last said a value.
+    static var finger = 0.0
     private static var said: [String] = [], started = 0.0, telling: Task<Void, Never>?
 
     static func note(_ word: String) {
