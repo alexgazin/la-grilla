@@ -9,12 +9,18 @@ on:
   push:
     branches-ignore: [main]
   workflow_dispatch:
+    inputs:
+      # 85: a question to a few cases (a trace, a recording) without the whole list: one machine, beside a run of the list.
+      only_testing:
+        description: 'Cases for one machine, with commas: Class/test,Class/test. Empty: the whole list on four machines.'
+        required: false
+        default: ''
 env:
   GRILLA_CASES: ${{ contains(github.event.head_commit.message, '[rest]') && 'scripts/ci/intel_ui_rest.txt' || 'scripts/ci/intel_ui_cases.txt' }}
   # The Xcode of ios.yml. This image has the iOS 26.2 simulator that goes with it, for Intel too.
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 concurrency:
-  group: intel-ui-${{ contains(github.event.head_commit.message, '[rest]') && 'rest-' || '' }}${{ github.ref }}
+  group: intel-ui-${{ inputs.only_testing && 'few-' || '' }}${{ contains(github.event.head_commit.message, '[rest]') && 'rest-' || '' }}${{ github.ref }}
   cancel-in-progress: ${{ contains(github.event.head_commit.message, '[intel-ui]') }}
 jobs:
   selected:
@@ -22,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: ${{ fromJSON(inputs.only_testing && '[1]' || '[1, 2, 3, 4]') }}
     name: selected (${{ matrix.part }})
     runs-on: macos-26-intel
     timeout-minutes: 170
@@ -83,8 +89,14 @@ jobs:
         env:
           TEST_RUNNER_GRILLA_INTEL_HOST: '1'
           GRILLA_PART: ${{ matrix.part }}
+          GRILLA_ONLY: ${{ inputs.only_testing }}
         run: |
           set -o pipefail
+          MACHINES=4
+          if [ -n "$GRILLA_ONLY" ]; then
+            [[ "$GRILLA_ONLY" =~ ^[A-Za-z0-9_/,]+$ ]] || { echo "Cases are named Class/test, with commas between them."; exit 1; }
+            MACHINES=1; GRILLA_CASES=only-cases.txt; tr ',' '\n' <<< "$GRILLA_ONLY" > "$GRILLA_CASES"
+          fi
           DEVICE=$(cat /tmp/grilla-simulator-id)
           # run_ui_cases.py: when the simulator's system shell crashes, the simulator starts anew and the undecided cases go on.
           # Every fourth case. xcodebuild runs them by class and name, whatever their order here; when a machine runs out of time, the
@@ -93,7 +105,7 @@ jobs:
           while read -r case_id; do
             case "$case_id" in ''|'#'*) continue;; esac
             INDEX=$((INDEX+1))
-            [ $(((INDEX-1)%4+1)) -eq "$GRILLA_PART" ] || continue
+            [ $(((INDEX-1)%MACHINES+1)) -eq "$GRILLA_PART" ] || continue
             FILTER+=("-only-testing:LaGrillaUITests/$case_id"); REQUIRED+=(--require-test "$case_id")
           done < "$GRILLA_CASES"
           if [ "${#FILTER[@]}" -eq 0 ]; then echo "No case for this machine."; exit 0; fi
