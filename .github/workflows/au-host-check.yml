@@ -37,6 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Apple's instruments through the hosted render path
+        timeout-minutes: 38 # less than the job has, so that the log is kept
         env:
           REQUIRE_KERNEL: ${{ github.event_name == 'pull_request' && 'true' || inputs.require_kernel }}
         run: |

@@ -900,3 +900,6 @@ Machine 5 (69 cases), machine 4 (69) and both iPads passed. Machine 3 says nothi
 closed the app a few seconds after every launch ("renderbox: precondition failure: unable to create index buffer", in all 23 launches its device
 log holds), and none of its cases passed; the run before had passed 68 of the same 69. `scripts/ci/simulator_draws.sh` looks before the cases start whether
 the app stays open, restarts the simulator once, and gives the machine up at once if that does not help.
+
+Machines 1 and 2 passed all of their cases. The captures got no machine. The AU host check ran into its 45 minutes twice: the check takes a second,
+but the shared package was compiled as one module on one core, 21 minutes on a good machine. It is compiled file by file on all cores now.
