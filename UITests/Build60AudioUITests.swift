@@ -60,7 +60,11 @@ final class Build60AudioUITests: XCTestCase {
         for kinds in Host.audits(.dynamicType, .sufficientElementDescription, .hitRegion) {
             try app.auditInTime(for: kinds) { issue in
                 guard let element = issue.element else { return false }
-                if issue.auditType == .dynamicType, Self.chainTexts.contains(element.label) { return true }
+                if issue.auditType == .dynamicType {
+                    // Four tries on 25 December failed on such a text although it stood in the lower half: the log says where XCTest saw it.
+                    print("Audit: “\(element.label)” \(issue.compactDescription), at \(element.frame), the middle is \(middle)")
+                    if Self.chainTexts.contains(element.label) { return true }
+                }
                 if issue.auditType == .dynamicType, issue.compactDescription.contains("partially"), element.frame.midY > middle { return true }
                 return element.identifier.hasPrefix("audio.level") || element.identifier == "audio.comp.lane"
             }
