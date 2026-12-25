@@ -80,8 +80,7 @@ private struct RoomStripSurface: ViewModifier {
 }
 
 /// 61 · The room's banners in the studio (design §2.10, §2.11, §2.15): offline and retrying, the host away, the room
-/// closed while you were away, soft conflicts with "Bring mine back", an edit kept in Versions, a tempo change, the
-/// presence hint, the merge report. Empty without a room. At most two at once (design risk 11).
+/// closed while you were away, soft conflicts with "Bring mine back", an edit kept in Versions, the merge report. Empty without a room. At most two at once (design risk 11).
 struct RoomNotices: View {
     let session: Session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -109,19 +108,10 @@ struct RoomNotices: View {
             } else if let refusal = room.undoRefusal {
                 notice(.info, symbol: "arrow.uturn.backward", refusal, id: "room.undo-refused")
             }
-            chips(room)
         }
         .padding(.horizontal, 8)
         .animation(reduceMotion ? nil : Luz.Motion.morph, value: room.offline)
         .sheet(isPresented: mergeShown(room)) { RoomMergeReportSheet(session: session) }
-    }
-
-    @ViewBuilder private func chips(_ room: RoomController) -> some View {
-        if let tempo = room.tempoToast {
-            CapsuleLabel(text: tempo, color: .studioText).accessibilityIdentifier("room.tempo-changed")
-        } else if let hint = room.presenceHint {
-            CapsuleLabel(text: hint, color: .studioText).accessibilityIdentifier("room.presence-hint")
-        }
     }
 
     private func mergeShown(_ room: RoomController) -> Binding<Bool> {
@@ -150,6 +140,36 @@ struct RoomNotices: View {
         guard case .object(let object)? = value, let chord = object["chord"], let data = try? chord.data(),
               let decoded = try? JSONDecoder().decode(Chord.self, from: data) else { return nil }
         return decoded.symbol
+    }
+}
+
+/// 85 · What another person has just done, for three or four seconds: a new tempo, the bars they work on. It hangs under the header like a
+/// toast and gives way to one. It stood above the header before: it pushed the whole studio down and let it jump back, and a tap that was on
+/// its way hit the button below.
+struct RoomHint: View {
+    let session: Session
+    let solid: Bool
+
+    var body: some View {
+        let room = session.room
+        if session.toast == nil {
+            if let tempo = room.tempoToast { drop(tempo, symbol: "metronome", id: "room.tempo-changed") }
+            else if let hint = room.presenceHint { drop(hint, symbol: "person.2", id: "room.presence-hint") }
+        }
+    }
+
+    private func drop(_ text: String, symbol: String, id: String) -> some View {
+        Label { Text(verbatim: text) } icon: { Image(systemName: symbol).accessibilityHidden(true) }
+            .font(.subheadline.weight(.semibold)).foregroundStyle(.primary).padding(.horizontal, 16).padding(.vertical, 10)
+            .luzGlass()
+            .glassEffectTransition(Luz.uiTesting ? .identity : .materialize)
+            .environment(\.luzSolidChrome, solid)
+            .transition(Luz.uiTesting ? .identity : .opacity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: text))
+            .accessibilityAddTraits([.isStaticText, .updatesFrequently])
+            .accessibilityIdentifier(id)
+            .allowsHitTesting(false)
     }
 }
 

@@ -116,7 +116,10 @@ final class Build61RoomUITests: XCTestCase {
         joinBot(app)
         XCTAssertTrue(any(app, "room.strip").waitForExistence(timeout: 40))
         // Bot works on bars 9–12; our section covers them.
-        XCTAssertTrue(any(app, "room.presence-hint").waitForExistence(timeout: 10), "Bot is editing bars 9–12")
+        let hint = any(app, "room.presence-hint")
+        XCTAssertTrue(hint.waitForExistence(timeout: 10), "Bot is editing bars 9–12")
+        // 85: above the header it moved the whole studio, and once more as it left: a tap on the strip hit the button below it.
+        XCTAssertGreaterThanOrEqual(hint.frame.minY, any(app, "room.strip").frame.maxY, "The hint hangs under the header and moves nothing")
     }
 
     // 6

@@ -63,6 +63,7 @@ struct TabletStudioView: View {
             TabletNotices(session: session)
             self.canvas(canvas)
                 .overlay(alignment: .top) { TabletToast(session: session, solid: solidChrome).padding(.top, topBarHeight) }
+                .overlay(alignment: .top) { RoomHint(session: session, solid: solidChrome).padding(.top, topBarHeight + 8) }
         }
         .animation(toastMotion, value: session.toast)
         .animation(reduceMotion ? nil : Luz.Motion.morph, value: session.saveError)

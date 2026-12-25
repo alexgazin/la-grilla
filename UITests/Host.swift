@@ -55,6 +55,8 @@ extension XCUIApplication {
                 let reason = error as NSError
                 guard tries > 0, reason.domain == "com.apple.xcode.xctest.accessibilityAudit", reason.code == -56 else { throw error }
                 print("The accessibility audit \(kinds.rawValue) ran out of time; \(tries) more")
+                // The app goes on with the audit nobody waits for any more, and a second one starts inside the first (stack sample, 25 December).
+                RunLoop.current.run(until: Date().addingTimeInterval(40))
             }
         }
     }

@@ -97,6 +97,7 @@ struct StudioView: View {
         VStack(spacing:0){
             notices
             studioLayout.overlay(alignment:.top){toast}
+                .overlay(alignment:.top){RoomHint(session:session,solid:solidChrome).padding(.top,headerHeight+8)}
         }
         .animation(reduceMotion ? nil:Luz.Motion.morph,value:session.saveError).animation(reduceMotion ? nil:Luz.Motion.morph,value:session.audio.error)
         .background(Color.ink).foregroundStyle(Color.studioText)

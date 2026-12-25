@@ -939,3 +939,10 @@ the old code first, to learn whether they can show the crash at all.
 Found on the slow Intel machines, true on every phone, also in build 84: the button takes the last pass, and measured it back from the tap. After a
 pause longer than the part (8 seconds for four bars at 120 BPM, 2 for one bar) it was lit and did nothing, without a word. The pass ends with the last
 key played now, as long as the five minutes last for which the keys are kept.
+
+## 85 · In a room the studio jumped under the finger (25 December)
+
+"Bot is editing bars 9–12" and "Bot: 96 BPM" stood above the header: the whole studio moved down for three or four seconds and jumped back. In a
+recording of the Intel run a tap on the room's strip came at that moment and opened the song's overview below it. Both hang under the header like a
+toast now, on iPhone and iPad, take no taps and move nothing (`RoomHint`). Notices with a button (a conflict, an edit kept in Versions) still stand
+above the studio: they have to be reached, and some of them leave by themselves too.
