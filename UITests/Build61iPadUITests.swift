@@ -58,6 +58,18 @@ final class Build61iPadUITests: XCTestCase {
         XCTAssertTrue(timeline.exists)
         XCTAssertTrue(eventually { !timeline.frame.intersects(inspector.frame) }, "the Grid and the panel do not overlap")
         shoot("ipad-grid-inspector")
+        // 85: the Grid stays in reach: a tap on another chord brings that one into the column. It kept the first one's symbol, and Apply
+        // wrote it over the second.
+        let symbol = any(app, "chord.display-symbol"), first = symbol.label
+        let second = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.chord.'")).element(boundBy: 1)
+        let written = second.label
+        second.tap()
+        XCTAssertTrue(eventually { symbol.exists && symbol.label != first }, "the second chord in the column, not \(first)")
+        app.buttons["chord.apply"].firstMatch.tap()
+        XCTAssertTrue(eventually { !inspector.exists }, "Apply closes the panel")
+        XCTAssertEqual(second.label, written, "and leaves the second chord what it was")
+        chord.tap()
+        XCTAssertTrue(inspector.waitForExistence(timeout: 10), "the editor opens again")
         let close = app.buttons["ipad.inspector.close"]
         XCTAssertTrue(close.isHittable)
         close.tap()

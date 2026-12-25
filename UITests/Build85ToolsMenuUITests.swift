@@ -46,7 +46,8 @@ final class Build85ToolsMenuUITests: XCTestCase {
         for round in 1...3 {
             number.tap()
             XCTAssertTrue(label.waitForExistence(timeout: 10), "Round \(round): the bar is picked")
-            for _ in 0..<8 where !(repeated.exists && repeated.isHittable && repeated.frame.maxX < clear.frame.minX) {
+            for _ in 0..<8 {
+                if repeated.exists && repeated.isHittable && repeated.frame.maxX < clear.frame.minX { break }
                 let y = clear.frame.midY, origin = app.coordinate(withNormalizedOffset: .zero)
                 origin.withOffset(CGVector(dx: clear.frame.minX - 16, dy: y))
                     .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: label.frame.maxX + 16, dy: y)))
@@ -58,7 +59,8 @@ final class Build85ToolsMenuUITests: XCTestCase {
             XCTAssertTrue(label.waitForNonExistence(timeout: 15), "Round \(round): the bars are let go")
             XCTAssertEqual(app.state, .runningForeground, "Round \(round): the app is still there")
         }
-        let chord = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.chord.'")).firstMatch
+        // Not the empty bars: a tap on one opens the quick entry.
+        let chord = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.chord.' AND NOT identifier CONTAINS '.empty-'")).firstMatch
         for round in 1...2 {
             XCTAssertTrue(chord.waitForExistence(timeout: 10))
             chord.tap()

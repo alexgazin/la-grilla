@@ -76,10 +76,17 @@ struct ChordEditor: View {
                 HStack(spacing:12){SpeechTalkButton(session:session,entry:.chord){heard in if let symbol=session.speech.chordHeard(heard,current:text){text=symbol;parse();audition()}}.luzFloatingAction().buttonBorderShape(.circle);chordActions}.padding(.horizontal,22).padding(.vertical,8)}
             }
             .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{if panelClose==nil{ToolbarItem(placement:.cancellationAction){Button("Cancel"){close()}}} // 66: the column has its own close
-                if storedChord{ToolbarItem(placement:.primaryAction){moreMenu}}}}
-        .onAppear{chord=selection.chord;text=chord.symbol;duration=selection.duration;family=chord.quality.family;formulaText=chord.effectiveIntervals.map(String.init).joined(separator:", ")}
+                if showsMore{ToolbarItem(placement:.primaryAction){moreMenu}}}}
+        .onChange(of:storedChord,initial:true){_,stored in if stored{showsMore=true}}
+        .onDisappear{presence.shown=false}
+        .onAppear{presence.shown=true;chord=selection.chord;text=chord.symbol;duration=selection.duration;family=chord.quality.family;formulaText=chord.effectiveIntervals.map(String.init).joined(separator:", ")}
     }
     // Keep the two frequent actions reachable while the chord catalog scrolls.
+    /// 85: «…» stays once it is there: its own Delete takes the chord away while the menu still closes into the button.
+    @State private var showsMore=false
+    /// Whether this editor is still on screen: a close that waits must not shut the editor of the next chord.
+    @State private var presence=Presence()
+    private final class Presence{var shown=true}
     /// The chord in the song (nil for an empty bar being filled).
     private var storedChord:Bool { session.project.patterns.first{$0.id==selection.patternID}?.chords.contains{$0.id==selection.id} ?? false }
     /// U29 moved touch and hold on a chord to listening, so Delete lives here, one tap away
@@ -88,8 +95,10 @@ struct ChordEditor: View {
         Menu {
             Button("Delete chord",systemImage:"trash",role:.destructive){
                 let id=selection.id,pattern=selection.patternID
-                session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==pattern}){p.patterns[i].chords.removeAll{$0.id==id}}}
-                close()
+                // 85: the chord may be gone already (Undo beside the iPad's column): then there is nothing to put into the history.
+                if storedChord{session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==pattern}){p.patterns[i].chords.removeAll{$0.id==id}}}}
+                // The column goes at once, with the menu that is still closing; the sheet takes its time by itself.
+                if panelClose==nil{close()}else{let here=presence;Luz.afterMenu{if here.shown{close()}}}
             }.accessibilityIdentifier("chord.delete")
         } label:{Image(systemName:"ellipsis.circle").frame(minWidth:44,minHeight:44)}
             .accessibilityLabel("More")

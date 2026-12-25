@@ -7,6 +7,10 @@ Build84PlayerUITests/testMenusOpenAndCloseWhileTheSongPlays
 Build58SoundUITests/testStudioRecordingsDecodeToTheirManifestFrames
 # 85: ghost notes, swing and the snare's place, while the song plays; one Undo per drag.
 Build85GrooveUITests/testGhostNotesSwingAndSnareWhileTheSongPlays
+# 85: the Grid's «…» right after a launch and again and again; menus that take their own button away.
+Build85ToolsMenuUITests/testTheToolsMenuOpensRightAfterALaunch
+Build85ToolsMenuUITests/testTheToolsMenuOpensAgainAndAgain
+Build85ToolsMenuUITests/testMenusThatTakeTheirOwnButtonAway
 # Slider, volume, both ways up; a draft's slider, parts, Stop, and Apply with its levels in one step; the first loop.
 Build84PlayerUITests/testTheSongHasASliderAndAVolumeUprightAndOnItsSide
 Build84PlayerUITests/testADraftJumpsBetweenItsPartsPlaysOnAndIsAppliedWithItsLevels

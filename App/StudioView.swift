@@ -416,9 +416,10 @@ struct StudioView: View {
             HeardCommandRow(session:session) // 60 · G: "Heard …" with Undo, the console's top row (not an overlay)
             QuickBar(session:session).disabled(recordLocked)
             TransportLoopChip(session:session) // 65: "⟲ Intro · 1–4 · Play on" while a loop holds part of the song
+            // 85: outside the container: it goes for a drum take and in a performance, and comes back as Perform's sheet closes into the transport.
+            TransportScrubber(session:session) // 77 · drag to any second of the song; Stop keeps the place
             GlassEffectContainer(spacing:LuzGlass.spacing){
                 VStack(spacing:LuzGlass.gap){
-                    TransportScrubber(session:session) // 77 · drag to any second of the song; Stop keeps the place
                     transport
                     StudioTabBar(session:session,puck:tabPuck)
                 }

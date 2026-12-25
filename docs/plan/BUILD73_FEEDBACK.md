@@ -903,3 +903,33 @@ the app stays open, restarts the simulator once, and gives the machine up at onc
 
 Machines 1 and 2 passed all of their cases. The captures got no machine. The AU host check ran into its 45 minutes twice: the check takes a second,
 but the shared package was compiled as one module on one core, 21 minutes on a good machine. It is compiled file by file on all cores now.
+
+## 85 · «…» on the Grid could close the app (25 December)
+
+The run on `555e79d7` passed everything but machine 3 and the captures, both faults of the cases. One case of machine 2 passed only on its second
+try, and that first failure was real: the app closed 0.3 s after a tap on «…» (Xcode 26.3, iOS 26.2 simulator, 6 s after launch). UIKit's message:
+"_UIMagicMorphAnimation.swift:140: Fatal error: Attempting to morph a view that is not in the view hierarchy!". Seen once in two whole runs; other
+cases open the same menu many times. The code is the same in build 84.
+
+The menu had its glass around it, a glass identity, and shared a `GlassEffectContainer` with rows that come and go (the hint, the chord entry). Why
+its view was gone is not known: hints are off in that case, so no row came or went. WebKit reports the same message on iOS 26 (bug 301012). «…» has
+no glass around it, no identity and no container now; its glass lies behind it. The rail and the tools have a container each.
+
+The same danger elsewhere, from reading, none of it seen to crash. A menu's action runs while the menu still closes into its button:
+
+- Repeat of picked bars took away the bar it stands on. The bars are let go 0.6 s later (`Luz.afterMenu`), and that bar's glass lies behind it.
+- The two items of a hint's menu, and "Unpin from quick bar", wait the same way.
+- "Delete chord" took «…» out of the editor's toolbar as it closed. The button stays until the editor is gone, and the iPad's column waits for the menu.
+- The song's slider stood in the console's container and came back into it just as Perform closed into the transport, on the iPhone and the iPad.
+  It stands outside now, as the other rows that come and go.
+
+Found on the way, on the iPad only (a window of 1,000 pt or more, since build 61): the column beside the Grid kept the first chord's symbol, notes and
+length when another chord was tapped, and Apply wrote them over the second one. A synth's patch in the Mixer's column could move to the next track the
+same way. Each item has a panel of its own now (`LuzPanelItem`); `testInspectorColumn` taps a second chord and applies it unchanged.
+
+With large type the whole "Studio tools" panel opens the menu, not only its words.
+
+`Build85ToolsMenuUITests` opens the menu right after launches and again and again, and uses the menus that take their own button away. The cases ran on
+the old code first, to learn whether they can show the crash at all.
+
+`sheetBand()` asked a closing sheet's bar for its frame and failed the case when the bar was gone; it takes a snapshot that may fail instead.

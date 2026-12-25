@@ -169,9 +169,10 @@ struct TabletConsole: View {
             HeardCommandRow(session: session)
             QuickBar(session: session).disabled(recordLock && session.recording)
             TransportLoopChip(session: session) // 65: "⟲ Intro · 1–4 · Play on" while a loop holds part of the song
+            // 85: outside the container, as on the iPhone: it goes for a drum take and in a performance.
+            TransportScrubber(session: session) // 84: the song's slider and volume, as on the iPhone
             GlassEffectContainer(spacing: LuzGlass.spacing) {
                 VStack(spacing: LuzGlass.gap) {
-                    TransportScrubber(session: session) // 84: the song's slider and volume, as on the iPhone
                     if layout.consoleRows == 1 {
                         HStack(spacing: LuzGlass.gap) { TabletTransport(session: session); TabletTabs(session: session).frame(maxWidth: 300) }
                     } else {

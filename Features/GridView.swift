@@ -258,21 +258,31 @@ struct GridView: View {
     /// 56 · Selected bars get their actions here, otherwise one hint; 57 · quick chord entry or the
     /// tools below. 58-LG: both float on glass in the scroll view's safeAreaBar; each slot keeps
     /// one glass identity, so a hint becomes the selection bar (and tools the chord entry) by morphing.
+    /// 85: a container for each slot, and «…» in none. It once closed the app as it opened ("Attempting to morph a view that is not in
+    /// the view hierarchy", UIKit of iOS 26) while its glass lay around it, with an identity, in one container with the rest. Why its
+    /// view was gone is not known; it has no glass around it, no identity and no container now.
     private var bottomPanels:some View {
-        // LuzGlass.gap, not less: two glass shapes closer than the container's spacing blend into one.
-        // The Grid's panels have their own GlassEffectContainer (the shell no longer wraps the workspace).
-        GlassEffectContainer(spacing:LuzGlass.spacing){
-            // The gap under the rail is the rail's own padding: the hint rail is always in the stack
-            // (so its settle task runs), and with no hint it must add no space above the tools.
-            VStack(spacing:0){
+        // LuzGlass.gap between the shapes, not less: closer than the container's spacing they would look like one.
+        // The gap under the rail is the rail's own padding: the hint rail is always in the stack
+        // (so its settle task runs), and with no hint it must add no space above the tools.
+        VStack(spacing:0){
+            GlassEffectContainer(spacing:LuzGlass.spacing){
                 Group{
                     if let barSelection{selectionActions(barSelection).padding(.bottom,LuzGlass.gap)}
                     else{HintRail(session:session,gap:LuzGlass.gap)}
                 }.glassEffectID("grid.rail",in:gridGlass)
-                Group{
-                    if let cursor=quickChord{chordEntryBar(cursor)}
-                    else{tools}
-                }.glassEffectID("grid.tools",in:gridGlass)
+            }
+            if quickChord==nil,dynamicType.isAccessibilitySize{largeToolsMenu}
+            else{
+                HStack(spacing:LuzGlass.gap){
+                    GlassEffectContainer(spacing:LuzGlass.spacing){
+                        Group{
+                            if let cursor=quickChord{chordEntryBar(cursor)}
+                            else{tools}
+                        }.glassEffectID("grid.tools",in:gridGlass)
+                    }
+                    if quickChord==nil{moreMenu}
+                }
             }
         }
         .padding(.horizontal,12).padding(.top,panelsTop).padding(.bottom,7)
@@ -829,32 +839,33 @@ struct GridView: View {
         pendingClipInspector=ClipEditorSelection(trackID:track.id,clipID:created.id)
         showClipList=false
     }
-    @ViewBuilder private var tools:some View {
-        if dynamicType.isAccessibilitySize {
-            GridToolsMenu(session:session,rootBass:showsRootBassLane,large:true).equatable()
-                .font(.headline).foregroundStyle(.primary).frame(maxWidth:.infinity,minHeight:44)
-                .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
-        }else{
-            // 66 · Design #24 and HIG Toolbars (December 2026 report): the Grid's toolbar in the shell's glass vocabulary.
-            // Two groups a fixed gap apart (what ToolbarSpacer(.fixed) does in a system bar): the labelled tools share one
-            // glass shape, the symbol-only More has its own, so text and symbols never share a group. No prominent item
-            // here: the studio's one prominent action is Play in the transport (Luz: one lime action a screen).
-            HStack(spacing:LuzGlass.gap){
-                HStack(spacing:2){
-                    Button{session.openBacking()}label:{Label("Backing",systemImage:"square.stack.3d.up").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("backing.open")
-                    Button{session.presentEditor(.harmony)}label:{Label("Harmony",systemImage:"wand.and.stars").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Harmony lab").accessibilityIdentifier("harmony.open")
-                    Button{session.openNotes()}label:{Label("Notes",systemImage:"pianokeys").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Open piano roll").accessibilityIdentifier("notes.open")
-                    // 59: Claude by name: edits and new songs in words (exact commands stay on this iPhone).
-                    Button{session.presentEditor(.assistant)}label:{Label("Claude",systemImage:"sparkles").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Claude: compose in words").accessibilityIdentifier("assistant.open")
-                }.padding(.horizontal,4)
-                    // 58-LG: the tools float on glass; labels are hierarchical, lime is kept for Play.
-                    .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
-                GridToolsMenu(session:session,rootBass:showsRootBassLane,large:false).equatable()
-                    // 66: a symbol without a border (HIG), on its own glass circle, with its own glass identity
-                    // (the labelled group keeps "grid.tools" and morphs into the chord entry; More fades).
-                    .luzGlass(in:Circle()).glassEffectID("grid.tools.more",in:gridGlass)
-            }.buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(.primary)
-        }
+    // 66 · Design #24 and HIG Toolbars (December 2026 report): the Grid's toolbar in the shell's glass vocabulary.
+    // Two groups a fixed gap apart (what ToolbarSpacer(.fixed) does in a system bar): the labelled tools share one
+    // glass shape, the symbol-only More has its own, so text and symbols never share a group. No prominent item
+    // here: the studio's one prominent action is Play in the transport (Luz: one lime action a screen).
+    private var tools:some View {
+        HStack(spacing:2){
+            Button{session.openBacking()}label:{Label("Backing",systemImage:"square.stack.3d.up").frame(maxWidth:.infinity,minHeight:44)}.accessibilityIdentifier("backing.open")
+            Button{session.presentEditor(.harmony)}label:{Label("Harmony",systemImage:"wand.and.stars").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Harmony lab").accessibilityIdentifier("harmony.open")
+            Button{session.openNotes()}label:{Label("Notes",systemImage:"pianokeys").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Open piano roll").accessibilityIdentifier("notes.open")
+            // 59: Claude by name: edits and new songs in words (exact commands stay on this iPhone).
+            Button{session.presentEditor(.assistant)}label:{Label("Claude",systemImage:"sparkles").frame(maxWidth:.infinity,minHeight:44)}.accessibilityLabel("Claude: compose in words").accessibilityIdentifier("assistant.open")
+        }.padding(.horizontal,4)
+            // 58-LG: the tools float on glass; labels are hierarchical, lime is kept for Play.
+            .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous))
+            .buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).lineLimit(1).minimumScaleFactor(1).foregroundStyle(.primary)
+    }
+    /// 66: «…», a symbol without a border (HIG), on its own glass circle. 85: the glass lies behind the menu, not around it: the menu's
+    /// own view stays where it is whatever the glass does (`bottomPanels`).
+    private var moreMenu:some View {
+        GridToolsMenu(session:session,rootBass:showsRootBassLane,large:false).equatable()
+            .buttonStyle(StudioQuietButtonStyle()).font(.system(.caption2, weight: .medium)).foregroundStyle(.primary)
+            .background{Color.clear.luzGlass(in:Circle()).allowsHitTesting(false).accessibilityHidden(true)}
+    }
+    private var largeToolsMenu:some View {
+        GridToolsMenu(session:session,rootBass:showsRootBassLane,large:true).equatable()
+            .font(.headline).foregroundStyle(.primary)
+            .background{Color.clear.luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.surface,style:.continuous)).allowsHitTesting(false).accessibilityHidden(true)}
     }
     func trackLabel(_ role: TrackRole,height: CGFloat)->some View {
         let index=session.displayProject.tracks.firstIndex(where:{$0.role == role})
@@ -1204,7 +1215,9 @@ struct GridView: View {
             Button{barSelection=nil}label:{Image(systemName:"xmark").font(.caption.weight(.bold)).frame(width:44,height:44)}
                 .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Clear selection").accessibilityIdentifier("grid.selection.clear")
         }.padding(.leading,10).padding(.vertical,4)
-            .luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous))
+            // 85: the glass lies behind the row, which holds a menu (see `moreMenu`); the row still takes the touches on it.
+            .contentShape(RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous))
+            .background{Color.clear.luzGlass(in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous)).allowsHitTesting(false).accessibilityHidden(true)}
     }
     private func selectionButton(_ title:LocalizedStringKey,symbol:String,id:String,action:@escaping()->Void)->some View {
         Button(action:action){Label(title,systemImage:symbol).font(.system(.caption,weight:.semibold)).padding(.horizontal,10).frame(minHeight:44).background(Color.studioText.opacity(0.10),in:Capsule())}
@@ -1212,7 +1225,7 @@ struct GridView: View {
     }
     private func repeatSelection(_ selected:ClosedRange<Int>,times:Int){
         session.edit{try BackingEditor.repeatRange(startBar:selected.lowerBound,bars:selected.count,times:times,in:&$0)}
-        if session.message==nil{session.showToast(NSLocalizedString("Repeated",comment:"Bar selection"));barSelection=nil}
+        if session.message==nil{session.showToast(NSLocalizedString("Repeated",comment:"Bar selection"));Luz.afterMenu{if barSelection==selected{barSelection=nil}}} // 85: the bar holds the menu this came from
     }
     private func splitPart(_ section:MusicDomain.Section,atBar bar:Int){
         let name=section.name+" 2"
@@ -1666,7 +1679,7 @@ struct GridToolsMenu: View, Equatable {
     }
 
     private var largeMenu: some View {
-        Menu("Studio tools"){
+        Menu{
             Button("New track from a description") { session.openTrackBuilder() }
             Button("Backing") { session.openBacking() }
             if !rootBass {
@@ -1682,7 +1695,7 @@ struct GridToolsMenu: View, Equatable {
             Button(LoopsText.string("Loops…")){session.presentEditor(.loops)}.accessibilityIdentifier("tools.loops")
             Divider()
             Button("Settings",systemImage:"gearshape"){session.presentEditor(.settings)}.accessibilityIdentifier("settings.open")
-        }
+        }label:{Text("Studio tools").frame(maxWidth:.infinity,minHeight:44).contentShape(Rectangle())} // 85: the whole panel opens it
     }
 
     private var compactMenu: some View {

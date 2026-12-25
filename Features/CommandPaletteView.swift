@@ -129,7 +129,7 @@ struct QuickBar: View {
                 .background(Color.studioText.opacity(0.10), in: Capsule())
         }
         .buttonStyle(StudioQuietButtonStyle(radius: StudioMetrics.hitTarget / 2, plate: false))
-        .contextMenu { Button("Unpin from quick bar", systemImage: "pin.slash") { pinnedRaw = CommandMemory.toggled(id, in: pinnedRaw) } }
+        .contextMenu { Button("Unpin from quick bar", systemImage: "pin.slash") { Luz.afterMenu { pinnedRaw = CommandMemory.toggled(id, in: pinnedRaw) } } }
         .accessibilityIdentifier("quickbar.\(index)")
     }
 }

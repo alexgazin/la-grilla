@@ -226,8 +226,8 @@ struct HintRail: View {
     }
 
     @ViewBuilder private func chipMenu(_ chip: HintChip) -> some View {
-        Button("Don't suggest this", systemImage: "hand.raised") { remember(chip.kind) }
-        Button("Turn off hints", systemImage: "lightbulb.slash") { hintsOff = true }
+        Button("Don't suggest this", systemImage: "hand.raised") { Luz.afterMenu { remember(chip.kind) } } // 85: the menu closes into the chip first
+        Button("Turn off hints", systemImage: "lightbulb.slash") { Luz.afterMenu { hintsOff = true } }
     }
 
     private func act(_ action: HintChip.Action, chip: HintChip) {
