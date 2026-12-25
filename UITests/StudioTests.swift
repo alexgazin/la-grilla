@@ -177,7 +177,7 @@ final class StudioTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(row.frame.height,88,"Large-type note rows must reserve height for pitch and wrapped metadata")
         let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png");shot.name="OriginalVision-qa-large-type-piano-roll";shot.lifetime = .keepAlways;add(shot)
         app.sheetClose("pianoroll").tap();app.buttons["Mixer"].tap();XCTAssertTrue(app.sliders["Gain Harmony"].waitForExistence(timeout:5))
-        try app.performAccessibilityAudit(for:[.sufficientElementDescription])
+        try app.auditInTime(for:[.sufficientElementDescription])
     }
     @MainActor func testLandscapeKeepsPadsAndTransportReachable() {
         let app=launch();XCUIDevice.shared.orientation = .landscapeLeft;defer{XCUIDevice.shared.orientation = .portrait}

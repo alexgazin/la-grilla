@@ -89,13 +89,13 @@ final class Build60OnboardingUITests: XCTestCase {
 
     @MainActor func testAccessibilityAudit() throws {
         let app = launch(["--claude-stub"])
-        for kinds in Host.audits(.sufficientElementDescription, .hitRegion, .textClipped) { try app.performAccessibilityAudit(for: kinds) }
+        for kinds in Host.audits(.sufficientElementDescription, .hitRegion, .textClipped) { try app.auditInTime(for: kinds) }
         app.buttons["welcome.whole-song"].tap()
         XCTAssertTrue(app.navigationBars["Whole song"].waitForExistence(timeout: 15))
         // The request, then the preview of a canned whole song.
-        for kinds in Host.audits(.sufficientElementDescription, .hitRegion) { try app.performAccessibilityAudit(for: kinds) }
+        for kinds in Host.audits(.sufficientElementDescription, .hitRegion) { try app.auditInTime(for: kinds) }
         app.buttons["song.build"].tap()
         XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 40))
-        for kinds in Host.audits(.sufficientElementDescription, .hitRegion) { try app.performAccessibilityAudit(for: kinds) }
+        for kinds in Host.audits(.sufficientElementDescription, .hitRegion) { try app.auditInTime(for: kinds) }
     }
 }

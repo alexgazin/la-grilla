@@ -219,11 +219,11 @@ final class Build60VoiceUITests: XCTestCase {
     @MainActor func testSpeechAccessibilityAudit() throws {
         let app = openCard()
         if Host.pace > 1 {
-            for kinds in Host.audits(.sufficientElementDescription, .hitRegion) { try app.performAccessibilityAudit(for: kinds) }
+            for kinds in Host.audits(.sufficientElementDescription, .hitRegion) { try app.auditInTime(for: kinds) }
         } else {
             // 84: a text that leaves the screen or the bar at the largest sizes is called "partially unsupported": "Cancel" in one try,
             // "On this iPhone" in the next. A text of fixed size is "unsupported" and still fails; the card itself is measured below.
-            try app.performAccessibilityAudit(for: [.dynamicType, .sufficientElementDescription, .hitRegion]) { issue in
+            try app.auditInTime(for: [.dynamicType, .sufficientElementDescription, .hitRegion]) { issue in
                 issue.auditType == .dynamicType && issue.compactDescription.contains("partially")
             }
         }

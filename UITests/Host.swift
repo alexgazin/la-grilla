@@ -45,6 +45,20 @@ extension Host {
 }
 
 extension XCUIApplication {
+    /// 85 · An audit that ran out of Xcode's fixed time has said nothing about the screen (code -56). A busy Intel machine gets two more tries;
+    /// the third one fails the test like any other error, and so does every issue an audit finds.
+    @MainActor func auditInTime(for kinds: XCUIAccessibilityAuditType, _ issueHandler: ((XCUIAccessibilityAuditIssue) throws -> Bool)? = nil) throws {
+        var tries = Host.pace > 1 ? 3 : 1
+        while true {
+            tries -= 1
+            do { return try performAccessibilityAudit(for: kinds, issueHandler) } catch {
+                let reason = error as NSError
+                guard tries > 0, reason.domain == "com.apple.xcode.xctest.accessibilityAudit", reason.code == -56 else { throw error }
+                print("The accessibility audit ran out of time; \(tries) more")
+            }
+        }
+    }
+
     /// 84 · Before `launch()`: on the Intel machines the app logs nothing. Xcode copies the whole system log of the app, several lines for every
     /// element XCTest reads, through a pipe to xcodebuild. When xcodebuild got no processor time there, the pipe was full and the app stood still
     /// in the middle of a line until the query gave up (a menu that opens, the tape that turns). Its own prints and crash reports stay.

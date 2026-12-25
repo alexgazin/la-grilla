@@ -30,7 +30,8 @@ struct RoomView: View {
         .onAppear { appeared(room) }
         .onDisappear { room.stopBrowsing() }
         .alert(RoomCopy.text("What name should the room show?"), isPresented: $askingName) {
-            TextField(RoomCopy.text("Musician"), text: $nameDraft).accessibilityIdentifier("room.name.field")
+            // A name is not a word to correct. On a slow machine the closing alert also stood waiting for the keyboard's queue.
+            TextField(RoomCopy.text("Musician"), text: $nameDraft).autocorrectionDisabled().accessibilityIdentifier("room.name.field")
             Button(RoomCopy.text("Continue")) { saveName(room) }.accessibilityIdentifier("room.name")
         }
         .confirmationDialog(joinTitle, isPresented: joinShown, titleVisibility: .visible) {

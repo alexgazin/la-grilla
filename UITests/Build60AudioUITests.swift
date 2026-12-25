@@ -53,7 +53,7 @@ final class Build60AudioUITests: XCTestCase {
         // Those rows are measured by `testRowsFollowTheTextSize` instead; a text of fixed size is "unsupported" and still fails.
         let middle = app.windows.firstMatch.frame.midY
         for kinds in Host.audits(.dynamicType, .sufficientElementDescription, .hitRegion) {
-            try app.performAccessibilityAudit(for: kinds) { issue in
+            try app.auditInTime(for: kinds) { issue in
                 guard let element = issue.element else { return false }
                 if issue.auditType == .dynamicType, issue.compactDescription.contains("partially"), element.frame.midY > middle { return true }
                 return element.identifier.hasPrefix("audio.level") || element.identifier == "audio.comp.lane"
